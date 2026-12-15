@@ -1,0 +1,343 @@
+import {region,blocked,groundHeight} from './surfaces.js'
+import * as T from 'three'
+import {createAudio} from './audio.js'
+import {createRadio} from './radio.js'
+import {createCar,createTrike} from './car.js'
+import {addNature} from './nature.js'
+import {smallDeck,ground,landCover,bounds,point} from './stage.js'
+import {streets} from './streets.js'
+import {traffic} from './traffic.js'
+import {scenery} from './scenery.js'
+import {lighting} from './lights.js'
+import {atmosphere} from './atmosphere.js'
+import * as driving from './driving.js'
+let {vehicle:v,network,mainRoad,place,drive,nearest}=driving
+import {altitude} from './elevation.js'
+import {bridgeHeight} from './bridge.js'
+const grade=(x,z)=>smallDeck(x,z)??bridgeHeight(x,z)??altitude(x,z)-.686
+import town from './town.json' with {type:'json'}
+
+const el=id=>document.getElementById(id)
+const world=el('world'),dialog=el('map'),garage=el('garage')
+const photo=new Image()
+photo.src='./paakontie.jpg'
+await Promise.all([photo.decode(),document.fonts.load('800 14px Barlow'),document.fonts.ready])
+const renderer=new T.WebGLRenderer({canvas:world,antialias:true})
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,430)
+function resize(){
+  camera.aspect=innerWidth/innerHeight
+  camera.updateProjectionMatrix()
+  renderer.setPixelRatio(Math.min(1.5,devicePixelRatio))
+  renderer.setSize(innerWidth,innerHeight,false)
+}
+resize()
+window.addEventListener('resize',resize)
+const [sky,asphalt]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo),addNature(scene,landCover(photo))])
+const lamps=streets(scene,asphalt,town)
+scenery(scene,nearest)
+const drivers=traffic(scene)
+const coupe=createCar(),trike=createTrike()
+const {brakes}=coupe
+const car=new T.Group()
+car.add(coupe.group,trike.group)
+let wheels
+function selectRide(active){
+  drivers.reset()
+  v.cycling=active
+  el('action').textContent=(active?'Pedal':'Drive')+' • Shift to wheelie'
+  el('handbrake').hidden=active
+  el('resume').textContent=active?'Resume ride':'Resume drive'
+  el('controls').textContent=active?'W to pedal • A/D to steer • S or Space to brake • Hold Shift to wheelie':'WASD or arrows to drive • Hold brake to reverse • Space to drift • Hold Shift to wheelie'
+  el('neon').hidden=el('neon').previousElementSibling.hidden=active
+  v.speed=v.slip=v.steer=v.lift=0
+  coupe.group.visible=!active
+  trike.group.visible=active
+  wheels=active?trike.wheels:coupe.wheels
+  el('ride').textContent=active?'Pedal trike  ⇄  Coupe':'Coupe  ⇄  Pedal trike'
+  localStorage.setItem('yoajo.ride',active?'trike':'coupe')
+}
+el('ride').onclick=()=>selectRide(!trike.group.visible)
+selectRide(localStorage.getItem('yoajo.ride')==='trike')
+function setPaint(color){coupe.setPaint(color);trike.setPaint(color)}
+scene.add(car)
+const light=lighting(scene,car,lamps,asphalt,coupe.group)
+const softbox=new T.PointLight(0xb9cfff,24,8)
+scene.add(softbox)
+const start=point(432)
+place(start.x,start.z)
+
+const keys=new Set()
+const held=(a,b)=>keys.has(a)||keys.has(b)
+let audio,radio,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
+let lastMap=-1
+
+// Vite can swap handling code live. Preserve the parked location on a full scene rebuild.
+if(import.meta.hot){
+  const key='yoajo.reload'
+  const saved=sessionStorage.getItem(key)
+  if(saved){
+    sessionStorage.removeItem(key)
+    const state=JSON.parse(saved)
+    place(state.x,state.z)
+    v.pos.set(state.x,state.y,state.z)
+    v.angle=state.angle;v.km=state.km;view=state.view;orbit=state.orbit
+    started=state.started;el('prompt').hidden=started
+    if(state.muted)sound()
+  }
+  import.meta.hot.on('vite:beforeFullReload',()=>{
+    sessionStorage.setItem(key,JSON.stringify({...v.pos,angle:v.angle,km:v.km,view,orbit,started,muted}))
+  })
+  import.meta.hot.accept('./driving.js',next=>{
+    if(!next)return
+    Object.assign(next.vehicle,v)
+    ;({vehicle:v,network,mainRoad,place,drive,nearest}=next)
+    v.road=nearest(v.pos.x,v.pos.z)
+    lastMap=-1
+  })
+}
+function radioState(){
+  radio?.setPlaying(music&&!muted&&!dialog.open)
+  el('radio').setAttribute('aria-pressed',music&&!muted)
+  el('air').hidden=!music||muted
+}
+function sound(){
+  muted=!muted
+  drivers.shout.muted=muted
+  el('sound').setAttribute('aria-pressed',!muted)
+  el('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14')
+  radioState()
+}
+el('radio').onclick=()=>{
+  radio??=createRadio()
+  music=!music
+  if(muted&&music)sound()
+  else radioState()
+}
+el('sound').onclick=sound
+el('camera').onclick=()=>{view=(view+1)%3;orbit=0}
+
+function palette(id,colors,apply){
+  for(const [name,value] of Object.entries(colors)){
+    const swatch=document.createElement('button')
+    swatch.style.backgroundColor=value
+    swatch.title=name
+    swatch.setAttribute('aria-label',name)
+    swatch.onclick=()=>{
+      apply(value)
+      for(const b of el(id).children)b.setAttribute('aria-pressed',b===swatch)
+      localStorage.setItem('yoajo.'+id,name)
+    }
+    el(id).append(swatch)
+  }
+  const saved=localStorage.getItem('yoajo.'+id)
+  const buttons=[...el(id).children]
+  const selected=buttons.find(b=>b.title===saved)||buttons[0]
+  selected.click()
+}
+palette('paint',{Iris:'#894aff',Pacific:'#1478ff',Arctic:'#e8f4ff',Cherry:'#e21041',Citrus:'#ff971a',Lagoon:'#00b493',Graphite:'#292738'},setPaint)
+palette('neon',{Ice:'#00f5ff',Pink:'#ff128d',Violet:'#8722ff',Lime:'#78ff1f',Ember:'#ff4016',White:'#edf4ff',Off:'#000000'},light.tint)
+function tune(){
+  garage.hidden=!garage.hidden
+  el('hud').hidden=!garage.hidden
+  keys.clear();audio?.silence();v.lift=0
+  orbit=garage.hidden?0:.93
+}
+el('tune').onclick=el('done').onclick=tune
+
+const area={...region}
+const atlas=el('atlas')
+const help=el('description')
+const mapHint=help.textContent
+const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',845,142],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970]]
+function drawMap(canvas,full=false,target){
+  const c=canvas.getContext('2d'),{width:w,height:h}=canvas
+  const p=v.pos,scale=full?w/area.w:1.55
+  c.save()
+  c.fillStyle='#080d1f';c.fillRect(0,0,w,h)
+  if(full){c.scale(scale,scale);c.translate(-area.x,-area.z)}
+  else{
+    c.translate(w*.5,h*.57);c.rotate(-v.angle);c.scale(scale,scale)
+    c.translate(-p.x,-p.z)
+  }
+  c.globalAlpha=full?.65:.28
+  c.drawImage(photo,bounds.x,bounds.z,bounds.w,bounds.h)
+  c.globalAlpha=1
+  c.lineJoin='round';c.lineCap='round'
+  for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']]){
+    c.lineWidth=(full?6:11)/scale;c.strokeStyle='#071423';c.stroke(path)
+    c.lineWidth=(full?3:6)/scale;c.strokeStyle=color;c.stroke(path)
+  }
+  if(full){
+    c.fillStyle='white';c.font='800 '+19/scale+'px Barlow'
+    c.lineWidth=4/scale;c.strokeStyle='#111d25'
+    for(const [name,x,z] of labels){c.strokeText(name,x,z);c.fillText(name,x,z)}
+    for(const [name,x,z] of [['Keskustie Bridge',1078,-130],['Kemijoki Bridge',475,158],['Churches',798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393]]){
+      c.fillStyle='#ff5191';c.beginPath();c.arc(x,z,7/scale,0,Math.PI*2);c.stroke();c.fill()
+      c.font='800 '+15/scale+'px Barlow';c.fillStyle='#ffafcd';c.strokeText(name,x+17,z+7);c.fillText(name,x+17,z+7)
+    }
+  }
+  if(target){
+    c.beginPath();c.arc(target.x,target.z,17/scale,0,Math.PI*2)
+    c.lineWidth=5/scale;c.strokeStyle='#56fff0';c.stroke()
+    c.beginPath();c.arc(target.x,target.z,6/scale,0,Math.PI*2)
+    c.fillStyle='white';c.fill()
+  }
+  c.translate(p.x,p.z);c.rotate(v.angle);c.scale(1/scale,1/scale)
+  c.beginPath();c.moveTo(0,-24);c.lineTo(17,17);c.lineTo(0,11);c.lineTo(-17,17);c.closePath()
+  c.lineWidth=6;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ff418b';c.fill()
+  c.restore()
+}
+function pause(){
+  keys.clear()
+  if(dialog.open)dialog.close()
+  else{
+    audio?.silence()
+    Object.assign(area,region)
+    help.textContent=mapHint
+    drawMap(atlas,true)
+    dialog.showModal()
+  }
+  radioState()
+}
+function move(x,z,reverse=false){
+  drivers.reset()
+  place(x,z,reverse)
+  lastMap=-1;orbit=0;keys.clear()
+  if(dialog.open)pause()
+}
+function mapPointer(e){
+  const r=atlas.getBoundingClientRect()
+  const u=(e.clientX-r.left)/r.width,w=(e.clientY-r.top)/r.height
+  const x=area.x+u*area.w,z=area.z+w*area.h
+  if(e.type==='wheel'){
+    e.preventDefault()
+    area.w=T.MathUtils.clamp(area.w*Math.exp(e.deltaY*.0015),225,region.w)
+    area.h=area.w*region.h/region.w
+    area.x=T.MathUtils.clamp(x-u*area.w,region.x,region.x+region.w-area.w)
+    area.z=T.MathUtils.clamp(z-w*area.h,region.z,region.z+region.h-area.h)
+  }
+  const dest=nearest(x,z)
+  const open=!blocked(x,z,dest.street.angle,v.cycling)
+  if(open){dest.x=x;dest.z=z}
+  if(e.type==='click'){
+    move(dest.x,dest.z)
+    if(open)v.pos.set(x,groundHeight(x,z),z)
+    return
+  }
+  help.textContent=(dest.distance>6&&open?'Near ':'Teleport to ')+dest.street.name+' • '+Math.round(Math.hypot(dest.x-v.pos.x,dest.z-v.pos.z))+' m'
+  drawMap(atlas,true,dest)
+}
+atlas.onclick=atlas.onpointermove=atlas.onwheel=mapPointer
+atlas.onpointerleave=()=>{help.textContent=mapHint;drawMap(atlas,true)}
+el('smallBridge').onclick=()=>move(1104,-170)
+el('bridge').onclick=()=>{
+  move(748,252,true)
+  v.angle=nearest(475,158).street.angle+Math.PI
+}
+el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road.street.angle)<0)
+el('reverse').onclick=()=>{v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;lastMap=-1;pause()}
+el('resume').onclick=el('pause').onclick=el('gps').onclick=pause
+dialog.oncancel=e=>{e.preventDefault();pause()}
+
+function press(code){
+  keys.add(code)
+  if(!muted&&!v.cycling)audio??=createAudio()
+  started=true;el('prompt').hidden=true
+}
+const shortcuts={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause'}
+window.addEventListener('keydown',e=>{
+  if(e.repeat)return
+  if(dialog.open){if(e.code==='KeyM')pause();return}
+  if(!garage.hidden){
+    if(e.code==='Escape'||e.code==='KeyG')tune()
+    return
+  }
+  if(shortcuts[e.code]){
+    e.preventDefault();el(shortcuts[e.code]).click()
+  }else if(e.code.startsWith('Shift')||['KeyW','KeyS','KeyA','KeyD','Space'].includes(e.code)||e.code.startsWith('Arrow')){
+    e.preventDefault();press(e.code)
+  }
+})
+window.addEventListener('keyup',e=>keys.delete(e.code))
+for(const b of document.querySelectorAll('[data-key]')){
+  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.key)}
+  b.onlostpointercapture=()=>keys.delete(b.dataset.key)
+}
+world.onpointerdown=e=>{world.setPointerCapture(e.pointerId);dragging=true}
+world.onpointermove=e=>{if(dragging)orbit+=e.movementX*.008}
+world.onlostpointercapture=()=>dragging=false
+window.addEventListener('blur',()=>{
+  keys.clear()
+  if(!dialog.open&&garage.hidden&&(started||music))pause()
+})
+
+function hud(gas,slide){
+  if(lastMap<0||Math.abs(lastMap-v.km)>.00025){drawMap(el('radar'));lastMap=v.km}
+  el('street').textContent=v.road.distance>9?'Off road':v.road.street.name
+  el('odo').textContent=v.km.toFixed(2)+' KM'
+  const km=Math.round(Math.abs(v.speed)*3.6),gear=Math.min(6,1+Math.floor(km/33))
+  const rpm=v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
+  el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
+  el('gear').textContent=v.cycling?'P':v.speed<0?'R':km?gear:'N'
+  el('speed').textContent=String(km).padStart(3,'0')
+  if(!v.cycling)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted})
+}
+function render(dt){
+  const gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=keys.has('Space')
+  const input=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft'))
+  const tuning=!garage.hidden
+  if(!tuning){
+    const wheelie=held('ShiftLeft','ShiftRight')
+    let travelled=0
+    for(let t=dt;t>0;t-=1/120){
+      const step=Math.min(t,1/120)
+      travelled+=drive(step,gas,brake,slide,input,wheelie)
+      drivers.step(step,v,nearest)
+    }
+    for(const wheel of wheels)wheel.rotation.x-=travelled/.34
+    if(v.cycling&&gas&&!brake&&!slide)trike.pedal(travelled)
+    hud(gas,slide)
+    if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
+  }else if(!dragging)orbit+=dt*.23
+  const p=v.pos,angle=v.angle
+  const dx=Math.sin(angle),dz=-Math.cos(angle)
+  const pitch=(grade(p.x+dx*2,p.z+dz*2)-grade(p.x-dx*2,p.z-dz*2))*.25
+  const bank=(grade(p.x-dz,p.z+dx)-grade(p.x+dz,p.z-dx))*.5
+  car.position.copy(p);car.position.y+=.028
+  car.rotation.set(pitch,-angle,bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003),'YXZ')
+  wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.38
+  brakes.color.set(brake||slide?'#ff6655':'#ff0625')
+  // Pitch about the rear axle, preserving its position on the road.
+  const lift=T.MathUtils.smoothstep(v.lift,0,1)
+  const axle=wheels[2].position
+  const body=v.cycling?trike.group:coupe.group
+  body.rotation.x=lift*(v.cycling?.83:.215)
+  body.position.copy(axle).applyQuaternion(body.quaternion).negate().add(axle)
+  const follow=angle-v.slip*.72+orbit+(view===2?0:lift*(v.cycling?.41:.66))
+  const hood=!tuning&&view===2
+  const back=v.cycling?(hood?-.27:tuning?3.2:view?6:4.45):hood?-1.35:(tuning?6.7:view?10:6.85)+Math.max(0,1-camera.aspect)*4.5
+  const height=v.cycling?(hood?1.64+lift*.28:tuning?1.22:view?3.1:1.98):hood?1.39+lift*.54:tuning?1.62:view?4.6:2.48
+  camera.position.copy(p).add(new T.Vector3(-Math.sin(follow)*back,height-pitch*back*.5,Math.cos(follow)*back))
+  const look=tuning?0:5.5
+  camera.lookAt(p.x+Math.sin(follow)*look,p.y+(tuning?.78:hood?1.08+lift*1.35:v.cycling?.94+lift*.24:1.28)+pitch*look*.5,p.z-Math.cos(follow)*look)
+  camera.fov=(tuning?48:54)+Math.abs(v.speed)*.18
+  if(tuning)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:-innerWidth*.15,innerWidth<551?innerHeight*.15:0,innerWidth,innerHeight)
+  else camera.clearViewOffset()
+  softbox.position.copy(camera.position);softbox.position.y+=2
+  softbox.intensity=tuning?135:42
+  sky.sun.target.position.copy(p)
+  sky.sun.position.copy(p).add(sky.offset)
+  sky.update(camera,dt);light.update(brake||slide,!tuning&&!v.cycling&&slide&&Math.abs(v.speed)>6,dt)
+  drivers.draw(v,camera)
+  renderer.render(scene,camera)
+}
+let last=performance.now()
+function frame(now){
+  const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now
+  if(!dialog.open)render(dt)
+  requestAnimationFrame(frame)
+}
+frame(last)
+el('loading').remove()

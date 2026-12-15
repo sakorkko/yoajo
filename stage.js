@@ -1,0 +1,128 @@
+import {altitude} from './elevation.js'
+import * as T from 'three'
+
+import town from './town.json' with {type:'json'}
+
+// Metres east and south of 66.08393, 24.78568. The main shopping street
+// uses a smoothed centreline for kerbs, street furniture and crossing paint.
+const survey=town.route.map(([x,z])=>[x,-z])
+const line=new T.CurvePath()
+for(let i=1;i<survey.length;i++){
+  const [x,z]=survey[i-1], [u,v]=survey[i]
+  line.add(new T.LineCurve3(new T.Vector3(x,0,-z),new T.Vector3(u,0,-v)))
+}
+export const length=1270
+const path=[]
+const total=line.getLength()
+for(let s=-100;s<length+185;s++){
+  const p=new T.Vector3()
+  for(let i=-12;i<=12;i++){
+    const d=s+133+i
+    const t=T.MathUtils.clamp(d,0,total)
+    const v=line.getPoint(t/total)
+    if(d!==t)v.addScaledVector(line.getTangent(t/total),d-t)
+    p.add(v)
+  }
+  path.push(p.divideScalar(25))
+}
+export function heading(s){
+  const i=Math.floor(s)+100, t=s-Math.floor(s)
+  const a=path[i-2],b=path[i+2],c=path[i-1],d=path[i+3]
+  return Math.atan2((b.x-a.x)*(1-t)+(d.x-c.x)*t,(a.z-b.z)*(1-t)+(c.z-d.z)*t)
+}
+export const junctions=[29,92,184,211,311,356,404,460,525,566,618,656,666,1000,1088,1133,1186]
+// Keep Keskustie above the stream bed sampled by the elevation grid.
+export function smallDeck(x,z){
+  const dx=x-1077.6,dz=z+130.2
+  const s=-.554*dx+.8325*dz
+  if(Math.abs(s)<23&&Math.abs(.8325*dx+.554*dz)<6.55){
+    const t=Math.min(1,(23-Math.abs(s))/6)
+    return (altitude(x,z)-.61)*(1-t)+(31.86-.007*s)*t
+  }
+}
+export function point(s,o=0){
+  const i=Math.floor(s)+100,a=heading(s),r=Math.abs(o)
+  const p=path[i].clone().lerp(path[i+1],s-Math.floor(s))
+  p.x+=o*Math.cos(a);p.z+=o*Math.sin(a)
+  const curb=r>=3.88&&r<=6.4&&!junctions.some(j=>Math.abs(s-j)<6)
+  p.y=(smallDeck(p.x,p.z)??altitude(p.x,p.z)-.61)-.04*Math.min(1,r/3.7)+(curb?.13:0)
+  if(r>6.4)p.y-=.13
+  return p
+}
+
+// North-up Finnish orthophoto, bounds 24.774..24.824 E and 66.079..66.106 N.
+export const bounds={x:-527.936,z:-2460.805,w:2260,h:3010.5}
+export function landCover(photo){
+  const canvas=document.createElement('canvas')
+  canvas.width=photo.width;canvas.height=photo.height
+  const c=canvas.getContext('2d')
+  c.drawImage(photo,0,0)
+  c.scale(photo.width/bounds.w,photo.height/bounds.h)
+  c.translate(-bounds.x,-bounds.z)
+  c.lineJoin=c.lineCap='round'
+  c.fillStyle=c.strokeStyle='#ff0000'
+  for(const [kind,,coords] of [['river','',town.river],['secondary','',town.bridge],...town.buildings,...town.roads,...town.parking.map(p=>['parking','',p])]){
+    c.beginPath()
+    for(const [x,z] of coords)c.lineTo(x,z)
+    c.lineWidth=kind==='footway'?6:11
+    c.stroke()
+    if(!['service','unclassified','residential','cycleway','footway','tertiary','secondary'].includes(kind))c.fill()
+  }
+  for(const [x,z] of [[739,124],[715,85],[879,13]])c.fillRect(x-25,z-25,50,50)
+  const pixels=c.getImageData(0,0,photo.width,photo.height).data
+  const clear=new Set()
+  for(const p of path)for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)
+    clear.add((Math.round(p.x/2)+i)*10000+Math.round(p.z/2)+j)
+  return p=>{
+    if(clear.has(Math.round(p.x/2)*10000+Math.round(p.z/2)))return false
+    const x=Math.floor((p.x-bounds.x)/bounds.w*photo.width)
+    const y=Math.floor((p.z-bounds.z)/bounds.h*photo.height)
+    const i=4*(y*photo.width+x)
+    return pixels[i+1]>pixels[i]*1.05&&pixels[i+1]>pixels[i+2]*.94 && pixels[i+1]<130
+  }
+}
+export function paint(w,h,draw){
+  const canvas=document.createElement('canvas')
+  canvas.width=w;canvas.height=h
+  draw(canvas.getContext('2d'),w,h)
+  const tex=new T.CanvasTexture(canvas)
+  tex.colorSpace=T.SRGBColorSpace
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.anisotropy=8
+  return tex
+}
+
+export async function ground(scene,photo){
+  const [stone,rockNormal,grassMap]=await Promise.all(
+    ['asphalt','asphalt-n','grass_ground'].map(async name=>{
+      const tex=await new T.TextureLoader().loadAsync('./'+name+'.webp')
+      if(!name.endsWith('-n'))tex.colorSpace=T.SRGBColorSpace
+      tex.wrapS=tex.wrapT=T.RepeatWrapping
+      tex.anisotropy=8
+      return tex
+    }))
+  const map=new T.Texture(photo)
+  map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;map.anisotropy=8
+  const {w,h,x,z}=bounds
+  const plane=new T.PlaneGeometry(w,h,226,301)
+  plane.rotateX(-Math.PI/2);plane.translate(x+w/2,0,z+h/2)
+  const pos=plane.attributes.position
+  for(let i=0;i<pos.count;i++)pos.setY(i,altitude(pos.getX(i),pos.getZ(i))-.78)
+  plane.computeVertexNormals()
+  const land=new T.Mesh(plane,new T.MeshStandardMaterial({map,roughness:1}))
+  land.material.onBeforeCompile=shader=>{
+    shader.uniforms.detail={value:grassMap}
+    shader.fragmentShader='uniform sampler2D detail;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec3 turf=texture2D(detail,vMapUv*vec2(440.,580.)).rgb;
+      float water=smoothstep(.018,.049,diffuseColor.b-diffuseColor.g);
+      float green=smoothstep(-.05,.05,diffuseColor.g-diffuseColor.b);
+      diffuseColor.rgb=mix(diffuseColor.rgb,turf*(.44+diffuseColor.g*2.),green*.77);
+      float ripples=texture2D(detail,vMapUv*vec2(50.,1100.)).r;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.26,.38)+ripples*.13,water);
+    `)
+  }
+  land.receiveShadow=true;scene.add(land)
+  const road=new T.MeshStandardMaterial({map:stone,normalMap:rockNormal,normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})
+  return road
+}

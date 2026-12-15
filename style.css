@@ -1,0 +1,79 @@
+@import '@fontsource/barlow-condensed/latin-700-italic.css';
+@import '@fontsource/barlow-condensed/latin-800-italic.css';
+@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/barlow/latin-800.css';
+:root{--accent:#56fff0;--pink:#ff438e;--pad:clamp(16px,2.7vw,52px);color:white;font:600 16px Barlow,sans-serif;background:#070c1b}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;user-select:none;touch-action:none}
+#world,#hud,#loading{position:fixed;inset:0;width:100%;height:100%}
+#hud{background:linear-gradient(#05061577,transparent 24%,transparent 66%,#03041490);pointer-events:none}
+#loading{background:#080e1e;display:grid;place-content:center}
+.logo{font:italic 800 43px/.97 'Barlow Condensed';letter-spacing:-1px;display:flex;align-items:flex-end;text-shadow:0 2px 12px #040316aa}
+.logo span,.town b{color:var(--accent)}
+.logo i{height:30px;width:7px;transform:skew(-22deg);background:var(--accent);box-shadow:-10px 0 #34cfea,-20px 0 var(--pink);margin:0 9px 4px 26px}
+.town{font-size:11px;letter-spacing:2.6px;font-weight:800;margin:8px 0 0 2px}
+button{cursor:pointer;pointer-events:auto;font:inherit;color:inherit;border:0;background:#0b1124c9;padding:0}
+button:hover,#radio[aria-pressed=true]{color:var(--accent)}
+svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+header,nav,#gps,#dial,#prompt,#touch{position:absolute}
+header,nav{top:var(--pad)}
+header{left:var(--pad)}
+nav{display:flex;right:var(--pad);gap:7px}
+nav button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:43px;height:43px;border:1px solid #c9eeff38;border-radius:9px;backdrop-filter:blur(10px)}
+nav span{font-size:14px;padding-right:2px}
+#tune{padding:0 13px}
+#gps{left:var(--pad);bottom:var(--pad);background:none;width:clamp(148px,14vw,214px)}
+#radar{display:block;width:100%;border-radius:50%;border:2px solid #96d9f88c;box-shadow:0 3px 20px #0007,0 0 0 5px #0f172399}
+#street{display:block;margin:-15px auto 0;background:#0b1328ef;border-bottom:2px solid var(--accent);transform:skew(-9deg);width:max-content;min-width:82%;padding:5px 15px 7px;font:italic 700 19px 'Barlow Condensed';letter-spacing:.5px}
+#dial{bottom:calc(var(--pad) - 13px);right:var(--pad);width:clamp(175px,17vw,265px);aspect-ratio:1;text-align:center;background:radial-gradient(circle,#080b1bef 0%,#080b1bc9 57%,transparent 69%);font:italic 800 clamp(17.5px,1.7vw,26.5px) 'Barlow Condensed'}
+#dial svg{position:absolute;inset:0;width:100%;stroke-linecap:butt}
+#rpm{filter:drop-shadow(0 0 4px #28ebff88)}
+#gear{color:var(--accent);padding-top:15%;font-size:1.23em}
+#speed{font-size:3.58em;line-height:.96;letter-spacing:-.03em;padding-right:.07em}
+#dial small{font:800 .59em Barlow;letter-spacing:.18em;color:#bbcede}
+#odo{font:600 .56em Barlow;letter-spacing:.12em;margin-top:8%;color:#e3efff}
+#prompt{display:flex;align-items:center;gap:6px;bottom:var(--pad);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;text-shadow:0 2px 4px black}
+kbd{font:800 12px Barlow;border-radius:4px;background:#0d1020bb;border:1px solid #ffffff73;padding:4px 6px;min-width:24px;text-align:center;margin-left:12px}
+kbd+kbd{margin-left:-3px}
+dialog,#garage{background:#0b1120ed;color:white;padding:24px;border:1px solid #6b94aa70;border-radius:14px}
+dialog{width:min(810px,94vw);max-height:94dvh;touch-action:pan-y}
+dialog::backdrop{background:#02051399;backdrop-filter:blur(9px)}
+.sheet{display:flex;align-items:center;justify-content:space-between;gap:20px}
+section{padding:8px;width:48%}
+.label{color:var(--accent);font-weight:800;letter-spacing:2px;font-size:12px}
+h1{font:italic 800 clamp(44px,5vw,71px) 'Barlow Condensed';margin:12px 0 0;line-height:1}
+p{color:#bdcada;font-size:15px;line-height:1.6}
+section>button{width:100%;background:#1b2b42;padding:12px;font-weight:800;text-transform:uppercase;margin-bottom:8px;border-radius:6px}
+#resume,#done{background:var(--accent);color:#0a1422}
+.help,footer{font-size:12px;color:#b1bac1}
+footer{margin-top:15px}
+a{color:inherit}
+#atlas{width:min(48%,52vh);cursor:crosshair;border-radius:8px}
+#garage{position:fixed;left:var(--pad);top:50%;transform:translateY(-50%);width:min(325px,36vw);backdrop-filter:blur(12px)}
+#garage p{margin:18px 0 8px}
+#garage div:not(.label){display:flex;gap:7px}
+#garage div button{flex:1;aspect-ratio:1;border-radius:50%;border:2px solid #ffffff42;box-shadow:inset 0 2px 5px #ffffff38}
+#garage div button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
+#done{margin:28px 0 0}
+#touch{display:none}
+[hidden]{display:none!important}
+@media(pointer:coarse),(max-width:760px){
+ #prompt,.help{display:none}
+ #touch{display:flex;bottom:15px;left:15px;right:15px;gap:8px}
+ #touch button{width:clamp(46px,11vw,75px);height:57px;font-size:32px;background:#10171ea6;border:1px solid #fff8;border-radius:9px}
+ #touch button:nth-child(3){margin-left:auto;font-size:18px}
+ #touch #handbrake{font-size:18px}
+ #touch button:active{color:var(--accent)}
+ #gps,#dial{bottom:80px;width:105px}#dial{font-size:11px}#street{font-size:14px}
+ header{transform:scale(.7);transform-origin:left top}
+ nav button{min-width:33px;height:35px}nav span{display:none}#tune{padding:0}
+}
+@media(max-width:550px){
+ .sheet{flex-direction:column;gap:4px}section{width:100%}#atlas{width:min(100%,32vh)}
+ #garage{top:auto;bottom:10px;width:calc(100% - 32px);transform:none;padding:15px}
+ #garage h1{display:none}#garage p{margin:6px 0}#done{margin-top:14px}
+}
+@media(max-height:460px){dialog,#garage{padding:10px}h1{font-size:32px}p{margin:6px 0}footer{margin-top:5px}#done{margin-top:12px}}
+#air{position:absolute;right:var(--pad);top:calc(var(--pad) + 52px);font-size:11px;letter-spacing:1.6px;color:var(--accent);text-shadow:0 2px 6px black}
+
+dialog{width:min(980px,94vw)}#atlas{width:min(54%,57vh)}#description{color:var(--accent);min-height:1.6em}@media(max-width:550px){#atlas{width:min(100%,34vh)}}

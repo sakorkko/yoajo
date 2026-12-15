@@ -1,0 +1,108 @@
+import * as T from 'three'
+import {paint} from './stage.js'
+
+export function lighting(scene,car,lamps,road,coupe){
+  const glow=paint(128,128,c=>{
+    const radial=c.createRadialGradient(64,64,0,64,64,64)
+    for(const [r,a] of [[0,1],[.08,.68],[.28,.25],[.6,.07],[1,0]])radial.addColorStop(r,'rgba(255,255,255,'+a+')')
+    c.fillStyle=radial;c.fillRect(0,0,128,128)
+  })
+  const halo=new T.SpriteMaterial({map:glow,color:0xffc777,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.75})
+  const canvas=paint(2048,2048,c=>{
+    c.fillStyle='black';c.fillRect(0,0,2048,2048)
+    for(const p of lamps){
+      const x=p.x+150,z=p.z+1330
+      const pool=c.createRadialGradient(x,z,0,x,z,19)
+      pool.addColorStop(0,'#ffb25d');pool.addColorStop(.42,'#ba8144');pool.addColorStop(1,'#00000000')
+      c.fillStyle=pool;c.fillRect(x-19,z-19,38,38)
+      const sprite=new T.Sprite(halo)
+      sprite.position.copy(p);sprite.scale.set(6,6,1)
+      scene.add(sprite)
+    }
+  })
+  // Bake distant lamp pools into the asphalt. Only nearby lamps need real-time specular.
+  road.onBeforeCompile=shader=>{
+    shader.uniforms.pools={value:canvas}
+    shader.vertexShader='varying vec2 worldXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n worldXZ=position.xz;')
+    shader.fragmentShader='varying vec2 worldXZ; uniform sampler2D pools;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      vec3 spill=texture2D(pools,vec2(worldXZ.x+150.,718.-worldXZ.y)/2048.).rgb;
+      totalEmissiveRadiance+=spill*diffuseColor.rgb*1.12;
+    `)
+  }
+  const lights=Array.from({length:3},()=>{
+    const light=new T.PointLight(0xffc285,0,27,2)
+    scene.add(light);return light
+  })
+  const shade=paint(128,128,c=>{
+    c.fillStyle='black'
+    c.filter='blur(8px)'
+    c.fillRect(20,19,88,90)
+  })
+  const contact=new T.Mesh(new T.PlaneGeometry(3.12,6.12),new T.MeshBasicMaterial({
+    map:shade,transparent:true,opacity:.91,depthWrite:false,
+  }))
+  contact.rotation.x=-Math.PI/2;contact.position.y=.045
+  car.add(contact)
+  const under=new T.PointLight(0x10efff,6,3.8,1.8)
+  under.position.y=.24
+  coupe.add(under)
+  const neon=new T.Mesh(new T.PlaneGeometry(5.8,8.5),new T.MeshBasicMaterial({
+    map:glow,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+  }))
+  neon.rotation.x=-Math.PI/2;neon.position.y=.066;car.add(neon)
+  const tail=new T.PointLight(0xff0729,2,4,1.65)
+  tail.position.set(0,.52,2.4);coupe.add(tail)
+  const red=halo.clone();red.color.set(0xff0320)
+  const front=halo.clone();front.color.set(0xbdeaff)
+  for(const side of [-1,1]){
+    const lamp=new T.SpotLight(0xcceaff,155,56,.48,.8,1.32)
+    lamp.position.set(.62*side,.61,-2.24)
+    lamp.target.position.set(side*1.72,-.44,-17)
+    const rear=new T.Sprite(red),head=new T.Sprite(front)
+    rear.position.set(.64*side,.73,2.26);rear.scale.set(1.86,1.06,1)
+    head.position.set(.62*side,.59,-2.29);head.scale.set(2.2,1.2,1)
+    coupe.add(lamp,lamp.target,rear,head)
+  }
+  const smoke=Array.from({length:32},()=>{
+    const sprite=new T.Sprite(new T.SpriteMaterial({map:glow,transparent:true,depthWrite:false,color:0xb0c3dc}))
+    sprite.visible=false
+    scene.add(sprite)
+    return sprite
+  })
+  let puff=0,interval=0
+  return {
+    tint(color){
+      under.color.set(color);neon.material.color.set(color)
+    },
+    update(braking,drifting,dt){
+      contact.visible=neon.visible=coupe.visible
+      for(const sprite of smoke)if(sprite.visible){
+        sprite.scale.addScalar(dt*2.7)
+        sprite.position.y+=dt*.58
+        sprite.material.opacity-=dt*.42
+        if(sprite.material.opacity<=0)sprite.visible=false
+      }
+      interval+=dt
+      if(drifting&&interval>.046){
+        interval=0
+        for(const side of [-1,1]){
+          const sprite=smoke[puff++%smoke.length]
+          sprite.position.set(side*(.91+Math.random()*.25),.24,1.58)
+          car.localToWorld(sprite.position)
+          sprite.scale.setScalar(.93)
+          sprite.material.opacity=.46
+          sprite.visible=true
+        }
+      }
+      const pos=car.position
+      lamps.sort((a,b)=>a.distanceToSquared(pos)-b.distanceToSquared(pos))
+      lights.forEach((light,i)=>{
+        light.position.copy(lamps[i])
+        light.intensity=155*T.MathUtils.smoothstep(29-pos.distanceTo(lamps[i]),0,13)
+      })
+      red.opacity=braking?1:.6
+      tail.intensity=braking?5:1.75
+    }
+  }
+}

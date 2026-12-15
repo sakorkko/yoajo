@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="data:,"><title>Yöajo • Tervola</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="world"></canvas>
+<main id="hud">
+  <header><div class="logo"><i></i>YÖ<span>AJO</span></div><div class="town">TERVOLA <b> / </b> FINLAND</div></header>
+  <nav>
+    <button id="radio" title="Night radio (B)" aria-label="Night radio" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></button>
+    <button id="sound" title="Sound (V)" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+    <button id="camera" title="Camera (C)" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+    <button id="tune" title="Garage (G)" aria-label="Garage"><svg viewBox="0 0 24 24"><path d="M3 20V8l9-5 9 5v12M6 20V10h12v10M6 14h12M6 18h12"/></svg><span>Garage</span></button>
+    <button id="pause" title="Map and pause (M / Esc)" aria-label="Map and pause"><svg viewBox="0 0 24 24"><path d="M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2zM9 3v15m6-12v15"/></svg></button>
+  </nav>
+  <div id="air" hidden>● &nbsp; NIGHT FM &nbsp; / &nbsp; 98.0</div>
+  <button id="gps" aria-label="Open map"><canvas id="radar" width="400" height="400"></canvas><span id="street"></span></button>
+  <div id="dial">
+    <svg viewBox="0 0 240 240">
+      <defs><linearGradient id="range"><stop stop-color="#55fff3"/><stop offset=".72" stop-color="#45caff"/><stop offset="1" stop-color="#ff478c"/></linearGradient></defs>
+      <path d="M41 195A109 109 0 1 1 199 195" stroke="#849bb744" stroke-width="8"/>
+      <path id="rpm" d="M41 195A109 109 0 1 1 199 195" stroke="url(#range)" pathLength="100" stroke-width="8"/>
+      <path d="M49 187A98 98 0 1 1 191 187" pathLength="100" stroke="#d4e5ffbd" stroke-dasharray=".32 1.68" stroke-width="5"/>
+      <path d="M51 185A95 95 0 1 1 189 185" pathLength="100" stroke="white" stroke-dasharray=".55 9.45" stroke-width="10"/>
+      <path d="M224 87A109 109 0 0 1 199 195" stroke="#ff397d" stroke-width="3"/>
+    </svg>
+    <div id="gear">N</div><div id="speed">000</div><small>KM/H</small><div id="odo"></div>
+  </div>
+  <div id="prompt"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span id="action">Drive</span> <kbd>Space</kbd> Brake <kbd>R</kbd> Recover <kbd>M</kbd> Map</div>
+  <div id="touch"><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><button data-key="ShiftLeft">Lift</button><button id="handbrake" data-key="Space">HB</button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button></div>
+</main>
+<dialog id="map">
+  <div class="sheet">
+    <section>
+      <div class="label">FINLAND &nbsp; / &nbsp; 66°05′ N</div>
+      <h1>TERVOLA</h1>
+      <p id="description">Click to teleport • Scroll to zoom</p>
+      <button id="resume">Resume drive</button>
+      <button id="bridge">Go to bridge</button>
+      <button id="smallBridge">Small bridge</button>
+      <button id="reset">Return to road</button>
+      <button id="reverse">Turn around</button>
+      <p class="help"><span id="controls"></span><br>Drag to look around<br>G for garage • C for camera • B for radio</p>
+    </section>
+    <canvas id="atlas" width="1200" height="1080" aria-label="Tervola fast travel map"></canvas>
+  </div>
+  <footer>Cropped, color-adjusted orthophoto and <a href="https://www.maanmittauslaitos.fi/en/maps-and-spatial-data/datasets-and-interfaces/product-descriptions/elevation-model-10-m" target="_blank">10 m elevation model</a> (S4244, reprojected and quantized) © <a href="https://www.maanmittauslaitos.fi/en/maps-and-spatial-data/datasets-and-interfaces/product-descriptions/orthophotos" target="_blank">National Land Survey of Finland</a> via Kapsi, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a>. Roads and buildings © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a>, ODbL. Surface textures by Poly Haven (CC0). <a href="./credits.txt" target="_blank">Licenses and credits</a></footer>
+</dialog>
+<section id="garage" hidden>
+  <div class="label">YÖAJO &nbsp; / &nbsp; TERVOLA</div>
+  <h1>GARAGE</h1><button id="ride">Coupe</button>
+  <p>Paint</p><div id="paint"></div>
+  <p>Underglow</p><div id="neon"></div>
+  <button id="done">Back to the street</button>
+</section>
+<div id="loading"><div class="logo"><i></i>YÖ<span>AJO</span></div><div class="town">TERVOLA &nbsp; / &nbsp; FINLAND</div></div>
+<script type="module" src="/main.js"></script>
+</body></html>

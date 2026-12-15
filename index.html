@@ -30,8 +30,8 @@
     </svg>
     <div id="gear">N</div><div id="speed">000</div><small>KM/H</small><div id="odo"></div>
   </div>
-  <div id="prompt"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span id="action">Drive</span> <kbd>Space</kbd> Brake <kbd>R</kbd> Recover <kbd>M</kbd> Map</div>
-  <div id="touch"><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><button data-key="ShiftLeft">Lift</button><button id="handbrake" data-key="Space">HB</button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button></div>
+  <div id="prompt"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span id="action">Drive</span> <kbd>Space</kbd> Brake <kbd>H</kbd> Horn <kbd>R</kbd> Recover <kbd>M</kbd> Map</div>
+  <div id="touch"><button id="horn" data-key="KeyH" aria-label="Horn">Horn</button><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><button data-key="ShiftLeft">Lift</button><button id="handbrake" data-key="Space">HB</button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button></div>
 </main>
 <dialog id="map">
   <div class="sheet">
@@ -44,7 +44,7 @@
       <button id="smallBridge">Small bridge</button>
       <button id="reset">Return to road</button>
       <button id="reverse">Turn around</button>
-      <p class="help"><span id="controls"></span><br>Drag to look around<br>G for garage • C for camera • B for radio</p>
+      <p class="help"><span id="controls"></span><br>H for horn • Drag to look around<br>G for garage • C for camera • B for radio</p>
     </section>
     <canvas id="atlas" width="1200" height="1080" aria-label="Tervola fast travel map"></canvas>
   </div>
@@ -52,7 +52,10 @@
 </dialog>
 <section id="garage" hidden>
   <div class="label">YÖAJO &nbsp; / &nbsp; TERVOLA</div>
-  <h1>GARAGE</h1><button id="ride">Coupe</button>
+  <h1>GARAGE</h1><div id="rides" class="label">
+    <button id="coupe">Coupe</button><button id="trike">Trike</button><button id="bus">Bus</button>
+  </div>
+  <button id="livery" hidden></button>
   <p>Paint</p><div id="paint"></div>
   <p>Underglow</p><div id="neon"></div>
   <button id="done">Back to the street</button>

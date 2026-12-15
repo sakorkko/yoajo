@@ -494,6 +494,7 @@ export function createTrike(){
     part.rotation.y=Math.PI/2
     part.position.set(x,y,z)
     parent.add(part)
+    return part
   }
   const wheels=[-.54,.54,0].map(x=>{
     const wheel=new THREE.Group()
@@ -541,7 +542,15 @@ export function createTrike(){
     tube(skin,.044,[s*.246,1.235,-.113],[s*.285,1.06,-.35])
     oval(rubber,s*.285,1.06,-.35,.052,.052,.06)
   }
+  tube(silver,.012,[-.17,1.05,-.35],[-.17,1.123,-.35])
+  const bell=new THREE.Mesh(new THREE.CylinderGeometry(.062,.014,.125,28,1,true),silver)
+  bell.rotation.x=-Math.PI/2
+  bell.position.set(-.17,1.123,-.423)
+  group.add(bell)
+  ring(group,silver,-.17,1.123,-.486,.062,.005).rotation.y=0
+  oval(rubber,-.17,1.123,-.473,.055,.055,.005)
   batchMeshes(group)
+  const bulb=oval(jersey,-.17,1.123,-.306,.048,.049,.067)
   const lamp=new THREE.SpotLight(0xe4f6ff,55,26,.55,.72,1.45)
   lamp.position.set(0,1.05,-.46)
   lamp.target.position.set(0,0,-9)
@@ -567,5 +576,5 @@ export function createTrike(){
     }
   }
   pedal(0)
-  return {group,wheels,pedal,setPaint:color=>frame.color.set(color)}
+  return {group,wheels,bulb,pedal,setPaint:color=>frame.color.set(color)}
 }

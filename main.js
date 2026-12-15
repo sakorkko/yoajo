@@ -6,6 +6,7 @@ import {createCar,createTrike} from './car.js'
 import {addNature} from './nature.js'
 import {smallDeck,ground,landCover,bounds,point} from './stage.js'
 import {streets} from './streets.js'
+import {coach,playableBus} from './bus.js'
 import {traffic} from './traffic.js'
 import {scenery} from './scenery.js'
 import {lighting} from './lights.js'
@@ -38,29 +39,47 @@ window.addEventListener('resize',resize)
 const [sky,asphalt]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo),addNature(scene,landCover(photo))])
 const lamps=streets(scene,asphalt,town)
 scenery(scene,nearest)
-const drivers=traffic(scene,logo)
+const coaches=[coach(logo,false),coach(logo,true)]
+const drivers=traffic(scene,coaches)
 const coupe=createCar(),trike=createTrike()
 const {brakes}=coupe
 const car=new T.Group()
-car.add(coupe.group,trike.group)
+const bus=playableBus(coaches,brakes)
+const rides={coupe,trike,bus}
+car.add(coupe.group,trike.group,bus.group)
 let wheels
-function selectRide(active){
+function selectRide(name){
+  const active=name==='trike'
+  v.bus=name==='bus'
+  for(const [id,ride] of Object.entries(rides)){
+    ride.group.visible=id===name
+    el(id).setAttribute('aria-pressed',id===name)
+  }
+  el('paint').hidden=el('paint').previousElementSibling.hidden=v.bus
+  el('livery').hidden=!v.bus
   drivers.reset()
   v.cycling=active
   el('action').textContent=(active?'Pedal':'Drive')+' • Shift to wheelie'
   el('handbrake').hidden=active
   el('resume').textContent=active?'Resume ride':'Resume drive'
   el('controls').textContent=active?'W to pedal • A/D to steer • S or Space to brake • Hold Shift to wheelie':'WASD or arrows to drive • Hold brake to reverse • Space to drift • Hold Shift to wheelie'
-  el('neon').hidden=el('neon').previousElementSibling.hidden=active
+  el('neon').hidden=el('neon').previousElementSibling.hidden=active||v.bus
   v.speed=v.slip=v.steer=v.lift=0
-  coupe.group.visible=!active
-  trike.group.visible=active
-  wheels=active?trike.wheels:coupe.wheels
-  el('ride').textContent=active?'Pedal trike  ⇄  Coupe':'Coupe  ⇄  Pedal trike'
-  localStorage.setItem('yoajo.ride',active?'trike':'coupe')
+  wheels=rides[name].wheels
+  localStorage.setItem('yoajo.ride',name)
+  if(v.bus&&v.road&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v))){
+    place(v.pos.x,v.pos.z,Math.cos(v.angle-v.road.street.angle)<0)
+  }
 }
-el('ride').onclick=()=>selectRide(!trike.group.visible)
-selectRide(localStorage.getItem('yoajo.ride')==='trike')
+for(const name of Object.keys(rides))el(name).onclick=()=>selectRide(name)
+function selectLivery(green){
+  bus.livery(green)
+  el('livery').textContent=green?'Salmela • Green ⇄':'Salmela • Cream ⇄'
+  localStorage.setItem('yoajo.green',green)
+}
+el('livery').onclick=()=>selectLivery(localStorage.getItem('yoajo.green')!=='true')
+selectLivery(localStorage.getItem('yoajo.green')==='true')
+selectRide(localStorage.getItem('yoajo.ride')||'coupe')
 function setPaint(color){coupe.setPaint(color);trike.setPaint(color)}
 scene.add(car)
 const light=lighting(scene,car,lamps,asphalt,coupe.group)
@@ -106,6 +125,7 @@ function radioState(){
 function sound(){
   muted=!muted
   drivers.shout.muted=muted
+  if(muted)audio?.stopHorn()
   el('sound').setAttribute('aria-pressed',!muted)
   el('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14')
   radioState()
@@ -205,7 +225,7 @@ function pause(){
 function move(x,z,reverse=false){
   drivers.reset()
   place(x,z,reverse)
-  lastMap=-1;orbit=0;keys.clear()
+  lastMap=-1;orbit=0;keys.clear();audio?.stopHorn()
   if(dialog.open)pause()
 }
 function mapPointer(e){
@@ -220,7 +240,7 @@ function mapPointer(e){
     area.z=T.MathUtils.clamp(z-w*area.h,region.z,region.z+region.h-area.h)
   }
   const dest=nearest(x,z)
-  const open=!blocked(x,z,dest.street.angle,v.cycling)
+  const open=!blocked(x,z,dest.street.angle,v)
   if(open){dest.x=x;dest.z=z}
   if(e.type==='click'){
     move(dest.x,dest.z)
@@ -244,8 +264,12 @@ dialog.oncancel=e=>{e.preventDefault();pause()}
 
 function press(code){
   keys.add(code)
-  if(!muted&&!v.cycling)audio??=createAudio()
+  if(!muted&&(!v.cycling||code==='KeyH'))audio??=createAudio()
+  if(!muted&&code==='KeyH')audio.horn(v.cycling,true)
   started=true;el('prompt').hidden=true
+}
+function release(code){
+  if(keys.delete(code)&&code==='KeyH'&&!muted)audio?.horn(v.cycling,false)
 }
 const shortcuts={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause'}
 window.addEventListener('keydown',e=>{
@@ -257,14 +281,14 @@ window.addEventListener('keydown',e=>{
   }
   if(shortcuts[e.code]){
     e.preventDefault();el(shortcuts[e.code]).click()
-  }else if(e.code.startsWith('Shift')||['KeyW','KeyS','KeyA','KeyD','Space'].includes(e.code)||e.code.startsWith('Arrow')){
+  }else if(e.code.startsWith('Shift')||['KeyW','KeyS','KeyA','KeyD','Space','KeyH'].includes(e.code)||e.code.startsWith('Arrow')){
     e.preventDefault();press(e.code)
   }
 })
-window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('keyup',e=>release(e.code))
 for(const b of document.querySelectorAll('[data-key]')){
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.key)}
-  b.onlostpointercapture=()=>keys.delete(b.dataset.key)
+  b.onlostpointercapture=()=>release(b.dataset.key)
 }
 world.onpointerdown=e=>{world.setPointerCapture(e.pointerId);dragging=true}
 world.onpointermove=e=>{if(dragging)orbit+=e.movementX*.008}
@@ -297,7 +321,7 @@ function render(dt){
       travelled+=drive(step,gas,brake,slide,input,wheelie)
       drivers.step(step,v,nearest)
     }
-    for(const wheel of wheels)wheel.rotation.x-=travelled/.34
+    for(const wheel of wheels)wheel.rotation.x-=travelled/(v.bus?.52:.34)
     if(v.cycling&&gas&&!brake&&!slide)trike.pedal(travelled)
     hud(gas,slide)
     if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
@@ -312,17 +336,22 @@ function render(dt){
   brakes.color.set(brake||slide?'#ff6655':'#ff0625')
   // Pitch about the rear axle, preserving its position on the road.
   const lift=T.MathUtils.smoothstep(v.lift,0,1)
-  const axle=wheels[2].position
-  const body=v.cycling?trike.group:coupe.group
-  body.rotation.x=lift*(v.cycling?.83:.215)
-  body.position.copy(axle).applyQuaternion(body.quaternion).negate().add(axle)
-  const follow=angle-v.slip*.72+orbit+(view===2?0:lift*(v.cycling?.41:.66))
+  if(v.bus)bus.wheelie(lift)
+  else{
+    const axle=wheels[2].position
+    const body=v.cycling?trike.group:coupe.group
+    body.rotation.x=lift*(v.cycling?.83:.215)
+    body.position.copy(axle).applyQuaternion(body.quaternion).negate().add(axle)
+  }
+  trike.bulb.scale.y=T.MathUtils.damp(trike.bulb.scale.y,keys.has('KeyH')?.024:.049,24,dt)
+  const follow=angle-v.slip*.72+orbit+(view===2?0:lift*(v.cycling?.41:v.bus?-.74:.66))
   const hood=!tuning&&view===2
-  const back=v.cycling?(hood?-.27:tuning?3.2:view?6:4.45):hood?-1.35:(tuning?6.7:view?10:6.85)+Math.max(0,1-camera.aspect)*4.5
-  const height=v.cycling?(hood?1.64+lift*.28:tuning?1.22:view?3.1:1.98):hood?1.39+lift*.54:tuning?1.62:view?4.6:2.48
+  const back=v.bus?(hood?-6.24:(tuning?15:view?20:14+lift*3.5)+Math.max(0,1-camera.aspect)*10):v.cycling?(hood?-.27:tuning?3.2:view?6:4.45):hood?-1.35:(tuning?6.7:view?10:6.85)+Math.max(0,1-camera.aspect)*4.5
+  const height=v.bus?(hood?2.54+lift*6:tuning?3.5:view?8:4.85+lift*1.6):v.cycling?(hood?1.64+lift*.28:tuning?1.22:view?3.1:1.98):hood?1.39+lift*.54:tuning?1.62:view?4.6:2.48
   camera.position.copy(p).add(new T.Vector3(-Math.sin(follow)*back,height-pitch*back*.5,Math.cos(follow)*back))
-  const look=tuning?0:5.5
-  camera.lookAt(p.x+Math.sin(follow)*look,p.y+(tuning?.78:hood?1.08+lift*1.35:v.cycling?.94+lift*.24:1.28)+pitch*look*.5,p.z-Math.cos(follow)*look)
+  const look=tuning?0:v.bus&&hood?17:5.5
+  const aim=v.bus?(hood?1.7+lift*7:1.75+lift*2.35):tuning?.78:hood?1.08+lift*1.35:v.cycling?.94+lift*.24:1.28
+  camera.lookAt(p.x+Math.sin(follow)*look,p.y+aim+pitch*look*.5,p.z-Math.cos(follow)*look)
   camera.fov=(tuning?48:54)+Math.abs(v.speed)*.18
   if(tuning)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:-innerWidth*.15,innerWidth<551?innerHeight*.15:0,innerWidth,innerHeight)
   else camera.clearViewOffset()
@@ -330,7 +359,7 @@ function render(dt){
   softbox.intensity=tuning?135:42
   sky.sun.target.position.copy(p)
   sky.sun.position.copy(p).add(sky.offset)
-  sky.update(camera,dt);light.update(brake||slide,!tuning&&!v.cycling&&slide&&Math.abs(v.speed)>6,dt)
+  sky.update(camera,dt);light.update(brake||slide,!tuning&&!v.cycling&&!v.bus&&slide&&Math.abs(v.speed)>6,dt)
   drivers.draw(v,camera)
   renderer.render(scene,camera)
 }

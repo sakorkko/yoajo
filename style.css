@@ -50,10 +50,13 @@ footer{margin-top:15px}
 a{color:inherit}
 #atlas{width:min(48%,52vh);cursor:crosshair;border-radius:8px}
 #garage{position:fixed;left:var(--pad);top:50%;transform:translateY(-50%);width:min(325px,36vw);backdrop-filter:blur(12px)}
+#rides{display:flex;gap:5px;margin:12px 0}
+#rides button{flex:1;background:#1b2b42;color:white;padding:10px 0;font-weight:800;border-radius:6px}
+#rides button[aria-pressed=true]{color:#0a1422;background:var(--accent)}
 #garage p{margin:18px 0 8px}
 #garage div:not(.label){display:flex;gap:7px}
-#garage div button{flex:1;aspect-ratio:1;border-radius:50%;border:2px solid #ffffff42;box-shadow:inset 0 2px 5px #ffffff38}
-#garage div button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
+#garage div:not(.label) button{flex:1;aspect-ratio:1;border-radius:50%;border:2px solid #ffffff42;box-shadow:inset 0 2px 5px #ffffff38}
+#garage div:not(.label) button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
 #done{margin:28px 0 0}
 #touch{display:none}
 [hidden]{display:none!important}
@@ -61,7 +64,8 @@ a{color:inherit}
  #prompt,.help{display:none}
  #touch{display:flex;bottom:15px;left:15px;right:15px;gap:8px}
  #touch button{width:clamp(46px,11vw,75px);height:57px;font-size:32px;background:#10171ea6;border:1px solid #fff8;border-radius:9px}
- #touch button:nth-child(3){margin-left:auto;font-size:18px}
+ #touch button[data-key="ShiftLeft"]{margin-left:auto;font-size:18px}
+ #touch #horn{position:absolute;bottom:65px;left:0;font-size:15px;height:40px}
  #touch #handbrake{font-size:18px}
  #touch button:active{color:var(--accent)}
  #gps,#dial{bottom:80px;width:105px}#dial{font-size:11px}#street{font-size:14px}

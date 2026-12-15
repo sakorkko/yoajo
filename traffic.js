@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {coach} from './bus.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {point,heading,paint} from './stage.js'
 import {blocked,groundHeight} from './surfaces.js'
@@ -62,8 +61,8 @@ function locate(car){
 // Test both vehicles' longitudinal and lateral axes, retaining the shortest exit.
 function contact(v,car){
   const p=car.mesh.position,dx=v.pos.x-p.x,dz=v.pos.z-p.z
-  if(dx*dx+dz*dz>(car.half+3)**2)return
-  const w=v.cycling?.56:.97,l=v.cycling?.97:2.22
+  if(dx*dx+dz*dz>(car.half+(v.bus?7:3))**2)return
+  const w=v.bus?1.31:v.cycling?.56:.97,l=v.bus?6:v.cycling?.97:2.22
   let depth=Infinity,nx,nz
   for(const a of [car.angle,car.angle+Math.PI/2,v.angle,v.angle+Math.PI/2]){
     const x=Math.cos(a),z=Math.sin(a),d=x*dx+z*dz
@@ -78,8 +77,7 @@ function contact(v,car){
   return {nx,nz,depth}
 }
 
-export function traffic(scene,logo){
-  const coaches=[coach(logo,false),coach(logo,true)]
+export function traffic(scene,coaches){
   const models=[0x9e252b,0xd5dee6,0x34659a,0x526159,0xc28835,0x555869].map((c,i)=>body(c,i%2))
   const beams=paint(128,256,c=>{
     const g=c.createRadialGradient(64,185,0,64,185,66)
@@ -153,7 +151,7 @@ export function traffic(scene,logo){
       const p=v.pos
       if(Math.abs(kickX)+Math.abs(kickZ)>.05){
         const x=p.x+kickX*dt,z=p.z+kickZ*dt
-        if(!blocked(x,z,v.angle,v.cycling)){
+        if(!blocked(x,z,v.angle,v)){
           p.x=x;p.z=z;v.road=nearest(x,z)
         }
         v.angle+=spin*dt
@@ -167,9 +165,17 @@ export function traffic(scene,logo){
           const dx=p.x-mesh.position.x,dz=p.z-mesh.position.z
           const inFront=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
           const across=Math.abs(dx*Math.cos(car.angle)+dz*Math.sin(car.angle))
-          if(inFront<=0||inFront>car.half+4||across>car.width+1.1)car.wait=Math.max(0,car.wait-dt)
+          if(inFront<=0||inFront>car.half+(v.bus?8:4)||across>car.width+(v.bus?1.4:1.1))car.wait=Math.max(0,car.wait-dt)
         }
-        const target=car.wait?0:Math.min(cruise,Math.max(0,(gap-car.half-car.ahead.half-1.68)*.8))
+        // Leave braking room behind the player coach, including when parked.
+        let clearance=gap-car.half-car.ahead.half-1.68
+        if(v.bus&&mesh.position.distanceToSquared(p)<35**2){
+          const dx=p.x-mesh.position.x,dz=p.z-mesh.position.z
+          const along=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
+          const across=dx*Math.cos(car.angle)+dz*Math.sin(car.angle)
+          if(along>0&&Math.abs(across)<car.width+1.45)clearance=Math.min(clearance,along-car.half-7.5)
+        }
+        const target=car.wait?0:Math.min(cruise,Math.max(0,clearance*.8))
         car.speed=Math.min(target,car.speed+dt*2.6)
         const previous=car.s
         car.s=start+T.MathUtils.euclideanModulo(car.s+car.speed*dt*dir-start,end-start)
@@ -193,7 +199,7 @@ export function traffic(scene,logo){
         car.speed=0;car.wait=1.6
         v.speed=v.lift=v.slip=0
         const x=p.x+nx*(depth+.04),z=p.z+nz*(depth+.04)
-        if(!blocked(x,z,v.angle,v.cycling)){
+        if(!blocked(x,z,v.angle,v)){
           p.x=x;p.z=z;v.road=nearest(x,z)
         }
         if(impact>1){

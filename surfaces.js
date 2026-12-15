@@ -68,7 +68,7 @@ export function groundHeight(x,z){
 }
 
 // Check the car footprint rather than constraining the centre to a street.
-export function blocked(x,z,angle,cycling=false){
+export function blocked(x,z,angle,{cycling,bus}={}){
   const dx=Math.sin(angle),dz=-Math.cos(angle)
   if(cycling){
     for(let i=-.96;i<=.96;i+=.24){
@@ -77,8 +77,10 @@ export function blocked(x,z,angle,cycling=false){
     }
     return false
   }
-  for(let i=-1.95;i<=2;i+=.48)for(let j=-.9;j<=.91;j+=.45){
-    if(surface(x+dx*i-dz*j,z+dz*i+dx*j)>kerb)return true
+  const length=bus?6:1.95,width=bus?1.3:.9
+  for(let i=-length;i<=length;i+=length/Math.ceil(length/.49))for(let j=-3;j<=3;j++){
+    const lateral=j*width/3
+    if(surface(x+dx*i-dz*lateral,z+dz*i+dx*lateral)>kerb)return true
   }
   return false
 }

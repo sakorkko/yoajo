@@ -76,6 +76,7 @@ export function coach(logo,green){
     bus.add(mesh)
   }
   const parts=[]
+  const metal=new T.MeshStandardMaterial({vertexColors:true})
   function part(geo,x,y,z,color){
     geo.translate(x,y,z)
     const rgb=new T.Color(color)
@@ -91,12 +92,64 @@ export function coach(logo,green){
     part(new T.BoxGeometry(.35,.05,.06),s*1.38,2.44,-5.7,black)
     part(new T.BoxGeometry(.13,.41,.19),s*1.51,2.29,-5.74,black)
     for(const z of [-3.65,3.4]){
+      const first=parts.length
       for(const [r,x,color] of [[.575,1.263,black],[.515,1.288,'#242327'],[.306,1.303,'#c7bab0'],[.2,1.313,'#827973'],[.105,1.322,ivory]]){
         part(new T.CylinderGeometry(r,r,.18,32).rotateZ(Math.PI/2),s*(x-.09),.52,z,color)
       }
       for(let i=0;i<10;i++)part(new T.CylinderGeometry(.023,.023,.02,8).rotateZ(Math.PI/2),s*1.314,.52+.247*Math.sin(i*Math.PI/5),z+.247*Math.cos(i*Math.PI/5),black)
+      const wheel=new T.Mesh(mergeGeometries(parts.splice(first)).translate(-s*1.17,-.52,-z),metal)
+      wheel.position.set(s*1.17,.52,z)
+      wheel.rotation.order='YXZ'
+      wheel.name='wheel'
+      bus.add(wheel)
     }
   }
-  bus.add(new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true})))
+  bus.add(new T.Mesh(mergeGeometries(parts),metal))
   return bus
+}
+
+// Share coach geometry and lettering with traffic, keeping the player lights independent.
+export function playableBus(coaches,brakes){
+  const group=new T.Group()
+  const body=coaches[0].clone()
+  group.add(body)
+  const wheels=body.children.filter(m=>m.name==='wheel').sort((a,b)=>a.position.z-b.position.z)
+  const struts=[]
+  const head=new T.MeshBasicMaterial({color:0xffffed})
+  for(const s of [-1,1]){
+    const lamp=new T.SpotLight(0xffeed2,240,65,.48,.78,1.35)
+    lamp.position.set(s*.88,.94,-6.06)
+    lamp.target.position.set(s*1.55,-.4,-20)
+    const lens=new T.Mesh(new T.CircleGeometry(.115,24),head)
+    lens.rotation.y=Math.PI
+    lens.position.set(s*.88,.94,-6.012)
+    const tail=new T.Mesh(new T.BoxGeometry(.24,.21,.046),brakes)
+    tail.position.set(s*.88,.94,6.01)
+    const strut=new T.Mesh(new T.BoxGeometry(.22,1,.29),new T.MeshStandardMaterial({color:0x393e47}))
+    struts.push(strut)
+    body.add(lamp,lamp.target,lens,tail,strut)
+  }
+  function livery(green){
+    const source=coaches[Number(green)]
+    source.children.forEach((m,i)=>{body.children[i].material=m.material})
+    body.children[source.children.length-1].geometry=source.children.at(-1).geometry
+  }
+  function wheelie(lift){
+    const angle=lift*.61
+    // Extend the suspension so the long rear overhang clears the road.
+    const extra=Math.max(0,2.6*Math.sin(angle)+.18*Math.cos(angle)-.49)
+    body.rotation.x=angle
+    body.position.set(0,.52,3.4).applyQuaternion(body.quaternion).negate()
+    body.position.y+=.52+extra
+    body.position.z+=3.4
+    struts.forEach((strut,i)=>{
+      const p=wheels[i+2].position
+      p.y=.52-extra*Math.cos(angle)
+      p.z=3.4+extra*Math.sin(angle)
+      strut.scale.y=extra+.24
+      strut.rotation.x=-angle
+      strut.position.set(p.x*.8,(p.y+.52)/2,(p.z+3.4)/2)
+    })
+  }
+  return {group,wheels,livery,wheelie}
 }

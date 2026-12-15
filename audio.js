@@ -36,9 +36,50 @@ function soundBuffer(audio, duration, sample) {
 // Starts the continuous audio graph from a browser gesture.
 export function createAudio() {
   const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext
-  if (!AudioContext) return { update() {}, silence() {} }
+  if (!AudioContext) return { update() {}, silence() {}, horn() {}, stopHorn() {} }
   const audio = new AudioContext()
   if (audio.state === 'suspended') audio.resume().catch(() => {})
+
+  // The horn stays independent so cycling never opens the engine mix.
+  const horns = gain(audio, 0, audio.destination)
+  const brass = gain(audio, 0, horns)
+  const reed = gain(audio, 0, horns)
+  for (const hz of [398, 503]) {
+    oscillator(audio, [0, 1, .52, .69, .27, .33, .12, .17], [0, 0, .14, .3, 0, .08, .1, .06], hz, brass)
+  }
+  const squeak = oscillator(audio, [0, .85, .74, .47, .24, .12], [0, .13, 0, .25, 0, .08], 660, reed)
+  let squeezedAt = 0
+
+  function horn(cycling, down) {
+    const now = audio.currentTime
+    horns.gain.setTargetAtTime(.32, now, .003)
+    if (down) squeezedAt = now
+    if (!cycling) {
+      if (down) brass.gain.cancelScheduledValues(now)
+      brass.gain.setTargetAtTime(down ? .42 : 0, down ? now : Math.max(now, squeezedAt + .09), down ? .009 : .027)
+      return
+    }
+    // A squeeze expels a finite puff. The refill chirps even after a short tap.
+    const t = down ? now : Math.max(now, squeezedAt + .115)
+    const duration = down ? .39 : .18
+    const pitch = squeak.frequency
+    pitch.cancelScheduledValues(t)
+    pitch.setValueAtTime(down ? 430 : 920, t)
+    pitch.exponentialRampToValueAtTime(down ? 815 : 1090, t + .035)
+    pitch.exponentialRampToValueAtTime(down ? 495 : 680, t + duration)
+    reed.gain.cancelScheduledValues(t)
+    reed.gain.setTargetAtTime(down ? .39 : .23, t, .006)
+    reed.gain.setTargetAtTime(0, t + duration * .57, duration * .13)
+  }
+
+  function stopHorn() {
+    const now = audio.currentTime
+    horns.gain.setTargetAtTime(0, now, .005)
+    brass.gain.cancelScheduledValues(now)
+    brass.gain.setTargetAtTime(0, now, .006)
+    reed.gain.cancelScheduledValues(now)
+    reed.gain.setTargetAtTime(0, now, .006)
+  }
 
   const master = gain(audio, 0, audio.destination)
   const mix = audio.createDynamicsCompressor()
@@ -73,6 +114,9 @@ export function createAudio() {
   const asphalt = filter(audio, 'bandpass', 1100, 0.67, roadHiss)
   const scrub = filter(audio, 'bandpass', 760, 0.95, brakeScrub)
   const boost = filter(audio, 'bandpass', 1300, 3.6, intakeAir)
+  const spool = gain(audio, 0, mix)
+  const turbine = oscillator(audio, [0, 1, .16], [0, 0, .08], 610, spool)
+  noise.connect(filter(audio, 'lowpass', 22, .6, gain(audio, 740, turbine.detune)))
   const valve = gain(audio, 0, mix)
   const release = filter(audio, 'bandpass', 2800, 1.35, valve)
   const squeal = gain(audio, 0, mix)
@@ -94,7 +138,8 @@ export function createAudio() {
   let previousGear
   let shiftUntil = 0
   let shiftPitch = 0
-  let previousLoad = 0
+  let pressure = 0
+  let previousTime = audio.currentTime
 
   function update({ rpm, speed, throttle, slide, slip, gear, muted }) {
     const now = audio.currentTime
@@ -105,15 +150,24 @@ export function createAudio() {
     const rolling = clamp01((velocity - 0.45) / 39) ** 0.72
     const sideways = clamp01(Math.abs(slip) * (slide ? 3.1 : 2.1) + (slide ? 0.12 : 0))
     const shifting = previousGear !== undefined && gear !== previousGear && velocity > 4 && now >= shiftUntil
-    if (!muted && previousLoad > .48 && (shifting || !load)) {
+    const dt = Math.min(.1, now - previousTime)
+    previousTime = now
+    if (!muted && pressure > .32 && (shifting || !load)) {
+      // Short bypass on a shift, longer flutter under sudden throttle lift.
+      const level = pressure * (shifting ? .17 : .32)
       valve.gain.cancelScheduledValues(now)
-      valve.gain.setValueAtTime(valve.gain.value, now)
-      valve.gain.linearRampToValueAtTime(.13 * previousLoad, now + .012)
-      valve.gain.setTargetAtTime(0, now + .012, .082)
-      release.frequency.setValueAtTime(2350, now)
-      to(release.frequency, 880, .105)
+      release.frequency.cancelScheduledValues(now)
+      release.frequency.setValueAtTime(1750 + pressure * 1700, now)
+      to(release.frequency, 760, shifting ? .062 : .16)
+      for (let i = 0; i < (shifting ? 1 : 4); i++) {
+        const t = now + i * .073 + i * i * .006
+        valve.gain.setTargetAtTime(level * .6 ** i, t, .004)
+        valve.gain.setTargetAtTime(0, t + .022, .035)
+      }
+      pressure *= shifting ? .49 : .12
     }
-    previousLoad = muted ? 0 : load * rev
+    const target = muted ? 0 : load * clamp01((rev - .16) * 1.36)
+    pressure += (target - pressure) * (1 - Math.exp(-dt * (load ? 4 : 7)))
     if (shifting) {
       shiftPitch = gear > previousGear ? 0.039 : -0.032
       shiftUntil = now + 0.154
@@ -133,8 +187,10 @@ export function createAudio() {
     to(intake.frequency, 240 + 440 * rev + 600 * engineLoad, 0.13)
     to(combustion.gain, 0.046 + 0.028 * rev + 0.092 * engineLoad, 0.068)
     to(exhaust.gain, 0.093 + 0.089 * engineLoad - 0.032 * rev, 0.061)
-    to(boost.frequency, 920 + rev * 1750, 0.11)
-    to(intakeAir.gain, 0.1 * engineLoad * rev ** 1.7, 0.076)
+    to(turbine.frequency, 570 + 1680 * pressure, load ? .12 : .21)
+    to(spool.gain, .026 * pressure ** 1.6, .09)
+    to(boost.frequency, 970 + pressure * 1860, .085)
+    to(intakeAir.gain, .165 * pressure ** 1.35, .074)
 
     to(rumble.frequency, 165 + 215 * rolling, 0.13)
     to(asphalt.frequency, 840 + 820 * rolling, 0.13)
@@ -149,9 +205,12 @@ export function createAudio() {
 
   function silence() {
     previousGear = undefined
-    previousLoad = 0
+    pressure = 0
+    stopHorn()
+    valve.gain.cancelScheduledValues(audio.currentTime)
+    valve.gain.setTargetAtTime(0, audio.currentTime, .01)
     master.gain.setTargetAtTime(0, audio.currentTime, 0.024)
   }
 
-  return { update, silence }
+  return { update, silence, horn, stopHorn }
 }

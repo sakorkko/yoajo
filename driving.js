@@ -40,7 +40,14 @@ export function place(x,z,reverse=false){
   v.road=nearest(x,z)
   v.angle=v.road.street.angle+(reverse?Math.PI:0)
   v.speed=v.steer=v.slip=v.lift=0
-  v.pos.set(v.road.x,groundHeight(v.road.x,v.road.z),v.road.z)
+  x=v.road.x;z=v.road.z
+  // The coach straddles both traffic lanes when spawned on the centreline.
+  if(v.bus){
+    const offset=v.road.street.name==='Siltatie'?1.43:1.74
+    const u=x+offset*Math.cos(v.angle),w=z+offset*Math.sin(v.angle)
+    if(!blocked(u,w,v.angle,v)){x=u;z=w}
+  }
+  v.pos.set(x,groundHeight(x,z),z)
 }
 
 export function drive(dt,gas,brake,hand,input,wheelie=false){
@@ -58,17 +65,17 @@ export function drive(dt,gas,brake,hand,input,wheelie=false){
     v.speed=Math.max(0,v.speed+dt*(brake||hand?-5:effort-resistance))
     v.angle+=steering*Math.min(speed*.39,1.52)*dt
   }else{
-    const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:9.3-speed*.1):0
+    const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:(v.bus?5.8:9.3)-speed*.1):0
     const drag=(hand?9:.84)+speed*speed*.0027+(grass?1.2+speed*.19:0)
     v.speed=MathUtils.clamp(v.speed+push*dt,-9,50)
     v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
-    const turn=steering*Math.sign(v.speed)*Math.min(speed*.217,1.9,22/Math.max(1,speed))
+    const turn=steering*Math.sign(v.speed)*Math.min(speed*(v.bus?.098:.217),v.bus?.92:1.9,22/Math.max(1,speed))
     v.angle+=turn*dt*(hand?1.52:grass?.78:1)
-    v.slip=MathUtils.damp(v.slip,steering*Math.min(.61,speed*(hand?.028:grass?.012:.004)),hand?4:6,dt)
+    v.slip=MathUtils.damp(v.slip,steering*Math.min(v.bus?.22:.61,speed*(hand?.028:grass?.012:.004)),hand?4:6,dt)
   }
   const step=v.speed*dt
   const x=p.x+step*Math.sin(v.angle-v.slip),z=p.z-step*Math.cos(v.angle-v.slip)
-  if(blocked(x,z,v.angle,v.cycling)){
+  if(blocked(x,z,v.angle,v)){
     v.angle=oldAngle
     v.slip=0
     v.speed=v.lift=0

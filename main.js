@@ -60,9 +60,9 @@ function selectRide(name){
   drivers.reset()
   v.cycling=active
   el('action').textContent=(active?'Pedal':'Drive')+' • Shift to wheelie'
-  el('handbrake').hidden=active
   el('resume').textContent=active?'Resume ride':'Resume drive'
   el('controls').textContent=active?'W to pedal • A/D to steer • S or Space to brake • Hold Shift to wheelie':'WASD or arrows to drive • Hold brake to reverse • Space to drift • Hold Shift to wheelie'
+  el('controls').textContent+=' • Shift + Space to drift on a wheelie'
   el('neon').hidden=el('neon').previousElementSibling.hidden=active||v.bus
   v.speed=v.slip=v.steer=v.lift=0
   wheels=rides[name].wheels
@@ -322,7 +322,7 @@ function render(dt){
       drivers.step(step,v,nearest)
     }
     for(const wheel of wheels)wheel.rotation.x-=travelled/(v.bus?.52:.34)
-    if(v.cycling&&gas&&!brake&&!slide)trike.pedal(travelled)
+    if(v.cycling&&gas&&!brake&&(!slide||wheelie))trike.pedal(travelled)
     hud(gas,slide)
     if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
   }else if(!dragging)orbit+=dt*.23
@@ -344,7 +344,11 @@ function render(dt){
     body.position.copy(axle).applyQuaternion(body.quaternion).negate().add(axle)
   }
   trike.bulb.scale.y=T.MathUtils.damp(trike.bulb.scale.y,keys.has('KeyH')?.024:.049,24,dt)
-  const follow=angle-v.slip*.72+orbit+(view===2?0:lift*(v.cycling?.41:v.bus?-.74:.66))
+  if(v.cycling){
+    trike.cat.rotation.set(-.35*lift,.34*Math.sin(performance.now()*.0016),-.16*v.steer)
+  }
+  const swing=1-T.MathUtils.smoothstep(Math.abs(v.slip),.04,.46)
+  const follow=angle+orbit+(view===2?0:lift*swing*(v.cycling?.41:v.bus?-.74:.66)-v.slip*.85)
   const hood=!tuning&&view===2
   const back=v.bus?(hood?-6.24:(tuning?15:view?20:14+lift*3.5)+Math.max(0,1-camera.aspect)*10):v.cycling?(hood?-.27:tuning?3.2:view?6:4.45):hood?-1.35:(tuning?6.7:view?10:6.85)+Math.max(0,1-camera.aspect)*4.5
   const height=v.bus?(hood?2.54+lift*6:tuning?3.5:view?8:4.85+lift*1.6):v.cycling?(hood?1.64+lift*.28:tuning?1.22:view?3.1:1.98):hood?1.39+lift*.54:tuning?1.62:view?4.6:2.48
@@ -359,7 +363,7 @@ function render(dt){
   softbox.intensity=tuning?135:42
   sky.sun.target.position.copy(p)
   sky.sun.position.copy(p).add(sky.offset)
-  sky.update(camera,dt);light.update(brake||slide,!tuning&&!v.cycling&&!v.bus&&slide&&Math.abs(v.speed)>6,dt)
+  sky.update(camera,dt);light.update(brake||slide,!tuning&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2].position)
   drivers.draw(v,camera)
   renderer.render(scene,camera)
 }

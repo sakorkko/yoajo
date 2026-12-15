@@ -56,23 +56,37 @@ export function drive(dt,gas,brake,hand,input,wheelie=false){
   v.steer=MathUtils.damp(v.steer,input,10,dt)
   const oldAngle=v.angle
   const grass=onGrass(p.x,p.z)
-  const raised=wheelie&&!brake&&!hand&&v.speed>1
+  const raised=wheelie&&!brake&&v.speed>1
   v.lift=MathUtils.damp(v.lift,raised?1:0,raised?4:6,dt)
-  const steering=v.steer*(1-.78*v.lift)
+  const combo=wheelie&&hand&&!brake
+  const momentum=v.cycling?MathUtils.smoothstep(v.speed,1,5):MathUtils.smoothstep(v.speed,3,12)
+  const slide=combo||(!v.cycling&&hand)?momentum:0
+  const steering=v.steer*(1-v.lift*(.78-.66*slide))
+  let yaw,rollingSlip=0
   if(v.cycling){
     const effort=gas?2.45:0
     const resistance=.15+speed*speed*.023+(grass?.7:0)
-    v.speed=Math.max(0,v.speed+dt*(brake||hand?-5:effort-resistance))
-    v.angle+=steering*Math.min(speed*.39,1.52)*dt
+    v.speed=Math.max(0,v.speed+dt*(brake||(hand&&!combo)?-5:effort-resistance-slide*.6))
+    yaw=steering*Math.min(speed*.39,1.52)
   }else{
     const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:(v.bus?5.8:9.3)-speed*.1):0
-    const drag=(hand?9:.84)+speed*speed*.0027+(grass?1.2+speed*.19:0)
+    const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
+    const drag=(hand?handDrag:.84)+speed*speed*.0027+(grass?1.2+speed*.19:0)
     v.speed=MathUtils.clamp(v.speed+push*dt,-9,50)
     v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
+
     const turn=steering*Math.sign(v.speed)*Math.min(speed*(v.bus?.098:.217),v.bus?.92:1.9,22/Math.max(1,speed))
-    v.angle+=turn*dt*(hand?1.52:grass?.78:1)
-    v.slip=MathUtils.damp(v.slip,steering*Math.min(v.bus?.22:.61,speed*(hand?.028:grass?.012:.004)),hand?4:6,dt)
+    yaw=turn*(grass?.78:1)*(1+slide*(v.bus?.86:.33))
+    rollingSlip=steering*Math.min(.2,speed*(grass?.012:.004))
   }
+  // With the rear tyres sliding, the body rotates faster than the direction of travel.
+  // As grip returns, split the correction between turning the body and pulling the path around.
+  const grip=slide?1.22:grass?3.2:4.6
+  const limit=v.bus?.88:.76
+  const slip=MathUtils.clamp(v.slip+yaw*slide*dt,-limit,limit)
+  v.slip=MathUtils.damp(slip,rollingSlip,grip,dt)
+  if(!hand)v.angle-=MathUtils.clamp(slip-v.slip,-.53*dt,.53*dt)*momentum
+  v.angle+=yaw*dt
   const step=v.speed*dt
   const x=p.x+step*Math.sin(v.angle-v.slip),z=p.z-step*Math.cos(v.angle-v.slip)
   if(blocked(x,z,v.angle,v)){

@@ -75,7 +75,7 @@ export function lighting(scene,car,lamps,road,coupe){
     tint(color){
       under.color.set(color);neon.material.color.set(color)
     },
-    update(braking,drifting,dt){
+    update(braking,drifting,dt,axle){
       contact.visible=neon.visible=coupe.visible
       for(const sprite of smoke)if(sprite.visible){
         sprite.scale.addScalar(dt*2.7)
@@ -88,7 +88,7 @@ export function lighting(scene,car,lamps,road,coupe){
         interval=0
         for(const side of [-1,1]){
           const sprite=smoke[puff++%smoke.length]
-          sprite.position.set(side*(.91+Math.random()*.25),.24,1.58)
+          sprite.position.set(side*(Math.abs(axle.x)+Math.random()*.16),.24,axle.z+.14)
           car.localToWorld(sprite.position)
           sprite.scale.setScalar(.93)
           sprite.material.opacity=.46

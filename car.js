@@ -520,7 +520,7 @@ export function createTrike(){
   tube(silver,.018,stem,[0,1.05,-.35])
   tube(silver,.016,[-.34,1.05,-.35],[.34,1.05,-.35])
   oval(rubber,0,.91,.2,.125,.043,.16)
-  oval(red,0,.84,.325,.052,.025,.022)
+  oval(red,0,.84,.869,.052,.025,.022)
   oval(white,0,1.05,-.404,.045,.04,.034)
   ring(group,silver,.085,.315,.08,.105,.012)
   ring(group,silver,.085,.34,.63,.043,.009)
@@ -549,7 +549,53 @@ export function createTrike(){
   group.add(bell)
   ring(group,silver,-.17,1.123,-.486,.062,.005).rotation.y=0
   oval(rubber,-.17,1.123,-.473,.055,.055,.005)
+  // Woven pannier on a rack that clears the rear tyre.
+  const wicker=finish(0xae622d),cane=finish(0xe4aa60)
+  const fur=finish(0xf58329),cream=finish(0xffeed4),stripe=finish(0x9b3b13)
+  for(const s of [-1,1]){
+    tube(silver,.012,[s*.077,.34,.63],[s*.158,.739,.85])
+    tube(silver,.012,[s*.158,.739,.85],[s*.158,.739,.428])
+    tube(silver,.012,[s*.158,.739,.428],[0,.79,.2])
+  }
+  const basket=new THREE.Mesh(new THREE.CylinderGeometry(.243,.192,.244,40),wicker)
+  basket.position.set(0,.866,.664);basket.scale.z=.87;group.add(basket)
+  for(let i=0;i<13;i++){
+    const hoop=ring(group,i%2?cane:wicker,0,.748+i*.02,.664,.195+i*.0042,i===12?.016:.009)
+    hoop.rotation.set(Math.PI/2,0,0);hoop.scale.y=.87
+  }
+  for(let i=0;i<32;i++){
+    const a=i*Math.PI/16,x=Math.cos(a),z=Math.sin(a)*.87
+    tube(cane,.006,[.197*x,.75,.664+.197*z],[.248*x,.99,.664+.248*z])
+  }
+  oval(shorts,0,.99,.664,.234,.026,.202)
+  oval(fur,0,.994,.674,.143,.157,.129)
+  oval(cream,0,1.02,.779,.09,.116,.048)
+  for(const s of [-1,1])oval(cream,s*.101,1,.862,.047,.034,.054)
+  const tail=new THREE.CatmullRomCurve3([[.13,1,.68],[.24,1.034,.713],[.295,.945,.738],[.288,.811,.768],[.342,.799,.8]].map(p=>new V(...p)))
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(tail,24,.029,10,false),fur))
+  oval(cream,.342,.799,.8,.034,.033,.031)
   batchMeshes(group)
+  const cat=new THREE.Group(),pink=finish(0xf47f83)
+  const faceStart=group.children.length
+  oval(fur,0,0,0,.142,.118,.119)
+  for(const s of [-1,1]){
+    for(const inner of [false,true]){
+      const ear=new THREE.Mesh(new THREE.ConeGeometry(inner?.044:.064,inner?.093:.143,4),inner?pink:fur)
+      ear.position.set(s*.093,.097,inner?.042:.004)
+      ear.rotation.z=-s*.32;ear.rotation.y=.78;group.add(ear)
+    }
+    oval(rubber,s*.055,.008,.109,.021,.027,.014)
+    oval(white,s*.05,.017,.122,.006,.007,.004)
+    oval(cream,s*.029,-.039,.111,.048,.036,.023)
+    oval(stripe,s*.046,.075,.08,.011,.036,.017).rotation.z=-s*.26
+    for(let i=0;i<3;i++)tube(cream,.002,[s*.058,-.04,.127],[s*.165,-.026-i*.021,.108])
+  }
+  oval(stripe,0,.081,.083,.012,.037,.019)
+  oval(pink,0,-.023,.135,.017,.012,.009)
+  cat.add(...group.children.slice(faceStart))
+  batchMeshes(cat)
+  cat.position.set(0,1.147,.744)
+  group.add(cat)
   const bulb=oval(jersey,-.17,1.123,-.306,.048,.049,.067)
   const lamp=new THREE.SpotLight(0xe4f6ff,55,26,.55,.72,1.45)
   lamp.position.set(0,1.05,-.46)
@@ -576,5 +622,5 @@ export function createTrike(){
     }
   }
   pedal(0)
-  return {group,wheels,bulb,pedal,setPaint:color=>frame.color.set(color)}
+  return {group,wheels,bulb,cat,pedal,setPaint:color=>frame.color.set(color)}
 }

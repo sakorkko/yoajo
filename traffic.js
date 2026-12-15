@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {coach} from './bus.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {point,heading,paint} from './stage.js'
 import {blocked,groundHeight} from './surfaces.js'
@@ -43,15 +44,16 @@ const [[x0,z0],[x1,z1]]=town.bridge
 const bearing=Math.atan2(x1-x0,z0-z1)
 function locate(car){
   const {s,dir,bridge,mesh}=car
+  const offset=dir*(car.bus?2.36:2)
   let angle
   if(bridge){
     angle=bearing
-    const x=x0+s*Math.sin(angle)+dir*2*Math.cos(angle)
-    const z=z0-s*Math.cos(angle)+dir*2*Math.sin(angle)
+    const x=x0+s*Math.sin(angle)+offset*Math.cos(angle)
+    const z=z0-s*Math.cos(angle)+offset*Math.sin(angle)
     mesh.position.set(x,groundHeight(x,z),z)
   }else{
     angle=heading(s)
-    mesh.position.copy(point(s,dir*2))
+    mesh.position.copy(point(s,offset))
   }
   car.angle=angle+(dir<0?Math.PI:0)
   mesh.rotation.y=-car.angle
@@ -60,12 +62,12 @@ function locate(car){
 // Test both vehicles' longitudinal and lateral axes, retaining the shortest exit.
 function contact(v,car){
   const p=car.mesh.position,dx=v.pos.x-p.x,dz=v.pos.z-p.z
-  if(dx*dx+dz*dz>25)return
+  if(dx*dx+dz*dz>(car.half+3)**2)return
   const w=v.cycling?.56:.97,l=v.cycling?.97:2.22
   let depth=Infinity,nx,nz
   for(const a of [car.angle,car.angle+Math.PI/2,v.angle,v.angle+Math.PI/2]){
     const x=Math.cos(a),z=Math.sin(a),d=x*dx+z*dz
-    const overlap=.9*Math.abs(Math.cos(a-car.angle))+2.16*Math.abs(Math.sin(a-car.angle))+
+    const overlap=car.width*Math.abs(Math.cos(a-car.angle))+car.half*Math.abs(Math.sin(a-car.angle))+
       w*Math.abs(Math.cos(a-v.angle))+l*Math.abs(Math.sin(a-v.angle))-Math.abs(d)
     if(overlap<=0)return
     if(overlap<depth){
@@ -76,7 +78,8 @@ function contact(v,car){
   return {nx,nz,depth}
 }
 
-export function traffic(scene){
+export function traffic(scene,logo){
+  const coaches=[coach(logo,false),coach(logo,true)]
   const models=[0x9e252b,0xd5dee6,0x34659a,0x526159,0xc28835,0x555869].map((c,i)=>body(c,i%2))
   const beams=paint(128,256,c=>{
     const g=c.createRadialGradient(64,185,0,64,185,66)
@@ -86,23 +89,27 @@ export function traffic(scene){
   const pool=new T.MeshBasicMaterial({map:beams,transparent:true,opacity:.38,depthWrite:false,blending:T.AdditiveBlending})
   const head=new T.MeshBasicMaterial({color:0xe6faff})
   const lens=new T.BoxGeometry(.4,.13,.05),beam=new T.PlaneGeometry(5,10)
+  const roundLamp=new T.CircleGeometry(.117,24).rotateY(Math.PI)
   const cars=[]
   for(const bridge of [false,true])for(const dir of [-1,1]){
     const start=bridge?-202:-65,end=bridge?621:1302,count=bridge?6:11
     const lane=[]
     for(let i=0;i<count;i++){
-      const mesh=models[cars.length%models.length].clone()
+      const bus=bridge?i===2:i===4||i===9
+      const half=bus?6:2.16,width=bus?1.31:.9
+      const mesh=(bus?coaches[(dir>0)!==(i===9)?1:0]:models[cars.length%models.length]).clone()
       const rear=new T.MeshBasicMaterial({color:0xff1225})
       for(const side of [-1,1])for(const front of [true,false]){
-        const lamp=new T.Mesh(lens,front?head:rear)
-        lamp.position.set(side*.64,.7,front?-2.137:2.137)
+        const lamp=new T.Mesh(bus&&front?roundLamp:lens,front?head:rear)
+        if(bus&&!front)lamp.scale.set(.6,1.6,1)
+        lamp.position.set(side*(bus?.88:.64),bus?.94:.7,(front?-1:1)*(bus?6.01:2.137))
         mesh.add(lamp)
       }
       const glow=new T.Mesh(beam,pool)
-      glow.rotation.x=-Math.PI/2;glow.position.set(0,.075,-6.7);mesh.add(glow)
+      glow.rotation.x=-Math.PI/2;glow.position.set(0,.075,-half-4.54);mesh.add(glow)
       const cruise=bridge?14:10
       const s=start+(i+(dir===1?.79:.28))*(end-start)/count
-      const car={mesh,rear,dir,bridge,start,end,s,cruise,speed:cruise,wait:0}
+      const car={mesh,bus,half,width,rear,dir,bridge,start,end,s,cruise,speed:cruise,wait:0}
       locate(car);scene.add(mesh);lane.push(car);cars.push(car)
     }
     lane.forEach((car,i)=>car.ahead=lane[(i+dir+count)%count])
@@ -160,9 +167,9 @@ export function traffic(scene){
           const dx=p.x-mesh.position.x,dz=p.z-mesh.position.z
           const inFront=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
           const across=Math.abs(dx*Math.cos(car.angle)+dz*Math.sin(car.angle))
-          if(inFront<=0||inFront>6||across>2)car.wait=Math.max(0,car.wait-dt)
+          if(inFront<=0||inFront>car.half+4||across>car.width+1.1)car.wait=Math.max(0,car.wait-dt)
         }
-        const target=car.wait?0:Math.min(cruise,Math.max(0,(gap-6)*.8))
+        const target=car.wait?0:Math.min(cruise,Math.max(0,(gap-car.half-car.ahead.half-1.68)*.8))
         car.speed=Math.min(target,car.speed+dt*2.6)
         const previous=car.s
         car.s=start+T.MathUtils.euclideanModulo(car.s+car.speed*dt*dir-start,end-start)
@@ -176,7 +183,7 @@ export function traffic(scene){
           remaining=2.7
           const side=(p.x-mesh.position.x)*Math.cos(car.angle)+(p.z-mesh.position.z)*Math.sin(car.angle)>0?1:-1
           mesh.add(reaction)
-          reaction.position.set(side*.76,1.03,-.31)
+          reaction.position.set(side*(car.bus?1.23:.76),car.bus?1.94:1.03,car.bus?-4.84:-.31)
           reaction.rotation.y=side<0?Math.PI:0
           if(!shout.muted){
             shout.currentTime=0
@@ -210,8 +217,8 @@ export function traffic(scene){
         const {mesh,angle,rear}=car,p=mesh.position
         mesh.visible=p.distanceToSquared(v.pos)<240**2
         if(!mesh.visible)continue
-        const x=Math.sin(angle)*1.5,z=-Math.cos(angle)*1.5
-        mesh.rotation.set(Math.atan((groundHeight(p.x+x,p.z+z)-groundHeight(p.x-x,p.z-z))/3),-angle,0,'YXZ')
+        const axle=car.bus?3.5:1.5,x=Math.sin(angle)*axle,z=-Math.cos(angle)*axle
+        mesh.rotation.set(Math.atan((groundHeight(p.x+x,p.z+z)-groundHeight(p.x-x,p.z-z))/(2*axle)),-angle,0,'YXZ')
         rear.color.set(car.speed<car.cruise*.7?0xff7350:0xf01025)
       }
     },

@@ -19,9 +19,10 @@ import town from './town.json' with {type:'json'}
 
 const el=id=>document.getElementById(id)
 const world=el('world'),dialog=el('map'),garage=el('garage')
-const photo=new Image()
+const photo=new Image(),logo=new Image()
+logo.src='./salmela.webp'
 photo.src='./paakontie.jpg'
-await Promise.all([photo.decode(),document.fonts.load('800 14px Barlow'),document.fonts.ready])
+await Promise.all([photo.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),document.fonts.ready])
 const renderer=new T.WebGLRenderer({canvas:world,antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
@@ -37,7 +38,7 @@ window.addEventListener('resize',resize)
 const [sky,asphalt]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo),addNature(scene,landCover(photo))])
 const lamps=streets(scene,asphalt,town)
 scenery(scene,nearest)
-const drivers=traffic(scene)
+const drivers=traffic(scene,logo)
 const coupe=createCar(),trike=createTrike()
 const {brakes}=coupe
 const car=new T.Group()

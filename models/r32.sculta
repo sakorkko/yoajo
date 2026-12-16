@@ -12,7 +12,9 @@ def both(m) = m | mirror(x)
 
 # One control net runs from the leading edge of the bonnet to the tail.
 # The returns at the ends sweep back in plan while the wings stay full width.
-def station(v,h,k,w,base,lead=0,drop=0) = [
+def wingWidth(w) = w-.603*max(0,w-862)
+def station(v,h,k,w,base,lead=0,drop=0) = sectionNet(v,h,k,wingWidth(w),base,lead,drop)
+def sectionNet(v,h,k,w,base,lead,drop) = [
  (-w+41-clamp((base-200)*.07,0,24),v,base),(-w+35-clamp((base-200)*.064,0,22),v,base+15),(-w+5,v,base+.46*(k-base)),(-w,v,k-min(50,.32*(k-base))),(-w,v,k-6),
  (-w+4,v,k),(-w+13,v,k+5),(-808,v,k+.68*(h-k)),(-785,v,h-17),
  (-733,v+lead*.32,h-5-drop*.38),(-661,v+lead*.62,h-8-drop*.66),(-649,v+lead*.68,h-10-drop*.72),
@@ -76,7 +78,7 @@ _pocket = extrude2d([(-292,366),(292,366),(351,535),(-351,535)],2160,2395) | bev
 backBumper = enamel(_rear | cut(_wells) | cut(_pocket))
 plateBack = rubber(box(522,121,15) | bevel(vertical,9,3) | rot(90,0,0) | move(0,-2292,470))
 plateBracket = dark(box(548,122,140,at=(0,-2216,454)))
-lip = rubber(loft([nose(118,2228,835),nose(121,2245,842),nose(145,2248,842),nose(183,2204,836),nose(198,2184,831),nose(199,2130,809)]) | subsurf(2) | cut(_wells))
+lip = rubber(loft([nose(118,2228,835),nose(121,2248.4,842),nose(145,2251.4,842),nose(183,2204,836),nose(198,2184,831),nose(199,2130,809)]) | subsurf(2) | cut(_wells))
 chassis = dark(box(1510,3980,448,at=(0,-25,436)) | cut(_wells))
 liners = dark(pipe(369,353,195,segs=72) | rot(0,90,0) | move(706,axle,318) | mirror(x) | mirror(y) | cut(box(2200,3870,735,at=(0,0,-184))))
 hubs = dark(cyl(353,103,segs=72,axis=x,at=(556,axle,318)) | mirror(x) | mirror(y) | cut(box(2200,3870,725,at=(0,0,-184))))
@@ -193,7 +195,7 @@ grilleBlades = enamel(slat(587,2134,309) | add(slat(630,2119,326)))
 brow = enamel(slat(665,2116,341))
 def edge(u,d,h,l,run) = (u,[(d-89,h-(h-l)*.08),(d-run-24,h),(d-run-6,h),(d-run,h-(h-l)*.04),(d-2,l+(h-l)*.1),(d,l+(h-l)*.035),(d-6,l),(d-80,l)])
 def pairNet(net) = loft(net) | rot(90,0,90) | mirror(x)
-lampSurround = dark(pairNet([edge(272,2143,548,538,5),edge(284,2144,579,536,17),edge(316,2141,649,536,46),edge(333,2140,676,536,50),edge(405,2137,677,536,49),edge(591,2110,680,536,49),edge(646,2100,682,537,49),edge(735,2071,676,537,43),edge(784,2048,666,537,38),edge(814,2020,643,537,28),edge(830,1998,625,532,15),edge(835,1984,598,531,10)]))
+lampSurround = dark(pairNet([edge(272,2143,548,538,5),edge(284,2144,579,536,17),edge(316,2141,649,536,46),edge(333,2140,676,536,50),edge(405,2137,677,536,49),edge(591,2110,680,536,49),edge(646,2100,682,537,49),edge(735,2071,676,537,43),edge(784,2048,666,537,38),edge(814,2020,643,537,28),edge(822,1998,618,533,15),edge(824,1985,594,533,10)]))
 def lens(u,d,h,l) = edge(u,d,h,l,(h-l)*.335)
 _optic = pairNet([lens(289,2151,557,547),lens(306,2150,592,546),lens(333,2147,648,546),lens(345,2145,665,546),lens(440,2140,667,546),lens(587,2119,670,546),lens(618,2111,672,546),lens(659,2101,672,663)])
 reflector = _optic | mat("reflector",color=(.24,.278,.312),metallic=.84,roughness=.24)
@@ -212,7 +214,7 @@ covers = lensCover(_optic | move(0,14,0))
 flashers = pairNet([lens(618,2114,554,545),lens(638,2110,606,545),lens(664,2106,670,545),lens(712,2091,667,545),lens(762,2071,658,545),lens(797,2047,640,545),lens(820,2017,610,545),lens(828,1998,587,545),lens(829,1984,560,547)]) | mat("indicator",color=(.57,.151,.008),emissive=(.12,.016,.001),metallic=.27,roughness=.21)
 
 # Folded returns catch a thin highlight along each wheel opening.
-def fold(a,w,side) = [(u,side*(axle+r*cos(a*pi/180)),318+r*sin(a*pi/180)) for (u,r) in [(w-32,353),(w-5,353),(w+3,354),(w+6,357),(w+6,363),(w+4,368),(w-2,377)]]
+def fold(a,w,side) = [(wingWidth(w)+u,side*(axle+r*cos(a*pi/180)),318+r*sin(a*pi/180)) for (u,r) in [(-32,353),(-5,353),(3,354),(6,357),(6,363),(4,368),(-2,377)]]
 frontArches = enamel(both(sheet([fold(a,w,1) for (a,w) in [(-27,838),(-20,839),(-10,841),(0,847),(10,858),(20,865),(30,868),(40,874),(50,878),(60,880),(70,882),(80,883),(90,883),(100,883),(110,882),(120,881),(130,878),(140,874),(150,870),(160,864),(170,859),(180,852),(190,846),(200,839),(205,836)]],t=2.4) | subsurf(1)))
 rearArches = enamel(both(sheet([fold(a,w,-1) for (a,w) in [(-16,831),(-10,831),(0,829),(10,838),(20,846),(30,854),(40,861),(50,869),(60,874),(70,878),(80,880),(90,881),(100,881),(110,880),(120,878),(130,875),(140,871),(150,867),(160,863),(170,857),(180,852),(190,845),(200,840),(204,839)]],t=2.4) | subsurf(1)))
 
@@ -274,13 +276,13 @@ eyelids = rubber(both(tube([(289,2160,545),(298,2158,567),(334,2124,650),(343,21
 dividers = rubber(both(tube([(616,2130,544),(625,2124,574),(650,2104,641),(661,2080,672)],r=4)))
 def rib(u,d,h) = tube([(u,d,551),(u,d-(h-551)*.35,h)],r=1.6)
 amber = both(union([rib(u,d,h) for (u,d,h) in [(640,2109,604),(646,2108,619),(652,2107,632),(658,2106,650),(664,2105,663),(670,2104,665),(676,2102,665),(682,2100,664),(688,2098,664),(694,2096,663),(700,2095,663),(706,2093,662),(712,2091,660),(718,2088,660),(724,2086,659),(730,2084,658),(736,2082,657),(742,2079,655),(748,2077,654),(754,2074,653),(760,2071,651),(766,2067,650),(772,2063,647),(778,2060,645),(784,2056,641),(790,2052,638),(796,2047,636),(802,2040,629),(808,2032,620),(813,2025,609)]])) | mat("amber",color=(.91,.37,.036),metallic=.47,roughness=.24)
-markers = rubber(both(tube([(829,1981,541),(842,1942,539),(850,1888,538),(856,1818,537),(863,1744,536),(866,1680,535),(868,1626,535),(868,1593,535)],r=3)))
+markers = rubber(both(tube([(829,1981,541),(842,1942,539),(850,1888,538),(855,1818,537),(859,1744,536),(861,1680,535),(863,1626,535),(864,1593,535)],r=3)))
 grilleEdges = rubber(both(tube([(279,2151,540),(334,2109,671)],r=7)))
 hoodLip = rubber(tube([(-333,2110,670),(-163,2113,670),(0,2115,670),(163,2113,670),(333,2110,670)],r=3.1))
 
 
 # Shoulder sipes, raised bead rings and the machined edge of each rim.
-_sipe = extrude2d([(48,310),(48,316.15),(76,316.15),(90,315),(99,311),(105,305),(108,296),(104,296),(95,304),(83,309)],-1.6,1.6) | rot(90,0,90) | rot(90,0,0)
+_sipe = extrude2d([(48,310),(48,316),(76,316),(90,315),(99,311),(105,305),(108,296),(104,296),(95,304),(83,309)],-1.6,1.6) | rot(90,0,90) | rot(90,0,0)
 _sidewall = torus(274,1.3,segs=72,rings=6,at=(0,0,111)) | add(torus(236,1.2,segs=72,rings=6,at=(0,0,111)))
 _detail = _sidewall | add(_sipe | radial(64,axis=z)) | mat("tread",color=(.037,.038,.041),roughness=.92)
 _trim = bright(torus(205,1.65,segs=72,rings=6,at=(0,0,104.5)) | add(torus(31,1.1,segs=36,rings=6,at=(0,0,82.5))))

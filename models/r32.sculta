@@ -15,7 +15,7 @@ r = 0.316
 ax = 1.3075
 axf = 1.449
 axr = -1.258
-tx = 0.77
+tx = 0.78
 
 # Lower body: side profile (Y, Z) across the width, cut by the plan footprint and the cross-section.
 # The bumper top juts ahead of a lamp band raked back under a thin hood lip; the shoulder stays level.
@@ -23,10 +23,10 @@ tx = 0.77
 def side(d) = extrude2d([(2.27 + d, 0.14), (2.34 + d, 0.19), (2.35 + d, 0.36), (2.34 + d, 0.48), (2.30 + d, 0.53),
     (2.29 + d, 0.545), (2.21 + d, 0.70), (2.24 + d, 0.705), (2.23 + d, 0.745), (2.0, 0.79), (0.62, 0.865), (-1.65, 0.89),
     (-2.2, 0.925), (-2.26, 0.90), (-2.275, 0.60), (-2.30, 0.585), (-2.30, 0.37), (-2.25, 0.28), (-1.9, 0.16)], -1, 1) | rot(90, 0, 90)
-def core(d) = extrude2d([(-0.50, 2.36 + d), (0.50, 2.36 + d), (0.64 + d, 2.345 + d), (0.74 + d, 2.31 + d), (0.81 + d, 2.25 + d),
-    (0.84 + d, 2.17 + d), (0.845 + d, 2.05), (0.845 + d, -0.62), (0.86, -0.9), (0.86, -2.05), (0.845, -2.20), (0.80, -2.29),
+def core(d) = extrude2d([(-0.30, 2.36 + d), (0.30, 2.36 + d), (0.45 + d, 2.34 + d), (0.58 + d, 2.30 + d), (0.68 + d, 2.235 + d),
+    (0.76 + d, 2.15 + d), (0.82 + d, 2.06 + d), (0.845 + d, 1.95), (0.845 + d, -0.62), (0.86, -0.9), (0.86, -2.05), (0.845, -2.20), (0.80, -2.29),
     (0.72, -2.345), (-0.72, -2.345), (-0.80, -2.29), (-0.845, -2.20), (-0.86, -2.05), (-0.86, -0.9), (-0.845 - d, -0.62),
-    (-0.845 - d, 2.05), (-0.84 - d, 2.17 + d), (-0.81 - d, 2.25 + d), (-0.74 - d, 2.31 + d), (-0.64 - d, 2.345 + d)], 0, 1.2)
+    (-0.845 - d, 1.95), (-0.82 - d, 2.06 + d), (-0.76 - d, 2.15 + d), (-0.68 - d, 2.235 + d), (-0.58 - d, 2.30 + d), (-0.45 - d, 2.34 + d)], 0, 1.2)
 def nose(d) = side(d) | intersect(core(d))
 # Front openings are real recesses: cut the skin 4 cm deep and fill the floor.
 def hole(region) = nose(0.1) | intersect(region) | cut(nose(-0.04))
@@ -43,32 +43,35 @@ _flares = _flare_r | add(_flare_r | mirror(x))
 _arches = cyl(0.355, 0.5, segs=32, axis=x, at=[(-0.8, axf, r), (0.8, axf, r), (-0.8, axr, r), (0.8, axr, r)])
 _shuts = box(0.04, 0.008, 0.62, at=[(-0.86, 0.55, 0.53), (0.86, 0.55, 0.53), (-0.86, -0.60, 0.53), (0.86, -0.60, 0.53)])
 _grille_hole = box(0.54, 0.36, 0.115, at=(0, 2.35, 0.6325))
-_intake = extrude2d([(-0.25, 0.22), (0.25, 0.22), (0.275, 0.34), (-0.275, 0.34)], -2.6, -2.0) | rot(90, 0, 0)
-    | add(box(0.15, 0.6, 0.06, at=(0.43, 2.3, 0.27)))
+_intake = extrude2d([(-0.50, 0.19), (0.50, 0.19), (0.53, 0.33), (-0.53, 0.33)], -2.6, -2.0) | rot(90, 0, 0)
 _slot = box(0.5, 0.6, 0.04, at=(0, 2.3, 0.45))
-_ducts = box(0.16, 0.6, 0.1, at=[(-0.70, 2.3, 0.25), (0.70, 2.3, 0.25)])
+_ducts = box(0.12, 0.6, 0.1, at=[(-0.66, 2.3, 0.25), (0.66, 2.3, 0.25)])
 _plate_recess = box(0.56, 0.06, 0.15, at=(0, -2.30, 0.47))
-_tail_recess = box(0.47, 0.15, 0.20, at=[(-0.52, -2.32, 0.765), (0.52, -2.32, 0.765)])
-body = paint(side(0) | intersect(_section) | intersect(core(0) | add(_flares)) | cut(_arches) | cut(_shuts)
+_tail_recess = box(0.28, 0.15, 0.20, at=[(-0.52, -2.32, 0.765), (0.52, -2.32, 0.765)])
+    | add(cyl(0.10, 0.15, segs=24, axis=y, at=[(-0.66, -2.32, 0.765), (-0.38, -2.32, 0.765), (0.38, -2.32, 0.765), (0.66, -2.32, 0.765)]))
+body = paint(side(0) | intersect(_section) | intersect(core(0) | add(_flares | intersect(core(0.035)))) | cut(_arches) | cut(_shuts)
     | cut(_plate_recess) | cut(_grille_hole) | cut(_tail_recess) | cut(hole(_intake)) | cut(hole(_slot)) | cut(hole(_ducts)))
 door_strakes = paint(box(1.71, 1.99, 0.02, at=(0, 0.095, 0.30)))
+sill_trim = trim(box(1.66, 1.99, 0.05, at=(0, 0.095, 0.165)))
+rear_band = trim(box(1.5, 0.07, 0.04, at=(0, -2.27, 0.35)))
 handles = trim(box(1.71, 0.12, 0.025, at=(0, -0.42, 0.72)))
 
 # Greenhouse: belt section to a wide roof. Thick C-pillar with the quarter glass raked parallel to it;
 # glass sits 1 cm proud of the painted cabin on a black surround.
 def cabin(d) = loft([(0.85, [(-0.80 - d, 0.62 + d), (0.80 + d, 0.62 + d), (0.80 + d, -1.65 - d), (-0.80 - d, -1.65 - d)]),
-    (1.34 + d, [(-0.735 - d, -0.25 + d), (0.735 + d, -0.25 + d), (0.735 + d, -1.15 - d), (-0.735 - d, -1.15 - d)])])
+    (1.34 + d, [(-0.735 - d, -0.25 + d), (0.735 + d, -0.25 + d), (0.735 + d, -0.90 - d), (-0.735 - d, -0.90 - d)])])
 cab = paint(cabin(0))
 _sides = box(0.6, 5, 2, at=[(-0.95, 0, 1), (0.95, 0, 1)])
-_dlo = extrude2d([(0.42, 0.93), (-0.24, 1.27), (-0.82, 1.27), (-1.08, 0.93)], -1, 1) | rot(90, 0, 90)
-_surround = extrude2d([(0.48, 0.905), (-0.23, 1.30), (-0.85, 1.30), (-1.14, 0.905)], -1, 1) | rot(90, 0, 90)
+_dlo = extrude2d([(0.42, 0.93), (-0.24, 1.27), (-0.76, 1.27), (-1.06, 0.93)], -1, 1) | rot(90, 0, 90)
+_surround = extrude2d([(0.48, 0.905), (-0.23, 1.30), (-0.80, 1.30), (-1.12, 0.905)], -1, 1) | rot(90, 0, 90)
 window_trim = trim(cabin(0.005) | intersect(_surround) | intersect(_sides))
 side_glass = glass(cabin(0.01) | intersect(_dlo) | intersect(_sides))
-b_pillar = trim(box(1.8, 0.07, 0.36, at=(0, -0.60, 1.1)) | intersect(cabin(0.015)) | intersect(_sides))
+b_pillar = trim(box(1.8, 0.10, 0.36, at=(0, -0.60, 1.1)) | intersect(cabin(0.015)) | intersect(_sides))
 windshield = glass(cabin(0.01) | intersect(box(1.46, 0.96, 0.38, at=(0, 0.19, 1.10))))
-rear_glass = glass(cabin(0.01) | intersect(box(1.30, 0.54, 0.36, at=(0, -1.41, 1.10))))
-mirrors = paint(box(0.09, 0.17, 0.1, at=[(-0.885, 0.44, 0.97), (0.885, 0.44, 0.97)]) | bevel(all, 0.025, segs=2))
-mirror_bases = paint(box(0.1, 0.1, 0.06, at=[(-0.82, 0.46, 0.93), (0.82, 0.46, 0.93)]) | bevel(all, 0.02))
+rear_glass = glass(cabin(0.01) | intersect(box(1.30, 0.72, 0.36, at=(0, -1.28, 1.10))))
+_mirror = extrude2d([(0.53, 0.93), (0.53, 1.01), (0.36, 0.995), (0.36, 0.945)], 0.80, 0.91) | rot(90, 0, 90)
+    | add(extrude2d([(0.52, 0.87), (0.40, 0.87), (0.50, 0.95)], 0.76, 0.84) | rot(90, 0, 90))
+mirrors = paint(_mirror | add(_mirror | mirror(x)))
 
 # Front: a black lamp band raked about 27 deg. Each long lens carries one projector in a dark surround
 # in its inner third, with the amber indicator wrapping the corner; a slatted grille sits sunk
@@ -83,12 +86,12 @@ projectors = lens(cyl(0.032, 0.03, segs=20, axis=y, at=_reflector_at, rot=(27, 0
 indicators = fit(nose(0.008) | intersect(box(0.25, 0.42, 0.135, at=[(-0.825, 2.29, 0.6275), (0.825, 2.29, 0.6275)]))) | mat("indicator", color=(1.0, 0.55, 0.1), roughness=0.3)
 grille = trim(nose(-0.02) | intersect(box(0.54, 0.42, 0.115, at=(0, 2.29, 0.6325))))
 slats = bright(nose(-0.012) | intersect(box(0.52, 0.42, 0.012, at=[(0, 2.29, 0.598), (0, 2.29, 0.622), (0, 2.29, 0.646), (0, 2.29, 0.670)])))
-badges = fit(box(0.08, 0.012, 0.04, at=[(-0.18, 2.245, 0.66), (0.5, -2.272, 0.86)])) | mat("badge", color=(0.75, 0.05, 0.05), metallic=0.5, roughness=0.3)
-intake = fit(recess_floor(_intake)) | mat("mesh", color=(0.12, 0.12, 0.13), roughness=0.8)
+badges = fit(box(0.08, 0.012, 0.04, at=(-0.18, 2.245, 0.66)) | add(box(0.03, 0.014, 0.02, at=(0.47, -2.273, 0.86)))) | mat("badge", color=(0.75, 0.05, 0.05), metallic=0.5, roughness=0.3)
+intake = fit(recess_floor(_intake)) | mat("mesh", color=(0.2, 0.2, 0.21), roughness=0.8)
 upper_slot = trim(recess_floor(_slot))
 ducts = trim(recess_floor(_ducts))
-duct_fins = paint(nose(-0.015) | intersect(box(0.16, 0.6, 0.012, at=[(-0.70, 2.3, 0.235), (0.70, 2.3, 0.235), (-0.70, 2.3, 0.265), (0.70, 2.3, 0.265)])))
-chin = trim(nose(0.004) | intersect(box(1.9, 0.42, 0.03, at=(0, 2.29, 0.155))))
+duct_fins = paint(nose(-0.015) | intersect(box(0.12, 0.6, 0.012, at=[(-0.66, 2.3, 0.235), (0.66, 2.3, 0.235), (-0.66, 2.3, 0.265), (0.66, 2.3, 0.265)])))
+chin = trim(nose(0.004) | intersect(box(1.9, 0.75, 0.035, at=(0, 2.2, 0.1575))))
 
 # Rear: two pairs of round lamps recessed 2 cm into the panel, each in a grey ring with a darker core
 # and a smoked square between; a soft bumper ridge, the plate in its recess and the exhaust tucked under.
@@ -97,9 +100,10 @@ tail_rings = bright(cyl(0.092, 0.02, segs=24, axis=y, at=_tail_at))
 taillights = fit(cyl(0.08, 0.024, segs=24, axis=y, at=_tail_at)) | mat("taillight", color=(0.55, 0.03, 0.03), roughness=0.3)
 tail_cores = fit(cyl(0.04, 0.03, segs=16, axis=y, at=_tail_at)) | mat("tailcore", color=(0.38, 0.02, 0.02), roughness=0.3)
 smoked = fit(box(0.07, 0.02, 0.07, at=[(-0.52, -2.255, 0.765), (0.52, -2.255, 0.765)])) | mat("smoked", color=(0.12, 0.12, 0.13), roughness=0.15)
-skyline_strip = bright(box(0.5, 0.02, 0.025, at=(0, -2.275, 0.765)))
-exhaust = fit(pipe(0.045, 0.036, 0.2) | rot(95, 0, 0) | move(0.60, -2.25, 0.24)) | mat("chrome", color=(0.6, 0.6, 0.62), metallic=0.9, roughness=0.3)
-exhaust_bore = trim(cyl(0.036, 0.01, segs=20, axis=y, at=(0.60, -2.33, 0.233)))
+trunk_badge = bright(box(0.10, 0.012, 0.03, at=(0.50, -2.271, 0.86)))
+skyline_strip = paint(box(0.5, 0.02, 0.04, at=(0, -2.275, 0.765)) | bevel(all, 0.006))
+exhaust = fit(pipe(0.045, 0.036, 0.2) | rot(95, 0, 0) | move(-0.45, -2.25, 0.24)) | mat("chrome", color=(0.6, 0.6, 0.62), metallic=0.9, roughness=0.3)
+exhaust_bore = trim(cyl(0.036, 0.01, segs=20, axis=y, at=(-0.45, -2.33, 0.233)))
 plate = fit(box(0.52, 0.01, 0.11, at=(0, -2.28, 0.47))) | mat("plate", color=(0.97, 0.96, 0.92), roughness=0.5)
 
 # Stock GT-R wing: a tilted blade about 0.1 m above the deck on two stanchions, with end plates
@@ -113,11 +117,11 @@ wing = paint(box(1.35, 0.25, 0.04, at=(0, -2.07, 1.035), rot=(-4, 0, 0))
 # Hollow tyre, dark dish with lug ring, six broad bronze spokes on a flat hub set 5 cm behind a polished lip.
 def tyre(px, py) = pipe(r, 0.215, 0.225) | rot(0, 90, 0) | move(px, py, r) | mat("rubber", color=(0.05, 0.05, 0.05), roughness=0.9)
 def barrel(px, py, s) = pipe(0.215, 0.205, 0.2) | rot(0, 90, 0) | add(cyl(0.205, 0.12, segs=24, axis=x))
-    | add(cyl(0.035, 0.01, segs=12, axis=x, at=(s * 0.095, 0, 0))) | move(px, py, r) | mat("barrel", color=(0.06, 0.06, 0.07), roughness=0.6)
-def spokes(px, py, s) = extrude2d([(0.05, -0.02), (0.19, -0.025), (0.19, 0.025), (0.05, 0.02)], 0, 0.03) | rot(0, -90, 0)
+    | move(px, py, r) | mat("barrel", color=(0.06, 0.06, 0.07), roughness=0.6)
+def spokes(px, py, s) = extrude2d([(0.05, -0.025), (0.19, -0.0175), (0.19, 0.0175), (0.05, 0.025)], 0, 0.03) | rot(0, -90, 0)
     | radial(6, axis=x) | add(cyl(0.06, 0.03, segs=18, axis=x, at=(-0.015, 0, 0)))
     | move(px + s * 0.075 + 0.015, py, r) | mat("rim", color=(0.56, 0.48, 0.34), metallic=0.8, roughness=0.35)
-def lip(px, py, s) = pipe(0.215, 0.198, 0.03) | rot(0, 90, 0) | move(px + s * 0.125, py, r) | mat("lip", color=(0.75, 0.73, 0.7), metallic=0.9, roughness=0.25)
+def lip(px, py, s) = pipe(0.215, 0.198, 0.03) | rot(0, 90, 0) | add(cyl(0.03, 0.02, segs=12, axis=x, at=(s * -0.03, 0, 0))) | move(px + s * 0.125, py, r) | mat("lip", color=(0.75, 0.73, 0.7), metallic=0.9, roughness=0.25)
 tyre_fl = tyre(-tx, ax) | group("wheel_fl", pivot=(-tx, ax, r))
 barrel_fl = barrel(-tx, ax, -1) | group("wheel_fl")
 rim_fl = spokes(-tx, ax, -1) | group("wheel_fl")

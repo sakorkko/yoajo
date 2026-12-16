@@ -13,14 +13,14 @@ def both(m) = m | mirror(x)
 # One control net runs from the leading edge of the bonnet to the tail.
 # The returns at the ends sweep back in plan while the wings stay full width.
 def station(v,h,k,w,base,lead=0,drop=0) = [
- (-w+41,v,base),(-w+35,v,base+15),(-w+5,v,base+.46*(k-base)),(-w,v,k-50),(-w,v,k-6),
+ (-w+41-clamp((base-200)*.07,0,24),v,base),(-w+35-clamp((base-200)*.064,0,22),v,base+15),(-w+5,v,base+.46*(k-base)),(-w,v,k-min(50,.32*(k-base))),(-w,v,k-6),
  (-w+4,v,k),(-w+13,v,k+5),(-808,v,k+.68*(h-k)),(-785,v,h-17),
  (-733,v+lead*.32,h-5-drop*.38),(-661,v+lead*.62,h-8-drop*.66),(-649,v+lead*.68,h-10-drop*.72),
  (-625,v+lead*.73,h-12-drop*.77),(-380,v+lead*.93,h-2-drop*.96),(0,v+lead,h+4-drop),
  (380,v+lead*.93,h-2-drop*.96),(625,v+lead*.73,h-12-drop*.77),(649,v+lead*.68,h-10-drop*.72),
  (661,v+lead*.62,h-8-drop*.66),(733,v+lead*.32,h-5-drop*.38),(785,v,h-17),
- (808,v,k+.68*(h-k)),(w-13,v,k+5),(w-4,v,k),(w,v,k-6),(w,v,k-50),
- (w-5,v,base+.46*(k-base)),(w-35,v,base+15),(w-41,v,base)]
+ (808,v,k+.68*(h-k)),(w-13,v,k+5),(w-4,v,k),(w,v,k-6),(w,v,k-min(50,.32*(k-base))),
+ (w-5,v,base+.46*(k-base)),(w-35+clamp((base-200)*.064,0,22),v,base+15),(w-41+clamp((base-200)*.07,0,24),v,base)]
 _skin = sheet([
  station(2000,679,606,826,539,104,23),
  station(1996,686,608,829,537,112,12),
@@ -55,12 +55,15 @@ _wells = cyl(355,510,axis=x,segs=96,at=[(-800,axle,318),(800,axle,318),(-800,-ax
 body = enamel(_skin | cut(_wells) | smooth(55,weighted=false))
 
 # Fascias turn around the corners to the wheel openings.
-def nose(h,d,w) = (h,[(0,d),(435,d-9),(648,d-44),(767,d-93),(w-8,d-164),(w,1900),(w+5,1700),(w+5,1570),(-w-5,1570),(-w-5,1700),(-w,1900),(-w+8,d-164),(-767,d-93),(-648,d-44),(-435,d-9)])
-def tail(h,d,w) = (h,[(0,-d),(-460,6-d),(-690,40-d),(-w+16,83-d),(-w,147-d),(-w,-1960),(-w+8,-1720),(-w+9,-1570),(w+9,-1570),(w+8,-1720),(w,-1960),(w,147-d),(w-16,83-d),(690,40-d),(460,6-d)])
+def nose(h,d,w) = (h,[(0,d),(435,d-9),(648,d-44),(767,d-93),(w-8,d-164),(w,1900),(w+13,1640),(w+13,1420),(w+13,1370),(-w-13,1370),(-w-13,1420),(-w-13,1640),(-w,1900),(-w+8,d-164),(-767,d-93),(-648,d-44),(-435,d-9)])
+def tail(h,d,w) = (h,[(0,-d),(-460,6-d),(-690,40-d),(-w+16,83-d),(-w,147-d),(-w,-1960),(-w-12,-1650),(-w-14,-1420),(-w-14,-1370),(w+14,-1370),(w+14,-1420),(w+12,-1650),(w,-1960),(w,147-d),(w-16,83-d),(690,40-d),(460,6-d)])
 _front = loft([nose(184,2166,821),nose(191,2180,826),nose(230,2188,828),nose(321,2200,836),nose(336,2207,839),nose(355,2223,843),nose(406,2238,852),nose(486,2236,857),nose(525,2214,856),nose(540,2174,854),nose(542,2119,851)]) | subsurf(2)
 _rear = loft([tail(213,2215,808),tail(225,2247,821),tail(274,2256,820),tail(311,2243,816),tail(351,2264,823),tail(470,2301,840),tail(554,2300,847),tail(584,2284,847),tail(596,2244,846),tail(597,2198,840)]) | subsurf(2)
 frontBumper = enamel(_front | cut(_wells))
-backBumper = enamel(_rear | cut(_wells))
+_pocket = extrude2d([(-292,366),(292,366),(351,535),(-351,535)],2160,2395) | bevel(vertical,22,4) | rot(90,0,0)
+backBumper = enamel(_rear | cut(_wells) | cut(_pocket))
+plateBack = rubber(box(522,121,15) | bevel(vertical,9,3) | rot(90,0,0) | move(0,-2292,470))
+plateBracket = dark(box(430,136,68,at=(0,-2226,467)))
 lip = rubber(loft([nose(118,2228,835),nose(121,2245,842),nose(145,2248,842),nose(183,2204,836),nose(198,2184,831),nose(199,2130,809)]) | subsurf(2) | cut(_wells))
 chassis = dark(box(1510,3980,448,at=(0,-25,436)) | cut(_wells))
 liners = dark(pipe(369,353,264,segs=72) | rot(0,90,0) | move(721,axle,318) | mirror(x) | mirror(y) | cut(box(2200,3870,735,at=(0,0,-184))))
@@ -127,3 +130,34 @@ discFL = corner(_disc,-1,axle) | group("wheel_fl")
 discFR = corner(_disc,1,axle) | group("wheel_fr")
 discRL = corner(_disc,-1,-axle) | group("wheel_rl")
 discRR = corner(_disc,1,-axle) | group("wheel_rr")
+
+# Rear valance and recessed combination lamps.
+def panel(h,d,w) = (h,[(0,-d),(311,2-d),(385,4-d),(663,19-d),(w-24,38-d),(w,84-d),(w-4,-2075),(w-22,-2055),(-w+22,-2055),(-w+4,-2075),(-w,84-d),(-w+24,38-d),(-663,19-d),(-385,4-d),(-311,2-d)])
+_tailPanel = loft([panel(594,2220,804),panel(603,2249,813),panel(620,2256,819),panel(760,2255,814),panel(814,2242,806),panel(848,2236,793),panel(894,2218,782),panel(915,2203,771),panel(919,2182,751)]) | subsurf(2)
+def circles(m) = (m | rot(90,0,0) | move(414,-2245,703)) | add(m | rot(90,0,4) | move(659,-2233,703)) | mirror(x)
+tailPanel = enamel(_tailPanel | cut(circles(cyl(93,165,segs=64))))
+bezels = rubber(circles(revolve([(0,-60),(92.9,-60),(92.9,0),(90,4),(86,4),(83,-4),(0,-5)],segs=64)))
+def redLens(m) = m | mat("ruby",color=(.42,.006,.026),metallic=.21,roughness=.17)
+reflectors = redLens(circles(revolve([(0,-22),(85,-22),(85,0),(82,5),(75,6),(62,8),(52,8),(49,7),(47,6),(0,5)],segs=72)))
+tailRings = circles(revolve([(51,6),(52,9),(56,10),(58,8),(60,10),(64,10),(66,8),(68,9),(71,9.5),(74,8),(76,6),(74,5),(51,6)],segs=72)) | mat("taillight",color=(.7,.016,.051),roughness=.25,emissive=(.29,0,.026))
+centres = circles(revolve([(0,3),(46,3),(46,7),(44,10),(38,11),(0,12)],segs=64)) | mat("tailcore",color=(.84,.045,.089),roughness=.25,emissive=(.45,.006,.02))
+def rearMarker(m) = m | rot(90,0,3) | move(536,-2245,704) | mirror(x)
+reverseGaskets = rubber(rearMarker(box(58,91,16) | bevel(vertical,5,3)))
+reverseLenses = rearMarker(box(51,85,11,at=(0,0,5)) | bevel(vertical,4,3)) | mat("smoke",color=(.21,.2,.195),metallic=.33,roughness=.21)
+reverseFlutes = rearMarker(box(47,1.3,1,at=(0,0,11)) | array(19,step=(0,4.2,0)) | move(0,-38,0)) | mat("prism",color=(.38,.36,.33),metallic=.46,roughness=.32)
+tailJoint = dark(both(tube([(328,-2252,601),(327,-2255,688),(329,-2255,729),(339,-2251,760),(362,-2249,789),(386,-2246,800),(414,-2245,803),(658,-2231,807),(744,-2216,804),(783,-2196,795),(807,-2152,762),(824,-2103,732)],r=3)))
+deckJoint = dark(tube([(-369,-2252,787),(-346,-2256,760),(-312,-2258,702),(-300,-2258,695),(0,-2258,693),(300,-2258,695),(312,-2258,702),(346,-2256,760),(369,-2252,787)],r=2.7))
+lock = bright(cyl(15,9,axis=y,at=(0,-2250,804)))
+keyhole = dark(box(14,3,3,at=(0,-2256,804)))
+script = enamel(text3d("SKYLINE",height=31,depth=7) | scale(2.28,1,1) | align(x,center,0) | align(y,center,646) | rot(90,0,0) | move(0,-2253,0))
+badge = bright(text3d("GT",height=20,depth=6) | scale(1.33,1,1) | align(x,center,-249) | align(y,center,796) | rot(90,0,0) | move(0,-2247,0))
+badgeR = text3d("R",height=27,depth=7) | scale(1.55,1,1) | align(x,center,-249) | align(y,center,770) | rot(90,0,0) | move(0,-2249,0) | mat("vermilion",color=(.82,.017,.024),metallic=.24,roughness=.23)
+
+# The wing has a shallow camber between the swept end plates.
+def foil(u,h,d) = (u,[(-h,d+99),(-h-11,d+91),(-h-18,d+40),(-h-23,d-74),(-h-26,d-95),(-h-24,d-101),(-h-11,d-101),(-h+13,d-27),(-h+17,d+48),(-h+11,d+93)])
+blade = enamel(loft([foil(-745,1079,-2087),foil(-735,1085,-2091),foil(-682,1084,-2091),foil(-560,1070,-2080),foil(0,1063,-2072),foil(560,1070,-2080),foil(682,1084,-2091),foil(735,1085,-2091),foil(745,1079,-2087)]) | subsurf(2) | rot(0,90,0))
+def pedestal(h,inn,out,f,b) = (h,[(inn,f),(out-14,f),(out,f-22),(out,b+18),(out-10,b),(inn,b),(inn-4,b+15),(inn-4,f-16)])
+endPlates = enamel(both(loft([pedestal(905,554,736,-1815,-2176),pedestal(928,552,745,-1815,-2178),pedestal(939,580,745,-1826,-2179),pedestal(957,656,744,-1853,-2179),pedestal(1058,685,741,-1969,-2188),pedestal(1098,656,735,-1995,-2189),pedestal(1104,662,727,-2005,-2180)]) | subsurf(2)))
+silencer = bright(cyl(87,405,segs=48,axis=y,at=(-557,-1975,159)))
+tip = bright(revolve([(55,0),(60,4),(60,169),(59,176),(57,178),(53,177),(52,173),(52,0),(55,0)],segs=56) | rot(90,0,0) | move(-557,-2145,149))
+soot = dark(cyl(52,137,axis=y,at=(-557,-2240,149)))

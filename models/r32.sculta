@@ -28,8 +28,8 @@ _skin = sheet([
  station(1910,710,624,851,536,104,0),
  station(1770,739,645,866,533,46),
  station(1690,756,660,872,532),
- station(1650,763,665,875,525),
- station(1580,775,675,876,181),
+ station(1610,769,670,875,508),
+ station(1510,784,682,876,181),
  station(1340,802,694,881,164),
  station(1080,828,712,879,163),
  station(910,843,724,863,160),
@@ -41,9 +41,9 @@ _skin = sheet([
  station(-930,905,805,868,160),
  station(-1180,913,812,880,161),
  station(-1390,920,817,879,167),
- station(-1590,925,821,875,184),
- station(-1655,926,822,873,586),
- station(-1690,927,823,871,594),
+ station(-1440,922,819,875,184),
+ station(-1580,926,822,873,564),
+ station(-1665,927,823,871,575),
  station(-1920,929,828,855,595),
  station(-2050,928,829,840,595,-56),
  station(-2130,924,825,812,595,-81,1),
@@ -62,19 +62,42 @@ _rear = loft([tail(213,2215,808),tail(225,2247,821),tail(274,2256,820),tail(311,
 frontBumper = enamel(_front | cut(_wells))
 backBumper = enamel(_rear | cut(_wells))
 lip = rubber(loft([nose(118,2228,835),nose(121,2245,842),nose(145,2248,842),nose(183,2204,836),nose(198,2184,831),nose(199,2130,809)]) | subsurf(2) | cut(_wells))
-chassis = dark(box(1490,3620,405,at=(0,-25,400)) | cut(_wells))
+chassis = dark(box(1510,3980,448,at=(0,-25,436)) | cut(_wells))
+liners = dark(pipe(369,353,264,segs=72) | rot(0,90,0) | move(721,axle,318) | mirror(x) | mirror(y) | cut(box(2200,3870,735,at=(0,0,-184))))
+hubs = dark(cyl(353,103,segs=72,axis=x,at=(556,axle,318)) | mirror(x) | mirror(y) | cut(box(2200,3870,725,at=(0,0,-184))))
 def sill(v,w) = (-v,[(766,135),(w-4,135),(w,147),(w,164),(w-17,181),(w-31,224),(767,235),(761,160)])
 rockers = enamel(both(loft([sill(995,851),sill(964,854),sill(821,844),sill(-365,841),sill(-748,853),sill(-945,870),sill(-994,870)]) | subsurf(2) | rot(90,0,0)) | cut(_wells))
 
 # Swept side glass and curved screens, with the roof rolled over the gutters.
 def cabin(h,w,f,b) = (h,[(0,f),(w*.63,f-31),(w-65,f-87),(w-10,f-128),(w,f-160),(w,f-340),(w,b+290),(w,b+164),(w-12,b+126),(w-85,b+74),(w*.55,b+12),(0,b),(-w*.55,b+12),(-w+85,b+74),(-w+12,b+126),(-w,b+164),(-w,b+290),(-w,f-340),(-w,f-160),(-w+10,f-128),(-w+65,f-87),(-w*.63,f-31)])
 _canopy = loft([cabin(797,800,875,-1860),cabin(855,797,801,-1790),cabin(982,766,614,-1593),cabin(1155,715,314,-1300),cabin(1254,673,130,-1104),cabin(1284,657,52,-1010),cabin(1292,646,27,-982)]) | subsurf(2) | smooth(55,weighted=false)
+def aperture(offset) = extrude2d([(585+offset,860-offset),(510+offset,930),(130+offset,1176),(36+offset,1226+offset),(-38,1249+offset),(-193,1253+offset),(-505,1253+offset),(-547-offset,1253+offset),(-574-offset,888-offset)],-950,950) | bevel(vertical,14,3) | rot(90,0,90)
+def quarter(offset) = extrude2d([(-606+offset,891-offset),(-580+offset,1254+offset),(-814-offset,1243+offset),(-929-offset,1210+offset),(-1307-offset,912-offset)],-955,955) | bevel(vertical,24,3) | rot(90,0,90)
+def screens(offset) = loft([(831,[(-743-offset,918),(743+offset,918),(743+offset,360),(681+offset,-706),(697+offset,-1920),(-697-offset,-1920),(-681-offset,-706),(-743-offset,360)]),
+ (1262+offset,[(-615-offset,918),(615+offset,918),(615+offset,26),(593+offset,-697),(593+offset,-1920),(-593-offset,-1920),(-593-offset,-697),(-615-offset,26)])])
+def frame(m,d) = m | cut(aperture(d)) | cut(quarter(d)) | cut(screens(d))
 windows = window(_canopy)
+glassSeals = rubber(frame(_canopy | scale(1.007,1.008,1.002),0))
+pillars = enamel(frame(_canopy | scale(1.014,1.014,1.004),15) | cut(box(1900,89,422,at=(0,-578,1066))))
 roof = enamel(loft([cabin(1248,664,139,-1140),cabin(1264,669,120,-1106),cabin(1299,657,72,-1040),cabin(1325,610,-13,-962),cabin(1338,423,-185,-825),cabin(1340,335,-203,-794)]) | subsurf(2) | smooth(55,weighted=false))
 
 # 225/50 R16 casing and alloy rim, modelled about the spindle.
-_tyre = revolve([(201,92),(211,105),(231,111),(266,112),(290,109),(303,104),(313,91),(316,77),(316,-77),(313,-91),(303,-104),(290,-109),(266,-112),(231,-111),(211,-105),(201,-92),(201,92)],segs=80) | mat("tyre",color=(.086,.084,.085),roughness=.8)
+_tread = [(316,75),(316,60),(310,57),(310,51),(316,49),(316,23),(308,21),(308,14),(316,12),(316,-12),(308,-14),(308,-21),(316,-23),(316,-49),(310,-51),(310,-57),(316,-60),(316,-75)]
+_tyre = revolve([(201,92),(211,105),(220,107),(224,110),(228,110),(229,109),(248,112),(269,112),(275,111),(278,112),(281,112),(283,110),(296,107),(305,102),(312,94),(315,86)]+_tread+[(314,-88),(308,-100),(290,-109),(266,-112),(231,-111),(211,-105),(201,-92),(201,92)],segs=80) | mat("tyre",color=(.078,.077,.079),roughness=.74)
 _rim = revolve([(193,-96),(205,-96),(207,95),(211,98),(210,104),(204,105),(199,102),(197,92),(191,91),(188,83),(193,-96)],segs=80) | mat("alloy",color=(.46,.46,.47),metallic=.72,roughness=.26)
+_spoke = loft([(41,[(-46,69),(-38,78),(38,78),(46,69),(40,49),(25,46),(-25,46),(-40,49)]),
+ (69,[(-36,86),(-28,96),(28,96),(36,86),(32,64),(27,60),(-27,60),(-32,64)]),
+ (94,[(-30,94),(-24,100),(24,100),(30,94),(27,64),(23,60),(-23,60),(-27,64)]),
+ (164,[(-27,96),(-21,102),(21,102),(27,96),(24,66),(19,62),(-19,62),(-24,66)]),
+ (184,[(-31,92),(-24,99),(24,99),(31,92),(29,65),(24,59),(-24,59),(-29,65)]),
+ (202,[(-48,87),(-40,96),(40,96),(48,87),(41,63),(34,57),(-34,57),(-41,63)])]) | subsurf(1) | rot(90,0,0)
+def bolts(rad) = [(rad*cos(2*pi*i/5),rad*sin(2*pi*i/5),0) for i in range(5)]
+_boss = revolve([(0,33),(72,33),(76,61),(77,81),(73,88),(69,89),(46,84),(40,81),(36,81),(34,78),(0,78)],segs=60)
+_face = _boss | cut(cyl(14,32,z0=66),at=bolts(55)) | mat("alloy",color=(.46,.46,.47),metallic=.72,roughness=.26)
+_arms = _spoke | radial(5,axis=z) | rot(0,0,36) | mat("alloy",color=(.46,.46,.47),metallic=.72,roughness=.26)
+_lugs = bright(cyl(10,21,segs=6,z0=67,at=bolts(55)) | bevel(top_rim,2))
+_cap = revolve([(0,78),(33,78),(33,80),(31,82),(22,83),(0,83)],segs=40) | mat("graphite",color=(.17,.17,.18),metallic=.55,roughness=.28)
+_disc = revolve([(0,10),(151,10),(151,28),(91,28),(76,37),(0,37)],segs=64) | mat("rotor",color=(.28,.27,.25),metallic=.78,roughness=.39)
 def corner(m,sign,pos) = m | rot(0,90*sign,0) | move(hub*sign,pos,radius)
 tyreFL = corner(_tyre,-1,axle) | group("wheel_fl",pivot=(-hub,axle,radius))
 tyreFR = corner(_tyre,1,axle) | group("wheel_fr",pivot=(hub,axle,radius))
@@ -84,3 +107,23 @@ rimFL = corner(_rim,-1,axle) | group("wheel_fl")
 rimFR = corner(_rim,1,axle) | group("wheel_fr")
 rimRL = corner(_rim,-1,-axle) | group("wheel_rl")
 rimRR = corner(_rim,1,-axle) | group("wheel_rr")
+armsFL = corner(_arms,-1,axle) | group("wheel_fl")
+armsFR = corner(_arms,1,axle) | group("wheel_fr")
+armsRL = corner(_arms,-1,-axle) | group("wheel_rl")
+armsRR = corner(_arms,1,-axle) | group("wheel_rr")
+faceFL = corner(_face,-1,axle) | group("wheel_fl")
+faceFR = corner(_face,1,axle) | group("wheel_fr")
+faceRL = corner(_face,-1,-axle) | group("wheel_rl")
+faceRR = corner(_face,1,-axle) | group("wheel_rr")
+lugsFL = corner(_lugs,-1,axle) | group("wheel_fl")
+lugsFR = corner(_lugs,1,axle) | group("wheel_fr")
+lugsRL = corner(_lugs,-1,-axle) | group("wheel_rl")
+lugsRR = corner(_lugs,1,-axle) | group("wheel_rr")
+capFL = corner(_cap,-1,axle) | group("wheel_fl")
+capFR = corner(_cap,1,axle) | group("wheel_fr")
+capRL = corner(_cap,-1,-axle) | group("wheel_rl")
+capRR = corner(_cap,1,-axle) | group("wheel_rr")
+discFL = corner(_disc,-1,axle) | group("wheel_fl")
+discFR = corner(_disc,1,axle) | group("wheel_fr")
+discRL = corner(_disc,-1,-axle) | group("wheel_rl")
+discRR = corner(_disc,1,-axle) | group("wheel_rr")

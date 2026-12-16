@@ -82,7 +82,7 @@ export function createCar() {
     c.fillText('YÖN-247', 282, 96, 420)
   })
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(.5, .11), new THREE.MeshBasicMaterial({ map: plateMap, toneMapped: false }))
-  plate.position.set(0, .42, 2.286)
+  plate.position.set(0, .47, 2.286)
   group.add(plate)
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)

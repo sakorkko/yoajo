@@ -51,11 +51,11 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],road:T.M
   const front=halo.clone();front.color.set(0xbdeaff)
   for(const side of [-1,1]){
     const lamp=new T.SpotLight(0xcceaff,155,56,.48,.8,1.32)
-    lamp.position.set(.5*side,.655,-2.26)
+    lamp.position.set(.47*side,.63,-2.06)
     lamp.target.position.set(side*1.72,-.44,-17)
     const rear=new T.Sprite(red),head=new T.Sprite(front)
-    rear.position.set(.52*side,.765,2.3);rear.scale.set(1.86,1.06,1)
-    head.position.set(.5*side,.655,-2.31);head.scale.set(2.2,1.2,1)
+    rear.position.set(.52*side,.765,2.29);rear.scale.set(1.86,1.06,1)
+    head.position.set(.47*side,.63,-2.1);head.scale.set(2.2,1.2,1)
     coupe.add(lamp,lamp.target,rear,head)
   }
   const smoke=Array.from({length:32},()=>{

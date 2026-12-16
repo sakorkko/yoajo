@@ -55,7 +55,7 @@ export function createCar() {
     emissive: '#081126',
   })
   const brakes = lit('#ff0827')
-  const swaps: Record<string, THREE.Material> = { paint, glass, taillight: brakes, headlight: lit('#ecfbff'), indicator: lit('#ff9a2e'), tailcore: lit('#ff5559') }
+  const swaps: Record<string, THREE.Material> = { paint, glass, taillight: brakes, headlight: lit('#ecfbff'), indicator: lit('#ff9a2e'), tailcore: lit('#c8101e') }
   group.traverse(object => {
     const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>
     if (!mesh.isMesh) return
@@ -82,7 +82,7 @@ export function createCar() {
     c.fillText('YÖN-247', 282, 96, 420)
   })
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(.5, .11), new THREE.MeshBasicMaterial({ map: plateMap, toneMapped: false }))
-  plate.position.set(0, .47, 2.286)
+  plate.position.set(0, .47, 2.301)
   group.add(plate)
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)

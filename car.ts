@@ -55,7 +55,7 @@ export function createCar() {
     emissive: '#081126',
   })
   const brakes = lit('#ff0827')
-  const swaps: Record<string, THREE.Material> = { paint, glass, taillight: brakes, headlight: lit('#ecfbff'), indicator: lit('#ff9a2e') }
+  const swaps: Record<string, THREE.Material> = { paint, glass, taillight: brakes, headlight: lit('#ecfbff'), indicator: lit('#ff9a2e'), tailcore: lit('#ff5559') }
   group.traverse(object => {
     const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>
     if (!mesh.isMesh) return

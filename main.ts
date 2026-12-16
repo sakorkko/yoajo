@@ -158,7 +158,7 @@ function palette(id:string,colors:Record<string,string>,apply:(color:string)=>vo
   const selected=buttons.find(b=>b.title===saved)||buttons[0]
   selected.click()
 }
-palette('paint',{Iris:'#894aff',Pacific:'#1478ff',Arctic:'#e8f4ff',Cherry:'#e21041',Citrus:'#ff971a',Lagoon:'#00b493',Graphite:'#292738'},setPaint)
+palette('paint',{Gunmetal:'#4a4e53',Iris:'#894aff',Pacific:'#1478ff',Arctic:'#e8f4ff',Cherry:'#e21041',Citrus:'#ff971a',Lagoon:'#00b493',Graphite:'#292738'},setPaint)
 palette('neon',{Ice:'#00f5ff',Pink:'#ff128d',Violet:'#8722ff',Lime:'#78ff1f',Ember:'#ff4016',White:'#edf4ff',Off:'#000000'},light.tint)
 function tune(){
   garage.hidden=!garage.hidden

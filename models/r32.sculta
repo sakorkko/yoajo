@@ -91,9 +91,12 @@ def quarter(offset) = extrude2d([(-606+offset,891-offset),(-580+offset,1254+offs
 def screens(offset) = loft([(831,[(-743-offset,918),(743+offset,918),(743+offset,360),(681+offset,-706),(697+offset,-1920),(-697-offset,-1920),(-681-offset,-706),(-743-offset,360)]),
  (1262+offset,[(-615-offset,918),(615+offset,918),(615+offset,26),(593+offset,-697),(593+offset,-1920),(-593-offset,-1920),(-593-offset,-697),(-615-offset,26)])])
 def frame(m,d) = m | cut(aperture(d)) | cut(quarter(d)) | cut(screens(d))
-windows = window(_canopy)
-glassSeals = rubber(frame(_canopy | scale(1.007,1.008,1.002),0))
-pillars = enamel(frame(_canopy | scale(1.014,1.014,1.004),15) | cut(box(1900,89,422,at=(0,-578,1066))))
+# The top shade band is opaque. The panes below it reveal the cabin.
+shadeBand = window(_canopy | intersect(box(1390,830,67,at=(0,290,1261))))
+windows = _canopy | mat("laminated",color=(.065,.104,.125),alpha=.39,roughness=.08,metallic=.28,double_sided=true)
+_inner = _canopy | scale(.959,.958,.985) | move(0,-11,0)
+glassSeals = rubber(frame(_canopy | scale(1.007,1.008,1.002),0) | cut(_inner))
+pillars = enamel(frame(_canopy | scale(1.014,1.014,1.004),15) | cut(box(1900,89,422,at=(0,-578,1066))) | cut(_inner))
 roof = enamel(loft([cabin(1248,664,139,-1140),cabin(1264,669,120,-1106),cabin(1299,657,72,-1040),cabin(1325,610,-13,-962),cabin(1338,423,-185,-825),cabin(1340,335,-203,-794)]) | subsurf(2) | smooth(55,weighted=false))
 
 # 225/50 R16 casing and alloy rim, modelled about the spindle.
@@ -229,3 +232,21 @@ mirrors = enamel(both(loft([pod(883,909,74,485,50),pod(887,919,97,486,62),pod(89
 def mirrorFace(m) = both(m | rot(90,0,-7) | move(930,412,941))
 mirrorSeals = rubber(mirrorFace(box(177,96,26) | bevel(vertical,36,5)))
 mirrorGlass = bright(mirrorFace(box(164,83,9,at=(0,0,12)) | bevel(vertical,33,5)))
+
+# Right-hand-drive cockpit, deeply bolstered seats and parcel shelf.
+def cloth(m) = m | mat("cloth",color=(.153,.158,.17),roughness=.91)
+def cushion(h,v,w,d) = (h,[(394-w,v-d),(394+w,v-d),(394+w,v+d),(394+w*.68,v+d),(394+w*.48,v+d*.39),(394-w*.48,v+d*.39),(394-w*.68,v+d),(394-w,v+d)])
+seats = cloth(both(loft([cushion(793,-243,244,131),cushion(926,-307,251,119),cushion(1041,-359,255,91),cushion(1073,-372,225,78),cushion(1108,-379,146,64),cushion(1121,-379,129,60)]) | subsurf(2)))
+headrests = cloth(both(box(252,132,147) | bevel(sharp,49,4) | rot(12,0,0) | move(394,-395,1160)))
+dash = rubber(box(1440,452,163) | bevel(sharp,59,4) | move(0,444,801))
+instruments = rubber(sphere(208) | scale(1.05,1,.46) | move(396,387,856))
+steering = rubber(torus(174,17,segs=52,rings=10) | rot(66,0,0) | move(398,122,838))
+steeringHub = rubber(box(148,130,86) | bevel(sharp,23,3) | move(398,125,863))
+bench = cloth(box(1354,336,154) | bevel(sharp,66,4) | move(0,-1103,896))
+parcelShelf = rubber(box(1344,482,47) | bevel(sharp,19,3) | move(0,-1360,915))
+rearView = rubber(box(218,49,69) | bevel(sharp,15,3) | move(0,101,1186))
+stem = rubber(tube([(0,62,1268),(0,65,1232),(0,95,1196)],r=10))
+wiperL = rubber(tube([(-632,691,892),(-484,711,898),(-351,720,904),(-201,723,911),(-88,722,917)],r=6))
+wiperR = rubber(tube([(-64,761,883),(82,760,884),(216,753,887),(382,729,893),(518,698,903)],r=6))
+wiperArms = rubber(tube([(-118,791,862),(-146,781,875),(-369,731,907)],r=7) | add(tube([(574,735,857),(543,737,871),(215,769,893)],r=7)))
+

@@ -1,60 +1,92 @@
 # Player car: Nissan Skyline R32 GT-R at real size (4545 x 1755 x 1340 mm, 2615 mm wheelbase).
 # Z-up metres, origin on the ground at mid-wheelbase, front towards +Y (the game's -Z).
-# car.ts swaps "paint" for the selectable paint and "taillight" for the brake-light material,
-# and spins/steers the wheel_* groups around their pivots.
-def paint(m) = m | mat("paint", color=(0.3, 0.32, 0.34), metallic=0.6, roughness=0.3)
-def trim(m) = m | mat("trim", color=(0.05, 0.05, 0.06), roughness=0.55)
+# car.ts swaps "paint", "glass" and the lamp materials for the game's own, and spins/steers the
+# wheel_* groups around their pivots.
+def paint(m) = m | mat("paint", color=(0.3, 0.32, 0.34), metallic=0.5, roughness=0.42)
+def trim(m) = m | mat("trim", color=(0.04, 0.04, 0.045), roughness=0.6)
 def glass(m) = m | mat("glass", color=(0.06, 0.08, 0.1), metallic=0.3, roughness=0.08)
+def bright(m) = m | mat("bezel", color=(0.62, 0.64, 0.66), metallic=0.8, roughness=0.3)
 r = 0.316
 ax = 1.3075
 tx = 0.74
 
 # Lower body: side profile (Y, Z) across the width, cut by the plan footprint and the front section.
-_side = extrude2d([(2.24, 0.17), (2.30, 0.24), (2.31, 0.52), (2.28, 0.70), (2.18, 0.76), (0.62, 0.87),
-    (-1.72, 0.94), (-2.19, 0.97), (-2.26, 0.93), (-2.28, 0.60), (-2.26, 0.30), (-2.18, 0.17)], -1, 1) | rot(90, 0, 90)
-_plan = extrude2d([(-0.79, 2.31), (0.79, 2.31), (0.86, 2.2), (0.8775, 1.95), (0.8775, -1.95), (0.86, -2.2),
-    (0.80, -2.29), (-0.80, -2.29), (-0.86, -2.2), (-0.8775, -1.95), (-0.8775, 1.95), (-0.86, 2.2)], 0, 1.2)
-_section = extrude2d([(-0.83, 0.15), (0.83, 0.15), (0.8775, 0.38), (0.8775, 0.62), (0.84, 1.0),
-    (-0.84, 1.0), (-0.8775, 0.62), (-0.8775, 0.38)], -2.5, 2.5) | rot(90, 0, 0)
-_arches = cyl(0.37, 0.4, segs=32, axis=x, at=[(-0.8, ax, r), (0.8, ax, r), (-0.8, -ax, r), (0.8, -ax, r)])
-body = paint(_side | intersect(_plan) | intersect(_section) | cut(_arches))
+# The beltline stays nearly level; the nose is a blunt, almost upright face.
+_side = extrude2d([(2.27, 0.14), (2.32, 0.20), (2.32, 0.46), (2.30, 0.50), (2.29, 0.74), (2.2, 0.785),
+    (0.62, 0.865), (-1.80, 0.895), (-2.2, 0.925), (-2.26, 0.90), (-2.28, 0.62), (-2.30, 0.58),
+    (-2.30, 0.30), (-2.22, 0.15)], -1, 1) | rot(90, 0, 90)
+_section = extrude2d([(-0.79, 0.14), (0.79, 0.14), (0.86, 0.26), (0.8775, 0.45), (0.8775, 0.64), (0.85, 0.82),
+    (0.79, 1.0), (-0.79, 1.0), (-0.85, 0.82), (-0.8775, 0.64), (-0.8775, 0.45), (-0.86, 0.26)], -2.5, 2.5) | rot(90, 0, 0)
+_core = extrude2d([(-0.80, 2.33), (0.80, 2.33), (0.85, 2.27), (0.855, 2.1), (0.855, -2.1), (0.85, -2.26),
+    (0.79, -2.31), (-0.79, -2.31), (-0.85, -2.26), (-0.855, -2.1), (-0.855, 2.1), (-0.85, 2.27)], 0, 1.2)
+# GT-R flares: front wings and rear blisters stand 2-3 cm proud of the doors, below the shoulder.
+_wide = extrude2d([(-0.82, 2.31), (0.82, 2.31), (0.875, 2.22), (0.8775, 2.0), (0.8775, 0.95), (0.855, 0.7),
+    (0.855, -0.75), (0.8775, -1.0), (0.8775, -2.05), (0.86, -2.25), (-0.86, -2.25), (-0.8775, -2.05),
+    (-0.8775, -1.0), (-0.855, -0.75), (-0.855, 0.7), (-0.8775, 0.95), (-0.8775, 2.0), (-0.875, 2.22)], 0, 1.2)
+_flares = extrude2d([(2.25, 0.15), (2.25, 0.62), (1.9, 0.72), (1.3, 0.75), (0.85, 0.70), (0.68, 0.55), (0.66, 0.15),
+    (-0.72, 0.15), (-0.74, 0.55), (-0.95, 0.72), (-1.3, 0.76), (-1.8, 0.74), (-2.25, 0.64), (-2.25, 0.15)], -1, 1) | rot(90, 0, 90)
+_arches = cyl(0.36, 0.5, segs=32, axis=x, at=[(-0.8, ax, r), (0.8, ax, r), (-0.8, -ax, r), (0.8, -ax, r)])
+body = paint(_side | intersect(_section) | intersect(_core | add(_wide | intersect(_flares))) | cut(_arches))
+skirts = paint(box(1.75, 1.6, 0.1, at=(0, -0.02, 0.2)))
 
-# Greenhouse: belt section to roof section; glass sits 1 cm proud of the painted cabin.
-def cabin(d) = loft([(0.86, [(-0.80 - d, 0.62 + d), (0.80 + d, 0.62 + d), (0.80 + d, -1.72 - d), (-0.80 - d, -1.72 - d)]),
-    (1.34 + d, [(-0.64 - d, -0.30 + d), (0.64 + d, -0.30 + d), (0.64 + d, -1.08 - d), (-0.64 - d, -1.08 - d)])])
+# Greenhouse: belt section to roof section. A long roof and a thick, raked C-pillar; glass sits
+# 1 cm proud of the painted cabin on a black surround.
+def cabin(d) = loft([(0.85, [(-0.79 - d, 0.62 + d), (0.79 + d, 0.62 + d), (0.79 + d, -1.80 - d), (-0.79 - d, -1.80 - d)]),
+    (1.34 + d, [(-0.63 - d, -0.25 + d), (0.63 + d, -0.25 + d), (0.63 + d, -1.15 - d), (-0.63 - d, -1.15 - d)])])
 cab = paint(cabin(0))
-_dlo = extrude2d([(0.40, 0.95), (-0.28, 1.28), (-1.0, 1.28), (-1.30, 0.95)], -1, 1) | rot(90, 0, 90)
-side_glass = glass(cabin(0.01) | intersect(_dlo) | cut(box(1.1, 5, 2, at=(0, 0, 1))))
-windshield = glass(cabin(0.01) | intersect(box(1.24, 0.94, 0.38, at=(0, 0.16, 1.11))))
-rear_glass = glass(cabin(0.01) | intersect(box(1.1, 0.6, 0.34, at=(0, -1.40, 1.11))))
-b_pillar = trim(box(1.7, 0.06, 0.3, at=(0, -0.62, 1.11)) | intersect(cabin(0.015)) | cut(box(1.1, 5, 2, at=(0, 0, 1))))
+_sides = box(0.6, 5, 2, at=[(-0.9, 0, 1), (0.9, 0, 1)])
+_dlo = extrude2d([(0.42, 0.93), (-0.24, 1.27), (-0.92, 1.27), (-1.25, 0.93)], -1, 1) | rot(90, 0, 90)
+_surround = extrude2d([(0.48, 0.905), (-0.23, 1.30), (-0.95, 1.30), (-1.31, 0.905)], -1, 1) | rot(90, 0, 90)
+window_trim = trim(cabin(0.005) | intersect(_surround) | intersect(_sides))
+side_glass = glass(cabin(0.01) | intersect(_dlo) | intersect(_sides))
+b_pillar = trim(box(1.8, 0.07, 0.36, at=(0, -0.60, 1.1)) | intersect(cabin(0.015)) | intersect(_sides))
+windshield = glass(cabin(0.01) | intersect(box(1.26, 0.96, 0.4, at=(0, 0.19, 1.11))))
+rear_glass = glass(cabin(0.01) | intersect(box(1.1, 0.62, 0.36, at=(0, -1.47, 1.10))))
+mirrors = paint(box(0.1, 0.17, 0.1, at=[(-0.90, 0.44, 0.97), (0.90, 0.44, 0.97)]) | bevel(all, 0.025, segs=2))
+mirror_stalks = trim(box(1.82, 0.08, 0.04, at=(0, 0.46, 0.93)) | cut(box(1.56, 1, 1, at=(0, 0.46, 0.93))))
 
-# Front: slim headlamps, small grille, deep bumper with mesh intake and corner indicators.
-headlights = box(0.42, 0.05, 0.09, at=[(-0.55, 2.27, 0.645), (0.55, 2.27, 0.645)]) | mat("headlight", color=(0.9, 0.9, 0.85), roughness=0.15)
-grille = trim(box(0.5, 0.05, 0.08, at=(0, 2.28, 0.645)))
-intake = trim(box(1.0, 0.04, 0.16, at=(0, 2.30, 0.34)))
-ducts = trim(box(0.22, 0.04, 0.1, at=[(-0.66, 2.29, 0.34), (0.66, 2.29, 0.34)]))
-indicators = box(0.18, 0.05, 0.06, at=[(-0.62, 2.29, 0.5), (0.62, 2.29, 0.5)]) | mat("indicator", color=(1.0, 0.55, 0.1), roughness=0.3)
+# Front: one thin lamp band (indicator, headlamp, grille), a split line, then a deep bumper
+# with a wide intake, outer ducts and a black chin lip.
+lamp_band = trim(box(1.66, 0.04, 0.11, at=(0, 2.285, 0.655)))
+headlights = box(0.44, 0.03, 0.09, at=[(-0.50, 2.30, 0.655), (0.50, 2.30, 0.655)]) | mat("headlight", color=(0.78, 0.8, 0.82), metallic=0.6, roughness=0.15)
+reflectors = trim(box(0.12, 0.02, 0.06, at=[(-0.40, 2.31, 0.655), (-0.60, 2.31, 0.655), (0.40, 2.31, 0.655), (0.60, 2.31, 0.655)]))
+indicators = box(0.11, 0.03, 0.09, at=[(-0.785, 2.29, 0.655), (0.785, 2.29, 0.655)]) | mat("indicator", color=(1.0, 0.55, 0.1), roughness=0.3)
+slats = bright(box(0.48, 0.03, 0.012, at=[(0, 2.30, 0.635), (0, 2.30, 0.675)]))
+bumper_split = trim(box(1.72, 0.03, 0.012, at=(0, 2.315, 0.47)))
+intake = trim(box(0.9, 0.04, 0.14, at=(0, 2.32, 0.27)))
+ducts = trim(box(0.2, 0.04, 0.09, at=[(-0.68, 2.31, 0.29), (0.68, 2.31, 0.29)]))
+chin = trim(box(1.62, 0.08, 0.04, at=(0, 2.28, 0.145)))
 
-# Rear: four round lamps, pedestal wing, single exhaust.
-taillights = cyl(0.075, 0.04, segs=24, axis=y, at=[(-0.62, -2.27, 0.78), (-0.42, -2.27, 0.78), (0.42, -2.27, 0.78), (0.62, -2.27, 0.78)]) | mat("taillight", color=(0.7, 0.05, 0.05), roughness=0.3)
-tail_panel = trim(box(0.5, 0.03, 0.12, at=(0, -2.27, 0.78)))
-wing = paint(box(1.42, 0.24, 0.035, at=(0, -2.06, 1.07)) | add(box(0.05, 0.14, 0.1, at=[(-0.62, -2.06, 1.0), (0.62, -2.06, 1.0)])))
-exhaust = cyl(0.045, 0.15, segs=20, axis=y, at=(-0.5, -2.27, 0.26)) | mat("chrome", color=(0.6, 0.6, 0.62), metallic=0.9, roughness=0.3)
-plates = box(0.52, 0.02, 0.11, at=[(0, 2.32, 0.46), (0, -2.29, 0.5)]) | mat("plate", color=(0.97, 0.96, 0.92), roughness=0.5)
+# Rear: two pairs of round lamps on bright bezels with a smoked square between each pair,
+# a bumper shelf below, the plate in the bumper face and one exhaust under it.
+bezels = bright(box(0.42, 0.03, 0.19, at=[(-0.52, -2.285, 0.765), (0.52, -2.285, 0.765)]))
+taillights = cyl(0.074, 0.03, segs=24, axis=y, at=[(-0.66, -2.30, 0.765), (-0.38, -2.30, 0.765), (0.38, -2.30, 0.765), (0.66, -2.30, 0.765)]) | mat("taillight", color=(0.7, 0.05, 0.05), roughness=0.3)
+tail_cores = cyl(0.035, 0.03, segs=16, axis=y, at=[(-0.66, -2.31, 0.765), (-0.38, -2.31, 0.765), (0.38, -2.31, 0.765), (0.66, -2.31, 0.765)]) | mat("tailcore", color=(1.0, 0.35, 0.3), roughness=0.3)
+smoked = trim(box(0.08, 0.03, 0.08, at=[(-0.52, -2.30, 0.765), (0.52, -2.30, 0.765)]))
+badge_strip = trim(box(0.5, 0.02, 0.04, at=(0, -2.285, 0.68)))
+rear_split = trim(box(1.66, 0.03, 0.012, at=(0, -2.295, 0.60)))
+exhaust = cyl(0.05, 0.16, segs=20, axis=y, at=(-0.35, -2.27, 0.19)) | mat("chrome", color=(0.6, 0.6, 0.62), metallic=0.9, roughness=0.3)
+plates = box(0.52, 0.02, 0.11, at=[(0, 2.33, 0.40), (0, -2.31, 0.45)]) | mat("plate", color=(0.97, 0.96, 0.92), roughness=0.5)
 
-# Sides: low strake and skirts, door mirrors.
-strakes = trim(box(1.762, 2.0, 0.04, at=(0, 0, 0.42)))
-mirrors = paint(box(0.12, 0.14, 0.08, at=[(-0.86, 0.48, 0.98), (0.86, 0.48, 0.98)]))
+# Stock GT-R wing: a chunky blade with an upturned lip on short, broad uprights at the deck's trailing edge.
+wing = paint(box(1.40, 0.25, 0.04, at=(0, -2.06, 1.0)) | add(box(1.40, 0.03, 0.03, at=(0, -2.17, 1.03)))
+    | add(box(0.06, 0.15, 0.08, at=[(-0.58, -2.06, 0.95), (0.58, -2.06, 0.95)])))
 
 # Wheels: one group per corner, pivoted at the hub so the game can spin and steer them.
+# Tyre, dark barrel, and five silver spokes with a rim lip on the outer face.
 def tyre(px, py) = cyl(r, 0.225, segs=32, axis=x, at=(px, py, r)) | mat("rubber", color=(0.05, 0.05, 0.05), roughness=0.9)
-def rim(px, py) = cyl(0.2, 0.235, segs=24, axis=x, at=(px, py, r)) | mat("rim", color=(0.22, 0.23, 0.25), metallic=0.8, roughness=0.35)
+def barrel(px, py) = cyl(0.205, 0.23, segs=24, axis=x, at=(px, py, r)) | mat("barrel", color=(0.08, 0.08, 0.09), roughness=0.6)
+def spokes(px, py, s) = box(0.03, 0.05, 0.17, at=(0, 0, 0.1)) | radial(5, axis=x) | add(cyl(0.05, 0.035, segs=16, axis=x))
+    | add(pipe(0.205, 0.185, 0.03) | rot(0, 90, 0)) | move(px + s * 0.125, py, r) | mat("rim", color=(0.7, 0.72, 0.74), metallic=0.85, roughness=0.3)
 tyre_fl = tyre(-tx, ax) | group("wheel_fl", pivot=(-tx, ax, r))
-rim_fl = rim(-tx, ax) | group("wheel_fl")
+barrel_fl = barrel(-tx, ax) | group("wheel_fl")
+rim_fl = spokes(-tx, ax, -1) | group("wheel_fl")
 tyre_fr = tyre(tx, ax) | group("wheel_fr", pivot=(tx, ax, r))
-rim_fr = rim(tx, ax) | group("wheel_fr")
+barrel_fr = barrel(tx, ax) | group("wheel_fr")
+rim_fr = spokes(tx, ax, 1) | group("wheel_fr")
 tyre_rl = tyre(-tx, -ax) | group("wheel_rl", pivot=(-tx, -ax, r))
-rim_rl = rim(-tx, -ax) | group("wheel_rl")
+barrel_rl = barrel(-tx, -ax) | group("wheel_rl")
+rim_rl = spokes(-tx, -ax, -1) | group("wheel_rl")
 tyre_rr = tyre(tx, -ax) | group("wheel_rr", pivot=(tx, -ax, r))
-rim_rr = rim(tx, -ax) | group("wheel_rr")
+barrel_rr = barrel(tx, -ax) | group("wheel_rr")
+rim_rr = spokes(tx, -ax, 1) | group("wheel_rr")

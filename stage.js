@@ -1,5 +1,6 @@
 import {altitude} from './elevation.js'
 import * as T from 'three'
+import {mix,smoothstep,texture,uv,vec2,vec3} from 'three/tsl'
 
 import town from './town.json' with {type:'json'}
 
@@ -109,20 +110,14 @@ export async function ground(scene,photo){
   const pos=plane.attributes.position
   for(let i=0;i<pos.count;i++)pos.setY(i,altitude(pos.getX(i),pos.getZ(i))-.78)
   plane.computeVertexNormals()
-  const land=new T.Mesh(plane,new T.MeshStandardMaterial({map,roughness:1}))
-  land.material.onBeforeCompile=shader=>{
-    shader.uniforms.detail={value:grassMap}
-    shader.fragmentShader='uniform sampler2D detail;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      #include <map_fragment>
-      vec3 turf=texture2D(detail,vMapUv*vec2(440.,580.)).rgb;
-      float water=smoothstep(.018,.049,diffuseColor.b-diffuseColor.g);
-      float green=smoothstep(-.05,.05,diffuseColor.g-diffuseColor.b);
-      diffuseColor.rgb=mix(diffuseColor.rgb,turf*(.44+diffuseColor.g*2.),green*.77);
-      float ripples=texture2D(detail,vMapUv*vec2(50.,1100.)).r;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.26,.38)+ripples*.13,water);
-    `)
-  }
+  const land=new T.Mesh(plane,new T.MeshStandardNodeMaterial({roughness:1}))
+  const aerial=texture(map),turf=texture(grassMap,uv().mul(vec2(440,580))).rgb
+  const water=smoothstep(.018,.049,aerial.b.sub(aerial.g))
+  const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b))
+  const grass=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77))
+  const ripples=texture(grassMap,uv().mul(vec2(50,1100))).r
+  land.material.colorNode=mix(grass,vec3(.11,.26,.38).add(ripples.mul(.13)),water)
   land.receiveShadow=true;scene.add(land)
-  const road=new T.MeshStandardMaterial({map:stone,normalMap:rockNormal,normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})
+  const road=new T.MeshStandardNodeMaterial({map:stone,normalMap:rockNormal,normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})
   return road
 }

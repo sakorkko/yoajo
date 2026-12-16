@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import { paint, heading, junctions, length, point } from './stage.js'
+import { bench, litterBin } from './models.js'
 
 export const crossings = [116, 246, 390, 507, 810, 1030]
 const metal = 0x929da2
 const frame = 0x5c6970
-const timber = 0xa1845d
 const concrete = 0x9a9689
 
 function shape(c, fill, points) {
@@ -159,6 +159,7 @@ export function townProps(scene) {
     map: glassPaint(), side: THREE.DoubleSide, transparent: true, depthWrite: false, roughness: 0.19,
     clearcoat: 0.6, clearcoatRoughness: 0.18, reflectivity: 0.55,
   })
+  const solid = new Set([structure, ...[...bench, ...litterBin].map(p => p.material)])
   const white = new THREE.Color()
   const dummy = new THREE.Object3D()
   const yAxis = new THREE.Vector3(0, 1, 0)
@@ -264,32 +265,8 @@ export function townProps(scene) {
     }
   }
 
-  function bench(x, z, backrest = true) {
-    for (const dz of [-0.66, 0.66]) {
-      block(frame, x - 0.15, 0.215, z + dz, 0.044, 0.43, 0.051)
-      block(frame, x + 0.12, backrest ? 0.404 : 0.215, z + dz, 0.046, backrest ? 0.808 : 0.43, 0.046)
-      block(frame, x - 0.016, 0.41, z + dz, 0.364, 0.046, 0.049)
-      block(frame, x - 0.016, 0.027, z + dz, 0.337, 0.035, 0.076)
-    }
-    for (let i = 0; i < 5; i++) {
-      block(timber, x - 0.188 + 0.084 * i, 0.45, z, 0.073, 0.045, 1.71)
-    }
-    if (backrest) {
-      for (const y of [0.61, 0.72, 0.83]) block(timber, x + 0.115, y, z, 0.035, 0.086, 1.71)
-    }
-  }
-
-  function litterBin(x, z) {
-    cylinder(frame, x, 0.13, z, 0.072, 0.25, 0.072)
-    cylinder(0x535f64, x, 0.46, z, 0.34, 0.49, 0.34)
-    for (let i = 0; i < 16; i++) {
-      const angle = i * Math.PI / 8
-      block(0x768084, x + Math.cos(angle) * 0.161, 0.456, z - Math.sin(angle) * 0.161,
-        0.023, 0.44, 0.041, structure, angle)
-    }
-    cylinder(0x272d2e, x, 0.72, z, 0.294, 0.022, 0.294)
-    cylinder(0x5a686e, x, 0.745, z, 0.36, 0.055, 0.36)
-    block(0x222629, x - 0.142, 0.675, z, 0.06, 0.087, 0.225)
+  function model(parts, x, z) {
+    for (const { geometry, material } of parts) part(geometry, 0xffffff, x, 0, z, 1, 1, 1, material)
   }
 
   function shelter(s) {
@@ -318,10 +295,10 @@ export function townProps(scene) {
     block(0x68777a, -0.017, 2.342, 0, 1.84, 0.055, 3.68)
     block(0x9d8a64, -0.886, 2.249, 0, 0.031, 0.043, 3.53)
     for (const z of [-0.74, 0.74]) block(0xe4e3cf, -0.3, 2.181, z, 0.12, 0.031, 0.63)
-    bench(0.34, -0.325)
+    model(bench, 0.34, -0.325)
     block(frame, 0.607, 1.484, 1.027, 0.061, 0.648, 0.475)
     sign(0xffffff, 0.571, 1.485, 1.027, 0.405, 0.57, 1, schedule, -Math.PI / 2)
-    litterBin(-0.36, -2.02)
+    model(litterBin, -0.36, -2.02)
     at(s + 4.4, 5.98)
     cylinder(metal, 0, 1.31, 0, 0.064, 2.62, 0.064)
     block(frame, 0, 2.27, 0.018, 0.39, 0.526, 0.033)
@@ -365,8 +342,8 @@ export function townProps(scene) {
   }
   for (const [s, side] of [[275, -1], [593, 1], [865, -1], [1052, 1]]) {
     at(s, side * 6.24, side < 0 ? Math.PI : 0)
-    bench(0, 0)
-    litterBin(0.04, -1.34)
+    model(bench, 0, 0)
+    model(litterBin, 0.04, -1.34)
   }
 
   for (const { geometry, material, poses } of batches.values()) {
@@ -375,7 +352,7 @@ export function townProps(scene) {
       mesh.setMatrixAt(i, poses[i][0])
       mesh.setColorAt(i, white.setHex(poses[i][1]))
     }
-    mesh.castShadow = material === structure
+    mesh.castShadow = solid.has(material)
     mesh.receiveShadow = true
     scene.add(mesh)
   }

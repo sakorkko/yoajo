@@ -24,7 +24,8 @@ const photo=new Image(),logo=new Image()
 logo.src='./salmela.webp'
 photo.src='./paakontie.jpg'
 await Promise.all([photo.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),document.fonts.ready])
-const renderer=new T.WebGLRenderer({canvas:world,antialias:true})
+const renderer=new T.WebGPURenderer({canvas:world,antialias:true})
+await renderer.init()
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,430)

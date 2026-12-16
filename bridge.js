@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {cameraPosition,clamp,color,cos,dot,floor,fwidth,length,max,normalize,positionWorld,pow,sin,smoothstep,time,vec2,vec3} from 'three/tsl'
 import {altitude} from './elevation.js'
 import {paint} from './stage.js'
 import town from './town.json' with {type:'json'}
@@ -33,33 +34,22 @@ export function bridgeHeight(x,z){
 
 export function addBridge(scene,lamps,asphalt){
   const shoreline=new T.Shape(town.river.map(([x,z])=>new T.Vector2(x,-z)))
-  const water=new T.MeshBasicMaterial({color:0x183853})
-  const time={value:0}
-  water.onBeforeCompile=shader=>{
-    shader.uniforms.seconds=time
-    shader.vertexShader='varying vec3 riverPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n riverPos=(modelMatrix*vec4(position,1.)).xyz;')
-    shader.fragmentShader='varying vec3 riverPos; uniform float seconds;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-      vec2 p=riverPos.xz;
-      vec2 viewDir=normalize(cameraPosition.xz-p);
-      float wave=sin(p.x*1.7+p.y*5.3+seconds*1.6+sin(p.y+p.x*.72))
-        +sin(p.y*7.4-p.x*1.5+seconds+cos(p.x*.9-p.y));
-      float glint=pow(max(0.,wave*.5),5.)*(1.-smoothstep(.15,1.2,length(fwidth(p))));
-      float silver=pow(max(0.,dot(viewDir,vec2(.8,.6))),12.);
-      diffuseColor.rgb+=vec3(.11,.23,.38)*(.1+glint)*(.32+silver);
-      vec2 local=p-vec2(${x0},${z0});
-      vec2 axis=vec2(${ux},${uz});
-      float along=dot(local,axis);
-      float across=dot(local,vec2(-axis.y,axis.x));
-      float lamp=clamp(floor(along/${span/14}+.5),0.,14.)*${span/14};
-      vec2 delta=vec2(along-lamp+wave,across+1.7);
-      diffuseColor.rgb+=vec3(.82,.43,.13)*(.08+glint)/(1.+dot(delta,delta)*.014);
-    `)
-  }
+  const p=positionWorld.xz
+  const wave=sin(p.x.mul(1.7).add(p.y.mul(5.3)).add(time.mul(1.6)).add(sin(p.y.add(p.x.mul(.72)))))
+    .add(sin(p.y.mul(7.4).sub(p.x.mul(1.5)).add(time).add(cos(p.x.mul(.9).sub(p.y)))))
+  const glint=pow(max(0,wave.mul(.5)),5).mul(smoothstep(.15,1.2,length(fwidth(p))).oneMinus())
+  const silver=pow(max(0,dot(normalize(cameraPosition.xz.sub(p)),vec2(.8,.6))),12)
+  const local=p.sub(vec2(x0,z0))
+  const along=dot(local,vec2(ux,uz)),across=dot(local,vec2(-uz,ux))
+  const lamp=clamp(floor(along.div(span/14).add(.5)),0,14).mul(span/14)
+  const delta=vec2(along.sub(lamp).add(wave),across.add(1.7))
+  const water=new T.MeshBasicNodeMaterial()
+  water.colorNode=color(0x183853)
+    .add(vec3(.11,.23,.38).mul(glint.add(.1)).mul(silver.add(.32)))
+    .add(vec3(.82,.43,.13).mul(glint.add(.08)).div(dot(delta,delta).mul(.014).add(1)))
   const river=new T.Mesh(new T.ShapeGeometry(shoreline),water)
   river.rotation.x=-Math.PI/2
   river.position.y=27.04
-  river.onBeforeRender=()=>{time.value=performance.now()*.001}
   scene.add(river)
 
   const angle=-Math.atan2(uz,ux)

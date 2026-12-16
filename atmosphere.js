@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cameraProjectionMatrix, cameraViewMatrix, color, dot, exp, floor, fract, fwidth, length, max, mix, normalize, positionLocal, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 
 // The same sky supplies the distant background and the car's reflection probe.
 export async function atmosphere(scene, renderer) {
@@ -12,66 +13,41 @@ export async function atmosphere(scene, renderer) {
   noise.minFilter = T.LinearMipmapLinearFilter
   noise.generateMipmaps = true
   noise.needsUpdate = true
-  const sky = new T.Mesh(new T.BoxGeometry(2, 2, 2), new T.ShaderMaterial({
-    side: T.BackSide, depthWrite: false,
-    uniforms: {
-      moon: { value: offset.clone().normalize() },
-      horizon: { value: horizon }, noiseMap: { value: noise }, drift: { value: 0 }
-    },
-    vertexShader: `
-      varying vec3 ray;
-      void main() {
-        ray = position;
-        gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.)).xyww;
-      }
-    `,
-    fragmentShader: `
-      varying vec3 ray;
-      uniform vec3 moon, horizon;
-      uniform sampler2D noiseMap;
-      uniform float drift;
+  const drift = uniform(0)
+  const noiseAt = p => {
+    const i = floor(p), f = fract(p)
+    return texture(noise, i.add(f.mul(f).mul(f.mul(-2).add(3))).add(.5).div(256)).r
+  }
+  const d = normalize(positionLocal)
+  const h = max(0, d.y)
+  const clear = smoothstep(.015, .22, h)
+  const gradient = mix(mix(vec3(.001, .002, .013), vec3(.009, .027, .093), exp(h.mul(-4))), color(horizon), exp(h.mul(-16)))
 
-      float noiseAt(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        return texture2D(noiseMap, (i + f*f*(3.-2.*f) + .5)/256.).r;
-      }
+  const cell = d.mul(104)
+  const hash = fract(floor(cell).mul(vec3(.1031, .1030, .0973)))
+  const seed = hash.add(dot(hash, hash.yzx.add(33.33)))
+  const star = fract(seed.x.add(seed.y).mul(seed.z))
+  const r = fract(cell).sub(.5)
+  const stars = clear.mul(exp(dot(r, r).mul(-125))).mul(smoothstep(.964, 1, star)).mul(vec3(.59, .77, 1))
 
-      void main() {
-        vec3 d = normalize(ray);
-        float h = max(0., d.y);
-        float clear = smoothstep(.015,.22,h);
-        vec3 sky = mix(vec3(.001,.002,.013), vec3(.009,.027,.093), exp(-4.*h));
-        sky = mix(sky, horizon, exp(-16.*h));
+  const dist = length(d.sub(vec3(offset.clone().normalize())))
+  const shine = vec3(.48, .70, 1)
+  const halo = shine.mul(exp(dist.mul(-52)).mul(.36).add(exp(dist.mul(-7)).mul(.085)))
+  const limb = fwidth(dist)
+  const disc = smoothstep(limb.negate().add(.017), limb.add(.017), dist).oneMinus()
+  const moon = disc.mul(vec3(1, 1.09, 1.2)).mul(noiseAt(d.xz.mul(360)).mul(.68).add(.72))
 
-        vec3 cell = d * 104.;
-        vec3 seed = fract(floor(cell) * vec3(.1031,.1030,.0973));
-        seed += dot(seed, seed.yzx + 33.33);
-        float star = fract((seed.x + seed.y) * seed.z);
-        vec3 r = fract(cell) - .5;
-        float pin = exp(-dot(r,r)*125.);
-        sky += clear * pin * smoothstep(.964,1.,star) * vec3(.59,.77,1.);
+  const flow = d.xz.div(h.add(.09)).mul(vec2(1.7, 4.1)).add(vec2(drift, 0))
+  const p = flow.add(vec2(0, noiseAt(flow.mul(.56)).mul(1.6)))
+  const mist = noiseAt(p).mul(.48).add(noiseAt(p.mul(2.15)).mul(.28)).add(noiseAt(p.mul(4.6)).mul(.16)).add(noiseAt(p.mul(10.2)).mul(.08))
+  const veil = smoothstep(.45, .84, mist).mul(smoothstep(.01, .14, h))
+  const cloud = vec3(.032, .054, .107).add(shine.mul(.21).mul(exp(dist.mul(-4))))
 
-        float dist = length(d - moon);
-        vec3 shine = vec3(.48,.70,1.);
-        sky += shine * (.36*exp(-dist*52.) + .085*exp(-dist*7.));
-        float limb = fwidth(dist);
-        float disc = 1.-smoothstep(.017-limb,.017+limb,dist);
-        sky += disc * vec3(1.,1.09,1.2) * (.72 + .68*noiseAt(d.xz*360.));
-
-        vec2 p = d.xz / (h + .09) * vec2(1.7,4.1);
-        p.x += drift;
-        p.y += noiseAt(p*.56)*1.6;
-        float mist = .48*noiseAt(p) + .28*noiseAt(p*2.15) +
-                     .16*noiseAt(p*4.6) + .08*noiseAt(p*10.2);
-        float veil = smoothstep(.45,.84,mist)*smoothstep(.01,.14,h);
-        vec3 cloud = vec3(.032,.054,.107) + shine*.21*exp(-dist*4.);
-        sky = mix(sky, cloud, veil*.78);
-        gl_FragColor = vec4(sky,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `
-  }))
+  const material = new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
+  material.colorNode = mix(gradient.add(stars).add(halo).add(moon), cloud, veil.mul(.78))
+  // Rotate the cube with the camera but never translate it, and pin it to the far plane.
+  material.vertexNode = cameraProjectionMatrix.mul(vec4(cameraViewMatrix.mul(vec4(positionLocal, 0)).xyz, 1)).xyww
+  const sky = new T.Mesh(new T.BoxGeometry(2, 2, 2), material)
   sky.frustumCulled = false
   sky.renderOrder = 10000
   const probe = new T.Scene()
@@ -93,7 +69,7 @@ export async function atmosphere(scene, renderer) {
   scene.add(sun, sun.target, new T.HemisphereLight(0x92b7ff, 0x554966, .64))
 
   function update(camera, dt) {
-    sky.material.uniforms.drift.value += dt * .009
+    drift.value += dt * .009
   }
   return { sun, offset, update }
 }

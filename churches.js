@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { diffuseColor, dot, exp, float, max, positionLocal, step, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { altitude } from './elevation.js'
 
@@ -77,7 +78,7 @@ function building(scene, x, z, angle, decorate) {
   for (const [material, geometries] of batches) {
     const glass = material === 'window'
     const wall = material === 'wall'
-    const finish = new T.MeshStandardMaterial({
+    const finish = new T.MeshStandardNodeMaterial({
       color: wall ? 0xffffff : palette[material], vertexColors: wall,
       roughness: glass ? .34 : .88, metalness: material === 'gold' ? .32 : 0,
       emissive: wall ? 0 : material === 'gold' ? 0xa47634 : 0xffb66e,
@@ -85,23 +86,13 @@ function building(scene, x, z, angle, decorate) {
     })
     // Evaluate the fixtures only on this building, without adding scene-wide lights.
     if (wall) {
-      finish.defines = { ...finish.defines, FIXTURES: spots.length }
-      finish.onBeforeCompile = shader => {
-        shader.uniforms.fixtures = { value: spots }
-        shader.vertexShader = 'varying vec3 localPos;\n' + shader.vertexShader.replace(
-          '#include <begin_vertex>', '#include <begin_vertex>\nlocalPos = position;')
-        shader.fragmentShader = 'varying vec3 localPos; uniform vec3 fixtures[FIXTURES];\n' +
-          shader.fragmentShader.replace('#include <emissivemap_fragment>', `
-            float wash = 0.;
-            for (int i=0; i<FIXTURES; i++) {
-              vec3 delta = localPos - fixtures[i];
-              float h = max(0.,delta.y);
-              float width = 1.25 + .27*h;
-              wash += step(0.,delta.y) * exp(-dot(delta.xz, delta.xz)/(width*width)) / (1. + .044*h*h);
-            }
-            totalEmissiveRadiance += diffuseColor.rgb * vec3(1.05,.61,.32) * wash;
-          `)
-      }
+      const wash = spots.reduce((sum, spot) => {
+        const delta = positionLocal.sub(vec3(spot))
+        const h = max(0, delta.y), width = h.mul(.27).add(1.25)
+        const beam = exp(dot(delta.xz, delta.xz).div(width.mul(width)).negate()).div(h.mul(h).mul(.044).add(1))
+        return sum.add(step(0, delta.y).mul(beam))
+      }, float(0))
+      finish.emissiveNode = diffuseColor.rgb.mul(vec3(1.05, .61, .32)).mul(wash)
     }
     const mesh = new T.Mesh(mergeGeometries(geometries), finish)
     mesh.castShadow = true

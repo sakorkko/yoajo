@@ -1,0 +1,13 @@
+# Park bench for the main street. Z-up metres; the backrest is on +X, facing the road on -X.
+def frame(m) = m | mat("frame", color=(0.36, 0.41, 0.44), metallic=0.13, roughness=0.73)
+def timber(m) = m | mat("timber", color=(0.63, 0.52, 0.36), roughness=0.8)
+ends = [(0, -0.66), (0, 0.66)]
+
+legs = frame(union([
+  box(0.044, 0.051, 0.43, at=[(-0.15, y, 0.215) for (x, y) in ends]),
+  box(0.046, 0.046, 0.808, at=[(0.12, y, 0.404) for (x, y) in ends]),
+  box(0.364, 0.049, 0.046, at=[(-0.016, y, 0.41) for (x, y) in ends]),
+  box(0.337, 0.076, 0.035, at=[(-0.016, y, 0.027) for (x, y) in ends])
+]))
+seat = timber([box(0.073, 1.71, 0.045, at=(-0.188 + 0.084 * i, 0, 0.45)) for i in range(5)])
+backrest = timber([box(0.035, 1.71, 0.086, at=(0.115, 0, z)) for z in [0.61, 0.72, 0.83]])

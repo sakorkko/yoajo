@@ -1,0 +1,20 @@
+# Parked hatchback for the market and town-hall car parks. Z-up metres, front towards +Y
+# (the game's -Z). scenery.js tints the "paint" material per parked car.
+def paint(m) = m | mat("paint", color=(1, 1, 1), metallic=0.4, roughness=0.35)
+def trim(m) = m | mat("trim", color=(0.08, 0.09, 0.11), roughness=0.6)
+wheels = [(-0.835, -1.37, 0.31), (0.835, -1.37, 0.31), (-0.835, 1.37, 0.31), (0.835, 1.37, 0.31)]
+
+body = paint(box(1.79, 4.25, 0.55, z0=0.34) | bevel(all, 0.12, segs=3))
+hood = paint(box(1.7, 1.3, 0.12, at=(0, 1.35, 0.92)) | bevel(top_rim, 0.05, segs=2))
+cabin = loft([
+    (0.88, [(-0.84, -1.95), (0.84, -1.95), (0.84, 0.9), (-0.84, 0.9)]),
+    (1.5, [(-0.74, -1.62), (0.74, -1.62), (0.74, 0.15), (-0.74, 0.15)])
+  ]) | mat("glass", color=(0.1, 0.14, 0.19), metallic=0.2, roughness=0.12)
+roof = paint(box(1.52, 1.82, 0.08, at=(0, -0.73, 1.52)) | bevel(top_rim, 0.03))
+pillars = trim(box(0.07, 0.07, 0.58, at=[(-0.79, -0.75, 1.2), (0.79, -0.75, 1.2)]))
+bumpers = trim(box(1.8, 0.14, 0.2, at=[(0, -2.13, 0.42), (0, 2.13, 0.42)]))
+headlights = box(0.42, 0.04, 0.14, at=[(-0.6, 2.14, 0.72), (0.6, 2.14, 0.72)]) | mat("headlight", color=(0.92, 0.91, 0.82), roughness=0.2)
+taillights = box(0.4, 0.04, 0.15, at=[(-0.6, -2.14, 0.73), (0.6, -2.14, 0.73)]) | mat("taillight", color=(0.66, 0.08, 0.07), roughness=0.3)
+plates = box(0.48, 0.03, 0.12, at=[(0, -2.16, 0.55), (0, 2.16, 0.55)]) | mat("plate", color=(0.97, 0.96, 0.92), roughness=0.5)
+tyres = cyl(0.31, 0.2, segs=20, axis=x, at=wheels) | mat("rubber", color=(0.06, 0.06, 0.07), roughness=0.9)
+hubs = cyl(0.19, 0.215, segs=16, axis=x, at=wheels) | mat("chrome", color=(0.58, 0.6, 0.64), metallic=0.9, roughness=0.3)

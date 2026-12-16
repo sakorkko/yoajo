@@ -2,13 +2,14 @@ import {obstacle} from './surfaces.js'
 import {altitude} from './elevation.js'
 import * as T from 'three'
 import {paint,point,heading} from './stage.js'
+import {parkedCar} from './models.js'
 
 export function scenery(scene,nearest){
   const box=new T.BoxGeometry()
   const batches=new Map(), dummy=new T.Object3D(), up=new T.Vector3(0,1,0)
   const tint=new T.Color()
   const structure=new T.MeshStandardMaterial({roughness:.72})
-  const black=0x20232b,white=0xfefbf4,steel=0x7d8a93
+  const steel=0x7d8a93
   let origin,angle,section,scale=1,seed=1895
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   function at(s,o){
@@ -33,8 +34,7 @@ export function scenery(scene,nearest){
     m.rotation.y=rot-angle;scene.add(m)
   }
   const paints=[0x903231,0xcacdd0,0x354759,0xf0f0ee,0x27323a,0x62768a]
-  const tire=new T.CylinderGeometry(.31,.31,.2,14).rotateZ(Math.PI/2)
-  const hub=new T.CylinderGeometry(.19,.19,.215,12).rotateZ(Math.PI/2)
+  const modelMaterial=new Map(parkedCar.map(p=>[p.geometry,p.material]))
   // Parking rows at the markets, pharmacy, municipal hall and parish centre.
   for(const [x,z,bearing,count,distance] of [
     [1220,-812,-.12,12,140],[1226,-836,-.12,10,140],
@@ -52,25 +52,8 @@ export function scenery(scene,nearest){
       angle+=random()>.5?Math.PI:0
       scale=.92+random()*.15
       obstacle(a,b,1.8*scale,4.24*scale,angle)
-      const base=paints[Math.floor(random()*paints.length)],glass=0x253442
-      const h=.42+.17*random()
-      block(0,.27,0,1.58,.2,4.14,black)
-      block(0,.61,0,1.79,.55,4.25,base)
-      block(0,.92,.28,1.7,.16,3,base)
-      block(0,.95+h*.5,.35,1.62,h,2.1,glass)
-      block(0,1+h,.36,1.62,.11,2.13,base)
-      block(0,1.12,-.96,1.61,.12,.87,glass,0,-.7)
-      block(0,1.13,1.52,1.61,.12,.6,glass,0,1)
-      for(const k of [-1,1]){
-        block(k*.82,.96+h*.5,.38,.07,h,.11,black)
-        block(k*.61,.71,-2.14,.47,.16,.042,0xe7e6cc)
-        block(k*.62,.71,2.14,.43,.17,.04,0xa81917)
-        for(const j of [-1,1]){
-          part(tire,k*.835,.31,j*1.37,1,1,1,0x161719)
-          part(hub,k*.835,.31,j*1.37,1,1,1,0x9499a2)
-        }
-        block(0,.54,k*2.14,.46,.115,.04,white)
-      }
+      const body=paints[Math.floor(random()*paints.length)]
+      for(const {geometry,material} of parkedCar)part(geometry,0,0,0,1,1,1,material.name==='paint'?body:0xffffff)
     }
   }
   for(const [s,side,label,bg,fg] of [[124,1,'Sale','#ffce22','#be2227'],[315,-1,'APTEEKKI','#168354','white'],[468,-1,'K-MARKET','#152c49','white']]){
@@ -85,7 +68,7 @@ export function scenery(scene,nearest){
     sign(0,4.3,.13,3.8,1.18,board)
   }
   for(const batch of batches.values())for(const [geometry,instances] of batch){
-    const mesh=new T.InstancedMesh(geometry,structure,instances.length)
+    const mesh=new T.InstancedMesh(geometry,modelMaterial.get(geometry)??structure,instances.length)
     instances.forEach(([matrix,color],i)=>{
       mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tint.setHex(color))
     })

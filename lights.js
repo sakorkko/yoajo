@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {diffuseColor,positionLocal,texture,vec2} from 'three/tsl'
 import {paint} from './stage.js'
 
 export function lighting(scene,car,lamps,road,coupe){
@@ -21,15 +22,8 @@ export function lighting(scene,car,lamps,road,coupe){
     }
   })
   // Bake distant lamp pools into the asphalt. Only nearby lamps need real-time specular.
-  road.onBeforeCompile=shader=>{
-    shader.uniforms.pools={value:canvas}
-    shader.vertexShader='varying vec2 worldXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n worldXZ=position.xz;')
-    shader.fragmentShader='varying vec2 worldXZ; uniform sampler2D pools;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
-      #include <emissivemap_fragment>
-      vec3 spill=texture2D(pools,vec2(worldXZ.x+150.,718.-worldXZ.y)/2048.).rgb;
-      totalEmissiveRadiance+=spill*diffuseColor.rgb*1.12;
-    `)
-  }
+  const spill=texture(canvas,vec2(positionLocal.x.add(150),positionLocal.z.negate().add(718)).div(2048)).rgb
+  road.emissiveNode=spill.mul(diffuseColor.rgb).mul(1.12)
   const lights=Array.from({length:3},()=>{
     const light=new T.PointLight(0xffc285,0,27,2)
     scene.add(light);return light

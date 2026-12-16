@@ -1,15 +1,15 @@
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js'
 
 const axlePositions = [-1.25, 1.24]
 const tireRadius = 0.348
 
-function paintTexture(width, height, paint) {
+function paintTexture(width: number, height: number, paint: (c: CanvasRenderingContext2D, w: number, h: number) => void) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const context = canvas.getContext('2d')
+  const context = canvas.getContext('2d')!
   paint(context, width, height)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
@@ -17,7 +17,7 @@ function paintTexture(width, height, paint) {
   return texture
 }
 
-function polygon(context, color, points) {
+function polygon(context: CanvasRenderingContext2D, color: string, points: number[][]) {
   context.fillStyle = color
   context.beginPath()
   points.forEach(([x, y], i) => i ? context.lineTo(x, y) : context.moveTo(x, y))
@@ -64,7 +64,7 @@ function grillePaint() {
   })
 }
 
-function gridMesh(material, rows, columns, point, reverse = false) {
+function gridMesh(material: THREE.Material, rows: number, columns: number, point: (u: number, v: number) => number[], reverse = false) {
   const positions = []
   const uvs = []
   const indices = []
@@ -93,7 +93,7 @@ function gridMesh(material, rows, columns, point, reverse = false) {
   return mesh
 }
 
-function box(material, width, height, length, x, y, z) {
+function box(material: THREE.Material, width: number, height: number, length: number, x: number, y: number, z: number) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, length), material)
   mesh.position.set(x, y, z)
   mesh.castShadow = true
@@ -101,7 +101,7 @@ function box(material, width, height, length, x, y, z) {
   return mesh
 }
 
-function rod(material, start, end, radius, sides = 8) {
+function rod(material: THREE.Material, start: number[], end: number[], radius: number, sides = 8) {
   const a = new THREE.Vector3(...start)
   const b = new THREE.Vector3(...end)
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, a.distanceTo(b), sides), material)
@@ -111,7 +111,7 @@ function rod(material, start, end, radius, sides = 8) {
   return mesh
 }
 
-function flatFace(material, points, baseZ, direction) {
+function flatFace(material: THREE.Material, points: number[][], baseZ: number, direction: number) {
   const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x * direction, y)))
   const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), material)
   mesh.position.z = baseZ
@@ -121,7 +121,7 @@ function flatFace(material, points, baseZ, direction) {
 
 const tessellate = new TessellateModifier(0.08, 4)
 
-function rearDetail(material, points, offset) {
+function rearDetail(material: THREE.Material, points: number[][], offset: number) {
   const mesh = flatFace(material, points, 0, 1)
   mesh.geometry = tessellate.modify(mesh.geometry)
   const vertices = mesh.geometry.attributes.position
@@ -133,12 +133,12 @@ function rearDetail(material, points, offset) {
 }
 
 // Meshes that move together can share a draw call when their materials match.
-function batchMeshes(group) {
-  const batches = new Map()
-  for (const mesh of group.children) {
+function batchMeshes(group: THREE.Group) {
+  const batches = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]>()
+  for (const mesh of group.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
     const key = `${mesh.material.id}:${mesh.castShadow}:${mesh.receiveShadow}:${Boolean(mesh.geometry.index)}`
     if (!batches.has(key)) batches.set(key, [])
-    batches.get(key).push(mesh)
+    batches.get(key)!.push(mesh)
   }
   for (const meshes of batches.values()) {
     if (meshes.length === 1) continue
@@ -165,13 +165,13 @@ const stations = [
 const rearCornerZ = 2.03
 const [rearWidth, rearShoulder] = hullProfile(rearCornerZ)
 
-function rearSurfaceZ(x, y) {
+function rearSurfaceZ(x: number, y: number) {
   const height = THREE.MathUtils.clamp((y - 0.14) / (rearShoulder - 0.14), 0, 1)
   const corner = Math.min(1, Math.abs(x) / (rearWidth - 0.037 * (1 - height) ** 2))
   return rearCornerZ + (0.193 - 0.038 * Math.max(0, 0.36 - y) / 0.125) * (1 - corner ** 3.2)
 }
 
-function hullProfile(z) {
+function hullProfile(z: number) {
   const end = stations.findIndex(([station]) => station >= z)
   if (end <= 0) return stations[end === 0 ? 0 : stations.length - 1].slice(1)
   const [startZ, startWidth, startHeight] = stations[end - 1]
@@ -180,7 +180,7 @@ function hullProfile(z) {
   return [THREE.MathUtils.lerp(startWidth, endWidth, t), THREE.MathUtils.lerp(startHeight, endHeight, t)]
 }
 
-function hullSide(z, v, side) {
+function hullSide(z: number, v: number, side: number) {
   const [width, height] = hullProfile(z)
   const axleDistance = Math.min(...axlePositions.map(axle => Math.abs(z - axle)))
   const arch = Math.sqrt(Math.max(0, .382 ** 2 - axleDistance ** 2))
@@ -202,7 +202,7 @@ function tirePaint() {
   })
 }
 
-function wingElement(material, span, z, y, chord) {
+function wingElement(material: THREE.Material, span: number, z: number, y: number, chord: number) {
   const section = [[1, -0.07], [0.83, 0.04], [0.48, 0.12], [0.19, 0.135], [0.03, 0.07], [0, 0.02],
     [0.02, -0.035], [0.13, -0.073], [0.41, -0.076], [0.76, -0.07], [1, -0.07]]
   return gridMesh(material, section.length - 1, 24, (u, v) => {
@@ -212,7 +212,7 @@ function wingElement(material, span, z, y, chord) {
   })
 }
 
-function makeWheel(side, z, materials) {
+function makeWheel(side: number, z: number, materials: Record<'tread' | 'rubber' | 'rim' | 'hub' | 'rotor', THREE.Material>) {
   const { tread, rubber, rim, hub, rotor } = materials
   const wheel = new THREE.Group()
   wheel.position.set(side * 0.893, tireRadius, z)
@@ -228,7 +228,7 @@ function makeWheel(side, z, materials) {
   tire.rotation.z = Math.PI / 2
   tire.castShadow = true
   wheel.add(tire)
-  const cylinder = (material, radius, depth, x) => {
+  const cylinder = (material: THREE.Material, radius: number, depth: number, x: number) => {
     const face = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, depth, 24), material)
     face.rotation.z = Math.PI / 2
     face.position.x = x * side
@@ -258,7 +258,7 @@ function makeWheel(side, z, materials) {
 }
 
 // Quarter lights and pillars share the same curved fastback surface.
-function cabinPoint(z, v, side) {
+function cabinPoint(z: number, v: number, side: number) {
   const rise = THREE.MathUtils.smoothstep(z, -1.23, -.13)
   const fall = 1 - THREE.MathUtils.smoothstep(z, .41, 1.65)
   const height = rise * fall
@@ -269,12 +269,12 @@ function cabinPoint(z, v, side) {
 
 export function createCar() {
   const group = new THREE.Group()
-  const finish = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness })
-  const lit = color => new THREE.MeshBasicMaterial({ color, toneMapped: false })
+  const finish = (color: THREE.ColorRepresentation, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness })
+  const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
   const paint = new THREE.MeshPhysicalMaterial({
     roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .105, envMapIntensity: 1.45,
   })
-  function setPaint(hexString) {
+  function setPaint(hexString: THREE.ColorRepresentation) {
     paint.color.set(hexString)
     paint.emissive.copy(paint.color).multiplyScalar(.115)
   }
@@ -294,7 +294,7 @@ export function createCar() {
   const lens = finish('#420415', .16, .28)
   lens.emissive.set('#660217')
   const frontZ = stations[0][0]
-  const hullZ = t => THREE.MathUtils.lerp(frontZ, rearCornerZ, t)
+  const hullZ = (t: number) => THREE.MathUtils.lerp(frontZ, rearCornerZ, t)
 
   for (const side of [-1, 1]) {
     group.add(gridMesh(paint, 8, 240, (u, v) => hullSide(hullZ(u), v, side), side > 0))
@@ -311,7 +311,7 @@ export function createCar() {
     }
     group.add(box(carbon, .206, .058, 1.69, side * .903, .126, 0))
     group.add(box(paint, .146, .07, 1.67, side * .912, .17, 0))
-    for (const [material, base, thickness] of [[carbon, .18, .24], [chrome, .465, .023]]) {
+    for (const [material, base, thickness] of [[carbon, .18, .24], [chrome, .465, .023]] as const) {
       group.add(gridMesh(material, 1, 40, (u, v) => {
         const [x, y, z] = hullSide(-.83 + 1.65 * u, base + .105 * u ** 4 + thickness * u * v, side)
         return [x + .003 * side, y, z]
@@ -346,12 +346,12 @@ export function createCar() {
 
   for (const side of [-1, 1]) {
     for (const [a, b, material] of [[-1.23, -.92, paint], [-.92, .32, glass], [.32, .382, carbon],
-      [.382, 1.09, glass], [1.09, 1.65, paint]]) {
+      [.382, 1.09, glass], [1.09, 1.65, paint]] as const) {
       group.add(gridMesh(material, 3, 28, (u, v) => cabinPoint(THREE.MathUtils.lerp(a, b, u), v, side), side > 0))
     }
   }
-  for (const [a, b, material] of [[-1.23, -.285, glass], [-.285, .553, carbon], [.553, 1.65, glass]]) {
-    for (const [left, right, surface] of [[-1, -.915, paint], [-.915, .915, material], [.915, 1, paint]]) {
+  for (const [a, b, material] of [[-1.23, -.285, glass], [-.285, .553, carbon], [.553, 1.65, glass]] as const) {
+    for (const [left, right, surface] of [[-1, -.915, paint], [-.915, .915, material], [.915, 1, paint]] as const) {
       group.add(gridMesh(surface, 36, 16, (u, v) => {
         const [width, y, z] = cabinPoint(THREE.MathUtils.lerp(a, b, v), 1, 1)
         const t = THREE.MathUtils.lerp(left, right, u)
@@ -378,8 +378,8 @@ export function createCar() {
 
   group.add(rearDetail(grille, [[-.914,.851],[.914,.851],[.859,.643],[.376,.6],[-.376,.6],[-.859,.643]], .006))
   for (const side of [-1, 1]) {
-    const mirrored = points => points.map(([x, y]) => [side * x, y])
-    const tail = (material, offset, points) => group.add(rearDetail(material, mirrored(points), offset))
+    const mirrored = (points: number[][]) => points.map(([x, y]) => [side * x, y])
+    const tail = (material: THREE.Material, offset: number, points: number[][]) => group.add(rearDetail(material, mirrored(points), offset))
     tail(lens, .014, [[.165,.789],[.9,.826],[.846,.666],[.394,.626]])
     tail(brakes, .022, [[.196,.774],[.882,.808],[.833,.68],[.393,.646],[.34,.687],[.79,.723],[.81,.762],[.248,.739]])
     tail(core, .025, [[.228,.767],[.862,.798],[.855,.786],[.252,.755]])
@@ -389,7 +389,7 @@ export function createCar() {
     }
     tail(lens, .008, [[.54,.414],[.887,.493],[.857,.427],[.562,.391]])
     tail(brakes, .013, [[.576,.414],[.862,.476],[.848,.453],[.597,.401]])
-    const front = (material, offset, points) => group.add(flatFace(material, mirrored(points), frontZ - offset, -1))
+    const front = (material: THREE.Material, offset: number, points: number[][]) => group.add(flatFace(material, mirrored(points), frontZ - offset, -1))
     front(grille, .006, [[.299,.59],[.805,.616],[.744,.476],[.427,.492]])
     front(leds, .012, [[.337,.577],[.782,.602],[.72,.504],[.693,.504],[.737,.57],[.399,.551]])
     for (const x of [.485, .61]) group.add(box(leds, .086, .034, .019, x * side, .532, -2.226))
@@ -465,31 +465,31 @@ export function createCar() {
 // The front hubs steer independently of wheel spin. The rear freewheel allows coasting.
 export function createTrike(){
   const group=new THREE.Group()
-  const finish=color=>new THREE.MeshStandardMaterial({color,roughness:.52})
+  const finish=(color:THREE.ColorRepresentation)=>new THREE.MeshStandardMaterial({color,roughness:.52})
   const frame=finish(0x894aff),rubber=finish(0x151721),silver=finish(0xb9c7d4)
   const shorts=finish(0x22263b),jersey=finish(0xef4825),skin=finish(0xb87554)
   const white=new THREE.MeshBasicMaterial({color:0xe9ffff})
   const red=new THREE.MeshBasicMaterial({color:0xff1235})
   const V=THREE.Vector3
-  function oval(m,x,y,z,a,b,c){
+  function oval(m:THREE.Material,x:number,y:number,z:number,a:number,b:number,c:number){
     const part=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),m)
     part.position.set(x,y,z);part.scale.set(a,b,c)
     group.add(part)
     return part
   }
-  function align(part,a,b){
+  function align(part:THREE.Object3D,a:THREE.Vector3,b:THREE.Vector3){
     const delta=b.clone().sub(a)
     part.position.lerpVectors(a,b,.5)
     part.scale.y=delta.length()
     part.quaternion.setFromUnitVectors(new V(0,1,0),delta.normalize())
   }
-  function tube(m,r,a,b,parent=group){
+  function tube(m:THREE.Material,r:number,a?:number[],b?:number[],parent=group){
     const part=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1,10),m)
     parent.add(part)
-    if(a)align(part,new V(...a),new V(...b))
+    if(a)align(part,new V(...a),new V(...b!))
     return part
   }
-  function ring(parent,m,x,y,z,r,width){
+  function ring(parent:THREE.Object3D,m:THREE.Material,x:number,y:number,z:number,r:number,width:number){
     const part=new THREE.Mesh(new THREE.TorusGeometry(r,width,10,64),m)
     part.rotation.y=Math.PI/2
     part.position.set(x,y,z)
@@ -607,7 +607,7 @@ export function createTrike(){
     shoe:oval(white,0,0,0,.056,.046,.128),pedal:oval(rubber,0,0,0,.075,.016,.06)
   }))
   let phase=0
-  function pedal(distance){
+  function pedal(distance:number){
     phase+=distance/1.02
     for(const {s,hip,thigh,shin,knee,shoe,arm,pedal} of legs){
       const foot=pedal.position.set(s*.139,.315+s*.17*Math.cos(phase),.08-s*.17*Math.sin(phase))
@@ -622,5 +622,5 @@ export function createTrike(){
     }
   }
   pedal(0)
-  return {group,wheels,bulb,cat,pedal,setPaint:color=>frame.color.set(color)}
+  return {group,wheels,bulb,cat,pedal,setPaint:(color:THREE.ColorRepresentation)=>frame.color.set(color)}
 }

@@ -1,8 +1,8 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import { cameraProjectionMatrix, cameraViewMatrix, color, dot, exp, floor, fract, fwidth, length, max, mix, normalize, positionLocal, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 
 // The same sky supplies the distant background and the car's reflection probe.
-export async function atmosphere(scene, renderer) {
+export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const offset = new T.Vector3(-82, 29, 50)
   const horizon = new T.Color(0x314969)
   scene.fog = new T.FogExp2(horizon, .0045)
@@ -14,7 +14,7 @@ export async function atmosphere(scene, renderer) {
   noise.generateMipmaps = true
   noise.needsUpdate = true
   const drift = uniform(0)
-  const noiseAt = p => {
+  const noiseAt = (p: T.Node<'vec2'>) => {
     const i = floor(p), f = fract(p)
     return texture(noise, i.add(f.mul(f).mul(f.mul(-2).add(3))).add(.5).div(256)).r
   }
@@ -68,7 +68,7 @@ export async function atmosphere(scene, renderer) {
   sun.shadow.bias = -.00022
   scene.add(sun, sun.target, new T.HemisphereLight(0x92b7ff, 0x554966, .64))
 
-  function update(camera, dt) {
+  function update(camera: T.Camera, dt: number) {
     drift.value += dt * .009
   }
   return { sun, offset, update }

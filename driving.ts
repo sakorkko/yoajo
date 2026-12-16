@@ -1,12 +1,13 @@
 import {onGrass,groundHeight,blocked} from './surfaces.js'
-import {Vector3, MathUtils} from 'three'
+import {Vector3, MathUtils} from 'three/webgpu'
 import {point,length} from './stage.js'
-import town from './town.json' with {type:'json'}
+import town from './town.js'
 
 export const network=new Path2D()
 export const mainRoad=new Path2D()
-const segments=[]
-function connect(x,z,u,v,name,main=false){
+type Segment={x:number,z:number,dx:number,dz:number,d:number,name:string,angle:number}
+const segments:Segment[]=[]
+function connect(x:number,z:number,u:number,v:number,name:string,main=false){
   const dx=u-x,dz=v-z,d=dx*dx+dz*dz
   if(!d||d>500**2||Math.max(x,u)>1700||Math.min(z,v)<-1140||Math.max(z,v)>480)return
   const path=main?mainRoad:network
@@ -17,15 +18,15 @@ for(let s=-70;s<length+38;s+=3){
   const a=point(s),b=point(s+3)
   connect(a.x,a.z,b.x,b.z,s<184?'Kurjentie':s<1088?'Keskustie':s<1133?'Kirkkokuja':'M.A. Castrenintie',true)
 }
-connect(...town.bridge[0],...town.bridge[1],'Siltatie')
+connect(...town.bridge[0] as [number,number],...town.bridge[1] as [number,number],'Siltatie')
 for(const [type,name,coords] of town.roads){
   if(type==='cycleway'||type==='footway'||type==='service'&&!name)continue
   for(let i=1;i<coords.length;i++)connect(...coords[i-1],...coords[i],name||'Keskusta')
 }
 
 // The closest point can switch streets at any junction, regardless of heading.
-export function nearest(x,z){
-  let best=Infinity,street,x0,z0
+export function nearest(x:number,z:number){
+  let best=Infinity,street!:Segment,x0!:number,z0!:number
   for(const seg of segments){
     const t=MathUtils.clamp(((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d,0,1)
     const a=seg.x+seg.dx*t,b=seg.z+seg.dz*t,d=(x-a)**2+(z-b)**2
@@ -34,8 +35,9 @@ export function nearest(x,z){
   return {x:x0,z:z0,street,distance:Math.sqrt(best)}
 }
 
-export const vehicle={pos:new Vector3(),speed:0,angle:0,steer:0,slip:0,lift:0,km:0}
-export function place(x,z,reverse=false){
+export type Vehicle={pos:Vector3,speed:number,angle:number,steer:number,slip:number,lift:number,km:number,road?:ReturnType<typeof nearest>,bus:boolean,cycling:boolean}
+export const vehicle:Vehicle={pos:new Vector3(),speed:0,angle:0,steer:0,slip:0,lift:0,km:0,bus:false,cycling:false}
+export function place(x:number,z:number,reverse=false){
   const v=vehicle
   v.road=nearest(x,z)
   v.angle=v.road.street.angle+(reverse?Math.PI:0)
@@ -50,7 +52,7 @@ export function place(x,z,reverse=false){
   v.pos.set(x,groundHeight(x,z),z)
 }
 
-export function drive(dt,gas,brake,hand,input,wheelie=false){
+export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:number,wheelie=false){
   const v=vehicle,p=v.pos
   const speed=Math.abs(v.speed)
   v.steer=MathUtils.damp(v.steer,input,10,dt)

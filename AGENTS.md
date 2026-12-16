@@ -1,0 +1,26 @@
+# Yöajo
+
+Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite, Three.js on the WebGPU renderer, props modelled in Sculta. Scripts live in `package.json`; `pnpm check` and `pnpm test` must pass before a commit.
+
+## Rendering
+
+- Import Three.js from `three/webgpu` and shader nodes from `three/tsl`. `vite.config.ts` aliases bare `three` to the WebGPU build so addons share the same classes; a second copy breaks the renderer's `instanceof` checks.
+- Custom shading is TSL on node materials (`colorNode`, `emissiveNode`, `vertexNode`). `onBeforeCompile`, `ShaderMaterial` and GLSL strings do nothing under WebGPU.
+- The page has no test hooks into the scene. To check a visual change, run `pnpm dev`, then in the page `import('/driving.ts')` and call `place(x, z)` to teleport the car.
+
+## Models
+
+- `models/*.sculta` are the sources. `pnpm models` (run by `dev` and `build`) evaluates them into `public/models/*.glb`, which is gitignored. Re-run it after editing a model, then reload the page.
+- Preview a model before wiring it in: `pnpm exec sculta eval --scene --render preview.png --view quad models/<name>.sculta`. The Sculta MCP server in `.mcp.json` does the same interactively; `pnpm exec sculta spec` prints the language.
+- Sculta is Z-up and the `.glb` is Y-up: Sculta +Y becomes game −Z. Model vehicles with the front towards +Y.
+- `models.ts` merges each model into one geometry per material, so scenery can instance it. A material named `paint` is white in the model and tinted per instance (see `scenery.ts`).
+
+## World data
+
+- Roads, buildings, river and parking come from OpenStreetMap through `town.json`; terrain is the NLS 10 m elevation model embedded in `elevation.ts`. Both carry attribution in `public/credits.txt`, so keep it current when adding data or assets.
+- Read the map through `town.ts`, which types the JSON's tuples.
+- Driving collides against a canvas raster of the map (`surfaces.ts`), which is why `driving.test.ts` runs in headless Chromium.
+
+## Style
+
+Match the surrounding code: dense expressions, short names, semicolons only between statements on one line. Annotate parameters and let inference do the rest; there is no `any`.

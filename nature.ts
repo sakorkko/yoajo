@@ -1,12 +1,12 @@
 import {obstacle} from './surfaces.js'
 import {altitude} from './elevation.js'
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 
 
 const tau = Math.PI * 2
 
 
-function randomSource(seed) {
+function randomSource(seed: number) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
@@ -14,7 +14,7 @@ function randomSource(seed) {
 }
 
 // Each whorl carries textured branches pitched independently around the trunk.
-function crown(random, kind, height, count) {
+function crown(random: () => number, kind: 'spruce' | 'pine' | 'birch', height: number, count: number) {
   const pos = [], uv = [], colors = [], indices = []
   const birch = kind === 'birch'
   const start = kind === 'pine' ? .53 : birch ? .34 : .16
@@ -50,7 +50,7 @@ function crown(random, kind, height, count) {
 }
 
 // Split the forest into blocks for camera culling on the village streets.
-export async function addNature(scene, wooded) {
+export async function addNature(scene: THREE.Scene, wooded: (p: THREE.Vector3) => boolean) {
   const [fir, leaf, pineBark, birchBark] = await Promise.all(['pine','aspen','pine-bark','birch-bark'].map(async name => {
     const map = await new THREE.TextureLoader().loadAsync('./'+name+'.webp')
     map.colorSpace = THREE.SRGBColorSpace
@@ -66,7 +66,7 @@ export async function addNature(scene, wooded) {
   })
   const trunk = new THREE.CylinderGeometry(.026,.21,1,7,1,true).translate(0,.5,0)
   const random = randomSource(81413)
-  const models = {
+  const models: Record<string, THREE.BufferGeometry> = {
     spruce: crown(random,'spruce',13,102),
     sapling: crown(random,'spruce',6.9,62),
     pine: crown(random,'pine',15.4,88),
@@ -83,7 +83,7 @@ export async function addNature(scene, wooded) {
   scene.add(woodland)
 
   for (let x=-120;x<1730;x+=sectionSize) for(let z=-1250;z<550;z+=sectionSize){
-    const instances = Object.fromEntries(Object.keys(models).map(kind => [kind, []]))
+    const instances: Record<string, { p: THREE.Vector3, scale: number, width: number, yaw: number, shade: number }[]> = Object.fromEntries(Object.keys(models).map(kind => [kind, []]))
     for(let i=0;i<180;i++){
       const p=new THREE.Vector3(x+random()*sectionSize,0,z+random()*sectionSize)
       if(!wooded(p))continue

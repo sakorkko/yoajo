@@ -1,34 +1,35 @@
 import {obstacle} from './surfaces.js'
 import {altitude} from './elevation.js'
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import {paint,point,heading} from './stage.js'
 import {parkedCar} from './models.js'
+import type * as driving from './driving.js'
 
-export function scenery(scene,nearest){
+export function scenery(scene:T.Scene,nearest:typeof driving.nearest){
   const box=new T.BoxGeometry()
-  const batches=new Map(), dummy=new T.Object3D(), up=new T.Vector3(0,1,0)
+  const batches=new Map<number,Map<T.BufferGeometry,[T.Matrix4,number][]>>(), dummy=new T.Object3D(), up=new T.Vector3(0,1,0)
   const tint=new T.Color()
   const structure=new T.MeshStandardMaterial({roughness:.72})
   const steel=0x7d8a93
-  let origin,angle,section,scale=1,seed=1895
+  let origin:T.Vector3,angle:number,section:number,scale=1,seed=1895
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-  function at(s,o){
+  function at(s:number,o:number){
     origin=point(s,o);angle=heading(s);section=Math.floor(s/240);scale=1
   }
-  function record(geometry,color){
+  function record(geometry:T.BufferGeometry,color:number){
     dummy.position.multiplyScalar(scale).applyAxisAngle(up,-angle).add(origin)
     dummy.scale.multiplyScalar(scale);dummy.updateMatrix()
     if(!batches.has(section))batches.set(section,new Map())
-    const batch=batches.get(section)
+    const batch=batches.get(section)!
     if(!batch.has(geometry))batch.set(geometry,[])
-    batch.get(geometry).push([dummy.matrix.clone(),color])
+    batch.get(geometry)!.push([dummy.matrix.clone(),color])
   }
-  function part(geometry,x,y,z,w,h,d,color,roll=0,tilt=0){
+  function part(geometry:T.BufferGeometry,x:number,y:number,z:number,w:number,h:number,d:number,color:number,roll=0,tilt=0){
     dummy.position.set(x,y,z);dummy.rotation.set(tilt,-angle,roll,'YXZ')
     dummy.scale.set(w,h,d);record(geometry,color)
   }
-  const block=(...args)=>part(box,...args)
-  function sign(x,y,z,w,h,map,rot=0){
+  const block=(...args:Parameters<typeof part> extends [unknown,...infer A]?A:never)=>part(box,...args)
+  function sign(x:number,y:number,z:number,w:number,h:number,map:T.Texture,rot=0){
     const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,side:T.DoubleSide}))
     m.position.set(x,y,z).applyAxisAngle(up,-angle).add(origin)
     m.rotation.y=rot-angle;scene.add(m)
@@ -56,7 +57,7 @@ export function scenery(scene,nearest){
       for(const {geometry,material} of parkedCar)part(geometry,0,0,0,1,1,1,material.name==='paint'?body:0xffffff)
     }
   }
-  for(const [s,side,label,bg,fg] of [[124,1,'Sale','#ffce22','#be2227'],[315,-1,'APTEEKKI','#168354','white'],[468,-1,'K-MARKET','#152c49','white']]){
+  for(const [s,side,label,bg,fg] of [[124,1,'Sale','#ffce22','#be2227'],[315,-1,'APTEEKKI','#168354','white'],[468,-1,'K-MARKET','#152c49','white']] as const){
     at(s,side*7.9)
     block(0,2.1,0,.24,4.2,.26,steel)
     block(0,4.3,0,3.8,1.18,.24,bg==='#ffce22'?0xffce22:0x29394d)

@@ -784,32 +784,32 @@ BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYG
 JygrLS4xNTY2NDQ6RFNRVVldZGtvcXR4fH19fn18eXh1cm9ra2poZmRlZmFgYWNgYF9eXFdYWFhZWltaXV9hZGltcHJ1e4CHjZGVmJubmpw=
 `)
 
-function sample(x, z) {
+function sample(x: number, z: number) {
   const column = Math.max(0, Math.min(columns - 1, x))
   const row = Math.max(0, Math.min(rows - 1, z))
   return samples.charCodeAt(row * columns + column)
 }
 
 // Limit the slope to both adjacent intervals so water and ridgelines cannot overshoot.
-function slope(before, after) {
+function slope(before: number, after: number) {
   return before * after > 0
     ? Math.sign(before) * Math.min(Math.abs(before), Math.abs(after))
     : 0
 }
 
-function cubic(a, b, c, d, t) {
+function cubic(a: number, b: number, c: number, d: number, t: number) {
   const change = c - b
   const start = slope(b - a, change)
   const end = slope(change, d - c)
   return b + t * (start + t * (3 * change - 2 * start - end + t * (start + end - 2 * change)))
 }
 
-function rowHeight(x, row, fraction) {
+function rowHeight(x: number, row: number, fraction: number) {
   return cubic(sample(x - 1, row), sample(x, row), sample(x + 1, row), sample(x + 2, row), fraction)
 }
 
 // Returns metres above the Finnish N2000 datum in stage coordinates.
-export function altitude(x, z) {
+export function altitude(x: number, z: number) {
   const column = (x + 550) / 10
   const row = (z + 2470) / 10
   const i = Math.floor(column)

@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "sculta": {"command": "pnpm", "args": ["exec", "sculta-mcp"]}
+  }
+}

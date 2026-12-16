@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import { diffuseColor, dot, exp, float, max, positionLocal, step, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { altitude } from './elevation.js'
@@ -12,23 +12,34 @@ const palette = {
   slate: 0x464747, bronze: 0x84725a,
   lamp: 0xffd0a0
 }
+type Material = keyof typeof palette
+
+interface Parts {
+  box(x: number, y: number, z: number, w: number, h: number, d: number, material: Material, roll?: number): void
+  outline(points: number[][], z: number, material: Material): void
+  face(x: number, y: number, z: number, bearing: number, draw: () => void): void
+  surface(geometry: T.BufferGeometry, material: Material): void
+  uplight(u: number, v: number, y?: number): void
+  lantern(u: number, v: number): void
+  ground(u: number, v: number): number
+}
 
 // Batch by material so trim, siding and window details add little render overhead.
-function building(scene, x, z, angle, decorate) {
-  const batches = new Map()
-  const spots = []
+function building(scene: T.Scene, x: number, z: number, angle: number, decorate: (parts: Parts) => void) {
+  const batches = new Map<Material | 'wall', T.BufferGeometry[]>()
+  const spots: T.Vector3[] = []
   const base = altitude(x, z)
-  function ground(u, v) {
+  function ground(u: number, v: number) {
     return altitude(x + Math.cos(angle)*u + Math.sin(angle)*v, z - Math.sin(angle)*u + Math.cos(angle)*v) - base
   }
 
-  function uplight(u, v, y = ground(u, v)) {
+  function uplight(u: number, v: number, y = ground(u, v)) {
     box(u, y + .09, v, .36, .22, .36, 'iron')
     box(u, y + .21, v, .28, .04, .28, 'lamp')
     spots.push(new T.Vector3(u, y, v))
   }
 
-  function lantern(u, v) {
+  function lantern(u: number, v: number) {
     const y = ground(u, v)
     box(u, y + .3, v, .46, 1.1, .46, 'granite')
     box(u, y + .87, v, .55, .1, .55, 'stoneCap')
@@ -40,7 +51,7 @@ function building(scene, x, z, angle, decorate) {
   }
   let transform = new T.Matrix4()
 
-  function place(geometry, material) {
+  function place(geometry: T.BufferGeometry, material: Material) {
     geometry.applyMatrix4(transform)
     const key = ['window', 'lamp', 'gold'].includes(material) ? material : 'wall'
     if (key === 'wall') {
@@ -50,21 +61,21 @@ function building(scene, x, z, angle, decorate) {
       geometry.setAttribute('color', new T.BufferAttribute(colors, 3))
     }
     if (!batches.has(key)) batches.set(key, [])
-    batches.get(key).push(geometry)
+    batches.get(key)!.push(geometry)
   }
 
-  function box(x, y, z, w, h, d, material, roll = 0) {
+  function box(x: number, y: number, z: number, w: number, h: number, d: number, material: Material, roll = 0) {
     const geometry = new T.BoxGeometry(w, h, d)
     if (roll) geometry.rotateZ(roll)
     place(geometry.translate(x, y, z), material)
   }
 
-  function outline(points, z, material) {
+  function outline(points: number[][], z: number, material: Material) {
     const shape = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)))
     place(new T.ShapeGeometry(shape).translate(0, 0, z), material)
   }
 
-  function face(x, y, z, bearing, draw) {
+  function face(x: number, y: number, z: number, bearing: number, draw: () => void) {
     const parent = transform
     transform = parent.clone().multiply(new T.Matrix4().makeRotationY(bearing).setPosition(x, y, z))
     draw()
@@ -86,7 +97,7 @@ function building(scene, x, z, angle, decorate) {
     })
     // Evaluate the fixtures only on this building, without adding scene-wide lights.
     if (wall) {
-      const wash = spots.reduce((sum, spot) => {
+      const wash = spots.reduce<T.Node<'float'>>((sum, spot) => {
         const delta = positionLocal.sub(vec3(spot))
         const h = max(0, delta.y), width = h.mul(.27).add(1.25)
         const beam = exp(dot(delta.xz, delta.xz).div(width.mul(width)).negate()).div(h.mul(h).mul(.044).add(1))
@@ -104,7 +115,7 @@ function building(scene, x, z, angle, decorate) {
 }
 
 // A gable with boards or standing seams in the sloping roof.
-function roof(parts, x, eave, z, w, l, rise, surface, wall, edge, seams) {
+function roof(parts: Parts, x: number, eave: number, z: number, w: number, l: number, rise: number, surface: Material, wall: Material, edge: Material, seams: Material) {
   const { box, outline, face } = parts
   const run = w / 2
   const panel = Math.hypot(run, rise)
@@ -126,11 +137,11 @@ function roof(parts, x, eave, z, w, l, rise, surface, wall, edge, seams) {
 }
 
 // Place a timber window face-on in the local frame.
-function archedWindow(parts, x, y, z, angle, w, h, round = false, illuminated = true) {
+function archedWindow(parts: Parts, x: number, y: number, z: number, angle: number, w: number, h: number, round = false, illuminated = true) {
   const { face, box, outline } = parts
   face(x, y, z, angle, () => {
     const top = round ? .67 : .82
-    const points = (a, b) => [
+    const points = (a: number, b: number) => [
       [-a, 0], [a, 0],
       ...(round ? Array.from({ length: 9 }, (_, i) => {
         const theta = i * Math.PI / 8
@@ -146,7 +157,7 @@ function archedWindow(parts, x, y, z, angle, w, h, round = false, illuminated = 
   })
 }
 
-function bigChurch(scene) {
+function bigChurch(scene: T.Scene) {
   building(scene, 738.7, 124.3, .012, parts => {
     const { box, face, outline } = parts
     for (const side of [-1, 1]) {
@@ -243,7 +254,7 @@ function bigChurch(scene) {
       }
       for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
         face(0, 0, 0, angle, () => {
-          const segment = (bottom, bottomZ, spread, top, topZ, tip) => {
+          const segment = (bottom: number, bottomZ: number, spread: number, top: number, topZ: number, tip: number) => {
             const shape = new T.Shape([[-spread, bottom], [spread, bottom], [tip, top], [-tip, top]].map(([x, y]) => new T.Vector2(x, y)))
             const surface = new T.ShapeGeometry(shape)
             const position = surface.attributes.position
@@ -264,7 +275,7 @@ function bigChurch(scene) {
   })
 }
 
-function oldChurch(scene) {
+function oldChurch(scene: T.Scene) {
   building(scene, 715.3, 85.0, .077, parts => {
     const { box, face, outline } = parts
     for (const side of [-1, 1]) {
@@ -314,7 +325,7 @@ function oldChurch(scene) {
   })
 }
 
-function parishChurch(scene) {
+function parishChurch(scene: T.Scene) {
   building(scene, 876.5, 12.7, -.215, parts => {
     const { box, face } = parts
     for (const side of [-1, 1]) {
@@ -359,7 +370,7 @@ function parishChurch(scene) {
 // https://commons.wikimedia.org/wiki/File:Tervola_Church_20140917_02.jpg
 // https://www.finna.fi/Record/museovirasto.3D4D0C686514371AE533B9B0E49F2472
 // https://tervola.fi/en/travel-and-experiences/nahtavaa-ja-koettavaa/
-export function addChurches(scene) {
+export function addChurches(scene: T.Scene) {
   bigChurch(scene)
   oldChurch(scene)
   parishChurch(scene)

@@ -1,14 +1,18 @@
 const TAU = 2 * Math.PI
-const clamp01 = value => Math.min(1, Math.max(0, value))
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 
-function gain(audio, level, target) {
+type Webkit = typeof globalThis & { webkitAudioContext?: typeof AudioContext }
+type EngineState = { rpm: number, speed: number, throttle: boolean, slide: boolean, slip: number, gear: number, muted: boolean }
+
+function gain(audio: BaseAudioContext, level: number, target: AudioNode | AudioParam) {
   const node = audio.createGain()
   node.gain.value = level
-  node.connect(target)
+  if (target instanceof AudioParam) node.connect(target)
+  else node.connect(target)
   return node
 }
 
-function filter(audio, type, frequency, q, target) {
+function filter(audio: BaseAudioContext, type: BiquadFilterType, frequency: number, q: number, target: AudioNode) {
   const node = audio.createBiquadFilter()
   node.type = type
   node.frequency.value = frequency
@@ -17,7 +21,7 @@ function filter(audio, type, frequency, q, target) {
   return node
 }
 
-function oscillator(audio, harmonics, phase, frequency, target) {
+function oscillator(audio: BaseAudioContext, harmonics: number[], phase: number[], frequency: number, target: AudioNode) {
   const source = audio.createOscillator()
   source.setPeriodicWave(audio.createPeriodicWave(Float32Array.from(harmonics), Float32Array.from(phase)))
   source.frequency.value = frequency
@@ -26,7 +30,7 @@ function oscillator(audio, harmonics, phase, frequency, target) {
   return source
 }
 
-function soundBuffer(audio, duration, sample) {
+function soundBuffer(audio: BaseAudioContext, duration: number, sample: (t: number, random: number) => number) {
   const buffer = audio.createBuffer(1, Math.round(audio.sampleRate * duration), audio.sampleRate)
   const data = buffer.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = sample(i / audio.sampleRate, Math.random() * 2 - 1)
@@ -35,7 +39,7 @@ function soundBuffer(audio, duration, sample) {
 
 // Starts the continuous audio graph from a browser gesture.
 export function createAudio() {
-  const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext
+  const AudioContext = globalThis.AudioContext ?? (globalThis as Webkit).webkitAudioContext
   if (!AudioContext) return { update() {}, silence() {}, horn() {}, stopHorn() {} }
   const audio = new AudioContext()
   if (audio.state === 'suspended') audio.resume().catch(() => {})
@@ -50,7 +54,7 @@ export function createAudio() {
   const squeak = oscillator(audio, [0, .85, .74, .47, .24, .12], [0, .13, 0, .25, 0, .08], 660, reed)
   let squeezedAt = 0
 
-  function horn(cycling, down) {
+  function horn(cycling: boolean, down: boolean) {
     const now = audio.currentTime
     horns.gain.setTargetAtTime(.32, now, .003)
     if (down) squeezedAt = now
@@ -135,15 +139,15 @@ export function createAudio() {
     return (0.53 * thump + 0.17 * metal + 0.31 * click) * Math.min(1, t * 850)
   })
   const transmission = gain(audio, 0.12, filter(audio, 'lowpass', 1750, 0.68, lowCut))
-  let previousGear
+  let previousGear: number | undefined
   let shiftUntil = 0
   let shiftPitch = 0
   let pressure = 0
   let previousTime = audio.currentTime
 
-  function update({ rpm, speed, throttle, slide, slip, gear, muted }) {
+  function update({ rpm, speed, throttle, slide, slip, gear, muted }: EngineState) {
     const now = audio.currentTime
-    const to = (param, value, rate) => param.setTargetAtTime(value, now, rate)
+    const to = (param: AudioParam, value: number, rate: number) => param.setTargetAtTime(value, now, rate)
     const velocity = Math.abs(speed)
     const rev = clamp01((rpm - .158) / .842)
     const load = Number(throttle)
@@ -169,7 +173,7 @@ export function createAudio() {
     const target = muted ? 0 : load * clamp01((rev - .16) * 1.36)
     pressure += (target - pressure) * (1 - Math.exp(-dt * (load ? 4 : 7)))
     if (shifting) {
-      shiftPitch = gear > previousGear ? 0.039 : -0.032
+      shiftPitch = gear > previousGear! ? 0.039 : -0.032
       shiftUntil = now + 0.154
       if (!muted) {
         const shift = audio.createBufferSource()

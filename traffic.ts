@@ -1,13 +1,16 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {point,heading,paint} from './stage.js'
 import {blocked,groundHeight} from './surfaces.js'
-import town from './town.json' with {type:'json'}
+import town from './town.js'
+import type * as driving from './driving.js'
+
+interface Car{mesh:T.Object3D,bus:boolean,half:number,width:number,rear:T.MeshBasicMaterial,dir:number,bridge:boolean,start:number,end:number,s:number,cruise:number,speed:number,wait:number,angle:number,ahead?:Car}
 
 // Build a single coloured mesh per body style, shared by every matching car.
-function body(color,wagon){
-  const pieces=[]
-  function part(geometry,x,y,z,tint,angle=0){
+function body(color:number,wagon:number){
+  const pieces:T.BufferGeometry[]=[]
+  function part(geometry:T.BufferGeometry,x:number,y:number,z:number,tint:number,angle=0){
     geometry.rotateX(angle).translate(x,y,z)
     const rgb=new T.Color(tint)
     const colors=new T.BufferAttribute(new Float32Array(geometry.attributes.position.count*3),3)
@@ -15,7 +18,7 @@ function body(color,wagon){
     geometry.setAttribute('color',colors)
     pieces.push(geometry)
   }
-  const box=(x,y,z,w,h,d,c,a)=>part(new T.BoxGeometry(w,h,d),x,y,z,c,a)
+  const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,a?:number)=>part(new T.BoxGeometry(w,h,d),x,y,z,c,a)
   const black=0x141820,glass=0x203345,chrome=0xadb5bd
   box(0,.35,0,1.72,.23,4.23,black)
   box(0,.62,0,1.78,.49,4.25,color)
@@ -41,7 +44,7 @@ function body(color,wagon){
 
 const [[x0,z0],[x1,z1]]=town.bridge
 const bearing=Math.atan2(x1-x0,z0-z1)
-function locate(car){
+function locate(car:Car){
   const {s,dir,bridge,mesh}=car
   const offset=dir*(car.bus?2.36:2)
   let angle
@@ -59,11 +62,11 @@ function locate(car){
 }
 
 // Test both vehicles' longitudinal and lateral axes, retaining the shortest exit.
-function contact(v,car){
+function contact(v:driving.Vehicle,car:Car){
   const p=car.mesh.position,dx=v.pos.x-p.x,dz=v.pos.z-p.z
   if(dx*dx+dz*dz>(car.half+(v.bus?7:3))**2)return
   const w=v.bus?1.31:v.cycling?.56:.97,l=v.bus?6:v.cycling?.97:2.22
-  let depth=Infinity,nx,nz
+  let depth=Infinity,nx!:number,nz!:number
   for(const a of [car.angle,car.angle+Math.PI/2,v.angle,v.angle+Math.PI/2]){
     const x=Math.cos(a),z=Math.sin(a),d=x*dx+z*dz
     const overlap=car.width*Math.abs(Math.cos(a-car.angle))+car.half*Math.abs(Math.sin(a-car.angle))+
@@ -77,7 +80,7 @@ function contact(v,car){
   return {nx,nz,depth}
 }
 
-export function traffic(scene,coaches){
+export function traffic(scene:T.Scene,coaches:T.Group[]){
   const models=[0x9e252b,0xd5dee6,0x34659a,0x526159,0xc28835,0x555869].map((c,i)=>body(c,i%2))
   const beams=paint(128,256,c=>{
     const g=c.createRadialGradient(64,185,0,64,185,66)
@@ -88,10 +91,10 @@ export function traffic(scene,coaches){
   const head=new T.MeshBasicMaterial({color:0xe6faff})
   const lens=new T.BoxGeometry(.4,.13,.05),beam=new T.PlaneGeometry(5,10)
   const roundLamp=new T.CircleGeometry(.117,24).rotateY(Math.PI)
-  const cars=[]
+  const cars:Car[]=[]
   for(const bridge of [false,true])for(const dir of [-1,1]){
     const start=bridge?-202:-65,end=bridge?621:1302,count=bridge?6:11
-    const lane=[]
+    const lane:Car[]=[]
     for(let i=0;i<count;i++){
       const bus=bridge?i===2:i===4||i===9
       const half=bus?6:2.16,width=bus?1.31:.9
@@ -107,7 +110,7 @@ export function traffic(scene,coaches){
       glow.rotation.x=-Math.PI/2;glow.position.set(0,.075,-half-4.54);mesh.add(glow)
       const cruise=bridge?14:10
       const s=start+(i+(dir===1?.79:.28))*(end-start)/count
-      const car={mesh,bus,half,width,rear,dir,bridge,start,end,s,cruise,speed:cruise,wait:0}
+      const car:Car={mesh,bus,half,width,rear,dir,bridge,start,end,s,cruise,speed:cruise,wait:0,angle:0}
       locate(car);scene.add(mesh);lane.push(car);cars.push(car)
     }
     lane.forEach((car,i)=>car.ahead=lane[(i+dir+count)%count])
@@ -123,7 +126,7 @@ export function traffic(scene,coaches){
   arm.rotation.z=-.42;arm.position.set(.39,.2,0)
   const hand=new T.Group()
   hand.position.set(.46,.39,0)
-  function digit(x,y,z,r,h){
+  function digit(x:number,y:number,z:number,r:number,h:number){
     const part=new T.Mesh(new T.CapsuleGeometry(r,h,6,10),skin)
     part.position.set(x,y,z)
     hand.add(part)
@@ -146,7 +149,7 @@ export function traffic(scene,coaches){
   let kickX=0,kickZ=0,spin=0
   return {
     shout,
-    step(dt,v,nearest){
+    step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest){
       remaining=Math.max(0,remaining-dt)
       const p=v.pos
       if(Math.abs(kickX)+Math.abs(kickZ)>.05){
@@ -160,7 +163,7 @@ export function traffic(scene,coaches){
       }
       for(const car of cars){
         const {dir,start,end,cruise,mesh}=car
-        const gap=T.MathUtils.euclideanModulo((car.ahead.s-car.s)*dir,end-start)
+        const gap=T.MathUtils.euclideanModulo((car.ahead!.s-car.s)*dir,end-start)
         if(car.wait>0){
           const dx=p.x-mesh.position.x,dz=p.z-mesh.position.z
           const inFront=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
@@ -168,7 +171,7 @@ export function traffic(scene,coaches){
           if(inFront<=0||inFront>car.half+(v.bus?8:4)||across>car.width+(v.bus?1.4:1.1))car.wait=Math.max(0,car.wait-dt)
         }
         // Leave braking room behind the player coach, including when parked.
-        let clearance=gap-car.half-car.ahead.half-1.68
+        let clearance=gap-car.half-car.ahead!.half-1.68
         if(v.bus&&mesh.position.distanceToSquared(p)<35**2){
           const dx=p.x-mesh.position.x,dz=p.z-mesh.position.z
           const along=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
@@ -211,7 +214,7 @@ export function traffic(scene,coaches){
         }
       }
     },
-    draw(v,camera){
+    draw(v:driving.Vehicle,camera:T.Camera){
       reaction.visible=remaining>0
       if(remaining>0){
         const scale=T.MathUtils.smoothstep(Math.min(remaining,2.7-remaining),0,.22)

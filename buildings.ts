@@ -1,7 +1,8 @@
 import {paint} from './stage.js'
-import * as T from 'three'
-import town from './town.json' with {type:'json'}
+import * as T from 'three/webgpu'
+import town from './town.js'
 import {altitude} from './elevation.js'
+
 
 const {buildings,route}=town
 const housing=[
@@ -9,12 +10,12 @@ const housing=[
   [0xbfc6bf,0x414951,0xf2efe2], [0xd6c6b3,0x555351,0xe6e1d4],
   [0x8c9a88,0x4a4b41,0xe1e0cf], [0xc28568,0x60443d,0xf2e7d8],
 ]
-const area=p=>p.reduce((sum,[x,z],i)=>{
+const area=(p:number[][])=>p.reduce((sum,[x,z],i)=>{
   const [u,v]=p[(i+1)%p.length]
   return sum+x*v-u*z
 },0)/2
 
-function nearest(x,z){
+function nearest(x:number,z:number){
   let distance=Infinity,position
   for(let i=1;i<route.length;i++){
     const [a,b]=route[i-1],[u,v]=route[i]
@@ -29,7 +30,7 @@ function nearest(x,z){
 function textures(){
   let seed=68
   const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-  function speckle(c,w,h,n){
+  function speckle(c:CanvasRenderingContext2D,w:number,h:number,n:number){
     for(let i=0;i<n;i++){
       c.fillStyle=rng()>.5?'#bca78b18':'#4c373121'
       const d=.5+rng()*2.5
@@ -160,7 +161,7 @@ function textures(){
   return {plaster,siding,brick,metal,glass,signMap,signs,interiors,glow}
 }
 
-function style(kind,name,size,variant){
+function style(kind:string,name:string,size:number,variant:number):[string,'brick'|'siding'|'plaster',number,number,number,number,number]{
   if(kind==='retail'||kind==='commercial'){
     if(name.startsWith('K-Market'))return ['shop','brick',0xcabda9,0x434847,0x293d54,3.98,.045]
     if(name==='Sale')return ['shop','brick',0xcbb385,0x494c49,0xefd14d,3.8,.032]
@@ -179,8 +180,8 @@ function style(kind,name,size,variant){
 }
 
 // Each mesh covers one material in one city block so frustum and shadow passes can cull it.
-export function addBuildings(scene){
-  const maps=textures(),chunks=new Map(),colors=new Map()
+export function addBuildings(scene:T.Scene){
+  const maps=textures(),chunks=new Map<string,typeof chunk>(),colors=new Map<number,number[]>()
   const materials={
     siding:new T.MeshStandardMaterial({map:maps.siding,vertexColors:true,roughness:.93}),
     brick:new T.MeshStandardMaterial({map:maps.brick,vertexColors:true,roughness:.94}),
@@ -192,24 +193,25 @@ export function addBuildings(scene){
     glow:new T.MeshBasicMaterial({map:maps.glow,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.32}),
     solid:new T.MeshStandardMaterial({vertexColors:true,roughness:.85}),
   }
+  type Material=keyof typeof materials
   const batchColor=new T.Color()
   const trimGeometry=new T.BoxGeometry()
   const trimMaterial=new T.MeshStandardMaterial({roughness:.84})
   const dummy=new T.Object3D()
-  let chunk
-  function polygon(material,vertices,uv,color){
+  let chunk:{surfaces:Map<Material,{p:number[],uv:number[],rgb:number[]}>,trim:[T.Matrix4,number][]}
+  function polygon(material:Material,vertices:number[][],uv:number[][],color:number){
     if(!chunk.surfaces.has(material))chunk.surfaces.set(material,{p:[],uv:[],rgb:[]})
-    const dest=chunk.surfaces.get(material)
+    const dest=chunk.surfaces.get(material)!
     if(!colors.has(color))colors.set(color,new T.Color(color).toArray())
-    const tint=colors.get(color)
+    const tint=colors.get(color)!
     for(let i=1;i<vertices.length-1;i++)for(const j of [0,i,i+1]){
       dest.p.push(...vertices[j]);dest.uv.push(...uv[j]);dest.rgb.push(...tint)
     }
   }
   const fullUV=[[0,0],[0,1],[1,1],[1,0]]
-  const lampUV=Array(4).fill([.006,.994])
-  function trimBox(position,yaw,w,h,d,color){
-    dummy.position.set(...position);dummy.rotation.set(0,yaw,0)
+  const lampUV=Array<number[]>(4).fill([.006,.994])
+  function trimBox(position:number[],yaw:number,w:number,h:number,d:number,color:number){
+    dummy.position.fromArray(position);dummy.rotation.set(0,yaw,0)
     dummy.scale.set(w,h,d);dummy.updateMatrix()
     chunk.trim.push([dummy.matrix.clone(),color])
   }
@@ -223,11 +225,11 @@ export function addBuildings(scene){
     const variation=Math.abs(Math.floor(cx*37+cz*123))
     const [use,wallMat,wall,roof,trim,height,pitch]=style(kind,name,size,variation)
     const road=nearest(cx,cz)
-    const [rx,rz]=road.position
+    const [rx,rz]=road.position!
     const close=road.distance<150
     const key=`${Math.floor(cx/150)}:${Math.floor(cz/150)}`
     if(!chunks.has(key))chunks.set(key,{surfaces:new Map(),trim:[]})
-    chunk=chunks.get(key)
+    chunk=chunks.get(key)!
     const groundMin=Math.min(...points.map(([x,z])=>altitude(x,z)-.78))
     const edges=points.map((a,i)=>{
       const b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1]
@@ -236,15 +238,15 @@ export function addBuildings(scene){
     }).filter(e=>e.w>.05)
     if(edges.length<3)continue
     const main=edges.reduce((a,b)=>a.w>b.w?a:b)
-    const side=([x,z])=>(x-cx)*main.dz-(z-cz)*main.dx
+    const side=([x,z]:number[])=>(x-cx)*main.dz-(z-cz)*main.dx
     const cross=points.map(side)
     const ridge=(Math.min(...cross)+Math.max(...cross))/2
     const peak=Math.min(use==='shop'?1.0:3.72,(Math.max(...cross)-ridge)*pitch)
     const slope=peak/Math.max(.35,Math.max(...cross)-ridge)
-    const roofY=p=>base+height+Math.max(0,peak-Math.abs(side(p)-ridge)*slope)
+    const roofY=(p:number[])=>base+height+Math.max(0,peak-Math.abs(side(p)-ridge)*slope)
     const overhang=1+(use==='shed'?.21:.35)/Math.max(3,Math.sqrt(size)*.5)
-    const eave=([x,z])=>[cx+(x-cx)*overhang,roofY([x,z])+.045,cz+(z-cz)*overhang]
-    const roadScore=e=>{
+    const eave=([x,z]:number[])=>[cx+(x-cx)*overhang,roofY([x,z])+.045,cz+(z-cz)*overhang]
+    const roadScore=(e:typeof main)=>{
       const x=rx-(e.a[0]+e.b[0])/2,z=rz-(e.a[1]+e.b[1])/2
       return (x*e.dz-z*e.dx)/Math.max(1,Math.hypot(x,z))*.91+Math.min(e.w/23,1)*.52
     }
@@ -256,15 +258,15 @@ export function addBuildings(scene){
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
     for(const e of edges){
       const {a,b,w,dx,dz}=e
-      const frame=(u,y,depth)=>[a[0]+dx*u+dz*depth,base+y,a[1]+dz*u-dx*depth]
-      function face(x,y,width,tall,depth,material,color,uv=fullUV){
+      const frame=(u:number,y:number,depth:number)=>[a[0]+dx*u+dz*depth,base+y,a[1]+dz*u-dx*depth]
+      function face(x:number,y:number,width:number,tall:number,depth:number,material:Material,color:number,uv=fullUV){
         polygon(material,[frame(x,y,depth),frame(x,y+tall,depth),frame(x+width,y+tall,depth),frame(x+width,y,depth)],uv,color)
       }
-      function box(x,y,w,h,depth,t,color){
+      function box(x:number,y:number,w:number,h:number,depth:number,t:number,color:number){
         trimBox(frame(x,y,depth),-Math.atan2(dz,dx),w,h,t,color)
       }
       const split=(ridge-side(a))/(side(b)-side(a))
-      const top=u=>roofY([a[0]+dx*u,a[1]+dz*u])-base
+      const top=(u:number)=>roofY([a[0]+dx*u,a[1]+dz*u])-base
       const limits=split>0&&split<1?[0,w*split,w]:[0,w]
       for(let i=1;i<limits.length;i++){
         const l=limits[i-1],r=limits[i],h1=top(l),h2=top(r)
@@ -280,7 +282,7 @@ export function addBuildings(scene){
       const frontFace=e===front
       const storefront=use==='shop'&&frontFace
       const civic=use==='civic'
-      function interior(x,y,width,tall,tile,color){
+      function interior(x:number,y:number,width:number,tall:number,tile:number,color:number){
         const u=(tile%4)/4+.003,v=.75-Math.floor(tile/4)/4+.003
         face(x,y,width,tall,.046,'rooms',color,[[u,v],[u,v+.244],[u+.244,v+.244],[u+.244,v]])
         face(x-width*.56,y-tall*.55,width*2.12,tall*2.1,.105,'glow',color)
@@ -358,7 +360,7 @@ export function addBuildings(scene){
           face((w-awning)/2,1.99,awning,.96,1.1,'glow',accent)
           // A half ellipse starting at the wall follows the parking apron in short strips.
           const span=Math.min(w+5,28),cols=Math.ceil(span/2)
-          function pavement(i,j){
+          function pavement(i:number,j:number){
             const [x,,z]=frame(w/2+span*(i/cols-.5),0,j*1.6)
             return [x,altitude(x,z)-.625,z]
           }
@@ -386,7 +388,7 @@ export function addBuildings(scene){
       trimBox([x,y+.29,z],yaw,.48,.86,.54,variation%2===0?0x8b6558:0x858580)
       trimBox([x,y+.73,z],yaw,.62,.105,.69,0x4e4b46)
     }
-    function addRoof(vertices){
+    function addRoof(vertices:number[][]){
       if(vertices.length<3)return
       const expanded=vertices.map(eave)
       if(area(vertices)>0)expanded.reverse()

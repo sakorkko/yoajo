@@ -1,4 +1,4 @@
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { paint, heading, junctions, length, point } from './stage.js'
 import { bench, litterBin } from './models.js'
 
@@ -7,7 +7,7 @@ const metal = 0x929da2
 const frame = 0x5c6970
 const concrete = 0x9a9689
 
-function shape(c, fill, points) {
+function shape(c: CanvasRenderingContext2D, fill: string, points: [number, number][]) {
   c.fillStyle = fill
   c.beginPath()
   c.moveTo(...points[0])
@@ -34,7 +34,7 @@ function crossingSign() {
     c.strokeStyle = '#192126'
     c.lineCap = 'round'
     c.lineJoin = 'round'
-    function stroke(width, points) {
+    function stroke(width: number, points: [number, number][]) {
       c.lineWidth = width
       c.beginPath()
       c.moveTo(...points[0])
@@ -134,8 +134,8 @@ function glassPaint() {
 }
 
 // Place street furniture along the main road and collect streetlight positions.
-export function townProps(scene) {
-  const lamps=[]
+export function townProps(scene: THREE.Scene) {
+  const lamps: THREE.Vector3[]=[]
   const led = new THREE.MeshBasicMaterial({color:0xfff0d7})
   const box = new THREE.BoxGeometry(1, 1, 1)
   const tube = new THREE.CylinderGeometry(0.5, 0.5, 1, 9)
@@ -163,17 +163,17 @@ export function townProps(scene) {
   const white = new THREE.Color()
   const dummy = new THREE.Object3D()
   const yAxis = new THREE.Vector3(0, 1, 0)
-  const batches = new Map()
-  let origin, yaw, chunk
+  const batches = new Map<string, { geometry: THREE.BufferGeometry, material: THREE.Material, poses: [THREE.Matrix4, number][] }>()
+  let origin: THREE.Vector3, yaw: number, chunk: number
   let seed = 75
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 
-  function at(s, offset, rotate = 0) {
+  function at(s: number, offset: number, rotate = 0) {
     origin = point(s, offset)
     yaw = rotate - heading(s)
     chunk = Math.floor(s / 150)
   }
-  function part(geometry, color, x, y, z, width, height, depth, material = structure, turn = 0, tilt = 0) {
+  function part(geometry: THREE.BufferGeometry, color: number, x: number, y: number, z: number, width: number, height: number, depth: number, material: THREE.Material = structure, turn = 0, tilt = 0) {
     dummy.position.set(x, y, z).applyAxisAngle(yAxis, yaw).add(origin)
     dummy.rotation.set(tilt, yaw + turn, 0, 'YXZ')
     dummy.scale.set(width, height, depth)
@@ -187,13 +187,14 @@ export function townProps(scene) {
     }
     const key = `${chunk} ${geometry.id} ${material.id}`
     if (!batches.has(key)) batches.set(key, { geometry, material, poses: [] })
-    batches.get(key).poses.push([dummy.matrix.clone(), color])
+    batches.get(key)!.poses.push([dummy.matrix.clone(), color])
   }
-  const block = (...args) => part(box, ...args)
-  const cylinder = (...args) => part(tube, ...args)
-  const sign = (...args) => part(plane, ...args)
+  type Pose = Parameters<typeof part> extends [unknown, ...infer A] ? A : never
+  const block = (...args: Pose) => part(box, ...args)
+  const cylinder = (...args: Pose) => part(tube, ...args)
+  const sign = (...args: Pose) => part(plane, ...args)
 
-  function lamp(s, side) {
+  function lamp(s: number, side: number) {
     at(s, side * 4.12, side < 0 ? Math.PI : 0)
     cylinder(0x858d90, 0, 0.094, 0, 0.21, 0.19, 0.21)
     part(post, metal, 0, 3.47, 0, 0.157, 6.82, 0.157)
@@ -206,7 +207,7 @@ export function townProps(scene) {
     lamps.push(new THREE.Vector3(-1.43,7.47,0).applyAxisAngle(yAxis,yaw).add(origin))
   }
 
-  function crosswalk(s) {
+  function crosswalk(s: number) {
     const vertices = [], uvs = [], indices = []
     const width = 0.43
     const squareLength = 3.0
@@ -265,11 +266,11 @@ export function townProps(scene) {
     }
   }
 
-  function model(parts, x, z) {
+  function model(parts: typeof bench, x: number, z: number) {
     for (const { geometry, material } of parts) part(geometry, 0xffffff, x, 0, z, 1, 1, 1, material)
   }
 
-  function shelter(s) {
+  function shelter(s: number) {
     at(s, 7.23)
     block(concrete, 0, -0.012, 0, 1.75, 0.078, 3.82)
     for (const x of [-0.72, 0.64]) {
@@ -306,7 +307,7 @@ export function townProps(scene) {
     sign(0xffffff, 0, 2.27, -0.003, 0.362, 0.496, 1, busTexture, Math.PI)
   }
 
-  function planter(s, side) {
+  function planter(s: number, side: number) {
     at(s, side * 6.74)
     part(planterBody, 0x807d72, 0, 0.239, 0, 0.91, 0.476, 0.91)
     cylinder(0xa6a090, 0, 0.482, 0, 0.925, 0.062, 0.925)

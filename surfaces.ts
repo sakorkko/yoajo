@@ -1,4 +1,4 @@
-import town from './town.json' with {type:'json'}
+import town from './town.js'
 import {altitude} from './elevation.js'
 import {smallDeck,point,length,junctions} from './stage.js'
 
@@ -8,12 +8,12 @@ export const region={x:-88,z:-1140,w:1820,h:1638}
 const grass=0,pavement=64,street=128,kerb=192,solid=255
 const canvas=document.createElement('canvas')
 canvas.width=2*region.w;canvas.height=2*region.h
-const c=canvas.getContext('2d')
+const c=canvas.getContext('2d')!
 c.scale(2,2)
 c.translate(-region.x,-region.z)
 c.lineJoin=c.lineCap='round'
 
-function mark(coords,value,width=0){
+function mark(coords:number[][],value:number,width=0){
   c.beginPath()
   for(const [x,z] of coords)c.lineTo(x,z)
   c.strokeStyle=c.fillStyle='rgb('+value+',0,0)'
@@ -28,7 +28,7 @@ for(const lot of town.parking)mark(lot,pavement)
 for(const [type,,coords] of town.roads){
   mark(coords,pavement,['footway','cycleway'].includes(type)?2.2:type==='service'?3.8:6.2)
 }
-const route=[]
+const route:number[][]=[]
 for(let s=-70;s<=length+38;s++){
   const p=point(s)
   route.push([p.x,p.z])
@@ -45,7 +45,7 @@ for(const footprint of [...town.buildings.map(b=>b[2]),...town.churches])mark(fo
 mark(town.bridge,pavement,8)
 for(const rail of rails)mark(rail,solid,.7)
 
-export function obstacle(x,z,width,depth,angle=0){
+export function obstacle(x:number,z:number,width:number,depth:number,angle=0){
   c.save()
   c.translate(x,z)
   c.rotate(angle)
@@ -54,21 +54,21 @@ export function obstacle(x,z,width,depth,angle=0){
   c.restore()
 }
 
-let pixels
-function surface(x,z){
+let pixels:Uint8ClampedArray|undefined
+function surface(x:number,z:number){
   const u=Math.floor((x-region.x)*2),v=Math.floor((z-region.z)*2)
   if(u<0||v<0||u>=canvas.width||v>=canvas.height||x>1729)return solid
   pixels??=c.getImageData(0,0,canvas.width,canvas.height).data
   return Math.round(pixels[4*(v*canvas.width+u)]/64)*64
 }
-export function onGrass(x,z){return surface(x,z)===grass}
-export function groundHeight(x,z){
+export function onGrass(x:number,z:number){return surface(x,z)===grass}
+export function groundHeight(x:number,z:number){
   const type=surface(x,z)
   return smallDeck(x,z)??bridgeHeight(x,z)??altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78)
 }
 
 // Check the car footprint rather than constraining the centre to a street.
-export function blocked(x,z,angle,{cycling,bus}={}){
+export function blocked(x:number,z:number,angle:number,{cycling,bus}:{cycling?:boolean,bus?:boolean}={}){
   const dx=Math.sin(angle),dz=-Math.cos(angle)
   if(cycling){
     for(let i=-.96;i<=.96;i+=.24){

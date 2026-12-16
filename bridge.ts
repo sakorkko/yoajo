@@ -1,23 +1,23 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import {cameraPosition,clamp,color,cos,dot,floor,fwidth,length,max,normalize,positionWorld,pow,sin,smoothstep,time,vec2,vec3} from 'three/tsl'
 import {altitude} from './elevation.js'
 import {paint} from './stage.js'
-import town from './town.json' with {type:'json'}
+import town from './town.js'
 
 // OSM 207839484 runs west to east. Positive lateral offsets face downstream.
 const [[x0,z0],[x1,z1]]=town.bridge
 const span=Math.hypot(x1-x0,z1-z0)
 const ux=(x1-x0)/span,uz=(z1-z0)/span
 const start=-28,end=span+28
-function at(s,o,y){
+function at(s:number,o:number,y:number){
   return new T.Vector3(x0+ux*s-uz*o,y,z0+uz*s+ux*o)
 }
-function bank(s){
+function bank(s:number){
   const p=at(s,0,0)
   return altitude(p.x,p.z)-.686
 }
 const west=bank(start),east=bank(end)
-function deck(s){
+function deck(s:number){
   const t=(s-start)/(end-start)
   return west+(east-west)*t+1.8*Math.sin(Math.PI*t)+1.2*Math.min(1,(s-start)/21,(end-s)/14)
 }
@@ -26,13 +26,13 @@ export const rails=[-3.99,3.99].map(o=>[start,end].map(s=>{
   return [x,z]
 }))
 
-export function bridgeHeight(x,z){
+export function bridgeHeight(x:number,z:number){
   const s=(x-x0)*ux+(z-z0)*uz,o=(z-z0)*ux-(x-x0)*uz
   if(s<start||s>end||o< -5.8||o>4.5)return
   return deck(s)+(o< -3.8?.16:0)
 }
 
-export function addBridge(scene,lamps,asphalt){
+export function addBridge(scene:T.Scene,lamps:T.Vector3[],asphalt:T.Material){
   const shoreline=new T.Shape(town.river.map(([x,z])=>new T.Vector2(x,-z)))
   const p=positionWorld.xz
   const wave=sin(p.x.mul(1.7).add(p.y.mul(5.3)).add(time.mul(1.6)).add(sin(p.y.add(p.x.mul(.72)))))
@@ -44,26 +44,26 @@ export function addBridge(scene,lamps,asphalt){
   const lamp=clamp(floor(along.div(span/14).add(.5)),0,14).mul(span/14)
   const delta=vec2(along.sub(lamp).add(wave),across.add(1.7))
   const water=new T.MeshBasicNodeMaterial()
-  water.colorNode=color(0x183853)
-    .add(vec3(.11,.23,.38).mul(glint.add(.1)).mul(silver.add(.32)))
+  water.colorNode=vec3(.11,.23,.38).mul(glint.add(.1)).mul(silver.add(.32))
     .add(vec3(.82,.43,.13).mul(glint.add(.08)).div(dot(delta,delta).mul(.014).add(1)))
+    .add(color(0x183853))
   const river=new T.Mesh(new T.ShapeGeometry(shoreline),water)
   river.rotation.x=-Math.PI/2
   river.position.y=27.04
   scene.add(river)
 
   const angle=-Math.atan2(uz,ux)
-  const batches=new Map(),obj=new T.Object3D()
+  const batches=new Map<number,T.Matrix4[]>(),obj=new T.Object3D()
   const concrete=0x9ea5ae,metal=0xa8b5c3,blue=0x39536a
-  function box(s,o,h,w,d,b,color,slope=0){
+  function box(s:number,o:number,h:number,w:number,d:number,b:number,color:number,slope=0){
     obj.position.copy(at(s,o,deck(s)+h))
     obj.rotation.set(0,angle,slope,'YXZ')
     obj.scale.set(w,d,b);obj.updateMatrix()
     if(!batches.has(color))batches.set(color,[])
-    batches.get(color).push(obj.matrix.clone())
+    batches.get(color)!.push(obj.matrix.clone())
   }
-  const pos=[],uv=[],colors=[],indices=[]
-  function band(a,b,l,r,h,tint){
+  const pos:number[]=[],uv:number[]=[],colors:number[]=[],indices:number[]=[]
+  function band(a:number,b:number,l:number,r:number,h:number,tint:number){
     const i=pos.length/3
     for(const s of [a,b])for(const offset of [l,r]){
       pos.push(...at(s,offset,deck(s)+h).toArray())
@@ -111,7 +111,7 @@ export function addBridge(scene,lamps,asphalt){
     const mat=color===0xffcf67||color===0xfff1d4?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,roughness:.65})
     const mesh=new T.InstancedMesh(new T.BoxGeometry(),mat,matrices.length)
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m))
-    mesh.receiveShadow=true;mesh.castShadow=mat.isMeshStandardMaterial===true;scene.add(mesh)
+    mesh.receiveShadow=true;mesh.castShadow=mat instanceof T.MeshStandardMaterial;scene.add(mesh)
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))

@@ -1,5 +1,5 @@
 const eighth = 30 / 98
-const hz = note => 440 * 2 ** ((note - 69) / 12)
+const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
 
 // Bass roots and close pad voicings in F# minor.
 const chords = [
@@ -18,9 +18,11 @@ const melody = [
   [0, 0, 71, 0, 69, 0, 0, 0],
 ]
 
+type Webkit = typeof globalThis & { webkitAudioContext?: typeof AudioContext }
+
 // Create on a user gesture. The radio stays silent until setPlaying(true).
 export function createRadio() {
-  const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext
+  const AudioContext = globalThis.AudioContext ?? (globalThis as Webkit).webkitAudioContext
   if (!AudioContext) return { setPlaying() {} }
   const audio = new AudioContext()
   const master = audio.createGain()
@@ -46,7 +48,7 @@ export function createRadio() {
   hats.frequency.value = 6700
   hats.connect(master)
 
-  function play(source, bus, time, level, attack, duration) {
+  function play(source: AudioScheduledSourceNode, bus: AudioNode, time: number, level: number, attack: number, duration: number) {
     const env = audio.createGain()
     env.gain.setValueAtTime(0, time)
     env.gain.linearRampToValueAtTime(level, time + attack)
@@ -57,7 +59,7 @@ export function createRadio() {
     source.stop(time + duration)
   }
 
-  function tone(bus, time, type, frequency, level, attack, duration) {
+  function tone(bus: AudioNode, time: number, type: OscillatorType, frequency: number, level: number, attack: number, duration: number) {
     const osc = audio.createOscillator()
     osc.type = type
     osc.frequency.value = frequency
@@ -65,7 +67,7 @@ export function createRadio() {
     return osc
   }
 
-  function step(index, time) {
+  function step(index: number, time: number) {
     const bar = Math.floor(index / 8) % 32
     const beat = index % 8
     const chorus = bar >= 16 && bar < 24
@@ -104,7 +106,7 @@ export function createRadio() {
     }
   }
 
-  let timer
+  let timer: ReturnType<typeof setInterval> | undefined
   let index = 0
   let next = -1
   function schedule() {
@@ -117,7 +119,7 @@ export function createRadio() {
     }
   }
 
-  function setPlaying(on) {
+  function setPlaying(on: boolean) {
     if (on === (timer !== undefined)) return
     master.gain.setTargetAtTime(on ? 0.15 : 0, audio.currentTime, 0.045)
     if (on) {

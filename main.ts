@@ -1,5 +1,5 @@
 import {region,blocked,groundHeight} from './surfaces.js'
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
 import {createCar,createTrike} from './car.js'
@@ -15,11 +15,11 @@ import * as driving from './driving.js'
 let {vehicle:v,network,mainRoad,place,drive,nearest}=driving
 import {altitude} from './elevation.js'
 import {bridgeHeight} from './bridge.js'
-const grade=(x,z)=>smallDeck(x,z)??bridgeHeight(x,z)??altitude(x,z)-.686
-import town from './town.json' with {type:'json'}
+const grade=(x:number,z:number)=>smallDeck(x,z)??bridgeHeight(x,z)??altitude(x,z)-.686
+import town from './town.js'
 
-const el=id=>document.getElementById(id)
-const world=el('world'),dialog=el('map'),garage=el('garage')
+const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
+const world=el<HTMLCanvasElement>('world'),dialog=el<HTMLDialogElement>('map'),garage=el('garage')
 const photo=new Image(),logo=new Image()
 logo.src='./salmela.webp'
 photo.src='./paakontie.jpg'
@@ -48,15 +48,15 @@ const car=new T.Group()
 const bus=playableBus(coaches,brakes)
 const rides={coupe,trike,bus}
 car.add(coupe.group,trike.group,bus.group)
-let wheels
-function selectRide(name){
+let wheels:T.Object3D[]
+function selectRide(name:string){
   const active=name==='trike'
   v.bus=name==='bus'
   for(const [id,ride] of Object.entries(rides)){
     ride.group.visible=id===name
-    el(id).setAttribute('aria-pressed',id===name)
+    el(id).setAttribute('aria-pressed',String(id===name))
   }
-  el('paint').hidden=el('paint').previousElementSibling.hidden=v.bus
+  el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=v.bus
   el('livery').hidden=!v.bus
   drivers.reset()
   v.cycling=active
@@ -64,24 +64,24 @@ function selectRide(name){
   el('resume').textContent=active?'Resume ride':'Resume drive'
   el('controls').textContent=active?'W to pedal • A/D to steer • S or Space to brake • Hold Shift to wheelie':'WASD or arrows to drive • Hold brake to reverse • Space to drift • Hold Shift to wheelie'
   el('controls').textContent+=' • Shift + Space to drift on a wheelie'
-  el('neon').hidden=el('neon').previousElementSibling.hidden=active||v.bus
+  el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.bus
   v.speed=v.slip=v.steer=v.lift=0
-  wheels=rides[name].wheels
+  wheels=rides[name as keyof typeof rides].wheels
   localStorage.setItem('yoajo.ride',name)
   if(v.bus&&v.road&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v))){
     place(v.pos.x,v.pos.z,Math.cos(v.angle-v.road.street.angle)<0)
   }
 }
 for(const name of Object.keys(rides))el(name).onclick=()=>selectRide(name)
-function selectLivery(green){
+function selectLivery(green:boolean){
   bus.livery(green)
   el('livery').textContent=green?'Salmela • Green ⇄':'Salmela • Cream ⇄'
-  localStorage.setItem('yoajo.green',green)
+  localStorage.setItem('yoajo.green',String(green))
 }
 el('livery').onclick=()=>selectLivery(localStorage.getItem('yoajo.green')!=='true')
 selectLivery(localStorage.getItem('yoajo.green')==='true')
 selectRide(localStorage.getItem('yoajo.ride')||'coupe')
-function setPaint(color){coupe.setPaint(color);trike.setPaint(color)}
+function setPaint(color:string){coupe.setPaint(color);trike.setPaint(color)}
 scene.add(car)
 const light=lighting(scene,car,lamps,asphalt,coupe.group)
 const softbox=new T.PointLight(0xb9cfff,24,8)
@@ -90,8 +90,8 @@ const start=point(432)
 place(start.x,start.z)
 
 const keys=new Set()
-const held=(a,b)=>keys.has(a)||keys.has(b)
-let audio,radio,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
+const held=(a:string,b:string)=>keys.has(a)||keys.has(b)
+let audio:ReturnType<typeof createAudio>|undefined,radio:ReturnType<typeof createRadio>|undefined,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
 let lastMap=-1
 
 // Vite can swap handling code live. Preserve the parked location on a full scene rebuild.
@@ -120,14 +120,14 @@ if(import.meta.hot){
 }
 function radioState(){
   radio?.setPlaying(music&&!muted&&!dialog.open)
-  el('radio').setAttribute('aria-pressed',music&&!muted)
+  el('radio').setAttribute('aria-pressed',String(music&&!muted))
   el('air').hidden=!music||muted
 }
 function sound(){
   muted=!muted
   drivers.shout.muted=muted
   if(muted)audio?.stopHorn()
-  el('sound').setAttribute('aria-pressed',!muted)
+  el('sound').setAttribute('aria-pressed',String(!muted))
   el('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14')
   radioState()
 }
@@ -140,7 +140,7 @@ el('radio').onclick=()=>{
 el('sound').onclick=sound
 el('camera').onclick=()=>{view=(view+1)%3;orbit=0}
 
-function palette(id,colors,apply){
+function palette(id:string,colors:Record<string,string>,apply:(color:string)=>void){
   for(const [name,value] of Object.entries(colors)){
     const swatch=document.createElement('button')
     swatch.style.backgroundColor=value
@@ -148,13 +148,13 @@ function palette(id,colors,apply){
     swatch.setAttribute('aria-label',name)
     swatch.onclick=()=>{
       apply(value)
-      for(const b of el(id).children)b.setAttribute('aria-pressed',b===swatch)
+      for(const b of el(id).children)b.setAttribute('aria-pressed',String(b===swatch))
       localStorage.setItem('yoajo.'+id,name)
     }
     el(id).append(swatch)
   }
   const saved=localStorage.getItem('yoajo.'+id)
-  const buttons=[...el(id).children]
+  const buttons=[...el(id).children] as HTMLElement[]
   const selected=buttons.find(b=>b.title===saved)||buttons[0]
   selected.click()
 }
@@ -169,12 +169,12 @@ function tune(){
 el('tune').onclick=el('done').onclick=tune
 
 const area={...region}
-const atlas=el('atlas')
+const atlas=el<HTMLCanvasElement>('atlas')
 const help=el('description')
 const mapHint=help.textContent
-const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',845,142],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970]]
-function drawMap(canvas,full=false,target){
-  const c=canvas.getContext('2d'),{width:w,height:h}=canvas
+const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',845,142],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970]] as const
+function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}){
+  const c=canvas.getContext('2d')!,{width:w,height:h}=canvas
   const p=v.pos,scale=full?w/area.w:1.55
   c.save()
   c.fillStyle='#080d1f';c.fillRect(0,0,w,h)
@@ -187,7 +187,7 @@ function drawMap(canvas,full=false,target){
   c.drawImage(photo,bounds.x,bounds.z,bounds.w,bounds.h)
   c.globalAlpha=1
   c.lineJoin='round';c.lineCap='round'
-  for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']]){
+  for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
     c.lineWidth=(full?6:11)/scale;c.strokeStyle='#071423';c.stroke(path)
     c.lineWidth=(full?3:6)/scale;c.strokeStyle=color;c.stroke(path)
   }
@@ -195,7 +195,7 @@ function drawMap(canvas,full=false,target){
     c.fillStyle='white';c.font='800 '+19/scale+'px Barlow'
     c.lineWidth=4/scale;c.strokeStyle='#111d25'
     for(const [name,x,z] of labels){c.strokeText(name,x,z);c.fillText(name,x,z)}
-    for(const [name,x,z] of [['Keskustie Bridge',1078,-130],['Kemijoki Bridge',475,158],['Churches',798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393]]){
+    for(const [name,x,z] of [['Keskustie Bridge',1078,-130],['Kemijoki Bridge',475,158],['Churches',798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393]] as const){
       c.fillStyle='#ff5191';c.beginPath();c.arc(x,z,7/scale,0,Math.PI*2);c.stroke();c.fill()
       c.font='800 '+15/scale+'px Barlow';c.fillStyle='#ffafcd';c.strokeText(name,x+17,z+7);c.fillText(name,x+17,z+7)
     }
@@ -223,19 +223,19 @@ function pause(){
   }
   radioState()
 }
-function move(x,z,reverse=false){
+function move(x:number,z:number,reverse=false){
   drivers.reset()
   place(x,z,reverse)
   lastMap=-1;orbit=0;keys.clear();audio?.stopHorn()
   if(dialog.open)pause()
 }
-function mapPointer(e){
+function mapPointer(e:MouseEvent){
   const r=atlas.getBoundingClientRect()
   const u=(e.clientX-r.left)/r.width,w=(e.clientY-r.top)/r.height
   const x=area.x+u*area.w,z=area.z+w*area.h
   if(e.type==='wheel'){
     e.preventDefault()
-    area.w=T.MathUtils.clamp(area.w*Math.exp(e.deltaY*.0015),225,region.w)
+    area.w=T.MathUtils.clamp(area.w*Math.exp((e as WheelEvent).deltaY*.0015),225,region.w)
     area.h=area.w*region.h/region.w
     area.x=T.MathUtils.clamp(x-u*area.w,region.x,region.x+region.w-area.w)
     area.z=T.MathUtils.clamp(z-w*area.h,region.z,region.z+region.h-area.h)
@@ -258,21 +258,21 @@ el('bridge').onclick=()=>{
   move(748,252,true)
   v.angle=nearest(475,158).street.angle+Math.PI
 }
-el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road.street.angle)<0)
+el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
 el('reverse').onclick=()=>{v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;lastMap=-1;pause()}
 el('resume').onclick=el('pause').onclick=el('gps').onclick=pause
 dialog.oncancel=e=>{e.preventDefault();pause()}
 
-function press(code){
+function press(code:string){
   keys.add(code)
   if(!muted&&(!v.cycling||code==='KeyH'))audio??=createAudio()
-  if(!muted&&code==='KeyH')audio.horn(v.cycling,true)
+  if(!muted&&code==='KeyH')audio!.horn(v.cycling,true)
   started=true;el('prompt').hidden=true
 }
-function release(code){
+function release(code:string){
   if(keys.delete(code)&&code==='KeyH'&&!muted)audio?.horn(v.cycling,false)
 }
-const shortcuts={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause'}
+const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause'}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
   if(dialog.open){if(e.code==='KeyM')pause();return}
@@ -287,9 +287,9 @@ window.addEventListener('keydown',e=>{
   }
 })
 window.addEventListener('keyup',e=>release(e.code))
-for(const b of document.querySelectorAll('[data-key]')){
-  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.key)}
-  b.onlostpointercapture=()=>release(b.dataset.key)
+for(const b of document.querySelectorAll<HTMLElement>('[data-key]')){
+  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.key!)}
+  b.onlostpointercapture=()=>release(b.dataset.key!)
 }
 world.onpointerdown=e=>{world.setPointerCapture(e.pointerId);dragging=true}
 world.onpointermove=e=>{if(dragging)orbit+=e.movementX*.008}
@@ -299,18 +299,18 @@ window.addEventListener('blur',()=>{
   if(!dialog.open&&garage.hidden&&(started||music))pause()
 })
 
-function hud(gas,slide){
-  if(lastMap<0||Math.abs(lastMap-v.km)>.00025){drawMap(el('radar'));lastMap=v.km}
-  el('street').textContent=v.road.distance>9?'Off road':v.road.street.name
+function hud(gas:boolean,slide:boolean){
+  if(lastMap<0||Math.abs(lastMap-v.km)>.00025){drawMap(el<HTMLCanvasElement>('radar'));lastMap=v.km}
+  el('street').textContent=v.road!.distance>9?'Off road':v.road!.street.name
   el('odo').textContent=v.km.toFixed(2)+' KM'
   const km=Math.round(Math.abs(v.speed)*3.6),gear=Math.min(6,1+Math.floor(km/33))
   const rpm=v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
-  el('gear').textContent=v.cycling?'P':v.speed<0?'R':km?gear:'N'
+  el('gear').textContent=v.cycling?'P':v.speed<0?'R':km?String(gear):'N'
   el('speed').textContent=String(km).padStart(3,'0')
   if(!v.cycling)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted})
 }
-function render(dt){
+function render(dt:number){
   const gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=keys.has('Space')
   const input=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft'))
   const tuning=!garage.hidden
@@ -369,7 +369,7 @@ function render(dt){
   renderer.render(scene,camera)
 }
 let last=performance.now()
-function frame(now){
+function frame(now:number){
   const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now
   if(!dialog.open)render(dt)
   requestAnimationFrame(frame)

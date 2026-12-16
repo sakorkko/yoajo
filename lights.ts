@@ -1,8 +1,8 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import {diffuseColor,positionLocal,texture,vec2} from 'three/tsl'
 import {paint} from './stage.js'
 
-export function lighting(scene,car,lamps,road,coupe){
+export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],road:T.MeshStandardNodeMaterial,coupe:T.Object3D){
   const glow=paint(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64)
     for(const [r,a] of [[0,1],[.08,.68],[.28,.25],[.6,.07],[1,0]])radial.addColorStop(r,'rgba(255,255,255,'+a+')')
@@ -66,10 +66,10 @@ export function lighting(scene,car,lamps,road,coupe){
   })
   let puff=0,interval=0
   return {
-    tint(color){
+    tint(color:T.ColorRepresentation){
       under.color.set(color);neon.material.color.set(color)
     },
-    update(braking,drifting,dt,axle){
+    update(braking:boolean,drifting:boolean,dt:number,axle:T.Vector3){
       contact.visible=neon.visible=coupe.visible
       for(const sprite of smoke)if(sprite.visible){
         sprite.scale.addScalar(dt*2.7)

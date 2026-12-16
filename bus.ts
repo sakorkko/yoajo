@@ -1,23 +1,23 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {paint} from './stage.js'
 
 // Kutter coaches photographed in Tornio and Kemi. The lettering is redrawn.
 // https://commons.wikimedia.org/wiki/Category:Veljekset_Salmela
-export function coach(logo,green){
+export function coach(logo:HTMLImageElement,green:boolean){
   const ivory=green?'#f8f6df':'#f1d5a5',band=green?'#228754':'#804836'
   const trim=green?'#263339':'#b2212c',black='#141822'
   const bus=new T.Group()
-  function panel(side,end){
+  function panel(side:boolean,end:number){
     const w=side?2048:512
     const map=paint(w,512,c=>{
-      function rect(x,y,width,height,color,r=0){
+      function rect(x:number,y:number,width:number,height:number,color:string|CanvasGradient,r=0){
         c.fillStyle=color;c.beginPath();c.roundRect(x,y,width,height,r);c.fill()
       }
       rect(0,0,w,512,ivory)
-      for(const [y,h,color] of [[0,14,green?band:'#bca481'],[213,17,trim],[235,61,band],[302,4,band],[311,5,trim],[405,6,band],[418,52,band],[470,42,green?band:trim]])rect(0,y,w,h,color)
-      function window(x,y,width,height){
+      for(const [y,h,color] of [[0,14,green?band:'#bca481'],[213,17,trim],[235,61,band],[302,4,band],[311,5,trim],[405,6,band],[418,52,band],[470,42,green?band:trim]] as const)rect(0,y,w,h,color)
+      function window(x:number,y:number,width:number,height:number){
         rect(x,y,width,height,'#aaa9a1',15)
         rect(x+3,y+3,width-6,height-6,black,13)
         const sky=c.createLinearGradient(0,y,0,y+height)
@@ -75,9 +75,9 @@ export function coach(logo,green){
     mesh.position.set(side?end*1.252:0,1.82,side?0:end*6.002)
     bus.add(mesh)
   }
-  const parts=[]
+  const parts:T.BufferGeometry[]=[]
   const metal=new T.MeshStandardMaterial({vertexColors:true})
-  function part(geo,x,y,z,color){
+  function part(geo:T.BufferGeometry,x:number,y:number,z:number,color:T.ColorRepresentation){
     geo.translate(x,y,z)
     const rgb=new T.Color(color)
     const attr=new T.BufferAttribute(new Float32Array(geo.attributes.position.count*3),3)
@@ -93,7 +93,7 @@ export function coach(logo,green){
     part(new T.BoxGeometry(.13,.41,.19),s*1.51,2.29,-5.74,black)
     for(const z of [-3.65,3.4]){
       const first=parts.length
-      for(const [r,x,color] of [[.575,1.263,black],[.515,1.288,'#242327'],[.306,1.303,'#c7bab0'],[.2,1.313,'#827973'],[.105,1.322,ivory]]){
+      for(const [r,x,color] of [[.575,1.263,black],[.515,1.288,'#242327'],[.306,1.303,'#c7bab0'],[.2,1.313,'#827973'],[.105,1.322,ivory]] as const){
         part(new T.CylinderGeometry(r,r,.18,32).rotateZ(Math.PI/2),s*(x-.09),.52,z,color)
       }
       for(let i=0;i<10;i++)part(new T.CylinderGeometry(.023,.023,.02,8).rotateZ(Math.PI/2),s*1.314,.52+.247*Math.sin(i*Math.PI/5),z+.247*Math.cos(i*Math.PI/5),black)
@@ -109,12 +109,12 @@ export function coach(logo,green){
 }
 
 // Share coach geometry and lettering with traffic, keeping the player lights independent.
-export function playableBus(coaches,brakes){
+export function playableBus(coaches:T.Group[],brakes:T.Material){
   const group=new T.Group()
   const body=coaches[0].clone()
   group.add(body)
   const wheels=body.children.filter(m=>m.name==='wheel').sort((a,b)=>a.position.z-b.position.z)
-  const struts=[]
+  const struts:T.Mesh[]=[]
   const head=new T.MeshBasicMaterial({color:0xffffed})
   for(const s of [-1,1]){
     const lamp=new T.SpotLight(0xffeed2,240,65,.48,.78,1.35)
@@ -129,12 +129,12 @@ export function playableBus(coaches,brakes){
     struts.push(strut)
     body.add(lamp,lamp.target,lens,tail,strut)
   }
-  function livery(green){
+  function livery(green:boolean){
     const source=coaches[Number(green)]
-    source.children.forEach((m,i)=>{body.children[i].material=m.material})
-    body.children[source.children.length-1].geometry=source.children.at(-1).geometry
+    source.children.forEach((m,i)=>{(body.children[i] as T.Mesh).material=(m as T.Mesh).material})
+    ;(body.children[source.children.length-1] as T.Mesh).geometry=(source.children.at(-1) as T.Mesh).geometry
   }
-  function wheelie(lift){
+  function wheelie(lift:number){
     const angle=lift*.61
     // Extend the suspension so the long rear overhang clears the road.
     const extra=Math.max(0,2.6*Math.sin(angle)+.18*Math.cos(angle)-.49)

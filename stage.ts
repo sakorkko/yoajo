@@ -1,19 +1,20 @@
 import {altitude} from './elevation.js'
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import {mix,smoothstep,texture,uv,vec2,vec3} from 'three/tsl'
 
-import town from './town.json' with {type:'json'}
+import town,{type Way} from './town.js'
+
 
 // Metres east and south of 66.08393, 24.78568. The main shopping street
 // uses a smoothed centreline for kerbs, street furniture and crossing paint.
 const survey=town.route.map(([x,z])=>[x,-z])
-const line=new T.CurvePath()
+const line=new T.CurvePath<T.Vector3>()
 for(let i=1;i<survey.length;i++){
   const [x,z]=survey[i-1], [u,v]=survey[i]
   line.add(new T.LineCurve3(new T.Vector3(x,0,-z),new T.Vector3(u,0,-v)))
 }
 export const length=1270
-const path=[]
+const path:T.Vector3[]=[]
 const total=line.getLength()
 for(let s=-100;s<length+185;s++){
   const p=new T.Vector3()
@@ -26,14 +27,14 @@ for(let s=-100;s<length+185;s++){
   }
   path.push(p.divideScalar(25))
 }
-export function heading(s){
+export function heading(s:number){
   const i=Math.floor(s)+100, t=s-Math.floor(s)
   const a=path[i-2],b=path[i+2],c=path[i-1],d=path[i+3]
   return Math.atan2((b.x-a.x)*(1-t)+(d.x-c.x)*t,(a.z-b.z)*(1-t)+(c.z-d.z)*t)
 }
 export const junctions=[29,92,184,211,311,356,404,460,525,566,618,656,666,1000,1088,1133,1186]
 // Keep Keskustie above the stream bed sampled by the elevation grid.
-export function smallDeck(x,z){
+export function smallDeck(x:number,z:number){
   const dx=x-1077.6,dz=z+130.2
   const s=-.554*dx+.8325*dz
   if(Math.abs(s)<23&&Math.abs(.8325*dx+.554*dz)<6.55){
@@ -41,7 +42,7 @@ export function smallDeck(x,z){
     return (altitude(x,z)-.61)*(1-t)+(31.86-.007*s)*t
   }
 }
-export function point(s,o=0){
+export function point(s:number,o=0){
   const i=Math.floor(s)+100,a=heading(s),r=Math.abs(o)
   const p=path[i].clone().lerp(path[i+1],s-Math.floor(s))
   p.x+=o*Math.cos(a);p.z+=o*Math.sin(a)
@@ -53,16 +54,16 @@ export function point(s,o=0){
 
 // North-up Finnish orthophoto, bounds 24.774..24.824 E and 66.079..66.106 N.
 export const bounds={x:-527.936,z:-2460.805,w:2260,h:3010.5}
-export function landCover(photo){
+export function landCover(photo:HTMLImageElement){
   const canvas=document.createElement('canvas')
   canvas.width=photo.width;canvas.height=photo.height
-  const c=canvas.getContext('2d')
+  const c=canvas.getContext('2d')!
   c.drawImage(photo,0,0)
   c.scale(photo.width/bounds.w,photo.height/bounds.h)
   c.translate(-bounds.x,-bounds.z)
   c.lineJoin=c.lineCap='round'
   c.fillStyle=c.strokeStyle='#ff0000'
-  for(const [kind,,coords] of [['river','',town.river],['secondary','',town.bridge],...town.buildings,...town.roads,...town.parking.map(p=>['parking','',p])]){
+  for(const [kind,,coords] of [['river','',town.river],['secondary','',town.bridge],...town.buildings,...town.roads,...town.parking.map(p=>['parking','',p])] as Way[]){
     c.beginPath()
     for(const [x,z] of coords)c.lineTo(x,z)
     c.lineWidth=kind==='footway'?6:11
@@ -74,7 +75,7 @@ export function landCover(photo){
   const clear=new Set()
   for(const p of path)for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)
     clear.add((Math.round(p.x/2)+i)*10000+Math.round(p.z/2)+j)
-  return p=>{
+  return (p:{x:number,z:number})=>{
     if(clear.has(Math.round(p.x/2)*10000+Math.round(p.z/2)))return false
     const x=Math.floor((p.x-bounds.x)/bounds.w*photo.width)
     const y=Math.floor((p.z-bounds.z)/bounds.h*photo.height)
@@ -82,10 +83,10 @@ export function landCover(photo){
     return pixels[i+1]>pixels[i]*1.05&&pixels[i+1]>pixels[i+2]*.94 && pixels[i+1]<130
   }
 }
-export function paint(w,h,draw){
+export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:number,h:number)=>void){
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h
-  draw(canvas.getContext('2d'),w,h)
+  draw(canvas.getContext('2d')!,w,h)
   const tex=new T.CanvasTexture(canvas)
   tex.colorSpace=T.SRGBColorSpace
   tex.wrapS=tex.wrapT=T.RepeatWrapping
@@ -93,7 +94,7 @@ export function paint(w,h,draw){
   return tex
 }
 
-export async function ground(scene,photo){
+export async function ground(scene:T.Scene,photo:HTMLImageElement){
   const [stone,rockNormal,grassMap]=await Promise.all(
     ['asphalt','asphalt-n','grass_ground'].map(async name=>{
       const tex=await new T.TextureLoader().loadAsync('./'+name+'.webp')

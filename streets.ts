@@ -1,4 +1,5 @@
-import * as T from 'three'
+import type {Town} from './town.js'
+import * as T from 'three/webgpu'
 import {addBridge,bridgeHeight} from './bridge.js'
 import {addBuildings} from './buildings.js'
 import {addChurches} from './churches.js'
@@ -7,12 +8,12 @@ import {altitude} from './elevation.js'
 import {heading,junctions,length,paint,point} from './stage.js'
 
 // Sample both edges of each road so that pavement follows the NLS height grid.
-export function streets(scene,asphalt,town){
+export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
   addBuildings(scene)
   addChurches(scene)
   const lamps=townProps(scene)
-  const pos=[],uv=[],colors=[],indices=[]
-  function vertex(x,y,z,u,v,shade){
+  const pos:number[]=[],uv:number[]=[],colors:number[]=[],indices=[]
+  function vertex(x:number,y:number,z:number,u:number,v:number,shade:number){
     pos.push(x,y,z);uv.push(u,v);colors.push(shade,shade,shade)
   }
   function quad(){
@@ -50,7 +51,7 @@ export function streets(scene,asphalt,town){
     for(const [x,z] of ring)vertex(x,altitude(x,z)-.702,z,x/8,z/8,1.1)
     for(const triangle of T.ShapeUtils.triangulateShape(polygon,[]))indices.push(...triangle.map(i=>start+i))
   }
-  function strip(s,left,right,color,rise=0){
+  function strip(s:number,left:number,right:number,color:number,rise=0){
     for(const d of [s,s+1])for(const offset of [left,right]){
       const p=point(d,offset)
       vertex(p.x,p.y+rise,p.z,offset/7.4+.5,d/7.4,color)
@@ -98,7 +99,7 @@ export function streets(scene,asphalt,town){
   span.receiveShadow=true
   scene.add(span)
   const pole=new T.CylinderGeometry(.036,.045,2.52,8)
-  for(const [s,side,name] of [[29,1,'Löökintie'],[92,-1,'Seurantie'],[184,1,'Keskustie'],[211,1,'Ahontie'],[356,1,'Välikuja'],[525,-1,'Päiväkodintie'],[666,-1,'Hakalantie'],[1000,-1,'Jurvantie'],[1088,1,'Kirkkokuja'],[1133,1,'M.A. Castrenintie']]){
+  for(const [s,side,name] of [[29,1,'Löökintie'],[92,-1,'Seurantie'],[184,1,'Keskustie'],[211,1,'Ahontie'],[356,1,'Välikuja'],[525,-1,'Päiväkodintie'],[666,-1,'Hakalantie'],[1000,-1,'Jurvantie'],[1088,1,'Kirkkokuja'],[1133,1,'M.A. Castrenintie']] as const){
     const p=point(s-7,side*5.96)
     const post=new T.Mesh(pole,steel)
     post.position.copy(p);post.position.y+=1.26

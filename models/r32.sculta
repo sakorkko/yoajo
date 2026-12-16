@@ -102,7 +102,7 @@ roof = enamel(loft([cabin(1248,664,139,-1140),cabin(1264,669,120,-1106),cabin(12
 # 225/50 R16 casing and alloy rim, modelled about the spindle.
 _tread = [(316,75),(316,60),(310,57),(310,51),(316,49),(316,23),(308,21),(308,14),(316,12),(316,-12),(308,-14),(308,-21),(316,-23),(316,-49),(310,-51),(310,-57),(316,-60),(316,-75)]
 _tyre = revolve([(201,92),(211,105),(220,107),(224,110),(228,110),(229,109),(248,112),(269,112),(275,111),(278,112),(281,112),(283,110),(296,107),(305,102),(312,94),(315,86)]+_tread+[(314,-88),(308,-100),(290,-109),(266,-112),(231,-111),(211,-105),(201,-92),(201,92)],segs=80) | mat("tyre",color=(.078,.077,.079),roughness=.74)
-_rim = revolve([(193,-96),(205,-96),(207,95),(211,98),(210,104),(204,105),(199,102),(197,92),(191,91),(188,83),(193,-96)],segs=80) | mat("alloy",color=(.46,.46,.47),metallic=.72,roughness=.26)
+_rim = revolve([(193,-96),(205,-96),(207,95),(211,98),(210,104),(204,105),(199,102),(197,92),(191,91),(188,83),(193,-96)],segs=80) | mat("alloy",color=(.405,.417,.434),metallic=.72,roughness=.26)
 _spoke = loft([(41,[(-46,69),(-38,78),(38,78),(46,69),(40,49),(25,46),(-25,46),(-40,49)]),
  (69,[(-36,86),(-28,96),(28,96),(36,86),(32,64),(27,60),(-27,60),(-32,64)]),
  (94,[(-30,94),(-24,100),(24,100),(30,94),(27,64),(23,60),(-23,60),(-27,64)]),
@@ -111,11 +111,11 @@ _spoke = loft([(41,[(-46,69),(-38,78),(38,78),(46,69),(40,49),(25,46),(-25,46),(
  (202,[(-48,87),(-40,96),(40,96),(48,87),(41,63),(34,57),(-34,57),(-41,63)])]) | subsurf(1) | rot(90,0,0)
 def bolts(rad) = [(rad*cos(2*pi*i/5),rad*sin(2*pi*i/5),0) for i in range(5)]
 _boss = revolve([(0,33),(72,33),(76,61),(77,81),(73,88),(69,89),(46,84),(40,81),(36,81),(34,78),(0,78)],segs=60)
-_face = _boss | cut(cyl(14,32,z0=66),at=bolts(55)) | mat("alloy",color=(.46,.46,.47),metallic=.72,roughness=.26)
-_arms = _spoke | radial(5,axis=z) | rot(0,0,36) | mat("alloy",color=(.46,.46,.47),metallic=.72,roughness=.26)
+_face = _boss | cut(cyl(14,32,z0=66),at=bolts(55)) | mat("alloy",color=(.405,.417,.434),metallic=.72,roughness=.26)
+_arms = _spoke | radial(5,axis=z) | rot(0,0,36) | mat("alloy",color=(.405,.417,.434),metallic=.72,roughness=.26)
 _lugs = bright(cyl(10,21,segs=6,z0=67,at=bolts(55)) | bevel(top_rim,2))
-_cap = revolve([(0,78),(33,78),(33,80),(31,82),(22,83),(0,83)],segs=40) | mat("graphite",color=(.17,.17,.18),metallic=.55,roughness=.28)
-_disc = revolve([(0,10),(151,10),(151,28),(91,28),(76,37),(0,37)],segs=64) | mat("rotor",color=(.28,.27,.25),metallic=.78,roughness=.39)
+_cap = revolve([(0,78),(33,78),(33,80),(31,82),(29,83),(27,81),(22,83),(0,83)],segs=40) | mat("graphite",color=(.17,.17,.18),metallic=.55,roughness=.28)
+_disc = revolve([(0,10),(151,10),(151,28),(149,30),(143,30),(142,29),(96,29),(92,27),(87,27),(83,34),(76,37),(0,37)],segs=64) | mat("rotor",color=(.36,.35,.34),metallic=.78,roughness=.39)
 def corner(m,sign,pos) = m | rot(0,90*sign,0) | move(hub*sign,pos,radius)
 tyreFL = corner(_tyre,-1,axle) | group("wheel_fl",pivot=(-hub,axle,radius))
 tyreFR = corner(_tyre,1,axle) | group("wheel_fr",pivot=(hub,axle,radius))
@@ -278,3 +278,22 @@ markers = rubber(both(tube([(829,1981,541),(842,1942,539),(850,1888,538),(856,18
 grilleEdges = rubber(both(tube([(279,2151,540),(334,2109,671)],r=7)))
 hoodLip = rubber(tube([(-333,2110,670),(-163,2113,670),(0,2115,670),(163,2113,670),(333,2110,670)],r=3.1))
 
+
+# Shoulder sipes, raised bead rings and the machined edge of each rim.
+_sipe = extrude2d([(48,310),(48,316.15),(76,316.15),(90,315),(99,311),(105,305),(108,296),(104,296),(95,304),(83,309)],-1.6,1.6) | rot(90,0,90) | rot(90,0,0)
+_sidewall = torus(274,1.3,segs=72,rings=6,at=(0,0,111)) | add(torus(236,1.2,segs=72,rings=6,at=(0,0,111)))
+_detail = _sidewall | add(_sipe | radial(64,axis=z)) | mat("tread",color=(.037,.038,.041),roughness=.92)
+_trim = bright(torus(205,1.65,segs=72,rings=6,at=(0,0,104.5)) | add(torus(31,1.1,segs=36,rings=6,at=(0,0,82.5))))
+_emblem = bright(text3d("GT",height=11,depth=1.5) | scale(1.38,1,1) | align(x,center,0) | align(y,center,5) | move(0,0,83))
+detailFL = corner(_detail,-1,axle) | group("wheel_fl")
+detailFR = corner(_detail,1,axle) | group("wheel_fr")
+detailRL = corner(_detail,-1,-axle) | group("wheel_rl")
+detailRR = corner(_detail,1,-axle) | group("wheel_rr")
+trimFL = corner(_trim,-1,axle) | group("wheel_fl")
+trimFR = corner(_trim,1,axle) | group("wheel_fr")
+trimRL = corner(_trim,-1,-axle) | group("wheel_rl")
+trimRR = corner(_trim,1,-axle) | group("wheel_rr")
+emblemFL = corner(_emblem,-1,axle) | group("wheel_fl")
+emblemFR = corner(_emblem,1,axle) | group("wheel_fr")
+emblemRL = corner(_emblem,-1,-axle) | group("wheel_rl")
+emblemRR = corner(_emblem,1,-axle) | group("wheel_rr")

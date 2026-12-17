@@ -1,11 +1,8 @@
 import * as THREE from 'three/webgpu'
-import { paint, heading, junctions, length, point } from './stage.js'
+import { paint, heading, junctions, length, point, centre, centreSpan, crossings, island, kerbOffset } from './stage.js'
 import { bench, litterBin } from './models.js'
 
-export const crossings = [116, 246, 390, 507, 810, 1030]
 const metal = 0x929da2
-const frame = 0x5c6970
-const concrete = 0x9a9689
 
 function shape(c: CanvasRenderingContext2D, fill: string, points: [number, number][]) {
   c.fillStyle = fill
@@ -49,50 +46,23 @@ function crossingSign() {
   })
 }
 
-function busSign() {
-  return paint(192, 256, (c, w, h) => {
-    c.fillStyle = '#efc34d'
-    c.fillRect(0, 0, w, h)
-    c.strokeStyle = '#252923'
-    c.lineWidth = 7
-    c.strokeRect(8, 8, w - 16, h - 16)
-    shape(c, '#222722', [[29, 121], [36, 104], [45, 98], [145, 98], [160, 107], [166, 145], [164, 164],
-      [27, 164], [27, 132]])
-    c.fillStyle = '#efc34d'
-    for (const x of [44, 68, 92, 116]) c.fillRect(x, 109, 19, 22)
-    shape(c, '#efc34d', [[140, 109], [151, 114], [156, 131], [140, 131]])
-    c.fillStyle = '#222722'
-    for (const x of [55, 139]) {
-      c.beginPath()
-      c.arc(x, 164, 12, 0, 2 * Math.PI)
-      c.fill()
-    }
+function keepRight() {
+  return paint(128, 128, (c) => {
+    c.fillStyle = '#f3f5ef'
+    c.beginPath(); c.arc(64, 64, 63, 0, 2 * Math.PI); c.fill()
+    c.fillStyle = '#0a5aa0'
+    c.beginPath(); c.arc(64, 64, 58, 0, 2 * Math.PI); c.fill()
+    c.translate(64, 64); c.rotate(-Math.PI / 4)
+    shape(c, '#f3f5ef', [[-9, -38], [9, -38], [9, 14], [24, 14], [0, 40], [-24, 14], [-9, 14]])
   })
 }
 
-function timetable() {
-  return paint(256, 360, (c, w, h) => {
-    c.fillStyle = '#e8e8dc'
-    c.fillRect(0, 0, w, h)
-    c.fillStyle = '#145578'
-    c.fillRect(0, 0, w, 52)
-    c.font = 'bold 25px sans-serif'
-    c.fillStyle = '#fff'
-    c.fillText('TERVOLA', 20, 35)
-    c.font = 'bold 17px sans-serif'
-    c.fillStyle = '#263140'
-    c.fillText('Aikataulu', 20, 83)
-    for (let i = 0; i < 13; i++) {
-      const row = 113 + 16 * i
-      if (i % 3 === 0) {
-        c.fillStyle = '#c9d6d6'
-        c.fillRect(17, row - 5, w - 34, 15)
-      }
-      c.fillStyle = '#4c4e4c'
-      c.fillRect(22, row, 30, 2)
-      c.fillRect(73, row, 64 - (i % 4) * 7, 2)
-      c.fillRect(153, row, 63, 2)
-    }
+// Lengthwise road legend reading towards v = 0 with its letter tops towards u = 1.
+function legend(text: string) {
+  return paint(128, 512, (c, w, h) => {
+    c.translate(w / 2, h / 2); c.rotate(Math.PI / 2)
+    c.fillStyle = '#edede9'; c.font = '600 118px Barlow'; c.textAlign = 'center'; c.textBaseline = 'middle'
+    c.fillText(text, 0, 4, h - 16)
   })
 }
 
@@ -115,24 +85,6 @@ function stripePaint() {
   })
 }
 
-function glassPaint() {
-  return paint(128, 256, (c, w, h) => {
-    const sheen = c.createLinearGradient(0, 0, w, h * 0.65)
-    sheen.addColorStop(0, 'rgba(126,161,171,0.27)')
-    sheen.addColorStop(0.5, 'rgba(111,147,153,0.13)')
-    sheen.addColorStop(1, 'rgba(134,177,177,0.15)')
-    c.fillStyle = sheen
-    c.fillRect(0, 0, w, h)
-    shape(c, 'rgba(210,227,234,0.12)', [[0, 34], [w, 0], [w, 47], [0, 76]])
-    c.fillStyle = 'rgba(235,240,229,0.66)'
-    for (const x of [33, 64, 95]) {
-      c.beginPath()
-      c.arc(x, 92, 3.8, 0, Math.PI * 2)
-      c.fill()
-    }
-  })
-}
-
 // Place street furniture along the main road and collect streetlight positions.
 export function townProps(scene: THREE.Scene) {
   const lamps: THREE.Vector3[]=[]
@@ -144,21 +96,16 @@ export function townProps(scene: THREE.Scene) {
   const bulb = new THREE.IcosahedronGeometry(0.5, 0)
   const plane = new THREE.PlaneGeometry(1, 1)
   const planterBody = new THREE.CylinderGeometry(0.5, 0.41, 1, 13)
-  const fixture = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 6.72, 0),
-    new THREE.Vector3(-0.15, 7.19, 0),
-    new THREE.Vector3(-0.56, 7.53, 0),
-    new THREE.Vector3(-1.25, 7.56, 0),
-  ]), 12, 0.043, 8, false)
+  // Grey generic columns, and Tervola's yellow 11 m columns on the west verge of Keskustie.
+  const styles = [{ color: metal, base: 0x858d90, height: 6.82, width: 0.157, reach: 1 }, { color: 0xe8c21a, base: 0xe8c21a, height: 10.3, width: 0.2, reach: 1.6 }].map(style => ({
+    ...style,
+    fixture: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.1], [-0.15, 0.37], [-0.56, 0.71], [-1.25, 0.74]]
+      .map(([x, y]) => new THREE.Vector3(x * style.reach, style.height + y, 0))), 12, 0.043 * Math.sqrt(style.reach), 8, false),
+  }))
   const structure = new THREE.MeshStandardMaterial({ roughness: 0.73, metalness: 0.13 })
   const crossTexture = new THREE.MeshStandardMaterial({ map: crossingSign(), roughness: 0.68 })
-  const busTexture = new THREE.MeshStandardMaterial({ map: busSign(), roughness: 0.67 })
-  const schedule = new THREE.MeshStandardMaterial({ map: timetable(), roughness: 0.8 })
+  const keepTexture = new THREE.MeshStandardMaterial({ map: keepRight(), alphaTest: 0.5, roughness: 0.68 })
   const zebra = new THREE.MeshStandardMaterial({ map: stripePaint(), alphaTest: 0.41, roughness: 0.94 })
-  const glass = new THREE.MeshPhysicalMaterial({
-    map: glassPaint(), side: THREE.DoubleSide, transparent: true, depthWrite: false, roughness: 0.19,
-    clearcoat: 0.6, clearcoatRoughness: 0.18, reflectivity: 0.55,
-  })
   const solid = new Set([structure, ...[...bench, ...litterBin].map(p => p.material)])
   const white = new THREE.Color()
   const dummy = new THREE.Object3D()
@@ -178,13 +125,6 @@ export function townProps(scene: THREE.Scene) {
     dummy.rotation.set(tilt, yaw + turn, 0, 'YXZ')
     dummy.scale.set(width, height, depth)
     dummy.updateMatrix()
-    if (material === glass) {
-      const pane = new THREE.Mesh(geometry, material)
-      pane.matrixAutoUpdate = false
-      pane.matrix.copy(dummy.matrix)
-      scene.add(pane)
-      return
-    }
     const key = `${chunk} ${geometry.id} ${material.id}`
     if (!batches.has(key)) batches.set(key, { geometry, material, poses: [] })
     batches.get(key)!.poses.push([dummy.matrix.clone(), color])
@@ -194,75 +134,77 @@ export function townProps(scene: THREE.Scene) {
   const cylinder = (...args: Pose) => part(tube, ...args)
   const sign = (...args: Pose) => part(plane, ...args)
 
-  function lamp(s: number, side: number) {
-    at(s, side * 4.12, side < 0 ? Math.PI : 0)
-    cylinder(0x858d90, 0, 0.094, 0, 0.21, 0.19, 0.21)
-    part(post, metal, 0, 3.47, 0, 0.157, 6.82, 0.157)
+  function lamp(s: number, side: number, offset: number, { color, base, height, width, reach, fixture } = styles[0]) {
+    at(s, side * offset, side < 0 ? Math.PI : 0)
+    cylinder(base, 0, 0.094, 0, 0.21, 0.19, 0.21)
+    part(post, color, 0, height / 2 + 0.06, 0, width, height, width)
     block(0x687379, -0.07, 0.68, 0, 0.027, 0.37, 0.086)
     block(0xadada4, -0.085, 0.81, 0, 0.013, 0.025, 0.04)
-    part(fixture, metal, 0, 0, 0, 1, 1, 1)
-    part(rounded, 0x778389, -1.39, 7.565, 0, 0.57, 0.132, 0.266)
-    block(0x929a9c, -1.43, 7.527, 0, 0.48, 0.04, 0.193)
-    part(rounded, 0xffffff, -1.43, 7.502, 0, 0.451, 0.041, 0.164,led)
-    lamps.push(new THREE.Vector3(-1.43,7.47,0).applyAxisAngle(yAxis,yaw).add(origin))
+    part(fixture, color, 0, 0, 0, 1, 1, 1)
+    const x = -1.25 * reach - 0.18, y = height + 0.74
+    part(rounded, 0x778389, x + 0.04, y + 0.005, 0, 0.57, 0.132, 0.266)
+    block(0x929a9c, x, y - 0.033, 0, 0.48, 0.04, 0.193)
+    part(rounded, 0xffffff, x, y - 0.058, 0, 0.451, 0.041, 0.164, led)
+    lamps.push(new THREE.Vector3(x, y - 0.09, 0).applyAxisAngle(yAxis, yaw).add(origin))
   }
 
-  function crosswalk(s: number) {
-    const vertices = [], uvs = [], indices = []
-    const width = 0.43
-    const squareLength = 3.0
-    const cols = 8
-    for (let lane = -3; lane <= 3; lane++) {
-      const center = lane * 0.985
-      const start = vertices.length / 3
-      for (let row = 0; row <= cols; row++) {
-        const d = s + (row / cols - 0.5) * squareLength
-        const previous = Math.floor(d)
-        const along = d - previous
-        const yBefore = point(previous, 0).y
-        const yAfter = point(previous + 1, 0).y
-        for (const side of [-1, 1]) {
-          const o = center + side * width / 2
-          const p = point(d, o)
-          const across = Math.abs(o) / 3.7
-          const verge = Math.sign(o) * 3.7
-          const edge = point(previous, verge).y
-          // Interpolate on the same pair of triangles as the asphalt mesh.
-          p.y = across + along < 1
-            ? (1 - across - along) * yBefore + across * edge + along * yAfter
-            : (1 - along) * edge + (1 - across) * yAfter + (across + along - 1) * point(previous + 1, verge).y
-          p.y += 0.025
-          vertices.push(p.x, p.y, p.z)
-          uvs.push((side + 1) / 2, lane % 2 ? row / cols : 1 - row / cols)
-        }
-        if (row > 0) {
-          const i = start + 2 * row
-          indices.push(i - 2, i - 1, i, i, i - 1, i + 1)
-        }
+  // A patch of road paint following the surface: u runs across from `left` to `right`, v along from `from` to `to`.
+  function decal(from: number, to: number, left: number, right: number, material: THREE.Material) {
+    const vertices: number[] = [], uvs: number[] = [], indices: number[] = []
+    const rows = Math.ceil(Math.abs(to - from)) * 2, flip = (to - from) * (right - left) < 0
+    for (let row = 0; row <= rows; row++) {
+      for (const u of [0, 1]) {
+        const p = point(from + (to - from) * row / rows, left + (right - left) * u)
+        vertices.push(p.x, p.y + 0.03, p.z)
+        uvs.push(u, row / rows)
       }
+      const quad = [2 * row - 2, 2 * row - 1, 2 * row, 2 * row, 2 * row - 1, 2 * row + 1]
+      if (row) indices.push(...flip ? quad.reverse() : quad)
     }
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
     geometry.setIndex(indices)
     geometry.computeVertexNormals()
-    const marks = new THREE.Mesh(geometry, zebra)
-    marks.receiveShadow = true
-    scene.add(marks)
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.receiveShadow = true
+    scene.add(mesh)
+  }
+
+  function crossingPost() {
+    cylinder(metal, 0, 1.31, 0, 0.062, 2.62, 0.062)
+    block(0x9ba5a6, 0, 2.26, 0.027, 0.55, 0.55, 0.027)
+    sign(0xffffff, 0, 2.26, 0.042, 0.524, 0.524, 1, crossTexture)
+    for (const height of [2.065, 2.455]) {
+      block(0x788589, 0, height, -0.005, 0.19, 0.04, 0.052)
+    }
+  }
+
+  // Zebra bars 0.5 m wide on a 1 m pitch, 3 m long; around a refuge island they run from the island to each kerb.
+  function crosswalk(s: number) {
+    const refuge = island(s) > 0
+    const bars = refuge ? [1.55, 2.55, 3.55, 4.55].flatMap(o => [o, -o]) : [-3, -2, -1, 0, 1, 2, 3]
+    for (const [i, o] of bars.entries()) decal(i % 2 ? s + 1.5 : s - 1.5, i % 2 ? s - 1.5 : s + 1.5, o - 0.25, o + 0.25, zebra)
 
     for (const side of [-1, 1]) {
-      at(s - side * 1.67, side * 4.13, side < 0 ? Math.PI : 0)
-      cylinder(metal, 0, 1.31, 0, 0.062, 2.62, 0.062)
-      block(0x9ba5a6, 0, 2.26, 0.027, 0.55, 0.55, 0.027)
-      sign(0xffffff, 0, 2.26, 0.042, 0.524, 0.524, 1, crossTexture)
-      for (const height of [2.065, 2.455]) {
-        block(0x788589, 0, height, -0.005, 0.19, 0.04, 0.052)
-      }
-      at(s, side * 4.07)
+      const kerb = kerbOffset(s, side)
+      at(s - side * 1.67, side * (kerb + 0.38), side < 0 ? Math.PI : 0)
+      crossingPost()
+      at(s, side * (kerb + 0.16))
       block(0xaaa18a, 0.004, 0.008, 0, 0.31, 0.021, 2.86)
       for (let i = 0; i < 16; i++) {
         block(0xbcb19a, 0, 0.025, -1.35 + i * 0.18, 0.22, 0.009, 0.035)
       }
+      if (!refuge) continue
+      // Keep-right sign over a striped reflector post at each nose, facing its oncoming lane.
+      at(s - side * 4.7, 0, side < 0 ? Math.PI : 0)
+      cylinder(metal, 0, 1.1, 0, 0.05, 2.2, 0.05)
+      for (let i = 0; i < 6; i++) cylinder(i % 2 ? 0xf2f2ee : 0x1c5aa0, 0, 0.12 + i * 0.16, 0.02, 0.13, 0.16, 0.13)
+      sign(0xffffff, 0, 1.85, 0.03, 0.62, 0.62, 1, keepTexture)
+    }
+    if (refuge) {
+      at(s + 2.6, 0)
+      crossingPost()
     }
   }
 
@@ -270,45 +212,8 @@ export function townProps(scene: THREE.Scene) {
     for (const { geometry, material } of parts) part(geometry, 0xffffff, x, 0, z, 1, 1, 1, material)
   }
 
-  function shelter(s: number) {
-    at(s, 7.23)
-    block(concrete, 0, -0.012, 0, 1.75, 0.078, 3.82)
-    for (const x of [-0.72, 0.64]) {
-      for (const z of [-1.57, 1.57]) {
-        block(frame, x, 1.128, z, 0.062, 2.239, 0.071)
-        block(metal, x, 0.119, z, 0.104, 0.082, 0.117)
-      }
-    }
-    block(frame, 0.642, 1.126, 0, 0.061, 2.23, 0.057)
-    block(frame, 0.657, 1.28, 0, 0.041, 0.053, 3.15)
-    for (const y of [0.191, 2.184]) {
-      block(frame, 0.648, y, 0, 0.073, 0.063, 3.2)
-      for (const z of [-1.57, 1.57]) block(frame, -0.027, y, z, 1.374, 0.068, 0.064)
-    }
-    for (const z of [-0.796, 0.796]) {
-      sign(0xffffff, 0.628, 1.208, z, 1.505, 1.971, 1, glass, -Math.PI / 2)
-    }
-    for (const z of [-1.575, 1.575]) {
-      sign(0xffffff, -0.028, 1.191, z, 1.3, 1.936, 1, glass, 0)
-      block(frame, -0.035, 1.287, z, 1.33, 0.049, 0.034)
-    }
-    block(0x3e4c53, -0.018, 2.266, 0, 1.72, 0.134, 3.58)
-    block(0x68777a, -0.017, 2.342, 0, 1.84, 0.055, 3.68)
-    block(0x9d8a64, -0.886, 2.249, 0, 0.031, 0.043, 3.53)
-    for (const z of [-0.74, 0.74]) block(0xe4e3cf, -0.3, 2.181, z, 0.12, 0.031, 0.63)
-    model(bench, 0.34, -0.325)
-    block(frame, 0.607, 1.484, 1.027, 0.061, 0.648, 0.475)
-    sign(0xffffff, 0.571, 1.485, 1.027, 0.405, 0.57, 1, schedule, -Math.PI / 2)
-    model(litterBin, -0.36, -2.02)
-    at(s + 4.4, 5.98)
-    cylinder(metal, 0, 1.31, 0, 0.064, 2.62, 0.064)
-    block(frame, 0, 2.27, 0.018, 0.39, 0.526, 0.033)
-    sign(0xffffff, 0, 2.27, 0.038, 0.362, 0.496, 1, busTexture)
-    sign(0xffffff, 0, 2.27, -0.003, 0.362, 0.496, 1, busTexture, Math.PI)
-  }
-
-  function planter(s: number, side: number) {
-    at(s, side * 6.74)
+  function planter(s: number, offset: number) {
+    at(s, offset)
     part(planterBody, 0x807d72, 0, 0.239, 0, 0.91, 0.476, 0.91)
     cylinder(0xa6a090, 0, 0.482, 0, 0.925, 0.062, 0.925)
     cylinder(0x423e2f, 0, 0.516, 0, 0.835, 0.013, 0.835)
@@ -332,19 +237,28 @@ export function townProps(scene: THREE.Scene) {
   }
 
   for (let s = 8, i = 0; s < length; s += 24, i++) {
+    if (centre(s)) continue
     if (junctions.some(junction => Math.abs(junction - s) < 11)) continue
     if (crossings.some(crossing => Math.abs(crossing - s) < 6)) continue
-    lamp(s, i % 2 ? -1 : 1)
+    lamp(s, i % 2 ? -1 : 1, 4.12)
+  }
+  // Yellow columns every 45 m on the west verge, nudged clear of side streets, islands and zebras.
+  for (let s = centreSpan[0] + 10; s < centreSpan[1]; s += 45) {
+    while (kerbOffset(s, 1) > 5.1 || crossings.some(crossing => Math.abs(crossing - s) < 6)) s += 3
+    lamp(s, 1, kerbOffset(s, 1) + 1.25, styles[1])
   }
   for (const s of crossings) crosswalk(s)
-  shelter(418)
-  for (const [s, side] of [[143, 1], [235, -1], [332, 1], [398, -1], [446, 1], [571, -1], [707, 1], [840, -1], [976, 1]]) {
-    planter(s, side)
-  }
-  for (const [s, side] of [[275, -1], [593, 1], [865, -1], [1052, 1]]) {
+  for (const s of [222, 541]) planter(s - 3, 0)
+  for (const [s, side] of [[143, 1], [707, 1], [840, -1], [976, 1]]) planter(s, side * 6.74)
+  for (const [s, side] of [[865, -1], [1052, 1]]) {
     at(s, side * 6.24, side < 0 ? Math.PI : 0)
     model(bench, 0, 0)
     model(litterBin, 0.04, -1.34)
+  }
+  // Road number legends in the west lane read northwards, the street name southwards.
+  for (const [text, stations, flip] of [['19571', [229, 353, 465, 603], false], ['Keskustie', [380, 515], true]] as const) {
+    const material = new THREE.MeshStandardMaterial({ map: legend(text), alphaTest: 0.5, roughness: 0.9 })
+    for (const s of stations) decal(flip ? s + 1.4 : s - 1.4, flip ? s - 1.4 : s + 1.4, flip ? 2.35 : 1.45, flip ? 1.45 : 2.35, material)
   }
 
   for (const { geometry, material, poses } of batches.values()) {

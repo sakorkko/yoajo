@@ -4,10 +4,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { altitude } from './elevation.js'
 
 const palette = {
-  salmon: 0xb86453, salmonLine: 0xa65748, oldRed: 0x7d3f2d, oldLine: 0x6d3728,
-  cream: 0xe9e5d7, window: 0x655244, darkWindow: 0x262a2b, cathedralDoor: 0xa6b7b1, oldDoor: 0x42534a,
-  tin: 0x6a665b, tinSeam: 0x565447, shingle: 0x504b4b, shingleSeam: 0x5d5653,
-  granite: 0x777b76, stoneCap: 0xa6a499, gold: 0xb48b45, iron: 0x47483d,
+  salmon: 0xb4503f, salmonLine: 0x9a4334, oldRed: 0x7d3f2d, oldLine: 0x6d3728,
+  cream: 0xe9e5d7, trim: 0xf0f0ec, window: 0x655244, darkWindow: 0x262a2b, door: 0xc6d0d3, oldDoor: 0x42534a,
+  tin: 0x93785f, tinSeam: 0x7c644e, shingle: 0x504b4b, shingleSeam: 0x5d5653,
+  granite: 0x777b76, plinth: 0xcfcec6, stone: 0x6d6a62, timber: 0x84503c, spike: 0x4a443e, stoneCap: 0xa6a499, gold: 0xb08a50, iron: 0x47483d,
   marble: 0xb7b6ac, marbleJoint: 0x8e8d83, flatRoof: 0x5a605b, frame: 0x594e40,
   slate: 0x464747, bronze: 0x84725a,
   lamp: 0xffd0a0
@@ -18,7 +18,7 @@ interface Parts {
   box(x: number, y: number, z: number, w: number, h: number, d: number, material: Material, roll?: number): void
   outline(points: number[][], z: number, material: Material): void
   face(x: number, y: number, z: number, bearing: number, draw: () => void): void
-  surface(geometry: T.BufferGeometry, material: Material): void
+  frustum(x: number, y: number, z: number, w: number, h: number, d: number, topW: number, topD: number, material: Material, lean?: number): void
   uplight(u: number, v: number, y?: number): void
   lantern(u: number, v: number): void
   ground(u: number, v: number): number
@@ -70,6 +70,16 @@ function building(scene: T.Scene, x: number, z: number, angle: number, decorate:
     place(geometry.translate(x, y, z), material)
   }
 
+  // A box standing on y whose top face is topW by topD, shifted along z by lean: spires and hipped roofs.
+  function frustum(x: number, y: number, z: number, w: number, h: number, d: number, topW: number, topD: number, material: Material, lean = 0) {
+    const geometry = new T.BoxGeometry(w, h, d), corner = geometry.attributes.position
+    for (let i = 0; i < corner.count; i++) {
+      if (corner.getY(i) > 0) corner.setX(i, corner.getX(i) * topW / w).setZ(i, corner.getZ(i) * topD / d + lean)
+    }
+    geometry.computeVertexNormals()
+    place(geometry.translate(x, y + h / 2, z), material)
+  }
+
   function outline(points: number[][], z: number, material: Material) {
     const shape = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)))
     place(new T.ShapeGeometry(shape).translate(0, 0, z), material)
@@ -82,7 +92,7 @@ function building(scene: T.Scene, x: number, z: number, angle: number, decorate:
     transform = parent
   }
 
-  decorate({ box, outline, face, surface: place, uplight, lantern, ground })
+  decorate({ box, frustum, outline, face, uplight, lantern, ground })
   const group = new T.Group()
   group.position.set(x, base - .78, z)
   group.rotation.y = angle
@@ -137,140 +147,276 @@ function roof(parts: Parts, x: number, eave: number, z: number, w: number, l: nu
 }
 
 // Place a timber window face-on in the local frame.
-function archedWindow(parts: Parts, x: number, y: number, z: number, angle: number, w: number, h: number, round = false, illuminated = true) {
+function archedWindow(parts: Parts, x: number, y: number, z: number, angle: number, w: number, h: number) {
   const { face, box, outline } = parts
   face(x, y, z, angle, () => {
-    const top = round ? .67 : .82
     const points = (a: number, b: number) => [
       [-a, 0], [a, 0],
-      ...(round ? Array.from({ length: 9 }, (_, i) => {
+      ...Array.from({ length: 9 }, (_, i) => {
         const theta = i * Math.PI / 8
-        return [a * Math.cos(theta), b * (top + (1 - top) * Math.sin(theta))]
-      }) : [[a, top * b], [.74 * a, .93 * b], [0, b], [-.74 * a, .93 * b], [-a, top * b]])
+        return [a * Math.cos(theta), b * (.67 + .33 * Math.sin(theta))]
+      })
     ]
     outline(points(w / 2 + .10, h + .14), .025, 'cream')
-    outline(points(w / 2 - .025, h - .04), .046, illuminated ? 'window' : 'darkWindow')
+    outline(points(w / 2 - .025, h - .04), .046, 'window')
     box(0, 0, .08, w + .28, .10, .18, 'cream')
-    const studs = (w > 1.65 ? [-w / 4, 0, w / 4] : [-w / 6, w / 6])
-    for (const u of studs) box(u, h * .45, .076, .047, h * .91, .062, 'cream')
+    for (const u of [-w / 6, w / 6]) box(u, h * .45, .076, .047, h * .91, .062, 'cream')
     for (const v of [.25, .48, .71]) box(0, h * v, .076, w, .054, .068, 'cream')
   })
 }
 
+// The 1864 church. Its long axis runs along x, with the tower on the south (+z) end of the cross arm.
 function bigChurch(scene: T.Scene) {
   building(scene, 738.7, 124.3, .012, parts => {
-    const { box, face, outline } = parts
+    const { box, face, outline, frustum } = parts
     for (const side of [-1, 1]) {
-      for (const z of [-3.6, 3.6]) parts.uplight(side * 20.86, z)
+      parts.uplight(-20.86, side * 3.6)
+      parts.uplight(side * 5, -14.4)
       for (const z of [-8.32, 8.32]) parts.uplight(side * 13.3, z)
-      parts.uplight(side * 2.92, 20.05)
-      parts.uplight(side * 4.12, 14.95, 11.32)
-      parts.lantern(side * 3.15, 21.42)
+      parts.uplight(side * 3.5, 20.1)
+      parts.uplight(side * 3.92, 15.5, 9.88)
+      parts.lantern(side * 3.7, 21.9)
       parts.lantern(side * 2.35 + 1.6, 26.1)
     }
-    box(0, -.32, 0, 39.9, 1.7, 14.8, 'granite')
-    box(0, -.32, -1.75, 13.95, 1.7, 22.9, 'granite')
-    box(0, 4.3, 0, 39.7, 7.7, 14.6, 'salmon')
-    box(0, 4.3, -1.75, 13.85, 7.7, 22.9, 'salmon')
-    face(0, 0, 0, Math.PI / 2, () => roof(parts, 0, 8.15, 0, 15.15, 40.4, 3.18, 'tin', 'salmon', 'cream', 'tinSeam'))
-    roof(parts, 0, 8.15, -1.75, 14.4, 23.55, 3.18, 'tin', 'salmon', 'cream', 'tinSeam')
-    for (const side of [-1, 1]) {
-      face(0, 0, side * 7.32, side < 0 ? Math.PI : 0, () => {
-        for (const x of [-19.6, -15.4, -11.2, -7, 7, 11.2, 15.4, 19.6]) {
-          box(x, 4.32, .03, .27, 7.62, .15, 'cream')
-        }
-        for (const x of [-17.5, -13.3, -9.1, 9.1, 13.3, 17.5]) {
-          archedWindow(parts, x, 1.73, .02, 0, 2.12, 4.48, false, Math.abs(x) !== 13.3)
-          box(x, 6.36, .12, 2.3, .13, .15, 'cream')
-          for (let i = -4; i <= 4; i++) box(x + i * .225, 6.15, .12, .085, .27, .11, 'cream', .30)
-        }
-        for (let y = .85; y < 8; y += .33) {
-          for (const x of [-13.42, 13.42]) box(x, y, .006, 12.62, .025, .02, 'salmonLine')
-        }
-      })
-      face(side * 19.86, 0, 0, side * Math.PI / 2, () => {
-        for (const x of [-3.6, 3.6]) archedWindow(parts, x, 1.73, .02, 0, 2.17, 4.56)
-        for (const x of [-7.17, 0, 7.17]) box(x, 4.34, .025, .24, 7.65, .12, 'cream')
-      })
-      for (const z of [-11.9, 9.3]) {
-        box(side * 6.91, 4.34, z, .20, 7.65, .27, 'cream')
+    parts.uplight(20.86, 4.7)
+    parts.uplight(0, 19.42, 9.88)
+
+    function boards(x: number, from: number, to: number, w: number) {
+      for (let y = from; y < to; y += .33) box(x, y, .01, w, .03, .04, 'salmonLine')
+    }
+    // Trim with its foot at y and its back buried in the wall.
+    const board = (x: number, y: number, w: number, h: number, proud = .12, material: Material = 'trim') =>
+      box(x, y + h / 2, proud / 2 - .05, w, h, proud + .1, material)
+    function bars(x: number, y: number, w: number, h: number, columns: number, rows: number, z: number) {
+      for (let i = 1; i < columns; i++) box(x + w * (i / columns - .5), y + h / 2, z, .06, h, .08, 'trim')
+      for (let i = 1; i < rows; i++) box(x, y + h * i / rows, z, w, .05, .08, 'trim')
+    }
+    function casement(x: number, y: number, w: number, h: number) {
+      board(x, y, w, h, .14)
+      board(x, y + .14, w - .28, h - .28, .18, 'window')
+      bars(x, y + .14, w - .28, h - .28, 2, 4, .19)
+    }
+    // Glass under a pointed head.
+    function pointed(x: number, y: number, w: number, h: number, z: number, material: Material) {
+      const a = w / 2, spring = y + h - w * .34
+      outline([[x - a, y], [x + a, y], [x + a, spring], [x + a * .5, y + h - w * .1], [x, y + h], [x - a * .5, y + h - w * .1], [x - a, spring]], z, material)
+    }
+    function window(x: number, y: number, w: number, h: number, lit = true) {
+      board(x, y, w, h, .14)
+      board(x, y - .06, w + .16, .12, .22)
+      for (const side of [-1, 1]) board(x + side * w / 2, y + h - .75, .2, 1, .22)
+      for (let i = -3; i <= 3; i++) box(x + i * w * .11, y + h - .25, .14, .13, .13, .06, 'salmon', Math.PI / 4)
+      pointed(x, y + .2, w - .4, h - .7, .19, lit ? 'window' : 'darkWindow')
+      bars(x, y + .2, w - .4, h - .7 - w * .12, 3, Math.round(h / .75), .2)
+    }
+    function slots(y: number, w: number, h: number) {
+      for (const x of [-.62, 0, .62]) {
+        board(x, y, w, h, .14)
+        board(x, y + .1, w - .18, h - .2, .19, 'darkWindow')
       }
     }
-    archedWindow(parts, 0, 1.72, -13.22, Math.PI, 3.2, 4.6)
+    // Steps down from a sill, out along z from the wall.
+    function steps(x: number, w: number, top: number, ground: number, spread: number) {
+      for (let i = 0; top - i * .19 > ground; i++) {
+        const depth = .9 + i * .3
+        box(x, top - i * .19 - .6, depth / 2, w + i * spread, 1.2, depth, 'stone')
+      }
+    }
 
-    box(0, 3.95, 10.25, 7.92, 8.4, 1.28, 'salmon')
-    box(0, 8.21, 10.25, 8.08, .16, 1.32, 'tin')
-    // Square front tower and its four miniature corner pinnacles.
-    face(0, 0, 14.95, 0, () => {
-      box(0, -.18, .4, 8.5, 1.8, 8.7, 'granite')
-      box(0, 5.57, 0, 8.24, 10.1, 8.3, 'salmon')
-      box(0, 16.03, 0, 7.32, 10.9, 7.38, 'salmon')
-      box(0, 21.96, 0, 7.42, .65, 7.42, 'salmon')
-      for (const [y, width] of [[10.26, 8.48], [10.55, 8.78], [10.86, 8.9], [11.16, 8.37], [21.35, 7.64], [21.68, 8.02]]) {
-        box(0, y, 0, width, .32, width, y === 21.68 ? 'tin' : 'cream')
-      }
-      for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-        face(0, 0, 0, angle, () => {
-          for (const side of [-1, 1]) {
-            box(side * 3.985, 5.55, 4.16, .37, 10.12, .16, 'cream')
-            box(side * 3.51, 16.25, 3.70, .29, 10.2, .15, 'cream')
-            box(side * 1.95, 16.24, 3.70, .14, 8.48, .13, 'cream')
-          }
-          box(0, 15.12, 3.75, 2.7, 4.52, .12, 'cream')
-          box(0, 15.13, 3.83, 2.45, 4.16, .12, 'cathedralDoor')
-          box(0, 15.13, 3.91, .055, 4.14, .04, 'cream')
-          outline([[-1.60, 17.38], [1.60, 17.38], [0, 18.03]], 3.90, 'cream')
-          outline([[-1.22, 17.43], [1.22, 17.43], [0, 17.83]], 3.92, 'salmon')
-          for (let x = -3; x <= 3; x += .6) {
-            box(x, 12.38, 3.77, .39, .48, .12, 'cream')
-            box(x, 12.38, 3.85, .26, .34, .06, 'salmon')
-            box(x, 20.25, 3.77, .12, .32, .12, 'cream', .6)
-            box(x, 20.25, 3.77, .12, .32, .12, 'cream', -.6)
-            box(x, 22.01, 3.69, .14, .44, .12, 'cream')
-          }
-          for (const x of [-.38, 0, .38]) {
-            box(x, 19.56, 3.76, .23, 1.03, .16, 'cream')
-            box(x, 19.56, 3.86, .125, .86, .055, 'darkWindow')
-          }
-          face(0, 0, 4.2, 0, () => {
-            box(0, 2.42, .04, 3.36, 3.74, .16, 'cream')
-            box(0, 2.41, .15, 3.04, 3.53, .10, 'cathedralDoor')
-            archedWindow(parts, 0, 4.03, 0, 0, 3.00, 3.16)
-            for (const x of [-.35, 0, .35]) box(x, 8.68, .06, .23, .95, .18, 'cream')
-          })
-        })
-      }
-      box(0, -.24, 5.09, 4.72, .6, 1.8, 'granite')
-      for (const [y, w, depth] of [[.14, 4.72, 1.8], [.31, 4.41, 1.28], [.48, 4.05, .72]]) {
-        box(0, y, 4.19 + depth / 2, w, .17, depth, 'stoneCap')
-      }
+    for (const [z, w, l] of [[0, 39.7, 14.6], [-.45, 13.9, 25.7]]) {
+      box(0, -.35, z, w + .16, 1.9, l + .16, 'plinth')
+      box(0, 4.3, z, w, 7.5, l, 'salmon')
+    }
+    face(0, 0, 0, Math.PI / 2, () => roof(parts, 0, 8, 0, 15.15, 40.18, 3.4, 'tin', 'salmon', 'trim', 'tinSeam'))
+    roof(parts, 0, 8, -.45, 14.5, 26.18, 3.4, 'tin', 'salmon', 'trim', 'tinSeam')
+
+    // An arm's gable: broad corner boards, two inner pilasters and a wide band under the rake.
+    function gable(half: number) {
+      boards(0, 1, 8, 2 * half)
+      for (let y = 8.26; y < 10.2; y += .33) box(0, y, .01, 2 * half * (11.3 - y) / 3.3, .03, .04, 'salmonLine')
+      outline([[-half, 6.95], [0, 10.15], [half, 6.95], [half, 8], [0, 11.3], [-half, 8]], .08, 'trim')
+      board(0, .6, 2 * half, .35, .1)
       for (const side of [-1, 1]) {
-        for (const corner of [-1, 1]) {
-          const x = side * 3.53, z = corner * 3.53
-          box(x, 23.26, z, .57, 2.10, .57, 'salmon')
-          box(x, 24.44, z, .27, .88, .27, 'cream')
-          box(x, 25.06, z, .075, .58, .075, 'iron')
-        }
+        board(side * (half - .58), .6, 1.2, 7.5, .16)
+        board(side * 3.4, .6, .75, 9.05, .16)
       }
-      for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-        face(0, 0, 0, angle, () => {
-          const segment = (bottom: number, bottomZ: number, spread: number, top: number, topZ: number, tip: number) => {
-            const shape = new T.Shape([[-spread, bottom], [spread, bottom], [tip, top], [-tip, top]].map(([x, y]) => new T.Vector2(x, y)))
-            const surface = new T.ShapeGeometry(shape)
-            const position = surface.attributes.position
-            for (let i = 0; i < position.count; i++) position.setZ(i, T.MathUtils.lerp(bottomZ, topZ, (position.getY(i) - bottom) / (top - bottom)))
-            surface.computeVertexNormals()
-            // The component is local to this face, so add it through the same batch transform.
-            parts.surface(surface, 'tin')
+    }
+    // One window to a side wall of the cross arm, between its corner boards.
+    function bay(w: number) {
+      boards(0, 1, 7, w)
+      board(0, 7.1, w, .9, .1)
+      board(0, .6, w, .35, .1)
+      board(w / 2 - .4, .6, .8, 7.4, .16)
+      board(.4 - w / 2, .6, .8, 7.4, .16)
+      window(0, 2.1, 2.05, 4.5)
+    }
+    for (const side of [-1, 1]) {
+      face(0, 0, side * 7.3, side < 0 ? Math.PI : 0, () => {
+        for (const end of [-13.4, 13.4]) {
+          boards(end, 1, 7, 12.9)
+          board(end, 7.1, 12.9, .9, .1)
+          board(end, .6, 12.9, .35, .1)
+        }
+        for (const [x, w] of [[19.3, 1.1], [15.35, .5], [11.55, .5], [7.3, .7]]) {
+          board(x, .6, w, 7.4, .16)
+          board(-x, .6, w, 7.4, .16)
+        }
+        for (const x of [-17.2, -13.45, -9.5, 9.5, 13.45, 17.2]) window(x, 2.1, 2.05, 4.5, Math.abs(x) !== 13.45)
+      })
+      face(side * 6.95, 0, -10.3, side * Math.PI / 2, () => bay(6))
+      face(side * 6.95, 0, 9.85, side * Math.PI / 2, () => bay(5.1))
+    }
+    face(0, 0, 12.4, 0, () => gable(6.95))
+
+    // West gable: a plain door off a timber landing, whose steps run down to the north.
+    face(-19.85, 0, 0, -Math.PI / 2, () => {
+      gable(7.3)
+      board(0, .85, 2.2, 3.5, .14)
+      board(0, .85, .04, 3.35, .17, 'door')
+      window(0, 5.3, 1.75, 2.35)
+      box(0, .25, .85, 2.6, 1.1, 1.6, 'timber')
+      for (let i = 1; i < 5; i++) box(-1.14 - i * .32, .3 - i * .16, .85, .32, 1, 1.6, 'timber')
+      for (const x of [-1.25, 0, 1.25]) box(x, 1.3, 1.6, .08, 1, .08, 'timber')
+      for (const y of [1.3, 1.75]) {
+        box(0, y, 1.6, 2.6, .08, .08, 'timber')
+        box(-2, y - .36, 1.6, 1.66, .08, .08, 'timber', .46)
+      }
+      box(-2.72, .5, 1.6, .08, 1.1, .08, 'timber')
+    })
+
+    // North gable: the parish entrance, in a porch with a hipped roof.
+    face(0, 0, -13.3, Math.PI, () => {
+      gable(6.95)
+      window(0, 5.35, 1.95, 2.2)
+      box(0, -.35, .8, 4.1, 1.9, 1.6, 'plinth')
+      box(0, 2.35, .8, 3.9, 3.5, 1.6, 'salmon')
+      box(0, 3.95, .8, 4.1, .5, 1.75, 'trim')
+      frustum(0, 4.2, .95, 4.6, .85, 1.95, 1.2, 0, 'tin', -.95)
+      for (const x of [-1.8, -1.3, 1.3, 1.8]) box(x, 2.2, 1.62, .26, 3.2, .2, 'trim')
+      for (const x of [-2, 2]) box(x, 2.2, .25, .12, 3.2, .3, 'trim')
+      face(0, 0, 1.6, 0, () => {
+        doors(1.8, .65, 2.65)
+        for (let i = -3; i <= 3; i++) box(i * .24, 3.52, .18, .1, .26, .06, 'salmon')
+        steps(0, 3, .6, -.1, .5)
+      })
+    })
+    function doors(w: number, y: number, h: number) {
+      board(0, y, w + .3, h + .5, .12)
+      board(0, y, w, h, .16, 'door')
+      board(0, y, .05, h, .2)
+    }
+
+    // East gable: a low vestry against it, with a small window either side of its roof.
+    face(19.85, 0, 0, Math.PI / 2, () => {
+      gable(7.3)
+      casement(-4.95, 5.3, .95, 1.7)
+      casement(4.95, 5.3, .95, 1.7)
+      face(2.2, 0, 2.65, 0, () => {
+        box(0, -.35, 0, 8.96, 1.9, 5.46, 'plinth')
+        box(0, 2.35, 0, 8.8, 3.5, 5.3, 'salmon')
+        frustum(0, 4.15, .18, 9.5, 1.1, 5.66, 4.4, 0, 'tin', -2.83)
+        box(0, 4.08, .1, 9.3, .2, 5.5, 'trim')
+        for (const [bearing, half, reach] of [[-Math.PI / 2, 2.65, 4.4], [0, 4.4, 2.65], [Math.PI / 2, 2.65, 4.4]]) {
+          face(Math.sin(bearing) * reach, 0, Math.cos(bearing) * reach, bearing, () => {
+            boards(0, .9, 4, 2 * half)
+            board(0, .6, 2 * half, .25, .1)
+            for (const side of [-1, 1]) board(side * (half - .2), .6, .4, 3.4, .12)
+            if (bearing > 0) {
+              doors(1.2, .65, 2.25)
+              for (let i = -2; i <= 2; i++) box(i * .22, 3.12, .14, .1, .2, .06, 'salmon')
+              steps(0, 2.2, .6, -.45, .1)
+            } else casement(0, 1.9, 1.3, 1.9)
+          })
+        }
+      })
+    })
+
+    face(0, 0, 15.5, 0, () => {
+      box(0, -.4, 0, 7.6, 2, 7.6, 'plinth')
+      box(0, 4.8, 0, 7.4, 8.4, 7.4, 'salmon')
+      box(0, 9.3, 0, 7.6, .8, 7.6, 'trim')
+      box(0, 9.79, 0, 8.2, .18, 8.2, 'tin')
+      box(0, 10.45, 0, 7.3, 1.2, 7.3, 'trim')
+      box(0, 15.5, 0, 7, 8.9, 7, 'trim')
+      box(0, 19.94, 0, 7.5, .1, 7.5, 'trim')
+      box(0, 20.07, 0, 7.8, .16, 7.8, 'tin')
+      box(0, 20.7, 0, 6.5, 1.1, 6.5, 'salmon')
+      for (const bearing of [-Math.PI / 2, 0, Math.PI / 2]) {
+        face(Math.sin(bearing) * 3.7, 0, Math.cos(bearing) * 3.7, bearing, () => {
+          boards(0, 1, 8.9, 7.4)
+          board(0, .6, 7.4, .3, .1)
+          for (const side of [-1, 1]) board(side * 3.4, .6, .75, 8.4, .12)
+          slots(7.9, .46, .95)
+          const crest = bearing ? 1.2 : 1.85, top = bearing ? 7.05 : 7.4
+          board(0, top, 2 * crest, .16, .3)
+          for (let x = .14 - crest; x < crest; x += .24) box(x, top + .18, .12, .16, .16, .12, 'trim', Math.PI / 4)
+          if (bearing) window(0, 4.3, 2, 2.6)
+          else {
+            board(0, .6, 3.5, 6.8, .1)
+            for (const side of [-1, 1]) board(side * 1.45, 1.5, .16, 5.7, .13, 'salmon')
+            board(0, 6.95, 2.5, .2, .13, 'salmon')
+            doors(2.3, .65, 3.1)
+            pointed(0, 4.35, 2.35, 2.4, .16, 'window')
+            bars(0, 4.35, 2.35, 1.75, 7, 5, .17)
+            steps(0, 4, .6, -.6, .4)
           }
-          segment(22.15, 3.58, 3.58, 23.25, 2.36, 2.36)
-          segment(23.25, 2.36, 2.36, 25.35, 1.14, 1.14)
-          segment(25.35, 1.14, 1.14, 27.42, .07, .07)
         })
       }
-      box(0, 28.43, 0, .21, 2.30, .21, 'gold')
-      box(0, 28.79, 0, 1.45, .21, .22, 'gold')
-      box(0, 28.79, 0, .22, .21, 1.45, 'gold')
+      for (const bearing of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+        face(0, 0, 0, bearing, () => face(0, 0, 3.5, 0, () => {
+          // Red boarding shows between the stiles, over a row of framed squares.
+          for (const [x, w, squares] of [[-2.07, 1.07, 2], [0, 2.3, 4], [2.07, 1.07, 2]]) {
+            board(x, 12.3, w, 7, .06, 'salmon')
+            board(x, 11.2, w, .85, .06, 'salmon')
+            for (let y = 12.6; y < 18.7; y += .33) box(x, y, .06, w, .03, .05, 'salmonLine')
+            for (let i = 0; i < squares; i++) {
+              const u = x + (i + .5 - squares / 2) * .52
+              board(u, 11.34, .42, .57, .11)
+              board(u, 11.45, .2, .35, .15, 'salmon')
+            }
+            for (let u = x - w / 2 + .13; u < x + w / 2; u += .26) {
+              box(u, 19.05, .08, .13, .5, .1, 'trim')
+              box(u, 18.86, .08, .15, .15, .1, 'trim', Math.PI / 4)
+            }
+          }
+          board(0, 12.2, 2.75, 3.75, .14)
+          board(0, 12.35, 2.1, 3.35, .18, 'door')
+          board(0, 12.35, .05, 3.35, .22)
+          outline([[-1.6, 15.95], [1.6, 15.95], [1.6, 16.15], [0, 17.05], [-1.6, 16.15]], .24, 'trim')
+          outline([[-1.05, 16.12], [1.05, 16.12], [0, 16.7]], .28, 'salmon')
+          board(0, 15.85, 3.1, .16, .28)
+          board(0, 18, .95, 1.35, .14)
+          board(0, 17.94, 1.15, .14, .22)
+          for (const x of [-.19, .19]) board(x, 18.12, .24, 1.2, .19, 'darkWindow')
+          // Arched balustrade, set back with the spire.
+          face(0, 0, -.25, 0, () => {
+            board(0, 21, 6.5, .22, .12)
+            for (let x = -2.7; x < 2.8; x += .36) board(x, 20.45, .14, .6, .12)
+          })
+        }))
+      }
+      for (const x of [-3.15, 3.15]) for (const z of [-3.15, 3.15]) {
+        box(x, 21.4, z, .8, 2.5, .8, 'salmon')
+        box(x, 21.45, z, .9, .1, .9, 'trim')
+        frustum(x, 22.6, z, 1, .4, 1, .3, .3, 'trim')
+        frustum(x, 22.9, z, .36, 1.8, .36, .14, .14, 'spike')
+        box(x, 24.6, z, .3, .12, .3, 'spike')
+        for (const bearing of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) face(x, 0, z, bearing, () => {
+          outline([[-.2, 21.65], [.2, 21.65], [.2, 22.3], [0, 22.6], [-.2, 22.3]], .44, 'trim')
+          outline([[-.09, 21.75], [.09, 21.75], [.09, 22.25], [0, 22.42], [-.09, 22.25]], .48, 'salmon')
+          outline([[-.17, 20.9], [.17, 20.9], [.17, 21.25], [-.17, 21.25]], .44, 'trim')
+        })
+      }
+      frustum(0, 21.2, 0, 6.6, 1.2, 6.6, 4, 4, 'tin')
+      frustum(0, 22.35, 0, 4.3, 2.85, 4.3, 1.86, 1.86, 'tin')
+      frustum(0, 25.15, 0, 2.05, 2.35, 2.05, .2, .2, 'tin')
+      for (const [y, w] of [[22.36, 4.42], [25.16, 2.17]]) box(0, y, 0, w, .1, w, 'tinSeam')
+      // Gilded cross on its scrolled foot, with trefoil ends.
+      box(0, 29.2, 0, .24, 3.6, .24, 'gold')
+      box(0, 27.95, 0, .72, .5, .3, 'gold')
+      box(0, 28.35, 0, .46, .4, .3, 'gold')
+      box(0, 30, 0, 1.5, .24, .24, 'gold')
+      for (const [x, y] of [[-.64, 30], [.64, 30], [0, 30.8]]) box(x, y, 0, .4, .4, .3, 'gold', Math.PI / 4)
     })
   })
 }
@@ -302,12 +448,12 @@ function oldChurch(scene: T.Scene) {
       face(0, 0, side * 6.055, side < 0 ? Math.PI : 0, () => {
         for (let x = -8.65; x <= 8.65; x += .31) box(x, 2.5, .012, .04, 4.5, .041, 'oldLine')
         for (const x of side < 0 ? [1.1, 5.9] : [-5.5, -.8, 4.0]) {
-          archedWindow(parts, x, 1.25, .024, 0, 1.39, 2.52, true)
+          archedWindow(parts, x, 1.25, .024, 0, 1.39, 2.52)
         }
       })
       face(side * 8.82, 0, 0, side * Math.PI / 2, () => {
         for (let x = -5.95; x < 6; x += .31) box(x, 2.5, .012, .04, 4.5, .041, 'oldLine')
-        archedWindow(parts, 0, 1.13, .025, 0, 1.45, 2.65, true)
+        archedWindow(parts, 0, 1.13, .025, 0, 1.45, 2.65)
       })
     }
     face(4.44, 0, -6.60, Math.PI, () => {

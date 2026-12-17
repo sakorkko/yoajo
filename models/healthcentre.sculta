@@ -1,0 +1,73 @@
+# Tervolan terveyskeskus, Keskustie 78. Origin at the footprint's west corner, +X south-east along the long axis, +Y north-east; Keskustie and the entrance car park are off -X.
+# Ground sits near z 0.66 at the origin, rises to about 1.1 mid-block and falls to about -0.7 at the SE end, so the plinth starts well below it.
+def render(m) = m | mat("render", color=(0.914,0.812,0.62), roughness=0.9)
+def white(m) = m | mat("white_render", color=(0.945,0.933,0.902), roughness=0.85)
+def tile(m) = m | mat("tiles", color=(0.761,0.294,0.196), roughness=0.7)
+def trim(m) = m | mat("trim", color=(0.949,0.941,0.918), roughness=0.6)
+def plinth(m) = m | mat("plinth", color=(0.659,0.643,0.612), roughness=0.9)
+def glass(m) = m | mat("glass", color=(0.235,0.267,0.286), emissive=(0.03,0.04,0.045), roughness=0.15)
+def lit(m) = m | mat("lit", color=(0.93,0.86,0.7), emissive=(0.66,0.54,0.34), roughness=0.3)
+def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
+def red(m) = m | mat("red", color=(0.78,0.16,0.16), roughness=0.55)
+def brick(m) = m | mat("brick", color=(0.55,0.24,0.18), roughness=0.85)
+def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
+# Faces: m is drawn facing -Y with u along +X; this turns it onto a -X wall, reading towards -Y.
+def west(m,x,y) = m | rot(0,0,-90) | move(x,y,0)
+
+E = 4.6
+_plan = [(0,0),(0,15.06),(5.49,15.01),(6.09,25.59),(9.81,25.35),(9.87,32.51),(-3.69,32.75),(-3.03,49.19),(48.33,48.26),(48.22,34.67),(58.31,34.1),(58.27,36.21),(62.39,35.88),(62.31,24.68),(68.38,24.64),(68.33,41.45),(73.39,41.71),(73.43,47.78),(83.55,47.71),(83.51,40.34),(80.05,40.38),(79.97,13.17),(94.14,13.07),(94.34,40.84),(107.79,40.76),(107.62,11.47),(119.04,11.4),(119.18,24.77),(131.91,24.71),(131.88,11.17),(149.16,11.04),(149.12,-0.61),(132.79,-0.47),(132.8,-5.33),(81.43,-4.76),(81.23,-21.73),(52.91,-21.41),(53.08,-8.84),(69.42,-8.98),(69.34,3.42),(32.44,3.25),(32.4,-0.21)]
+
+# Roofs: every block's roof starts from the same eave line, so their union meets in valleys like the real roofscape.
+# Equal-pitch hipped roof over x0..x1, y0..y1 with 0.5 m overhang, as in bank.sculta.
+def hip(x0,x1,y0,y1,s) = extrude2d([(y0-0.5,0),(y1+0.5,0),((y0+y1)/2,s*(y1-y0+1)/2)],x0-0.5,x1+0.5) | rot(90,0,0) | rot(0,0,90) | intersect(extrude2d([(x0-0.5,0),(x1+0.5,0),((x0+x1)/2,s*(x1-x0+1)/2)],-y1-0.5,-y0-0.5) | rot(90,0,0)) | move(0,0,E-0.5*s)
+# Gable prism with its ridge along X; gabled() is the roof shell, gable_end() the rendered wall that fills it.
+def gable(x0,x1,y0,y1,z,h) = extrude2d([(y0,0),(y1,0),((y0+y1)/2,h)],x0,x1) | rot(90,0,0) | rot(0,0,90) | move(0,0,z)
+def gabled(x0,x1,y0,y1,s) = gable(x0-0.4,x1,y0-0.6,y1+0.6,E-0.6*s,s*(y1-y0+1.2)/2) | cut(gable(x0-1,x1+1,y0-0.6,y1+0.6,E-0.6*s-0.25,s*(y1-y0+1.2)/2))
+def gable_end(x0,x1,y0,y1,s) = gable(x0,x1,y0,y1,E-0.01,s*(y1-y0)/2-0.1)
+roof = tile(union([
+  gabled(5.5,48.3,2.5,22,0.55), gabled(-3.7,48.3,32.7,48.4,0.5),
+  hip(0,7,0,15,0.58), hip(7,32.4,0,8,0.55), hip(9.8,62.4,20,34.6,0.5), hip(48,69.4,3.3,24.6,0.45),
+  hip(68.4,80,13,41.5,0.45), hip(73.4,83.5,40.3,47.8,0.45), hip(69.4,132.8,-5,12,0.45), hip(132.8,149.1,-0.6,11.1,0.45),
+  hip(94.1,107.7,11.5,40.8,0.5), hip(119,131.9,11.2,24.7,0.5), hip(53,81.4,-21.6,-4.8,0.45), hip(53,69.4,-8.9,3.3,0.45)]))
+gable_ends = render(union([gable_end(5.5,48.3,2.5,22,0.55), gable_end(-3.7,48.3,32.7,48.4,0.5)]))
+deck = extrude2d(_plan,E-0.1,E+0.05) | mat("membrane", color=(0.45,0.43,0.42), roughness=0.9)
+barges = trim(union([tube([(x,2.0,E-0.3),(x,12.25,E+5.36),(x,22.5,E-0.3)],r=0.1,segs=6) for x in [5.05]] + [tube([(-4.15,32.1,E-0.3),(-4.15,40.55,E+3.93),(-4.15,49,E-0.3)],r=0.1,segs=6)]))
+
+# Walls: yellow render on the old blocks, white on the rebuilt south wings, a grey plinth; the porch corner is open under the hipped roof.
+_porch = box(3.5,6.2,3.7,at=(1.25,12.3,2.35))
+_south = box(100,40,12,at=(103,-8,3))
+_walls = extrude2d(_plan,0.5,E) | cut(_porch)
+yellow_walls = render(_walls | cut(_south))
+white_walls = white(_walls | intersect(_south))
+base = plinth(extrude2d(_plan,-1.6,0.5) | cut(_porch))
+porch_floor = plinth(box(3.5,6.2,0.12,at=(1.25,12.3,0.56)))
+columns = render(box(0.5,0.5,3.7,at=[(0.3,14.7,2.35),(0.3,11.5,2.35)]))
+downlights = lamp(box(0.4,0.4,0.03,at=[(1.5,y,4.18) for y in [10.5,12.5,14.3]] + [(-0.3,y,4.25) for y in [4.5,7,9.5]]))
+
+# Windows: punched openings with white frames; the lobby, porch and SW corridor are lit at night.
+def wx(x0,x1,y,n) = [(x0+(i+0.5)*(x1-x0)/n,y,2.55) for i in range(n)]
+def wy(x,y0,y1,n) = [(x,y0+(i+0.5)*(y1-y0)/n,2.55) for i in range(n)]
+_ny = [(x,49.19-0.0181*(x+3.03),2.55) for x in [1+i*4 for i in range(12)]]
+_dark_x = wx(33,52,3.3,4) + wx(54,80,-21.6,7) + wx(82,132,-4.9,13) + wx(133,148,-0.55,4) + _ny
+_dark_y = wy(5.5,15.5,25,3) + wy(9.84,26,32,2) + wy(-3.7,33.5,48,4) + wy(53,-21,-9.5,3) + wy(94.2,14,40,6) + wy(149.14,0,10,2)
+_lit_x = wx(8,32,0,6) + wx(55,68,-8.9,3)
+_lit_y = wy(3,9.6,15,2)
+dark_windows = glass(union([box(1.3,0.14,1.3,at=_dark_x), box(0.14,1.3,1.3,at=_dark_y)]))
+lit_windows = lit(union([box(1.3,0.14,1.3,at=_lit_x), box(0.14,1.3,1.3,at=_lit_y)]))
+frames = trim(union([box(1.5,0.1,1.5,at=_dark_x+_lit_x), box(0.1,1.5,1.5,at=_dark_y+_lit_y)]))
+
+# Entrance: lit sliding glass doors with aluminium frames in the lobby front, bench under the porch.
+doors = lit(box(0.1,2.6,2.4,at=(-0.02,7,1.9)))
+door_frames = metal(union([box(0.16,0.08,2.5,at=[(-0.02,y,1.9) for y in [5.7,7,8.3]]), box(0.16,2.7,0.1,at=(-0.02,7,3.15))]))
+bench = metal(box(0.5,1.6,0.45,at=(2.4,12.5,0.85)))
+
+# TERVEYSKESKUS board with the red Tervola shield right of the doors, the address plate under the eave.
+board = box(0.06,1.8,1.2,at=(-0.04,2.3,2.4)) | mat("board", color=(0.95,0.95,0.94), emissive=(0.25,0.25,0.24), roughness=0.5)
+board_text = red(west(text3d("TERVEYSKESKUS",height=0.13,depth=0.02) | rot(90,0,0) | move(0,-0.02,2.7), -0.07, 2.3))
+shield = red(west(extrude2d([(-0.1,0.12),(0.1,0.12),(0.1,0),(0,-0.12),(-0.1,0)],0,0.02) | rot(90,0,0) | move(0,-0.02,2.95), -0.07, 2.3))
+plate = trim(box(0.04,0.6,0.15,at=(-0.06,0.6,3.9)))
+plate_text = metal(west(text3d("Keskustie 78",height=0.08,depth=0.01) | rot(90,0,0) | move(0,-0.01,3.9), -0.08, 0.6))
+
+# Roof furniture: brick-clad vents and the aerial on the main ridge.
+vents = brick(box(0.9,0.9,1.2,at=[(26,16,E+4.0),(40,27,E+3.3),(98,2,E+3.4),(120,6,E+2.3),(64,14,E+3.2)]))
+mast = metal(union([cyl(0.04,2.2,segs=6,at=(20,12.25,E+6.4)), box(0.03,0.9,0.03,at=(20,12.25,E+7.2))]))

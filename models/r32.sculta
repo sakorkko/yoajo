@@ -101,11 +101,12 @@ shadeBand = window(_canopy | intersect(box(1390,830,67,at=(0,290,1261))))
 # Transmissive glass: blended glass sorts badly as one canopy mesh, and transmission keeps full-strength reflections.
 windows = _canopy | cut(box(2000,4000,400,at=(0,0,615))) | rot(180,0,0) | shell(4,open_top=true) | rot(180,0,0) | mat("laminated",color=(.42,.47,.5),transmission=1,ior=1.5,roughness=.02)
 _inner = _canopy | scale(.959,.958,.985) | move(0,-11,0)
-glassSeals = rubber(frame(_canopy | scale(1.007,1.008,1.002),0) | cut(_inner))
+def satinBlack(m) = m | mat("satinblack",color=(.012,.012,.014),roughness=.34)
+glassSeals = satinBlack(frame(_canopy | scale(1.007,1.008,1.002),0) | cut(_inner))
 _pillarFrame = frame(_canopy | scale(1.014,1.014,1.004),15) | cut(box(1900,89,422,at=(0,-578,1066))) | cut(_inner)
 _bPillar = box(1900,260,520,at=(0,-660,1060))
 pillars = enamel(_pillarFrame | cut(_bPillar))
-bPillars = _pillarFrame | intersect(_bPillar) | mat("satinblack",color=(.03,.03,.032),roughness=.5)
+bPillars = satinBlack(_pillarFrame | intersect(_bPillar))
 roof = enamel(loft([cabin(1249,668,137,-1116),cabin(1270,666,91,-1056),cabin(1291,660,35,-991),cabin(1312,640,-12,-948),cabin(1328,575,-90,-890),cabin(1338,423,-185,-825),cabin(1340,335,-203,-794)]) | subsurf(2) | smooth(55,weighted=false))
 
 # 225/50 R16 casing and alloy rim, modelled about the spindle.
@@ -197,9 +198,9 @@ badge = satinChrome(badgeFace(_gtG | add(_gtT),.8,.82,7,392,846,-2244))
 badgeR = badgeFace(_gtR,1.05,1.15,8,430,815,-2246) | mat("vermilion",color=(.82,.017,.024),metallic=.24,roughness=.23)
 
 # The wing has a shallow camber between the swept end plates.
-def foil(u,h,d) = (u,[(-h,d+145),(-h-14,d+136),(-h-26,d+90),(-h-30,d+20),(-h-26,d-60),(-h-18,d-120),(-h-13,d-145),(-h-6,d-149),(-h-3,d-141),(-h+6,d-60),(-h+13,d+40),(-h+13,d+110),(-h+8,d+138)])
+def foil(u,h,d) = (u,[(-h+4,d+147),(-h-14,d+141),(-h-29,d+110),(-h-36,d+40),(-h-39,d-60),(-h-40,d-128),(-h-40,d-147),(-h-28,d-151),(-h-12,d-100),(-h+4,d-20),(-h+15,d+75),(-h+17,d+122),(-h+13,d+141)])
 blade = enamel(loft([foil(-670,996,-2087),foil(-660,1000,-2091),foil(-610,998,-2091),foil(-500,988,-2080),foil(0,980,-2072),foil(500,988,-2080),foil(610,998,-2091),foil(660,1000,-2091),foil(670,996,-2087)]) | subsurf(2) | rot(0,90,0))
-# Broad rounded fins just inboard of the tips carry a flat-bottomed aerofoil about 0.08 m above the deck.
+# Broad rounded fins just inboard of the tips carry a deep wedge-section blade whose top rises to the trailing edge.
 endPlates = enamel(both(extrude2d([(-1890,880),(-2140,880),(-2165,992),(-2030,992)],592,652) | bevel(vertical,34,4) | bevel(top_rim,14,4) | rot(90,0,90)))
 silencer = cyl(84,391,segs=48,axis=y,at=(-557,-1963,224)) | mat("steel",color=(.12,.115,.11),metallic=.6,roughness=.62)
 tip = bright(revolve([(45,0),(50,4),(50,150),(49,156),(47,158),(43,157),(42,153),(42,0),(45,0)],segs=56) | rot(90,0,0) | move(-557,-2105,189))

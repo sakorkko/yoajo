@@ -1,0 +1,101 @@
+# Tervolan lukio, Lukiontie 2. Origin at the footprint's NW corner, +X south, +Y east; Itäpuolentie runs past +Y, 4 m below the bank.
+# The terrain sits at z -0.1 to -0.3 round the walls and -0.85 at the NE corner, so the concrete starts at z -1.6.
+def boards(m) = m | mat("yellow_boards", color=(0.925,0.8,0.585), roughness=0.8)
+def seam(m) = m | mat("board_seams", color=(0.75,0.63,0.45), roughness=0.9)
+def plaster(m) = m | mat("grey_plaster", color=(0.55,0.56,0.58), roughness=0.9)
+def concrete(m) = m | mat("concrete", color=(0.66,0.64,0.6), roughness=0.9)
+def white(m) = m | mat("white", color=(0.94,0.94,0.92), roughness=0.6)
+def roofing(m) = m | mat("roof", color=(0.42,0.17,0.15), roughness=0.65)
+def blind(m) = m | mat("blinds", color=(0.7,0.74,0.77), emissive=(0.045,0.05,0.055), roughness=0.3)
+def lit(m) = m | mat("lit", color=(0.93,0.9,0.8), emissive=(0.66,0.6,0.46), roughness=0.3)
+def dark(m) = m | mat("dark", color=(0.14,0.15,0.16), roughness=0.45)
+def metal(m) = m | mat("galvanized", color=(0.68,0.7,0.71), metallic=0.32, roughness=0.55)
+def ochre(m) = m | mat("ladder_guard", color=(0.85,0.6,0.2), roughness=0.7)
+def panel(m) = m | mat("sign_board", color=(0.5,0.43,0.37), roughness=0.8)
+def ink(m) = m | mat("sign_ink", color=(0.12,0.08,0.07), roughness=0.6)
+def lamp(m) = m | mat("light", color=(1,0.98,0.9), emissive=(1,0.93,0.78))
+
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# Profiles in (y,z) extruded along X.
+def along_x(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+
+# Walls: N and S are the gable ends, W and E the long sides. B is where the boarded upper storey starts, Z the soffit.
+N = 3.1
+S = 34.4
+W = 6.1
+E = 22.9
+B = 2.5
+Z = 5.95
+# The upper storey's south-west corner is cut back for the balcony.
+RX = 32.5
+RY = 15.5
+lower = plaster(block(N,S,W,E,-1.6,B))
+upper = boards(extrude2d([(N,W),(N,E),(S,E),(S,RY),(RX,RY),(RX,W)],B,Z))
+# Horizontal boards below the windows, vertical ones between the window groups; the ends are horizontal all the way up.
+_rows = [B+0.02+i*0.145 for i in range(10)]
+_rows_up = [B+0.02+i*0.145 for i in range(24)]
+seams = seam(union([box(S-N,0.02,0.018,at=[((N+S)/2,E+0.005,z) for z in _rows]), box(0.02,E-RY,0.018,at=[(S+0.005,(RY+E)/2,z) for z in _rows_up]), box(0.02,E-W,0.018,at=[(N-0.005,(W+E)/2,z) for z in _rows_up]), box(0.018,0.02,2,at=[(N+0.15+i*0.2,E+0.005,4.95) for i in range(156)])]))
+ledges = seam(union([block(N,S,E,E+0.05,B-0.06,B), block(N,S,E,E+0.05,3.94,3.99)]))
+corners = white(union([block(S-0.12,S+0.03,E-0.12,E+0.03,B,Z), block(N-0.03,N+0.12,E-0.12,E+0.03,B,Z), block(S-0.1,S+0.03,RY-0.03,RY+0.12,B,Z)]))
+
+# Low gabled roof with its ridge in the middle; both ends are white pediments over the gable walls.
+RN = 1.6
+RS = 35.6
+_roof = [(W-1.7,Z+0.22),((W+E)/2,Z+2.6),(E+1,Z+0.22)]
+pediments = white(along_x([(W-1.7,Z),(W-1.7,Z+0.2),((W+E)/2,Z+2.58),(E+1,Z+0.2),(E+1,Z)],RN,RS))
+roof = roofing(along_x(_roof + [(E+1.06,Z+0.22),(E+1.06,Z+0.32),((W+E)/2,Z+2.74),(W-1.76,Z+0.32),(W-1.76,Z+0.22)],RN-0.05,RS+0.05))
+gutters = dark(union([block(RN,RS,E+1.02,E+1.15,Z+0.14,Z+0.26), block(RN,RS,W-1.85,W-1.72,Z+0.14,Z+0.26)] + [tube([(x,E+1.05,Z+0.15),(x,E+0.1,Z-0.35),(x,E+0.1,-0.6)],r=0.055,segs=6) for x in [N+0.1,S-0.1]]))
+
+# Road front, upper floor: groups of tall panes between broad white mullions. Each runs (x of its north end, panes); the south pane of each has a transom.
+_groups = [(4.35,4),(10.2,6),(18.8,6),(27.1,6)]
+_blind_groups = [(4.35,4),(27.1,6)]
+PW = 1.06
+def up_pane(x,i) = block(x+i*PW+0.13,x+(i+1)*PW-0.13,E,E+0.05,4.12,5.5)
+upper_frames = white(union([block(x,x+n*PW,E-0.02,E+0.03,4,5.62) for (x,n) in _groups] + [union([block(x+i*PW-0.12,x+i*PW+0.12,E,E+0.1,4,5.62) for i in range(n+1)]) for (x,n) in _groups] + [block(x-0.12,x+n*PW+0.12,E,E+0.14,3.96,4.06) for (x,n) in _groups] + [block(x+(n-1)*PW,x+n*PW,E,E+0.08,4.74,4.84) for (x,n) in _groups]))
+upper_blinds = blind(union([union([up_pane(x,i) for i in range(n)]) for (x,n) in _blind_groups]))
+upper_lit = lit(union([up_pane(10.2,i) for i in range(6)]))
+upper_dark = dark(union([up_pane(18.8,i) for i in range(6)] + [block(x-0.18,x+0.18,E,E+0.05,4.85,5.35) for x in [17.4,26,33.95]]))
+
+# Lower floor: thirteen windows, each a wide pane with a narrow vent sash to its south.
+_low_dark = [(20.4,1.35),(22.3,1.35)]
+_low_lit = [(13.85,1.75),(16.2,1.7),(28.05,1.2),(29.9,1.1)]
+_low_blind = [(6.75,1.8),(9.15,1.8),(11.5,1.8),(18.5,1.35),(24.2,1.35),(26.25,1.2),(31.8,1.25)]
+_low = _low_dark+_low_lit+_low_blind
+def low_panes(ws) = union([block(x+0.1,x+w*0.77,E,E+0.05,1.37,2.35) for (x,w) in ws] + [block(x+w*0.77+0.09,x+w-0.09,E,E+0.05,1.37,2.35) for (x,w) in ws])
+lower_frames = white(union([block(x,x+w,E-0.02,E+0.03,1.27,2.45) for (x,w) in _low] + [block(x+w*0.77,x+w*0.77+0.09,E,E+0.08,1.3,2.42) for (x,w) in _low] + [block(x-0.05,x+w+0.05,E,E+0.16,1.2,1.28) for (x,w) in _low]))
+lower_blinds = blind(low_panes(_low_blind))
+lower_lit = lit(low_panes(_low_lit))
+lower_dark = dark(low_panes(_low_dark))
+
+# The name faces the road at the south end, below the last window group.
+sign = panel(block(30.05,33.55,E,E+0.05,2.6,3.06))
+sign_text = ink(text3d("TERVOLAN LUKIO",height=0.27,depth=0.04) | rot(90,0,0) | rot(0,0,180) | move(31.8,E+0.05,2.83))
+
+# Roof ladder by the north corner, standing on a yellow climbing guard.
+ladder = metal(union([tube([(x,E+0.35,2.1),(x,E+1.3,5.9),(x,E+1.3,7.1),(x,E+0.7,7.1)],r=0.03,segs=6) for x in [3.65,4.15]] + [box(0.5,0.03,0.03,at=[(3.9,E+0.4+i*0.075,2.3+i*0.3) for i in range(13)])]))
+guard = ochre(block(3.62,4.18,E+0.02,E+0.38,-1.2,2.1))
+
+# South-west balcony: a back wall with a glazed door, white posts up to the pediment, and a railing over a dark open undercroft.
+balcony_floor = concrete(block(RX,S+0.1,W,RY,B-0.18,B+0.02))
+undercroft = dark(block(S-0.02,S+0.02,W+0.3,RY-0.05,0.5,B-0.2))
+balcony_posts = white(box(0.14,0.14,Z+0.6,at=[(S,y,(Z-0.6)/2) for y in [W+0.07,7.6,9.1,10.6]]))
+rail = white(union([block(S-0.03,S+0.03,10.6,RY,z,z+0.06) for z in [B+0.12,B+1.05]] + [box(0.025,0.025,0.95,at=[(S,10.75+i*0.16,B+0.6) for i in range(30)])]))
+balcony_door = lit(union([block(RX,RX+0.05,14.15,15.1,B+0.15,B+2.15), block(RX,RX+0.05,14.15,15.1,B+2.3,B+3)]))
+balcony_frame = white(union([block(RX-0.02,RX+0.03,14.02,15.22,B+0.02,B+3.12), block(RX,RX+0.08,14.6,14.66,B+0.1,B+2.2)]))
+balcony_lamp = dark(box(0.16,0.2,0.2,at=(RX+0.1,11.6,B+2.6)))
+gable_lamp = lamp(box(0.1,0.16,0.16,at=(S+0.06,18.4,B+2.3)))
+
+# Ventilation plant on the ridge's south end with twin flues, smaller cowls further north and the aerial.
+RZ = Z+2.5
+plant = metal(union([block(29,33.2,12.6,15.6,RZ-0.6,RZ+0.45), block(30.4,32,13.4,14.9,RZ,RZ+0.95)]))
+flues = metal(cyl(0.2,0.55,segs=14,at=[(31.2,13.8,RZ+1.2),(31.2,14.5,RZ+1.2)]))
+cowls = white(union([box(0.9,0.8,0.8,at=[(6,15.6,RZ-0.05),(16.5,16,RZ-0.1),(24,15.5,RZ)]), box(1.5,1.1,0.45,at=[(11,16.4,RZ-0.2),(20.5,16.8,RZ-0.3)])]))
+aerial = metal(union([tube([(7.4,17.5,RZ-0.8),(7.4,17.5,RZ+2)],r=0.03,segs=6), box(0.03,1.1,0.03,at=[(7.4,17.5,RZ+0.4),(7.4,17.5,RZ+1.1)]), box(0.5,0.03,0.03,at=(7.4,17.5,RZ+1.8))]))
+
+# No photo shows the courtyard side: a flat-roofed entrance porch fills the footprint's corner, with a door and plain windows.
+porch = plaster(block(N-2.9,N+3.2,0.3,W,-1.6,2.6))
+porch_roof = white(block(N-3.1,N+3.4,0.05,W+0.1,2.6,2.85))
+porch_door = lit(block(N-0.6,N+1.2,0.25,0.31,0,2.2))
+porch_lamp = lamp(box(0.4,0.3,0.06,at=(N+3.1,3,2.57)))
+court_panes = blind(union([block(x,x+3,W-0.04,W+0.02,1,2.3) for x in [11,17,23]] + [block(x,x+3,W-0.04,W+0.02,4.1,5.4) for x in [11,17,23]]))
+court_frames = white(union([block(x-0.1,x+3.1,W-0.02,W+0.02,0.9,2.4) for x in [11,17,23]] + [block(x-0.1,x+3.1,W-0.02,W+0.02,4,5.5) for x in [11,17,23]]))

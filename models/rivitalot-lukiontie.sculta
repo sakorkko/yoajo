@@ -1,0 +1,76 @@
+# The two yellow-brick terraces between Lukiontie and Paloasemantie. Origin at the shorter one's west corner, +X south-east towards Itäpuolentie, +Y north-east.
+# One model covers both: the longer terrace stands 24 m to the south-west on ground 1.8 m lower, so its footprint carries no model of its own.
+# The terrain crosses the shorter terrace from z -1 at its south corner to 1.1 at the north, so its floor is at z 0.8 and the plinth runs to -2.
+def brick(m) = m | mat("yellow_brick", color=(0.89,0.765,0.515), roughness=0.88)
+def siding(m) = m | mat("pale_boards", color=(0.79,0.75,0.66), roughness=0.85)
+def concrete(m) = m | mat("concrete", color=(0.62,0.61,0.58), roughness=0.92)
+def white(m) = m | mat("white", color=(0.93,0.93,0.9), roughness=0.6)
+def tile(m) = m | mat("roof_tiles", color=(0.5,0.215,0.165), roughness=0.75)
+def ridge(m) = m | mat("roof_steel", color=(0.13,0.13,0.14), roughness=0.6)
+def slats(m) = m | mat("grey_slats", color=(0.52,0.57,0.62), roughness=0.8)
+def skylight(m) = m | mat("canopy_sheet", color=(0.6,0.63,0.66), roughness=0.4)
+def lit(m) = m | mat("lit", color=(0.93,0.88,0.76), emissive=(0.66,0.56,0.38), roughness=0.3)
+def dark(m) = m | mat("dark", color=(0.14,0.17,0.19), roughness=0.35)
+def lamp(m) = m | mat("light", color=(1,0.97,0.88), emissive=(1,0.9,0.7))
+
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# Profiles in (y,z) extruded along X.
+def along_x(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+
+# A terrace is drawn with z 0 at its floor, its ridge along y 0 and its walls H to either side.
+H = 5.45
+APEX = 5
+# Roof underside height at distance y from the ridge.
+def rz(y) = APEX-0.42*y
+# both() places the shorter terrace's mesh and the longer one's.
+L1 = 28.65
+L2 = 40.9
+def both(a,b) = union([a | move(0,6.05,0.8), b | move(5.95,-18.3,-1)])
+# A bay is one home's -y side. sides() repeats it along each house, three homes and four, and mirrors it across the ridge for the far side.
+U1 = L1/3
+U2 = L2/4
+def row(m,n,u) = union([m | move(i*u,0,0) for i in range(n)])
+def sides(a,b) = both(union([row(a,3,U1), row(a,3,U1) | scale(1,-1,1)]), union([row(b,4,U2), row(b,4,U2) | scale(1,-1,1)]))
+
+def _gables(L) = union([along_x([(-H,0),(H,0),(H,rz(H)),(0,APEX),(-H,rz(H))],x,x+0.3) for x in [0,L-0.3]])
+gables = brick(both(_gables(L1),_gables(L2)))
+def _walls(L) = block(0.3,L-0.3,-H+0.12,H-0.12,0,rz(H)+0.04)
+walls = siding(both(_walls(L1),_walls(L2)))
+def _plinth(L) = block(-0.05,L+0.05,-H-0.05,H+0.05,-2.8,0)
+plinths = concrete(both(_plinth(L1),_plinth(L2)))
+# Roof slab of thickness t lifted by d, from y -r to r.
+def slab(r,d,t,x0,x1) = along_x([(-r,rz(r)+d),(0,APEX+d),(r,rz(r)+d),(r,rz(r)+d+t),(0,APEX+d+t),(-r,rz(r)+d+t)],x0,x1)
+roofs = tile(both(slab(H+0.65,0,0.13,-0.45,L1+0.45),slab(H+0.65,0,0.13,-0.45,L2+0.45)))
+def _verges(L) = union([slab(H+0.65,-0.22,0.28,-0.5,-0.4), slab(H+0.65,-0.22,0.28,L+0.4,L+0.5)])
+verges = white(both(_verges(L1),_verges(L2)))
+def _ridge(L,n) = union([block(0.5,L-0.5,-0.05,0.05,APEX+0.24,APEX+0.3), box(0.06,0.1,0.2,at=[(1+i*1.5,0,APEX+0.17) for i in range(n*6)]), box(0.35,0.35,1,at=[((i+0.4)*L/n,-1.1,4.95) for i in range(n)])])
+ridges = ridge(both(_ridge(L1,3),_ridge(L2,4)))
+
+# Gable ends: one slot window under a white panel that runs up to the verge; the road-side ones are lit.
+def _slot(L) = union([block(x,x+0.06,-1.75,-1.15,0.25,4.2) for x in [-0.03,L-0.03]])
+slot_panels = white(both(_slot(L1),_slot(L2)))
+slot_lit = lit(both(block(L1-0.02,L1+0.05,-1.65,-1.25,0.35,1.95),block(L2-0.02,L2+0.05,-1.65,-1.25,0.35,1.95)))
+slot_dark = dark(both(block(-0.05,0.02,-1.65,-1.25,0.35,1.95),block(-0.05,0.02,-1.65,-1.25,0.35,1.95)))
+
+# In each bay the tiled roof runs 1.3 m further out over the door and both windows, x 1.1 to 7.8, on raking white struts.
+def _lean(x0,x1,t) = along_x([(-H-1.95,rz(H+1.95)),(-H-0.6,rz(H+0.6)),(-H-0.6,rz(H+0.6)+t),(-H-1.95,rz(H+1.95)+t)],x0,x1)
+canopies = tile(sides(_lean(1.1,5.6,0.13),_lean(1.1,5.6,0.13)))
+canopy_sheets = skylight(sides(_lean(5.6,7.8,0.1),_lean(5.6,7.8,0.1)))
+def _trim(u) = union([block(1.05,7.85,-H-2.05,-H-1.93,rz(H+1.95)-0.14,rz(H+1.95)+0.1), block(0,u,-H-0.76,-H-0.64,rz(H+0.65)-0.12,rz(H+0.65)+0.06)] + [along_x([(-H-2,rz(H+2)-0.18),(-H-0.1,rz(H+0.1)-0.18),(-H-0.1,rz(H+0.1)-0.01),(-H-2,rz(H+2)+0.14)],x,x+0.1) for x in [1,7.8]] + [tube([(x,-H-1.8,rz(H+1.8)-0.08),(x,-H-0.6,-0.1)],r=0.07,segs=6) for x in [3.2,5.4,7.6]])
+canopy_trim = white(sides(_trim(U1),_trim(U2)))
+yellow_panels = brick(sides(block(8,U1-0.3,-H+0.04,-H+0.2,0.1,2),block(8,U2-0.3,-H+0.04,-H+0.2,0.1,2)))
+_frames = union([block(1.5,3.15,-H+0.06,-H+0.2,0.65,2.1), block(4.1,5.1,-H+0.06,-H+0.2,0,2.15), block(5.6,7.3,-H+0.06,-H+0.2,0.65,2.1)])
+frames = white(sides(_frames,_frames))
+_living = block(5.7,7.2,-H+0.02,-H+0.2,0.75,2)
+living_lit = lit(sides(_living,_living))
+_unlit = union([block(1.6,3.05,-H+0.02,-H+0.2,0.75,2), block(4.2,5,-H+0.02,-H+0.2,0.05,2.05)])
+unlit = dark(sides(_unlit,_unlit))
+_porch = box(0.14,0.14,0.2,at=(3.8,-H+0.05,1.85))
+porch_lights = lamp(sides(_porch,_porch))
+# Grey slatted screens with white frames close each terrace at the bay's end; their tops slope down away from the wall.
+def _screen(u) = along_x([(-H,-0.15),(-H,1.35),(-H-1.75,0.65),(-H-1.75,-0.15)],u-0.2,u-0.14)
+screens = slats(sides(_screen(U1),_screen(U2)))
+def _rim(u) = union([along_x([(-H,1.33),(-H,1.45),(-H-1.85,0.71),(-H-1.85,0.59)],u-0.24,u-0.1), block(u-0.24,u-0.1,-H-1.85,-H-1.73,-1.6,0.7), block(u-0.24,u-0.1,-H-1.8,-H,-0.2,-0.1)])
+screen_rims = white(sides(_rim(U1),_rim(U2)))
+def _deck(u) = block(1.1,u-0.1,-H-1.8,-H,-2,-0.08)
+terraces = concrete(sides(_deck(U1),_deck(U2)))

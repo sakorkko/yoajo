@@ -35,11 +35,11 @@ export function bridgeHeight(x:number,z:number,y?:number){
   return crossingHeight(x,z,y)
 }
 
-export function waterMaterial(ox:number,oz:number,dirX:number,dirZ:number,lengthSpan:number,lampBays:number){
+export function waterMaterial(ox:number,oz:number,dirX:number,dirZ:number,lengthSpan:number,lampBays:number,calm=false){
   const p=positionWorld.xz
   const wave=sin(p.x.mul(1.7).add(p.y.mul(5.3)).add(time.mul(1.6)).add(sin(p.y.add(p.x.mul(.72)))))
     .add(sin(p.y.mul(7.4).sub(p.x.mul(1.5)).add(time).add(cos(p.x.mul(.9).sub(p.y)))))
-  const glint=pow(max(0,wave.mul(.5)),5).mul(smoothstep(.15,1.2,length(fwidth(p))).oneMinus())
+  const glint=pow(max(0,wave.mul(.5)),5).mul(smoothstep(.15,1.2,length(fwidth(p))).oneMinus()).mul(calm?.25:1)
   const silver=pow(max(0,dot(normalize(cameraPosition.xz.sub(p)),vec2(.8,.6))),12)
   const local=p.sub(vec2(ox,oz))
   const along=dot(local,vec2(dirX,dirZ)),across=dot(local,vec2(-dirZ,dirX))
@@ -48,7 +48,7 @@ export function waterMaterial(ox:number,oz:number,dirX:number,dirZ:number,length
   const water=new T.MeshBasicNodeMaterial()
   water.colorNode=vec3(.11,.23,.38).mul(glint.add(.1)).mul(silver.add(.32))
     .add(vec3(.82,.43,.13).mul(glint.add(.08)).div(dot(delta,delta).mul(.014).add(1)))
-    .add(color(0x183853))
+    .add(color(calm?0x11283c:0x183853))
   return water
 }
 

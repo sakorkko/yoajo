@@ -846,7 +846,7 @@ function streamCut(x: number, z: number) {
 function underpassCut(x: number, z: number) {
   const dx = x - 1203.09, dz = z - 193.72
   const s = dx * .3242 - dz * .9460, o = dx * .9460 + dz * .3242
-  return (1 - smoothstep(2.2, 7.2, Math.abs(s))) * (1 - smoothstep(8, 23, Math.abs(o)))
+  return (1 - smoothstep(5.5, 9.5, Math.abs(s))) * (1 - smoothstep(12, 26, Math.abs(o)))
 }
 const underpass = (x: number, z: number) => Math.hypot(x - 1203.09, z - 193.72) < 16
 

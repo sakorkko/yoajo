@@ -84,7 +84,7 @@ export const houses:Record<number,Look>={
   // The riverside shed below the big church
   268:['shed','siding',0xb83a35,0x7d7068,0xf0ede6,2.3,.25],
   // Itäpuolentie, south to north
-  212:['home','siding',0x4d7793,0x30353f,0xf0f1f0,2.7,.5],
+  212:['home','siding',0x47687f,0x30353f,0xf0f1f0,2.5,.44],
   132:['shed','siding',0xdcddd6,0x44474b,0xf2f1ec,2.5,.33],
   298:['home','siding',0xe2dcc9,0x4a464b,0xf0eee6,2.6,.36],
   126:['shed','siding',0xd8ccb2,0x7a665d,0xeeeadf,2.5,.34],
@@ -92,11 +92,11 @@ export const houses:Record<number,Look>={
   12:['home','brick',0x934b39,0x3b3e44,0xe9e1c0,2.7,.3],
   13:['home','brick',0x934b39,0x3b3e44,0xe9e1c0,2.7,.3],
   191:['home','plaster',0xe2e5e6,0xb23b42,0xf2f2ee,2.8,.42],
-  190:['home','brick',0xb9674c,0xa83f36,0xefece4,2.7,.4],
-  90:['home','brick',0xb3917f,0x68493f,0xf0ece4,3.1,.16],
+  190:['home','brick',0xb9674c,0xa83f36,0xefece4,2.7,.17],
+  90:['home','brick',0xb58b84,0x68493f,0xf0ece4,3.1,.16],
   303:['home','siding',0x8e2a30,0x68737f,0xeeeeea,3.4,.64],
   304:['home','siding',0x98343a,0xa84a41,0xeeeae4,2.9,.33],
-  339:['home','siding',0xa83a33,0x4a4e53,0xf2f0ea,2.9,.34],
+  339:['home','siding',0xa83a33,0x4a4e53,0xf2f0ea,2.8,.3],
   338:['shed','siding',0x8f3233,0x9ea09f,0xeeeae4,2.8,.22],
   340:['home','plaster',0xdcd8cd,0x67696b,0xc9c6be,2.7,.1],
   95:['home','plaster',0xe5dcb0,0x8c4a43,0xf0eee6,2.7,.36],

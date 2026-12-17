@@ -1,0 +1,66 @@
+# Tervolan Sähkö at Keskustie and Välitie: the 2023 shell without the OSM south leg. Origin at the NW corner, +X south along Keskustie, +Y east along Välitie; the shopfront faces +Y.
+def brick(m) = m | mat("brick", color=(0.557,0.231,0.18), roughness=0.9)
+def boards(m) = m | mat("red_boards", color=(0.635,0.227,0.18), roughness=0.8)
+def fascia(m) = m | mat("fascia", color=(0.137,0.145,0.169), roughness=0.55)
+def yellow(m) = m | mat("band", color=(0.847,0.78,0.494), roughness=0.7)
+def groove(m) = m | mat("grooves", color=(0.45,0.4,0.25), roughness=0.9)
+def plinth(m) = m | mat("plinth", color=(0.4,0.4,0.39), roughness=0.9)
+def blue(m) = m | mat("frames", color=(0.616,0.718,0.8), roughness=0.5)
+def metal(m) = m | mat("galvanized", color=(0.722,0.737,0.745), metallic=0.32, roughness=0.6)
+def glass(m) = m | mat("glass", color=(0.2,0.24,0.26), emissive=(0.16,0.17,0.15), roughness=0.15)
+def sign(m) = m | mat("sign", color=(0.937,0.937,0.925), emissive=(0.62,0.62,0.6))
+def ink(m) = m | mat("ink", color=(0.08,0.09,0.15), roughness=0.6)
+def script(m) = m | mat("script", color=(0.753,0.224,0.294), emissive=(0.35,0.04,0.07))
+def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
+# Letters stand up facing the street (+Y) and read towards the north (-X); the font has capitals only.
+def txt(s,h) = text3d(s,height=h,depth=0.03) | rot(90,0,0) | rot(0,0,180)
+# Umlaut dots over the glyph at x, for text of height h whose top is at z.
+def dots(x,y,z,h) = box(0.13*h,0.03,0.13*h,at=[(x-0.15*h,y,z+0.15*h),(x+0.15*h,y,z+0.15*h)])
+L = 29.57
+W = 16.55
+
+# Brick shell; the east wall steps back 0.35 m behind corner piers for the glazed front.
+walls = brick(union([box(W,L-0.35,4.5,at=(W/2,(L-0.35)/2,1.25)), box(0.7,0.35,4.5,at=[(0.35,L-0.175,1.25),(W-0.35,L-0.175,1.25)])]))
+base = plinth(box(W+0.04,L+0.04,0.3,at=(W/2,L/2,0.05)))
+roof = box(W-0.1,L-0.1,0.04,at=(W/2,L/2,5)) | mat("membrane", color=(0.7,0.71,0.71), roughness=0.9)
+vents = metal(box(0.6,0.6,0.5,at=[(6,8,5.2),(8,15,5.2),(10,22,5.2)]))
+south_boards = boards(box(0.04,7.5,3.15,at=(W+0.02,24.6,1.58)))
+board_ribs = boards(box(0.06,0.04,3.15,at=[(W+0.04,20.95+i*0.3,1.58) for i in range(25)]))
+ladder = metal(union([box(0.06,0.06,5.2,at=[(W+0.25,17.6,2.6),(W+0.25,18.1,2.6)]), box(0.04,0.5,0.04,at=[(W+0.25,17.85,0.3+i*0.3) for i in range(17)])]))
+
+# Black profiled fascia round the eaves, yellow boarding below it: a full band on the front, a strip on the sides.
+fascia_band = fascia(box(W+0.3,L+0.3,1.7,at=(W/2,L/2,4.35)) | cut(box(W-0.3,L-0.3,3,at=(W/2,L/2,4.35))))
+ribs = fascia(union([box(0.08,0.04,1.7,at=[(0.15+i*0.3,L+0.17,4.35) for i in range(55)]), box(0.04,0.08,1.7,at=[(-0.17,0.15+i*0.3,4.35) for i in range(99)]+[(W+0.17,0.15+i*0.3,4.35) for i in range(99)])]))
+side_band = yellow(box(W+0.08,L-0.31,0.35,at=(W/2,(L-0.39)/2,3.32)))
+front_band = yellow(box(W+0.04,0.52,0.6,at=(W/2,L-0.24,3.2)))
+band_grooves = groove(union([box(W,0.02,0.02,at=[(W/2,L+0.005,2.95+i*0.15) for i in range(4)]), box(0.02,L-0.35,0.02,at=[(x,(L-0.35)/2,3.3) for x in [-0.045,W+0.045]])]))
+
+# Shopfront: glazing behind full-height grilles, light-blue frames, glazed double doors at the north end under a small canopy.
+glazing = glass(box(W-1.4,0.06,2.6,at=(W/2,L-0.33,1.6)))
+kick = plinth(box(W-1.4,0.08,0.3,at=(W/2,L-0.3,0.15)))
+mullions = blue(union([box(0.1,0.1,2.6,at=[(x,L-0.28,1.6) for x in [0.75,3.7,6,9.4,12.8,15.8]]), box(W-1.4,0.1,0.1,at=[(W/2,L-0.28,z) for z in [0.3,2.9]])]))
+doors = blue(union([box(0.08,0.08,2.15,at=[(x,L-0.22,1.38) for x in [3.95,4.85,5.75]]), box(1.88,0.08,0.1,at=[(4.85,L-0.22,z) for z in [0.35,1.2,2.45]])]))
+handles = metal(box(0.03,0.08,0.45,at=[(4.7,L-0.15,1.35),(5,L-0.15,1.35)]))
+bars = metal(union([box(0.025,0.025,2.5,at=[(0.85+i*0.12,L-0.12,1.6) for i in range(24)]), box(0.025,0.025,2.5,at=[(6.1+i*0.12,L-0.12,1.6) for i in range(81)]), box(2.85,0.03,0.04,at=[(2.28,L-0.12,z) for z in [0.4,1.6,2.8]]), box(9.65,0.03,0.04,at=[(10.92,L-0.12,z) for z in [0.4,1.6,2.8]])]))
+canopy = metal(box(2.8,1,0.14,at=(4.85,L+0.4,2.95)))
+canopy_light = lamp(box(0.9,0.2,0.03,at=(4.85,L+0.5,2.87)))
+
+# Lit sign box on the fascia: brand block, red script name with a lightning bolt, service list.
+sign_box = sign(box(9.5,0.14,1.1,at=(W/2,L+0.26,4.55)))
+sign_rim = fascia(box(9.62,0.1,1.22,at=(W/2,L+0.2,4.55)))
+y = L+0.33
+brands = ink(union([
+  txt("AEG",0.26) | move(12.3,y,4.85), txt("BRAUN",0.17) | move(12.3,y,4.53), txt("HELKAMA",0.13) | move(12.3,y,4.27),
+  txt("ASEA SKANDIA",0.08) | move(11.05,y,4.9), txt("FINLUX",0.2) | move(11.05,y,4.63), txt("INDESIT",0.17) | move(11.05,y,4.3),
+  txt("-ASENNUS",0.16) | align(x,max,6.3) | move(0,y,4.88), txt("-KODINKONEET",0.16) | align(x,max,6.3) | move(0,y,4.66),
+  txt("-ABLOY-AVAIMET",0.16) | align(x,max,6.3) | move(0,y,4.44), txt("-KILPIKAIVERRUS",0.16) | align(x,max,6.3) | move(0,y,4.22)
+]))
+name = script(union([txt("TERVOLAN",0.3) | move(8.4,y,4.83), txt("SAHKO",0.42) | move(8.4,y,4.35), dots(8.76,y+0.015,4.56,0.42), dots(7.68,y+0.015,4.56,0.42)]))
+bolt = extrude2d([(0,0.5),(0.22,0.5),(0.02,0.06),(0.16,0.06),(-0.24,-0.5),(-0.06,-0.04),(-0.2,-0.04)],0,0.02) | scale(1.2,1.15,1) | rot(90,0,0) | rot(0,0,180) | move(9.8,y,4.55) | mat("bolt", color=(0.62,0.62,0.66), roughness=0.5)
+
+# North wall on Välitie: steel service door and the red lean-to bin shed at the west end.
+service_door = mat(box(0.04,1,2.1,at=(-0.02,2.6,1.05)), "door", color=(0.68,0.66,0.55), roughness=0.6)
+door_light = lamp(box(0.12,0.25,0.12,at=(-0.08,2.6,2.45)))
+downpipe = fascia(cyl(0.05,3.4,segs=8,at=(-0.1,0.9,1.7)))
+shed = boards(box(1.5,3.2,1.9,at=(-0.75,5.4,0.95)))
+shed_roof = boards(extrude2d([(0,2.05),(-1.7,1.7),(-1.7,1.62),(0,1.97)],-7.1,-3.7) | rot(90,0,0))

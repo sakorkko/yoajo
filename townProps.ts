@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu'
-import { paint, heading, junctions, point, centre, centreSpan, crossings, island, kerbOffset, rural, ringEnd, arms, polar, splitterWidth } from './stage.js'
+import { diffuseColor, normalGeometry, positionGeometry, vec3 } from 'three/tsl'
+import { paint, heading, junctions, point, centre, centreSpan, crossings, island, kerbOffset, rural, ringEnd, ring, arms, polar, splitterWidth } from './stage.js'
 import { altitude } from './elevation.js'
 import { groundHeight, onGrass } from './surfaces.js'
-import { bench, litterBin } from './models.js'
+import { bench, litterBin, ornament } from './models.js'
 
 const metal = 0x929da2
 
@@ -117,7 +118,7 @@ export function townProps(scene: THREE.Scene) {
   const crossTexture = new THREE.MeshStandardMaterial({ map: crossingSign(), roughness: 0.68 })
   const keepTexture = new THREE.MeshStandardMaterial({ map: keepRight(), alphaTest: 0.5, roughness: 0.68 })
   const zebra = new THREE.MeshStandardMaterial({ map: stripePaint(), alphaTest: 0.41, roughness: 0.94 })
-  const solid = new Set([structure, ...[...bench, ...litterBin].map(p => p.material)])
+  const solid = new Set([structure, ...[...bench, ...litterBin, ...ornament].map(p => p.material)])
   const white = new THREE.Color()
   const dummy = new THREE.Object3D()
   const yAxis = new THREE.Vector3(0, 1, 0)
@@ -297,6 +298,13 @@ export function townProps(scene: THREE.Scene) {
       scene.add(new THREE.Mesh(geometry, zebra))
     }
   }
+  // The crane with an onion on the island's crown walks west-south-west, side-on to Keskustie and three-quarters
+  // to the bridge road. Its ground spots wash only its own materials, strongest low down and on undersides.
+  const wash = diffuseColor.rgb.mul(vec3(1.5, 1.2, 0.85)).mul(normalGeometry.y.mul(-0.6).add(0.65)).mul(positionGeometry.y.mul(-0.16).add(0.9))
+  for (const { material } of ornament) if (['crane', 'onion'].includes(material.name)) Object.assign(material, { emissiveNode: wash })
+  origin = new THREE.Vector3(ring.x, ground(ring.x, ring.z) + 0.5, ring.z)
+  yaw = -165 * Math.PI / 180
+  model(ornament, 0, 0)
   for (const s of crossings) crosswalk(s)
   for (const s of [222, 541, 705, 977]) planter(s - 3, 0)
   for (const [s, side] of [[143, 1], [840, -1]]) planter(s, side * 6.74)

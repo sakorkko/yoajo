@@ -1,0 +1,45 @@
+# Tervola's heraldic crane with an onion in its beak, for the centre of the Keskustie roundabout. A design after the
+# municipal arms (Ahti Hammar, 1957), not a survey: no photo of the real piece was found. Origin on the lawn at the
+# island's centre, the crane walking towards +X with the onion's leaves streaming back past its right side (-Y).
+def steel(m) = m | mat("crane", color=(0.52,0.53,0.54), metallic=0.1, roughness=0.6)
+def gold(m) = m | mat("onion", color=(0.78,0.52,0.14), metallic=0.25, roughness=0.4)
+def granite(m) = m | mat("granite", color=(0.2,0.195,0.19), roughness=0.85)
+def eye(m) = m | mat("eye", color=(0.5,0.03,0.03), roughness=0.2)
+def dark(m) = m | mat("fixture", color=(0.09,0.1,0.11), roughness=0.5)
+def lens(m) = m | mat("lens", color=(1,0.93,0.8), emissive=(1,0.86,0.62))
+
+# A cross-section of the body: x along the bird, centre height, half-width and half-height.
+def ring(x,z,w,h) = (x,[(-z-h*cos(i*pi/8),w*sin(i*pi/8)) for i in range(16)])
+def oval(w,h) = [(w*cos(i*pi/6),h*sin(i*pi/6)) for i in range(12)]
+# A round limb tapering from radius a to b along a path.
+def limb(path,a,b) = sweep(oval(a,a),path,scale_end=b/a)
+
+plinth = granite(union([cyl(1.25,0.62,segs=48,at=(0,0,-0.11)), cyl(1.05,0.26,segs=48,at=(0,0,0.32))]) | bevel(top_rim,0.03))
+
+_body = loft([ring(-0.78,2.02,0.05,0.07),ring(-0.6,2.06,0.17,0.17),ring(-0.3,2.13,0.28,0.28),ring(0.05,2.18,0.33,0.35),ring(0.35,2.24,0.3,0.36),ring(0.56,2.3,0.22,0.29),ring(0.7,2.33,0.09,0.14)]) | rot(0,90,0) | subsurf(1)
+_neck = union([limb(nurbs([(0.2,0,2.12),(0.62,0,2.28),(0.74,0,2.68),(0.2,0,2.86),(-0.1,0,3.1),(-0.04,0,3.52),(0.34,0,3.38)],segs=22),0.17,0.09), sphere(0.15,segs=20,rings=14) | scale(1.35,0.85,0.95) | rot(0,20,0) | move(0.3,0,3.37)])
+_crest = union([cone(0.035,0.004,0.17,segs=8) | rot(0,-75-i*22,0) | move(0.02,0,3.5-i*0.06) for i in range(3)])
+_beak = union([limb([(0.38,0,3.36),(0.6,0,3.23),(0.9,0,3.03)],0.07,0.012), limb([(0.36,0,3.28),(0.55,0,3.11),(0.8,0,2.89)],0.055,0.012)])
+crane = steel(union([_body,_neck,_crest,_beak]) | smooth(50))
+
+# Folded wings: a shoulder shield and a row of coverts over three tiers of long feathers on each flank.
+def feather(y,x0,z0,x1,z1,w) = sweep(oval(0.03,w),bezier([(x0,y*0.8,z0),((x0+x1)/2,y*1.12,(z0+z1)/2+0.05),(x1,y*0.45,z1)],segs=12),scale_end=0.25)
+def wing(s) = union([sphere(1,segs=24,rings=14) | scale(0.33,0.07,0.22) | rot(0,18,0) | move(0.24,s*0.29,2.26), union([sweep(oval(0.025,0.062),bezier([(0.2,s*0.31,2.4-i*0.1),(0.02,s*0.385,2.37-i*0.1),(-0.2,s*0.33,2.27-i*0.1)],segs=8),scale_end=0.3) for i in range(4)]), feather(s*0.33,0.2,2.36,-0.72,2.12,0.1), feather(s*0.34,0.22,2.24,-0.8,1.98,0.1), feather(s*0.33,0.2,2.12,-0.66,1.86,0.09)])
+wings = steel(union([wing(-1),wing(1)]) | smooth(50))
+# Tail plumes arching over and down behind the body.
+plumes = steel(union([sweep(oval(0.06,0.055),bezier([(-0.6,y*0.4,2.1),(-0.95-l*0.3,y,2.2),(-1.0-l*0.35,y*1.4,2.0-l*0.95)],segs=16),scale_end=0.12) for (y,l) in [(0,1),(-0.09,0.82),(0.09,0.82),(-0.17,0.6),(0.17,0.6),(-0.22,0.4),(0.22,0.4)]]) | smooth(50))
+
+# The left leg stands; the right one is raised in the arms' walking step.
+def toes(x,y,z,tilt) = union([union([limb([(0,0,0.02),(0.16,0,0.05),(0.3,0,0)],0.035,0.014) | rot(0,0,a) for a in [-32,0,32]]), limb([(0,0,0.02),(-0.14,0,0)],0.03,0.014)]) | rot(0,tilt,0) | move(x,y,z)
+legs = steel(union([limb([(-0.05,0.13,2.0),(-0.13,0.13,1.45)],0.15,0.055), limb([(-0.13,0.13,1.47),(-0.1,0.13,0.46)],0.048,0.038), sphere(0.065,segs=14,rings=10,at=(-0.13,0.13,1.46)), toes(-0.1,0.13,0.455,0), limb([(0.12,-0.13,2.0),(0.1,-0.13,1.5)],0.15,0.055), limb([(0.1,-0.13,1.5),(0.78,-0.13,1.28)],0.048,0.036), sphere(0.065,segs=14,rings=10,at=(0.1,-0.13,1.5)), toes(0.78,-0.13,1.27,62)]) | smooth(50))
+eyes = eye(sphere(0.026,segs=12,rings=8,at=[(0.38,s*0.117,3.41) for s in [-1,1]]))
+
+# The onion hangs from the beak by its neck, roots out; its four leaves fan out behind the crane's neck.
+_bulb = revolve([(0,-0.2),(0.06,-0.195),(0.13,-0.17),(0.19,-0.12),(0.228,-0.05),(0.238,0.02),(0.218,0.09),(0.17,0.16),(0.115,0.22),(0.078,0.28),(0.058,0.34),(0.05,0.44),(0,0.44)],segs=36) | rot(0,-70,0) | move(1.17,-0.01,2.87)
+_roots = union([limb([(0,0,0),(0.06*cos(i*1.26),0.06*sin(i*1.26),-0.09),(0.11*cos(i*1.26),0.11*sin(i*1.26),-0.15)],0.016,0.005) for i in range(5)]) | rot(0,-70,0) | move(1.35,-0.01,2.805)
+def leaf(y,x,z,bow) = sweep(oval(0.03,0.07),bezier([(0.86-bow,-0.01,2.99+bow/5),(0.35,-0.2,3.1),(-0.45,y,3.02+bow),(x,y*1.15,z)],segs=24),scale_end=0.1)
+onion = gold(union([_bulb,_roots,leaf(-0.22,-1.15,3.6,0),leaf(-0.28,-1.3,3.22,0.02),leaf(-0.33,-1.25,2.86,0.06),leaf(-0.26,-1.0,2.5,0.04)]) | smooth(50))
+
+# Three ground spots on the plinth's lower step.
+spots = dark(union([cyl(0.085,0.12,segs=14) | rot(0,-28,0) | move(1.15,0,0.27) | rot(0,0,a) for a in [30,150,270]]))
+lenses = lens(union([cyl(0.068,0.02,segs=14) | move(0,0,0.065) | rot(0,-28,0) | move(1.15,0,0.27) | rot(0,0,a) for a in [30,150,270]]))

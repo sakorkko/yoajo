@@ -38,8 +38,8 @@ export function pierHeight(x: number, z: number) {
     return WATER_Y + 0.42 + 1.12 * Math.min(1, Math.max(0, (sy - 1.2) / 5.4))
   if (Math.abs(sx - 19.25) <= 0.85 && sy >= 1.1 && sy <= 8.2)
     return WATER_Y + 0.42 + 0.90 * Math.min(1, Math.max(0, (sy - 1.2) / 6.8))
-  if (sx >= 31.9 && sx <= 35.9 && sy >= -4.8 && sy <= 9.6)
-    return WATER_Y - 0.18 + 1.36 * Math.min(1, Math.max(0, (sy + 5.6) / 15.2))
+  if (sx >= 31.9 && sx <= 35.9 && sy >= -4.8 && sy <= 8.4)
+    return WATER_Y - 0.18 + 1.33 * Math.min(1, Math.max(0, (sy + 5.6) / 14.0))
 }
 
 const smoothstep = (e0: number, e1: number, x: number) => {

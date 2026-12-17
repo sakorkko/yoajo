@@ -192,15 +192,15 @@ b4_tarp = tarp_mat(loft([
 b5_hull = hull_cream(open_boat(4.2, 0.75, 0.46) | move(B5, -3.65, 0))
 b5_seats = dark_wood([box(1.08, 0.26, 0.04, at=(B5, y, 0.28)) for y in [-4.8, -3.65, -2.5]])
 
-# Concrete boat launch ramp (veneluiska) at sx = 33.9, sloping from landing (y=9.6, z=1.18)
-# smoothly into the water (y=-5.6, z=-0.18), flush at the top and dipping below waterline.
-# Slope atan2(1.36, 15.2) = 5.113 deg, length 15.26 m, midpoint (y=2.0, z=0.50).
+# Concrete boat launch ramp (veneluiska) at sx = 33.9, starting where the asphalt turnaround meets the slope
+# (y=8.4, z=1.15) down into the water (y=-5.6, z=-0.18), clear of the underlying road mesh.
+# Slope atan2(1.33, 14.0) = 5.426 deg, length 14.06 m, midpoint (y=1.4, z=0.485).
 ramp_slab = concrete(
-  [box(4.0, 15.26, 0.90, at=(0, 0, -0.45)) | rot(5.113, 0, 0) | move(33.9, 2.00, 0.50)] +
-  [box(0.16, 15.26, 0.04, at=(s * 1.92, 0, 0.02)) | rot(5.113, 0, 0) | move(33.9, 2.00, 0.50) for s in [-1, 1]]
+  [box(4.0, 14.06, 0.90, at=(0, 0, -0.45)) | rot(5.426, 0, 0) | move(33.9, 1.40, 0.485)] +
+  [box(0.16, 14.06, 0.04, at=(s * 1.92, 0, 0.02)) | rot(5.426, 0, 0) | move(33.9, 1.40, 0.485) for s in [-1, 1]]
 )
 ramp_joints = pontoon([
-  box(3.80, 0.05, 0.02, at=(0, -6.3 + i * 2.1, 0.005)) | rot(5.113, 0, 0) | move(33.9, 2.00, 0.50) for i in range(7)
+  box(3.80, 0.05, 0.02, at=(0, -5.8 + i * 2.0, 0.005)) | rot(5.426, 0, 0) | move(33.9, 1.40, 0.485) for i in range(6)
 ])
 
 # Low harbour lamps: two 2.4 m posts on the jetty at the gangway junctions (invented for night visibility)

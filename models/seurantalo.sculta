@@ -23,37 +23,38 @@ def alongx(p,a,b) = extrude2d(p,a,b) | rot(90,0,90)
 def alongy(p,a,b) = extrude2d(p,-b,-a) | rot(90,0,0)
 
 # Hall 33.5 x 9.7 m, eaves 5.4 m, ridge 8.8 m; the west wing's cross gable dies into the main roof; the low porch wraps the NW corner.
-_hall = [(0,0.3),(9.7,0.3),(9.7,5.4),(4.85,8.8),(0,5.4)]
-_wing = [(3.5,0.3),(11.7,0.3),(11.7,5.4),(7.6,8.27),(3.5,5.4)]
-plinth = concrete(union([box(33.4,9.6,1.9,at=(16.75,4.85,-0.6)), box(8.1,2.5,1.9,at=(7.6,-1.1,-0.6)), box(6,9.2,1.9,at=(0.55,2.45,-0.6))]))
-walls = red(union([alongx(_hall,0,33.5), alongy(_wing,-2.4,4), box(6.1,9.3,3.25,at=(0.55,2.45,1.925))]))
+_hall = [(0,0.1),(9.7,0.1),(9.7,5.4),(4.85,8.8),(0,5.4)]
+_wing = [(3.5,0.1),(11.7,0.1),(11.7,5.4),(7.6,8.27),(3.5,5.4)]
+plinth = concrete(union([box(33.4,9.6,1.9,at=(16.75,4.85,-0.8)), box(8.1,2.5,1.9,at=(7.6,-1.1,-0.8)), box(6,9.2,1.9,at=(0.55,2.45,-0.8))]))
+walls = red(union([alongx(_hall,0,33.5), alongy(_wing,-2.4,4), box(6.1,9.3,3.7,at=(0.55,2.45,1.95))]))
 
 # Boarding: vertical between the white string boards, horizontal below and above. Each gap is a slab through the building, 2 cm proud of
 # both walls. Crossing slabs stay separate parts, because joining them cuts every one against every other.
-_low = [0.48,0.66,0.84,1.02]
+_low = [0.3,0.48,0.66,0.84,1.02]
 _high = [4.7,4.9,5.1,5.3]
 gaps_level = seam(box(33.54,9.74,0.025,at=[(16.75,4.85,z) for z in _low+_high]))
 gaps_gable = seam(union([box(33.54,2*(8.78-z)/0.701,0.025,at=(16.75,4.85,z)) for z in [5.5+i*0.2 for i in range(16)]]))
 gaps_long = seam(box(0.025,9.74,3.1,at=[(0.4+i*0.22,4.85,2.83) for i in range(150)]))
 gaps_ends = seam(box(33.54,0.025,3.1,at=[(16.75,0.4+i*0.22,2.83) for i in range(41)]))
 wing_level = seam(box(8.24,2.5,0.025,at=[(7.6,-1.17,z) for z in _low+_high]))
+wing_gable = seam(union([box(2*(8.25-z)/0.7,2.5,0.025,at=(7.6,-1.17,z)) for z in [5.5+i*0.2 for i in range(14)]]))
 wing_front = seam(box(0.025,2.5,3.1,at=[(3.9+i*0.22,-1.17,2.83) for i in range(35)]))
 porch_level = seam(box(6.14,9.34,0.025,at=[(0.55,2.45,z) for z in _low]))
-porch_north = seam(box(6.14,0.025,2.2,at=[(0.55,-1.9+i*0.22,2.4) for i in range(40)]))
-porch_sides = seam(box(0.025,9.34,2.2,at=[(-2.2+i*0.22,2.45,2.4) for i in range(11)]))
+porch_north = seam(box(6.14,0.025,2.5,at=[(0.55,-1.9+i*0.22,2.53) for i in range(40)]))
+porch_sides = seam(box(0.025,9.34,2.5,at=[(-2.2+i*0.22,2.45,2.53) for i in range(26)]))
 strings = white(union([box(33.6,9.8,0.14,at=(16.75,4.85,1.2)), box(33.6,9.8,0.1,at=(16.75,4.85,4.43)), box(8.3,2.5,0.14,at=(7.6,-1.2,1.2)), box(8.3,2.5,0.1,at=(7.6,-1.2,4.43)), box(6.2,9.4,0.14,at=(0.55,2.45,1.2))]))
-corners = white(union([box(0.36,0.36,4.9,at=[(0.12,9.58,2.75),(33.38,9.58,2.75),(33.38,0.12,2.75),(3.62,-2.28,2.75),(11.58,-2.28,2.75)]), box(0.32,0.32,3.2,at=[(-2.39,6.99,1.9),(-2.39,-2.09,1.9)])]))
+corners = white(union([box(0.31,0.31,5.1,at=[(0.1,9.6,2.65),(33.4,9.6,2.65),(33.4,0.1,2.65),(3.6,-2.3,2.65),(11.6,-2.3,2.65)]), box(0.3,0.3,3.7,at=[(-2.4,7,1.95),(-2.4,-2.1,1.95)])]))
 
 # Felt roofs with weathered eaves and rake boards; the porch roof is a shallow hip against the gable with a white fascia.
 roofs = felt(union([alongx([(-0.45,5.22),(4.85,8.94),(10.15,5.22),(10.15,5.08),(4.85,8.8),(-0.45,5.08)],-0.35,33.85), alongy([(3.05,5.22),(7.6,8.41),(12.15,5.22),(12.15,5.08),(7.6,8.27),(3.05,5.08)],-2.75,4.3)]))
 _rake = [(-0.47,5.2),(4.85,8.93),(10.17,5.2),(10.17,5),(4.85,8.73),(-0.47,5)]
 eaves = edge(union([alongx(_rake,-0.39,-0.34), alongx(_rake,33.84,33.89), alongy([(3.03,5.2),(7.6,8.4),(12.17,5.2),(12.17,5),(7.6,8.2),(3.03,5)],-2.79,-2.74), box(34.2,0.05,0.2,at=(16.75,10.16,5.11)), box(21.7,0.05,0.2,at=(23,-0.46,5.11))]))
-porch_roof = at(loft([(3.7,[(-2.97,-2.67),(3.4,-2.67),(3.4,7.57),(-2.97,7.57)]),(4.25,[(-0.1,-0.2),(3.4,-0.2),(3.4,5),(-0.1,5)])])) | mat("porch_felt", color=(0.24,0.24,0.25), roughness=0.95)
-porch_fascia = white(union([box(3.4,10.2,0.2,at=(-1.25,2.45,3.6)), box(4,2.8,0.2,at=(1.4,-1.25,3.6))]))
+porch_roof = at(loft([(3.94,[(-2.97,-2.67),(3.4,-2.67),(3.4,7.57),(-2.97,7.57)]),(4.48,[(-0.1,-0.2),(3.4,-0.2),(3.4,5),(-0.1,5)])])) | mat("porch_felt", color=(0.24,0.24,0.25), roughness=0.95)
+porch_fascia = white(union([box(3.4,10.2,0.2,at=(-1.25,2.45,3.85)), box(4,2.8,0.2,at=(1.4,-1.25,3.85))]))
 
 # Windows: deep white casings whose side boards end in points below the sill, a moulded cornice on top, glass near the wall plane.
 # w is the opening; z0 and z1 its sill and head. sash() is a transom with two casements below, grid() small panes with a heavier middle rail.
-def casing(w,z0,z1) = union([extrude2d([(-0.1,z1),(0.1,z1),(0.1,z0-0.3),(-0.1,z0-0.2)],0,0.15) | rot(90,0,0) | move(-w/2-0.1,0,0), extrude2d([(-0.1,z1),(0.1,z1),(0.1,z0-0.2),(-0.1,z0-0.3)],0,0.15) | rot(90,0,0) | move(w/2+0.1,0,0), box(w+0.4,0.17,0.22,at=(0,-0.085,z1+0.11)), box(w+0.5,0.23,0.06,at=(0,-0.115,z1+0.25)), box(w+0.6,0.29,0.05,at=(0,-0.145,z1+0.305)), box(w,0.17,0.06,at=(0,-0.085,z0-0.03))])
+def casing(w,z0,z1) = union([extrude2d([(-0.085,z1),(0.085,z1),(0.085,z0-0.3),(-0.085,z0-0.2)],0,0.15) | rot(90,0,0) | move(-w/2-0.085,0,0), extrude2d([(-0.085,z1),(0.085,z1),(0.085,z0-0.2),(-0.085,z0-0.3)],0,0.15) | rot(90,0,0) | move(w/2+0.085,0,0), box(w+0.34,0.17,0.22,at=(0,-0.085,z1+0.11)), box(w+0.44,0.23,0.06,at=(0,-0.115,z1+0.25)), box(w+0.54,0.29,0.05,at=(0,-0.145,z1+0.305)), box(w,0.17,0.06,at=(0,-0.085,z0-0.03))])
 def rim(w,z0,z1) = box(w,0.07,z1-z0,at=(0,-0.045,(z0+z1)/2)) | cut(box(w-0.12,1,z1-z0-0.12,at=(0,0,(z0+z1)/2)))
 def sash(w,z0,z1) = union([casing(w,z0,z1), rim(w,z0,z1), box(w,0.08,0.08,at=(0,-0.05,z1-0.5)), box(0.09,0.08,z1-z0-0.5,at=(0,-0.05,(z0+z1-0.5)/2))])
 def grid(w,z0,z1,n,k) = union([casing(w,z0,z1), rim(w,z0,z1), box(w,0.08,0.09,at=(0,-0.05,(z0+z1)/2)), box(0.03,0.07,z1-z0,at=[(w*(i/n-0.5),-0.045,(z0+z1)/2) for i in range(1,n)]), box(w,0.07,0.03,at=[(0,-0.045,z0+(z1-z0)*i/k) for i in range(1,k)])])
@@ -72,7 +73,8 @@ attic_panes = glass(union([north(pane(0.8,4.85,6.1),0,y) for y in [5.75,4]] + [s
 gable_vent = white(north(cyl(0.13,0.08,segs=20,axis=y,at=(0,-0.04,7.15)),0,4.85))
 
 # Porch door facing the road in the corner, its lantern, the wooden deck with steps down to the north.
-door = white(east(union([box(0.92,0.06,2.1,at=(0,-0.03,1.69)), box(0.18,0.12,2.2,at=[(-0.55,-0.06,1.72),(0.55,-0.06,1.72)]), box(1.28,0.14,0.2,at=(0,-0.07,2.86)), box(1.4,0.22,0.06,at=(0,-0.11,2.99))]),-0.85,7.1))
+door = white(east(union([box(0.88,0.06,2.06,at=(0,-0.04,1.67)), box(0.17,0.13,2.2,at=[(-0.565,-0.065,1.72),(0.565,-0.065,1.72)]), box(1.3,0.15,0.2,at=(0,-0.075,2.86)), box(1.42,0.22,0.06,at=(0,-0.11,2.99))] + [box(0.62,0.02,h,at=(0,-0.075,z)) for (z,h) in [(1.1,0.6),(2.1,0.9)]]),-0.85,7.1))
+door_gap = black(east(box(0.98,0.04,2.2,at=(0,-0.02,1.7)),-0.85,7.1))
 door_handle = black(box(0.12,0.06,0.03,at=(-1.18,7.19,1.65)))
 deck = wood(union([box(1.75,2.4,0.1,at=(-0.875,8.3,0.57)), box(1.65,2.3,1.2,at=(-0.825,8.25,-0.05)), box(0.35,1.5,0.9,at=(-1.9,7.85,-0.05)), box(0.35,1.5,0.7,at=(-2.25,7.85,-0.14))]))
 deck_gaps = black(box(1.76,0.015,0.02,at=[(-0.875,7.25+i*0.15,0.613) for i in range(16)]))
@@ -88,9 +90,9 @@ stacks = metal(union([cyl(0.3,0.6,segs=20,at=(5.9,4.8,9.9)), box(0.5,0.5,0.04,at
 walkway = black(union([box(11.2,0.04,0.06,at=[(5.5,y,9.2) for y in [4.67,5.03]]), box(0.05,0.36,0.03,at=[(0+i*0.2,4.85,9.2) for i in range(56)]), box(0.05,0.3,0.32,at=[(0.4+i*1.5,4.85,9.04) for i in range(8)])]))
 
 # Roof ladder and the loading shelf on the porch's north side, the two post boxes on the verge.
-ladder = metal(union([tube([(-2.78,y,0.4),(-2.78,y,4.5),(-2.6,y,4.85),(-2.2,y,4.85),(-2.05,y,4.5),(-2.05,y,3.8)],r=0.025,segs=6) for y in [-0.45,0]] + [box(0.03,0.45,0.03,at=[(-2.78,-0.225,0.6+i*0.3) for i in range(13)])]))
-shelf = wood(union([box(0.8,2.5,0.08,at=(-2.92,-0.95,1.14)), box(0.08,0.08,1.6,at=[(-3.26,y,0.35) for y in [-2.1,0.2]])]))
+ladder = metal(union([tube([(-3.05,y,0.1),(-3.05,y,4.8),(-2.9,y,5.1),(-2.5,y,5.1),(-2.35,y,4.8),(-2.35,y,3.9)],r=0.025,segs=6) for y in [-0.45,0]] + [box(0.03,0.45,0.03,at=[(-3.05,-0.225,0.4+i*0.3) for i in range(14)])]))
+shelf = wood(union([box(0.8,2.5,0.08,at=(-2.9,-1.1,1.14)), box(0.08,0.08,1.6,at=[(-3.26,y,0.35) for y in [-2.2,0.05]])]))
 post_stand = wood(box(0.12,0.12,1.7,at=(3.2,11.9,0.3)))
-post_red = red(box(0.38,0.4,0.45,at=(3.45,12,0.8)))
-post_roof = white(box(0.48,0.52,0.06,at=(3.45,12,1.06)))
+post_red = red(box(0.38,0.4,0.45,at=(3.4,12,0.8)))
+post_roof = white(box(0.48,0.52,0.06,at=(3.4,12,1.06)))
 post_green = at(box(0.36,0.3,0.45,at=(3,12.05,1.3))) | mat("post_green", color=(0.1,0.25,0.19), roughness=0.6)

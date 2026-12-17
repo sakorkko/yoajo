@@ -1,5 +1,6 @@
 import town from './town.js'
 import { lines } from './roads.js'
+import { basinCut } from './pier.js'
 
 // NLS Finland Elevation model 10 m, sheet S4244, CC BY 4.0.
 // https://www.maanmittauslaitos.fi/en/maps-and-spatial-data/datasets-and-interfaces/product-descriptions/elevation-model-10-m
@@ -874,9 +875,10 @@ export function altitude(x: number, z: number) {
   const main = bilinear(w1, x, z), core = bilinear(held, x, z)
   const local = bilinear(w2, x, z) * (1 - core)
   const base = (terrain(x, z) * (1 - main) + bilinear(p1, x, z)) * (1 - local) + bilinear(p2, x, z) * (1 - core)
-  const sc = streamCut(x, z), uc = underpassCut(x, z)
+  const sc = streamCut(x, z), uc = underpassCut(x, z), bc = basinCut(x, z)
   const withStream = sc ? base * (1 - sc) + 27.15 * sc : base
-  return uc ? withStream * (1 - uc) + 29.74 * uc : withStream
+  const withBasin = bc ? withStream * (1 - bc) + 27.15 * bc : withStream
+  return uc ? withBasin * (1 - uc) + 29.74 * uc : withBasin
 }
 
 // Water, rasterised by scanline, keeps its surveyed bed except under the culvert's fill.
@@ -895,7 +897,7 @@ for (let j = 0; j < gh; j++) {
 // Keep road grading off the open stream channel and the underpass cutting so the embankments stay open.
 for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
   const x = gx + i * cell, z = gz + j * cell
-  const cut = Math.max(streamCut(x, z), underpassCut(x, z))
+  const cut = Math.max(streamCut(x, z), underpassCut(x, z), basinCut(x, z))
   if (cut > .01) open[j * gw + i] = Math.min(open[j * gw + i], 1 - cut)
 }
 // Soften the mask over a few metres, so grading eases out at the shore.

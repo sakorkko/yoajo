@@ -5,6 +5,7 @@ import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,island,
 
 import {bridgeHeight,rails} from './bridge.js'
 import {crossingBlocked,streamWater} from './crossings.js'
+import {pierHeight,pierWalkable} from './pier.js'
 
 export const region={x:-88,z:-1140,w:1820,h:1638}
 const grass=0,pavement=64,street=128,kerb=192,solid=255
@@ -66,6 +67,7 @@ for(const footprint of [...town.buildings.map(b=>b[2]),...town.churches])mark(fo
 
 mark(town.bridge,pavement,8)
 for(const rail of rails)mark(rail,solid,.7)
+for(const deck of pierWalkable)mark(deck,pavement)
 
 // The raster's pixels, read back on the first query after it was last drawn on.
 let pixels:Uint8ClampedArray|undefined
@@ -88,7 +90,7 @@ function surface(x:number,z:number){
 export function onGrass(x:number,z:number){return surface(x,z)===grass}
 export function groundHeight(x:number,z:number,y?:number){
   const type=surface(x,z)
-  return bridgeHeight(x,z,y)??altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78)
+  return bridgeHeight(x,z,y)??pierHeight(x,z)??altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78)
 }
 
 export function pointBlocked(x:number,z:number,y?:number){

@@ -5,7 +5,8 @@ import { altitude } from './elevation.js'
 import { groundHeight, obstacle, onGrass } from './surfaces.js'
 import { bridgeHeight } from './bridge.js'
 import { causeway, roads, type Profile } from './roads.js'
-import { bench, litterBin, ornament } from './models.js'
+import { bench, litterBin, ornament, venesatama } from './models.js'
+import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
 
 const metal = 0x929da2
 
@@ -249,7 +250,7 @@ export function townProps(scene: THREE.Scene) {
   const crossTexture = new THREE.MeshStandardMaterial({ map: crossingSign(), roughness: 0.68 })
   const keepTexture = new THREE.MeshStandardMaterial({ map: keepRight(), alphaTest: 0.5, roughness: 0.68 })
   const zebra = new THREE.MeshStandardMaterial({ map: stripePaint(), alphaTest: 0.41, roughness: 0.94 })
-  const solid = new Set([structure, ...[...bench, ...litterBin, ...ornament].map(p => p.material)])
+  const solid = new Set([structure, ...[...bench, ...litterBin, ...ornament, ...venesatama].map(p => p.material)])
   const white = new THREE.Color()
   const dummy = new THREE.Object3D()
   const yAxis = new THREE.Vector3(0, 1, 0)
@@ -530,6 +531,11 @@ export function townProps(scene: THREE.Scene) {
   origin = new THREE.Vector3(ring.x, ground(ring.x, ring.z) + 0.5, ring.z)
   yaw = -165 * Math.PI / 180
   model(ornament, 0, 0)
+  chunk = 'pier'
+  origin = new THREE.Vector3(PIER_X, WATER_Y, PIER_Z)
+  yaw = PIER_YAW
+  model(venesatama, 0, 0)
+  for (const [x, y, z] of pierLamps) lamps.push(new THREE.Vector3(x, y, z))
   for (const s of crossings) crosswalk(s)
   for (const s of [222, 541, 705, 977]) planter(s - 3, 0)
   planter(840, -6.74)

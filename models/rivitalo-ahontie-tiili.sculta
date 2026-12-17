@@ -1,0 +1,96 @@
+# Red-brick row house between Ahontie and Kolhikontie. Origin off the north-west corner, +X south along the house, +Y east; its yard is along +Y, the flats' terraces along -Y.
+# Three sections step 0.45 m east from north to south under roofs of one design, and a low store wing runs east from the north end.
+# The yard is drawn between z 0.25 and -0.64 and the terrace side down to -0.9, so down() sets the doors at z -0.1 and the plinth runs to -1.4.
+def down(m) = m | move(0,0,-0.1)
+def brick(m) = down(m) | mat("brick", color=(0.62,0.25,0.17), roughness=0.88)
+def plinth(m) = down(m) | mat("plinth", color=(0.74,0.64,0.54), roughness=0.9)
+def dark(m) = down(m) | mat("dark_boards", color=(0.2,0.215,0.23), roughness=0.8)
+def seam(m) = down(m) | mat("board_joints", color=(0.11,0.12,0.13), roughness=0.9)
+def cream(m) = down(m) | mat("cream_boards", color=(0.85,0.8,0.7), roughness=0.8)
+def buff(m) = down(m) | mat("tan_panels", color=(0.68,0.51,0.35), roughness=0.85)
+def white(m) = down(m) | mat("white", color=(0.93,0.93,0.92), roughness=0.6)
+def awning(m) = down(m) | mat("awning", color=(0.8,0.83,0.84), emissive=(0.02,0.021,0.022), roughness=0.4)
+def roofing(m) = down(m) | mat("roof", color=(0.15,0.16,0.18), roughness=0.6)
+def glass(m) = down(m) | mat("glass", color=(0.2,0.24,0.27), emissive=(0.025,0.03,0.035), roughness=0.15)
+def lit(m) = down(m) | mat("lit", color=(0.93,0.85,0.68), emissive=(0.66,0.52,0.32), roughness=0.3)
+def lamp(m) = down(m) | mat("light", color=(1,0.96,0.86), emissive=(1,0.86,0.62))
+def timber(m) = down(m) | mat("deck", color=(0.36,0.27,0.21), roughness=0.85)
+def metal(m) = down(m) | mat("galvanized", color=(0.5,0.53,0.56), metallic=0.32, roughness=0.6)
+
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# (y,z) points extruded along X, and (x,z) points along Y.
+def along_x(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+def along_y(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+
+# Sections as (x0, x1, east offset). Before the offset the ridge is at y 5 and the eaves at 5 -/+ 5.5; the brick ends stand 4.5 either side.
+E = 2.75
+S = 0.36
+_sections = [(0.45,15.5,0),(15.5,38.5,0.45),(38.5,54.95,0.9)]
+def roof_band(d,z,t,x0,x1) = along_x([(d-0.5,E+z-t),(d+5,E+5.5*S+z-t),(d+10.5,E+z-t),(d+10.5,E+z),(d+5,E+5.5*S+z),(d-0.5,E+z)],x0,x1)
+roof = roofing(union([roof_band(d,0.06,0.1,a,b) for (a,b,d) in _sections] + [along_y([(0.35,2.6),(3.55,3.55),(6.8,2.6),(6.8,2.5),(3.55,3.45),(0.35,2.5)],10.3,16.8), along_y([(1.2,2.85),(3.55,3.55),(6.8,2.6),(6.8,2.5),(3.55,3.45),(1.2,2.75)],8,10.35)]))
+verges = white(union([roof_band(d,0,0.2,a-0.03,a+0.07) for (a,b,d) in _sections] + [roof_band(d,0,0.2,b-0.07,b+0.03) for (a,b,d) in _sections] + [block(a,b,d+10.4,d+10.54,E-0.14,E) for (a,b,d) in _sections] + [block(a,b,d-0.54,d-0.4,E-0.14,E) for (a,b,d) in _sections]
+  + [along_y([(0.35,2.5),(3.55,3.45),(6.8,2.5),(6.8,2.3),(3.55,3.25),(0.35,2.3)],16.72,16.83), block(0.3,0.42,10.4,16.8,2.36,2.5), block(6.73,6.85,10.5,16.8,2.36,2.5)]))
+snow_rails = metal(union([tube([(a+0.2,d+9.7,E+0.45),(b-0.2,d+9.7,E+0.45)],r=0.03,segs=6) for (a,b,d) in _sections] + [tube([(a+0.2,d+0.3,E+0.45),(b-0.2,d+0.3,E+0.45)],r=0.03,segs=6) for (a,b,d) in _sections]))
+
+# Brick ends and store wing on a pale plinth; dark upright boards fill the gables above the brick.
+ends = brick(union([block(0.9,1.2,0.5,9.5,0.4,2.65), block(54.1,54.4,1.4,10.4,0.4,2.76), block(0.9,6.1,9.4,16.3,0.4,2.45)]))
+bases = plinth(union([block(0.92,6.08,9.4,16.28,-1.3,0.4), block(0.92,1.3,0.52,9.48,-1.3,0.4), block(54,54.38,1.42,10.38,-1.3,0.4)] + [block(a,b,d+1.4,d+9.3,-1.3,0.06) for (a,b,d) in [(1.2,15.6,0),(15.4,38.6,0.45),(38.4,54.2,0.9)]]))
+def gable(d,x0,x1) = along_x([(d+0.3,2.65),(d+9.7,2.65),(d+9.7,E+0.8*S-0.06),(d+5,E+5.5*S-0.06),(d+0.3,E+0.8*S-0.06)],x0,x1)
+gables = dark(union([gable(0,0.95,1.2), gable(0.9,54.1,54.35), along_y([(0.95,2.4),(6.05,2.4),(6.05,2.7),(3.55,3.4),(0.95,2.7)],16,16.25), gable(0.45,15.5,15.6), gable(0.45,38.35,38.5)]))
+gable_joints = seam(union([block(0.94,0.95,0.6+i*0.4,0.62+i*0.4,2.65,E+(5.4-abs(0.6+i*0.4-5))*S-0.05) for i in range(23)] + [block(54.35,54.36,1.5+i*0.4,1.52+i*0.4,2.76,E+(5.4-abs(0.6+i*0.4-5))*S-0.05) for i in range(23)]))
+# A tall white surround with a small arched light stands on the brick under each ridge.
+def light_case(x0,x1,y) = union([block(x0,x1,y-0.36,y-0.24,2.76,4.55), block(x0,x1,y+0.24,y+0.36,2.76,4.55), block(x0,x1,y-0.3,y+0.3,2.95,3.1), block(x0,x1,y-0.3,y+0.3,4.2,4.5), block(x0,x1,y-0.3,y+0.3,3.58,3.63)])
+light_cases = white(union([light_case(0.88,0.95,5), light_case(54.35,54.42,5.9)]))
+lights = glass(union([along_x([(y-0.24,3.1),(y+0.24,3.1),(y+0.24,4),(y+0.12,4.2),(y-0.12,4.2),(y-0.24,4)],x,x+0.04) for (x,y) in [(0.91,5),(54.35,5.9)]]))
+
+# Long walls, set back under the eaves: tan panels, cream boards, then a dark band up to the eave.
+_walls = [(1.2,15.6,0),(15.4,38.6,0.45),(38.4,54.2,0.9)]
+buff_walls = buff(union([block(a,b,d+1.4,d+9.3,0.06,0.8) for (a,b,d) in _walls]))
+cream_walls = cream(union([block(a,b,d+1.38,d+9.32,0.8,2.2) for (a,b,d) in _walls]))
+dark_walls = dark(union([block(a,b,d+1.36,d+9.34,2.2,2.95) for (a,b,d) in _walls]))
+
+# Yard front, seven flats 7.6 m apart. Doors, windows and panes as (left edge, the section's wall line y).
+_A = 9.32
+_B = 9.77
+_C = 10.22
+_doors = [(12,_A),(19.65,_B),(27.25,_B),(34.8,_B),(42.4,_C),(50,_C)]
+_dark = [(13.6,_A),(17.2,_B),(24.8,_B),(28.6,_B),(36.7,_B),(40,_C),(47.3,_C),(52.2,_C)]
+_lit = [(8.3,_A),(21.9,_B),(31.8,_B),(44.2,_C)]
+door_frames = white(union([block(x-0.08,x+0.98,y,y+0.06,0.02,2.26) for (x,y) in _doors] + [block(x,x+0.9,y,y+0.1,0.06,2.2) for (x,y) in _doors]))
+door_slots = glass(union([block(x+0.2,x+0.27,y,y+0.12,1.35,1.95) for (x,y) in _doors] + [block(x+0.415,x+0.485,y,y+0.12,1.35,1.95) for (x,y) in _doors] + [block(x+0.63,x+0.7,y,y+0.12,1.35,1.95) for (x,y) in _doors]))
+hoods = dark(union([block(x-0.45,x+1.35,y,y+0.75,2.3,2.44) for (x,y) in _doors]))
+steps = plinth(union([block(x-0.2,x+1.1,y,y+0.9,-0.75,0.04) for (x,y) in _doors]))
+frames = white(union([block(x-0.14,x+1.44,y,y+0.05,0.78,2.22) for (x,y) in _dark+_lit] + [block(x-0.16,x+1.46,y,y+0.12,0.76,0.81) for (x,y) in _dark+_lit]))
+dark_panes = glass(union([block(x,x+1.3,y,y+0.07,0.9,2.12) for (x,y) in _dark]))
+lit_panes = lit(union([block(x,x+1.3,y,y+0.07,0.9,2.12) for (x,y) in _lit]))
+lamps = lamp(union([block(x+1.18,x+1.34,y,y+0.16,1.98,2.16) for (x,y) in _doors]))
+
+# North end: three long low windows in the brick, small vent plates and a bent pipe.
+_north = [(3,2.1),(9.4,1.9),(13.3,1.8)]
+north_frames = white(union([block(0.84,0.92,y-0.1,y+w+0.1,1.42,2.08) for (y,w) in _north] + [block(0.8,0.92,y-0.14,y+w+0.14,1.38,1.44) for (y,w) in _north]))
+north_panes = glass(union([block(0.82,0.92,y,y+w/2-0.08,1.52,1.98) for (y,w) in _north] + [block(0.82,0.92,y+w/2+0.08,y+w,1.52,1.98) for (y,w) in _north]))
+vents = metal(union([block(0.86,0.92,y,y+0.18,1.8,1.98) for y in [8.1,9,12.4,15.6]]))
+vent_pipe = white(tube([(0.7,13.9,-0.6),(0.7,13.9,0.75),(0.7,13.8,0.85),(0.7,13.65,0.85),(0.7,13.6,0.7)],r=0.06,segs=8))
+downpipes = white(union([tube([(x,y+1.2,E-0.1),(x,y+0.08,2.2),(x,y+0.08,-0.4)],r=0.05,segs=6) for (x,y) in [(15.8,_B),(38.8,_C)]] + [tube([(x,y-1.75,E-0.1),(x,y,2.2),(x,y,-0.6)],r=0.05,segs=6) for (x,y) in [(1.5,1.25),(54,2.1)]] + [tube([(0.4,16.45,2.4),(0.75,16.4,2.1),(0.75,16.4,-0.3)],r=0.05,segs=6)]))
+
+# Terraces on the far side: deck, white rail and posts, and a sloping translucent awning hung below the eave.
+_terraces = [(9.8,16,1),(17.8,23.5,0),(25.5,30.5,1),(31,38.7,0),(40.5,45.9,1),(46.4,54,0)]
+terrace_decks = timber(union([block(a,b,-3.6,2.3,-0.06,0.1) for (a,b,s) in _terraces] + [block(a+0.1,a+0.3,-3.5,-3.3,-1.2,0) for (a,b,s) in _terraces] + [block(b-0.3,b-0.1,-3.5,-3.3,-1.2,0) for (a,b,s) in _terraces]))
+def slats(a,b) = union([block(a,b,-3.62,-3.56,0.2+i*0.15,0.31+i*0.15) for i in range(6)])
+terrace_rails = white(union([slats(a,b) for (a,b,s) in _terraces] + [block(x,x+0.06,-3.6,1.5,0.15,1.15) for x in [9.8,15.94,17.8,23.44,25.5,30.44,31,38.64,40.5,45.84,46.4,53.94]] + [block(a,b,-3.66,-3.52,1.1,1.16) for (a,b,s) in _terraces]))
+terrace_posts = white(union([block(x,x+0.12,-3.65,-3.53,-0.9,2.2) for x in [9.8,12.85,15.88,17.8,20.6,23.38,25.5,27.95,30.38,31,34.8,38.58,40.5,43.1,45.78,46.4,50.1,53.88]] + [block(a,b,-3.66,-3.52,2.08,2.22) for (a,b,s) in _terraces]))
+awnings = awning(union([along_x([(-3.95,2.2),(-0.3,2.5),(-0.3,2.54),(-3.95,2.24)],a-0.1,b+0.1) for (a,b,s) in _terraces]))
+# Terrace doors and windows follow the photographs only roughly.
+_back = [(10.4,1.4),(18.4,1.85),(26,1.85),(33.5,1.85),(41,2.3),(48.5,2.3)]
+back_frames = white(union([block(x-0.1,x+1,y-0.06,y,0.1,2.2) for (x,y) in _back] + [block(x+1.3,x+3.6,y-0.06,y,0.8,2.2) for (x,y) in _back]))
+back_glass = glass(union([block(x+0.15,x+0.75,y-0.09,y,0.6,2.05) for (x,y) in _back] + [block(x+1.42,x+3.48,y-0.09,y,0.92,2.08) for (x,y) in [(10.4,1.4),(26,1.85),(33.5,1.85),(48.5,2.3)]]))
+back_lit = lit(union([block(x+1.42,x+3.48,y-0.09,y,0.92,2.08) for (x,y) in [(18.4,1.85),(41,2.3)]]))
+
+# Tall brick boiler chimney with its ladder at the north-west corner, low dark stacks along the ridges, the aerial.
+chimney = brick(block(1.9,2.9,0.3,1.3,-1.3,5.3))
+chimney_cap = dark(block(1.85,2.95,0.25,1.35,5.3,5.38))
+ladder = metal(union([tube([(x,0.05,0.2),(x,0.05,6.1),(x,0.7,6.2),(x,1.1,6.1),(x,1.1,5.5)],r=0.02,segs=6) for x in [3.05,3.4]] + [block(3.05,3.4,0.03,0.07,0.5+i*0.35,0.53+i*0.35) for i in range(16)]))
+_stacks = [(5.6,6.4),(12.6,6.4),(24,6.9),(34.5,6.9),(41.2,7.3),(49.5,7.3),(3.6,12)]
+stacks = dark(union([block(x-0.4,x+0.4,y-0.4,y+0.4,2.8,4.72) for (x,y) in _stacks]))
+stack_caps = metal(union([block(x-0.48,x+0.48,y-0.48,y+0.48,4.78,4.82) for (x,y) in _stacks]))
+mast = metal(union([tube([(3.2,5,4.5),(3.2,5,10.1)],r=0.035,segs=6), box(0.03,1,0.03,at=[(3.2,5,z) for z in [9.3,9.6,9.9]]), box(0.6,0.03,0.03,at=[(3.2,5,z) for z in [8.5,8.8]])]))

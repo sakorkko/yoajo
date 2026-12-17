@@ -307,6 +307,8 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   addBox(under,0,0,(uCeil+uMid-.03)/2,5.6,uMid-.03-uCeil,10.2,concreteDark)
   for(const side of [-1,1]){
     addBox(under,side*2.35,0,uFloor+wallH/2,.7,wallH,10.2,concrete)
+    // Concrete curb strips along the tunnel wall bases so no grass strip shows inside the concrete box.
+    addBox(under,side*1.82,0,29.02,.46,.16,10.2,concreteDark)
     // Concrete road edge beams / kerbs above both tunnel portals (7.6 m long, as in west-down-s.png).
     addBox(under,0,side*4.24,(uCeil+uMid+.1)/2,2*underPortal,.66,.52,concreteLight)
     // Portal headwall coping above each tunnel mouth.

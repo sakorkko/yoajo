@@ -21,10 +21,10 @@ def station(v, base, w, kc, kb, tilt, h, crown) = [
   (w * .55, v, h - crown * .3), (w - tilt - 42, v, h - crown), (w - tilt - 13, v, kb + .45 * (h - crown - kb)), (w - tilt, v, kb), (w - tilt * .55, v, kc + .5 * (kb - kc)),
   (w - 2.5, v, kc + 6), (w, v, kc), (w, v, kc - 14), (w - 1, v, base + .45 * (kc - base)), (w - 8, v, base + 22), (w - 34, v, base)]
 _skin = sheet([
-  station(2036, 520, 786, 694, 702, 4, 736, 10),
-  station(2033, 516, 798, 697, 712, 5, 764, 15),
-  station(2025, 512, 812, 700, 726, 6, 780, 18),
-  station(1998, 508, 828, 705, 740, 8, 788, 20),
+  station(2037, 520, 786, 696, 704, 3, 716, 6),
+  station(2035, 516, 798, 698, 712, 4, 752, 12),
+  station(2029, 512, 810, 701, 726, 6, 774, 16),
+  station(2010, 510, 822, 703, 738, 7, 785, 19),
   station(1940, 505, 842, 712, 752, 9, 795, 21),
   station(1780, 505, 856, 720, 768, 11, 810, 23),
   station(1600, 210, 863, 730, 785, 13, 832, 25),
@@ -41,12 +41,12 @@ _skin = sheet([
   station(-1300, 210, 870, 840, 958, 20, 990, 18),
   station(-1500, 210, 869, 845, 982, 18, 1014, 24),
   station(-1700, 210, 867, 849, 1002, 16, 1034, 28),
-  station(-1850, 570, 865, 851, 1012, 15, 1044, 30),
-  station(-2100, 570, 861, 853, 1022, 14, 1052, 30),
-  station(-2350, 570, 853, 853, 1028, 13, 1058, 30),
-  station(-2490, 570, 842, 851, 1031, 12, 1061, 28),
-  station(-2560, 570, 832, 850, 1030, 10, 1059, 26),
-  station(-2584, 570, 820, 848, 1022, 8, 1048, 20),
+  station(-1850, 570, 865, 851, 992, 15, 1044, 40),
+  station(-2100, 570, 861, 853, 1000, 14, 1052, 40),
+  station(-2350, 570, 853, 853, 1006, 13, 1058, 40),
+  station(-2490, 570, 842, 851, 1011, 12, 1061, 38),
+  station(-2560, 570, 832, 850, 1018, 10, 1059, 30),
+  station(-2584, 570, 820, 848, 1014, 8, 1048, 22),
   station(-2594, 570, 808, 846, 1006, 5, 1020, 10),
   station(-2598, 570, 800, 845, 990, 4, 996, 4)], t=6) | subsurf(2)
 _wells = cyl(372, 560, axis=x, segs=96, at=[(-760, axle, radius), (760, axle, radius)]) | add(cyl(385, 560, axis=x, segs=96, at=[(-760, -axle, radius), (760, -axle, radius)]))
@@ -62,16 +62,16 @@ _notch = grilleSet(frontView(shellOutline(3), -400, 80))
 # wrapping round the wings. The tail lamps taper to a point along the rear wing, as on the car.
 _cornerBand = [(664, 2038), (740, 2038.5), (790, 2038.5), (806, 2031), (817, 2020), (825, 2006), (831, 1991), (836, 1975), (840, 1958), (843.5, 1935), (846.5, 1912),
   (834.5, 1912), (831.5, 1935), (828, 1956), (824, 1972), (819, 1987), (812, 2000), (803, 2011), (790, 2020), (778, 2026), (740, 2026.5), (664, 2026)]
-_tailBand = [(345, -2597), (435, -2595), (505, -2593.5), (592, -2591), (705, -2587), (790, -2577), (822, -2566), (834, -2545), (841, -2520), (845, -2490), (847, -2455),
-  (835, -2455), (833, -2490), (829, -2518), (822, -2541), (810, -2557), (782, -2566), (705, -2575), (592, -2579), (505, -2581.5), (435, -2583), (345, -2585)]
-_tailShape = frontView([(345, 853), (900, 853), (900, 663), (420, 663), (345, 722)], -2720, -2400) | intersect(sideView([(-2700, 853), (-2455, 853), (-2560, 663), (-2700, 663)], 0, 1000))
+_tailBand = [(345, -2599), (505, -2598), (700, -2597), (795, -2600), (810, -2597.5), (820, -2588), (826, -2578.5), (832, -2562.5), (838, -2533.5), (841.7, -2520), (844.2, -2500), (846.4, -2480), (848.7, -2455),
+  (836.7, -2455), (835, -2470), (833, -2490), (830, -2510), (827, -2530), (823, -2550), (818, -2566), (812, -2577), (805, -2584), (790, -2586), (700, -2585), (505, -2586), (345, -2587)]
+_tailShape = frontView([(350, 853), (900, 853), (900, 663), (342, 663)], -2720, -2400) | intersect(sideView([(-2700, 853), (-2455, 853), (-2560, 663), (-2700, 663)], 0, 1000))
 def tailBand(z0, z1) = both(extrude2d(_tailBand, z0, z1) | intersect(_tailShape))
 body = enamel(_skin | cut(_wells) | cut(_notch) | smooth(55, weighted=false))
 chassis = dark(box(1560, 2500, 260, at=(0, 0, 370)) | cut(_wells))
-liners = dark(pipe(371, 360, 360, segs=72) | rot(0, 90, 0) | move(690, axle, radius) | add(pipe(384, 373, 360, segs=72) | rot(0, 90, 0) | move(690, -axle, radius)) | mirror(x) | cut(box(2200, 4600, 700, at=(0, 0, -100))))
+liners = dark(pipe(371, 360, 340, segs=72) | rot(0, 90, 0) | move(682, axle, radius) | add(pipe(384, 373, 340, segs=72) | rot(0, 90, 0) | move(682, -axle, radius)) | add(cyl(371, 12, axis=x, segs=72, at=(512, axle, radius))) | add(cyl(384, 12, axis=x, segs=72, at=(512, -axle, radius))) | mirror(x) | cut(box(2200, 4600, 700, at=(0, 0, -100))))
 
 # The tail panel is the boot lid's rear face and the rear wing ends; lamp clusters sit in its corners.
-def panel(h, d, w) = (h, [(0, -d), (330, 3 - d), (620, 10 - d), (w - 40, 18 - d), (w - 26, 28 - d), (w - 13, 48 - d), (w - 4, 96 - d), (w, -2400), (-w, -2400), (-w + 4, 96 - d), (-w + 13, 48 - d), (-w + 26, 28 - d), (-w + 40, 18 - d), (-620, 10 - d), (-330, 3 - d)])
+def panel(h, d, w) = (h, [(0, -d), (330, 2 - d), (620, 4 - d), (w - 46, 5 - d), (w - 34, 8 - d), (w - 22, 15 - d), (w - 12, 30 - d), (w - 4, 70 - d), (w, -2400), (-w, -2400), (-w + 4, 70 - d), (-w + 12, 30 - d), (-w + 22, 15 - d), (-w + 34, 8 - d), (-w + 46, 5 - d), (-620, 4 - d), (-330, 2 - d)])
 _tailPanel = loft([panel(555, 2592, 846), panel(700, 2598, 842), panel(850, 2600, 838), panel(960, 2600, 826), panel(1004, 2598, 806)]) | subsurf(1)
 _plateHole = box(540, 60, 140, at=(0, -2604, 640)) | bevel(vertical, 14, 3)
 tailPanel = enamel(_tailPanel | cut(_plateHole))
@@ -86,14 +86,14 @@ _fb = loft([nose(250, 2046, 840), nose(262, 2070, 856), nose(300, 2082, 866), no
 def proud(m, cy, sy) = m | move(0, -cy, 0) | scale(1.005, sy, 1) | move(0, cy, 0)
 def slabs(zs, h) = union([box(2000, 6000, h, at=(0, 0, z)) for z in zs])
 frontBumper = cladding(_fb | cut(_wells) | cut(_frontHollow))
-frontRibs = cladding(proud(_fb, 1880, 1.02) | intersect(slabs([282, 296, 310, 324, 338], 6)) | cut(_wells) | cut(_frontHollow))
+frontRibs = cladding(proud(_fb, 1880, 1.02) | intersect(slabs([392], 10)) | cut(_wells) | cut(_frontHollow))
 frontStrip = chrome(proud(_fb, 1880, 1.02) | intersect(slabs([470], 8)) | cut(_wells) | cut(_frontHollow))
 intake = dark(box(560, 30, 36, at=(0, 2070, 368)) | bevel(vertical, 14, 3))
 def tail(h, d, w) = (h, [(0, -d), (-420, 6 - d), (-640, 22 - d), (-w + 60, 64 - d), (-w + 6, 140 - d), (-w, -1950), (-w, -1720), (w, -1720), (w, -1950), (w - 6, 140 - d), (w - 60, 64 - d), (640, 22 - d), (420, 6 - d)])
 _rearHollow = both(box(420, 340, 700, at=(652, -1760, 350)))
-_rb = loft([tail(262, 2612, 840), tail(276, 2634, 858), tail(320, 2643, 868), tail(500, 2646, 872), tail(540, 2641, 870), tail(562, 2626, 864), tail(574, 2604, 856), tail(580, 2585, 846)]) | subsurf(2)
+_rb = loft([tail(262, 2612, 834), tail(276, 2634, 852), tail(320, 2643, 862), tail(500, 2646, 866), tail(540, 2641, 864), tail(562, 2626, 858), tail(574, 2604, 850), tail(580, 2585, 840)]) | subsurf(2)
 rearBumper = cladding(_rb | cut(_wells) | cut(_rearHollow))
-rearRibs = cladding(proud(_rb, -2150, 1.008) | intersect(slabs([292, 306, 320, 334, 348], 6)) | cut(_wells) | cut(_rearHollow))
+rearRibs = cladding(proud(_rb, -2150, 1.008) | intersect(slabs([412], 10)) | cut(_wells) | cut(_rearHollow))
 rearStrip = chrome(proud(_rb, -2150, 1.008) | intersect(slabs([548], 8)) | cut(_wells) | cut(_rearHollow))
 exhaust = tube([(-520, -2300, 250), (-520, -2520, 248), (-522, -2590, 232), (-524, -2606, 218)], r=27) | mat("steel", color=(.25,.26,.27), metallic=.7, roughness=.4)
 def plank(v, w, top) = (-v, [(w - 20, 205), (w + 2, 214), (w + 11, 250), (w + 13, top - 40), (w + 12, top - 8), (w + 6, top), (w - 20, top)])
@@ -106,8 +106,8 @@ saccoTrim = both(strip([(877, 1060, 479), (882, 0, 506), (882, -1040, 534)], 4))
 # glass over a modelled cabin; pillars and roof are a slightly larger shell with the window apertures cut out.
 def cabin(h, w, f, b) = (h, [(0, f), (w * .6, f - 34), (w - 70, f - 96), (w - 12, f - 150), (w, f - 200), (w, b + 230), (w - 10, b + 140), (w - 70, b + 60), (w * .58, b + 16), (0, b),
   (-w * .58, b + 16), (-w + 70, b + 60), (-w + 10, b + 140), (-w, b + 230), (-w, f - 200), (-w + 12, f - 150), (-w + 70, f - 96), (-w * .6, f - 34)])
-_canopy = loft([cabin(860, 812, 930, -1980), cabin(930, 806, 800, -1890), cabin(1045, 786, 625, -1760), cabin(1200, 748, 375, -1560),
-  cabin(1340, 700, 140, -1375), cabin(1408, 668, 25, -1290), cabin(1438, 610, -60, -1210), cabin(1446, 470, -130, -1130)]) | subsurf(2) | smooth(55, weighted=false)
+_canopy = loft([cabin(860, 812, 930, -2150), cabin(930, 806, 800, -2110), cabin(1045, 786, 625, -2010), cabin(1200, 748, 375, -1720),
+  cabin(1340, 700, 140, -1432), cabin(1408, 668, 25, -1296), cabin(1438, 610, -60, -1210), cabin(1446, 470, -130, -1130)]) | subsurf(2) | smooth(55, weighted=false)
 def frontDlo(o) = sideView([(722 + o, 906 - o), (98 + o, 1356 + o), (-292 + o, 1368 + o), (-292 + o, 912 - o)], -1000, 1000) | bevel(vertical, 16, 3)
 def rearDlo(o) = sideView([(-345 - o, 914 - o), (-345 - o, 1368 + o), (-1005 - o, 1356 + o), (-1110 - o, 1280 + o), (-1205 - o, 1150 + o), (-1262 - o, 1010), (-1272 - o, 955 - o)], -1000, 1000) | bevel(vertical, 16, 3)
 def screen(o) = frontView([(-712 - o, 895 - o), (712 + o, 895 - o), (695 + o, 1010), (640 + o, 1290), (585 + o, 1392 + o), (-585 - o, 1392 + o), (-640 - o, 1290), (-695 - o, 1010)], 0, 1300) | bevel(vertical, 30, 3)
@@ -116,7 +116,7 @@ def backlight(o) = frontView([(-640 - o, 1044 - o), (640 + o, 1044 - o), (622 + 
 _sides = both(frontView([(772, 860), (1100, 860), (1100, 1460), (624, 1460), (628, 1408), (660, 1340), (708, 1200), (746, 1045), (766, 930)], -2400, 1400))
 def apertures(o) = frontDlo(o) | add(rearDlo(o)) | intersect(_sides) | add(screen(o)) | add(backlight(o))
 _inner = _canopy | scale(.962, .985, .985) | move(0, -12, 0)
-windows = _canopy | mat("laminated", color=(.42,.5,.46), transmission=.8, ior=1.5, roughness=.02, metallic=0)
+windows = _canopy | mat("laminated", color=(.42,.5,.46), transmission=.8, ior=1.5, roughness=.05, metallic=0)
 _shell = _canopy | scale(1.012, 1.004, 1.004) | cut(_inner)
 pillars = enamel(_shell | cut(apertures(9)) | smooth(55, weighted=false))
 glassSeals = rubber(_shell | intersect(apertures(9)) | cut(apertures(0)))
@@ -132,22 +132,21 @@ def roundRect(w, d, r) = [(w / 2 - r + r * cos(a * pi / 12), d / 2 - r + r * sin
 _shellPath = [(-237, 0, 14), (237, 0, 14), (226, 0, 214), (221, 0, 236), (208, 0, 250), (190, 0, 254), (-190, 0, 254), (-208, 0, 250), (-221, 0, 236), (-226, 0, 214)]
 grilleShell = chrome(grilleSet(sweep(roundRect(36, 30, 11), _shellPath, closed=true) | move(0, -18, 0) | add(box(400, 70, 22, at=(0, -42, 254)) | bevel(sharp, 10, 3))))
 grilleBack = dark(grilleSet(box(470, 20, 240, at=(0, -60, 130))))
-grilleSlats = grilleSet(box(440, 20, 4) | array(19, step=(0, 0, 11.6)) | move(0, -24, 30)) | mat("louvre", color=(.5,.51,.53), metallic=.9, roughness=.24)
-grilleBar = chrome(grilleSet(box(12, 24, 226, at=(0, -16, 134)) | bevel(vertical, 4, 2)))
+grilleSlats = grilleSet(box(440, 22, 7) | array(9, step=(0, 0, 23.5)) | move(0, -26, 34) | add(box(5, 22, 206) | array(8, step=(55, 0, 0)) | move(-192.5, -26, 128))) | mat("louvre", color=(.42,.43,.45), metallic=.9, roughness=.22)
+grilleBar = chrome(grilleSet(box(16, 26, 226, at=(0, -16, 134)) | bevel(vertical, 5, 2)))
 def armOf(a) = extrude2d([(-3.2, 0), (3.2, 0), (0, 27)], -1.6, 1.6) | rot(90, 0, 0) | rot(0, a, 0)
 _star = torus(28, 2.2, segs=48, rings=8) | rot(90, 0, 0) | add(armOf(0) | add(armOf(120)) | add(armOf(240)))
 star = chrome(_star | move(0, 0, 36) | add(cyl(9, 26, z0=0) | add(cyl(16, 6, z0=0))) | rot(11, 0, 0) | move(0, 1990, 786))
 frontPanel = dark(box(1560, 50, 190, at=(0, 1960, 620)))
 def lampBox(x0, x1, z0, z1, d) = extrude2d([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], 0, d) | bevel(vertical, 10, 3) | rot(90, 0, 0)
 lampRecess = dark(both(lampBox(266, 666, 534, 706, 50) | move(0, 1985, 0)))
-reflectors = both(lampBox(270, 662, 538, 702, 8) | move(0, 1992, 0)) | mat("headlight", color=(.78,.8,.83), metallic=.92, roughness=.14)
+reflectors = both(lampBox(270, 662, 538, 702, 8) | move(0, 1992, 0)) | mat("headlight", color=(.78,.8,.83), metallic=.92, roughness=.06)
 def bowl(r) = revolve([(0, 2), (r * .45, 4), (r * .8, 12), (r, 26), (r + 6, 26), (r + 6, 0), (0, 0)], segs=48) | rot(-90, 0, 0)
-lampBowls = both(bowl(76) | scale(1.6, 1, .98) | move(396, 1994, 621) | add(bowl(60) | scale(1.02, 1, 1.2) | move(590, 1994, 620))) | mat("reflector", color=(.8,.81,.82), metallic=1, roughness=.3)
-bulbCaps = chrome(both(cyl(13, 22, axis=y, at=[(396, 2006, 622), (590, 2006, 620)])))
+lampBowls = both(bowl(50) | move(334, 1994, 620) | add(bowl(68) | scale(1.52, 1, .94) | move(528, 1994, 620))) | mat("headlight", color=(.78,.8,.83), metallic=.92, roughness=.06)
+bulbCaps = chrome(both(cyl(12, 20, axis=y, at=[(334, 2006, 620), (528, 2006, 620)])))
 # One flush lens per side: a faint glass plate carrying dense vertical prism flutes that blur the reflectors.
-def glassy(m) = m | mat("crystal", color=(.82,.86,.9), roughness=.02, metallic=.25, alpha=.2)
+def glassy(m) = m | mat("crystal", color=(.86,.9,.93), roughness=.02, metallic=.3, alpha=.14)
 lenses = glassy(both(lampBox(266, 664, 534, 706, 9) | move(0, 2038, 0)))
-lensFlutes = both(box(3.2, 3, 164) | bevel(vertical, 1.4, 2) | array(66, step=(6, 0, 0)) | move(272, 2036, 620)) | mat("prism", color=(.78,.8,.84), metallic=.55, roughness=.06, alpha=.42)
 cornerLenses = glassy(both(extrude2d(_cornerBand, 534, 706)))
 cornerFlutes = both(union([cyl(1.8, 166, at=(x, y, 620)) for (x, y) in [(680, 2036), (700, 2036.5), (720, 2036.5), (740, 2036.5), (760, 2036.5), (780, 2036.5), (797, 2033), (810, 2025), (819, 2014), (826, 2002), (831, 1989), (835, 1976), (838.5, 1962), (841.5, 1946), (844, 1929)]])) | mat("prism", color=(.78,.8,.84), metallic=.55, roughness=.06, alpha=.42)
 cornerReflectors = both(extrude2d(_cornerBand, 536, 704) | move(-660, -1900, 0) | scale(.97, .9, 1) | move(654, 1900, 0)) | mat("reflector", color=(.8,.81,.82), metallic=1, roughness=.3)
@@ -159,9 +158,13 @@ sideMarkers = both(box(8, 52, 20, at=(874, 931, 556)) | bevel(vertical, 3, 2)) |
 taillights = tailBand(663, 790) | mat("taillight", color=(.62,.03,.04), metallic=.25, roughness=.1)
 tailSmoke = tailBand(797, 853) | mat("smoke", color=(.36,.36,.37), metallic=.55, roughness=.1)
 tailDivider = dark(tailBand(790, 797))
-def flute(z) = tube([(345 + max(0, 722 - z) * 1.29, -2597.5, z), (505, -2594, z), (705, -2587.5, z), (790, -2577.5, z), (822, -2566.5, z), (834.5, -2545, z), (841.5, -2520, z), (845.5, -2490, z), (847.5, -2450, z)], r=2.6) | intersect(_tailShape)
-tailFlutes = both(union([flute(z) for z in [676, 692, 708, 724, 740, 756, 772]])) | mat("taillight", color=(.62,.03,.04), metallic=.25, roughness=.1)
-smokeFlutes = both(union([flute(z) for z in [810, 826, 842]])) | mat("smoke", color=(.36,.36,.37), metallic=.55, roughness=.1)
+tailSurround = dark(both(tube([(350, -2599.6, 856.5), (505, -2598.6, 856.5), (700, -2597.6, 856.5), (790, -2599.8, 856.5), (808, -2598.8, 856.5), (820, -2588.6, 856.5), (832, -2563, 856.5), (838.6, -2533.8, 856.5),
+  (844.8, -2500, 856.5), (849.3, -2455, 856.5), (846.6, -2500, 775), (843, -2530, 715), (832.4, -2560, 659.5), (820, -2588.6, 659.5), (808, -2598.8, 659.5), (790, -2599.8, 659.5), (700, -2597.6, 659.5),
+  (505, -2598.6, 659.5), (342, -2599.6, 659.5), (346, -2599.6, 758), (350, -2599.6, 856.5)], r=3.4)))
+def flute(z) = tube([(342 + (853 - z) * .042, -2599.4, z), (505, -2598.4, z), (700, -2597.4, z), (790, -2599.5, z), (808, -2598.5, z), (820, -2588.4, z), (832, -2562.8, z), (838.4, -2533.6, z), (844.6, -2500, z), (849.1, -2450, z)], r=3.6) | intersect(_tailShape)
+# The flutes use the game's darker lit "tailcore" red, so the ribbing still reads when the lamps glow at night.
+tailFlutes = both(union([flute(z) for z in [676, 694, 712, 730, 748, 766, 783]])) | mat("tailcore", color=(.55,.025,.035), metallic=.25, roughness=.1)
+smokeFlutes = both(union([flute(z) for z in [812, 831]])) | mat("smoke", color=(.36,.36,.37), metallic=.55, roughness=.1)
 plateBar = chrome(box(560, 14, 14, at=(0, -2604, 722)) | bevel(sharp, 5, 2))
 tailStar = chrome(_star | scale(1.2, 1, 1.2) | rot(180, 0, 0) | move(0, -2601, 790))
 
@@ -169,11 +172,11 @@ tailStar = chrome(_star | scale(1.2, 1, 1.2) | rot(180, 0, 0) | move(0, -2601, 7
 _tyre = revolve([(190, 95), (195, 100), (203, 102), (220, 105), (250, 108), (278, 106), (296, 101), (308, 93), (314.5, 82), (317, 66), (317.5, 40), (317.5, -40), (317, -66), (314.5, -82), (308, -93), (296, -101), (278, -106), (250, -108), (220, -105), (203, -102), (195, -100), (190, -95), (190, 95)], segs=96) | mat("tyre", color=(.055,.055,.06), roughness=.82)
 _wall = torus(266, 1.4, segs=96, rings=6, at=(0, 0, 108)) | add(torus(226, 1.2, segs=96, rings=6, at=(0, 0, 105.5))) | add(box(2.2, 16, 3) | move(246, 0, 108) | radial(72, axis=z)) | mat("tread", color=(.04,.04,.045), roughness=.9)
 _rimLip = revolve([(184, 90), (194, 90), (196, 96), (189, 98), (184, 96)], segs=96) | mat("steel", color=(.25,.26,.27), metallic=.7, roughness=.4)
-_slot = extrude2d([(104 * cos(a * pi / 180), 104 * sin(a * pi / 180)) for a in [-5, 0, 5]] + [(172 * cos(a * pi / 180), 172 * sin(a * pi / 180)) for a in [19, 12, 5, -2]], 60, 130)
-_cover = revolve([(0, 113), (40, 113), (46, 110), (54, 105), (100, 103), (150, 99), (180, 95), (192, 91), (197, 85), (197, 72), (0, 72)], segs=96) | cut(_slot | radial(8, axis=z)) | mat("hubcap", color=(.8,.81,.82), metallic=.5, roughness=.3)
+_slot = extrude2d([(168 + 19 * cos(a * pi / 180), 19 * sin(a * pi / 180)) for a in [-90, -60, -30, 0, 30, 60, 90]] + [(138 + 12 * cos(a * pi / 180), 12 * sin(a * pi / 180)) for a in [90, 135, 180, 225, 270]], 60, 130)
+_cover = revolve([(0, 113), (52, 113), (58, 111), (64, 106), (100, 104), (140, 100), (175, 95), (192, 90), (197, 84), (197, 72), (0, 72)], segs=96) | add(torus(60, 4, segs=64, rings=8, at=(0, 0, 110))) | cut(_slot | radial(10, axis=z)) | cut(cyl(7, 40, z0=95, at=[(40 * cos(2 * pi * i / 5), 40 * sin(2 * pi * i / 5), 0) for i in range(5)])) | mat("hubcap", color=(.8,.81,.82), metallic=.5, roughness=.3)
 _slotShadow = dark(revolve([(95, 74), (186, 74), (186, 78), (95, 78), (95, 74)], segs=96))
-_hubStar = chrome(_star | rot(-90, 0, 0) | scale(1.15, 1.15, 1) | move(0, 0, 114))
-_bolts = dark(cyl(6, 4, z0=102, at=[(76 * cos(2 * pi * i / 5), 76 * sin(2 * pi * i / 5), 0) for i in range(5)]))
+_hubStar = chrome(_star | rot(-90, 0, 0) | scale(.75, .75, 1) | move(0, 0, 114) | add(cyl(22, 2, z0=113)))
+_bolts = dark(cyl(7, 4, z0=98, at=[(40 * cos(2 * pi * i / 5), 40 * sin(2 * pi * i / 5), 0) for i in range(5)]))
 def corner(m, sign, pos) = m | rot(0, 90 * sign, 0) | move(hub * sign, pos, radius)
 tyreFL = corner(_tyre, -1, axle) | group("wheel_fl", pivot=(-hub, axle, radius))
 tyreFR = corner(_tyre, 1, axle) | group("wheel_fr", pivot=(hub, axle, radius))
@@ -209,7 +212,7 @@ def cloth(m) = m | mat("cloth", color=(.2,.2,.205), roughness=.92)
 seats = cloth(both(box(500, 520, 130, at=(380, -120, 520)) | bevel(sharp, 40, 3) | add(box(500, 120, 560, at=(380, -420, 820)) | bevel(sharp, 45, 3) | rot(-12, 0, 0) | move(0, -100, 175))))
 headrests = cloth(both(box(260, 90, 170, at=(380, -560, 1185)) | bevel(sharp, 40, 3)))
 rearBench = cloth(box(1400, 520, 150, at=(0, -1050, 560)) | bevel(sharp, 50, 3) | add(box(1400, 140, 520, at=(0, -1300, 860)) | bevel(sharp, 50, 3)))
-parcelShelf = rubber(box(1400, 330, 30, at=(0, -1520, 990)))
+parcelShelf = rubber(box(1400, 420, 30, at=(0, -1760, 1020)))
 dash = rubber(box(1500, 420, 220, at=(0, 560, 830)) | bevel(sharp, 70, 3))
 binnacle = rubber(box(420, 160, 90, at=(-370, 420, 920)) | bevel(sharp, 40, 3))
 steering = rubber(torus(190, 16, segs=48, rings=10) | rot(62, 0, 0) | move(-370, 260, 880) | add(box(120, 80, 70) | rot(62, 0, 0) | move(-370, 280, 870)))
@@ -223,7 +226,7 @@ rearJamb = seam([(850.3, -1272, 950), (859.8, -1262, 905), (869.2, -1245, 850), 
 cladJambs = seam([(879.4, 800, 524), (879.7, 800, 442.75), (879.1, 800, 366.5), (878.4, 800, 290.25), (869.1, 800, 214.0)]) | add(seam([(879.4, -302, 524), (879.7, -302, 442.75), (879.0, -302, 366.5), (878.4, -302, 290.25), (869.0, -302, 214.0)])) | add(seam([(878.6, -1010, 535), (878.3, -1010, 442.75), (877.6, -1010, 366.5), (876.9, -1010, 290.25), (867.6, -1010, 214.0)]))
 bonnetLine = seam([(780, 2034, 742), (788, 2000, 760), (796, 1940, 769.6), (803, 1800, 783.5), (808, 1600, 804.3), (810, 1400, 825), (810, 1200, 843.5), (810, 1000, 859.1), (808, 880, 868.7), (806, 845, 872.4)])
 cowl = rubber(tube([(-790, 842, 878), (-650, 845, 887), (-520, 845, 893), (-390, 845, 897), (-260, 845, 900), (-130, 845, 901.5), (0, 845, 902), (130, 845, 901.5), (260, 845, 900), (390, 845, 897), (520, 845, 893), (650, 845, 887), (790, 842, 878)], r=7))
-bootLine = seam([(800, -1790, 1013), (801, -1900, 1018), (801, -2100, 1024.5), (797, -2300, 1029.8), (790, -2450, 1033.8), (782, -2530, 1034.9), (776, -2568, 1031), (772, -2590, 1010), (770, -2598, 960), (700, -2600, 856), (345, -2602, 856), (342, -2600, 720), (342, -2598, 600), (342, -2596, 578)])
+bootLine = seam([(800, -1790, 1013), (801, -1900, 1018), (801, -2100, 1024.5), (797, -2300, 1029.8), (790, -2450, 1033.8), (782, -2530, 1034.9), (784, -2568, 1031), (787, -2588, 1012), (789, -2594, 975), (790, -2594.1, 864), (700, -2595.8, 864), (345, -2598.2, 864), (343, -2598, 760), (341, -2597, 640), (340, -2596, 580)])
 # Pull handles sit just under the shoulder crease, on a dark recessed plate.
 def handle(y, z, u) = chrome(both(box(18, 135, 24) | bevel(sharp, 7, 3) | move(u + 9, y, z))) | add(rubber(both(box(6, 150, 40) | bevel(sharp, 8, 2) | move(u + 1, y, z))))
 handles = handle(-180, 790, 870.4) | add(handle(-1120, 818, 872.2))

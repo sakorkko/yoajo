@@ -19,7 +19,7 @@ function bank(s:number){
 const west=bank(start),east=bank(end)
 function deck(s:number){
   const t=(s-start)/(end-start)
-  return west+(east-west)*t+1.8*Math.sin(Math.PI*t)+1.2*Math.min(1,(s-start)/21,(end-s)/14)
+  return west+(east-west)*t+1.8*Math.sin(Math.PI*t)+1.2*T.MathUtils.smoothstep(Math.min(s-start,(end-s)*1.5),0,21)
 }
 export const rails=[-3.99,3.99].map(o=>[start,end].map(s=>{
   const {x,z}=at(s,o,0)

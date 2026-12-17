@@ -53,7 +53,7 @@ door_light = lamp(box(0.3,0.1,0.1,at=(8.35,-0.12,3.25)))
 # Three entrance steps with a steel handrail, the A-board and the painted boulder on the lawn.
 steps = concrete(union([box(5.7,0.8,0.5,at=(9.85,-0.4,0.25)), box(5.7,0.4,0.33,at=(9.85,-1,0.165)), box(5.7,0.4,0.17,at=(9.85,-1.4,0.085))]))
 handrail = metal(union([tube([(10.2,-1.6,0.95),(10.2,-0.8,1.4),(12.4,-0.8,1.4),(12.4,-1.6,0.95)],r=0.025), cyl(0.025,1.4,segs=8,at=[(10.2,-0.8,0.7),(12.4,-0.8,0.7)])]))
-a_board = white(union([box(0.6,0.04,0.9,at=(0,0,0.45)) | rot(a,0,0) | move(7.4,-2.2,0) for a in [12,-12]]))
+a_board = white(union([box(0.6,0.04,0.9,at=(0,0,-0.45)) | rot(a,0,0) | move(7.4,-2.2,0.88) for a in [12,-12]]))
 boulder = mat(sphere(0.55,segs=12,rings=8) | scale(1.2,1,0.7) | move(14.8,-4.5,0.2), "boulder", color=(0.55,0.45,0.5), emissive=(0.06,0.05,0.06), roughness=0.8)
 
 # Hidden walls: plain windows and the yard door onto the play yard.

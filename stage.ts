@@ -1,4 +1,4 @@
-import {altitude} from './elevation.js'
+import {altitude,roadbed} from './elevation.js'
 import * as T from 'three/webgpu'
 import {mix,smoothstep,texture,uv,vec2,vec3} from 'three/tsl'
 
@@ -59,21 +59,12 @@ export function island(s:number){
   const d=Math.min(...islands.map(c=>Math.abs(s-c)))
   return d<5.5?Math.min(1,(5.5-d)/2.5+.3):0
 }
-// Keep Keskustie above the stream bed sampled by the elevation grid.
-export function smallDeck(x:number,z:number){
-  const dx=x-1077.6,dz=z+130.2
-  const s=-.554*dx+.8325*dz
-  if(Math.abs(s)<23&&Math.abs(.8325*dx+.554*dz)<6.55){
-    const t=Math.min(1,(23-Math.abs(s))/6)
-    return (altitude(x,z)-.61)*(1-t)+(31.86-.007*s)*t
-  }
-}
 export function point(s:number,o=0){
   const i=Math.floor(s)+100,a=heading(s),r=Math.abs(o),side=Math.sign(o)||1
   const p=path[i].clone().lerp(path[i+1],s-Math.floor(s))
   p.x+=o*Math.cos(a);p.z+=o*Math.sin(a)
   const rise=r<island(s)?(crossing(s)?.02:.12):r>outer(s,side)?-.13:r<kerbOffset(s,side)?0:!centre(s)?.13:paved(s,side)?.03:.12
-  p.y=(smallDeck(p.x,p.z)??altitude(p.x,p.z)-.61)-.04*Math.min(1,r/3.7)+rise
+  p.y=roadbed(p.x,p.z)-.61-.04*Math.min(1,r/3.7)+rise
   return p
 }
 

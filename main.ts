@@ -4,7 +4,7 @@ import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
 import {createCar,createTrike} from './car.js'
 import {addNature} from './nature.js'
-import {smallDeck,ground,landCover,bounds} from './stage.js'
+import {ground,landCover,bounds} from './stage.js'
 import {streets} from './streets.js'
 import {coach,playableBus} from './bus.js'
 import {traffic} from './traffic.js'
@@ -13,9 +13,9 @@ import {lighting} from './lights.js'
 import {atmosphere} from './atmosphere.js'
 import * as driving from './driving.js'
 let {vehicle:v,network,mainRoad,place,drive,nearest}=driving
-import {altitude} from './elevation.js'
+import {roadbed} from './elevation.js'
 import {bridgeHeight} from './bridge.js'
-const grade=(x:number,z:number)=>smallDeck(x,z)??bridgeHeight(x,z)??altitude(x,z)-.686
+const grade=(x:number,z:number)=>bridgeHeight(x,z)??roadbed(x,z)-.686
 import town from './town.js'
 
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E

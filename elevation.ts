@@ -1,3 +1,5 @@
+import town from './town.js'
+
 // NLS Finland Elevation model 10 m, sheet S4244, CC BY 4.0.
 // https://www.maanmittauslaitos.fi/en/maps-and-spatial-data/datasets-and-interfaces/product-descriptions/elevation-model-10-m
 // https://creativecommons.org/licenses/by/4.0/
@@ -808,8 +810,8 @@ function rowHeight(x: number, row: number, fraction: number) {
   return cubic(sample(x - 1, row), sample(x, row), sample(x + 1, row), sample(x + 2, row), fraction)
 }
 
-// Returns metres above the Finnish N2000 datum in stage coordinates.
-export function altitude(x: number, z: number) {
+// The DEM in metres above the Finnish N2000 datum, in stage coordinates.
+function terrain(x: number, z: number) {
   const column = (x + 550) / 10
   const row = (z + 2470) / 10
   const i = Math.floor(column)
@@ -823,3 +825,148 @@ export function altitude(x: number, z: number) {
     row - j
   )
 }
+
+// Keskustie crosses the stream on a 46 m deck; `s` runs along it from its middle.
+function deckFrame(x: number, z: number) {
+  const dx = x - 1077.6, dz = z + 130.2
+  const s = -.554 * dx + .8325 * dz, across = .8325 * dx + .554 * dz
+  return {s, across, on: Math.abs(s) < 23 && Math.abs(across) < 6.55}
+}
+// The ground, or Keskustie's deck where it crosses the stream: the deck carries the graded road over.
+export function roadbed(x: number, z: number) {
+  return deckFrame(x, z).on ? bilinear(road, x, z) : altitude(x, z)
+}
+
+// Roads are graded: each way gets a smooth profile along its length, flat across, and the ground
+// blends into it beside the road. Grading is baked at 2 m into premultiplied height and weight grids,
+// first for the main route and then for the town's ways. Within the main route's flat core the ways
+// are held to its height, so they meet it level at junctions; beyond it they take precedence over its
+// banks, so a lane at the foot of its embankment stays down. Water and the stream under the small deck
+// keep their survey.
+const cell = 2, margin = 40
+const ways = [town.route, ...town.roads.map(r => r[2])]
+const xs = ways.flat().map(p => p[0]), zs = ways.flat().map(p => p[1])
+const gx = Math.min(...xs) - margin, gz = Math.min(...zs) - margin
+const gw = Math.ceil((Math.max(...xs) + margin - gx) / cell) + 1, gh = Math.ceil((Math.max(...zs) + margin - gz) / cell) + 1
+const [p1, w1, held, p2, w2] = [0, 1, 2, 3, 4].map(() => new Float32Array(gw * gh))
+
+function bilinear(grid: Float32Array, x: number, z: number) {
+  const u = (x - gx) / cell, v = (z - gz) / cell
+  const i = Math.floor(u), j = Math.floor(v), k = j * gw + i
+  if (i < 0 || j < 0 || i >= gw - 1 || j >= gh - 1) return 0
+  return (grid[k] * (i + 1 - u) + grid[k + 1] * (u - i)) * (j + 1 - v) + (grid[k + gw] * (i + 1 - u) + grid[k + gw + 1] * (u - i)) * (v - j)
+}
+
+// Returns metres above the N2000 datum in stage coordinates, with the roads graded into the terrain.
+export function altitude(x: number, z: number) {
+  const main = bilinear(w1, x, z), core = bilinear(held, x, z)
+  const local = bilinear(w2, x, z) * (1 - core)
+  return (terrain(x, z) * (1 - main) + bilinear(p1, x, z)) * (1 - local) + bilinear(p2, x, z) * (1 - core)
+}
+
+// Water, rasterised by scanline, keeps its surveyed bed; so does the stream under the small deck.
+const open = new Float32Array(gw * gh)
+const river = town.river
+for (let j = 0; j < gh; j++) {
+  const z = gz + j * cell, cuts: number[] = []
+  for (let k = 0, l = river.length - 1; k < river.length; l = k++) {
+    const [x0, z0] = river[k], [x1, z1] = river[l]
+    if ((z0 > z) !== (z1 > z)) cuts.push(x0 + (z - z0) * (x1 - x0) / (z1 - z0))
+  }
+  cuts.sort((a, b) => a - b)
+  const ease = (e: number, a: number, b: number) => Math.min(1, Math.max(0, (e - a) / (b - a)))
+  for (let i = 0; i < gw; i++) {
+    const {s, across} = deckFrame(gx + i * cell, z)
+    open[j * gw + i] = Math.max(ease(Math.abs(s), 13, 17), ease(Math.abs(across), 30, 35))
+  }
+  for (let k = 0; k + 1 < cuts.length; k += 2)
+    for (let i = Math.max(0, Math.ceil((cuts[k] - gx) / cell)); i <= Math.min(gw - 1, (cuts[k + 1] - gx) / cell); i++) open[j * gw + i] = 0
+}
+// Soften the mask over a few metres, so grading eases out at the shore.
+for (const stride of [1, gw]) {
+  const mask = open.slice()
+  for (let c = 0; c < open.length; c++) {
+    let sum = 0
+    for (let o = -2; o <= 2; o++) sum += mask[Math.min(open.length - 1, Math.max(0, c + o * stride))]
+    open[c] = sum / 5
+  }
+}
+
+// Whittaker smoother: the profile closest to the weighted samples for a penalty `stiffness` on its
+// second differences, by a banded LDLᵀ solve. Samples weighted 0 (along the deck) are bridged
+// and heavy ones (the main route's core) are held to, so ways meet it level.
+function smooth(ys: number[], weights: number[], stiffness: number) {
+  const n = ys.length, d = new Float64Array(n), l1 = new Float64Array(n), l2 = new Float64Array(n), h = new Float64Array(n)
+  const a0 = Float64Array.from(weights), a1 = new Float64Array(n), a2 = new Float64Array(n)
+  for (let i = 0; i + 2 < n; i++) {
+    a0[i] += stiffness; a0[i + 1] += 4 * stiffness; a0[i + 2] += stiffness
+    a1[i] -= 2 * stiffness; a1[i + 1] -= 2 * stiffness; a2[i] += stiffness
+  }
+  for (let i = 0; i < n; i++) {
+    d[i] = a0[i] - (i > 0 ? l1[i - 1] ** 2 * d[i - 1] : 0) - (i > 1 ? l2[i - 2] ** 2 * d[i - 2] : 0)
+    l1[i] = (a1[i] - (i > 0 ? l2[i - 1] * l1[i - 1] * d[i - 1] : 0)) / d[i]
+    l2[i] = a2[i] / d[i]
+    h[i] = weights[i] * ys[i] - (i > 0 ? l1[i - 1] * h[i - 1] : 0) - (i > 1 ? l2[i - 2] * h[i - 2] : 0)
+  }
+  for (let i = n - 1; i >= 0; i--) h[i] = h[i] / d[i] - (i + 1 < n ? l1[i] * h[i + 1] : 0) - (i + 2 < n ? l2[i] * h[i + 2] : 0)
+  return h
+}
+
+// Profiles each line every metre and splats it into `p` and `w`. Heights are a Gaussian blend of nearby
+// profile points, with full weight out to the line's `core` half-width, fading to nothing 8 m further;
+// `hold` gets how fully the core holds each cell, easing in over its outer 4 m. Returns the unmasked heights.
+function grade(lines: number[][][], core: (line: number) => number, stiffness: number, p: Float32Array, w: Float32Array, hold: Float32Array) {
+  const kh = new Float64Array(gw * gh), k = new Float64Array(gw * gh), reach = new Float32Array(gw * gh), inside = new Float32Array(gw * gh)
+  lines.forEach((line, n) => {
+    const inner = core(n), edge = inner + 8, r = Math.ceil(edge / cell)
+    const points = [line[0]]
+    let l = 1
+    for (let i = 1; i < line.length; i++) {
+      const [x0, z0] = line[i - 1], [x1, z1] = line[i], d = Math.hypot(x1 - x0, z1 - z0)
+      for (; l <= d; l++) points.push([x0 + (x1 - x0) * l / d, z0 + (z1 - z0) * l / d])
+      l -= d
+    }
+    // Sample the terrain, or the main route where its core holds, which is far more binding.
+    const cores = points.map(([x, z]) => bilinear(held, x, z))
+    const weights = points.map(([x, z], m) => deckFrame(x, z).on ? 0 : 1 + 1e4 * cores[m])
+    // The cycle paths along the deck's sides have nothing to be profiled on.
+    if (weights.filter(Boolean).length < 2) return
+    const heights = smooth(points.map(([x, z], m) => cores[m] ? bilinear(p1, x, z) / bilinear(w1, x, z) : terrain(x, z)), weights, stiffness)
+    points.forEach(([x, z], m) => {
+      const h = heights[m], ci = Math.round((x - gx) / cell), cj = Math.round((z - gz) / cell)
+      for (let j = Math.max(0, cj - r); j <= Math.min(gh - 1, cj + r); j++) {
+        for (let i = Math.max(0, ci - r); i <= Math.min(gw - 1, ci + r); i++) {
+          const d2 = (gx + i * cell - x) ** 2 + (gz + j * cell - z) ** 2
+          if (d2 > edge * edge) continue
+          const c = j * gw + i, kernel = Math.exp(-d2 / 32), d = Math.sqrt(d2)
+          const t = Math.min(1, (edge - d) / 8), u = Math.min(1, Math.max(0, (inner - d) / 4))
+          k[c] += kernel; kh[c] += kernel * h
+          reach[c] = Math.max(reach[c], t * t * (3 - 2 * t))
+          inside[c] = Math.max(inside[c], u * u * (3 - 2 * u))
+        }
+      }
+    })
+  })
+  for (let c = 0; c < gw * gh; c++) {
+    w[c] = reach[c] * open[c]
+    p[c] = w[c] && w[c] * kh[c] / k[c]
+    hold[c] = inside[c] * open[c]
+  }
+  return Float32Array.from(kh, (h, c) => h / k[c])
+}
+
+// Split ways at the few implausible jumps between OSM nodes, as the street meshes do.
+const pieces: number[][][] = [], kinds: string[] = []
+for (const [kind, , coords] of town.roads) {
+  let piece = [coords[0]]
+  for (let i = 1; i <= coords.length; i++) {
+    if (i < coords.length && Math.hypot(coords[i][0] - coords[i - 1][0], coords[i][1] - coords[i - 1][1]) <= 500) piece.push(coords[i])
+    else {
+      if (piece.length > 1) {pieces.push(piece); kinds.push(kind)}
+      piece = [coords[i]]
+    }
+  }
+}
+// The main route's surface before masking, which the deck carries over the stream.
+const road = grade([town.route], () => 12, 3e4, p1, w1, held)
+grade(pieces, n => kinds[n] === 'footway' || kinds[n] === 'cycleway' ? 2.5 : kinds[n] === 'service' ? 4.5 : 5.6, 1e4, p2, w2, new Float32Array(gw * gh))

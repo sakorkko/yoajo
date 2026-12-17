@@ -1,6 +1,6 @@
 import town from './town.js'
-import {altitude} from './elevation.js'
-import {smallDeck,point,length,junctions,centreSpan,kerbOffset,outer,paved,island,islands} from './stage.js'
+import {roadbed} from './elevation.js'
+import {point,length,junctions,centreSpan,kerbOffset,outer,paved,island,islands} from './stage.js'
 
 import {bridgeHeight,rails} from './bridge.js'
 
@@ -77,7 +77,7 @@ function surface(x:number,z:number){
 export function onGrass(x:number,z:number){return surface(x,z)===grass}
 export function groundHeight(x:number,z:number){
   const type=surface(x,z)
-  return smallDeck(x,z)??bridgeHeight(x,z)??altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78)
+  return bridgeHeight(x,z)??roadbed(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78)
 }
 
 // Check the car footprint rather than constraining the centre to a street.

@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {addBridge} from './bridge.js'
+import {addCrossings} from './crossings.js'
 import {addBuildings} from './buildings.js'
 import {addChurches} from './churches.js'
 import {townProps} from './townProps.js'
@@ -8,7 +9,7 @@ import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOf
 
 // The main route and the roundabout, sampled densely enough to follow the graded ground, with the buildings,
 // street furniture and bridge along them. Returns the street lamps' positions.
-export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material){
+export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAsphalt:T.Material){
   addBuildings(scene)
   addChurches(scene)
   const lamps=townProps(scene)
@@ -163,5 +164,6 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material){
     plate.rotation.y=-heading(s-7);scene.add(plate)
   }
   addBridge(scene,lamps,asphalt)
+  addCrossings(scene,lamps,sideAsphalt,grass)
   return lamps
 }

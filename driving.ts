@@ -93,7 +93,7 @@ export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:num
   v.angle+=yaw*dt
   const step=v.speed*dt
   const x=p.x+step*Math.sin(v.angle-v.slip),z=p.z-step*Math.cos(v.angle-v.slip)
-  if(blocked(x,z,v.angle,v)){
+  if(blocked(x,z,v.angle,v,p.y)){
     v.angle=oldAngle
     v.slip=0
     v.speed=v.lift=0
@@ -102,6 +102,6 @@ export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:num
   p.x=x;p.z=z
   v.road=nearest(x,z)
   v.km+=Math.abs(step)*.001
-  p.y=MathUtils.damp(p.y,groundHeight(x,z),26,dt)
+  p.y=MathUtils.damp(p.y,groundHeight(x,z,p.y),26,dt)
   return step
 }

@@ -1,0 +1,420 @@
+import * as T from 'three/webgpu'
+import {altitude} from './elevation.js'
+import {obstacle} from './surfaces.js'
+import {waterMaterial} from './bridge.js'
+
+// Local 2D frame along a straight road/path crossing: `s` runs northbound along (ux, uz), `o` runs east along (ex, ez).
+type Frame={cx:number,cz:number,ux:number,uz:number,ex:number,ez:number}
+const frame=(x0:number,z0:number,x1:number,z1:number):Frame=>{
+  const l=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/l,uz=(z1-z0)/l
+  return {cx:(x0+x1)/2,cz:(z0+z1)/2,ux,uz,ex:-uz,ez:ux}
+}
+const toWorld=({cx,cz,ux,uz,ex,ez}:Frame,s:number,o:number):[number,number]=>[cx+s*ux+o*ex,cz+s*uz+o*ez]
+const toLocal=({cx,cz,ux,uz,ex,ez}:Frame,x:number,z:number):[number,number]=>{
+  const dx=x-cx,dz=z-cz
+  return [dx*ux+dz*uz,dx*ex+dz*ez]
+}
+
+// 1. Itäpuolentie stream bridge (OSM road[135]: 1283.8,-41.9 -> 1289.2,-58.2, length 17.17 m)
+//    and separate west footbridge (OSM road[137]: 1274.5,-44.5 -> 1280.2,-60.6, length 17.08 m).
+const stream=frame(1283.8,-41.9,1289.2,-58.2)
+const foot=frame(1274.5,-44.5,1280.2,-60.6)
+// 2. Itäpuolentie pedestrian/cycle underpass next to Hakkauksentie and the sports arena (centre 1203.09, 193.72).
+const under:Frame={cx:1203.09,cz:193.72,ux:.3242,uz:-.9460,ex:.9460,ez:.3242}
+
+const streamSpan=8.6,footSpan=8.54,blendSpan=12
+const underPortal=3.8,underBlend=12,underSplitY=30.8
+const waterY=27.3
+
+function deckLine(f:Frame,half:number){
+  const a=altitude(...toWorld(f,-half,0))-.69,b=altitude(...toWorld(f,half,0))-.69
+  return (s:number)=>a+(b-a)*(s+half)/(2*half)
+}
+const roadDeck=deckLine(stream,blendSpan)
+const footDeck=deckLine(foot,blendSpan)
+const underDeck=deckLine(under,underBlend)
+
+// Open stream water corridor around the Itäpuolentie crossing, marked solid under the bridges in surfaces.ts.
+export const streamWater:number[][]=[
+  [-45,-14],[-18,-7],[12,-7],[45,-20],[45,10],[12,6],[-18,6],[-45,2],
+].map(([o,s])=>toWorld(stream,s,o))
+
+// Deck height for the stream road bridge, west footbridge, and the upper road deck over the Hakkauksentie underpass.
+// When `y` is below `underSplitY`, the underpass returns undefined so vehicles on the lower cycleway follow the tunnel floor.
+export function crossingHeight(x:number,z:number,y?:number){
+  const [ss,so]=toLocal(stream,x,z)
+  if(Math.abs(ss)<=blendSpan&&Math.abs(so)<=4.6)return roadDeck(ss)
+  const [fs,fo]=toLocal(foot,x,z)
+  if(Math.abs(fs)<=blendSpan&&Math.abs(fo)<=2.1)return footDeck(fs)
+  if(y===undefined||y>=underSplitY){
+    const [us,uo]=toLocal(under,x,z)
+    if(Math.abs(us)<=underBlend&&Math.abs(uo)<=5.0)return underDeck(us)
+  }
+}
+
+// Two-level collision at the Hakkauksentie underpass: upper road railings stop traffic above, while lower tunnel
+// concrete walls and flared wing walls guide path users underneath (and reject tall coaches).
+export function crossingBlocked(x:number,z:number,y?:number,bus=false){
+  const [s,o]=toLocal(under,x,z)
+  if(Math.abs(s)>12||Math.abs(o)>9.5)return false
+  if(y===undefined||y>=underSplitY)return Math.abs(o)>3.92&&Math.abs(o)<4.58
+  if(Math.abs(o)<5.3)return bus||Math.abs(s)>1.86
+  const t=(Math.abs(o)-5.3)/3.7
+  const wall=1.95+t*2.4
+  return Math.abs(s)>wall-.15&&Math.abs(s)<wall+.65
+}
+
+// Build the stream bridge, its separate west footbridge, the stream water surface, and the Hakkauksentie underpass.
+export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Material,lawn:T.Material){
+  const batches=new Map<number,T.Matrix4[]>(),obj=new T.Object3D()
+  const concrete=0x9a9d97,concreteLight=0xa8aaa4,concreteDark=0x828681
+  const sage=0x92a491,galv=0xadb4b7,postGrey=0x767f83,led=0xfff2d8
+
+  // Add a box positioned in a local crossing frame: (s, o) horizontal, y world elevation, sizes (along, height, across).
+  function addBox(f:Frame,s:number,o:number,y:number,along:number,height:number,across:number,color:number,turn=0,pitch=0){
+    const [x,z]=toWorld(f,s,o)
+    const yaw=Math.atan2(f.ux,f.uz)+turn
+    obj.position.set(x,y,z)
+    obj.rotation.set(pitch,yaw,0,'YXZ')
+    obj.scale.set(across,height,along)
+    obj.updateMatrix()
+    if(!batches.has(color))batches.set(color,[])
+    batches.get(color)!.push(obj.matrix.clone())
+  }
+
+  // W-section steel guard rail beam (unit length along local z), matching townProps.ts.
+  const wave=[[0,-.155],[.075,-.11],[.075,-.06],[0,-.015],[0,.015],[.075,.06],[.075,.11],[0,.155]]
+  const beamGeo=new T.ExtrudeGeometry(
+    new T.Shape([...wave,...wave.map(([x,y])=>[x-.02,y]).reverse()].map(([x,y])=>new T.Vector2(x,y))),
+    {depth:1,bevelEnabled:false}
+  ).translate(0,0,-.5)
+  const beamMats:T.Matrix4[]=[]
+  function addBeam(a:T.Vector3,b:T.Vector3,flip=false){
+    const p=flip?b:a,q=flip?a:b
+    const d=q.clone().sub(p),l=d.length()
+    obj.position.copy(p).add(q).multiplyScalar(.5)
+    obj.rotation.set(-Math.asin(d.y/l),Math.atan2(d.x,d.z),0,'YXZ')
+    obj.scale.set(1,1,l)
+    obj.updateMatrix()
+    beamMats.push(obj.matrix.clone())
+  }
+  function addBar(a:T.Vector3,b:T.Vector3,w:number,h:number,color:number){
+    const d=b.clone().sub(a),l=d.length()
+    obj.position.copy(a).add(b).multiplyScalar(.5)
+    obj.rotation.set(-Math.asin(d.y/l),Math.atan2(d.x,d.z),0,'YXZ')
+    obj.scale.set(w,h,l)
+    obj.updateMatrix()
+    if(!batches.has(color))batches.set(color,[])
+    batches.get(color)!.push(obj.matrix.clone())
+  }
+
+  // Side-road asphalt buffer matching sideroads.ts vertex attributes so bridge decks blend seamlessly into Itäpuolentie & paths.
+  const aPos:number[]=[],aUv:number[]=[],aCol:number[]=[],aLane:number[]=[],aMarks:number[]=[],aIdx:number[]=[]
+  function asphaltStrip(f:Frame,s0:number,s1:number,steps:number,half:number,yAt:(s:number)=>number,tint:[number,number,number],dashes:[number,number],edgeLine:number,paint:number,rag:number){
+    const cols=[-1,-.5,0,.5,1],n=cols.length
+    const base=aPos.length/3
+    for(let i=0;i<=steps;i++){
+      const s=s0+(s1-s0)*i/steps,y=yAt(s)
+      for(const c of cols){
+        const o=c*half,[x,z]=toWorld(f,s,o)
+        aPos.push(x,y,z);aUv.push(x/8,z/8);aCol.push(...tint)
+        aLane.push(o,half+.06,s+100,c?rag:0)
+        aMarks.push(dashes[0],dashes[1],c&&edgeLine?edgeLine:99,paint)
+      }
+      if(i)for(let j=1;j<n;j++){
+        const a=base+(i-1)*n+j-1,b=a+1,c=a+n,d=c+1
+        aIdx.push(a,b,c,c,b,d)
+      }
+    }
+  }
+
+  // Sloped grass/gravel embankment skirts (using `lawn` material) to close coarse 5 m terrain gaps around abutments & wing walls.
+  const gPos:number[]=[],gUv:number[]=[],gCol:number[]=[],gIdx:number[]=[]
+  function skirt(f:Frame,s0:number,s1:number,steps:number,oIn:number,oOut:number,yIn:(s:number)=>number,col:[number,number,number]=[.86,.94,.8]){
+    const base=gPos.length/3,flip=oOut<oIn
+    for(let i=0;i<=steps;i++){
+      const s=s0+(s1-s0)*i/steps
+      const pIn:[number,number]=[oIn,yIn(s)],pOut:[number,number]=[oOut,altitude(...toWorld(f,s,oOut))-.84]
+      for(const [o,y] of flip?[pOut,pIn]:[pIn,pOut]){
+        const [x,z]=toWorld(f,s,o)
+        gPos.push(x,y,z);gUv.push(x/6,z/6);gCol.push(...col)
+      }
+      if(i){const a=base+(i-1)*2;gIdx.push(a,a+1,a+2,a+2,a+1,a+3)}
+    }
+  }
+
+  // Smooth sloped concrete prisms for flared wing walls (no stair-stepping).
+  const wPos:number[]=[],wIdx:number[]=[]
+  function wingWall(f:Frame,s0:number,o0:number,yTop0:number,s1:number,o1:number,yTop1:number,yBot:number,thick=.42){
+    const [x0,z0]=toWorld(f,s0,o0),[x1,z1]=toWorld(f,s1,o1)
+    const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz),nx=-dz/l*(thick/2),nz=dx/l*(thick/2)
+    const b=wPos.length/3
+    for(const [x,z,yt] of [[x0,z0,yTop0],[x1,z1,yTop1]] as const)
+      for(const s of [-1,1])
+        for(const y of [yBot,yt])wPos.push(x+s*nx,y,z+s*nz)
+    // 0:p0-b, 1:p0-t, 2:p0+b, 3:p0+t, 4:p1-b, 5:p1-t, 6:p1+b, 7:p1+t
+    const quad=(a:number,c:number,d:number,e:number)=>wIdx.push(b+a,b+c,b+d,b+a,b+d,b+e)
+    quad(0,4,5,1);quad(2,3,7,6);quad(1,5,7,3);quad(0,2,6,4);quad(4,6,7,5);quad(0,1,3,2)
+  }
+
+  // Stream water surface across the stream valley east and west of Itäpuolentie (stops well east of Keskustie's culvert).
+  const basin=[[-135,-36],[85,-36],[85,36],[-135,36]].map(([o,s])=>{
+    const [x,z]=toWorld(stream,s,o)
+    return new T.Vector2(x,-z)
+  })
+  const water=new T.Mesh(
+    new T.ShapeGeometry(new T.Shape(basin)),
+    waterMaterial(stream.cx-4.7*stream.ex,stream.cz-4.7*stream.ez,stream.ux,stream.uz,70,2)
+  )
+  water.rotation.x=-Math.PI/2
+  water.position.y=waterY
+  scene.add(water)
+
+  // === 1. STREAM ROAD BRIDGE ===
+  const roadLift=.011
+  asphaltStrip(stream,-12.6,12.6,24,3.95,s=>roadDeck(s)+roadLift,[1.5,1.31,1.28],[3,9],3.35,.45,.002)
+  // Concrete deck slab, twin edge beams (visible from the side and bank) and deep concrete abutments into the banks.
+  const rMid=roadDeck(0),rSlope=Math.atan2(roadDeck(streamSpan)-roadDeck(-streamSpan),2*streamSpan)
+  addBox(stream,0,0,rMid-.35,2*streamSpan+.2,.64,8.66,concrete,0,-rSlope)
+  for(const side of [-1,1]){
+    addBox(stream,0,side*4.14,rMid-.28,2*streamSpan+.2,.74,.44,concreteLight,0,-rSlope)
+    // Concrete end pylons with bevelled caps at all four deck corners (as photographed in approach-n.png).
+    for(const end of [-1,1]){
+      const y=roadDeck(end*streamSpan)
+      addBox(stream,end*8.52,side*4.12,y+.46,.42,.98,.36,concreteLight)
+      addBox(stream,end*8.52,side*4.12,y+.97,.34,.05,.28,concreteLight)
+      // Wing cheeks framing the abutment into the grass banks.
+      addBox(stream,end*(streamSpan+1.3),side*4.32,y-1.6,2.6,3.4,.42,concreteDark)
+    }
+    // Bridge railing over water: 8 bays of pale sage-green steel with 2 horizontal rails and an inner W-beam wheel guard.
+    const railA=new T.Vector3(...toWorld(stream,-8.32,side*4.12)).setY(roadDeck(-8.32))
+    const railB=new T.Vector3(...toWorld(stream,8.32,side*4.12)).setY(roadDeck(8.32))
+    for(const h of [.58,.94])addBar(railA.clone().setY(railA.y+h),railB.clone().setY(railB.y+h),.07,.065,sage)
+    addBeam(
+      new T.Vector3(...toWorld(stream,-8.32,side*3.96)).setY(roadDeck(-8.32)+.3),
+      new T.Vector3(...toWorld(stream,8.32,side*3.96)).setY(roadDeck(8.32)+.3),
+      side<0
+    )
+    for(let k=1;k<8;k++){
+      const s=-8.32+k*16.64/8,y=roadDeck(s)
+      addBox(stream,s,side*4.12,y+.48,.075,.96,.075,sage)
+    }
+    // Bridge railing obstacle collider.
+    const [bx,bz]=toWorld(stream,0,side*4.15)
+    obstacle(bx,bz,.45,2*streamSpan+.6,-Math.atan2(stream.ux,stream.uz))
+
+    // Approach W-beam guard rails bolted into the outer faces of the 4 concrete pylons, dipping into the grass at far ends.
+    for(const dir of [-1,1]){
+      const pts:T.Vector3[]=[]
+      for(let i=0;i<=5;i++){
+        const s=dir*(8.72+i*3.75),[x,z]=toWorld(stream,s,side*4.15)
+        const gy=Math.abs(s)<=blendSpan?roadDeck(s):altitude(x,z)-.72
+        pts.push(new T.Vector3(x,gy,z))
+      }
+      for(let i=0;i<pts.length;i++){
+        const p=pts[i]
+        if(i>0){
+          obj.position.set(p.x,p.y+.32,p.z);obj.rotation.set(0,Math.atan2(stream.ux,stream.uz),0)
+          obj.scale.set(.1,.72,.1);obj.updateMatrix()
+          if(!batches.has(postGrey))batches.set(postGrey,[])
+          batches.get(postGrey)!.push(obj.matrix.clone())
+        }
+        if(i+1<pts.length){
+          const a=p.clone(),b=pts[i+1].clone()
+          a.y+=i===0?.58:.56
+          b.y+=i+1===pts.length-1?.2:.56
+          addBeam(a,b,(dir>0)!==(side>0))
+          const mx=(a.x+b.x)/2,mz=(a.z+b.z)/2
+          obstacle(mx,mz,.45,4.0,-Math.atan2(b.x-a.x,b.z-a.z))
+        }
+      }
+      // Approach gravel shoulders & grass bank skirts between abutments and terrain blend edge.
+      const s0=dir>0?8.5:-12.6,s1=dir>0?12.6:-8.5
+      skirt(stream,s0,s1,4,side*3.68,side*4.35,s=>roadDeck(s)-.02,[.82,.77,.71])
+      skirt(stream,s0,s1,4,side*4.32,side*6.8,s=>roadDeck(s)-.06)
+    }
+  }
+  // Full-width concrete abutment walls extending well below the riverbed (y = 26.0) so there are zero gaps at the banks.
+  for(const end of [-1,1]){
+    const y=roadDeck(end*streamSpan),h=y-.5-25.8
+    addBox(stream,end*(streamSpan+.35),0,25.8+h/2,1.2,h,8.8,concreteDark)
+  }
+
+  // === 2. SEPARATE WEST FOOTBRIDGE ===
+  asphaltStrip(foot,-12.6,12.6,24,1.52,s=>footDeck(s)-.008,[.98,.95,.93],[0,1],0,0,0)
+  const fMid=footDeck(0),fSlope=Math.atan2(footDeck(footSpan)-footDeck(-footSpan),2*footSpan)
+  // Thinner concrete slab (0.42 m thick) with proud edge beams clearly visible from Itäpuolentie.
+  addBox(foot,0,0,fMid-.24,2*footSpan+.2,.42,3.76,concreteLight,0,-fSlope)
+  for(const end of [-1,1]){
+    const y=footDeck(end*footSpan),h=y-.36-25.8
+    addBox(foot,end*(footSpan+.3),0,25.8+h/2,1.1,h,3.84,concreteDark)
+  }
+  for(const side of [-1,1]){
+    addBox(foot,0,side*1.70,fMid-.18,2*footSpan+.2,.54,.36,concreteLight,0,-fSlope)
+    // Vertical-picket galvanized steel bridge railing (8 bays, bolted baseplates, dense pickets).
+    const rA=new T.Vector3(...toWorld(foot,-8.48,side*1.72)).setY(footDeck(-8.48))
+    const rB=new T.Vector3(...toWorld(foot,8.48,side*1.72)).setY(footDeck(8.48))
+    for(const [h,thick] of [[1.18,.06],[.24,.045]] as const)addBar(rA.clone().setY(rA.y+h),rB.clone().setY(rB.y+h),.055,thick,galv)
+    for(let k=0;k<=8;k++){
+      const s=-8.48+k*16.96/8,y=footDeck(s)
+      addBox(foot,s,side*1.72,y+.64,.065,1.08,.065,galv)
+      addBox(foot,s,side*1.72,y+.12,.16,.04,.16,galv)
+    }
+    for(let s=-8.32;s<=8.35;s+=.19){
+      const y=footDeck(s)
+      addBox(foot,s,side*1.72,y+.71,.02,.94,.02,galv)
+    }
+    const [fx,fz]=toWorld(foot,0,side*1.72)
+    obstacle(fx,fz,.3,2*footSpan+.4,-Math.atan2(foot.ux,foot.uz))
+
+    // Footbridge approach 3-bar horizontal steel railings (~9 m on both north & south approaches).
+    for(const dir of [-1,1]){
+      const pts:T.Vector3[]=[]
+      for(let i=0;i<=3;i++){
+        const s=dir*(8.48+i*3.0),[x,z]=toWorld(foot,s,side*1.72)
+        const gy=Math.abs(s)<=blendSpan?footDeck(s):altitude(x,z)-.7
+        pts.push(new T.Vector3(x,gy,z))
+      }
+      for(let i=0;i<pts.length;i++){
+        const p=pts[i]
+        if(i>0){
+          obj.position.set(p.x,p.y+.52,p.z);obj.rotation.set(0,Math.atan2(foot.ux,foot.uz),0)
+          obj.scale.set(.055,1.08,.055);obj.updateMatrix()
+          if(!batches.has(galv))batches.set(galv,[])
+          batches.get(galv)!.push(obj.matrix.clone())
+        }
+        if(i+1<pts.length){
+          for(const h of [.36,.70,1.04])addBar(pts[i].clone().setY(pts[i].y+h),pts[i+1].clone().setY(pts[i+1].y+h),.045,.045,galv)
+          const mx=(pts[i].x+pts[i+1].x)/2,mz=(pts[i].z+pts[i+1].z)/2
+          obstacle(mx,mz,.3,3.2,-Math.atan2(pts[i+1].x-pts[i].x,pts[i+1].z-pts[i].z))
+        }
+      }
+      const s0=dir>0?8.5:-12.6,s1=dir>0?12.6:-8.5
+      skirt(foot,s0,s1,4,side*1.52,side*3.4,s=>footDeck(s)-.04)
+    }
+  }
+
+  // === 3. HAKKAUKSENTIE / SPORTS ARENA PEDESTRIAN UNDERPASS ===
+  const uMid=underDeck(0),uCeil=31.74,uFloor=28.4
+  // Level Itäpuolentie asphalt deck spanning seamlessly over the underpass cutting.
+  asphaltStrip(under,-12.6,12.6,24,3.95,s=>underDeck(s)+roadLift,[1.5,1.31,1.28],[3,9],3.35,.45,.002)
+  // Concrete tunnel box: roof slab (0.53 m thick), concrete side walls (4.0 m clear width, 10.2 m long), portal headwalls.
+  const wallH=uMid-.03-uFloor
+  addBox(under,0,0,(uCeil+uMid-.03)/2,5.6,uMid-.03-uCeil,10.2,concreteDark)
+  for(const side of [-1,1]){
+    addBox(under,side*2.35,0,uFloor+wallH/2,.7,wallH,10.2,concrete)
+    // Concrete road edge beams / kerbs above both tunnel portals (7.6 m long, as in west-down-s.png).
+    addBox(under,0,side*4.24,(uCeil+uMid+.1)/2,2*underPortal,.66,.52,concreteLight)
+    // Portal headwall coping above each tunnel mouth.
+    addBox(under,0,side*5.05,(uCeil+uMid+.06)/2,5.4,uMid+.06-uCeil,.32,concreteLight)
+    // Smooth sloped flared concrete wing walls (4 walls flaring out at ~35° into the grass cut slopes).
+    for(const end of [-1,1]){
+      wingWall(under,end*2.15,side*5.05,uMid+.06,end*4.75,side*8.85,29.55,uFloor,.42)
+      // Sloped grass embankment & shoulder skirts behind the wing walls so no 5 m terrain gaps ever show.
+      const s0=end>0?underPortal:-12.6,s1=end>0?12.6:-underPortal
+      skirt(under,s0,s1,6,side*3.92,side*4.35,s=>underDeck(s)-.02,[.82,.77,.71])
+      skirt(under,s0,s1,6,side*4.32,side*9.2,s=>underDeck(s)-.06)
+    }
+    // Bridge railing over concrete edge beam (3 bays, bolted baseplates, vertical mesh bars) + diagonal ramp transitions + continuous W-beam.
+    for(const s of [-3.6,-1.2,1.2,3.6]){
+      const y=underDeck(s)
+      addBox(under,s,side*4.22,y+.62,.085,1.12,.085,galv)
+      addBox(under,s,side*4.22,y+.12,.22,.04,.22,galv)
+    }
+    const topA=new T.Vector3(...toWorld(under,-underPortal,side*4.22)).setY(underDeck(-underPortal)+1.15)
+    const topB=new T.Vector3(...toWorld(under,underPortal,side*4.22)).setY(underDeck(underPortal)+1.15)
+    addBar(topA,topB,.075,.065,galv)
+    addBar(topA.clone().setY(topA.y-.92),topB.clone().setY(topB.y-.92),.055,.045,galv)
+    for(let s=-3.5;s<=3.55;s+=.24)addBox(under,s,side*4.22,underDeck(s)+.69,.02,.88,.02,galv)
+    // Diagonal transition rails ramping down from bridge top rail to approach W-beam.
+    for(const dir of [-1,1]){
+      const hi=new T.Vector3(...toWorld(under,dir*underPortal,side*4.22)).setY(underDeck(dir*underPortal)+1.15)
+      const lo=new T.Vector3(...toWorld(under,dir*7.8,side*4.22)).setY(underDeck(dir*7.8)+.6)
+      addBar(hi,lo,.065,.06,galv)
+    }
+    // Continuous W-beam guard rail along the entire underpass & approaches (s = -27..+27).
+    const gPts:T.Vector3[]=[]
+    for(let s=-27.2;s<=27.3;s+=3.885){
+      const [x,z]=toWorld(under,s,side*4.22)
+      const gy=Math.abs(s)<=underBlend?underDeck(s):altitude(x,z)-.72
+      gPts.push(new T.Vector3(x,gy,z))
+    }
+    for(let i=0;i<gPts.length;i++){
+      const p=gPts[i],s=-27.2+i*3.885
+      if(Math.abs(s)>underPortal){
+        obj.position.set(p.x,p.y+.32,p.z);obj.rotation.set(0,Math.atan2(under.ux,under.uz),0)
+        obj.scale.set(.09,.7,.09);obj.updateMatrix()
+        if(!batches.has(postGrey))batches.set(postGrey,[])
+        batches.get(postGrey)!.push(obj.matrix.clone())
+      }
+      if(i+1<gPts.length){
+        const a=p.clone(),b=gPts[i+1].clone()
+        a.y+=i===0?.2:.58
+        b.y+=i+1===gPts.length-1?.2:.58
+        addBeam(a,b,side<0)
+        // Stamp obstacle only clear of the lower cycleway; inside |s| < 12 two-level `crossingBlocked` handles upper rails.
+        if(Math.abs(s+1.94)>8.5){
+          obstacle((a.x+b.x)/2,(a.z+b.z)/2,.45,4.1,-Math.atan2(b.x-a.x,b.z-a.z))
+        }
+      }
+    }
+    // Slim grey path lamp outside each underpass portal (north side of path, matching west-down-s.png & east-down-s.png).
+    const [lx,lz]=toWorld(under,2.35,side*11.5),ly=altitude(lx,lz)-.74
+    obj.position.set(lx,ly+2.1,lz);obj.rotation.set(0,0,0);obj.scale.set(.08,4.2,.08);obj.updateMatrix()
+    if(!batches.has(galv))batches.set(galv,[])
+    batches.get(galv)!.push(obj.matrix.clone())
+    obj.position.set(lx,ly+4.22,lz);obj.scale.set(.44,.12,.44);obj.updateMatrix()
+    batches.get(galv)!.push(obj.matrix.clone())
+    obj.position.set(lx,ly+4.14,lz);obj.scale.set(.28,.06,.28);obj.updateMatrix()
+    if(!batches.has(led))batches.set(led,[])
+    batches.get(led)!.push(obj.matrix.clone())
+    lamps.push(new T.Vector3(lx,ly+4.05,lz))
+    obstacle(lx,lz,.35,.35)
+  }
+  // Recessed warm ceiling strip fixtures & subtle interior tunnel light.
+  for(const o of [-2.2,2.2])addBox(under,0,o,uCeil-.02,.24,.04,1.6,led)
+  const tunnelLight=new T.PointLight(0xffdfb0,14,13,1.8)
+  tunnelLight.position.set(under.cx,uCeil-.2,under.cz)
+  scene.add(tunnelLight)
+
+  // Flush instanced meshes (boxes + W-beams), seamless asphalt decks, and embankment grass skirts.
+  const boxGeo=new T.BoxGeometry()
+  for(const [hex,matrices] of batches){
+    const basic=hex===led
+    const mat=basic?new T.MeshBasicMaterial({color:hex}):new T.MeshStandardMaterial({color:hex,roughness:hex===galv||hex===sage||hex===postGrey?.52:.86,metalness:hex===galv||hex===sage||hex===postGrey?.28:0})
+    const mesh=new T.InstancedMesh(boxGeo,mat,matrices.length)
+    matrices.forEach((m,i)=>mesh.setMatrixAt(i,m))
+    mesh.receiveShadow=!basic;mesh.castShadow=!basic
+    scene.add(mesh)
+  }
+  if(beamMats.length){
+    const mat=new T.MeshStandardMaterial({color:0xa9b1b4,roughness:.55,metalness:.26})
+    const mesh=new T.InstancedMesh(beamGeo,mat,beamMats.length)
+    beamMats.forEach((m,i)=>mesh.setMatrixAt(i,m))
+    mesh.receiveShadow=true;mesh.castShadow=true
+    scene.add(mesh)
+  }
+  const aGeo=new T.BufferGeometry()
+  aGeo.setAttribute('position',new T.Float32BufferAttribute(aPos,3))
+  aGeo.setAttribute('uv',new T.Float32BufferAttribute(aUv,2))
+  aGeo.setAttribute('color',new T.Float32BufferAttribute(aCol,3))
+  aGeo.setAttribute('lane',new T.Float32BufferAttribute(aLane,4))
+  aGeo.setAttribute('marks',new T.Float32BufferAttribute(aMarks,4))
+  aGeo.setIndex(aIdx);aGeo.computeVertexNormals()
+  const aMesh=new T.Mesh(aGeo,sideAsphalt)
+  aMesh.receiveShadow=true;scene.add(aMesh)
+
+  const gGeo=new T.BufferGeometry()
+  gGeo.setAttribute('position',new T.Float32BufferAttribute(gPos,3))
+  gGeo.setAttribute('uv',new T.Float32BufferAttribute(gUv,2))
+  gGeo.setAttribute('color',new T.Float32BufferAttribute(gCol,3))
+  gGeo.setIndex(gIdx);gGeo.computeVertexNormals()
+  const gMesh=new T.Mesh(gGeo,lawn)
+  gMesh.receiveShadow=true;scene.add(gMesh)
+
+  const wGeo=new T.BufferGeometry()
+  wGeo.setAttribute('position',new T.Float32BufferAttribute(wPos,3))
+  wGeo.setIndex(wIdx);wGeo.computeVertexNormals()
+  const wMesh=new T.Mesh(wGeo,new T.MeshStandardMaterial({color:concreteLight,roughness:.86}))
+  wMesh.receiveShadow=true;wMesh.castShadow=true;scene.add(wMesh)
+}

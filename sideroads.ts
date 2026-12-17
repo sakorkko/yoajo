@@ -142,8 +142,8 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
     return to.pos.length/3-1
   }
   // How far inside something higher that hides it the point is: the main route, the bridge, a lot or another road.
-  function depthUnder(x:number,z:number,self:number,level:number){
-    if(bridgeHeight(x,z)!==undefined)return 9
+  function depthUnder(x:number,z:number,self:number,level:number,rank:number){
+    if(bridgeHeight(x,z,rank<2?29:undefined)!==undefined)return 9
     let depth=19-Math.hypot(x-ring.x,z-ring.z)
     if(level<2.99&&inLot(x,z))depth=Math.max(depth,.6)
     for(const {seg,distance} of near(x,z,self))if(seg.level>level)depth=Math.max(depth,(seg.line<0||level<-.15?seg.hard:seg.half)-distance)
@@ -157,7 +157,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
       let last:number[]=[],hid:boolean[]=[]
       for(const [i,row] of rows.entries()){
         const c=cols(row)
-        const depths=c.map(([o])=>row.double?9:depthUnder(...at(row,o),id,under)),hidden=depths.map(d=>d>margin)
+        const depths=c.map(([o])=>row.double?9:depthUnder(...at(row,o),id,under,rank)),hidden=depths.map(d=>d>margin)
         // What is partly covered dips under its cover, so the two surfaces never share a height.
         const now=c.map(([o,lift,color,lane,marks],j)=>vertex(to,...at(row,o),lift-Math.min(.04,Math.max(0,depths[j])*.08),color,lane,marks))
         if(i)for(let j=1;j<c.length;j++)if(!(hidden[j]&&hidden[j-1]&&hid[j]&&hid[j-1]))to.indices.push(last[j-1],last[j],now[j-1],now[j-1],last[j],now[j])

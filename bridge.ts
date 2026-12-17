@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {cameraPosition,clamp,color,cos,dot,floor,fwidth,length,max,normalize,positionWorld,pow,sin,smoothstep,time,vec2,vec3} from 'three/tsl'
 import {altitude} from './elevation.js'
+import {crossingHeight} from './crossings.js'
 import {paint} from './stage.js'
 import town from './town.js'
 
@@ -28,28 +29,32 @@ export const rails=[-3.99,3.99].map(o=>[start,end].map(s=>{
   return [x,z]
 }))
 
-export function bridgeHeight(x:number,z:number){
+export function bridgeHeight(x:number,z:number,y?:number){
   const s=(x-x0)*ux+(z-z0)*uz,o=(z-z0)*ux-(x-x0)*uz
-  if(s<start||s>end||o< -5.8||o>4.5)return
-  return deck(s)+(o< -3.8?.16:0)
+  if(s>=start&&s<=end&&o>=-5.8&&o<=4.5)return deck(s)+(o<-3.8?.16:0)
+  return crossingHeight(x,z,y)
 }
 
-export function addBridge(scene:T.Scene,lamps:T.Vector3[],asphalt:T.Material){
-  const shoreline=new T.Shape(town.river.map(([x,z])=>new T.Vector2(x,-z)))
+export function waterMaterial(ox:number,oz:number,dirX:number,dirZ:number,lengthSpan:number,lampBays:number){
   const p=positionWorld.xz
   const wave=sin(p.x.mul(1.7).add(p.y.mul(5.3)).add(time.mul(1.6)).add(sin(p.y.add(p.x.mul(.72)))))
     .add(sin(p.y.mul(7.4).sub(p.x.mul(1.5)).add(time).add(cos(p.x.mul(.9).sub(p.y)))))
   const glint=pow(max(0,wave.mul(.5)),5).mul(smoothstep(.15,1.2,length(fwidth(p))).oneMinus())
   const silver=pow(max(0,dot(normalize(cameraPosition.xz.sub(p)),vec2(.8,.6))),12)
-  const local=p.sub(vec2(x0,z0))
-  const along=dot(local,vec2(ux,uz)),across=dot(local,vec2(-uz,ux))
-  const lamp=clamp(floor(along.div(span/bays).add(.5)),0,bays).mul(span/bays)
+  const local=p.sub(vec2(ox,oz))
+  const along=dot(local,vec2(dirX,dirZ)),across=dot(local,vec2(-dirZ,dirX))
+  const lamp=clamp(floor(along.div(lengthSpan/lampBays).add(.5)),0,lampBays).mul(lengthSpan/lampBays)
   const delta=vec2(along.sub(lamp).add(wave),across.add(3.5))
   const water=new T.MeshBasicNodeMaterial()
   water.colorNode=vec3(.11,.23,.38).mul(glint.add(.1)).mul(silver.add(.32))
     .add(vec3(.82,.43,.13).mul(glint.add(.08)).div(dot(delta,delta).mul(.014).add(1)))
     .add(color(0x183853))
-  const river=new T.Mesh(new T.ShapeGeometry(shoreline),water)
+  return water
+}
+
+export function addBridge(scene:T.Scene,lamps:T.Vector3[],asphalt:T.Material){
+  const shoreline=new T.Shape(town.river.map(([x,z])=>new T.Vector2(x,-z)))
+  const river=new T.Mesh(new T.ShapeGeometry(shoreline),waterMaterial(x0,z0,ux,uz,span,bays))
   river.rotation.x=-Math.PI/2
   river.position.y=27.04
   scene.add(river)

@@ -16,7 +16,7 @@ import * as driving from './driving.js'
 let {vehicle:v,network,mainRoad,place,drive,nearest}=driving
 import {altitude} from './elevation.js'
 import {bridgeHeight} from './bridge.js'
-const grade=(x:number,z:number)=>bridgeHeight(x,z)??altitude(x,z)-.686
+const grade=(x:number,z:number,y?:number)=>bridgeHeight(x,z,y)??altitude(x,z)-.686
 import town from './town.js'
 
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
@@ -40,7 +40,7 @@ resize()
 window.addEventListener('resize',resize)
 const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo),addNature(scene,landCover(photo))])
 const paving=sideRoads(scene,floor)
-const lamps=streets(scene,floor.asphalt,floor.lawn)
+const lamps=streets(scene,floor.asphalt,floor.lawn,paving[0])
 scenery(scene,nearest)
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
@@ -333,8 +333,8 @@ function render(dt:number){
   }else if(!dragging)orbit+=dt*.23
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
-  const pitch=(grade(p.x+dx*2,p.z+dz*2)-grade(p.x-dx*2,p.z-dz*2))*.25
-  const bank=(grade(p.x-dz,p.z+dx)-grade(p.x+dz,p.z-dx))*.5
+  const pitch=(grade(p.x+dx*2,p.z+dz*2,p.y)-grade(p.x-dx*2,p.z-dz*2,p.y))*.25
+  const bank=(grade(p.x-dz,p.z+dx,p.y)-grade(p.x+dz,p.z-dx,p.y))*.5
   car.position.copy(p);car.position.y+=.028
   car.rotation.set(pitch,-angle,bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003),'YXZ')
   wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.38

@@ -827,18 +827,28 @@ function terrain(x: number, z: number) {
   )
 }
 
-// Keskustie and Itäpuolentie cross the stream on embankments over culverts: their profiles bridge the water
-// level, and the fill and its banks cover it there. Each culvert is its centre, the road's direction, the
-// half-length bridged and the half-width of the top, which on Itäpuolentie takes in the path on its west.
-const culverts = [[1077.6, -130.2, -.554, .8325, 23, 6.55], [1287.5, -53, -.324, .946, 26, 12]]
-function culvert(x: number, z: number, along = 0, across = 0) {
-  return culverts.some(([cx, cz, ux, uz, length, width]) =>
+// Keskustie crosses the stream on an embankment over a culvert; Itäpuolentie spans the stream on an open
+// bridge with a separate west footbridge, so its profile still bridges the gap while the channel stays open.
+const culverts = [[1077.6, -130.2, -.554, .8325, 23, 6.55], [1286.5, -50.05, .3145, -.9493, 24, 15]]
+function culvert(x: number, z: number, along = 0, across = 0, onlyFill = false) {
+  return (onlyFill ? culverts.slice(0, 1) : culverts).some(([cx, cz, ux, uz, length, width]) =>
     Math.abs(ux * (x - cx) + uz * (z - cz)) < length + along && Math.abs(uz * (x - cx) - ux * (z - cz)) < width + across)
 }
-
-// The model has the cutting of Itäpuolentie's cycle underpass right across the road, which really runs level
-// over it. Here road and paths cross at the road's height.
-const underpass = (x: number, z: number) => Math.hypot(x - 1203, z - 194) < 15
+const smoothstep = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t) }
+// Open stream channel under Itäpuolentie's road bridge and west footbridge, and the cycleway cutting under Itäpuolentie.
+function streamCut(x: number, z: number) {
+  const dx = x - 1286.5, dz = z + 50.05
+  const s = dx * .3145 - dz * .9493, o = dx * .9493 + dz * .3145
+  const a = 1 - smoothstep(4.5, 9.2, Math.abs(s + .3))
+  const b = (1 - smoothstep(14, 24, o)) * smoothstep(-28, -17, o)
+  return a * b
+}
+function underpassCut(x: number, z: number) {
+  const dx = x - 1203.09, dz = z - 193.72
+  const s = dx * .3242 - dz * .9460, o = dx * .9460 + dz * .3242
+  return (1 - smoothstep(2.2, 7.2, Math.abs(s))) * (1 - smoothstep(8, 23, Math.abs(o)))
+}
+const underpass = (x: number, z: number) => Math.hypot(x - 1203.09, z - 193.72) < 16
 
 // Roads are graded: each way gets a smooth profile along its length, flat across, and the ground
 // blends into it beside the road. Grading is baked at 2 m into premultiplied height and weight grids,
@@ -863,7 +873,10 @@ function bilinear(grid: Float32Array, x: number, z: number) {
 export function altitude(x: number, z: number) {
   const main = bilinear(w1, x, z), core = bilinear(held, x, z)
   const local = bilinear(w2, x, z) * (1 - core)
-  return (terrain(x, z) * (1 - main) + bilinear(p1, x, z)) * (1 - local) + bilinear(p2, x, z) * (1 - core)
+  const base = (terrain(x, z) * (1 - main) + bilinear(p1, x, z)) * (1 - local) + bilinear(p2, x, z) * (1 - core)
+  const sc = streamCut(x, z), uc = underpassCut(x, z)
+  const withStream = sc ? base * (1 - sc) + 27.15 * sc : base
+  return uc ? withStream * (1 - uc) + 29.74 * uc : withStream
 }
 
 // Water, rasterised by scanline, keeps its surveyed bed except under the culvert's fill.
@@ -877,7 +890,13 @@ for (let j = 0; j < gh; j++) {
   }
   cuts.sort((a, b) => a - b)
   for (let k = 0; k + 1 < cuts.length; k += 2)
-    for (let i = Math.max(0, Math.ceil((cuts[k] - gx) / cell)); i <= Math.min(gw - 1, (cuts[k + 1] - gx) / cell); i++) open[j * gw + i] = +culvert(gx + i * cell, z, 7, 13.5)
+    for (let i = Math.max(0, Math.ceil((cuts[k] - gx) / cell)); i <= Math.min(gw - 1, (cuts[k + 1] - gx) / cell); i++) open[j * gw + i] = +culvert(gx + i * cell, z, 7, 13.5, true)
+}
+// Keep road grading off the open stream channel and the underpass cutting so the embankments stay open.
+for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+  const x = gx + i * cell, z = gz + j * cell
+  const cut = Math.max(streamCut(x, z), underpassCut(x, z))
+  if (cut > .01) open[j * gw + i] = Math.min(open[j * gw + i], 1 - cut)
 }
 // Soften the mask over a few metres, so grading eases out at the shore.
 for (const stride of [1, gw]) {
@@ -912,7 +931,7 @@ function smooth(ys: number[], weights: number[], stiffness: number) {
 // Profiles each line every metre and splats it into `p` and `w`. Heights are a Gaussian blend of nearby
 // profile points, with full weight out to the line's `core` half-width, fading to nothing 8 m further;
 // `hold` gets how fully the core holds each cell, easing in over its outer 4 m.
-function grade(lines: number[][][], core: (line: number) => number, stiffness: number, p: Float32Array, w: Float32Array, hold: Float32Array) {
+function grade(lines: number[][][], core: (line: number) => number, stiffness: number, p: Float32Array, w: Float32Array, hold: Float32Array, bridgeOver = (_line: number) => true) {
   const kh = new Float64Array(gw * gh), k = new Float64Array(gw * gh), reach = new Float32Array(gw * gh), inside = new Float32Array(gw * gh)
   lines.forEach((line, n) => {
     const inner = core(n), edge = inner + 8, r = Math.ceil(edge / cell)
@@ -925,10 +944,11 @@ function grade(lines: number[][][], core: (line: number) => number, stiffness: n
     }
     // Sample the terrain, or the main route where its core holds, which is far more binding.
     const cores = points.map(([x, z]) => bilinear(held, x, z))
-    const weights = points.map(([x, z], m) => culvert(x, z) ? 0 : 1 + 1e4 * (underpass(x, z) ? 1 : cores[m]))
+    const over = bridgeOver(n)
+    const weights = points.map(([x, z], m) => culvert(x, z) ? 0 : 1 + 1e4 * (over && underpass(x, z) ? 1 : cores[m]))
     // Ways under a metre long, and the cycle paths along the culvert's top, have too little to profile.
     if (weights.filter(Boolean).length < 2) return
-    const heights = smooth(points.map(([x, z], m) => cores[m] ? bilinear(p1, x, z) / bilinear(w1, x, z) : underpass(x, z) ? 33 : terrain(x, z)), weights, stiffness)
+    const heights = smooth(points.map(([x, z], m) => cores[m] ? bilinear(p1, x, z) / bilinear(w1, x, z) : over && underpass(x, z) ? 33 : terrain(x, z)), weights, stiffness)
     points.forEach(([x, z], m) => {
       const h = heights[m], ci = Math.round((x - gx) / cell), cj = Math.round((z - gz) / cell)
       for (let j = Math.max(0, cj - r); j <= Math.min(gh - 1, cj + r); j++) {
@@ -952,4 +972,4 @@ function grade(lines: number[][][], core: (line: number) => number, stiffness: n
 }
 
 grade([town.route], () => 12, 3e4, p1, w1, held)
-grade(lines.map(l => l.coords), n => lines[n].profile.half + lines[n].profile.shoulder + 3, 1e4, p2, w2, new Float32Array(gw * gh))
+grade(lines.map(l => l.coords), n => lines[n].profile.half + lines[n].profile.shoulder + 3, 1e4, p2, w2, new Float32Array(gw * gh), n => lines[n].profile.rank >= 4)

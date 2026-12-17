@@ -4,6 +4,7 @@ import {at,outlines} from './sideroads.js'
 import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,island,islands,ring,arms,polar,splitterOutline} from './stage.js'
 
 import {bridgeHeight,rails} from './bridge.js'
+import {crossingBlocked,streamWater} from './crossings.js'
 
 export const region={x:-88,z:-1140,w:1820,h:1638}
 const grass=0,pavement=64,street=128,kerb=192,solid=255
@@ -25,6 +26,7 @@ function mark(coords:number[][],value:number,width=0){
 // Rasterize once at half-metre resolution, including the generated scenery.
 // Roads and bridges take precedence over the water polygon.
 mark(town.river,solid)
+mark(streamWater,solid)
 for(const lot of town.parking)mark(lot,pavement)
 // A raised path lies under the carriageways, so that the mouths crossing it stay level.
 for(const {line:{profile:{walk}},rows} of outlines)if(walk)mark([...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()],kerb)
@@ -84,25 +86,28 @@ function surface(x:number,z:number){
   return Math.round(pixels[4*(v*canvas.width+u)]/64)*64
 }
 export function onGrass(x:number,z:number){return surface(x,z)===grass}
-export function groundHeight(x:number,z:number){
+export function groundHeight(x:number,z:number,y?:number){
   const type=surface(x,z)
-  return bridgeHeight(x,z)??altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78)
+  return bridgeHeight(x,z,y)??altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78)
 }
 
 // Check the car footprint rather than constraining the centre to a street.
-export function blocked(x:number,z:number,angle:number,{cycling,bus}:{cycling?:boolean,bus?:boolean}={}){
+export function blocked(x:number,z:number,angle:number,{cycling,bus}:{cycling?:boolean,bus?:boolean}={},y?:number){
   const dx=Math.sin(angle),dz=-Math.cos(angle)
   if(cycling){
     for(let i=-.96;i<=.96;i+=.24){
       const width=i<-.24?.56:.19
-      for(const j of [-width,0,width])if(surface(x+dx*i-dz*j,z+dz*i+dx*j)>kerb)return true
+      for(const j of [-width,0,width]){
+        const px=x+dx*i-dz*j,pz=z+dz*i+dx*j
+        if(surface(px,pz)>kerb||crossingBlocked(px,pz,y,false))return true
+      }
     }
     return false
   }
   const length=bus?6:1.95,width=bus?1.3:.9
   for(let i=-length;i<=length;i+=length/Math.ceil(length/.49))for(let j=-3;j<=3;j++){
-    const lateral=j*width/3
-    if(surface(x+dx*i-dz*lateral,z+dz*i+dx*lateral)>kerb)return true
+    const lateral=j*width/3,px=x+dx*i-dz*lateral,pz=z+dz*i+dx*lateral
+    if(surface(px,pz)>kerb||crossingBlocked(px,pz,y,bus))return true
   }
   return false
 }

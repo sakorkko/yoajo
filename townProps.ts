@@ -105,12 +105,10 @@ const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: 
   Jurvantie: ['green', south, 40, 0.8],
   Lukiontie: ['green', east, 40, 0.8],
 }
-// Guard rails on both sides of the causeway's two halves and of Itäpuolentie over the stream: road, then the
-// stretch between two points.
+// Guard rails on both sides of the causeway's two halves (Itäpuolentie's bridge and underpass rails are built in crossings.ts).
 const guarded: [road: string, from: number[], to: number[]][] = [
   ['causeway', [-88, -1], [220, 71]],
   ['causeway', [729, 245], [765, 258]],
-  ['Itäpuolentie', [1279, -27], [1300, -91]],
 ]
 // Signs seen in Street View. Each stands on its road's right-hand side for the traffic that it faces.
 const signs: [road: string, at: number[], side: number[], face: 'limit' | 'zone' | 'town', text: string][] = [

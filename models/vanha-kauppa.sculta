@@ -75,23 +75,23 @@ board_seams = gap(box(W+0.020,L+0.020,0.016,at=[(W/2,L/2,0.44+i*0.20) for i in r
 gable_seams = gap(union([box(W*(1-(z-E)/(R-E))+0.020,L+0.020,0.016,at=(W/2,L/2,z)) for z in [5.95,6.15,6.35,6.55,6.75,6.95,7.15]]))
 corner_boards = trim(union([block(-0.03,0.14,-0.03,0.14,0.25,E), block(W-0.14,W+0.03,-0.03,0.14,0.25,E), block(-0.03,0.14,L-0.14,L+0.03,0.25,E), block(W-0.14,W+0.03,L-0.14,L+0.03,0.25,E)]))
 
-# Weathered peeling horizontal clapboard strips (4 mm proud, BEHIND board_seams so clapboard grooves slice them cleanly).
-def e_strip(y0,y1,row) = block(W,W+0.004,y0,y1,0.45+row*0.20,0.63+row*0.20)
-def s_strip(x0,x1,row) = block(x0,x1,-0.004,0,0.45+row*0.20,0.63+row*0.20)
-def n_strip(x0,x1,row) = block(x0,x1,L,L+0.004,0.45+row*0.20,0.63+row*0.20)
+# Weathered peeling horizontal clapboard strips (behind board_seams at +10mm; dark at +6mm ahead of pale at +3mm so zero z-fighting).
+def e_strip(y0,y1,row,d) = block(W,W+d,y0,y1,0.45+row*0.20,0.63+row*0.20)
+def s_strip(x0,x1,row,d) = block(x0,x1,-d,0,0.45+row*0.20,0.63+row*0.20)
+def n_strip(x0,x1,row,d) = block(x0,x1,L,L+d,0.45+row*0.20,0.63+row*0.20)
 peeling_pale = peel(union([
-  e_strip(0.20,0.78,1), e_strip(0.32,0.72,2), e_strip(0.95,2.25,11), e_strip(1.40,2.70,12),
-  e_strip(2.60,4.30,11), e_strip(3.10,4.55,12), e_strip(2.85,3.80,13),
-  e_strip(4.50,5.02,1), e_strip(4.60,5.05,2), e_strip(4.48,4.98,11),
-  e_strip(6.28,6.82,2), e_strip(6.35,6.75,3), e_strip(7.00,8.40,12), e_strip(7.40,8.10,13),
-  e_strip(10.55,11.30,1), e_strip(10.70,11.15,2), e_strip(2.50,3.90,23), e_strip(8.60,9.95,22),
-  s_strip(6.40,7.55,2), s_strip(6.65,7.40,3), s_strip(4.10,5.60,11), s_strip(4.50,5.30,12),
-  n_strip(6.10,8.10,2), n_strip(6.40,7.60,3), n_strip(2.00,3.40,10)
+  e_strip(0.20,0.78,1,0.003), e_strip(0.32,0.72,2,0.003), e_strip(0.95,2.25,11,0.003), e_strip(1.40,2.70,12,0.003),
+  e_strip(2.60,4.30,11,0.003), e_strip(3.10,4.55,12,0.003), e_strip(2.85,3.80,13,0.003),
+  e_strip(4.50,5.02,1,0.003), e_strip(4.60,5.05,2,0.003), e_strip(4.48,4.98,11,0.003),
+  e_strip(6.28,6.82,2,0.003), e_strip(6.35,6.75,3,0.003), e_strip(7.00,8.40,12,0.003), e_strip(7.40,8.10,13,0.003),
+  e_strip(10.55,11.30,1,0.003), e_strip(10.70,11.15,2,0.003), e_strip(2.50,3.90,23,0.003), e_strip(8.60,9.95,22,0.003),
+  s_strip(6.40,7.55,2,0.003), s_strip(6.65,7.40,3,0.003), s_strip(4.10,5.60,11,0.003), s_strip(4.50,5.30,12,0.003),
+  n_strip(6.10,8.10,2,0.003), n_strip(6.40,7.60,3,0.003), n_strip(2.00,3.40,10,0.003)
 ]))
 peeling_dark = peel_raw(union([
-  e_strip(1.30,1.95,11), e_strip(3.30,4.05,12), e_strip(4.58,4.92,1), e_strip(6.38,6.72,2),
-  e_strip(7.25,7.95,12), e_strip(0.28,0.62,1), e_strip(10.72,11.10,1),
-  s_strip(6.80,7.35,2), n_strip(6.60,7.40,2)
+  e_strip(1.30,1.95,11,0.006), e_strip(3.30,4.05,12,0.006), e_strip(4.58,4.92,1,0.006), e_strip(6.38,6.72,2,0.006),
+  e_strip(7.25,7.95,12,0.006), e_strip(0.28,0.62,1,0.006), e_strip(10.72,11.10,1,0.006),
+  s_strip(6.80,7.35,2,0.006), n_strip(6.60,7.40,2,0.006)
 ]))
 
 # Low-pitched weathered standing-seam sheet-metal roof + bargeboards + chimney + north-gable ladder.
@@ -168,9 +168,9 @@ panel_green = art_green(union([
   block(W+0.019,W+0.029,2.84,3.44,1.86,2.38)
 ]))
 panel_cream = art_cream(union([
-  cyl(0.18,0.012,segs=14,axis=x,at=(W+0.028,1.52,1.78)),
-  block(W+0.022,W+0.032,3.48,4.28,1.32,1.68),
-  cyl(0.15,0.012,segs=12,axis=x,at=(W+0.028,3.20,1.76))
+  cyl(0.18,0.012,segs=14,axis=x,at=(W+0.032,1.52,1.78)),
+  block(W+0.025,W+0.036,3.48,4.28,1.32,1.68),
+  cyl(0.15,0.012,segs=12,axis=x,at=(W+0.032,3.20,1.76))
 ]))
 
 # Plain grey-beige front door (y = 5.15..6.15, z = 0.42..2.48) with vertical board grooves & small upper panel.

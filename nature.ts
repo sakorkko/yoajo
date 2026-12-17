@@ -17,17 +17,17 @@ const planted: readonly Plot[] = [
     // of the steps, dense birch grove along Saareksentie to the north, spruces and birches behind.
     bounds: [1166, -866, 1195, -830],
     trees: [
-      ['pine', 1184.8, -837.2, 0.86], ['pine', 1178.8, -836.8, 0.88],
-      ['birch', 1183.6, -834.8, 0.34], ['birch', 1181.8, -833.4, 0.30], ['birch', 1180.2, -835.4, 0.58],
-      ['birch', 1178.4, -832.8, 0.36], ['birch', 1176.8, -835.8, 0.65], ['birch', 1174.5, -833.5, 0.32],
-      ['birch', 1173.2, -837.2, 0.72],
-      ['birch', 1187.9, -848.5, 0.62], ['birch', 1188.6, -849.8, 0.72], ['birch', 1188.4, -848.2, 0.22],
+      ['pine', 1185.0, -837.8, 0.80], ['pine', 1179.0, -836.8, 0.88],
+      ['birch', 1184.4, -833.4, 0.36], ['birch', 1183.6, -835.2, 0.34], ['birch', 1182.4, -832.4, 0.38],
+      ['birch', 1181.2, -834.0, 0.34], ['birch', 1180.2, -835.6, 0.58], ['birch', 1178.4, -832.8, 0.38],
+      ['birch', 1176.8, -835.8, 0.65], ['birch', 1174.5, -833.5, 0.36], ['birch', 1173.2, -837.2, 0.72],
+      ['birch', 1187.9, -848.5, 0.62], ['birch', 1188.6, -849.8, 0.72], ['birch', 1188.4, -848.2, 0.28],
       ['birch', 1190.8, -851.5, 0.92], ['birch', 1192.4, -853.2, 0.88], ['birch', 1189.2, -853.6, 0.96],
       ['birch', 1191.5, -855.8, 0.84], ['birch', 1193.2, -856.6, 0.76], ['birch', 1187.8, -856.2, 0.95],
       ['birch', 1190.2, -858.8, 0.88], ['birch', 1192.8, -860.4, 0.78],
-      ['birch', 1189.6, -850.5, 0.36], ['birch', 1191.8, -854.5, 0.32],
+      ['birch', 1189.6, -850.5, 0.36], ['birch', 1191.8, -854.5, 0.34],
       ['spruce', 1182.5, -857.5, 0.96], ['spruce', 1178.5, -858.5, 1.04], ['spruce', 1185.0, -860.8, 0.92],
-      ['birch', 1181.2, -855.8, 0.42], ['birch', 1184.5, -855.2, 0.35],
+      ['birch', 1181.2, -855.8, 0.40], ['birch', 1184.5, -855.2, 0.36],
       ['spruce', 1172.0, -854.5, 0.98], ['spruce', 1171.2, -848.5, 1.02], ['pine', 1170.5, -843.0, 0.94],
       ['birch', 1173.0, -845.5, 0.80], ['birch', 1173.5, -851.5, 0.75], ['spruce', 1174.5, -860.5, 0.90],
     ],
@@ -126,10 +126,11 @@ export async function addNature(scene: THREE.Scene, wooded: (p: THREE.Vector3) =
     for (const plot of planted) for (const [kind, tx, tz, scale] of plot.trees) {
       if (tx < x || tx >= x + sectionSize || tz < z || tz >= z + sectionSize) continue
       const h = Math.abs(Math.sin(tx * 12.9898 + tz * 78.233) * 43758.5453) % 1
+      const bush = scale < .42
       instances[kind].push({
-        p: new THREE.Vector3(tx, altitude(tx, tz) - .86, tz),
+        p: new THREE.Vector3(tx, altitude(tx, tz) - (bush ? 1.55 : .86), tz),
         scale,
-        width: scale < .45 ? 1.25 : .88 + h * .24,
+        width: bush ? 1.35 : .88 + h * .24,
         yaw: h * tau,
         shade: .80 + ((h * 7) % 1) * .24,
       })

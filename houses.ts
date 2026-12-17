@@ -85,7 +85,7 @@ export const houses:Record<number,Look>={
   // The riverside shed below the big church
   268:['shed','siding',0xb83a35,0x7d7068,0xf0ede6,2.3,.25],
   // Itäpuolentie, south to north
-  212:['home','siding',0x47687f,0x30353f,0xf0f1f0,2.5,.44],
+  212:['home','siding',0x47687f,0x30353f,0xf0f1f0,2.7,.5],
   132:['shed','siding',0xdcddd6,0x44474b,0xf2f1ec,2.5,.33],
   298:['home','siding',0xe2dcc9,0x4a464b,0xf0eee6,2.6,.36],
   126:['shed','siding',0xd8ccb2,0x7a665d,0xeeeadf,2.5,.34],

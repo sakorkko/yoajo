@@ -1,6 +1,6 @@
 import town from './town.js'
 import {altitude} from './elevation.js'
-import {smallDeck,point,length,junctions} from './stage.js'
+import {smallDeck,point,length,junctions,centreSpan,kerbOffset,outer,paved,island,islands} from './stage.js'
 
 import {bridgeHeight,rails} from './bridge.js'
 
@@ -36,6 +36,19 @@ for(let s=-70;s<=length+38;s++){
 mark(route,kerb,12.8)
 for(const j of junctions)mark(route.slice(j+65,j+76),pavement,13)
 mark(route,street,7.8)
+// Through the centre the raised verge and path run out to the outer edge, behind a kerb line that
+// curves into side streets; driveways and crossings stay at street level. Islands are raised too.
+const along=(from:number,to:number,offset:(s:number)=>number)=>Array.from({length:to-from+1},(_,i)=>{
+  const p=point(from+i,offset(from+i))
+  return [p.x,p.z]
+})
+for(const side of [-1,1]){
+  const [from,to]=centreSpan
+  const span=(offset:(s:number)=>number)=>[...along(from,to,()=>0),...along(from,to,offset).reverse()]
+  mark(span(s=>side*outer(s,side)),kerb)
+  mark(span(s=>side*(paved(s,side)?outer(s,side):Math.min(kerbOffset(s,side),outer(s,side)))),street)
+}
+for(const c of islands)mark([...along(c-6,c+6,s=>island(s)),...along(c-6,c+6,s=>-island(s)).reverse()],kerb)
 for(const side of [-1,1])mark([831,865].map(s=>{
   const p=point(s,side*6.2)
   return [p.x,p.z]

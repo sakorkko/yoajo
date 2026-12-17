@@ -33,6 +33,32 @@ export function heading(s:number){
   return Math.atan2((b.x-a.x)*(1-t)+(d.x-c.x)*t,(a.z-b.z)*(1-t)+(c.z-d.z)*t)
 }
 export const junctions=[29,92,184,211,311,356,404,460,525,566,618,656,666,1000,1088,1133,1186]
+export const crossings=[116,193,222,345,541,810,1030]
+// Through the centre Keskustie has granite kerbs, grass verges and a path on each side
+// (sides are +1 west and -1 east of the centreline); elsewhere the older generic section remains.
+export const centreSpan=[160,700]
+export const centre=(s:number)=>s>=centreSpan[0]&&s<centreSpan[1]
+export const islands=[222,345,541]
+// Gaps in the kerb line: station, side, half-width, corner radius (0 for a driveway with a dropped kerb).
+const openings=[[184,1,6,9],[211,1,3.5,7],[311,1,2.5,0],[311,-1,2.5,0],[356,1,3,6],[356,-1,3.5,0],[404,-1,3,0],[460,1,2.5,0],[460,-1,3,0],[525,1,2.5,0],[525,-1,3,7],[566,1,3,6],[566,-1,3,6],[618,-1,2.5,6],[656,1,3,6],[666,-1,3,6]]
+// Offset of the kerb face, Infinity across a side-street mouth. The carriageway widens around refuge islands.
+export function kerbOffset(s:number,side:number){
+  if(!centre(s))return junctions.some(j=>Math.abs(s-j)<6)?Infinity:3.88
+  let k=3.75+1.25*Math.max(...islands.map(c=>T.MathUtils.smoothstep(24-Math.abs(s-c),0,14)))
+  for(const [at,on,w,r] of openings){
+    const d=Math.abs(s-at)
+    if(on===side&&r&&d<w+r)k=Math.max(k,d<w?Infinity:3.75+r-Math.sqrt(r*r-(w+r-d)**2))
+  }
+  return k
+}
+// Driveways and crossings drop the kerb and pave the verge.
+const crossing=(s:number)=>crossings.some(c=>Math.abs(s-c)<1.7)
+export const paved=(s:number,side:number)=>crossing(s)||openings.some(([at,on,w,r])=>on===side&&!r&&Math.abs(s-at)<w)
+export const outer=(s:number,side:number)=>centre(s)?side>0?10.5:9.7:6.4
+export function island(s:number){
+  const d=Math.min(...islands.map(c=>Math.abs(s-c)))
+  return d<5.5?Math.min(1,(5.5-d)/2.5+.3):0
+}
 // Keep Keskustie above the stream bed sampled by the elevation grid.
 export function smallDeck(x:number,z:number){
   const dx=x-1077.6,dz=z+130.2
@@ -43,12 +69,11 @@ export function smallDeck(x:number,z:number){
   }
 }
 export function point(s:number,o=0){
-  const i=Math.floor(s)+100,a=heading(s),r=Math.abs(o)
+  const i=Math.floor(s)+100,a=heading(s),r=Math.abs(o),side=Math.sign(o)||1
   const p=path[i].clone().lerp(path[i+1],s-Math.floor(s))
   p.x+=o*Math.cos(a);p.z+=o*Math.sin(a)
-  const curb=r>=3.88&&r<=6.4&&!junctions.some(j=>Math.abs(s-j)<6)
-  p.y=(smallDeck(p.x,p.z)??altitude(p.x,p.z)-.61)-.04*Math.min(1,r/3.7)+(curb?.13:0)
-  if(r>6.4)p.y-=.13
+  const rise=r<island(s)?(crossing(s)?.02:.12):r>outer(s,side)?-.13:r<kerbOffset(s,side)?0:!centre(s)?.13:paved(s,side)?.03:.12
+  p.y=(smallDeck(p.x,p.z)??altitude(p.x,p.z)-.61)-.04*Math.min(1,r/3.7)+rise
   return p
 }
 

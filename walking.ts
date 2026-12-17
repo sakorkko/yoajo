@@ -6,7 +6,7 @@ export const WALK_SPEED=1.6
 export const SPRINT_SPEED=5.5
 export const JUMP_SPEED=6
 export const GRAVITY=18
-export const FOOT_RADIUS=.34
+export const FOOT_RADIUS=.45
 export const ENTER_RANGE=2.4
 export const EXIT_MAX_SPEED=1.5
 
@@ -176,8 +176,8 @@ export function updateFootCamera(w:Walker,camera:T.PerspectiveCamera,dt:number){
     camera.updateProjectionMatrix()
     return
   }
-  const pivotX=w.pos.x,pivotY=w.pos.y+1.52,pivotZ=w.pos.z
-  const want=3.4+Math.max(0,1-camera.aspect)*1.4
+  const pivotX=w.pos.x,pivotY=w.pos.y+1.26,pivotZ=w.pos.z
+  const want=3.5+Math.max(0,1-camera.aspect)*1.4
   let maxDist=want
   for(let d=.4;d<=want;d+=.2){
     if(pointBlocked(pivotX-fx*d,pivotZ-fz*d,pivotY)){
@@ -189,7 +189,7 @@ export function updateFootCamera(w:Walker,camera:T.PerspectiveCamera,dt:number){
   const cx=pivotX-fx*w.camDist,cz=pivotZ-fz*w.camDist
   const cy=Math.max(pivotY-fy*w.camDist,groundHeight(cx,cz,pivotY)+.28)
   camera.position.set(cx,cy,cz)
-  camera.lookAt(pivotX+fx*6,pivotY+fy*6,pivotZ+fz*6)
+  camera.lookAt(pivotX+fx*6,pivotY+.14+fy*6,pivotZ+fz*6)
   camera.fov=T.MathUtils.damp(camera.fov,w.sprint?58:54,10,dt)
   camera.updateProjectionMatrix()
 }
@@ -222,34 +222,38 @@ export function createPerson(){
   const body=new T.Group()
   group.add(body)
 
-  // Torso, jacket hem, collar, zipper and folded hood.
-  add(body,new T.BoxGeometry(.42,.54,.24),jacket,0,1.14,0)
-  add(body,new T.BoxGeometry(.44,.14,.26),jacket,0,.86,0)
-  add(body,new T.CylinderGeometry(.11,.135,.08,8),trim,0,1.43,0)
-  add(body,new T.BoxGeometry(.035,.5,.02),trim,0,1.12,-.122)
-  add(body,new T.BoxGeometry(.26,.13,.09),jacket,0,1.36,.135)
+  // Torso: tapered jacket with rounded shoulders, collar, zipper and folded hood.
+  const torso=add(body,new T.CylinderGeometry(.175,.195,.54,10),jacket,0,1.14,0)
+  torso.scale.set(1.16,1,.68)
+  const hem=add(body,new T.CylinderGeometry(.198,.21,.15,10),jacket,0,.855,0)
+  hem.scale.set(1.18,1,.84)
+  add(body,new T.CylinderGeometry(.1,.125,.08,8),trim,0,1.43,0)
+  add(body,new T.BoxGeometry(.032,.5,.02),trim,0,1.12,-.128)
+  const hood=add(body,new T.SphereGeometry(.115,8,6),jacket,0,1.38,.125)
+  hood.scale.set(1.2,.65,.65)
 
   // Head and knitted beanie.
   const head=new T.Group()
-  head.position.set(0,1.55,0)
+  head.position.set(0,1.56,0)
   body.add(head)
-  const skull=add(head,new T.SphereGeometry(.115,10,8),skin,0,0,0)
-  skull.scale.set(.95,1.08,.98)
-  add(head,new T.BoxGeometry(.026,.032,.028),skin,0,-.01,-.108)
-  for(const s of [-1,1])add(head,new T.BoxGeometry(.022,.022,.015),eye,s*.038,.02,-.104)
-  const cap=add(head,new T.SphereGeometry(.124,10,8,0,Math.PI*2,0,Math.PI*.58),beanie,0,.03,.005)
+  const skull=add(head,new T.SphereGeometry(.112,10,8),skin,0,0,0)
+  skull.scale.set(.94,1.08,.98)
+  add(head,new T.BoxGeometry(.024,.03,.026),skin,0,-.01,-.105)
+  for(const s of [-1,1])add(head,new T.BoxGeometry(.022,.022,.015),eye,s*.038,.02,-.101)
+  const cap=add(head,new T.SphereGeometry(.121,10,8,0,Math.PI*2,0,Math.PI*.58),beanie,0,.03,.005)
   cap.rotation.x=.18
-  const band=add(head,new T.CylinderGeometry(.122,.124,.052,10),cuff,0,.04,.005)
+  const band=add(head,new T.CylinderGeometry(.119,.121,.052,10),cuff,0,.04,.005)
   band.rotation.x=.18
-  add(head,new T.SphereGeometry(.032,8,6),beanie,0,.155,.028)
+  add(head,new T.SphereGeometry(.03,8,6),beanie,0,.152,.028)
 
-  // Arms pivoted at shoulders.
+  // Arms pivoted at rounded shoulders.
   const makeArm=(side:number)=>{
     const arm=new T.Group()
-    arm.position.set(side*.27,1.37,0)
-    add(arm,new T.BoxGeometry(.115,.5,.12),jacket,0,-.23,0)
-    add(arm,new T.BoxGeometry(.12,.05,.125),trim,0,-.48,0)
-    add(arm,new T.BoxGeometry(.082,.095,.088),skin,0,-.545,0)
+    arm.position.set(side*.225,1.35,0)
+    add(arm,new T.SphereGeometry(.068,8,6),jacket,0,0,0)
+    add(arm,new T.CylinderGeometry(.062,.054,.46,8),jacket,0,-.23,0)
+    add(arm,new T.CylinderGeometry(.056,.052,.045,8),trim,0,-.47,0)
+    add(arm,new T.SphereGeometry(.044,8,6),skin,0,-.52,0)
     body.add(arm)
     return arm
   }
@@ -258,9 +262,9 @@ export function createPerson(){
   // Legs pivoted at hips; boot sole rests at y = 0.
   const makeLeg=(side:number)=>{
     const leg=new T.Group()
-    leg.position.set(side*.11,.84,0)
-    add(leg,new T.BoxGeometry(.155,.72,.17),jeans,0,-.36,0)
-    add(leg,new T.BoxGeometry(.145,.125,.23),boot,0,-.7775,-.03)
+    leg.position.set(side*.095,.84,0)
+    add(leg,new T.CylinderGeometry(.072,.064,.68,8),jeans,0,-.38,0)
+    add(leg,new T.BoxGeometry(.118,.12,.22),boot,0,-.78,-.035)
     group.add(leg)
     return leg
   }

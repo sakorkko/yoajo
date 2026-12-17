@@ -113,11 +113,13 @@ export function point(s:number,o=0){
 // North-up Finnish orthophoto, bounds 24.774..24.824 E and 66.079..66.106 N.
 export const bounds={x:-527.936,z:-2460.805,w:2260,h:3010.5}
 export function landCover(photo:HTMLImageElement){
+  // Downsampled aerial mask for the distant woodland rim outside the CHM tree data.
+  const w=photo.width>>2,h=photo.height>>2
   const canvas=document.createElement('canvas')
-  canvas.width=photo.width;canvas.height=photo.height
+  canvas.width=w;canvas.height=h
   const c=canvas.getContext('2d')!
-  c.drawImage(photo,0,0)
-  c.scale(photo.width/bounds.w,photo.height/bounds.h)
+  c.drawImage(photo,0,0,w,h)
+  c.scale(w/bounds.w,h/bounds.h)
   c.translate(-bounds.x,-bounds.z)
   c.lineJoin=c.lineCap='round'
   c.fillStyle=c.strokeStyle='#ff0000'
@@ -127,19 +129,15 @@ export function landCover(photo:HTMLImageElement){
     c.lineWidth=width;c.stroke()
   }
   clearing(town.bridge,11)
-  for(const area of [town.river,...town.buildings.map(b=>b[2]),...town.parking]){clearing(area,11);c.fill()}
+  clearing(town.river,11);c.fill()
   for(const {coords,profile:{half,shoulder}} of roads)clearing(coords,2*(half+shoulder)+6)
-  for(const [x,z] of [[739,124],[715,85],[879,13]])c.fillRect(x-25,z-25,50,50)
-  const pixels=c.getImageData(0,0,photo.width,photo.height).data
-  const clear=new Set()
-  for(const p of path)for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)
-    clear.add((Math.round(p.x/2)+i)*10000+Math.round(p.z/2)+j)
+  const pixels=c.getImageData(0,0,w,h).data
   return (p:{x:number,z:number})=>{
-    if(clear.has(Math.round(p.x/2)*10000+Math.round(p.z/2)))return false
-    const x=Math.floor((p.x-bounds.x)/bounds.w*photo.width)
-    const y=Math.floor((p.z-bounds.z)/bounds.h*photo.height)
-    const i=4*(y*photo.width+x)
-    return pixels[i+1]>pixels[i]*1.05&&pixels[i+1]>pixels[i+2]*.94 && pixels[i+1]<130
+    const x=Math.floor((p.x-bounds.x)/bounds.w*w)
+    const y=Math.floor((p.z-bounds.z)/bounds.h*h)
+    if(x<0||y<0||x>=w||y>=h)return false
+    const i=4*(y*w+x)
+    return pixels[i+1]>pixels[i]*1.05&&pixels[i+1]>pixels[i+2]*.94&&pixels[i+1]<130
   }
 }
 export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:number,h:number)=>void){

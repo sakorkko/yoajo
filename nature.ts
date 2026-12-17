@@ -1,41 +1,30 @@
-import {obstacle} from './surfaces.js'
+import {obstacle, region} from './surfaces.js'
 import {altitude} from './elevation.js'
+import {hedges, inTreeData, loadTrees, type TreeKind} from './trees.js'
 import * as THREE from 'three/webgpu'
-
 
 const tau = Math.PI * 2
 
-type TreeKind = 'spruce' | 'sapling' | 'pine' | 'birch'
-type PlantedTree = readonly [kind: TreeKind, x: number, z: number, scale: number]
-type Plot = { bounds: readonly [x0: number, z0: number, x1: number, z1: number], trees: readonly PlantedTree[] }
+type Spec = {
+  h: number
+  r: number
+  near: number
+  dist: number
+  foliage: 0 | 1
+  bark: -1 | 0 | 1
+  trunkH: number
+  trunkR: number
+  tint: readonly [number, number, number]
+}
 
-// Hand-placed trees surveyed from Street View and the NLS orthophoto. Each plot suppresses random
-// trees inside its bounds (after consuming random() unchanged) and places its own list instead.
-const planted: readonly Plot[] = [
-  {
-    // Vanha kauppa, Saareksentie: corner pine, south bushes, two slim birches right
-    // of the steps, dense birch grove along Saareksentie to the north, spruces and birches behind.
-    bounds: [1166, -866, 1195, -830],
-    trees: [
-      ['pine', 1185.0, -837.8, 0.80], ['pine', 1179.0, -836.8, 0.88],
-      ['birch', 1184.4, -833.4, 0.36], ['birch', 1183.6, -835.2, 0.34], ['birch', 1182.4, -832.4, 0.38],
-      ['birch', 1181.2, -834.0, 0.34], ['birch', 1180.2, -835.6, 0.58], ['birch', 1178.4, -832.8, 0.38],
-      ['birch', 1176.8, -835.8, 0.65], ['birch', 1174.5, -833.5, 0.36], ['birch', 1173.2, -837.2, 0.72],
-      ['birch', 1187.9, -848.5, 0.62], ['birch', 1188.6, -849.8, 0.72], ['birch', 1188.4, -848.2, 0.28],
-      ['birch', 1190.8, -851.5, 0.92], ['birch', 1192.4, -853.2, 0.88], ['birch', 1189.2, -853.6, 0.96],
-      ['birch', 1191.5, -855.8, 0.84], ['birch', 1193.2, -856.6, 0.76], ['birch', 1187.8, -856.2, 0.95],
-      ['birch', 1190.2, -858.8, 0.88], ['birch', 1192.8, -860.4, 0.78],
-      ['birch', 1189.6, -850.5, 0.36], ['birch', 1191.8, -854.5, 0.34],
-      ['spruce', 1182.5, -857.5, 0.96], ['spruce', 1178.5, -858.5, 1.04], ['spruce', 1185.0, -860.8, 0.92],
-      ['birch', 1181.2, -855.8, 0.40], ['birch', 1184.5, -855.2, 0.36],
-      ['spruce', 1172.0, -854.5, 0.98], ['spruce', 1171.2, -848.5, 1.02], ['pine', 1170.5, -843.0, 0.94],
-      ['birch', 1173.0, -845.5, 0.80], ['birch', 1173.5, -851.5, 0.75], ['spruce', 1174.5, -860.5, 0.90],
-    ],
-  },
-]
-
-const inPlantedPlot = (x: number, z: number) => planted.some(({ bounds: [x0, z0, x1, z1] }) => x >= x0 && x <= x1 && z >= z0 && z <= z1)
-
+const specs: Record<TreeKind, Spec> = {
+  spruce: { h: 13.0, r: 2.9, near: 78, dist: 24, foliage: 0, bark: 0, trunkH: .94, trunkR: .015, tint: [.72, .96, 1.08] },
+  pine:   { h: 15.0, r: 3.4, near: 72, dist: 22, foliage: 0, bark: 0, trunkH: .94, trunkR: .015, tint: [.84, 1.00, .94] },
+  birch:  { h: 12.0, r: 2.8, near: 76, dist: 24, foliage: 1, bark: 1, trunkH: .90, trunkR: .0095, tint: [1.12, 1.08, .72] },
+  leafy:  { h: 10.0, r: 3.1, near: 80, dist: 24, foliage: 1, bark: 0, trunkH: .78, trunkR: .014, tint: [.96, 1.05, .76] },
+  willow: { h: 5.5,  r: 2.5, near: 104, dist: 32, foliage: 1, bark: 0, trunkH: .50, trunkR: .016, tint: [.92, 1.06, .88] },
+  bush:   { h: 2.0,  r: 1.2, near: 44, dist: 16, foliage: 1, bark: -1, trunkH: 0, trunkR: 0, tint: [.92, 1.04, .74] },
+}
 
 function randomSource(seed: number) {
   return () => {
@@ -44,46 +33,180 @@ function randomSource(seed: number) {
   }
 }
 
-// Each whorl carries textured branches pitched independently around the trunk.
-function crown(random: () => number, kind: 'spruce' | 'pine' | 'birch', height: number, count: number) {
-  const pos = [], uv = [], colors = [], indices = []
-  const birch = kind === 'birch'
-  const start = kind === 'pine' ? .53 : birch ? .34 : .16
+function hash01(x: number, z: number) {
+  return Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1
+}
+
+// Each whorl carries textured leaf or needle cards pitched independently around the trunk.
+function crown(random: () => number, kind: TreeKind, distant: boolean) {
+  const { h: height, r: radius, near, dist, tint: [cr, cg, cb] } = specs[kind]
+  const count = distant ? dist : near
+  const pos: number[] = [], uv: number[] = [], colors: number[] = [], indices: number[] = []
+  const start = kind === 'pine' ? .54 : kind === 'birch' ? .36 : kind === 'leafy' ? .30 : kind === 'willow' ? .16 : kind === 'bush' ? .04 : .14
   for (let b = 0; b < count; b++) {
     const t = b / count
-    const a = b * 2.4 + random() * .6
-    const y = height * (start + (.96 - start) * t)
-    const span = (kind === 'spruce' ? 1 - t : Math.sqrt(1 - t)) * height * .21 + .45
-    const r = span * (.72 + random() * .45)
-    const up = r * ((birch ? .58 : -.36) + random() * .53 + t ** 4)
+    const a = b * 2.39996 + random() * .6
+    const y = height * (start + (.97 - start) * t)
+    let profile: number
+    if (kind === 'spruce') profile = 1 - t * .92
+    else if (kind === 'pine') profile = Math.sqrt(1 - t * .92)
+    else if (kind === 'birch') profile = (.38 + .68 * Math.sin(t * Math.PI * .88 + .20)) * Math.pow(1 - t * .86, .42)
+    else if (kind === 'leafy') profile = .36 + .74 * Math.sin(t * Math.PI * .88 + .16)
+    else if (kind === 'willow') profile = .28 + .82 * Math.sin(t * Math.PI * .92 + .12)
+    else profile = .30 + .80 * Math.sin(t * Math.PI * .90 + .12)
+    const r = radius * profile * (.72 + random() * .44)
+    let up: number
+    if (kind === 'birch') up = r * (.08 + random() * .34 - .22 * (1 - t) + t ** 4 * .45)
+    else if (kind === 'leafy') up = r * (.14 + random() * .42 + t ** 3 * .4)
+    else if (kind === 'willow') up = r * (-.18 + random() * .42 + (t - .45) * .44)
+    else if (kind === 'bush') up = r * (.04 + random() * .40)
+    else up = r * (-.38 + random() * .48 + t ** 4)
     const bank = random() * 2.9 - 1.45
     const dx = Math.cos(a), dz = Math.sin(a)
-    const size = r * (count < 50 ? .94 : .62)
-    const light = (.44 + .55 * t) * (.78 + .45 * random())
+    const cardScale = kind === 'birch' ? (distant ? .78 : .52)
+      : kind === 'willow' ? (distant ? .98 : .74)
+      : kind === 'bush' ? (distant ? .98 : .74)
+      : (distant ? .92 : .60)
+    const size = r * cardScale
+    const light = (.44 + .56 * t) * (.78 + .44 * random())
     const i = pos.length / 3
     for (const v of [0, 1]) for (const u of [-1, 1]) {
       const w = size * u * (v ? 1 : .58)
-      pos.push(dx*r*v - dz*w*Math.cos(bank), y + up*v + w*Math.sin(bank), dz*r*v + dx*w*Math.cos(bank))
-      uv.push((u+1)/2, v)
-      const l = light * (v ? 1.45 : .62)
-      colors.push(l * (birch ? 1.1 : .76), l, l * (birch ? .74 : 1.12))
+      pos.push(dx * r * v - dz * w * Math.cos(bank), y + up * v + w * Math.sin(bank), dz * r * v + dx * w * Math.cos(bank))
+      uv.push((u + 1) / 2, v)
+      const l = light * (v ? 1.42 : .62)
+      colors.push(l * cr, l * cg, l * cb)
     }
-    indices.push(i,i+1,i+2,i+1,i+3,i+2)
+    indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2)
   }
   const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3))
-  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
-  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   geo.setIndex(indices)
   geo.computeVertexNormals()
-  geo.userData.height = height
   return geo
 }
 
-// Split the forest into blocks for camera culling on the village streets.
-export async function addNature(scene: THREE.Scene, wooded: (p: THREE.Vector3) => boolean) {
-  const [fir, leaf, pineBark, birchBark] = await Promise.all(['pine','aspen','pine-bark','birch-bark'].map(async name => {
-    const map = await new THREE.TextureLoader().loadAsync('./'+name+'.webp')
+// Build shingled foliage cards along surveyed hedge centrelines, reusing the tree foliage materials.
+function addHedges(woodland: THREE.Group, foliage: THREE.MeshLambertMaterial[], random: () => number) {
+  if (!hedges.length) return
+  const buckets = [0, 1].map(() => ({ pos: [] as number[], uv: [] as number[], col: [] as number[], idx: [] as number[] }))
+  const pushCard = (
+    b: { pos: number[], uv: number[], col: number[], idx: number[] },
+    cx: number, cy: number, cz: number,
+    ux: number, uy: number, uz: number,
+    vx: number, vy: number, vz: number,
+    c0: readonly [number, number, number], c1: readonly [number, number, number],
+  ) => {
+    const i = b.pos.length / 3
+    for (const tv of [0, 1]) for (const tu of [-1, 1]) {
+      b.pos.push(cx + ux * tu + vx * tv, cy + uy * tu + vy * tv, cz + uz * tu + vz * tv)
+      b.uv.push((tu + 1) / 2, tv)
+      const [r, g, bl] = tv ? c1 : c0
+      b.col.push(r, g, bl)
+    }
+    b.idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2)
+  }
+
+  for (const [kind, height, width, coords] of hedges) {
+    const b = buckets[kind]
+    const [tr, tg, tb] = kind === 0 ? [.68, .94, 1.04] : [.92, 1.04, .74]
+    const hw = width * .5
+    const layers = Math.max(2, Math.round(height / .55))
+    for (let k = 2; k < coords.length; k += 2) {
+      const x0 = coords[k - 2], z0 = coords[k - 1], x1 = coords[k], z1 = coords[k + 1]
+      const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz)
+      if (len < .2) continue
+      obstacle((x0 + x1) * .5, (z0 + z1) * .5, Math.max(.45, width * .85), len, -Math.atan2(dx, dz))
+      const tx = dx / len, tz = dz / len, nx = -tz, nz = tx
+      const steps = Math.max(1, Math.ceil(len / .55))
+      const stepLen = len / steps
+      // Inner dark spine so headlights cannot see empty air straight through the hedge.
+      const yA = altitude(x0, z0) - .84, yB = altitude(x1, z1) - .84
+      const midY = (yA + yB) * .5
+      const dark: [number, number, number] = [.34 * tr, .34 * tg, .34 * tb]
+      const spineTop: [number, number, number] = [.62 * tr, .62 * tg, .62 * tb]
+      pushCard(b, (x0 + x1) * .5, midY, (z0 + z1) * .5, tx * len * .5, (yB - yA) * .5, tz * len * .5, 0, height * .92, 0, dark, spineTop)
+      for (let s = 0; s <= steps; s++) {
+        const f = s / steps
+        const sx = x0 + dx * f, sz = z0 + dz * f
+        const gy = altitude(sx, sz) - .84
+        for (const side of [-1, 1]) {
+          for (let ly = 0; ly < layers; ly++) {
+            const frac = (ly + .3 + random() * .4) / layers
+            const py = gy + height * Math.min(.92, frac)
+            const jit = (random() - .5) * .16
+            const cw = stepLen * (.68 + random() * .28)
+            const ch = (height / layers) * (.92 + random() * .35)
+            const out = hw * (.78 + random() * .32) * side
+            const l = (.52 + .52 * frac) * (.82 + .34 * random())
+            const c0: [number, number, number] = [l * .72 * tr, l * .72 * tg, l * .72 * tb]
+            const c1: [number, number, number] = [l * 1.25 * tr, l * 1.25 * tg, l * 1.25 * tb]
+            pushCard(
+              b,
+              sx + nx * out + tx * jit, py - ch * .35, sz + nz * out + tz * jit,
+              tx * cw + nx * side * .12, (random() - .5) * .14, tz * cw + nz * side * .12,
+              nx * side * .18, ch, nz * side * .18,
+              c0, c1,
+            )
+          }
+        }
+        // Top foliage cards bridging the hedge crown.
+        const l = (.88 + .32 * random())
+        const c0: [number, number, number] = [l * .85 * tr, l * .85 * tg, l * .85 * tb]
+        const c1: [number, number, number] = [l * 1.30 * tr, l * 1.30 * tg, l * 1.30 * tb]
+        const tilt = (random() - .5) * .25
+        pushCard(
+          b,
+          sx - nx * hw * .7, gy + height * (.88 + random() * .1), sz - nz * hw * .7,
+          tx * stepLen * .75, tilt, tz * stepLen * .75,
+          nx * width * .75, .14 + random() * .14, nz * width * .75,
+          c0, c1,
+        )
+      }
+      // End clusters at start and end of polyline.
+      for (const end of [0, 1]) {
+        if ((end === 0 && k > 2) || (end === 1 && k + 2 < coords.length)) continue
+        const ex = end ? x1 : x0, ez = end ? z1 : z0, dir = end ? 1 : -1
+        const gy = altitude(ex, ez) - .84
+        for (let ly = 0; ly < layers; ly++) {
+          const frac = (ly + .35) / layers
+          const ch = (height / layers) * 1.05
+          const l = (.58 + .46 * frac) * (.85 + .25 * random())
+          pushCard(
+            b, ex - tx * dir * .08, gy + height * Math.min(.88, frac) - ch * .35, ez - tz * dir * .08,
+            nx * hw * .85, (random() - .5) * .12, nz * hw * .85,
+            tx * dir * .22, ch, tz * dir * .22,
+            [l * .72 * tr, l * .72 * tg, l * .72 * tb], [l * 1.20 * tr, l * 1.20 * tg, l * 1.20 * tb],
+          )
+        }
+      }
+    }
+  }
+
+  for (const kind of [0, 1] as const) {
+    const b = buckets[kind]
+    if (!b.pos.length) continue
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3))
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2))
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3))
+    geo.setIndex(b.idx)
+    geo.computeVertexNormals()
+    const mesh = new THREE.Mesh(geo, foliage[kind])
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    woodland.add(mesh)
+  }
+}
+
+type Placement = { x: number; y: number; z: number; sx: number; sy: number; h: number; yaw: number; shade: number; kind: TreeKind; near: boolean }
+
+// Build real trees from Forest Centre CHM + surveys, with a random woodland rim beyond data bounds.
+export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: number }) => boolean) {
+  const [fir, leaf, pineBark, birchBark] = await Promise.all(['pine', 'aspen', 'pine-bark', 'birch-bark'].map(async name => {
+    const map = await new THREE.TextureLoader().loadAsync('./' + name + '.webp')
     map.colorSpace = THREE.SRGBColorSpace
     map.wrapT = THREE.RepeatWrapping
     return map
@@ -91,77 +214,128 @@ export async function addNature(scene: THREE.Scene, wooded: (p: THREE.Vector3) =
   const foliage = [fir, leaf].map(map => new THREE.MeshLambertMaterial({
     map, side: THREE.DoubleSide, vertexColors: true, alphaTest: .44, alphaToCoverage: true,
   }))
-  const bark = [pineBark, birchBark].map(map => {
-    map.repeat.y = 5
-    return new THREE.MeshLambertMaterial({map})
-  })
-  const trunk = new THREE.CylinderGeometry(.026,.21,1,7,1,true).translate(0,.5,0)
+  pineBark.repeat.y = 5
+  birchBark.repeat.y = 5
+  const bark = [
+    new THREE.MeshLambertMaterial({ map: pineBark }),
+    new THREE.MeshLambertMaterial({ map: birchBark, color: 0xf4f6f8 }),
+  ]
+  const nearTrunk = new THREE.CylinderGeometry(.026, .21, 1, 7, 1, true).translate(0, .5, 0)
+  const distTrunk = new THREE.CylinderGeometry(.026, .21, 1, 5, 1, true).translate(0, .5, 0)
+
   const random = randomSource(81413)
-  const models: Record<string, THREE.BufferGeometry> = {
-    spruce: crown(random,'spruce',13,102),
-    sapling: crown(random,'spruce',6.9,62),
-    pine: crown(random,'pine',15.4,88),
-    distantSpruce: crown(random,'spruce',14,37),
-    distantPine: crown(random,'pine',15,36),
-    birch: crown(random,'birch',10.7,112),
+  const models: Record<string, THREE.BufferGeometry> = {}
+  for (const kind of Object.keys(specs) as TreeKind[]) {
+    models[kind] = crown(random, kind, false)
+    models['d_' + kind] = crown(random, kind, true)
   }
-  const treeKinds = ['spruce', 'pine', 'spruce', 'birch', 'pine', 'sapling']
-  const transform = new THREE.Object3D()
-  const tint = new THREE.Color()
-  const sectionSize = 110
+
   const woodland = new THREE.Group()
   woodland.name = 'Tervola woodland and verges'
   scene.add(woodland)
 
-  for (let x=-120;x<1730;x+=sectionSize) for(let z=-1250;z<550;z+=sectionSize){
-    const instances: Record<string, { p: THREE.Vector3, scale: number, width: number, yaw: number, shade: number }[]> = Object.fromEntries(Object.keys(models).map(kind => [kind, []]))
-    for(let i=0;i<180;i++){
-      const p=new THREE.Vector3(x+random()*sectionSize,0,z+random()*sectionSize)
-      if(!wooded(p))continue
-      p.y=altitude(p.x,p.z)-.86
-      const kind=random()<.68?(random()<.58?'distantSpruce':'distantPine'):treeKinds[Math.floor(random()*treeKinds.length)]
-      const entry={p,scale:.66+random()*.72,width:.75+random()*.39,yaw:random()*tau,shade:.73+random()*.34}
-      if(!inPlantedPlot(p.x,p.z))instances[kind].push(entry)
+  const sectionSize = 140
+  const sections = new Map<number, Placement[]>()
+  const addToSection = (p: Placement) => {
+    const key = Math.floor((p.x + 600) / sectionSize) * 1024 + Math.floor((p.z + 1800) / sectionSize)
+    let list = sections.get(key)
+    if (!list) sections.set(key, list = [])
+    list.push(p)
+  }
+
+  const inRegion = (x: number, z: number) =>
+    x >= region.x && x < region.x + region.w && z >= region.z && z < region.z + region.h
+
+  // 1. Place all real trees from compiled Forest Centre + survey data.
+  for (const { x, z, h, r, kind, near } of loadTrees()) {
+    const spec = specs[kind]
+    const sy = h / spec.h
+    const sx = THREE.MathUtils.clamp(r / spec.r, sy * .65, sy * 1.65)
+    const u = hash01(x, z)
+    const y = altitude(x, z) - (kind === 'bush' ? .82 : .86)
+    if (inRegion(x, z)) {
+      const box = kind === 'bush' ? Math.min(1.1, Math.max(.5, r * 1.1)) : .46
+      obstacle(x, z, box, box)
     }
-    for (const plot of planted) for (const [kind, tx, tz, scale] of plot.trees) {
-      if (tx < x || tx >= x + sectionSize || tz < z || tz >= z + sectionSize) continue
-      const h = Math.abs(Math.sin(tx * 12.9898 + tz * 78.233) * 43758.5453) % 1
-      const bush = scale < .42
-      instances[kind].push({
-        p: new THREE.Vector3(tx, altitude(tx, tz) - (bush ? 1.55 : .86), tz),
-        scale,
-        width: bush ? 1.35 : .88 + h * .24,
-        yaw: h * tau,
-        shade: .80 + ((h * 7) % 1) * .24,
-      })
+    addToSection({ x, y, z, sx, sy, h, yaw: u * tau, shade: .78 + ((u * 7) % 1) * .28, kind, near })
+  }
+
+  // 2. Random woodland rim outside the CHM coverage so no bare horizon edge shows.
+  for (let gx = -520; gx < 1730; gx += sectionSize) for (let gz = -1650; gz < 550; gz += sectionSize) {
+    // Skip sections wholly inside the real-tree coverage box.
+    if (inTreeData(gx, gz) && inTreeData(gx + sectionSize, gz) && inTreeData(gx, gz + sectionSize) && inTreeData(gx + sectionSize, gz + sectionSize)) continue
+    for (let i = 0; i < 110; i++) {
+      const x = gx + random() * sectionSize, z = gz + random() * sectionSize
+      if (inTreeData(x, z) || !wooded({ x, z })) continue
+      const u = random()
+      const kind: TreeKind = u < .43 ? 'spruce' : u < .86 ? 'birch' : 'pine'
+      const spec = specs[kind]
+      const h = (9 + random() * 10) * (kind === 'pine' ? 1.08 : 1)
+      const sy = h / spec.h
+      const sx = sy * (.82 + random() * .38)
+      addToSection({ x, y: altitude(x, z) - .86, z, sx, sy, h, yaw: random() * tau, shade: .74 + random() * .30, kind, near: false })
     }
-    for (const [kind, placements] of Object.entries(instances)) {
-      if (!placements.length) continue
-      const height = models[kind].userData.height
-      const type = kind === 'birch' ? 1 : 0
-      const stems = new THREE.InstancedMesh(trunk, bark[type], placements.length)
-      const mesh = new THREE.InstancedMesh(models[kind], foliage[type], placements.length)
-      mesh.castShadow = !kind.startsWith('distant')
-      mesh.receiveShadow = true
-      for (const [i, { p, scale, width, yaw, shade }] of placements.entries()) {
-        obstacle(p.x,p.z,.46,.46)
-        transform.position.copy(p)
-        transform.rotation.y = yaw
-        transform.scale.set(scale * width, scale, scale * width)
+  }
+
+  // 3. Emit per-section InstancedMeshes for camera frustum culling, merging trunks by bark type.
+  const transform = new THREE.Object3D()
+  const tint = new THREE.Color()
+  for (const list of sections.values()) {
+    const crowns = new Map<string, Placement[]>()
+    const stems: [Placement[], Placement[], Placement[], Placement[]] = [[], [], [], []] // near dark, near birch, dist dark, dist birch
+    for (const p of list) {
+      const key = (p.near ? '' : 'd_') + p.kind
+      let arr = crowns.get(key)
+      if (!arr) crowns.set(key, arr = [])
+      arr.push(p)
+      const barkIdx = specs[p.kind].bark
+      if (barkIdx >= 0) stems[(p.near ? 0 : 2) + barkIdx].push(p)
+    }
+
+    for (const [key, placements] of crowns) {
+      const near = !key.startsWith('d_')
+      const kind = (near ? key : key.slice(2)) as TreeKind
+      const mesh = new THREE.InstancedMesh(models[key], foliage[specs[kind].foliage], placements.length)
+      mesh.castShadow = near && kind !== 'bush'
+      mesh.receiveShadow = near
+      for (let i = 0; i < placements.length; i++) {
+        const p = placements[i]
+        transform.position.set(p.x, p.y, p.z)
+        transform.rotation.set(0, p.yaw, 0)
+        transform.scale.set(p.sx, p.sy, p.sx)
         transform.updateMatrix()
         mesh.setMatrixAt(i, transform.matrix)
-        transform.scale.set(scale, scale * height * .98, scale)
-        transform.updateMatrix()
-        stems.setMatrixAt(i, transform.matrix)
-        mesh.setColorAt(i, tint.setRGB(shade * 1.02, shade, shade * 0.91))
+        mesh.setColorAt(i, tint.setRGB(p.shade * 1.02, p.shade, p.shade * .92))
       }
       mesh.computeBoundingSphere()
       woodland.add(mesh)
-      stems.castShadow = mesh.castShadow
-      stems.receiveShadow = true
-      woodland.add(stems)
+    }
+
+    for (let s = 0; s < 4; s++) {
+      const placements = stems[s]
+      if (!placements.length) continue
+      const near = s < 2
+      const barkIdx = s & 1
+      const mesh = new THREE.InstancedMesh(near ? nearTrunk : distTrunk, bark[barkIdx], placements.length)
+      mesh.castShadow = near
+      mesh.receiveShadow = near
+      for (let i = 0; i < placements.length; i++) {
+        const p = placements[i]
+        const spec = specs[p.kind]
+        const r = THREE.MathUtils.clamp(p.h * spec.trunkR, barkIdx ? .05 : .07, barkIdx ? .16 : .28) / .21
+        transform.position.set(p.x, p.y, p.z)
+        transform.rotation.set(0, p.yaw, 0)
+        transform.scale.set(r, p.h * spec.trunkH, r)
+        transform.updateMatrix()
+        mesh.setMatrixAt(i, transform.matrix)
+      }
+      mesh.computeBoundingSphere()
+      woodland.add(mesh)
     }
   }
+
+  // 4. Add surveyed spruce and leafy hedges.
+  addHedges(woodland, foliage, random)
 }
 
 /* Adapted foliage and bark textures from EZ Tree

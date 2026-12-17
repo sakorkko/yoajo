@@ -1,0 +1,154 @@
+# Viiantien lämpölaitos (Viiantie 4), Tervola municipal woodchip/oil district heating plant.
+# Origin at the NW corner (v0), +Y east-southeast along the Viiantie front (18.41 m), +X south-southwest across the boiler hall (10.2 m).
+# Terrain across the footprint sits near z -0.26 to +0.12; plinths run down to z -1.0.
+def clad(m) = m | mat("cladding", color=(0.82,0.84,0.86), metallic=0.05, roughness=0.72)
+def plinth(m) = m | mat("plinth", color=(0.50,0.51,0.52), roughness=0.92)
+def roofing(m) = m | mat("roof", color=(0.24,0.25,0.27), roughness=0.72)
+def flue_blue(m) = m | mat("chimney_blue", color=(0.18,0.40,0.64), metallic=0.18, roughness=0.52)
+def steel_blue(m) = m | mat("steel_blue", color=(0.26,0.39,0.52), metallic=0.30, roughness=0.52)
+def metal(m) = m | mat("galvanized", color=(0.58,0.61,0.64), metallic=0.40, roughness=0.50)
+def dark(m) = m | mat("dark", color=(0.14,0.16,0.19), roughness=0.45)
+def white(m) = m | mat("white", color=(0.91,0.92,0.93), roughness=0.55)
+def glass(m) = m | mat("glass", color=(0.16,0.21,0.26), emissive=(0.05,0.07,0.09), roughness=0.15)
+def lit(m) = m | mat("lit", color=(0.90,0.93,0.96), emissive=(0.48,0.54,0.60), roughness=0.25)
+def warm(m) = m | mat("warm", color=(0.94,0.88,0.74), emissive=(0.64,0.54,0.36), roughness=0.25)
+def lamp(m) = m | mat("light", color=(1,0.98,0.92), emissive=(1,0.94,0.80))
+def yellow(m) = m | mat("sign_yellow", color=(0.86,0.68,0.12), roughness=0.55)
+
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# Profiles in (x,z) extruded along Y, and in (y,z) extruded along X.
+def along_y(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+def along_x(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+
+# Concrete plinth under main L-shaped hall, proud tower base, and both south-side chimney pads.
+_plan = [(0,0),(0,18.4),(10.2,18.4),(10.2,3.45),(4.6,3.45),(4.6,0)]
+base = plinth(union([
+  extrude2d(_plan,-1.0,0.25),
+  block(-0.45,0.1,13.8,18.4,-1.0,0.25),
+  block(10.8,12.4,12.0,13.6,-1.0,0.5),
+  block(10.4,11.4,9.8,10.8,-1.0,0.5),
+]))
+
+# Main building shells: taller two-storey north hall (7.15 m to 6.65 m), lower south boiler hall (5.2 m to 4.8 m), and tall NE pale tower (11.75 m to 14.0 m).
+north_hall = clad(along_y([(0,0.25),(4.6,0.25),(4.6,6.65),(0,7.15)],0,13.8))
+south_hall = clad(along_y([(4.6,0.25),(10.2,0.25),(10.2,4.8),(4.6,5.2)],3.45,18.4))
+tower = clad(along_x([(13.8,0.25),(18.4,0.25),(18.4,13.95),(13.8,11.75)],-0.45,4.4))
+
+# Dark mono-pitch roofs, eaves coping flashings, and tower rainwater downpipe.
+north_roof = roofing(along_y([(-0.08,7.04),(4.68,6.54),(4.68,6.74),(-0.08,7.24)],-0.08,13.88))
+south_roof = roofing(along_y([(4.52,5.12),(10.28,4.72),(10.28,4.90),(4.52,5.30)],3.37,18.48))
+tower_roof = roofing(along_x([(13.66,11.62),(18.54,13.98),(18.54,14.18),(13.66,11.82)],-0.56,4.52))
+tower_pipe = dark(union([
+  cyl(0.06,4.65,segs=8,at=(-0.48,13.88,9.45)),
+  box(0.08,0.5,0.08,at=(-0.48,13.65,7.12)),
+  block(-0.5,4.45,13.72,13.86,7.10,7.22),
+]))
+
+# NW two-storey glazed curtain wall on the west face (Y=0) and control-room / upper balcony glazing on the north face (X=0).
+west_lit = warm(block(0.42,1.90,-0.04,0.04,3.02,5.58))
+west_cool = lit(block(0.42,1.90,-0.04,0.04,0.32,2.70))
+west_top_glass = glass(block(0.42,1.90,-0.04,0.04,5.68,6.48))
+west_frames = white(union([
+  block(0.32,2.00,-0.07,0.05,0.22,6.58) | cut(block(0.42,1.90,-0.2,0.2,0.32,6.48)),
+  block(1.12,1.20,-0.07,0.05,0.22,6.58),
+  union([block(0.36,1.96,-0.07,0.05,z,z+0.09) for z in [1.15,2.70,2.94,5.58]]),
+]))
+# Industrial flush grey double door beside the west curtain wall, with exterior wall lamp above.
+west_door = metal(block(2.25,4.15,-0.05,0.05,0.12,2.85))
+west_door_seams = dark(union([
+  block(2.22,4.18,-0.06,0.02,2.83,2.90),
+  block(2.22,2.27,-0.06,0.02,0.12,2.88),
+  block(4.13,4.18,-0.06,0.02,0.12,2.88),
+  block(3.18,3.22,-0.06,0.02,0.12,2.85),
+]))
+door_lamp = lamp(box(0.28,0.12,0.14,at=(3.20,-0.09,3.15)))
+
+# North-face glazing (ground strip, upper balcony corner, and tall tower ground window).
+north_lit = lit(union([
+  block(-0.04,0.04,0.45,5.65,0.32,2.72),
+  block(-0.48,-0.40,16.52,17.58,0.32,3.72),
+]))
+north_upper_glass = warm(block(-0.04,0.04,0.45,3.45,3.22,6.32))
+north_frames = white(union([
+  block(-0.07,0.05,0.35,5.75,0.22,2.82) | cut(block(-0.2,0.2,0.45,5.65,0.32,2.72)),
+  union([block(-0.07,0.05,y,y+0.08,0.22,2.82) for y in [1.75,3.05,4.35]]),
+  block(-0.07,0.05,0.35,3.55,3.12,6.42) | cut(block(-0.2,0.2,0.45,3.45,3.22,6.32)),
+  block(-0.07,0.05,1.90,1.98,3.12,6.42),
+  block(-0.07,0.05,0.35,3.55,5.48,5.56),
+  block(-0.51,-0.38,16.42,17.68,0.22,3.82) | cut(block(-0.6,-0.3,16.52,17.58,0.32,3.72)),
+  union([block(-0.51,-0.38,16.42,17.68,z,z+0.08) for z in [1.10,1.98,2.86]]),
+]))
+
+# Signature blue-grey steel exterior trellis/pergola with slanted outriggers and upper balcony canopy on the north wall.
+trellis = steel_blue(union([
+  # Main vertical posts, top horizontal rail, and wall tie-backs.
+  union([box(0.10,0.10,3.45,at=(-1.45,y,1.42)) for y in [0.15,2.95,5.75,8.55,11.35]]),
+  box(0.10,11.4,0.12,at=(-1.45,5.75,3.12)),
+  union([box(1.50,0.09,0.10,at=(-0.72,y,3.12)) for y in [0.15,2.95,5.75,8.55,11.35]]),
+  # Diagonal V-bracing struts along the outer frame plane.
+  tube([(-1.45,0.15,3.12),(-1.45,1.55,0.15),(-1.45,2.95,3.12)],r=0.045,segs=6),
+  tube([(-1.45,5.75,3.12),(-1.45,7.15,0.15),(-1.45,8.55,3.12)],r=0.045,segs=6),
+  tube([(-1.45,8.55,3.12),(-1.45,9.95,0.15),(-1.45,11.35,3.12)],r=0.045,segs=6),
+  # Slanted cantilevered outrigger fins rising past the 3.1 m beam.
+  union([tube([(0,y,1.55),(-2.05,y,4.35)],r=0.045,segs=6) for y in [0.55,3.35,6.15,8.95,11.35]]),
+  # Upper balcony deck, safety railings, and cantilevered upper canopy at 5.2 m.
+  block(-1.45,0.0,0.15,4.45,3.06,3.16),
+  box(0.05,4.3,0.05,at=(-1.42,2.30,4.08)),
+  box(1.42,0.05,0.05,at=(-0.72,4.42,4.08)),
+  box(0.05,0.05,0.95,at=[(-1.42,y,3.62) for y in [0.18,1.60,3.00,4.42]]),
+  block(-1.55,0.0,0.35,4.75,5.16,5.26),
+  union([tube([(0,y,4.25),(-1.45,y,5.18)],r=0.04,segs=6) for y in [0.55,2.55,4.55]]),
+  # Vertical blue standpipe near the tower junction.
+  cyl(0.08,5.15,segs=8,at=(-0.22,12.15,2.60)),
+  box(0.24,0.08,0.08,at=(-0.11,12.15,5.15)),
+]))
+canopy_lamp = lamp(box(0.18,0.32,0.06,at=(-0.65,2.20,5.12)))
+
+# West wall of the lower south boiler hall: yellow hazard/info sign and grey utility cabinet.
+sw_sign = yellow(box(0.85,0.04,0.42,at=(9.20,3.42,2.05)))
+sw_box = metal(box(0.45,0.18,0.65,at=(7.00,3.36,1.55)))
+
+# Tall blue steel chimney (18.2 m + 0.35 m inner liner cap) outside the south wall at (11.6, 12.8). No warning light.
+blue_stack = flue_blue(cyl(0.42,17.7,segs=20,at=(11.6,12.8,9.35)))
+blue_cap = dark(union([
+  cyl(0.45,0.14,segs=20,at=(11.6,12.8,18.20)),
+  cyl(0.32,0.38,segs=16,at=(11.6,12.8,18.38)),
+]))
+# Galvanized ladder up the NW face of the blue chimney, sampling platform at 13.0 m projecting SW, and flue duct to south wall.
+chimney_gear = metal(union([
+  box(1.55,0.88,0.88,at=(10.82,12.8,3.65)),
+  # Maintenance ladder on NW (-X,+Y) side.
+  tube([(11.12,12.92,1.8),(11.12,12.92,18.15)],r=0.025,segs=6),
+  tube([(11.34,13.22,1.8),(11.34,13.22,18.15)],r=0.025,segs=6),
+  union([tube([(11.12,12.92,z),(11.34,13.22,z)],r=0.018,segs=6) for z in [2.2+i*0.55 for i in range(29)]]),
+  # Sampling platform at Z=13.0 m projecting SW (+X,-Y) with handrail cage and underside struts.
+  block(11.45,12.55,11.55,12.65,12.96,13.06),
+  box(0.05,0.05,1.10,at=[(12.52,11.58,13.56),(12.52,12.62,13.56),(11.48,11.58,13.56)]),
+  box(1.08,0.04,0.04,at=[(12.00,11.58,13.58),(12.00,11.58,14.08)]),
+  box(0.04,1.08,0.04,at=[(12.52,12.10,13.58),(12.52,12.10,14.08)]),
+  box(1.08,0.04,0.04,at=(12.00,12.62,14.08)),
+  tube([(11.75,12.40,12.15),(12.48,11.65,12.98)],r=0.035,segs=6),
+  # Second shorter grey chimney (14.0 m) at (10.9, 10.3), its flue duct, and horizontal tie-brace to the blue chimney.
+  cyl(0.22,13.5,segs=14,at=(10.9,10.3,7.25)),
+  box(0.95,0.44,0.44,at=(10.50,10.3,3.50)),
+  tube([(10.9,10.3,12.8),(11.6,12.8,12.8)],r=0.045,segs=6),
+]))
+grey_cap = dark(cyl(0.24,0.16,segs=14,at=(10.9,10.3,14.06)))
+
+# East-side inclined blue-grey fuel conveyor/stairs on the NE side of the tower, plus elevated enclosed conveyor bridge toward the fuel store (bldg 171).
+conveyor_stairs = steel_blue(union([
+  tube([(0.15,24.7,-0.32),(0.15,18.35,7.35)],r=0.07,segs=6),
+  tube([(1.15,24.7,-0.32),(1.15,18.35,7.35)],r=0.07,segs=6),
+  union([box(1.02,0.32,0.06,at=(0.65,24.2-i*0.38,0.28+i*0.46)) for i in range(16)]),
+  tube([(0.15,24.4,1.05),(0.15,18.35,8.35)],r=0.03,segs=6),
+  tube([(1.15,24.4,1.05),(1.15,18.35,8.35)],r=0.03,segs=6),
+  union([box(0.04,0.04,1.0,at=[(0.15,24.4-i*1.5,0.55+i*1.82),(1.15,24.4-i*1.5,0.55+i*1.82)]) for i in range(5)]),
+]))
+conveyor_bridge = clad(block(2.1,3.7,18.3,29.7,3.55,4.75))
+conveyor_roof = roofing(block(2.02,3.78,18.3,29.7,4.74,4.88))
+conveyor_trestle = metal(union([
+  box(0.14,0.14,4.55,at=[(2.20,24.5,1.30),(3.60,24.5,1.30)]),
+  box(1.50,0.14,0.16,at=(2.90,24.5,3.50)),
+  tube([(2.20,24.5,0.2),(3.60,24.5,3.45)],r=0.04,segs=6),
+  tube([(3.60,24.5,0.2),(2.20,24.5,3.45)],r=0.04,segs=6),
+]))

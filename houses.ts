@@ -102,8 +102,6 @@ export const houses:Record<number,Look>={
   338:['shed','siding',0x8f3233,0x9ea09f,0xeeeae4,2.8,.22],
   340:['home','plaster',0xdcd8cd,0x67696b,0xc9c6be,2.7,.1],
   95:['home','plaster',0xe5dcb0,0x8c4a43,0xf0eee6,2.7,.36],
-  // Viiantie: the heating plant
-  91:['shed','siding',0xced3d5,0x80868a,0xced3d5,5,.08],
   // Seurantie: the daycare, its yellow outbuilding and the red house on the rise behind
   27:['civic','siding',0xcbd5db,0xb7483c,0xf2f2ee,3,.16],
   26:['shed','siding',0xf0dca0,0xb7483c,0xf2efe4,2.6,.36],

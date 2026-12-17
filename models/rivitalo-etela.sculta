@@ -28,7 +28,7 @@ plinth = concrete(union([block(a+0.05,b-0.05,c+0.05,d-0.05,-1.2,0.12) for (a,b,c
 walls = red(union([gable(a,b,c,d,e) for (a,b,c,d,e) in _blocks]) | intersect(box(40,80,8,at=(5,3,4.1))))
 roofs = roofing(union([slab(a,b,c-0.35,d+0.35,e,0.16) for (a,b,c,d,e) in _blocks]))
 # White verge boards on the gable ends, eaves boards with their gutters, and corner boards.
-verges = white(union([slab(a,b,y-0.03,y+0.03,e+0.06,0.2) for (a,b,y,e) in [(0.8,9.6,30.07,0),(0.8,9.6,11.33,0),(1.8,10.6,0.53,0.25),(2.9,11.7,-23.57,0)]]))
+verges = white(union([slab(a,b,y-0.03,y+0.03,e+0.06,0.26) for (a,b,y,e) in [(0.8,9.6,30.07,0),(0.8,9.6,11.33,0),(1.8,10.6,0.53,0.25),(2.9,11.7,-23.57,0)]]))
 eaves = white(union([block(x-0.06,x+0.06,c-0.35,d+0.35,E-e-0.06,E-e+0.15) for (x,c,d,e) in [(0.16,11.7,29.7,0),(10.24,11.7,29.7,0),(1.16,0.9,11.7,0.25),(11.24,0.9,11.7,0.25),(2.26,-23.2,0.9,0),(12.34,-23.2,0.9,0)]]))
 corners = white(union([box(0.14,0.14,2.6,at=[(0.82,29.66,1.45),(9.58,29.66,1.45),(2.92,-23.16,1.45),(11.68,-23.16,1.45)]), box(0.1,0.1,2.5,at=[(0.8,11.75,1.35),(2.9,0.8,1.35)])]))
 downpipes = white(union([tube([(x-0.6,y,E-0.02),(x-0.06,y,E-0.5),(x-0.06,y,0)],r=0.05,segs=8) for (x,y) in [(0.8,12.1),(0.8,29.3),(2.9,-6.5),(2.9,-22.8)]]))

@@ -40,7 +40,7 @@ _bays = [(1.2,4.8), (5.8,9.5), (13.75,17.27), (18.65,21.6), (23.05,26.5)]
 piers = red(union([along_y([(-0.7,0.4),(1,0.4),(1,west(1)),(-0.7,west(-0.7))],a,b) for (a,b) in _piers]))
 # Lapped white siding at the back of each balcony and the slatted rail in front of it.
 siding = white(union([block(0.86,0.92,a,b,0.4,3.3) for (a,b) in _bays] + [union([block(0.83,0.88,a,b,0.5+i*0.2,0.64+i*0.2) for i in range(14)]) for (a,b) in _bays]))
-rails = white(union([union([block(-0.68,-0.64,a,b,0.5+i*0.12,0.6+i*0.12) for i in range(8)]) for (a,b) in _bays]))
+rails = white(union([union([block(-0.68,-0.64,a,b,0.5+i*0.12,0.61+i*0.12) for i in range(8)]) for (a,b) in _bays]))
 rail_posts = dark(union([box(0.06,0.06,1.12,at=[(-0.61,a+0.05,0.86),(-0.61,(a+b)/2,0.86),(-0.61,b-0.05,0.86)]) for (a,b) in _bays]))
 seams = seam(union([box(0.04,0.025,2.35,at=[(-0.7,a+i*(b-a)/n,1.6) for i in range(1,n)]) for (a,b,n) in [(0,1.2,5),(4.8,5.8,4),(9.5,13.75,18),(17.27,18.65,6),(21.6,23.05,6),(26.5,27.1,3)]] + [box(0.04,0.025,2.7,at=[(0.9,27.3+i*0.24,1.8) for i in range(26)])]))
 
@@ -71,8 +71,8 @@ side_rim = white(block(7.35,7.44,-3.32,-1.38,1.08,3.12))
 recess = white(block(7.8,10.2,-7.16,-7.08,0.5,2.9))
 
 # Roof: the boxed kitchen flue, two smoke hatches, small pipes and a slim radio mast.
-flue_box = dark(box(1.1,1.3,1.1,at=(3.4,27.6,4.8)))
-flue = steel(union([cyl(0.5,0.6,segs=20,at=(3.4,27.6,5.65)), cyl(0.58,0.2,segs=20,at=(3.4,27.6,6))]))
+flue_box = dark(box(0.8,1,1.1,at=(3.4,27.6,4.8)))
+flue = steel(union([cyl(0.37,0.6,segs=20,at=(3.4,27.6,5.65)), cyl(0.43,0.2,segs=20,at=(3.4,27.6,6))]))
 hatches = dark(union([cone(0.95,0.35,0.45,segs=4,at=[(6.6,14.8,5.75),(6.6,12.4,5.75)])]))
 roof_pipes = dark(cyl(0.08,0.8,segs=8,at=[(3.6,26.2,4.9),(6,5,5.6),(6.5,20.5,5.8)]))
 mast = steel(union([cyl(0.035,5.6,segs=6,at=(3,30.8,7.3)), box(0.03,0.6,0.03,at=[(3,30.8,9.3),(3,30.8,9.8)]), box(0.03,0.03,0.9,at=[(3,30.5,9.55),(3,31.1,9.55)])]))

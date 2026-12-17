@@ -3,7 +3,7 @@ import * as T from 'three/webgpu'
 import town from './town.js'
 import {altitude} from './elevation.js'
 import {houses,type Look} from './houses.js'
-import {bank,healthcentre,jokikullero,kirppis,kmarket,liikekeskus,lukio,metsatalo,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieEast,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seurantalo,tervolansahko,toimintakeskus,townhall,valkotalo} from './models.js'
+import {bank,healthcentre,jokikullero,kirppis,kmarket,liikekeskus,lukio,metsatalo,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieEast,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloAhontieValkoinen,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloKolhikontie,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seurantalo,tervolansahko,toimintakeskus,townhall,valkotalo} from './models.js'
 
 const {buildings,route}=town
 // Modelled stores replace the generic box. Each model's origin is its footprint's first vertex, with Sculta +Y along the first edge.
@@ -18,7 +18,8 @@ stores.set('Rivitalo Keskustie, eteläinen',[])
 stores.set('Rivitalo Lukiontie, eteläinen',[])
 // Hakalantie's long terrace is two models end to end; the shorter one behind it repeats the eastern half. The cabin's model includes its shed.
 for(const [name,model] of [['Rivitalo Hakalantie, länsiosa',rivitaloHakalantieLansi],['Rivitalo Hakalantie, itäosa',rivitaloHakalantie],['Rivitalo Hakalantie, takatalo',rivitaloHakalantie],['Punamökki Asevelitie',punamokki],['Punamökki Asevelitie, vaja',[]],['Valkoinen talo Hakalantie',valkotalo]] as const)stores.set(name,[...model])
-stores.set('Rivitalo Ahontie, keltainen',rivitaloAhontieKeltainen).set('Rivitalo Ahontie, punatiili',rivitaloAhontieTiili)
+stores.set('Rivitalo Ahontie, keltainen',rivitaloAhontieKeltainen).set('Rivitalo Ahontie, punatiili',rivitaloAhontieTiili).set('Rivitalo Ahontie, valkoinen',rivitaloAhontieValkoinen)
+for(const house of ['etelätalo','pohjoistalo'])stores.set(`Rivitalo Kolhikontie, ${house}`,rivitaloKolhikontie)
 // The two houses of Päiväkodintie 6 share one model, placed by the south one.
 stores.set('Rivitalo Päiväkodintie 6, pohjoinen',[])
 const housing=[

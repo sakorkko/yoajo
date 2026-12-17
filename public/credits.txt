@@ -20,6 +20,7 @@ Metsätalo model estimated from Google Street View, August 2023, and the NLS ort
 Seurantalo Museotie model and its porch footprint estimated from Google Street View, July 2022, and the NLS orthophoto.
 Seurakunnan Kirppis model and its annex estimated from Google Street View, August 2023, and the NLS orthophoto.
 Lapinniemen koulu model estimated from Google Street View, July 2022 and August 2023, and the NLS orthophoto.
+Rivitalot Keskustie model estimated from Google Street View, August 2023, and the NLS orthophoto.
 Tervolan kirkko (1864) and its vestry estimated from Google Street View, August 2023, the NLS orthophoto and Wikimedia Commons photographs.
 Road widths, surfaces and markings estimated from Google Street View, 2011–2023, and the NLS orthophoto.
 Worn asphalt, gravel and woodchip textures from Poly Haven (CC0): asphalt_04, gravel_floor_02, sandy_gravel, wood_chips.

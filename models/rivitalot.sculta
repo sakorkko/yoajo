@@ -1,0 +1,114 @@
+# The two brown-roofed row houses on Keskustie's south end. Origin at the north house's NW corner, +Y north along the first edge, +X east; the street is to -X.
+# One model covers both, so town.json's south footprint carries none of its own. Each house is drawn from its own NW corner and both() sets the south one in place.
+# Rendered ground lies between z -0.05 and -0.4, so the plinths run well below it.
+def both(n,s) = union([n, s | rot(0,0,-0.9) | move(-1.69,-75.47,-0.18)])
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# Profiles extruded along an axis: (y,z) points along X, (x,z) points along Y.
+def along_x(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+def along_y(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+
+# Roofs: every slope rises at S from the same eave height E between eave lines a and b.
+E = 2.62
+S = 0.33
+def rise(a,b) = E+S*(b-a)/2
+def pitch(a,b) = [(a,E),(b,E),((a+b)/2,rise(a,b))]
+def chevron(a,b,z,t) = [(a,E+z-t),((a+b)/2,rise(a,b)+z-t),(b,E+z-t),(b,E+z),((a+b)/2,rise(a,b)+z),(a,E+z)]
+# Everything lower than a slope climbing from x=c towards -X, or from y=c towards -Y.
+def hip_x(c) = along_y([(c,E),(c-40,E),(c-40,E+40*S)],-20,20)
+def hip_y(c) = along_x([(c,E),(c-40,E),(c-40,E+40*S)],-5,25)
+# Porch gables on the eave lines, as their apex y; each is W wide either side and dies into the main slope.
+W = 2.75
+_pn = [-6.5,-15.9,-27.3,-38.5]
+_ps = [-5,-19.3,-34.3,-48.6]
+_pe = [-15.9,-27.3,-38.5]
+def porch(y,x0,x1) = along_x([(y-W,E-0.01),(y+W,E-0.01),(y,E+1)],x0,x1)
+roof = both(
+  union([along_x(pitch(0,9.2),0.45,15.3) | intersect(hip_x(15.3)), along_y(pitch(3.5,15.3),-9.6,9.2) | intersect(hip_y(9.2)), along_y(pitch(3.5,17.95),-44.6,-9.55), along_x(chevron(0,9.2,0,0.14),-0.1,0.5), along_y(chevron(3.5,17.95,0,0.14),-45.1,-44.5)] + [porch(y,3.46,6.6) for y in _pn] + [porch(y,14.9,18) for y in _pe]),
+  union([along_x(pitch(0,8.5),0.45,13.95) | intersect(hip_x(13.95)), along_y(pitch(7.43,13.95),0,8), along_y(pitch(7.43,20.93),-56.1,1.95), along_x(chevron(0,8.5,0,0.14),-0.1,0.5), along_y(chevron(7.43,13.95,0,0.14),7.9,8.6), along_y(chevron(7.43,20.93,0,0.14),-56.6,-56), along_y(chevron(7.43,20.93,0,0.14),1.9,2.45)] + [porch(y,7.39,10.5) for y in _ps])
+) | mat("roof", color=(0.34,0.215,0.195), roughness=0.85)
+
+# White boarding: end gables, porch gables, the boxed eaves over the recessed street front, partitions between the flats, and the plain back.
+def gable_x(a,b,x) = along_x([(a+0.6,2.1),(b-0.6,2.1),(b-0.6,E+0.6*S-0.02),((a+b)/2,rise(a,b)-0.02),(a+0.6,E+0.6*S-0.02)],x,x+0.1)
+def gable_y(a,b,y) = along_y([(a+0.6,2.1),(b-0.6,2.1),(b-0.6,E+0.6*S-0.02),((a+b)/2,rise(a,b)-0.02),(a+0.6,E+0.6*S-0.02)],y,y+0.1)
+def porch_face(y,x) = along_x([(y-W+0.1,2.2),(y+W-0.1,2.2),(y+W-0.1,E),(y,E+0.93),(y-W+0.1,E)],x,x+0.1)
+# The south house's porches are recessed: a boarded back wall with sides and a fin between the two flats.
+def recess(y) = union([block(9.8,10,y-2.2,y+2.2,-0.1,2.3)] + [block(8.28,9.9,y+d-0.06,y+d+0.06,-0.1,2.3) for d in [-2.2,0,2.2]])
+def partition(x,y) = block(x,x+0.95,y-0.06,y+0.06,-0.15,2.2)
+boards = both(
+  union([gable_x(0,9.2,0.42), gable_y(3.5,17.95,-44.62), gable_y(3.5,17.95,-9.6), block(0.5,0.9,0.75,8.5,2.05,E), block(0.5,0.75,7.6,8.5,-0.15,2.1), block(0.5,0.75,0.75,1.2,-0.15,2.1), block(0.6,4.4,0.75,0.95,-0.15,E), block(0.6,14.5,8.3,8.5,-0.15,E), block(3.56,4.5,-44.6,0.75,2.1,E-0.02), block(14.3,14.5,-9.6,8.5,-0.15,E), block(17,17.2,-44.6,-9.55,-0.15,E), block(14.4,17.2,-9.75,-9.55,-0.15,E)] + [partition(3.58,y) for y in [-3.1,-11.1,-21.6,-32.8,-44.54]] + [porch_face(y,3.54) for y in _pn] + [porch_face(y,17.85) for y in _pe]),
+  union([gable_x(0,8.5,0.42), gable_y(7.43,20.93,-56.12), gable_y(7.43,20.93,1.95), gable_y(7.43,13.95,7.95), block(7.49,8.5,-56.1,0.65,2.15,E-0.02), block(20,20.2,-56.1,2,-0.15,E), block(13,13.2,2,8,-0.15,E)] + [porch_face(y,7.47) for y in _ps] + [recess(y) for y in _ps])
+) | mat("white_boards", color=(0.9,0.89,0.85), roughness=0.75)
+
+# Openings as (wall x, middle y, width, bottom, top). The north house mirrors a narrow window, a door and a wide window about each party wall;
+# the south house has four wide windows between porches. "_on" ones are lit.
+R0 = 4.3
+R1 = 8.3
+def wide(x,y) = (x,y,1.6,0.45,1.9)
+def narrow(y) = (R0,y,1.2,0.45,1.9)
+_mids = [-12.15,-26.8,-41.5]
+_win_n = [wide(R0,y+3.75) for y in [-15.9,-38.5]] + [wide(R0,y-3.75) for y in [-27.3,-38.5]] + [narrow(y+0.72) for y in [-15.9,-27.3]] + [narrow(y-0.72) for y in [-15.9,-38.5]] + [wide(R0,-9.4), narrow(-6.1)]
+_win_n_on = [wide(R0,-23.55), wide(R0,-19.65), narrow(-28.02), narrow(-37.78), wide(R0,-4.5), wide(R0,-2)]
+_win_s = [(R1,y+3.05,1.6,0.42,2) for y in _mids] + [(R1,y-1.15,1.6,0.42,2) for y in [-12.15,-41.5]] + [(R1,y+1.15,1.6,0.42,2) for y in [-26.8,-41.5]] + [(R1,-0.8,1.2,0.42,2), (R1,-2.2,1.2,0.42,2), (R1,-54.1,1.6,0.42,2)] + [(9.8,y+1.5,0.9,0.7,1.9) for y in [-5,-34.3,-48.6]]
+_win_s_on = [(R1,y-3.05,1.6,0.42,2) for y in [-12.15,-26.8]] + [(R1,-11,1.6,0.42,2), (R1,-27.95,1.6,0.42,2), (R1,-44.55,1.6,0.42,2), (R1,-52.1,1.6,0.42,2)] + [(9.8,y-1.6,0.9,0.7,1.9) for y in [-5,-19.3,-34.3]]
+_door_n = [(R0,y+2.1,0.9,-0.05,1.92) for y in [-15.9,-27.3,-38.5]] + [(R0,y-2.1,0.9,-0.05,1.92) for y in [-15.9,-27.3,-38.5]] + [(R0,-7.75,0.9,-0.05,1.92), (R0,0.2,0.75,-0.05,1.92), (R0,-0.6,0.75,-0.05,1.92)]
+_door_s = [(9.8,y+0.65,0.85,-0.02,1.95) for y in _ps] + [(9.8,y-0.65,0.85,-0.02,1.95) for y in _ps]
+# The back was never photographed: one plain door and window per flat stand in for it.
+_back_n = [-13.6,-18.2,-25,-29.6,-36.2,-40.8]
+_back_s = [-7,-17,-22,-31,-36,-46,-51]
+
+def leaf(w,o,d,up) = union([block(x-d,x+0.05,y-b/2-o,y+b/2+o,l-o*up,t+o) for (x,y,b,l,t) in w])
+def outward(w,x,o,d,l,t) = union([block(x-0.05,x+d,y-b/2-o,y+b/2+o,l-o,t+o) for (y,b) in w])
+def vent_bar(w) = union([block(x-0.1,x,y+b/2-0.33,y+b/2-0.26,l,t) for (x,y,b,l,t) in w])
+trim = both(
+  union([leaf(_win_n+_win_n_on,0.09,0.07,1), vent_bar(_win_n+_win_n_on), leaf(_door_n,0.07,0.05,0), outward([(y-1.5,1.2) for y in _back_n],17.2,0.09,0.05,0.7,1.9), outward([(y,0.95) for y in _back_n],17.2,0.02,0.07,0,2), block(0.68,0.85,5.6,6.5,-0.05,1.95), block(0.68,0.85,3.35,4.25,-0.05,1.95)]),
+  union([leaf(_win_s+_win_s_on,0.1,0.07,1), vent_bar(_win_s+_win_s_on), leaf(_door_s,0.07,0.05,0), outward([(y-1.5,1.2) for y in _back_s],20.2,0.09,0.05,0.7,1.9), outward([(y,0.95) for y in _back_s],20.2,0.02,0.07,0,2), block(2.5,3.6,0.55,0.7,1.45,2.05), block(3.85,5.75,0.55,0.7,1.45,2.05), block(6.2,7.2,7.9,8,0,2), block(2.2,5.4,7.9,8,1.35,2)])
+) | mat("trim", color=(0.93,0.925,0.9), roughness=0.6)
+def lights(d) = [(x,y,0.5,1.05,1.8) for (x,y,b,l,t) in d]
+glass = both(
+  union([leaf(_win_n,0,0.085,1), leaf(lights(_door_n),0,0.08,1), outward([(y-1.5,1.2) for y in _back_n],17.2,0,0.07,0.7,1.9)]),
+  union([leaf(_win_s,0,0.085,1), leaf(lights(_door_s),0,0.08,1), outward([(y-1.5,1.2) for y in _back_s],20.2,0,0.07,0.7,1.9), block(2.6,3.5,0.53,0.7,1.55,1.95), block(3.95,4.75,0.53,0.7,1.55,1.95), block(4.85,5.65,0.53,0.7,1.55,1.95)] + [block(x,x+0.65,7.9,8.02,1.45,1.9) for x in [2.3,3.1,3.9,4.65]])
+) | mat("glass", color=(0.23,0.27,0.28), emissive=(0.03,0.04,0.04), roughness=0.15)
+lit = both(leaf(_win_n_on,0,0.085,1), leaf(_win_s_on,0,0.085,1)) | mat("lit", color=(0.93,0.84,0.66), emissive=(0.62,0.48,0.28), roughness=0.3)
+
+# Red street walls between the white parts as (from, to) along Y: upright battens above the sills, level boards below.
+def battens(x,a,b) = box(0.05,0.05,1.62,at=[(x-0.01,a+0.12+i*0.24,1.25) for i in range(round((b-a)/0.24))])
+def sills(x,a,b) = box(0.05,b-a,0.1,at=[(x-0.01,(a+b)/2,z) for z in [0,0.17,0.34]])
+def red_wall(x,a,b) = union([block(x,x+0.2,a,b,-0.1,2.2), battens(x,a,b), sills(x,a,b)])
+_bays = [(-2.82,0.65),(-17.12,-7.18),(-32.12,-21.48),(-46.42,-36.48),(-55.9,-50.78)]
+red = both(
+  union([red_wall(R0,-44.4,0.75), block(0.75,0.95,1.2,7.6,-0.1,2.1), box(0.05,6.4,0.1,at=[(0.74,4.4,0.02+i*0.17) for i in range(12)])]),
+  union([red_wall(R1,a,b) for (a,b) in _bays] + [block(0.7,8.3,0.65,0.85,-0.05,2.6), box(7.6,0.05,0.1,at=[(4.5,0.64,0.02+i*0.17) for i in range(13)])])
+) | mat("red_boards", color=(0.56,0.125,0.085), roughness=0.8)
+
+# Rendered end walls, grey plinths and porch slabs.
+render = both(block(4.1,17.2,-44.6,-44.4,-0.1,2.15), union([block(0.5,0.7,0.65,7.95,-0.05,2.12), block(0.5,13.2,7.75,7.95,-0.05,E), block(8.1,20.2,-56.1,-55.9,-0.05,2.15), block(13,20.2,1.8,2,-0.05,2.2)])) | mat("white_brick", color=(0.87,0.86,0.82), roughness=0.9)
+plinths = both(
+  union([block(0.55,14.45,0.8,8.45,-1.2,-0.08), block(4.15,14.45,-9.7,1,-1.2,-0.08), block(4.15,17.15,-44.55,-9.6,-1.2,-0.08)] + [block(x-0.9,x,y-0.6,y+0.6,-1.2,-0.06) for (x,y,b,l,t) in _door_n] + [block(17.1,18,y-0.6,y+0.6,-1.2,-0.02) for y in _back_n]),
+  union([block(0.55,13.15,0.7,7.9,-1.2,-0.03), block(8.15,20.15,-56.05,1.95,-1.2,-0.03)] + [block(7.5,9.9,y-2.15,y+2.15,-1.2,-0.02) for y in _ps] + [block(20.1,21,y-0.6,y+0.6,-1.2,-0.02) for y in _back_s] + [block(6.2,7.2,7.9,8.8,-1.2,-0.02)])
+) | mat("concrete", color=(0.5,0.5,0.49), roughness=0.95)
+
+# White barge boards, gutters, downpipes at the party walls and the slim posts under the porch gables.
+def barge_x(a,b,x) = along_x(chevron(a-0.02,b+0.02,0.02,0.22),x,x+0.05)
+def barge_y(a,b,y) = along_y(chevron(a-0.02,b+0.02,0.02,0.22),y,y+0.05)
+def porch_barge(y,x) = along_x([(y-W-0.05,E-0.12),(y,E+0.88),(y+W+0.05,E-0.12),(y+W+0.05,E+0.02),(y,E+1.03),(y-W-0.05,E+0.02)],x,x+0.1)
+def gutter(x,a,b) = block(x-0.06,x+0.06,a,b,E-0.12,E+0.01)
+def downpipe(x,y,u) = tube([(x,y,E-0.06),(x,y,E-0.2),(u,y,E-0.65),(u,y,-0.2)],r=0.045,segs=6)
+# Gutter runs along an eave, broken by the porch gables.
+def gutters(x,runs) = [gutter(x,a,b) for (a,b) in runs]
+barges = both(
+  union([barge_x(0,9.2,-0.14), barge_y(3.5,17.95,-45.14), barge_y(3.5,17.95,-9.5), gutter(15.3,-9.5,9.2), block(-0.1,15.36,9.14,9.26,E-0.12,E+0.01), block(-0.1,3.5,-0.06,0.06,E-0.12,E+0.01)] + gutters(3.5,[(-3.75,0),(-13.15,-9.25),(-24.55,-18.65),(-35.75,-30.05),(-45.1,-41.25)]) + gutters(17.95,[(-13.15,-9.55),(-24.55,-18.65),(-35.75,-30.05),(-45.1,-41.25)]) + [porch_barge(y,3.42) for y in _pn] + [porch_barge(y,17.94) for y in _pe] + [downpipe(3.5,y,3.6) for y in [-3.25,-11.25,-21.75,-32.95,-44.3]] + [downpipe(0.3,0,0.45)] + [block(3.5,3.6,y-0.05,y+0.05,-0.2,2.2) for y in _pn]),
+  union([barge_x(0,8.5,-0.14), barge_y(7.43,20.93,-56.64), barge_y(7.43,13.95,8.6), barge_y(7.43,20.93,2.44), block(-0.1,7.43,8.44,8.56,E-0.12,E+0.01), block(-0.1,7.43,-0.06,0.06,E-0.12,E+0.01), gutter(13.95,2.4,8.6), gutter(20.93,-56.6,2.4)] + gutters(7.43,[(-2.25,0),(-16.55,-7.75),(-31.55,-22.05),(-45.85,-37.05),(-56.6,-51.35)]) + [porch_barge(y,7.35) for y in _ps] + [downpipe(7.43,y,8.22) for y in _mids] + [downpipe(7.43,-55.9,7.9), downpipe(0.4,0,0.45)] + [block(7.45,7.55,y-0.05,y+0.05,-0.2,2.2) for y in _ps])
+) | mat("white_trim", color=(0.94,0.935,0.915), roughness=0.6)
+porch_lamps = both(cyl(0.1,0.06,segs=10,at=[(3.9,y,2.07) for y in [-7.75,-13.8,-25.2,-40.6]]), cyl(0.1,0.06,segs=10,at=[(8.9,y,2.12) for y in [-5.7,-18.6,-35,-48]])) | mat("light", color=(1,0.97,0.88), emissive=(1,0.86,0.6))
+
+# Roof fittings: paired black vents below the ridge, the north house's grey-clad chimney with its cage and the south house's brick one with a ladder and aerial.
+def vents(x,ys) = union([cyl(0.1,0.75,segs=8,at=[(x,y,4.75) for y in ys]), cyl(0.15,0.3,segs=8,at=[(x,y,5.05) for y in ys])])
+vents_black = both(vents(9.6,[-14.4,-15,-26.1,-26.7,-37.3,-37.9,-41.2]), vents(13,[-4,-5.9,-18.4,-20.2,-33.4,-35.3,-48])) | mat("black", color=(0.05,0.05,0.055), roughness=0.5)
+steel = both(
+  union([block(2.2,3.2,5.6,6.6,3.6,5.3), block(2.1,3.3,5.5,6.7,5.25,5.36)] + [box(1.15,1.15,0.04,at=[(2.7,6.1,5.6),(2.7,6.1,5.95)]) | cut(box(1.07,1.07,2,at=(2.7,6.1,5.8)))] + [cyl(0.025,0.65,segs=4,at=[(x,y,5.63) for (x,y) in [(2.15,5.55),(3.25,5.55),(3.25,6.65),(2.15,6.65)]])]),
+  union([tube([(0.3,y,0.6),(0.3,y,4.9),(0.9,y,4.9)],r=0.025,segs=4) for y in [4.35,4.75]] + [box(0.03,0.4,0.03,at=[(0.3,4.55,0.8+i*0.35) for i in range(12)]), cyl(0.03,3.4,segs=6,at=(6.5,5.8,5.4)), box(0.9,0.04,0.04,at=[(6.5,5.8,7),(6.5,5.8,6.4)]), box(0.45,0.45,0.9,at=(4.6,5.6,4))])
+) | mat("sheet_grey", color=(0.4,0.4,0.39), metallic=0.3, roughness=0.6)
+chimney = block(0.7,1.9,4.6,5.8,3.4,4.75) | rot(0,0,-0.9) | move(-1.69,-75.47,-0.18) | mat("chimney_brick", color=(0.42,0.2,0.14), roughness=0.9)
+
+# The slatted terrace screen outside the south house's first flat.
+terrace = union([block(6.2,7.5,-3.9,0.5,-1,-0.06), box(0.04,3.9,0.09,at=[(6.25,-1.5,0.1+i*0.16) for i in range(6)]), box(0.09,0.09,1.1,at=[(6.31,y,0.45) for y in [0.4,-0.9,-2.2,-3.4]])]) | rot(0,0,-0.9) | move(-1.69,-75.47,-0.18) | mat("terrace", color=(0.3,0.17,0.11), roughness=0.9)

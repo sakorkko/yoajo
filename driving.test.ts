@@ -1,6 +1,8 @@
 import {beforeEach,expect,test} from 'vitest'
 import {drive,place,vehicle} from './driving.js'
 import {point} from './stage.js'
+import {at,outlines} from './sideroads.js'
+import {onGrass,region} from './surfaces.js'
 
 function run(seconds:number,{gas=false,brake=false,hand=false,input=0}={}){
   let travelled=0
@@ -35,4 +37,11 @@ test('driving off the road stops at the first obstacle',()=>{
   vehicle.angle+=Math.PI/2
   run(20,{gas:true})
   expect(vehicle.speed).toBe(0)
+})
+
+test('every side road is paved out to its edges, flares included',()=>{
+  const {x:left,z:top,w,h}=region
+  const bare=outlines.flatMap(({line,rows})=>rows.filter(row=>row.w>1).flatMap(row=>[-1,1].map(side=>at(row,side*(row.w-.3)))
+    .filter(([x,z])=>x>left&&x<1729&&z>top&&z<top+h&&x<left+w&&onGrass(x,z)).map(([x,z])=>`${line.id} at ${x.toFixed()}, ${z.toFixed()}`)))
+  expect(bare).toEqual([])
 })

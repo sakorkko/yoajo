@@ -1,6 +1,6 @@
 import town from './town.js'
 import {altitude} from './elevation.js'
-import {roads} from './roads.js'
+import {at,outlines} from './sideroads.js'
 import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,island,islands,ring,arms,polar,splitterOutline} from './stage.js'
 
 import {bridgeHeight,rails} from './bridge.js'
@@ -26,7 +26,13 @@ function mark(coords:number[][],value:number,width=0){
 // Roads and bridges take precedence over the water polygon.
 mark(town.river,solid)
 for(const lot of town.parking)mark(lot,pavement)
-for(const {coords,profile:{half,shoulder}} of roads)mark(coords,pavement,2*(half+shoulder))
+// A raised path lies under the carriageways, so that the mouths crossing it stay level.
+for(const {line:{profile:{walk}},rows} of outlines)if(walk)mark([...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()],kerb)
+// The outline can fold over itself in a sharp bend, so the centreline is stroked too.
+for(const {line:{profile:{half,shoulder}},rows} of outlines){
+  mark(rows.map(r=>[r.x,r.z]),pavement,2*half)
+  mark([...rows.map(r=>at(r,r.w+shoulder)),...rows.map(r=>at(r,-r.w-shoulder)).reverse()],pavement)
+}
 // The raised verge or path runs out to the route's outer edge behind a kerb line that opens across
 // side-street mouths (curving into them up to the stream); driveways and crossings there stay
 // at street level. The rural west edge has a gravel shoulder instead. Islands are raised too.

@@ -8,9 +8,12 @@ import {outer,point,type ground,ring,ringEnd,routeStart,section} from './stage.j
 // Every road but the main route, as three stacked layers that follow the graded ground: a grass verge at the
 // bottom, the gravel shoulder over its inner edge and the carriageway over that. Each reaches under the next,
 // whose ragged edge is cut per pixel, so no joint shows. Overlapping carriageways stack by rank.
-type Station={x:number,z:number,nx:number,nz:number,along:number}
+export type Station={x:number,z:number,nx:number,nz:number,along:number}
 
-// Round each bend into a curve that stays within .4 m of the node, then place a station every 2.5 m.
+// The point `o` metres left of a station.
+export const at=({x,z,nx,nz}:Station,o:number):[number,number]=>[x+o*nx,z+o*nz]
+
+// Round each bend into a curve that stays within .4 m of the node, then place a station every 3 m.
 function stations(coords:[number,number][]){
   const path:[number,number][]=[coords[0]]
   for(let i=1;i+1<coords.length;i++){
@@ -25,7 +28,7 @@ function stations(coords:[number,number][]){
   path.push(coords.at(-1)!)
   const spots=[path[0]]
   for(let i=1;i<path.length;i++){
-    const [a,b]=path[i-1],[x,z]=path[i],n=Math.ceil(Math.hypot(x-a,z-b)/2.5)
+    const [a,b]=path[i-1],[x,z]=path[i],n=Math.ceil(Math.hypot(x-a,z-b)/3)
     for(let k=1;k<=n;k++)spots.push([a+(x-a)*k/n,b+(z-b)*k/n])
   }
   let along=0
@@ -79,13 +82,61 @@ function index(){
   }
 }
 
+const near=index()
+// Whether the carriageway's edge opens onto other paving, where it neither crumbles nor carries an edge line.
+function joined(x:number,z:number,self:number){
+  for(const {seg,distance} of near(x,z,self))if(distance<(seg.line<0?seg.hard:seg.half)+(seg.level<2?-.2:.6))return true
+  return inLot(x,z)
+}
+
+// Each road's stations with the half-width `w` of its carriageway there, which flares into junctions; the mesh
+// and the collision raster are both cut to these outlines.
+export const outlines=lines.filter(l=>l.profile.rank<9).map(line=>{
+  const {id,level,coords,profile:{half,rank}}=line
+  const path=stations(coords),length=path.at(-1)!.along
+  // Corners: where the road meets a higher one it flares out to the other's edge, except among the
+  // roundabout's legs, which run into each other.
+  const mouths:{at:number,from:number,radius:number}[]=[],ends=[true,true]
+  let k=0
+  for(const [n,[x,z]] of coords.entries()){
+    while(k+1<path.length&&Math.hypot(path[k+1].x-x,path[k+1].z-z)<=Math.hypot(path[k].x-x,path[k].z-z)+1e-6)k++
+    for(const {seg,distance} of near(x,z,id)){
+      if(distance>(seg.line<0?3:1))continue
+      if(!n)ends[0]=false
+      if(n===coords.length-1)ends[1]=false
+      const {nx,nz,along}=path[k]
+      if(seg.level>level&&(rank<4.5||Math.hypot(x-ring.x,z-ring.z)>60)&&Math.abs(nx*seg.dx+nz*seg.dz)/Math.sqrt(seg.d)>.35)
+        mouths.push({at:along,from:seg.half,radius:rank<2?.8:rank<4?3.5:seg.level>5?7:5})
+    }
+  }
+  const rows=path.map(p=>{
+    let flare=0,quiet=1
+    for(const {at,from,radius} of mouths){
+      const e=Math.max(0,Math.abs(p.along-at)-from)
+      if(e<radius)flare=Math.max(flare,radius-Math.sqrt(radius*radius-(radius-e)**2))
+    }
+    // A road that just ends is rounded off.
+    for(const [i,free] of ends.entries()){
+      const d=i?length-p.along:p.along
+      if(free&&d<half)flare=Math.sqrt(half*half-(half-d)**2)-half
+    }
+    let double=false
+    for(const {seg,distance} of near(p.x,p.z,id)){
+      if(seg.level>=5&&distance<seg.hard+5)quiet=0
+      // The map's paths along the main street are the ones drawn behind its kerbs.
+      if(rank<2&&seg.line<0&&distance<seg.hard+2.3&&Math.abs(p.nx*seg.dx+p.nz*seg.dz)/Math.sqrt(seg.d)<.35)double=true
+    }
+    return {...p,w:Math.max(.05,half+flare),quiet,double}
+  })
+  return {line,rows}
+})
+
 const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],lane:[] as number[],marks:[] as number[],indices:[] as number[]})
 type Buffer=ReturnType<typeof buffer>
 const none=[0,1,99,0]
 
 export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,grass_ground:turf,'asphalt-worn':worn,gravel:loose,'gravel-packed':packed,woodchips:chips,'gravel-n':grit},cover}:Awaited<ReturnType<typeof ground>>){
   const layers={asphalt:buffer(),gravel:buffer(),chips:buffer(),verge:buffer()}
-  const near=index()
   function vertex(to:Buffer,x:number,z:number,lift:number,color:Rgb,lane:number[],marks=none){
     to.pos.push(x,altitude(x,z)+lift,z);to.uv.push(x/8,z/8);to.colors.push(...color);to.lane.push(...lane);to.marks.push(...marks)
     return to.pos.length/3-1
@@ -98,49 +149,8 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
     for(const {seg,distance} of near(x,z,self))if(seg.level>level)depth=Math.max(depth,(seg.line<0||level<-.15?seg.hard:seg.half)-distance)
     return depth
   }
-  // Whether the carriageway's edge opens onto other paving, where it neither crumbles nor carries an edge line.
-  function joined(x:number,z:number,self:number){
-    for(const {seg,distance} of near(x,z,self))if(distance<(seg.line<0?seg.hard:seg.half)+(seg.level<2?-.2:.6))return true
-    return inLot(x,z)
-  }
-  for(const line of lines){
-    if(line.profile.rank>8)continue
-    const {id,profile,level,coords}=line,{half,shoulder,verge,tint,edge,ragged,dashes,lines:edges,paint,walk=0,rank}=profile
-    const path=stations(coords),length=path.at(-1)!.along
-    // Corners: where the road meets a higher one it flares out to the other's edge.
-    const mouths:{at:number,from:number,radius:number}[]=[],ends=[true,true]
-    let k=0
-    for(const [n,[x,z]] of coords.entries()){
-      while(k+1<path.length&&Math.hypot(path[k+1].x-x,path[k+1].z-z)<=Math.hypot(path[k].x-x,path[k].z-z)+1e-6)k++
-      for(const {seg,distance} of near(x,z,id)){
-        if(distance>(seg.line<0?3:1))continue
-        if(!n)ends[0]=false
-        if(n===coords.length-1)ends[1]=false
-        const {nx,nz,along}=path[k]
-        if(seg.level>level&&Math.abs(nx*seg.dx+nz*seg.dz)/Math.sqrt(seg.d)>.35)
-          mouths.push({at:along,from:seg.half,radius:rank<2?.8:rank<4?3.5:seg.level>5?7:5})
-      }
-    }
-    const rows=path.map(p=>{
-      let flare=0,quiet=1
-      for(const {at,from,radius} of mouths){
-        const e=Math.max(0,Math.abs(p.along-at)-from)
-        if(e<radius)flare=Math.max(flare,radius-Math.sqrt(radius*radius-(radius-e)**2))
-      }
-      // A road that just ends is rounded off.
-      for(const [i,free] of ends.entries()){
-        const d=i?length-p.along:p.along
-        if(free&&d<half)flare=Math.sqrt(half*half-(half-d)**2)-half
-      }
-      let double=false
-      for(const {seg,distance} of near(p.x,p.z,id)){
-        if(seg.level>=5&&distance<seg.hard+5)quiet=0
-        // The map's paths along the main street are the ones drawn behind its kerbs.
-        if(rank<2&&seg.line<0&&distance<seg.hard+2.3&&Math.abs(p.nx*seg.dx+p.nz*seg.dz)/Math.sqrt(seg.d)<.35)double=true
-      }
-      return {...p,w:Math.max(.05,half+flare),quiet,double}
-    })
-    const at=({x,z,nx,nz}:Station,o:number):[number,number]=>[x+o*nx,z+o*nz]
+  for(const {line,rows} of outlines){
+    const {id,profile,level}=line,{shoulder,verge,tint,edge,ragged,dashes,lines:edges,paint,walk=0,rank}=profile
     // A strip between two stations, `cols` giving offset, lift, colour and attributes across it.
     type Column=[offset:number,lift:number,color:Rgb,lane:number[],marks?:number[]]
     function strip(to:Buffer,under:number,margin:number,cols:(row:typeof rows[0])=>Column[]){
@@ -223,7 +233,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   const dash=band(lane.x.abs(),.05).mul(lane.z.div(marks.y).fract().mul(marks.y).lessThan(marks.x).select(1,0)).mul(marks.w)
   const line=band(across.sub(marks.z).abs(),.05).mul(rag.greaterThan(0).select(1,0)).mul(marks.w)
   const wear=smoothstep(-.9,.5,noise.add(fine).add(marks.w.mul(1.6)).sub(.9))
-  const asphalt=material(mix(mix(surface,vec3(.2,.17,.125),dust),vec3(.6,.585,.53),dash.max(line).mul(wear).clamp()),track.mul(-.06).add(.84),relief,1,.4)
+  const asphalt=material(mix(mix(surface,vec3(.2,.17,.125),dust),vec3(.6,.585,.53),dash.max(line).mul(wear).clamp()),track.mul(-.06).add(.77),relief,1,.4)
   const stones=texture(loose,uv().mul(4.3)).rgb.div(vec3(.402,.381,.328)).mul(.1),bed=texture(packed,uv().mul(3.1)).rgb.div(vec3(.423,.366,.305)).mul(.118)
   const crown=smoothstep(.1,.5,across.add(noise.mul(.3))).oneMinus().mul(marks.w).mul(.45)
   const lanes=mix(stones,bed,track.mul(marks.w).mul(.8).add(noise.mul(.25)).clamp()).mul(tint).mul(broad.mul(.15).add(1))

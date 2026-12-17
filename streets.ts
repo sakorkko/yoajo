@@ -22,11 +22,11 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material){
     const i=to.pos.length/3
     to.indices.push(i-4,i-3,i-2,i-2,i-3,i-1)
   }
-  // The texture's long crack falls on the kerb lines.
+  // The texture's long crack falls along the kerbs, but not on their granite.
   function strip(s:number,left:number,right:number,color:Shade,rise=0,end=s+1,l1=left,r1=right,to=road){
     for(const [d,l,r] of [[s,left,right],[end,l1,r1]])for(const offset of [l,r]){
       const p=point(d,offset)
-      vertex(p.x,p.y+rise,p.z,offset/7.4+.6,d/7.4,color,to)
+      vertex(p.x,p.y+rise,p.z,offset/7.4+(color===granite?.9:.6),d/7.4,color,to)
     }
     quad(to)
   }

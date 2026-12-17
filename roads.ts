@@ -11,7 +11,7 @@ export type Profile={
   surface:'asphalt'|'gravel'|'chips',tint:Rgb,edge:Rgb,
   // How far the asphalt's edge wanders, metres either way.
   ragged:number,
-  // Where two roads overlap, the higher rank lies on top; 9 is the ring, drawn as the roundabout instead.
+  // Where two roads overlap, the higher rank lies on top; 9 marks the ways drawn as the route or the roundabout instead.
   rank:number,
   // Painted centre dashes as [length, pitch], edge lines' offset per side of the way (0 for none) and the paint's strength.
   dashes?:[number,number],lines?:[left:number,right:number],paint:number,
@@ -59,14 +59,15 @@ const named:Record<string,Profile>={
 // C: the causeway to the bridge, whose lanes run on over it, and Siltatie east of the roundabout.
 export const causeway=make(regional,{half:3.2,shoulder:.3,verge:.8,tint:[1.05,1.05,1.03],lines:[3.05,0],walk:2.8})
 const siltatie=make(regional,{rank:4.7,half:3.7,shoulder:.3,dashes:[3,9]})
-// The one-way legs between the splitters, and the ring, which lies under the roundabout's own mesh.
+// The one-way legs between the splitters, and what lies under the route's and the roundabout's own meshes:
+// the ring and the north arm's legs.
 const leg=make(regional,{half:3.1,shoulder:.3,verge:1.2}),ring=make(leg,{shoulder:0,verge:0,rank:9})
 const kinds:Record<string,Profile>={secondary:ring,tertiary:regional,residential,unclassified:yard,service:yard,cycleway:path,footway}
 const legs=new Set(town.roads.filter(([kind,name,c])=>['Keskustie','Siltatie'].includes(name)&&c.every(([x,z])=>Math.hypot(x-929.6,z-314.1)<57)))
 
 export function profile(way:Way):Profile{
   const [kind,name,coords,surface]=way
-  if(legs.has(way))return leg
+  if(legs.has(way))return name==='Keskustie'&&coords[0][1]<314?ring:leg
   if(name==='Siltatie')return coords[0][0]<900?causeway:siltatie
   if(kind==='cycleway')return name?castren:path
   if(surface==='chips')return track
@@ -85,16 +86,19 @@ export const laneOffset=(half:number,width:number)=>half-width-(width>1?.07:.85)
 export type Line={id:number,profile:Profile,level:number,coords:[number,number][]}
 export const lines:Line[]=[]
 const open=roads.map(r=>({...r,coords:[...r.coords]}))
-const same=([x,z]:number[],[u,v]:number[])=>Math.hypot(x-u,z-v)<.05
+// Whether `b` starts where `a` ends and runs on from it, rather than doubling back.
+function follows(a:[number,number][],b:[number,number][]){
+  const [[x,z],[u,v]]=a.slice(-2),[[p,q],[r,s]]=b
+  return Math.hypot(u-p,v-q)<.05&&(u-x)*(r-p)+(v-z)*(s-q)>0
+}
 while(open.length){
   const {name,profile,coords}=open.shift()!
   for(let i=0;i<open.length;i++){
-    const next=open[i],c=next.coords,[a,b]=[coords[0],coords.at(-1)!]
+    const next=open[i],there=next.coords,back=[...there].reverse()
     if(next.name!==name||next.profile!==profile)continue
-    if(same(b,c[0]))coords.push(...c.slice(1))
-    else if(same(b,c.at(-1)!))coords.push(...c.reverse().slice(1))
-    else if(same(a,c.at(-1)!))coords.unshift(...c.slice(0,-1))
-    else if(same(a,c[0]))coords.unshift(...c.reverse().slice(0,-1))
+    const after=[there,back].find(c=>follows(coords,c)),before=[there,back].find(c=>follows(c,coords))
+    if(after)coords.push(...after.slice(1))
+    else if(before)coords.unshift(...before.slice(0,-1))
     else continue
     open.splice(i,1);i=-1
   }

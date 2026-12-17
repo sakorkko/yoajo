@@ -21,7 +21,8 @@ for(let s=routeStart;s<length+38;s+=3){
 }
 connect(...town.bridge[0] as [number,number],...town.bridge[1] as [number,number],'Siltatie',causeway)
 for(const {kind,name,coords,profile} of roads){
-  if(kind==='cycleway'||kind==='footway'||kind==='service'&&!name)continue
+  // The roundabout's north legs lie under the route, which is connected already.
+  if(kind==='cycleway'||kind==='footway'||kind==='service'&&!name||name&&profile.rank>8)continue
   for(let i=1;i<coords.length;i++)connect(...coords[i-1],...coords[i],name||'Keskusta',profile)
 }
 

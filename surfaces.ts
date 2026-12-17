@@ -59,6 +59,8 @@ for(const footprint of [...town.buildings.map(b=>b[2]),...town.churches])mark(fo
 mark(town.bridge,pavement,8)
 for(const rail of rails)mark(rail,solid,.7)
 
+// The raster's pixels, read back on the first query after it was last drawn on.
+let pixels:Uint8ClampedArray|undefined
 export function obstacle(x:number,z:number,width:number,depth:number,angle=0){
   c.save()
   c.translate(x,z)
@@ -66,9 +68,9 @@ export function obstacle(x:number,z:number,width:number,depth:number,angle=0){
   c.fillStyle='#ff0000'
   c.fillRect(-width/2,-depth/2,width,depth)
   c.restore()
+  pixels=undefined
 }
 
-let pixels:Uint8ClampedArray|undefined
 function surface(x:number,z:number){
   const u=Math.floor((x-region.x)*2),v=Math.floor((z-region.z)*2)
   if(u<0||v<0||u>=canvas.width||v>=canvas.height||x>1729)return solid

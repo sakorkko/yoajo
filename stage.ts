@@ -1,6 +1,6 @@
 import {altitude} from './elevation.js'
 import * as T from 'three/webgpu'
-import {mix,smoothstep,texture,uv,vec2,vec3} from 'three/tsl'
+import {mix,positionWorld,smoothstep,texture,vec2,vec3} from 'three/tsl'
 
 import town from './town.js'
 import {keskustie,keskustieNorth,kurjentie,roads} from './roads.js'
@@ -144,14 +144,14 @@ export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:numbe
 }
 
 export async function ground(scene:T.Scene,photo:HTMLImageElement){
-  const [stone,rockNormal,grassMap]=await Promise.all(
-    ['asphalt','asphalt-n','grass_ground'].map(async name=>{
+  const names=['asphalt','asphalt-n','grass_ground','asphalt-worn','gravel','gravel-packed','gravel-n','woodchips'] as const
+  const maps=Object.fromEntries(await Promise.all(names.map(async name=>{
       const tex=await new T.TextureLoader().loadAsync('./'+name+'.webp')
       if(!name.endsWith('-n'))tex.colorSpace=T.SRGBColorSpace
       tex.wrapS=tex.wrapT=T.RepeatWrapping
       tex.anisotropy=8
-      return tex
-    }))
+      return [name,tex]
+    }))) as Record<typeof names[number],T.Texture>
   const map=new T.Texture(photo)
   map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;map.anisotropy=8
   const {w,h,x,z}=bounds
@@ -162,13 +162,17 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement){
   for(let i=0;i<pos.count;i++)pos.setY(i,altitude(pos.getX(i),pos.getZ(i))-.78)
   plane.computeVertexNormals()
   const land=new T.Mesh(plane,new T.MeshStandardNodeMaterial({roughness:1}))
-  const aerial=texture(map),turf=texture(grassMap,uv().mul(vec2(440,580))).rgb
+  // Placed by world position, so that the road verges can fade into the same ground.
+  const at=positionWorld.xz.sub(vec2(x,z)).div(vec2(w,h)),place=vec2(at.x,at.y.oneMinus())
+  const aerial=texture(map,place),turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb
   const water=smoothstep(.018,.049,aerial.b.sub(aerial.g))
   const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b))
   const grass=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77))
-  const ripples=texture(grassMap,uv().mul(vec2(50,1100))).r
-  land.material.colorNode=mix(grass,vec3(.11,.26,.38).add(ripples.mul(.13)),water)
+  const ripples=texture(maps.grass_ground,place.mul(vec2(50,1100))).r
+  const cover=mix(grass,vec3(.11,.26,.38).add(ripples.mul(.13)),water)
+  land.material.colorNode=cover
   land.receiveShadow=true;scene.add(land)
-  const road=new T.MeshStandardNodeMaterial({map:stone,normalMap:rockNormal,normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})
-  return road
+  const asphalt=new T.MeshStandardNodeMaterial({map:maps.asphalt,normalMap:maps['asphalt-n'],normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})
+  const lawn=new T.MeshStandardNodeMaterial({map:maps.grass_ground,roughness:1,side:T.DoubleSide,vertexColors:true})
+  return {asphalt,lawn,land:land.material,cover,maps}
 }

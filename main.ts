@@ -6,6 +6,7 @@ import {createCar,createTrike} from './car.js'
 import {addNature} from './nature.js'
 import {ground,landCover,bounds} from './stage.js'
 import {streets} from './streets.js'
+import {sideRoads} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
 import {traffic} from './traffic.js'
 import {scenery} from './scenery.js'
@@ -37,8 +38,9 @@ function resize(){
 }
 resize()
 window.addEventListener('resize',resize)
-const [sky,asphalt]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo),addNature(scene,landCover(photo))])
-const lamps=streets(scene,asphalt,town)
+const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo),addNature(scene,landCover(photo))])
+const paving=sideRoads(scene,floor)
+const lamps=streets(scene,floor.asphalt,floor.lawn)
 scenery(scene,nearest)
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
@@ -83,7 +85,7 @@ selectLivery(localStorage.getItem('yoajo.green')==='true')
 selectRide(localStorage.getItem('yoajo.ride')||'coupe')
 function setPaint(color:string){coupe.setPaint(color);trike.setPaint(color)}
 scene.add(car)
-const light=lighting(scene,car,lamps,asphalt,{r32:coupe.group,w124:w124.group})
+const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving],{r32:coupe.group,w124:w124.group})
 const softbox=new T.PointLight(0xb9cfff,24,8)
 scene.add(softbox)
 // Start at the foot of the big bridge's west ramp, facing across the river towards town.

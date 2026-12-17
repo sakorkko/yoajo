@@ -8,7 +8,7 @@ const lampsAt={
   w124:{head:[.47,.62,-2.03],tail:[.58,.75,2.6]},
 }
 
-export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],road:T.MeshStandardNodeMaterial,coupes:Record<keyof typeof lampsAt,T.Object3D>){
+export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T.MeshStandardNodeMaterial[],coupes:Record<keyof typeof lampsAt,T.Object3D>){
   const glow=paint(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64)
     for(const [r,a] of [[0,1],[.08,.68],[.28,.25],[.6,.07],[1,0]])radial.addColorStop(r,'rgba(255,255,255,'+a+')')
@@ -27,9 +27,10 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],road:T.M
       scene.add(sprite)
     }
   })
-  // Bake distant lamp pools into the asphalt. Only nearby lamps need real-time specular.
+  canvas.wrapS=canvas.wrapT=T.ClampToEdgeWrapping
+  // Bake distant lamp pools into the paving and the grass beside it. Only nearby lamps need real-time specular.
   const spill=texture(canvas,vec2(positionLocal.x.add(150),positionLocal.z.negate().add(718)).div(2048)).rgb
-  road.emissiveNode=spill.mul(diffuseColor.rgb).mul(1.12)
+  for(const material of paving)material.emissiveNode=spill.mul(diffuseColor.rgb).mul(1.12)
   const lights=Array.from({length:3},()=>{
     const light=new T.PointLight(0xffc285,0,27,2)
     scene.add(light);return light

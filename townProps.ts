@@ -1,11 +1,125 @@
 import * as THREE from 'three/webgpu'
 import { diffuseColor, normalGeometry, positionGeometry, vec3 } from 'three/tsl'
-import { paint, heading, junctions, point, centre, centreSpan, crossings, island, kerbOffset, rural, ringEnd, ring, arms, polar, splitterWidth } from './stage.js'
+import { paint, heading, junctions, point, centre, centreSpan, crossings, island, kerbOffset, outer, rural, ringEnd, ring, arms, polar, splitterWidth } from './stage.js'
 import { altitude } from './elevation.js'
-import { groundHeight, onGrass } from './surfaces.js'
+import { groundHeight, obstacle, onGrass } from './surfaces.js'
+import { bridgeHeight } from './bridge.js'
+import { causeway, roads, type Profile } from './roads.js'
 import { bench, litterBin, ornament } from './models.js'
 
 const metal = 0x929da2
+
+// A swan-neck lamp arm, its points out from the column's top, reaching 1.25 m or, scaled, further over the road.
+const neck = (reach: number) => [[0, -0.1], [-0.15, 0.37], [-0.56, 0.71], [-1.25, 0.74]].map(([x, y]) => [x * reach, y])
+function column(color: number, height: number, width: number, arm: number[][] = [], head?: 'bell' | 'lantern') {
+  const [reach, rise] = arm.at(-1) ?? [0, 0]
+  const curve = new THREE.CatmullRomCurve3(arm.map(([x, y]) => new THREE.Vector3(x, height + y, 0)))
+  return { color, height, width, head, reach, top: height + rise, fixture: arm.length ? new THREE.TubeGeometry(curve, 12, 0.043 * Math.sqrt(-reach / 1.25), 8, false) : undefined }
+}
+const styles = {
+  // Tervola's yellow 11 m columns along Kurjentie and through the centre, and the galvanised 10 m columns
+  // south of the Kirkkokuja junction, round the roundabout and on Siltatie east of it.
+  yellow: column(0xe8c21a, 10.3, 0.2, neck(1.6)),
+  steel: column(0xa7afb2, 9.8, 0.19, neck(1.6)),
+  // Weathered wood poles with a straight arm, carrying an overhead line along the regional roads.
+  wood: column(0x8a7f70, 8.5, 0.27, [[0, -0.3], [-1, -0.16], [-2, -0.04]]),
+  // Residential streets: dark green columns with a bell shade, grey or cream swan necks, and post-top lanterns.
+  green: column(0x2f4a3f, 6.5, 0.15, [[0, -0.1], [-0.05, 0.03], [-0.17, 0.08], [-0.6, 0.08]], 'bell'),
+  grey: column(metal, 6.82, 0.157, neck(1)),
+  cream: column(0xe2d8bd, 6.8, 0.15, neck(1)),
+  post: column(0xa7afb2, 6.6, 0.13, [], 'lantern'),
+  lantern: column(0x8e9699, 3.9, 0.12, [], 'lantern'),
+}
+
+// The side roads by name, ways of one profile joined end to end; the causeway's are under 'causeway'.
+type Line = { coords: [x: number, z: number][], profile: Profile }
+const lines: Record<string, Line[]> = {}
+for (const { kind, name, coords, profile } of roads) {
+  if (name && kind !== 'footway') (lines[profile === causeway ? 'causeway' : name] ??= []).push({ coords, profile })
+}
+for (const group of Object.values(lines)) {
+  for (let i = 0; i < group.length; i++) {
+    const { coords, profile } = group[i]
+    const before = group.find(line => line.coords !== coords && line.profile === profile && String(line.coords.at(-1)) === String(coords[0]))
+    if (!before) continue
+    before.coords = [...before.coords, ...coords.slice(1)]
+    group.splice(i, 1)
+    i = -1
+  }
+}
+const measure = ({ coords }: Line) => coords.slice(1).reduce((sum, [x, z], i) => sum + Math.hypot(x - coords[i][0], z - coords[i][1]), 0)
+// The point `d` metres along a line and `o` metres to its right, with the line's direction there.
+function along({ coords }: Line, d: number, o: number) {
+  for (let i = 1; ; i++) {
+    const [x, z] = coords[i - 1], dx = coords[i][0] - x, dz = coords[i][1] - z, l = Math.hypot(dx, dz)
+    if (d <= l || i === coords.length - 1) return { x: x + (dx * d - dz * o) / l, z: z + (dz * d + dx * o) / l, u: dx / l, w: dz / l }
+    d -= l
+  }
+}
+// The line among these that passes nearest to a point, and how far along it does.
+function locate(group: Line[], [x, z]: number[]) {
+  let best = Infinity, found = { line: group[0], d: 0 }
+  for (const line of group) for (let d = 0; d < measure(line); d++) {
+    const p = along(line, d, 0), distance = Math.hypot(x - p.x, z - p.z)
+    if (distance < best) { best = distance; found = { line, d } }
+  }
+  return found
+}
+// Where the hard surface ends on a side, 1 right or -1 left. The causeway has a raised path on its left, the north.
+const edge = ({ profile }: Line, side: number) => profile.walk && side < 0 ? profile.half + 0.2 + profile.walk : profile.half + profile.shoulder
+// The side of a line, 1 right or -1 left, that faces a compass direction.
+function facing({ coords }: Line, [x, z]: number[]) {
+  const [a, b] = [coords[0], coords.at(-1)!]
+  return Math.sign((b[0] - a[0]) * z - (b[1] - a[1]) * x)
+}
+const north = [0, -1], east = [1, 0], south = [0, 1], west = [-1, 0]
+
+// Lamps on the side roads as surveyed: style, side of the road, spacing, distance out from the hard surface and,
+// where the aerial photo shows them, a pole to count the spacing from. Elsewhere 40 m is a guess. The green lamps
+// from M.A. Castrenintie down are a guess too: no photo shows those streets. Roads left out have no lamps.
+const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: number, out: number, pole?: number[]]> = {
+  Itäpuolentie: ['wood', west, 35, 0.6, [1434, -473]],
+  causeway: ['wood', north, 36, 1.1, [-48, -3]],
+  Siltatie: ['steel', north, 35, 1, [1050, 356]],
+  Lehmikummuntie: ['wood', north, 55, 2.1, [1362, 464]],
+  Keskustie: ['wood', west, 32, 1.2, [892, 466]],
+  Viiantie: ['wood', north, 40, 1.3],
+  Asevelitie: ['wood', south, 40, 0.8],
+  Paloasemantie: ['wood', east, 40, 0.8],
+  Välikuja: ['cream', north, 40, 0.8],
+  Päiväkodintie: ['post', south, 40, 0.8],
+  Seurantie: ['lantern', west, 40, 0.8, [1292, -755]],
+  Hannulantie: ['grey', north, 40, 0.8],
+  Hakalantie: ['grey', north, 40, 0.8],
+  Vaatturintie: ['grey', north, 40, 0.8],
+  Saareksentie: ['green', east, 40, 0.8],
+  Kolhikontie: ['green', south, 40, 0.8],
+  Vuolukantie: ['green', north, 40, 0.8],
+  Ahontie: ['green', north, 40, 0.8],
+  Romsintie: ['green', south, 40, 0.8],
+  Löökintie: ['green', east, 40, 0.8],
+  'M.A. Castrenintie': ['green', north, 40, 0.8],
+  Seitasaarentie: ['green', east, 40, 0.8],
+  Hakkauksentie: ['green', east, 40, 0.8],
+  Lapinniementie: ['green', north, 40, 0.8],
+  Jurvantie: ['green', south, 40, 0.8],
+  Lukiontie: ['green', east, 40, 0.8],
+}
+// Guard rails on both sides of the causeway's two halves and of Itäpuolentie over the stream: road, then the
+// stretch between two points.
+const guarded: [road: string, from: number[], to: number[]][] = [
+  ['causeway', [-88, -1], [220, 71]],
+  ['causeway', [729, 245], [765, 258]],
+  ['Itäpuolentie', [1279, -27], [1300, -91]],
+]
+// Signs seen in Street View. Each stands on its road's right-hand side for the traffic that it faces.
+const signs: [road: string, at: number[], side: number[], face: 'limit' | 'zone' | 'town', text: string][] = [
+  ['Itäpuolentie', [1160, 325], east, 'limit', '60'],
+  ['causeway', [-46, -3], north, 'limit', '60'],
+  ['Seurantie', [1292, -753], west, 'limit', '30'],
+  ['Viiantie', [1463, -507], south, 'zone', '40'],
+  ['Siltatie', [1091, 369], north, 'town', 'TERVOLA'],
+]
 
 function shape(c: CanvasRenderingContext2D, fill: string, points: [number, number][]) {
   c.fillStyle = fill
@@ -60,20 +174,42 @@ function keepRight() {
   })
 }
 
+// A speed limit, alone or on a zone sign's square plate.
+function speedLimit(text: string, zone: boolean) {
+  return paint(256, zone ? 320 : 256, (c, w, h) => {
+    if (zone) {
+      c.fillStyle = '#f2b51d'; c.fillRect(0, 0, w, h)
+      c.strokeStyle = '#1b1c1c'; c.lineWidth = 5; c.strokeRect(6, 6, w - 12, h - 12)
+      c.fillStyle = '#1b1c1c'; c.font = '600 56px Barlow'; c.textAlign = 'center'; c.fillText('ALUE', w / 2, 298)
+    }
+    const r = zone ? 108 : 126
+    c.fillStyle = '#b5202b'; c.beginPath(); c.arc(128, 128, r, 0, 2 * Math.PI); c.fill()
+    c.fillStyle = '#f2b51d'; c.beginPath(); c.arc(128, 128, r * 0.8, 0, 2 * Math.PI); c.fill()
+    c.fillStyle = '#1b1c1c'; c.font = `600 ${r * 1.12}px Barlow`; c.textAlign = 'center'; c.textBaseline = 'middle'
+    c.fillText(text, 128, 136)
+  })
+}
+
+// The built-up area sign: a skyline on yellow, over the town's name where it has one.
+function builtUpArea(name: string) {
+  return paint(512, name ? 420 : 300, (c, w) => {
+    const plate = (y: number, h: number) => {
+      c.fillStyle = '#f2b51d'; c.fillRect(0, y, w, h)
+      c.strokeStyle = '#1b1c1c'; c.lineWidth = 8; c.strokeRect(10, y + 10, w - 20, h - 20)
+    }
+    plate(0, 300)
+    shape(c, '#1b1c1c', [[40, 262], [40, 176], [78, 148], [116, 176], [116, 196], [146, 196], [146, 150], [172, 34], [198, 150], [198, 186], [236, 186], [236, 168], [276, 142], [316, 168], [316, 186], [336, 186], [336, 160], [374, 138], [412, 160], [412, 120], [472, 120], [472, 262]])
+    if (!name) return
+    plate(304, 116)
+    c.fillStyle = '#1b1c1c'; c.font = '600 76px Barlow'; c.textAlign = 'center'; c.fillText(name, w / 2, 388)
+  })
+}
+
 // A give-way triangle in a lane, its point towards v = 0.
 function giveWay() {
   return paint(256, 384, (c, w, h) => {
     c.strokeStyle = '#edede9'; c.lineWidth = 34; c.lineJoin = 'miter'
     c.beginPath(); c.moveTo(w / 2, h - 22); c.lineTo(22, 22); c.lineTo(w - 22, 22); c.closePath(); c.stroke()
-  })
-}
-
-// Lengthwise road legend reading towards v = 0 with its letter tops towards u = 1.
-function legend(text: string) {
-  return paint(128, 512, (c, w, h) => {
-    c.translate(w / 2, h / 2); c.rotate(Math.PI / 2)
-    c.fillStyle = '#edede9'; c.font = '600 118px Barlow'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.fillText(text, 0, 4, h - 16)
   })
 }
 
@@ -107,13 +243,10 @@ export function townProps(scene: THREE.Scene) {
   const bulb = new THREE.IcosahedronGeometry(0.5, 0)
   const plane = new THREE.PlaneGeometry(1, 1)
   const planterBody = new THREE.CylinderGeometry(0.5, 0.41, 1, 13)
-  // Grey generic columns, Tervola's yellow 11 m columns on the west verge of Keskustie, and the galvanised
-  // 10 m columns south of the Kirkkokuja junction and round the roundabout.
-  const styles = [{ color: metal, base: 0x858d90, height: 6.82, width: 0.157, reach: 1 }, { color: 0xe8c21a, base: 0xe8c21a, height: 10.3, width: 0.2, reach: 1.6 }, { color: 0xa7afb2, base: 0x8e9699, height: 9.8, width: 0.19, reach: 1.6 }].map(style => ({
-    ...style,
-    fixture: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.1], [-0.15, 0.37], [-0.56, 0.71], [-1.25, 0.74]]
-      .map(([x, y]) => new THREE.Vector3(x * style.reach, style.height + y, 0))), 12, 0.043 * Math.sqrt(style.reach), 8, false),
-  }))
+  // A bell shade's outline, also the cap of a post-top lantern, and a guard rail's W-section beam, 1 m long.
+  const bell = new THREE.LatheGeometry([[0.26, 0], [0.22, 0.1], [0.1, 0.2], [0.04, 0.25], [0, 0.26]].map(([x, y]) => new THREE.Vector2(x, y)), 14)
+  const wave = [[0, -0.155], [0.075, -0.11], [0.075, -0.06], [0, -0.015], [0, 0.015], [0.075, 0.06], [0.075, 0.11], [0, 0.155]]
+  const beam = new THREE.ExtrudeGeometry(new THREE.Shape([...wave, ...wave.map(([x, y]) => [x - 0.02, y]).reverse()].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5)
   const structure = new THREE.MeshStandardMaterial({ roughness: 0.73, metalness: 0.13 })
   const crossTexture = new THREE.MeshStandardMaterial({ map: crossingSign(), roughness: 0.68 })
   const keepTexture = new THREE.MeshStandardMaterial({ map: keepRight(), alphaTest: 0.5, roughness: 0.68 })
@@ -123,7 +256,7 @@ export function townProps(scene: THREE.Scene) {
   const dummy = new THREE.Object3D()
   const yAxis = new THREE.Vector3(0, 1, 0)
   const batches = new Map<string, { geometry: THREE.BufferGeometry, material: THREE.Material, poses: [THREE.Matrix4, number][] }>()
-  let origin: THREE.Vector3, yaw: number, chunk: number
+  let origin = new THREE.Vector3(), yaw = 0, chunk: number | string = 0
   let seed = 75
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 
@@ -131,6 +264,12 @@ export function townProps(scene: THREE.Scene) {
     origin = point(s, offset)
     yaw = rotate - heading(s)
     chunk = Math.floor(s / 150)
+  }
+  // Stand on the ground beside a side road, local -x towards (x, z) turned a quarter left of the direction (u, w).
+  function stand({ x, z, u, w }: ReturnType<typeof along>, turn: number) {
+    origin = new THREE.Vector3(x, groundHeight(x, z), z)
+    yaw = Math.atan2(-u * turn, -w * turn)
+    chunk = `${Math.floor(x / 250)},${Math.floor(z / 250)}`
   }
   function part(geometry: THREE.BufferGeometry, color: number, x: number, y: number, z: number, width: number, height: number, depth: number, material: THREE.Material = structure, turn = 0, tilt = 0) {
     dummy.position.set(x, y, z).applyAxisAngle(yAxis, yaw).add(origin)
@@ -146,22 +285,40 @@ export function townProps(scene: THREE.Scene) {
   const cylinder = (...args: Pose) => part(tube, ...args)
   const sign = (...args: Pose) => part(plane, ...args)
 
-  function lamp(s: number, side: number, offset: number, style = styles[0], twin = false) {
+  // Stretch a part's unit length along local z between two points, whatever the current pose.
+  function stretch(geometry: THREE.BufferGeometry, color: number, a: THREE.Vector3, b: THREE.Vector3, width: number, height: number) {
+    const to = b.clone().sub(a), length = to.length()
+    origin = a.clone().add(b).multiplyScalar(0.5)
+    yaw = Math.atan2(to.x, to.z)
+    part(geometry, color, 0, 0, 0, width, height, length, structure, 0, -Math.asin(to.y / length))
+  }
+  function lamp(s: number, side: number, offset: number, style: typeof styles.wood) {
     at(s, side * offset, side < 0 ? Math.PI : 0)
-    column(style, twin)
+    light(style)
   }
   // A column at the current pose, its arm reaching along local -x (and +x too for a twin-arm column).
-  function column({ color, base, height, width, reach, fixture }: typeof styles[0], twin = false) {
-    cylinder(base, 0, 0.094, 0, 0.21, 0.19, 0.21)
+  function light({ color, height, width, head, reach, top, fixture }: typeof styles.wood, twin = false) {
+    cylinder(color, 0, 0.094, 0, Math.max(0.21, width), 0.19, Math.max(0.21, width))
     part(post, color, 0, height / 2 + 0.06, 0, width, height, width)
     block(0x687379, -0.07, 0.68, 0, 0.027, 0.37, 0.086)
     block(0xadada4, -0.085, 0.81, 0, 0.013, 0.025, 0.04)
     for (const turn of twin ? [0, Math.PI] : [0]) {
-      part(fixture, color, 0, 0, 0, 1, 1, 1, structure, turn)
-      const x = Math.cos(turn) * (-1.25 * reach - 0.18), y = height + 0.74
-      part(rounded, 0x778389, x + Math.cos(turn) * 0.04, y + 0.005, 0, 0.57, 0.132, 0.266)
-      block(0x929a9c, x, y - 0.033, 0, 0.48, 0.04, 0.193)
-      part(rounded, 0xffffff, x, y - 0.058, 0, 0.451, 0.041, 0.164, led)
+      if (fixture) part(fixture, color, 0, 0, 0, 1, 1, 1, structure, turn)
+      let x = Math.cos(turn) * (reach - 0.18), y = top
+      if (head === 'bell') {
+        x = reach
+        part(bell, color, x, y - 0.22, 0, 1, 1, 1)
+        part(rounded, 0xffffff, x, y - 0.22, 0, 0.46, 0.09, 0.46, led)
+      } else if (head === 'lantern') {
+        x = 0
+        cylinder(0xffffff, 0, y + 0.19, 0, 0.2, 0.28, 0.2, led)
+        part(bell, color, 0, y + 0.32, 0, 1.15, 0.5, 1.15)
+        y += 0.3
+      } else {
+        part(rounded, 0x778389, x + Math.cos(turn) * 0.04, y + 0.005, 0, 0.57, 0.132, 0.266)
+        block(0x929a9c, x, y - 0.033, 0, 0.48, 0.04, 0.193)
+        part(rounded, 0xffffff, x, y - 0.058, 0, 0.451, 0.041, 0.164, led)
+      }
       lamps.push(new THREE.Vector3(x, y - 0.09, 0).applyAxisAngle(yAxis, yaw).add(origin))
     }
   }
@@ -213,7 +370,8 @@ export function townProps(scene: THREE.Scene) {
 
     for (const side of [-1, 1]) {
       const kerb = kerbOffset(s, side)
-      at(s - side * 1.67, side * (kerb + 0.38), side < 0 ? Math.PI : 0)
+      // On the verge through the centre, elsewhere behind the path that follows the kerb.
+      at(s - side * 1.67, side * (centre(s) ? kerb + 0.38 : outer(s, side) + 0.5), side < 0 ? Math.PI : 0)
       crossingPost()
       at(s, side * (kerb + 0.16))
       block(0xaaa18a, 0.004, 0.008, 0, 0.31, 0.021, 2.86)
@@ -259,27 +417,24 @@ export function townProps(scene: THREE.Scene) {
     }
   }
 
-  for (let s = 8, i = 0; s < centreSpan[0]; s += 24, i++) {
-    if (junctions.some(junction => Math.abs(junction - s) < 11)) continue
-    if (crossings.some(crossing => Math.abs(crossing - s) < 6)) continue
-    lamp(s, i % 2 ? -1 : 1, 4.12)
-  }
+  // Kurjentie's yellow columns, 54 m apart behind the south path.
+  for (const s of [-51, 3, 57, 111]) lamp(s, -1, outer(s, -1) + 0.5, styles.yellow)
   // Columns every 45 m on the west side, nudged clear of side streets, islands and zebras: yellow ones on
   // the verge to the Kirkkokuja corner, then galvanised ones on the shoulder.
   for (let s = centreSpan[0] + 10; s < 1250; s += 45) {
     while ((centre(s) ? kerbOffset(s, 1) > 5.1 : junctions.some(junction => Math.abs(junction - s) < 9)) || crossings.some(crossing => Math.abs(crossing - s) < 6)) s += 3
-    if (s < 1250) lamp(s, 1, rural(s, 1) ? 5.3 : centre(s) ? kerbOffset(s, 1) + 1.25 : 5.9, styles[s < 1092 ? 1 : 2])
+    if (s < 1250) lamp(s, 1, rural(s, 1) ? 5.3 : centre(s) ? kerbOffset(s, 1) + 1.25 : 5.9, s < 1092 ? styles.yellow : styles.steel)
   }
   // The town's yellow twin-arm column on the north splitter, galvanised columns round the ring between
   // the arms, a keep-right sign at each side arm's nose and a zebra across each side arm 6 m out.
   at(ringEnd - 17, 0)
-  column(styles[1], true)
+  light(styles.yellow, true)
   const ground = (x: number, z: number) => altitude(x, z) - 0.62
   for (const bearing of [45, 80, 158, 243, 258, 338]) {
     const [x, z] = polar(bearing, 20.4), a = bearing * Math.PI / 180
     origin = new THREE.Vector3(x, ground(x, z) + 0.13, z)
     yaw = Math.atan2(Math.cos(a), Math.sin(a))
-    column(styles[2])
+    light(styles.steel)
   }
   for (const [bearing, nose] of arms.slice(1)) {
     const [x, z] = polar(bearing, nose - 0.6)
@@ -298,6 +453,78 @@ export function townProps(scene: THREE.Scene) {
       scene.add(new THREE.Mesh(geometry, zebra))
     }
   }
+
+  // Side-road lamps, nudged along to stand clear of anything but grass: side streets, drives, paths and trees.
+  const clear = (x: number, z: number) => bridgeHeight(x, z) === undefined && Math.hypot(x - ring.x, z - ring.z) > 50
+    && [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([a, b]) => onGrass(x + a, z + b))
+  const rails = guarded.map(([road, from, to]) => {
+    const { line, d } = locate(lines[road], from)
+    return { line, start: d, end: locate([line], to).d }
+  })
+  for (const [road, [style, towards, spacing, out, pole]] of Object.entries(lit)) for (const line of lines[road]) {
+    const side = facing(line, towards), length = measure(line)
+    // Behind the guard rail where there is one.
+    const offset = (d: number) => side * (edge(line, side) + (rails.some(r => r.line === line && d > r.start - 3 && d < r.end + 3) ? Math.max(out, 1.1) : out))
+    let wire: THREE.Vector3 | undefined
+    for (let d = pole ? locate([line], pole).d % spacing : Math.min(spacing, length) / 2; d < length; d += spacing) {
+      const spot = [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10].map(shift => along(line, d + shift, offset(d + shift))).find(({ x, z }) => clear(x, z) && lamps.every(l => Math.hypot(l.x - x, l.z - z) > 18))
+      if (!spot) { wire = undefined; continue }
+      stand(spot, side)
+      light(styles[style])
+      if (style !== 'wood') continue
+      const top = origin.clone().setY(origin.y + 8.4), from = wire
+      if (from) {
+        const sag = [0, 0.25, 0.5, 0.75, 1].map(t => from.clone().lerp(top, t).setY(THREE.MathUtils.lerp(from.y, top.y, t) - 2.4 * t * (1 - t)))
+        for (let i = 1; i < sag.length; i++) stretch(box, 0x15181a, sag[i - 1], sag[i], 0.03, 0.03)
+      }
+      wire = top
+    }
+  }
+  // Guard rails half a metre outside the hard surface and any path beside it, on posts every 4 m, broken at side
+  // roads and dipping to the ground at loose ends.
+  const solids: [x: number, z: number, length: number, angle: number][] = []
+  for (const { line, start, end } of rails) {
+    for (const side of [-1, 1]) {
+      const posts: (THREE.Vector3 | undefined)[] = []
+      for (let d = start; d <= end; d += 4) {
+        const foot = [0.5, 1, 1.5, 2, 2.5].map(out => along(line, d, side * (edge(line, side) + out))).find(({ x, z }) => bridgeHeight(x, z) === undefined && onGrass(x, z))
+        posts.push(foot && new THREE.Vector3(foot.x, groundHeight(foot.x, foot.z), foot.z))
+      }
+      posts.forEach((foot, i) => {
+        const next = posts[i + 1]
+        if (!foot || !next && !posts[i - 1]) return
+        chunk = `${Math.floor(foot.x / 250)},${Math.floor(foot.z / 250)}`
+        origin = foot
+        block(0x767f83, 0, 0.3, 0, 0.1, 0.7, 0.1)
+        if (!next) return
+        const a = foot.clone(), b = next.clone()
+        a.y += posts[i - 1] ? 0.57 : 0.2
+        b.y += posts[i + 2] ? 0.57 : 0.2
+        if (side < 0) stretch(beam, 0xa9b1b4, b, a, 1, 1)
+        else stretch(beam, 0xa9b1b4, a, b, 1, 1)
+        solids.push([origin.x, origin.z, 4.2, yaw])
+      })
+    }
+  }
+  // Signs on grey posts, facing the traffic that has them on its right.
+  function board(face: 'limit' | 'zone' | 'town', text: string) {
+    const town = face === 'town', [width, height] = town ? [1.2, text ? 0.98 : 0.7] : [0.64, face === 'zone' ? 0.8 : 0.64], middle = 2 + height / 2
+    const material = new THREE.MeshStandardMaterial({ map: town ? builtUpArea(text) : speedLimit(text, face === 'zone'), alphaTest: 0.5, roughness: 0.68 })
+    for (const x of town ? [-0.35, 0.35] : [0]) cylinder(metal, x, middle / 2, 0, 0.06, middle, 0.06)
+    if (face === 'limit') cylinder(0x9ba5a6, 0, middle, 0.035, width - 0.02, 0.015, width - 0.02, structure, 0, Math.PI / 2)
+    else block(0x9ba5a6, 0, middle, 0.035, width, height, 0.015)
+    sign(0xffffff, 0, middle, 0.045, width, height, 1, material)
+  }
+  for (const [road, spot, towards, face, text] of signs) {
+    const { line, d } = locate(lines[road], spot), side = facing(line, towards)
+    stand(along(line, d, side * (edge(line, side) + (face === 'town' ? 2 : 1))), side)
+    board(face, text)
+  }
+  at(-44, outer(-44, 1) + 1.2)
+  board('town', '')
+  // Each obstacle drops the cached raster, so they follow the last read of the ground.
+  for (const [x, z, length, angle] of solids) obstacle(x, z, 0.4, length, -angle)
+
   // The crane with an onion on the island's crown walks west-south-west, side-on to Keskustie and three-quarters
   // to the bridge road. Its ground spots wash only its own materials, strongest low down and on undersides.
   const wash = diffuseColor.rgb.mul(vec3(1.5, 1.2, 0.85)).mul(normalGeometry.y.mul(-0.6).add(0.65)).mul(positionGeometry.y.mul(-0.16).add(0.9))
@@ -307,18 +534,13 @@ export function townProps(scene: THREE.Scene) {
   model(ornament, 0, 0)
   for (const s of crossings) crosswalk(s)
   for (const s of [222, 541, 705, 977]) planter(s - 3, 0)
-  for (const [s, side] of [[143, 1], [840, -1]]) planter(s, side * 6.74)
+  planter(840, -6.74)
   for (const [s, side] of [[865, -1], [1052, 1]]) {
-    at(s, side * 6.24, side < 0 ? Math.PI : 0)
+    at(s, side * (outer(s, side) + 0.6), side < 0 ? Math.PI : 0)
     model(bench, 0, 0)
     model(litterBin, 0.04, -1.34)
   }
   decal(ringEnd - 27, ringEnd - 23.5, 0.9, 3.3, new THREE.MeshStandardMaterial({ map: giveWay(), alphaTest: 0.5, roughness: 0.9 }))
-  // Road number legends in the west lane read northwards, the street name southwards.
-  for (const [text, stations, flip] of [['19571', [229, 353, 465, 603], false], ['Keskustie', [380, 515], true]] as const) {
-    const material = new THREE.MeshStandardMaterial({ map: legend(text), alphaTest: 0.5, roughness: 0.9 })
-    for (const s of stations) decal(flip ? s + 1.4 : s - 1.4, flip ? s - 1.4 : s + 1.4, flip ? 2.35 : 1.45, flip ? 1.45 : 2.35, material)
-  }
 
   for (const { geometry, material, poses } of batches.values()) {
     const mesh = new THREE.InstancedMesh(geometry, material, poses.length)

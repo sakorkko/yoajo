@@ -45,13 +45,13 @@ columns = render(box(0.5,0.5,3.7,at=[(0.3,14.7,2.35),(0.3,11.5,2.35)]))
 downlights = lamp(box(0.4,0.4,0.03,at=[(1.5,y,4.18) for y in [10.5,12.5,14.3]] + [(-0.3,y,4.25) for y in [4.5,7,9.5]]))
 
 # Windows: punched openings with white frames; the lobby, porch and SW corridor are lit at night.
-def wx(x0,x1,y,n) = [(x0+(i+0.5)*(x1-x0)/n,y,2.55) for i in range(n)]
-def wy(x,y0,y1,n) = [(x,y0+(i+0.5)*(y1-y0)/n,2.55) for i in range(n)]
-_ny = [(x,49.19-0.0181*(x+3.03),2.55) for x in [1+i*4 for i in range(12)]]
-_dark_x = wx(33,52,3.3,4) + wx(54,80,-21.6,7) + wx(82,132,-4.9,13) + wx(133,148,-0.55,4) + _ny
-_dark_y = wy(5.5,15.5,25,3) + wy(9.84,26,32,2) + wy(-3.7,33.5,48,4) + wy(53,-21,-9.5,3) + wy(94.2,14,40,6) + wy(149.14,0,10,2)
-_lit_x = wx(8,32,0,6) + wx(55,68,-8.9,3)
-_lit_y = wy(3,9.6,15,2)
+# The footprint's walls are a few cm off square, so each row follows its wall's line: y = a + b*x, or x = a + b*y.
+def wx(x0,x1,n,a,b) = [(x,a+b*x,2.55) for x in [x0+(i+0.5)*(x1-x0)/n for i in range(n)]]
+def wy(y0,y1,n,a,b) = [(a+b*y,y,2.55) for y in [y0+(i+0.5)*(y1-y0)/n for i in range(n)]]
+_dark_x = wx(33,52,4,3.1,0.0046) + wx(54,80,7,-20.81,-0.0113) + wx(82,132,13,-3.856,-0.0111) + wx(133,148,4,0.668,-0.00857) + wx(-1,47,12,49.14,-0.0181)
+_dark_y = wy(15.5,25,3,4.639,0.0567) + wy(26,32,2,9.84,0) + wy(33.5,48,4,-5.003,0.0401) + wy(-21,-9.5,3,53.199,0.0135) + wy(14,40,6,94.046,0.0072) + wy(0,10,2,149.14,0)
+_lit_x = wx(8,32,6,0,-0.0065) + wx(55,68,3,-8.385,-0.00857)
+_lit_y = wy(9.6,15,2,3,0)
 dark_windows = glass(union([box(1.3,0.14,1.3,at=_dark_x), box(0.14,1.3,1.3,at=_dark_y)]))
 lit_windows = lit(union([box(1.3,0.14,1.3,at=_lit_x), box(0.14,1.3,1.3,at=_lit_y)]))
 frames = trim(union([box(1.5,0.1,1.5,at=_dark_x+_lit_x), box(0.1,1.5,1.5,at=_dark_y+_lit_y)]))

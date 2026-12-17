@@ -39,6 +39,7 @@ export const houses:Record<number,Look>={
   283:['home','brick',0xd8cbb2,0x47474a,0x584439,5.2,.05],
   287:['home','siding',0xdfbe8c,0xb5573f,0xf1eee6,3.2,.48],
   328:['home','siding',0xdfbe8c,0xb5573f,0xf1eee6,2.9,.5],
+  286:['home','siding',0xdfbe8c,0xb5573f,0xf1eee6,2.3,.5],
   321:['home','siding',0xc2c6c7,0xa3a8ac,0xeceded,3.3,.45],
   311:['home','siding',0xe2c97c,0x8f5148,0xefebdc,5.4,.55],
   62:['home','siding',0x8b3434,0x74777b,0xece6d8,3.4,.62],

@@ -24,8 +24,8 @@ export const pierWalkable: [number, number][][] = [
   rect(-24.2, -1.25, 24.8, 1.25),
   rect(-24.2, -5.6, -21.8, -1.25),
   rect(22.4, -8.3, 24.8, -1.25),
-  rect(-9.275, 1.1, -7.625, 7.8),
-  rect(18.425, 1.1, 20.075, 9.6),
+  rect(-9.275, 1.1, -7.625, 7.2),
+  rect(18.425, 1.1, 20.075, 8.6),
 ]
 
 // Deck height for the floating jetty, both sloping gangways and the concrete boat launch ramp.
@@ -34,12 +34,12 @@ export function pierHeight(x: number, z: number) {
   if (sx >= -24.2 && sx <= 24.8 && sy >= -1.25 && sy <= 1.25) return DECK_Y
   if (sx >= -24.2 && sx <= -21.8 && sy >= -5.6 && sy <= -1.25) return DECK_Y
   if (sx >= 22.4 && sx <= 24.8 && sy >= -8.3 && sy <= -1.25) return DECK_Y
-  if (Math.abs(sx + 8.45) <= 0.85 && sy >= 1.1 && sy <= 7.5)
-    return WATER_Y + 0.42 + 0.80 * Math.min(1, Math.max(0, (sy - 1.2) / 6.0))
-  if (Math.abs(sx - 19.25) <= 0.85 && sy >= 1.1 && sy <= 9.3)
-    return WATER_Y + 0.42 + 0.70 * Math.min(1, Math.max(0, (sy - 1.2) / 7.8))
-  if (sx >= 31.9 && sx <= 35.9 && sy >= -4.8 && sy <= 10.2)
-    return WATER_Y - 0.22 + 1.40 * Math.min(1, Math.max(0, (sy + 5.2) / 15.4))
+  if (Math.abs(sx + 8.45) <= 0.85 && sy >= 1.1 && sy <= 6.8)
+    return WATER_Y + 0.42 + 1.12 * Math.min(1, Math.max(0, (sy - 1.2) / 5.4))
+  if (Math.abs(sx - 19.25) <= 0.85 && sy >= 1.1 && sy <= 8.2)
+    return WATER_Y + 0.42 + 0.90 * Math.min(1, Math.max(0, (sy - 1.2) / 6.8))
+  if (sx >= 31.9 && sx <= 35.9 && sy >= -4.8 && sy <= 9.6)
+    return WATER_Y - 0.18 + 1.36 * Math.min(1, Math.max(0, (sy + 5.6) / 15.2))
 }
 
 const smoothstep = (e0: number, e1: number, x: number) => {
@@ -59,7 +59,7 @@ export function basinCut(x: number, z: number) {
 export const pierLamps: [number, number, number][] = [
   [-7.3, 1.05, 2.86],
   [18.0, 1.05, 2.86],
-  [18.9, 13.6, 5.14],
+  [18.9, 14.4, 5.34],
 ].map(([sx, sy, sz]) => {
   const [x, z] = toWorld(sx, sy)
   return [x, WATER_Y + sz, z]

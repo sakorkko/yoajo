@@ -1,6 +1,6 @@
 import town from './town.js'
-import {roadbed} from './elevation.js'
-import {point,length,junctions,centreSpan,kerbOffset,outer,paved,island,islands} from './stage.js'
+import {altitude} from './elevation.js'
+import {point,ringEnd,junctions,centre,kerbOffset,outer,paved,island,islands,ring,arms,polar,splitterOutline} from './stage.js'
 
 import {bridgeHeight,rails} from './bridge.js'
 
@@ -28,31 +28,33 @@ for(const lot of town.parking)mark(lot,pavement)
 for(const [type,,coords] of town.roads){
   mark(coords,pavement,['footway','cycleway'].includes(type)?2.2:type==='service'?3.8:6.2)
 }
-const route:number[][]=[]
-for(let s=-70;s<=length+38;s++){
-  const p=point(s)
-  route.push([p.x,p.z])
-}
-mark(route,kerb,12.8)
-for(const j of junctions)mark(route.slice(j+65,j+76),pavement,13)
-mark(route,street,7.8)
-// Through the centre the raised verge and path run out to the outer edge, behind a kerb line that
-// curves into side streets; driveways and crossings stay at street level. Islands are raised too.
+// The raised verge or path runs out to the route's outer edge behind a kerb line that opens across
+// side-street mouths (curving into them through the centre); driveways and crossings in the centre stay
+// at street level. The rural west edge has a gravel shoulder instead. Islands are raised too.
 const along=(from:number,to:number,offset:(s:number)=>number)=>Array.from({length:to-from+1},(_,i)=>{
   const p=point(from+i,offset(from+i))
   return [p.x,p.z]
 })
+const band=(from:number,to:number,inside:(s:number)=>number,outside:(s:number)=>number)=>[...along(from,to,inside),...along(from,to,outside).reverse()]
 for(const side of [-1,1]){
-  const [from,to]=centreSpan
-  const span=(offset:(s:number)=>number)=>[...along(from,to,()=>0),...along(from,to,offset).reverse()]
-  mark(span(s=>side*outer(s,side)),kerb)
-  mark(span(s=>side*(paved(s,side)?outer(s,side):Math.min(kerbOffset(s,side),outer(s,side)))),street)
+  mark(band(-70,ringEnd,()=>0,s=>side*outer(s,side)),kerb)
+  mark(band(-70,ringEnd,()=>0,s=>side*(centre(s)&&paved(s,side)?outer(s,side):Math.min(kerbOffset(s,side),outer(s,side)))),street)
 }
-for(const c of islands)mark([...along(c-6,c+6,s=>island(s)),...along(c-6,c+6,s=>-island(s)).reverse()],kerb)
-for(const side of [-1,1])mark([831,865].map(s=>{
-  const p=point(s,side*6.2)
-  return [p.x,p.z]
-}),solid,.75)
+const mouth=(s:number)=>junctions.some(j=>Math.abs(s-j)<6)
+mark(band(1001,1249,()=>4,()=>4.9),pavement)
+mark(band(1001,1249,s=>mouth(s)?6.5:4.9,()=>6.5),grass)
+for(const [from,to] of [...islands.map(c=>[c-6,c+6]),[1272,ringEnd]])mark(band(from,to,s=>island(s),s=>-island(s)),kerb)
+// Guard rails along the embankment over the stream.
+for(const [side,from] of [[1,750],[-1,800]])mark(along(from,865,()=>side*6.2),solid,.75)
+// The roundabout: outer kerb, carriageway (out past the kerb line in the arms' mouths), the raised sett
+// apron and the central island; then the side arms' splitters.
+const circle=(r:number,from=0,to=360)=>Array.from({length:Math.ceil((to-from)/3)+1},(_,i)=>polar(Math.min(to,from+3*i),r))
+mark(circle(19.3),kerb)
+mark(circle(19),street)
+for(const [,,mouth,half] of arms)mark([[ring.x,ring.z],...circle(21.5,mouth-half,mouth+half)],street)
+mark(circle(12.2),kerb)
+mark(circle(7.8),solid)
+for(const [bearing,nose] of arms.slice(1))mark(splitterOutline(bearing,nose),kerb)
 for(const footprint of [...town.buildings.map(b=>b[2]),...town.churches])mark(footprint,solid)
 
 mark(town.bridge,pavement,8)
@@ -77,7 +79,7 @@ function surface(x:number,z:number){
 export function onGrass(x:number,z:number){return surface(x,z)===grass}
 export function groundHeight(x:number,z:number){
   const type=surface(x,z)
-  return bridgeHeight(x,z)??roadbed(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78)
+  return bridgeHeight(x,z)??altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78)
 }
 
 // Check the car footprint rather than constraining the centre to a street.

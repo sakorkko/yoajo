@@ -1,4 +1,4 @@
-import {altitude,roadbed} from './elevation.js'
+import {altitude} from './elevation.js'
 import * as T from 'three/webgpu'
 import {mix,smoothstep,texture,uv,vec2,vec3} from 'three/tsl'
 
@@ -36,14 +36,43 @@ export const junctions=[29,92,184,211,311,356,404,460,525,566,618,656,666,1000,1
 export const crossings=[116,193,222,345,541,705,977,1291]
 // Through the centre Keskustie has granite kerbs, grass verges and a path on each side
 // (sides are +1 west and -1 east of the centreline); elsewhere the older generic section remains.
-export const centreSpan=[160,700]
+export const centreSpan=[160,730]
 export const centre=(s:number)=>s>=centreSpan[0]&&s<centreSpan[1]
-export const islands=[222,345,541]
+export const islands=[222,345,541,705,977]
+// The route ends where the north arm meets the roundabout's outer edge. The arm's paved splitter
+// island runs from a rounded nose at 1272 and widens to 4.4 m at the ring.
+export const ringEnd=length+38
+export const ring={x:929.6,z:314.1}
+// The four arms: splitter axis and nose radius (0 for the route's own, which follows it), then the centre
+// and half-angle of the mouth each opens in the outer kerb, in degrees clockwise from north.
+export const arms=[[15,0,15,20],[113,33,116,26],[197,45,202,28],[293,33,296,25]]
+export function polar(bearing:number,r:number,across=0):[number,number]{
+  const a=bearing*Math.PI/180
+  return [ring.x+r*Math.sin(a)+across*Math.cos(a),ring.z-r*Math.cos(a)+across*Math.sin(a)]
+}
+// A side arm's splitter half-width r from the centre: 4.4 m wide at the ring, tapering to a rounded nose.
+export const splitterWidth=(nose:number,r:number)=>Math.min(Math.sqrt(nose-r)*.5,.35+(nose-1-r)*1.85/(nose-20.3))
+export function splitterOutline(bearing:number,nose:number){
+  const edge=(side:number)=>Array.from({length:Math.ceil(nose-19.3)+1},(_,i)=>{
+    const r=Math.min(19.3+i,nose)
+    return polar(bearing,r,side*splitterWidth(nose,r))
+  })
+  return [...edge(1),...edge(-1).reverse().slice(1)]
+}
+const splitter=(s:number)=>s<1272?0:Math.min(Math.sqrt(s-1272)*.5,.35+(s-1273)*.066)
+// From Jurvantie to the roundabout approach the west side has no kerb: an edge line, then a gravel shoulder.
+export const rural=(s:number,side:number)=>side>0&&s>1000&&s<1250
 // Gaps in the kerb line: station, side, half-width, corner radius (0 for a driveway with a dropped kerb).
 const openings=[[184,1,6,9],[211,1,3.5,7],[311,1,2.5,0],[311,-1,2.5,0],[356,1,3,6],[356,-1,3.5,0],[404,-1,3,0],[460,1,2.5,0],[460,-1,3,0],[525,1,2.5,0],[525,-1,3,7],[566,1,3,6],[566,-1,3,6],[618,-1,2.5,6],[656,1,3,6],[666,-1,3,6]]
 // Offset of the kerb face, Infinity across a side-street mouth. The carriageway widens around refuge islands.
 export function kerbOffset(s:number,side:number){
-  if(!centre(s))return junctions.some(j=>Math.abs(s-j)<6)?Infinity:3.88
+  if(!centre(s)){
+    if(rural(s,side)||junctions.some(j=>Math.abs(s-j)<6))return Infinity
+    // About 7 m between kerbs on the embankment over the stream; beside the splitter each lane keeps 3.3 m,
+    // and the kerbs turn out into the ring over the last 8 m.
+    const k=Math.max(3.88-.38*T.MathUtils.smoothstep(Math.min(s-740,875-s),0,10),splitter(s)+3.3),d=Math.min(8,s-ringEnd+8)
+    return d>0?k+8-Math.sqrt(64-d*d):k
+  }
   let k=3.75+1.25*Math.max(...islands.map(c=>T.MathUtils.smoothstep(24-Math.abs(s-c),0,14)))
   for(const [at,on,w,r] of openings){
     const d=Math.abs(s-at)
@@ -54,17 +83,17 @@ export function kerbOffset(s:number,side:number){
 // Driveways and crossings drop the kerb and pave the verge.
 const crossing=(s:number)=>crossings.some(c=>Math.abs(s-c)<1.7)
 export const paved=(s:number,side:number)=>crossing(s)||openings.some(([at,on,w,r])=>on===side&&!r&&Math.abs(s-at)<w)
-export const outer=(s:number,side:number)=>centre(s)?side>0?10.5:9.7:6.4
+export const outer=(s:number,side:number)=>centre(s)?side>0?10.5:9.7:rural(s,side)?4.5:6.4
 export function island(s:number){
   const d=Math.min(...islands.map(c=>Math.abs(s-c)))
-  return d<5.5?Math.min(1,(5.5-d)/2.5+.3):0
+  return Math.max(splitter(s),d<5.5?Math.min(1,(5.5-d)/2.5+.3):0)
 }
 export function point(s:number,o=0){
   const i=Math.floor(s)+100,a=heading(s),r=Math.abs(o),side=Math.sign(o)||1
   const p=path[i].clone().lerp(path[i+1],s-Math.floor(s))
   p.x+=o*Math.cos(a);p.z+=o*Math.sin(a)
   const rise=r<island(s)?(crossing(s)?.02:.12):r>outer(s,side)?-.13:r<kerbOffset(s,side)?0:!centre(s)?.13:paved(s,side)?.03:.12
-  p.y=roadbed(p.x,p.z)-.61-.04*Math.min(1,r/3.7)+rise
+  p.y=altitude(p.x,p.z)-.61-.04*Math.min(1,r/3.7)+rise
   return p
 }
 

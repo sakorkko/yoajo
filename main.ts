@@ -13,9 +13,9 @@ import {lighting} from './lights.js'
 import {atmosphere} from './atmosphere.js'
 import * as driving from './driving.js'
 let {vehicle:v,network,mainRoad,place,drive,nearest}=driving
-import {roadbed} from './elevation.js'
+import {altitude} from './elevation.js'
 import {bridgeHeight} from './bridge.js'
-const grade=(x:number,z:number)=>bridgeHeight(x,z)??roadbed(x,z)-.686
+const grade=(x:number,z:number)=>bridgeHeight(x,z)??altitude(x,z)-.686
 import town from './town.js'
 
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E

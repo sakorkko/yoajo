@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu'
-import { paint, heading, junctions, length, point, centre, centreSpan, crossings, island, kerbOffset } from './stage.js'
+import { paint, heading, junctions, point, centre, centreSpan, crossings, island, kerbOffset, rural, ringEnd, arms, polar, splitterWidth } from './stage.js'
+import { altitude } from './elevation.js'
+import { groundHeight, onGrass } from './surfaces.js'
 import { bench, litterBin } from './models.js'
 
 const metal = 0x929da2
@@ -96,8 +98,9 @@ export function townProps(scene: THREE.Scene) {
   const bulb = new THREE.IcosahedronGeometry(0.5, 0)
   const plane = new THREE.PlaneGeometry(1, 1)
   const planterBody = new THREE.CylinderGeometry(0.5, 0.41, 1, 13)
-  // Grey generic columns, and Tervola's yellow 11 m columns on the west verge of Keskustie.
-  const styles = [{ color: metal, base: 0x858d90, height: 6.82, width: 0.157, reach: 1 }, { color: 0xe8c21a, base: 0xe8c21a, height: 10.3, width: 0.2, reach: 1.6 }].map(style => ({
+  // Grey generic columns, Tervola's yellow 11 m columns on the west verge of Keskustie, and the galvanised
+  // 10 m columns south of the Kirkkokuja junction and round the roundabout.
+  const styles = [{ color: metal, base: 0x858d90, height: 6.82, width: 0.157, reach: 1 }, { color: 0xe8c21a, base: 0xe8c21a, height: 10.3, width: 0.2, reach: 1.6 }, { color: 0xa7afb2, base: 0x8e9699, height: 9.8, width: 0.19, reach: 1.6 }].map(style => ({
     ...style,
     fixture: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.1], [-0.15, 0.37], [-0.56, 0.71], [-1.25, 0.74]]
       .map(([x, y]) => new THREE.Vector3(x * style.reach, style.height + y, 0))), 12, 0.043 * Math.sqrt(style.reach), 8, false),
@@ -134,18 +137,24 @@ export function townProps(scene: THREE.Scene) {
   const cylinder = (...args: Pose) => part(tube, ...args)
   const sign = (...args: Pose) => part(plane, ...args)
 
-  function lamp(s: number, side: number, offset: number, { color, base, height, width, reach, fixture } = styles[0]) {
+  function lamp(s: number, side: number, offset: number, style = styles[0], twin = false) {
     at(s, side * offset, side < 0 ? Math.PI : 0)
+    column(style, twin)
+  }
+  // A column at the current pose, its arm reaching along local -x (and +x too for a twin-arm column).
+  function column({ color, base, height, width, reach, fixture }: typeof styles[0], twin = false) {
     cylinder(base, 0, 0.094, 0, 0.21, 0.19, 0.21)
     part(post, color, 0, height / 2 + 0.06, 0, width, height, width)
     block(0x687379, -0.07, 0.68, 0, 0.027, 0.37, 0.086)
     block(0xadada4, -0.085, 0.81, 0, 0.013, 0.025, 0.04)
-    part(fixture, color, 0, 0, 0, 1, 1, 1)
-    const x = -1.25 * reach - 0.18, y = height + 0.74
-    part(rounded, 0x778389, x + 0.04, y + 0.005, 0, 0.57, 0.132, 0.266)
-    block(0x929a9c, x, y - 0.033, 0, 0.48, 0.04, 0.193)
-    part(rounded, 0xffffff, x, y - 0.058, 0, 0.451, 0.041, 0.164, led)
-    lamps.push(new THREE.Vector3(x, y - 0.09, 0).applyAxisAngle(yAxis, yaw).add(origin))
+    for (const turn of twin ? [0, Math.PI] : [0]) {
+      part(fixture, color, 0, 0, 0, 1, 1, 1, structure, turn)
+      const x = Math.cos(turn) * (-1.25 * reach - 0.18), y = height + 0.74
+      part(rounded, 0x778389, x + Math.cos(turn) * 0.04, y + 0.005, 0, 0.57, 0.132, 0.266)
+      block(0x929a9c, x, y - 0.033, 0, 0.48, 0.04, 0.193)
+      part(rounded, 0xffffff, x, y - 0.058, 0, 0.451, 0.041, 0.164, led)
+      lamps.push(new THREE.Vector3(x, y - 0.09, 0).applyAxisAngle(yAxis, yaw).add(origin))
+    }
   }
 
   // A patch of road paint following the surface: u runs across from `left` to `right`, v along from `from` to `to`.
@@ -171,6 +180,13 @@ export function townProps(scene: THREE.Scene) {
     scene.add(mesh)
   }
 
+  // A keep-right sign over a striped reflector post, facing local +z.
+  function keepRightPost() {
+    cylinder(metal, 0, 1.1, 0, 0.05, 2.2, 0.05)
+    for (let i = 0; i < 6; i++) cylinder(i % 2 ? 0xf2f2ee : 0x1c5aa0, 0, 0.12 + i * 0.16, 0.02, 0.13, 0.16, 0.13)
+    sign(0xffffff, 0, 1.85, 0.03, 0.62, 0.62, 1, keepTexture)
+  }
+
   function crossingPost() {
     cylinder(metal, 0, 1.31, 0, 0.062, 2.62, 0.062)
     block(0x9ba5a6, 0, 2.26, 0.027, 0.55, 0.55, 0.027)
@@ -182,8 +198,8 @@ export function townProps(scene: THREE.Scene) {
 
   // Zebra bars 0.5 m wide on a 1 m pitch, 3 m long; around a refuge island they run from the island to each kerb.
   function crosswalk(s: number) {
-    const refuge = island(s) > 0
-    const bars = refuge ? [1.55, 2.55, 3.55, 4.55].flatMap(o => [o, -o]) : [-3, -2, -1, 0, 1, 2, 3]
+    const refuge = island(s), splitter = s > ringEnd - 30
+    const bars = refuge ? [1.55, 2.55, 3.55, 4.55].flatMap(o => [o + refuge - 1, 1 - o - refuge]).filter(o => Math.abs(o) + 0.25 < kerbOffset(s, Math.sign(o))) : [-3, -2, -1, 0, 1, 2, 3]
     for (const [i, o] of bars.entries()) decal(i % 2 ? s + 1.5 : s - 1.5, i % 2 ? s - 1.5 : s + 1.5, o - 0.25, o + 0.25, zebra)
 
     for (const side of [-1, 1]) {
@@ -195,12 +211,10 @@ export function townProps(scene: THREE.Scene) {
       for (let i = 0; i < 16; i++) {
         block(0xbcb19a, 0, 0.025, -1.35 + i * 0.18, 0.22, 0.009, 0.035)
       }
-      if (!refuge) continue
-      // Keep-right sign over a striped reflector post at each nose, facing its oncoming lane.
-      at(s - side * 4.7, 0, side < 0 ? Math.PI : 0)
-      cylinder(metal, 0, 1.1, 0, 0.05, 2.2, 0.05)
-      for (let i = 0; i < 6; i++) cylinder(i % 2 ? 0xf2f2ee : 0x1c5aa0, 0, 0.12 + i * 0.16, 0.02, 0.13, 0.16, 0.13)
-      sign(0xffffff, 0, 1.85, 0.03, 0.62, 0.62, 1, keepTexture)
+      if (!refuge || splitter && side < 0) continue
+      // Keep-right sign at each nose, facing its oncoming lane; a splitter has one, at its nose.
+      at(splitter ? ringEnd - 27.5 : s - side * 4.7, 0, side < 0 ? Math.PI : 0)
+      keepRightPost()
     }
     if (refuge) {
       at(s + 2.6, 0)
@@ -236,20 +250,48 @@ export function townProps(scene: THREE.Scene) {
     }
   }
 
-  for (let s = 8, i = 0; s < length; s += 24, i++) {
-    if (centre(s)) continue
+  for (let s = 8, i = 0; s < centreSpan[0]; s += 24, i++) {
     if (junctions.some(junction => Math.abs(junction - s) < 11)) continue
     if (crossings.some(crossing => Math.abs(crossing - s) < 6)) continue
     lamp(s, i % 2 ? -1 : 1, 4.12)
   }
-  // Yellow columns every 45 m on the west verge, nudged clear of side streets, islands and zebras.
-  for (let s = centreSpan[0] + 10; s < centreSpan[1]; s += 45) {
-    while (kerbOffset(s, 1) > 5.1 || crossings.some(crossing => Math.abs(crossing - s) < 6)) s += 3
-    lamp(s, 1, kerbOffset(s, 1) + 1.25, styles[1])
+  // Columns every 45 m on the west side, nudged clear of side streets, islands and zebras: yellow ones on
+  // the verge to the Kirkkokuja corner, then galvanised ones on the shoulder.
+  for (let s = centreSpan[0] + 10; s < 1250; s += 45) {
+    while ((centre(s) ? kerbOffset(s, 1) > 5.1 : junctions.some(junction => Math.abs(junction - s) < 9)) || crossings.some(crossing => Math.abs(crossing - s) < 6)) s += 3
+    if (s < 1250) lamp(s, 1, rural(s, 1) ? 5.3 : centre(s) ? kerbOffset(s, 1) + 1.25 : 5.9, styles[s < 1092 ? 1 : 2])
+  }
+  // The town's yellow twin-arm column on the north splitter, galvanised columns round the ring between
+  // the arms, a keep-right sign at each side arm's nose and a zebra across each side arm 6 m out.
+  at(ringEnd - 17, 0)
+  column(styles[1], true)
+  const ground = (x: number, z: number) => altitude(x, z) - 0.62
+  for (const bearing of [45, 80, 158, 243, 258, 338]) {
+    const [x, z] = polar(bearing, 20.4), a = bearing * Math.PI / 180
+    origin = new THREE.Vector3(x, ground(x, z) + 0.13, z)
+    yaw = Math.atan2(Math.cos(a), Math.sin(a))
+    column(styles[2])
+  }
+  for (const [bearing, nose] of arms.slice(1)) {
+    const [x, z] = polar(bearing, nose - 0.6)
+    origin = new THREE.Vector3(x, ground(x, z) + 0.12, z)
+    yaw = Math.PI - bearing * Math.PI / 180
+    keepRightPost()
+    for (let o = splitterWidth(nose, 23.5) + 0.6; o < 7.5; o++) for (const across of [o, -o]) {
+      const corners = [23.5, 26.5].flatMap(r => [-0.25, 0.25].map(d => polar(bearing, r, across + d)))
+      const [cx, cz] = polar(bearing, 25, across)
+      if (onGrass(cx, cz)) continue
+      const geometry = new THREE.BufferGeometry()
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(([u, v]) => [u, groundHeight(u, v) + 0.03, v]), 3))
+      geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2))
+      geometry.setIndex([0, 1, 2, 1, 3, 2])
+      geometry.computeVertexNormals()
+      scene.add(new THREE.Mesh(geometry, zebra))
+    }
   }
   for (const s of crossings) crosswalk(s)
-  for (const s of [222, 541]) planter(s - 3, 0)
-  for (const [s, side] of [[143, 1], [707, 1], [840, -1], [976, 1]]) planter(s, side * 6.74)
+  for (const s of [222, 541, 705, 977]) planter(s - 3, 0)
+  for (const [s, side] of [[143, 1], [840, -1]]) planter(s, side * 6.74)
   for (const [s, side] of [[865, -1], [1052, 1]]) {
     at(s, side * 6.24, side < 0 ? Math.PI : 0)
     model(bench, 0, 0)

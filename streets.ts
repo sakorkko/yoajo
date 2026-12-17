@@ -5,7 +5,7 @@ import {addBuildings} from './buildings.js'
 import {addChurches} from './churches.js'
 import {townProps} from './townProps.js'
 import {altitude} from './elevation.js'
-import {centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,length,outer,paint,paved,point} from './stage.js'
+import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,outer,paint,paved,point,polar,ring,ringEnd,rural,splitterOutline} from './stage.js'
 
 // Sample both edges of each road so that pavement follows the graded ground.
 export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
@@ -62,39 +62,77 @@ export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
   }
   // Through the centre, outwards from the centreline: refuge island, carriageway, granite kerb,
   // grass verge (shade 0), gravel margin, then the shared path on the west and the footway on the east.
-  const granite=2.2,brick=[1.05,.5,.4],gravel=[1.5,1.42,1.25]
-  function bands(s:number,side:number){
-    const i=island(s),k=kerbOffset(s,side),out=outer(s,side)
-    const edges:[number,Shade][]=[[0,brick],[i-.15,granite],[i-.02,granite],[i+.02,1],[k-.02,granite],[k+.02,granite],
-      [k+.15,paved(s,side)?1:0],[side>0?7.6:7.25,gravel],[side>0?7.85:7.5,side>0?.6:.85],[out-.005,.8]]
+  // Elsewhere: carriageway, gutter, granite kerb and the path behind it; on the rural west edge a gravel
+  // shoulder instead, and setts in the gutters over the last 50 m before the roundabout.
+  const granite=2.2,brick=[1.05,.5,.4],gravel=[1.5,1.42,1.25],setts=[1.75,1.72,1.66],pavers=[1.9,1.86,1.78]
+  // Bands at `s` laid out as at station `at`, so both ends of a strip have the same layout.
+  function bands(s:number,side:number,at=s){
+    const i=island(s),k=kerbOffset(s,side),wild=rural(at,side),out=wild?4.9:outer(s,side)
+    const edges:[number,Shade][]=[[0,s>ringEnd-30?pavers:brick],[i-.15,granite],[i-.02,granite],[i+.02,1]]
+    if(wild)edges.push([4,gravel])
+    else if(centre(at))edges.push([k-.02,granite],[k+.02,granite],[k+.15,paved(s,side)?1:0],[side>0?7.6:7.25,gravel],[side>0?7.85:7.5,side>0?.6:.85],[out-.005,.8])
+    else{
+      const dropped=junctions.some(at=>Math.abs(s-at)<6)||crossings.some(at=>Math.abs(s-at)<3)
+      edges.push([k-(s>ringEnd-50?.42:.18),s>ringEnd-50?setts:1.25],[k-.02,1.9],[k+.04,dropped?1:2.55],[k+.26,dropped?1:1.49],[out,1.4])
+    }
     let last=0
-    return [...edges.map(([o,c])=>[last=Math.max(last,Math.min(o,out)),c] as const),[out+.1,0] as const]
+    return [...edges.map(([o,c])=>[last=Math.max(last,Math.min(o,out)),c] as const),[wild?out:out+.1,0] as const]
   }
-  for(let s=-70;s<length+38;s++){
-    if(centre(s)){
-      for(const side of [-1,1]){
-        const a=bands(s,side),b=bands(s+1,side)
-        for(let i=1;i<a.length;i++){
-          if(a[i][0]>a[i-1][0]||b[i][0]>b[i-1][0])strip(s,side*a[i-1][0],side*a[i][0],a[i-1][1]||1,0,s+1,side*b[i-1][0],side*b[i][0],a[i-1][1]?road:lawn)
-        }
-      }
-      continue
-    }
-    const crossing=junctions.some(at=>Math.abs(s-at)<6)||crossings.some(at=>Math.abs(s-at)<3)
+  for(let s=-70;s<ringEnd;s++){
     for(const side of [-1,1]){
-      strip(s,0,3.7*side,1)
-      strip(s,3.7*side,3.86*side,1.25)
-      strip(s,3.86*side,3.92*side,1.9)
-      strip(s,3.92*side,4.14*side,crossing?1:2.55)
-      strip(s,4.14*side,6.4*side,crossing?1:1.49)
-      strip(s,6.4*side,6.5*side,1.4)
-      if(!crossing&&s<1076)strip(s,side*3.35,side*3.46,6.8,.012)
+      const a=bands(s,side),b=bands(s+1,side,s)
+      for(let i=1;i<a.length;i++){
+        if(a[i][0]>a[i-1][0]||b[i][0]>b[i-1][0])strip(s,side*a[i-1][0],side*a[i][0],a[i-1][1]||1,0,s+1,side*b[i-1][0],side*b[i][0],a[i-1][1]?road:lawn)
+      }
     }
-    if(!crossing&&s<1076&&s%9<3)strip(s,-.062,.062,7.3,.014)
+    if(centre(s))continue
+    const crossing=junctions.some(at=>Math.abs(s-at)<6)||crossings.some(at=>Math.abs(s-at)<3)
+    // Edge lines south of the centre and along the rural west edge; a broken centre line up to the splitter.
+    for(const side of [-1,1])if(!crossing&&s<centreSpan[0])strip(s,side*3.35,side*3.46,6.8,.012)
+    if(!crossing&&rural(s,1))strip(s,3.55,3.67,6.8,.012)
+    if(!crossing&&s<1266&&!islands.some(c=>Math.abs(s-c)<8)&&s%9<3)strip(s,-.062,.062,7.3,.014)
   }
   // Centre line through the centre: 0.1 m wide, 1 m dashes every 4.5 m, broken at islands and zebras.
   for(let d=centreSpan[0];d<centreSpan[1]-1;d+=4.5){
     if(!islands.some(c=>Math.abs(d-c)<8)&&!crossings.some(c=>Math.abs(d+.5-c)<2.5))strip(d,-.05,.05,7.3,.014,d+1)
+  }
+  // The roundabout in rings about its centre: a mounded lawn island in a granite kerb, a red-brick band, the
+  // sett apron 7 cm proud of the carriageway, the carriageway (out past the kerb line in the arms' mouths),
+  // and between the mouths the outer kerb with a verge sloping down behind it.
+  const level=(x:number,z:number)=>altitude(x,z)-.62
+  function annulus(r0:number,r1:number,shade:Shade,rise:(r:number)=>number,from=0,to=360,b=road){
+    const n=Math.ceil((to-from)/3)
+    for(let i=0;i<n;i++){
+      for(const bearing of [from+(to-from)*i/n,from+(to-from)*(i+1)/n])for(const r of [r0,r1]){
+        const [x,z]=polar(bearing,r)
+        vertex(x,level(x,z)+rise(r),z,x/8,z/8,shade,b)
+      }
+      quad(b)
+    }
+  }
+  for(let r=0;r<7.6;r+=1.9)annulus(r,r+1.9,1,r=>.15+.35*(1-(r/7.6)**2),0,360,lawn)
+  annulus(7.6,7.8,granite,()=>.15)
+  annulus(7.8,7.82,granite,r=>r<7.81?.15:.07)
+  annulus(7.82,8.3,brick,()=>.07)
+  annulus(8.3,12,setts,()=>.07)
+  annulus(12,12.2,granite,r=>r<12.1?.07:0)
+  annulus(12.2,19,1,()=>0)
+  arms.forEach(([,,mouth,half],i)=>{
+    annulus(19,21.5,1,()=>0,mouth-half,mouth+half)
+    const [,,next,gap]=arms[(i+1)%arms.length],from=mouth+half,to=next-gap+(i+1<arms.length?0:360)
+    annulus(19,19.06,1.9,r=>r<19.03?0:.13,from,to)
+    annulus(19.06,19.3,2.55,()=>.13,from,to)
+    annulus(19.3,23,1,r=>.13-.26*(r-19.3)/3.7,from,to,lawn)
+  })
+  // The side arms' splitters: pavers on top of a granite kerb face.
+  for(const [bearing,nose] of arms.slice(1)){
+    const outline=splitterOutline(bearing,nose),start=road.pos.length/3
+    for(const [x,z] of outline)vertex(x,level(x,z)+.12,z,x/8,z/8,pavers)
+    for(const t of T.ShapeUtils.triangulateShape(outline.map(([x,z])=>new T.Vector2(x,z)),[]))road.indices.push(...t.map(i=>start+i))
+    outline.forEach(([x,z],i)=>{
+      for(const [a,b] of [[x,z],outline[(i+1)%outline.length]])for(const h of [0,.12])vertex(a,level(a,b)+h,b,a/8,b/8,granite)
+      quad()
+    })
   }
   function mesh(b:typeof road,material:T.Material){
     const geo=new T.BufferGeometry()
@@ -113,12 +151,11 @@ export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
   const steel=new T.MeshStandardMaterial({color:0x90979b,metalness:.4})
   const parts=[]
   const piece=new T.Object3D()
-  for(let s=831;s<865;s++){
+  // Guard rails behind the paths along the embankment over the stream, which runs through a culvert.
+  for(const [side,from] of [[1,750],[-1,800]])for(let s=from;s<865;s++){
     piece.rotation.y=-heading(s)
-    for(const [offset,h,width,height] of [[0,-.39,12.9,.65],...[-1,1].flatMap(side=>[
-      [side*6.2,.53,.11,1.15],[side*6.2,1.1,.14,.12],[side*6.2,.55,.13,.22],[side*6.2,.04,.4,.24]
-    ])]){
-      piece.position.copy(point(s+.5,offset))
+    for(const [h,width,height] of [[.53,.11,1.15],[1.1,.14,.12],[.55,.13,.22],[.04,.4,.24]]){
+      piece.position.copy(point(s+.5,side*6.2))
       piece.position.y+=h
       piece.scale.set(width,height,h===.53?.1:1.04)
       piece.updateMatrix()
@@ -130,8 +167,8 @@ export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
   span.receiveShadow=true
   scene.add(span)
   const pole=new T.CylinderGeometry(.036,.045,2.52,8)
-  for(const [s,side,name] of [[29,1,'Löökintie'],[92,-1,'Seurantie'],[184,1,'Keskustie'],[211,1,'Ahontie'],[356,1,'Välikuja'],[525,-1,'Päiväkodintie'],[666,-1,'Hakalantie'],[1000,-1,'Jurvantie'],[1088,1,'Kirkkokuja']] as const){
-    const p=point(s-7,side*Math.max(5.96,kerbOffset(s-7,side)+1.2))
+  for(const [s,side,name] of [[29,1,'Löökintie'],[92,-1,'Seurantie'],[184,1,'Keskustie'],[211,1,'Ahontie'],[356,1,'Välikuja'],[525,-1,'Päiväkodintie'],[666,-1,'Hakalantie'],[1000,-1,'Jurvantie'],[1088,1,'Kirkkokuja'],[1197,-1,'Lapinniementie']] as const){
+    const p=point(s-7,side*(rural(s-7,side)?5.5:Math.max(5.96,kerbOffset(s-7,side)+1.2)))
     const post=new T.Mesh(pole,steel)
     post.position.copy(p);post.position.y+=1.26
     post.castShadow=true;scene.add(post)

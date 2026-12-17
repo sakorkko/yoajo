@@ -54,7 +54,7 @@ export const houses:Record<number,Look>={
   336:['shed','siding',0x863a38,0x6a5f5a,0xece8e0,2.8,.6],
   288:['home','siding',0x94302a,0x4a4b50,0xf0ece4,3.6,.6],
   279:['home','brick',0xb08a70,0x3e4147,0xefece6,2.7,.42],
-  278:['home','siding',0x8d3b32,0x777c82,0xece8e0,2.9,.4],
+  278:['home','siding',0x8d3b32,0x777c82,0xece8e0,2.9,.18],
   // Keskustie
   32:['home','siding',0xd9bd70,0x3d3e42,0xf1ede2,3.4,.52],
   174:['home','siding',0x862f2d,0x6e4d47,0xeeeae0,3.9,.75],

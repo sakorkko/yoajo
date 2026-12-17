@@ -1,4 +1,5 @@
 import town from './town.js'
+import { roads } from './roads.js'
 
 // NLS Finland Elevation model 10 m, sheet S4244, CC BY 4.0.
 // https://www.maanmittauslaitos.fi/en/maps-and-spatial-data/datasets-and-interfaces/product-descriptions/elevation-model-10-m
@@ -945,16 +946,16 @@ function grade(lines: number[][][], core: (line: number) => number, stiffness: n
 }
 
 // Split ways at the few implausible jumps between OSM nodes, as the street meshes do.
-const pieces: number[][][] = [], kinds: string[] = []
-for (const [kind, , coords] of town.roads) {
+const pieces: number[][][] = [], flat: number[] = []
+for (const { coords, profile: { half, shoulder } } of roads) {
   let piece = [coords[0]]
   for (let i = 1; i <= coords.length; i++) {
     if (i < coords.length && Math.hypot(coords[i][0] - coords[i - 1][0], coords[i][1] - coords[i - 1][1]) <= 500) piece.push(coords[i])
     else {
-      if (piece.length > 1) {pieces.push(piece); kinds.push(kind)}
+      if (piece.length > 1) {pieces.push(piece); flat.push(half + shoulder + 2)}
       piece = [coords[i]]
     }
   }
 }
 grade([town.route], () => 12, 3e4, p1, w1, held)
-grade(pieces, n => kinds[n] === 'footway' || kinds[n] === 'cycleway' ? 2.5 : kinds[n] === 'service' ? 4.5 : 5.6, 1e4, p2, w2, new Float32Array(gw * gh))
+grade(pieces, n => flat[n], 1e4, p2, w2, new Float32Array(gw * gh))

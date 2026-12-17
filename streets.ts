@@ -5,6 +5,7 @@ import {addBuildings} from './buildings.js'
 import {addChurches} from './churches.js'
 import {townProps} from './townProps.js'
 import {altitude} from './elevation.js'
+import {roads,yard} from './roads.js'
 import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,outer,paint,paved,point,polar,ringEnd,rural,splitterOutline} from './stage.js'
 
 // Sample both edges of each road so that pavement follows the graded ground.
@@ -23,16 +24,15 @@ export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
     to.indices.push(i-4,i-3,i-2,i-2,i-3,i-1)
   }
   const mainLamps=lamps.length
-  for(const [type,name,coords] of town.roads){
-    const foot=type==='footway'||type==='cycleway'
-    const half=foot?1.1:type==='service'?1.9:3.1
+  for(const {kind,name,coords,profile:{half,shoulder,tint}} of roads){
+    const foot=kind==='footway'||kind==='cycleway'
     for(let i=1;i<coords.length;i++){
       const [x,z]=coords[i-1],[u,v]=coords[i]
       const d=Math.hypot(u-x,v-z)
       if(!d||d>500)continue
       if(!foot&&name&&d>21){
         for(let l=14;l<d;l+=38){
-          const a=x+(u-x)*l/d+4*(v-z)/d,b=z+(v-z)*l/d-4*(u-x)/d
+          const a=x+(u-x)*l/d+(half+shoulder+.9)*(v-z)/d,b=z+(v-z)*l/d-(half+shoulder+.9)*(u-x)/d
           const p=new T.Vector3(a,altitude(a,b)+5.7,b)
           if(name!=='Keskustie'&&bridgeHeight(a,b)===undefined&&!lamps.some(q=>q.distanceToSquared(p)<17**2))lamps.push(p)
         }
@@ -41,7 +41,7 @@ export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
       for(let j=0;j<=count;j++){
         for(const k of [-half,half]){
           const a=x+(u-x)*j/count+k*(v-z)/d,b=z+(v-z)*j/count-k*(u-x)/d
-          vertex(a,altitude(a,b)-(foot?.716:.686),b,a/8,b/8,type==='cycleway'?.6:foot?1.45:1.04)
+          vertex(a,altitude(a,b)-(foot?.716:.686),b,a/8,b/8,tint)
         }
         if(j)quad()
       }
@@ -50,7 +50,7 @@ export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
   for(const ring of town.parking){
     const start=road.pos.length/3
     const polygon=ring.map(([x,z])=>new T.Vector2(x,z))
-    for(const [x,z] of ring)vertex(x,altitude(x,z)-.702,z,x/8,z/8,1.1)
+    for(const [x,z] of ring)vertex(x,altitude(x,z)-.702,z,x/8,z/8,yard.tint)
     for(const triangle of T.ShapeUtils.triangulateShape(polygon,[]))road.indices.push(...triangle.map(i=>start+i))
   }
   function strip(s:number,left:number,right:number,color:Shade,rise=0,end=s+1,l1=left,r1=right,to=road){

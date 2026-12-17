@@ -1,27 +1,28 @@
 import {onGrass,groundHeight,blocked} from './surfaces.js'
 import {Vector3, MathUtils} from 'three/webgpu'
-import {point,length} from './stage.js'
+import {point,section,length} from './stage.js'
 import town from './town.js'
+import {causeway,laneOffset,roads,type Profile} from './roads.js'
 
 export const network=new Path2D()
 export const mainRoad=new Path2D()
-type Segment={x:number,z:number,dx:number,dz:number,d:number,name:string,angle:number}
+type Segment={half:number,x:number,z:number,dx:number,dz:number,d:number,name:string,angle:number}
 const segments:Segment[]=[]
-function connect(x:number,z:number,u:number,v:number,name:string,main=false){
+function connect(x:number,z:number,u:number,v:number,name:string,{half}:Profile,main=false){
   const dx=u-x,dz=v-z,d=dx*dx+dz*dz
   if(!d||d>500**2||Math.max(x,u)>1700||Math.min(z,v)<-1140||Math.max(z,v)>480)return
   const path=main?mainRoad:network
   path.moveTo(x,z);path.lineTo(u,v)
-  segments.push({x,z,dx,dz,d,name,angle:Math.atan2(dx,-dz)})
+  segments.push({half,x,z,dx,dz,d,name,angle:Math.atan2(dx,-dz)})
 }
 for(let s=-70;s<length+38;s+=3){
   const a=point(s),b=point(s+3)
-  connect(a.x,a.z,b.x,b.z,s<184?'Kurjentie':'Keskustie',true)
+  connect(a.x,a.z,b.x,b.z,s<184?'Kurjentie':'Keskustie',section(s),true)
 }
-connect(...town.bridge[0] as [number,number],...town.bridge[1] as [number,number],'Siltatie')
-for(const [type,name,coords] of town.roads){
-  if(type==='cycleway'||type==='footway'||type==='service'&&!name)continue
-  for(let i=1;i<coords.length;i++)connect(...coords[i-1],...coords[i],name||'Keskusta')
+connect(...town.bridge[0] as [number,number],...town.bridge[1] as [number,number],'Siltatie',causeway)
+for(const {kind,name,coords,profile} of roads){
+  if(kind==='cycleway'||kind==='footway'||kind==='service'&&!name)continue
+  for(let i=1;i<coords.length;i++)connect(...coords[i-1],...coords[i],name||'Keskusta',profile)
 }
 
 // The closest point can switch streets at any junction, regardless of heading.
@@ -45,7 +46,7 @@ export function place(x:number,z:number,reverse=false){
   x=v.road.x;z=v.road.z
   // The coach straddles both traffic lanes when spawned on the centreline.
   if(v.bus){
-    const offset=v.road.street.name==='Siltatie'?1.43:1.74
+    const offset=laneOffset(v.road.street.half,1.31)
     const u=x+offset*Math.cos(v.angle),w=z+offset*Math.sin(v.angle)
     if(!blocked(u,w,v.angle,v)){x=u;z=w}
   }

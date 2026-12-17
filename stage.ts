@@ -2,7 +2,8 @@ import {altitude} from './elevation.js'
 import * as T from 'three/webgpu'
 import {mix,smoothstep,texture,uv,vec2,vec3} from 'three/tsl'
 
-import town,{type Way} from './town.js'
+import town from './town.js'
+import {keskustie,keskustieNorth,kurjentie,roads} from './roads.js'
 
 
 // Metres east and south of 66.08393, 24.78568. The main shopping street
@@ -37,6 +38,8 @@ export const crossings=[116,193,222,345,541,705,977,1291]
 // Through the centre Keskustie has granite kerbs, grass verges and a path on each side
 // (sides are +1 west and -1 east of the centreline); elsewhere the older generic section remains.
 export const centreSpan=[160,730]
+// The route is Kurjentie up to the centre and Keskustie from there.
+export const section=(s:number)=>centre(s)?keskustie:s<centreSpan[0]?kurjentie:keskustieNorth
 export const centre=(s:number)=>s>=centreSpan[0]&&s<centreSpan[1]
 export const islands=[222,345,541,705,977]
 // The route ends where the north arm meets the roundabout's outer edge. The arm's paved splitter
@@ -70,13 +73,13 @@ export function kerbOffset(s:number,side:number){
     if(rural(s,side)||junctions.some(j=>Math.abs(s-j)<6))return Infinity
     // About 7 m between kerbs on the embankment over the stream; beside the splitter each lane keeps 3.3 m,
     // and the kerbs turn out into the ring over the last 8 m.
-    const k=Math.max(3.88-.38*T.MathUtils.smoothstep(Math.min(s-740,875-s),0,10),splitter(s)+3.3),d=Math.min(8,s-ringEnd+8)
+    const k=Math.max(section(s).half-.38*T.MathUtils.smoothstep(Math.min(s-740,875-s),0,10),splitter(s)+3.3),d=Math.min(8,s-ringEnd+8)
     return d>0?k+8-Math.sqrt(64-d*d):k
   }
-  let k=3.75+1.25*Math.max(...islands.map(c=>T.MathUtils.smoothstep(24-Math.abs(s-c),0,14)))
+  let k=keskustie.half+1.25*Math.max(...islands.map(c=>T.MathUtils.smoothstep(24-Math.abs(s-c),0,14)))
   for(const [at,on,w,r] of openings){
     const d=Math.abs(s-at)
-    if(on===side&&r&&d<w+r)k=Math.max(k,d<w?Infinity:3.75+r-Math.sqrt(r*r-(w+r-d)**2))
+    if(on===side&&r&&d<w+r)k=Math.max(k,d<w?Infinity:keskustie.half+r-Math.sqrt(r*r-(w+r-d)**2))
   }
   return k
 }
@@ -108,13 +111,14 @@ export function landCover(photo:HTMLImageElement){
   c.translate(-bounds.x,-bounds.z)
   c.lineJoin=c.lineCap='round'
   c.fillStyle=c.strokeStyle='#ff0000'
-  for(const [kind,,coords] of [['river','',town.river],['secondary','',town.bridge],...town.buildings,...town.roads,...town.parking.map(p=>['parking','',p])] as Way[]){
+  function clearing(coords:number[][],width:number){
     c.beginPath()
     for(const [x,z] of coords)c.lineTo(x,z)
-    c.lineWidth=kind==='footway'?6:11
-    c.stroke()
-    if(!['service','unclassified','residential','cycleway','footway','tertiary','secondary'].includes(kind))c.fill()
+    c.lineWidth=width;c.stroke()
   }
+  clearing(town.bridge,11)
+  for(const area of [town.river,...town.buildings.map(b=>b[2]),...town.parking]){clearing(area,11);c.fill()}
+  for(const {coords,profile:{half,shoulder}} of roads)clearing(coords,2*(half+shoulder)+6)
   for(const [x,z] of [[739,124],[715,85],[879,13]])c.fillRect(x-25,z-25,50,50)
   const pixels=c.getImageData(0,0,photo.width,photo.height).data
   const clear=new Set()

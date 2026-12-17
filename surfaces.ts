@@ -1,5 +1,6 @@
 import town from './town.js'
 import {altitude} from './elevation.js'
+import {roads} from './roads.js'
 import {point,ringEnd,junctions,centre,kerbOffset,outer,paved,island,islands,ring,arms,polar,splitterOutline} from './stage.js'
 
 import {bridgeHeight,rails} from './bridge.js'
@@ -25,9 +26,7 @@ function mark(coords:number[][],value:number,width=0){
 // Roads and bridges take precedence over the water polygon.
 mark(town.river,solid)
 for(const lot of town.parking)mark(lot,pavement)
-for(const [type,,coords] of town.roads){
-  mark(coords,pavement,['footway','cycleway'].includes(type)?2.2:type==='service'?3.8:6.2)
-}
+for(const {coords,profile:{half,shoulder}} of roads)mark(coords,pavement,2*(half+shoulder))
 // The raised verge or path runs out to the route's outer edge behind a kerb line that opens across
 // side-street mouths (curving into them through the centre); driveways and crossings in the centre stay
 // at street level. The rural west edge has a gravel shoulder instead. Islands are raised too.

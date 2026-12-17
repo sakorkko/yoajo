@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {point,heading,paint} from './stage.js'
+import {causeway,laneOffset} from './roads.js'
+import {point,heading,kerbOffset,section,paint} from './stage.js'
 import {blocked,groundHeight} from './surfaces.js'
 import town from './town.js'
 import type * as driving from './driving.js'
@@ -45,8 +46,8 @@ function body(color:number,wagon:number){
 const [[x0,z0],[x1,z1]]=town.bridge
 const bearing=Math.atan2(x1-x0,z0-z1)
 function locate(car:Car){
-  const {s,dir,bridge,mesh}=car
-  const offset=dir*(car.bus?2.36:2)
+  const {s,dir,bridge,mesh,width}=car
+  const offset=dir*laneOffset(bridge?causeway.half:Math.min(section(s).half,kerbOffset(s,dir)),width)
   let angle
   if(bridge){
     angle=bearing

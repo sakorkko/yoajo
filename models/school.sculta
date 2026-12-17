@@ -47,7 +47,7 @@ bands = white(union([extrude2d(_band,3.2,3.75), extrude2d(_band,6.75,7.15)]))
 # Roof: both ranges pitch at S from the same eave line and meet in a hip over the NE corner; the two free ends are brick gables with red copings.
 S = 0.19
 Z = 8.12
-eaves = white(extrude2d([(0,-0.7),(0,15.4),(39,15.4),(39,58.4),(64.9,58.4),(64.9,-0.7)],7.95,Z))
+eaves = white(extrude2d([(0.03,-0.7),(0.03,15.4),(39,15.4),(39,58.37),(64.9,58.37),(64.9,-0.7)],7.95,Z))
 _road_roof = along_x([(-0.7,0),(15.4,0),(7.35,8.05*S)],0.1,64.9) | intersect(along_y([(64.9,0),(-1,0),(-1,65.9*S)],-2,17))
 _north_roof = along_y([(39,0),(64.9,0),(51.95,12.95*S)],-0.7,58.3) | intersect(along_x([(-0.7,0),(60,0),(60,60.7*S)],38,66))
 roof = roofing(union([_road_roof, _north_roof]) | move(0,0,Z-0.01))
@@ -74,7 +74,7 @@ def bay_x(i) = 10.1+5.96*i
 lower_frames = white(union([block(9.6,63.9,-0.05,0.02,1.65,3.25), surround(0.5,4.9,1.8,3.15,3)] + [surround(bay_x(i),bay_x(i)+5.6,1.8,3.15,6) for i in range(9)]))
 lower_lit = lit(union([pane(bay_x(i),bay_x(i)+5.6,1.8,3.15) for i in [0,1,4,5,8]]))
 lower_blinds = blind(union([pane(bay_x(i),bay_x(i)+5.6,1.8,3.15) for i in [2,3,6,7]] + [pane(0.5,4.9,1.8,3.15)]))
-downpipes = white(union([tube([(x,-0.62,7.95),(x,-0.14,7.3),(x,-0.14,0)],r=0.06,segs=6) for x in [0.15,18,28.95,46.9,64]] + [tube([(64.82,y,7.95),(64.34,y,7.3),(64.34,y,0.3)],r=0.06,segs=6) for y in [0.15,20.5,33,45]]))
+downpipes = white(union([tube([(x,-0.62,7.95),(x,-0.14,7.3),(x,-0.14,0)],r=0.06,segs=6) for x in [0.15,18,28.95,46.9,64]] + [tube([(64.82,y,7.95),(64.34,y,7.3),(64.34,y,0.3)],r=0.06,segs=6) for y in [20.5,33,45]]))
 
 # South entrance: a glazed door behind a low cream parapet, under a tiled lean-to canopy.
 door = lit(pane(5.7,6.7,0.5,2.9))

@@ -1,0 +1,151 @@
+# Lapinniemen koulu, Itäpuolentie 1545. Origin at the main block's SE corner, +X north along the 64 m road front, +Y west; Itäpuolentie is to -Y.
+# One model covers the main block, both wings, the courtyard walkway and the boiler house, so town.json's other four footprints carry no model of their own.
+# Rendered ground sits near z -0.1 at the origin, 0.6 along the north half and 1.4 at most, so the concrete runs from z -1.2 to 0.45.
+# The long walls stand 0.8 degrees off the short first edge that aims the model; site() turns everything onto them.
+def site(m) = m | rot(0,0,-0.8)
+def brick(m) = site(m) | mat("brick", color=(0.635,0.38,0.298), roughness=0.88)
+def painted(m) = site(m) | mat("painted_base", color=(0.604,0.31,0.239), roughness=0.85)
+def stack(m) = site(m) | mat("chimney_brick", color=(0.561,0.341,0.278), roughness=0.9)
+def concrete(m) = site(m) | mat("concrete", color=(0.68,0.65,0.6), roughness=0.9)
+def white(m) = site(m) | mat("white", color=(0.929,0.922,0.894), roughness=0.6)
+def blind(m) = site(m) | mat("blinds", color=(0.788,0.808,0.816), emissive=(0.05,0.055,0.06), roughness=0.3)
+def lit(m) = site(m) | mat("lit", color=(0.93,0.9,0.8), emissive=(0.66,0.6,0.46), roughness=0.3)
+def dark(m) = site(m) | mat("dark", color=(0.13,0.14,0.15), roughness=0.4)
+def roofing(m) = site(m) | mat("roof", color=(0.478,0.2,0.169), roughness=0.65)
+def tile(m) = site(m) | mat("tiles", color=(0.66,0.33,0.25), roughness=0.75)
+def membrane(m) = site(m) | mat("membrane", color=(0.42,0.42,0.43), roughness=0.9)
+def boards(m) = site(m) | mat("yellow_boards", color=(0.929,0.745,0.525), roughness=0.8)
+def timber(m) = site(m) | mat("timber", color=(0.72,0.52,0.3), roughness=0.75)
+def metal(m) = site(m) | mat("galvanized", color=(0.6,0.62,0.64), metallic=0.32, roughness=0.6)
+def panel(m) = site(m) | mat("sign_grey", color=(0.8,0.81,0.8), emissive=(0.2,0.2,0.2), roughness=0.5)
+def ink(m) = site(m) | mat("sign_ink", color=(0.12,0.13,0.15), roughness=0.5)
+def lamp(m) = site(m) | mat("light", color=(1,0.98,0.9), emissive=(1,0.93,0.78))
+
+# Walls are drawn facing -Y with u along +X; north() turns them onto a +X wall (u towards +Y), south() onto a -X wall (u towards -Y).
+def north(m,x,y) = m | rot(0,0,90) | move(x,y,0)
+def south(m,x,y) = m | rot(0,0,-90) | move(x,y,0)
+# Profiles extruded along an axis: (y,z) points along X, (x,z) points along Y.
+def along_x(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+def along_y(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# A window is a white surround, a pane standing proud of it and n-1 mullions over the pane.
+def pane(x0,x1,z0,z1) = block(x0,x1,-0.1,0.02,z0,z1)
+def surround(x0,x1,z0,z1,n) = union([block(x0-0.12,x1+0.12,-0.06,0.02,z0-0.1,z1+0.1), block(x0-0.15,x1+0.15,-0.16,0.02,z0-0.16,z0-0.08)] + [block(x0+(x1-x0)*i/n-0.05,x0+(x1-x0)*i/n+0.05,-0.14,0.02,z0,z1) for i in range(1,n)])
+
+# Main block: the road range and the deeper north range are two storeys under one low roof; lower flat-roofed parts fill the inner corner.
+_main = [(0,0),(0,14.7),(39.7,14.7),(39.7,58.4),(64.2,58.4),(64.2,0)]
+_low = union([block(0,10,14.6,24.5,-1.2,5.6), block(10,39.8,14.6,23.1,-1.2,6.9)])
+main_concrete = concrete(union([extrude2d(_main,-1.2,0.45), _low | intersect(box(90,90,1.65,at=(30,30,-0.375)))]))
+main_base = painted(union([extrude2d(_main,0.45,3.2), _low | intersect(box(90,90,2.75,at=(30,30,1.825)))]))
+main_brick = brick(union([extrude2d(_main,3.2,7.95), _low | intersect(box(90,90,5,at=(30,30,5.7)))]))
+low_roofs = membrane(block(10,39.7,14.7,23.2,6.9,7.02))
+low_red_roof = roofing(block(-0.2,10.1,14.7,24.8,5.6,5.78))
+# White bands above both window rows, round every two-storey wall.
+_band = [(-0.06,-0.06),(-0.06,14.76),(39.64,14.76),(39.64,58.46),(64.26,58.46),(64.26,-0.06)]
+bands = white(union([extrude2d(_band,3.2,3.75), extrude2d(_band,6.75,7.15)]))
+
+# Roof: both ranges pitch at S from the same eave line and meet in a hip over the NE corner; the two free ends are brick gables with red copings.
+S = 0.19
+Z = 8.12
+eaves = white(extrude2d([(0,-0.7),(0,15.4),(39,15.4),(39,58.4),(64.9,58.4),(64.9,-0.7)],7.95,Z))
+_road_roof = along_x([(-0.7,0),(15.4,0),(7.35,8.05*S)],0.1,64.9) | intersect(along_y([(64.9,0),(-1,0),(-1,65.9*S)],-2,17))
+_north_roof = along_y([(39,0),(64.9,0),(51.95,12.95*S)],-0.7,58.3) | intersect(along_x([(-0.7,0),(60,0),(60,60.7*S)],38,66))
+roof = roofing(union([_road_roof, _north_roof]) | move(0,0,Z-0.01))
+gables = brick(union([
+  along_x([(0,7.9),(14.7,7.9),(14.7,Z+0.7*S),(7.35,Z+8.05*S),(0,Z+0.7*S)],0,0.3),
+  along_y([(39.7,7.9),(64.2,7.9),(64.2,Z+0.7*S),(51.95,Z+12.95*S),(39.7,Z+0.7*S)],58.1,58.4)]))
+copings = roofing(union([tube([(0.1,-0.7,Z+0.03),(0.1,7.35,Z+8.05*S+0.03),(0.1,15.4,Z+0.03)],r=0.1,segs=6), tube([(39,58.3,Z+0.03),(51.95,58.3,Z+12.95*S+0.03),(64.9,58.3,Z+0.03)],r=0.1,segs=6)]))
+
+# Yellow-boarded plant room on the roof, sloping up to the north, with small dark windows on its east and north sides.
+plant = boards(along_y([(45.8,8.3),(58,8.3),(58,11.7),(45.8,10)],8.8,14.2))
+plant_roof = roofing(along_y([(45.5,9.96),(58.3,11.74),(58.3,11.94),(45.5,10.16)],8.5,14.5))
+plant_windows = dark(union([block(x,x+w,8.74,8.9,10,10.6) for (x,w) in [(52.6,0.7),(54.1,1.2)]] + [block(57.9,58.06,y,y+0.8,10,11) for y in [10,12]]))
+vents = metal(box(1.5,1.2,1,at=[(1.9,7.4,10.4),(15,7.4,9.9),(24,7.4,9.9)]))
+vent_bases = roofing(union([box(2,1.6,0.8,at=(1.9,7.4,9.7)), box(0.3,0.3,0.9,at=[(17,6,9.9),(27,6,9.9),(36,6,9.9)])]))
+
+# Road front, upper floor: seven groups of six tall panes, each with a slot window to its south; three classrooms are still lit.
+def group_x(i) = 2.4+8.95*i
+_slots = [1.3+8.89*i for i in range(7)]
+upper_frames = white(union([surround(group_x(i),group_x(i)+6.1,5,6.6,6) for i in range(7)] + [surround(x,x+0.45,5,6.6,1) for x in _slots]))
+upper_blinds = blind(union([pane(group_x(i),group_x(i)+6.1,5,6.6) for i in [0,2,3,6]] + [pane(x,x+0.45,5,6.6) for x in _slots]))
+upper_lit = lit(union([pane(group_x(i),group_x(i)+6.1,5,6.6) for i in [1,4,5]]))
+# Lower floor: an almost unbroken ribbon of panes from the entrance to the north corner, in nine bays; the corridor lights are on in five.
+def bay_x(i) = 10.1+5.96*i
+lower_frames = white(union([block(9.6,63.9,-0.05,0.02,1.65,3.25), surround(0.5,4.9,1.8,3.15,3)] + [surround(bay_x(i),bay_x(i)+5.6,1.8,3.15,6) for i in range(9)]))
+lower_lit = lit(union([pane(bay_x(i),bay_x(i)+5.6,1.8,3.15) for i in [0,1,4,5,8]]))
+lower_blinds = blind(union([pane(bay_x(i),bay_x(i)+5.6,1.8,3.15) for i in [2,3,6,7]] + [pane(0.5,4.9,1.8,3.15)]))
+downpipes = white(union([tube([(x,-0.62,7.95),(x,-0.14,7.3),(x,-0.14,0)],r=0.06,segs=6) for x in [0.15,18,28.95,46.9,64]] + [tube([(64.82,y,7.95),(64.34,y,7.3),(64.34,y,0.3)],r=0.06,segs=6) for y in [0.15,20.5,33,45]]))
+
+# South entrance: a glazed door behind a low cream parapet, under a tiled lean-to canopy.
+door = lit(pane(5.7,6.7,0.5,2.9))
+door_frame = white(union([surround(5.7,6.7,0.5,2.9,1), block(5.65,6.75,-0.14,0.02,2.2,2.3), block(4.75,4.87,-2.2,-2.08,0,3.7), block(9.75,9.87,-2.2,-2.08,0,3.7), block(4.6,10,-2.45,-2.35,3.58,3.74)]))
+canopy = tile(along_x([(0,4.85),(0,4.65),(-2.4,3.6),(-2.4,3.8)],4.6,10))
+parapet = boards(union([block(4.8,7.4,-2.2,-2.05,-0.5,1.5), block(8.6,9.8,-2.2,-2.05,-0.5,1.5), block(4.8,4.95,-2.2,0,-0.5,1.5)]))
+porch_floor = concrete(block(4.8,9.8,-2.1,0,-0.6,0.45))
+canopy_lamp = lamp(box(0.3,0.3,0.08,at=(6.2,-1,4)))
+
+# South gable end: two slot windows and the roof ladder.
+end_frames = white(union([south(surround(-8.9,-8.2,5,6.6,1),0,0), south(surround(-5.2,-4.8,1.6,3.1,1),0,0)]))
+end_blinds = blind(union([south(pane(-8.9,-8.2,5,6.6),0,0), south(pane(-5.2,-4.8,1.6,3.1),0,0)]))
+ladder = roofing(union([tube([(-0.2,y,0.8),(-0.2,y,10.4),(0.3,y,10.6),(0.6,y,9.6)],r=0.025,segs=6) for y in [5.6,6]] + [box(0.03,0.4,0.03,at=(-0.2,5.8,1+i*0.35)) for i in range(26)]))
+
+# North side, seen only at a slant from the road: plain window groups and the main entrance's long lean-to canopy on timber posts.
+_north = [(8,9.4,2),(14.3,18.8,5),(25.6,31.9,6),(34,36.5,2),(42.3,48,6),(49.3,55.5,6)]
+north_frames = white(union([north(surround(a,b,5,6.6,n),64.2,0) for (a,b,n) in _north] + [north(surround(0.5,5.2,1.8,3.15,5),64.2,0)]))
+north_blinds = blind(union([north(pane(a,b,5,6.6),64.2,0) for (a,b,n) in _north] + [north(pane(0.5,5.2,1.8,3.15),64.2,0)]))
+north_doors = lit(north(pane(15,18,0.8,2.9),64.2,0))
+north_canopy = roofing(along_y([(64.2,4.5),(64.2,4.3),(67.6,3.4),(67.6,3.6)],7.5,25))
+north_fascia = white(block(67.6,67.7,7.4,25.1,3.35,3.62))
+north_posts = timber(box(0.2,0.2,4,at=[(67.3,7.8+i*4.2,1.5) for i in range(5)]))
+north_lamps = lamp(box(0.3,0.3,0.06,at=[(66,y,3.7) for y in [11,16.5,22]]))
+
+# School sign under the eaves at the north end of the road front, and the site-map board at the corner.
+sign = panel(block(60.4,63.1,-0.12,0.02,7.28,7.74))
+shield = block(60.52,60.76,-0.15,0,7.36,7.66) | rot(0,0,-0.8) | mat("shield", color=(0.7,0.12,0.12), roughness=0.5)
+sign_text = ink(text3d("LAPINNIEMEN KOULU",height=0.153,depth=0.04) | rot(90,0,0) | move(61.95,-0.12,7.43))
+map_board = panel(block(67.6,68.8,-3.65,-3.55,1.1,3.3))
+map_posts = white(union([block(x,x+0.1,-3.65,-3.55,-0.3,3.35) for x in [67.5,68.8]] + [block(67.5,68.9,-3.67,-3.53,3.3,3.4)]))
+map_plan = ink(union([block(67.75,67.9,-3.68,-3.6,2.2,2.7), block(68,68.5,-3.68,-3.6,2.1,2.25), block(68.4,68.65,-3.68,-3.6,2.1,2.75), block(67.75,68.5,-3.68,-3.6,2.95,3.05)] + [block(67.8,68.4,-3.67,-3.6,1.4+i*0.13,1.44+i*0.13) for i in range(5)]))
+
+# Boiler house in front of the south end, with the free-standing 16 m chimney rising behind its ridge.
+boiler_concrete = concrete(block(2,11.2,-12.1,-6.8,-1.2,0.85))
+boiler_gables = brick(union([along_x([(-12.1,0.85),(-6.8,0.85),(-6.8,2.3),(-9.45,3.5),(-12.1,2.3)],x,x+0.3) for x in [2,10.9]]))
+boiler_boards = boards(block(2.3,10.9,-12.05,-6.85,0.85,2.35))
+boiler_roof = tile(along_x([(-12.6,2.2),(-9.45,3.63),(-6.3,2.2),(-6.3,2.08),(-9.45,3.48),(-12.6,2.08)],1.8,11.4))
+boiler_fascia = white(block(1.8,11.4,-12.68,-12.58,2.04,2.2))
+boiler_bay = dark(block(2.6,4.9,-12.1,-11.9,0.85,2))
+boiler_windows = dark(block(5.4,6.5,-12.12,-12,1.2,1.95) | array(2,step=(4.1,0,0)))
+boiler_lattice = white(union([block(5.36+i*0.275,5.44+i*0.275,-12.16,-12,1.15,2) for i in range(5)] + [block(5.36,6.54,-12.16,-12,1.17+i*0.25,1.23+i*0.25) for i in range(4)]) | array(2,step=(4.1,0,0)))
+gate = boards(block(2.3,5.2,-12.5,-12.44,-0.05,0.85))
+gate_frame = white(union([block(x,x+0.12,-12.54,-12.42,-0.3,0.95) for x in [2.2,3.7,5.2]] + [block(2.2,5.3,-12.54,-12.42,z,z+0.1) for z in [-0.1,0.85]]))
+chimney = stack(block(7.8,10.1,-8.4,-6.3,-1.2,15.6))
+chimney_cap = dark(block(7.75,10.15,-8.45,-6.25,15.6,15.7))
+
+# One-storey wings, one design used twice: a low gable with its end at y 0 facing -Y, l long, w wide, and the window ribbon on its outer -X side.
+def wing_body(w,l) = along_y([(0,3.5),(w,3.5),(w,4.6),(w/2,6.3),(0,4.6)],0,l)
+def wing_roof(w,l) = along_y([(-0.7,4.43),(w/2,6.32),(w+0.7,4.43),(w+0.7,4.58),(w/2,6.48),(-0.7,4.58)],-0.1,l+0.1)
+def wing_bays(l) = (l-6)//6.4
+def wing_ribbon(l) = union([south(surround(-(5+i*6.4)-5.9,-(5+i*6.4),1.5,3,6),0,0) for i in range(wing_bays(l))])
+def wing_panes(l) = union([south(pane(-(5+i*6.4)-5.9,-(5+i*6.4),1.5,3),0,0) for i in range(wing_bays(l))])
+def south_wing(m) = m | move(-22.9,0.6,0)
+def west_wing(m) = m | rot(0,0,-90) | move(-8.1,84,0)
+wing_concrete = concrete(union([south_wing(block(0,14.2,0,48.6,-1.2,0.45)), west_wing(block(0,13.6,0,42.5,-1.2,0.45))]))
+wing_bases = painted(union([south_wing(block(0,14.2,0,48.6,0.45,3.1)), west_wing(block(0,13.6,0,42.5,0.45,3.1))]))
+wing_bands = white(union([south_wing(block(-0.05,14.25,-0.05,48.65,3.1,3.5)), west_wing(block(-0.05,13.65,-0.05,42.55,3.1,3.5))]))
+wing_walls = brick(union([south_wing(wing_body(14.2,48.6)), west_wing(wing_body(13.6,42.5)), south_wing(block(3.6,7.3,-0.02,0.1,1.25,3.1))]))
+wing_roofs = roofing(union([south_wing(wing_roof(14.2,48.6)), west_wing(wing_roof(13.6,42.5))]))
+wing_frames = white(union([south_wing(wing_ribbon(48.6)), west_wing(wing_ribbon(42.5)), south_wing(surround(7.7,8.9,1.35,3.05,1)), south_wing(surround(10.3,10.85,1.35,3.05,1))]))
+wing_blinds = blind(union([south_wing(wing_panes(48.6)), west_wing(wing_panes(42.5)), south_wing(pane(7.7,8.9,1.35,3.05))]))
+wing_dark = dark(south_wing(pane(10.3,10.85,1.35,3.05)))
+
+# Covered walkway round the courtyard and through the gap between the main block and the south wing: a flat roof on timber posts.
+_walk = [(-8.7,0,10.2,14.7),(-8.7,-4.4,14,60),(-5,34.9,23.1,27.4),(34.9,39.7,23.1,82.5),(-7.4,35,65.8,70.4)]
+walk_roof = white(union([block(a,b,c,d,3.05,3.4) for (a,b,c,d) in _walk]))
+walk_top = membrane(union([block(a+0.1,b-0.1,c+0.1,d-0.1,3.3,3.44) for (a,b,c,d) in _walk]))
+walk_posts = timber(box(0.18,0.18,3.6,at=[(x,10.5,1.3) for x in [-6.2,-3.2,-0.4]] + [(-4.7,16+i*5,1.3) for i in range(9)] + [(1+i*5,27.1,1.3) for i in range(7)] + [(35.2,31+i*5,1.3) for i in range(7)] + [(-5+i*5,66.1,1.3) for i in range(8)]))
+walk_lamps = lamp(box(0.3,0.3,0.05,at=[(-4.4,12.5,3.03),(-6.5,20,3.03),(-6.5,35,3.03)]))
+
+# White car-park lamps with a curved neck, on the grass between the car park and the cycle path.
+_lamps = [(-12,-24.5),(14,-24.5),(34,-24.5),(52,-24.5)]
+lamp_posts = white(union([tube([(x,y,-1),(x,y,3.6),(x+0.15,y,3.95),(x+0.5,y,4.1),(x+0.85,y,3.95),(x+0.95,y,3.7)],r=0.05,segs=6) for (x,y) in _lamps] + [cone(0.32,0.06,0.25,segs=12,at=(x+0.95,y,3.6)) for (x,y) in _lamps]))
+lamp_heads = lamp(sphere(0.14,segs=10,rings=6,at=[(x+0.95,y,3.45) for (x,y) in _lamps]))

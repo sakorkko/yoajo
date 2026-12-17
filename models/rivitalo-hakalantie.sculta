@@ -1,0 +1,62 @@
+# The 53 m terrace east of the health centre, placed twice: as the eastern part of the long terrace on Hakalantie and as the shorter one behind it. Origin at the NW corner of the eaves, +Y east along the first edge, +X south.
+# The ground falls to about z -1.1 at the east end, so the brickwork runs down to -1.6. Trees hide the north side from every photo: its entrances repeat those of the western part.
+def render(m) = m | mat("render", color=(0.87,0.71,0.42), roughness=0.9)
+def brick(m) = m | mat("brick", color=(0.76,0.75,0.73), roughness=0.9)
+def mortar(m) = m | mat("mortar", color=(0.6,0.59,0.57), roughness=0.95)
+def white(m) = m | mat("white", color=(0.91,0.91,0.89), roughness=0.6)
+def panel(m) = m | mat("panels", color=(0.79,0.85,0.82), roughness=0.6)
+def felt(m) = m | mat("roof", color=(0.17,0.18,0.195), roughness=0.9)
+def dark(m) = m | mat("stacks", color=(0.11,0.115,0.12), roughness=0.7)
+def brown(m) = m | mat("store_doors", color=(0.2,0.13,0.11), roughness=0.7)
+def glass(m) = m | mat("glass", color=(0.2,0.25,0.29), emissive=(0.03,0.04,0.05), roughness=0.12)
+def lit(m) = m | mat("lit", color=(0.93,0.86,0.7), emissive=(0.62,0.5,0.31), roughness=0.3)
+def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
+def concrete(m) = m | mat("concrete", color=(0.5,0.49,0.47), roughness=0.95)
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# Solid with the (x,z) section p between y0 and y1.
+def along(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+# Openings (u0, u1, z0, z1) along the north wall (x = N) and the south wall (x = S), each part standing d proud and g wider all round.
+N = 0.5
+S = 9.75
+def north(w,d,g) = union([block(N-d,N+0.05,a-g,b+g,l-g,t+g) for (a,b,l,t) in w])
+def south(w,d,g) = union([block(S-0.05,S+d,a-g,b+g,l-g,t+g) for (a,b,l,t) in w])
+def shift(w,u) = [(a+u,b+u,l,t) for (a,b,l,t) in w]
+
+# A flat's entrance on the north side, 6.2 m long: a window, pale panels, the white door with its dark sidelight, panels, a window.
+_win = [(0.05,1.45,0.9,2.2),(4.9,6.15,0.9,2.2)]
+_door = [(2.85,3.7,0.02,2.1)]
+_side = [(3.76,3.98,0.1,2.1)]
+_panel = [(1.5,4.85,0.85,2.25)]
+# A flat's garden side: a wide window beside a glazed door.
+_gwin = [(0.1,2,0.75,2.15)]
+_gdoor = [(2.2,3.1,0.02,2.15)]
+
+L = 53.2
+_units = shift(_win,1.6)+shift(_win,9.8)+shift(_win,21.2)+shift(_win,28)+shift(_win,36.4)+shift(_win,45.6)
+_doors = shift(_door,1.6)+shift(_door,9.8)+shift(_door,21.2)+shift(_door,28)+shift(_door,36.4)+shift(_door,45.6)
+_gwins = shift(_gwin,3.9)+shift(_gwin,10.05)+shift(_gwin,16.2)+shift(_gwin,22.35)+shift(_gwin,28.5)+shift(_gwin,36.6)+shift(_gwin,42.7)+shift(_gwin,48.6)
+_gdoors = shift(_gdoor,3.9)+shift(_gdoor,10.05)+shift(_gdoor,16.2)+shift(_gdoor,22.35)+shift(_gdoor,28.5)+shift(_gdoor,36.6)+shift(_gdoor,42.7)+shift(_gdoor,48.6)
+
+# Yellow render over pale sand-lime brick, which is carried up the end walls.
+_section = [(N,-0.05),(S,-0.05),(S,2.5),(5.12,3.56),(N,2.5)]
+walls = render(along(_section,0.3,L-0.3))
+bricks = brick(union([block(N-0.05,S+0.05,0.25,L-0.25,-1.6,0.84), along([(N-0.05,-1.6),(S+0.05,-1.6),(S+0.05,2.05),(N-0.05,2.05)],52.7,52.96)]))
+courses = mortar(union([block(N-0.06,S+0.06,0.24,L-0.24,z,z+0.02) for z in [-0.94+i*0.2 for i in range(9)]] + [block(N-0.04,S+0.04,52.8,52.98,z,z+0.02) for z in [0.86+i*0.2 for i in range(6)]]))
+slabs = concrete(union([block(N-1.1,N,a-0.4,b+0.4,-1.2,-0.02) for (a,b,l,t) in _doors] + [block(S,S+1.3,a-0.4,b+0.4,-1.6,-0.02) for (a,b,l,t) in _gdoors]))
+
+panels = panel(union([north(shift(_panel,1.6)+shift(_panel,9.8)+shift(_panel,21.2)+shift(_panel,28)+shift(_panel,36.4)+shift(_panel,45.6),0.065,0), south(_gwins + _gdoors,0.065,0.12)]))
+frames = white(union([north(_units,0.09,0.06), north(_doors,0.09,0.04), south(_gwins,0.09,0.06), south(_gdoors,0.09,0.06)]))
+panes = glass(union([north(shift(_win,9.8)+shift(_win,21.2)+shift(_win,36.4)+shift(_win,45.6),0.1,0), north(shift(_side,1.6)+shift(_side,9.8)+shift(_side,21.2)+shift(_side,28)+shift(_side,36.4)+shift(_side,45.6),0.08,0), south(shift(_gwin,3.9)+shift(_gwin,16.2)+shift(_gwin,22.35)+shift(_gwin,36.6)+shift(_gwin,42.7),0.1,0), south([(a+0.12,b-0.12,0.7,2.03) for (a,b,l,t) in shift(_gdoor,3.9)+shift(_gdoor,16.2)+shift(_gdoor,22.35)+shift(_gdoor,36.6)+shift(_gdoor,42.7)],0.1,0)]))
+windows_lit = lit(union([north(shift(_win,1.6)+shift(_win,28),0.1,0), south(shift(_gwin,10.05)+shift(_gwin,28.5)+shift(_gwin,48.6),0.1,0), south([(a+0.12,b-0.12,0.7,2.03) for (a,b,l,t) in shift(_gdoor,10.05)+shift(_gdoor,28.5)+shift(_gdoor,48.6)],0.1,0)]))
+mullions = white(union([north([(a+0.42,a+0.48,l,t) for (a,b,l,t) in _units],0.12,0), south([(a+1.28,a+1.34,l,t) for (a,b,l,t) in _gwins],0.12,0)]))
+# A light by every front door, and the slanting struts that carry the eaves beside the doors.
+lights = lamp(union([box(0.1,0.14,0.18,at=[(N-0.1,a-0.3,1.95) for (a,b,l,t) in _doors])]))
+struts = white(union([tube([(N-0.02,a-0.18,1.75),(N-0.42,a-0.18,2.45)],r=0.03,segs=6) for (a,b,l,t) in _doors] + [tube([(S+0.02,b+0.2,1.5),(S+0.42,b+0.2,2.42)],r=0.03,segs=6) for (a,b,l,t) in _gdoors] + [tube([(S+0.02,a-2.3,1.5),(S+0.42,a-2.3,2.42)],r=0.03,segs=6) for (a,b,l,t) in _gdoors]))
+
+# A firewall shows as a pale strip across the roof where the last two flats begin.
+firewall = panel(along([(0,2.56),(5.12,3.68),(10.25,2.56),(10.25,2.64),(5.12,3.76),(0,2.64)],34.65,34.8))
+# Low felt roof with white fascias, gutters and downpipes, dark sheet-clad stacks and small vents along the ridge.
+roof = felt(along([(0,2.52),(5.12,3.64),(10.25,2.52),(10.25,2.6),(5.12,3.72),(0,2.6)],0,L))
+fascias = white(union([along([(0.02,2.3),(0.1,2.3),(0.1,2.54),(0.02,2.52)],0,L), along([(10.15,2.3),(10.23,2.3),(10.23,2.52),(10.15,2.54)],0,L), block(0.05,N+0.05,0.05,L-0.05,2.38,2.44), block(S-0.05,10.2,0.05,L-0.05,2.38,2.44), along([(0,2.35),(5.12,3.47),(10.25,2.35),(10.25,2.54),(5.12,3.66),(0,2.54)],-0.02,0.06), along([(0,2.35),(5.12,3.47),(10.25,2.35),(10.25,2.54),(5.12,3.66),(0,2.54)],L-0.06,L+0.02)]))
+gutters = white(union([block(-0.1,0.02,0,L,2.44,2.54), block(10.23,10.35,0,L,2.44,2.54)] + [tube([(-0.04,y,2.46),(N-0.1,y,2.1),(N-0.1,y,-0.1)],r=0.045,segs=6) for y in [0.6, 19.2, 34.8, 52.6]] + [tube([(10.29,y,2.46),(S+0.1,y,2.1),(S+0.1,y,-0.1)],r=0.045,segs=6) for y in [0.6, 19.2, 34.8, 52.6]]))
+stacks = dark(union([box(0.75,1,1.2,at=[(4.6,y,3.95) for y in [6.3, 18.6, 43.4]]), box(0.45,0.45,0.9,at=[(4.6,y,3.9) for y in [12.5, 25.2]]), cyl(0.08,0.6,segs=8,at=[(6,y,3.7) for y in [3, 9, 16, 22, 30, 38, 48]])]))

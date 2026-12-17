@@ -3,7 +3,7 @@ import * as T from 'three/webgpu'
 import town from './town.js'
 import {altitude} from './elevation.js'
 import {houses,type Look} from './houses.js'
-import {bank,healthcentre,jokikullero,kirppis,kmarket,liikekeskus,metsatalo,pharmacy,pikkupeikko,sale,school,seurantalo,tervolansahko,toimintakeskus,townhall,rivitaloEtela,rivitaloKeski,rivitaloPiha,rivitalot,lukio,paloasema,rivitalotLukiontie} from './models.js'
+import {bank,healthcentre,jokikullero,kirppis,kmarket,liikekeskus,metsatalo,pharmacy,pikkupeikko,sale,school,seurantalo,tervolansahko,toimintakeskus,townhall,rivitaloEtela,rivitaloKeski,rivitaloPiha,rivitalot,lukio,paloasema,rivitalotLukiontie,rivitaloHakalantie,rivitaloHakalantieLansi,punamokki,valkotalo} from './models.js'
 
 const {buildings,route}=town
 // Modelled stores replace the generic box. Each model's origin is its footprint's first vertex, with Sculta +Y along the first edge.
@@ -16,6 +16,8 @@ for(const part of ['varastorivi','varasto','grillikatos'])stores.set(`Punainen r
 stores.set('Rivitalo Keskustie, eteläinen',[])
 // So are the two yellow terraces by Lukiontie.
 stores.set('Rivitalo Lukiontie, eteläinen',[])
+// Hakalantie's long terrace is two models end to end; the shorter one behind it repeats the eastern half. The cabin's model includes its shed.
+for(const [name,model] of [['Rivitalo Hakalantie, länsiosa',rivitaloHakalantieLansi],['Rivitalo Hakalantie, itäosa',rivitaloHakalantie],['Rivitalo Hakalantie, takatalo',rivitaloHakalantie],['Punamökki Asevelitie',punamokki],['Punamökki Asevelitie, vaja',[]],['Valkoinen talo Hakalantie',valkotalo]] as const)stores.set(name,[...model])
 const housing=[
   [0x9b4332,0x44484c,0xf2e5d0], [0xc6aa73,0x693e35,0xf4ead8],
   [0xbfc6bf,0x414951,0xf2efe2], [0xd6c6b3,0x555351,0xe6e1d4],

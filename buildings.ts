@@ -345,12 +345,14 @@ export function addBuildings(scene:T.Scene){
           }
         }
         if(use==='shed')continue
-        for(let floor=0;floor<floors;floor++){
+        for(let floor=0;floor<2;floor++){
           if(hasDoor&&!floor)continue
           const ww=Math.min(spacing-.31,storefront?2.21:civic?1.84:1.26)
           if(ww<.43)continue
           const y=(storefront?.66:1.04)+floor*2.59, tall=storefront?1.66:civic?1.27:1.06
           const x=centre-ww/2
+          // A one-storey home gets an upper window only in a gable tall enough to fit it under the roof.
+          if(floor>=floors&&(use!=='home'||y+tall+.15>Math.min(top(x),top(x+ww))))continue
           face(x-.092,y-.067,ww+.184,tall+.146,.018,'solid',0x72695f)
           face(x-.064,y-.041,ww+.128,tall+.103,.032,'solid',trim)
           if(storefront){

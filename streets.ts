@@ -4,7 +4,7 @@ import {addBuildings} from './buildings.js'
 import {addChurches} from './churches.js'
 import {townProps} from './townProps.js'
 import {altitude} from './elevation.js'
-import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,outer,paint,paved,point,polar,ringEnd,rural,splitterOutline} from './stage.js'
+import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,kerbed,outer,paint,paved,point,polar,ringEnd,routeStart,rural,splitterOutline,widening} from './stage.js'
 
 // The main route and the roundabout, sampled densely enough to follow the graded ground, with the buildings,
 // street furniture and bridge along them. Returns the street lamps' positions.
@@ -22,24 +22,28 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material){
     const i=to.pos.length/3
     to.indices.push(i-4,i-3,i-2,i-2,i-3,i-1)
   }
+  // The texture's long crack falls on the kerb lines.
   function strip(s:number,left:number,right:number,color:Shade,rise=0,end=s+1,l1=left,r1=right,to=road){
     for(const [d,l,r] of [[s,left,right],[end,l1,r1]])for(const offset of [l,r]){
       const p=point(d,offset)
-      vertex(p.x,p.y+rise,p.z,offset/7.4+.5,d/7.4,color,to)
+      vertex(p.x,p.y+rise,p.z,offset/7.4+.6,d/7.4,color,to)
     }
     quad(to)
   }
-  // Through the centre, outwards from the centreline: refuge island, carriageway, granite kerb,
-  // grass verge (shade 0), gravel margin, then the shared path on the west and the footway on the east.
+  // Up to the stream, outwards from the centreline: refuge island, carriageway, granite kerb, grass verge
+  // (shade 0), gravel margin, then the path; along Kurjentie the path comes first and the gravel outside it.
   // Elsewhere: carriageway, gutter, granite kerb and the path behind it; on the rural west edge a gravel
   // shoulder instead, and setts in the gutters over the last 50 m before the roundabout.
   const granite=2.2,brick=[1.05,.5,.4],gravel=[1.5,1.42,1.25],setts=[1.75,1.72,1.66],pavers=[1.5,1.47,1.42]
   // Bands at `s` laid out as at station `at`, so both ends of a strip have the same layout.
   function bands(s:number,side:number,at=s){
-    const i=island(s),k=kerbOffset(s,side),wild=rural(at,side),out=wild?4.9:outer(s,side)
+    const i=island(s),k=Math.min(99,kerbOffset(s,side)),wild=rural(at,side),out=wild?4.9:outer(s,side)
     const edges:[number,Shade][]=[[0,s>ringEnd-30?pavers:brick],[i-.15,granite],[i-.02,granite],[i+.02,1]]
     if(wild)edges.push([4,gravel])
-    else if(centre(at))edges.push([k-.02,granite],[k+.02,granite],[k+.15,paved(s,side)?1:0],[side>0?7.6:7.25,gravel],[side>0?7.85:7.5,side>0?.6:.85],[out-.005,.8])
+    else if(kerbed(at)){
+      const t=widening(s),verge=T.MathUtils.lerp(k+.15,side>0?7.6:7.25,t),margin=T.MathUtils.lerp(k+.15,side>0?7.85:7.5,t)
+      edges.push([k-.02,granite],[k+.02,granite],[k+.15,paved(s,side)?1:0],[verge,gravel],[margin,side>0?.6:.85],[out-.3+.295*t,t<1?gravel:.8],[out-.005,.8])
+    }
     else{
       const dropped=junctions.some(at=>Math.abs(s-at)<6)||crossings.some(at=>Math.abs(s-at)<3)
       edges.push([k-(s>ringEnd-50?.42:.18),s>ringEnd-50?setts:1.25],[k-.02,1.9],[k+.04,dropped?1:2.55],[k+.26,dropped?1:1.49],[out,1.4])
@@ -47,22 +51,21 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material){
     let last=0
     return [...edges.map(([o,c])=>[last=Math.max(last,Math.min(o,out)),c] as const),[wild?out:out+.1,0] as const]
   }
-  for(let s=-70;s<ringEnd;s++){
+  for(let s=routeStart;s<ringEnd;s++){
     for(const side of [-1,1]){
       const a=bands(s,side),b=bands(s+1,side,s)
       for(let i=1;i<a.length;i++){
         if(a[i][0]>a[i-1][0]||b[i][0]>b[i-1][0])strip(s,side*a[i-1][0],side*a[i][0],a[i-1][1]||1,0,s+1,side*b[i-1][0],side*b[i][0],a[i-1][1]?road:lawn)
       }
     }
-    if(centre(s))continue
+    if(kerbed(s))continue
     const crossing=junctions.some(at=>Math.abs(s-at)<6)||crossings.some(at=>Math.abs(s-at)<3)
-    // Edge lines south of the centre and along the rural west edge; a broken centre line up to the splitter.
-    for(const side of [-1,1])if(!crossing&&s<centreSpan[0])strip(s,side*3.35,side*3.46,6.8,.012)
+    // An edge line along the rural west edge and a broken centre line up to the splitter.
     if(!crossing&&rural(s,1))strip(s,3.55,3.67,6.8,.012)
     if(!crossing&&s<1266&&!islands.some(c=>Math.abs(s-c)<8)&&s%9<3)strip(s,-.062,.062,7.3,.014)
   }
-  // Centre line through the centre: 0.1 m wide, 1 m dashes every 4.5 m, broken at islands and zebras.
-  for(let d=centreSpan[0];d<centreSpan[1]-1;d+=4.5){
+  // Centre line up to the stream: 0.1 m wide, 1 m dashes every 4.5 m, broken at islands and zebras.
+  for(let d=centreSpan[0]-4.5*63;d<centreSpan[1]-1;d+=4.5){
     if(!islands.some(c=>Math.abs(d-c)<8)&&!crossings.some(c=>Math.abs(d+.5-c)<2.5))strip(d,-.05,.05,7.3,.014,d+1)
   }
   // The roundabout in rings about its centre: a mounded lawn island in a granite kerb, a red-brick band, the

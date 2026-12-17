@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {causeway,laneOffset} from './roads.js'
-import {point,heading,kerbOffset,section,paint} from './stage.js'
+import {point,heading,island,kerbOffset,routeStart,section,paint} from './stage.js'
 import {blocked,groundHeight} from './surfaces.js'
 import town from './town.js'
 import type * as driving from './driving.js'
@@ -47,7 +47,8 @@ const [[x0,z0],[x1,z1]]=town.bridge
 const bearing=Math.atan2(x1-x0,z0-z1)
 function locate(car:Car){
   const {s,dir,bridge,mesh,width}=car
-  const offset=dir*laneOffset(bridge?causeway.half:Math.min(section(s).half,kerbOffset(s,dir)),width)
+  const refuge=bridge?0:island(s)
+  const offset=dir*Math.max(laneOffset(bridge?causeway.half:Math.min(section(s).half,kerbOffset(s,dir)),width),refuge&&refuge+width+.1)
   let angle
   if(bridge){
     angle=bearing
@@ -94,7 +95,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   const roundLamp=new T.CircleGeometry(.117,24).rotateY(Math.PI)
   const cars:Car[]=[]
   for(const bridge of [false,true])for(const dir of [-1,1]){
-    const start=bridge?-202:-65,end=bridge?621:1266,count=bridge?3:6
+    const start=bridge?-202:routeStart+3,end=bridge?621:1266,count=bridge?3:6
     const lane:Car[]=[]
     for(let i=0;i<count;i++){
       const bus=bridge?i===2:i===4

@@ -1,7 +1,7 @@
 import town from './town.js'
 import {altitude} from './elevation.js'
 import {roads} from './roads.js'
-import {point,ringEnd,junctions,centre,kerbOffset,outer,paved,island,islands,ring,arms,polar,splitterOutline} from './stage.js'
+import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,island,islands,ring,arms,polar,splitterOutline} from './stage.js'
 
 import {bridgeHeight,rails} from './bridge.js'
 
@@ -28,7 +28,7 @@ mark(town.river,solid)
 for(const lot of town.parking)mark(lot,pavement)
 for(const {coords,profile:{half,shoulder}} of roads)mark(coords,pavement,2*(half+shoulder))
 // The raised verge or path runs out to the route's outer edge behind a kerb line that opens across
-// side-street mouths (curving into them through the centre); driveways and crossings in the centre stay
+// side-street mouths (curving into them up to the stream); driveways and crossings there stay
 // at street level. The rural west edge has a gravel shoulder instead. Islands are raised too.
 const along=(from:number,to:number,offset:(s:number)=>number)=>Array.from({length:to-from+1},(_,i)=>{
   const p=point(from+i,offset(from+i))
@@ -36,8 +36,8 @@ const along=(from:number,to:number,offset:(s:number)=>number)=>Array.from({lengt
 })
 const band=(from:number,to:number,inside:(s:number)=>number,outside:(s:number)=>number)=>[...along(from,to,inside),...along(from,to,outside).reverse()]
 for(const side of [-1,1]){
-  mark(band(-70,ringEnd,()=>0,s=>side*outer(s,side)),kerb)
-  mark(band(-70,ringEnd,()=>0,s=>side*(centre(s)&&paved(s,side)?outer(s,side):Math.min(kerbOffset(s,side),outer(s,side)))),street)
+  mark(band(routeStart,ringEnd,()=>0,s=>side*outer(s,side)),kerb)
+  mark(band(routeStart,ringEnd,()=>0,s=>side*(kerbed(s)&&paved(s,side)?outer(s,side):Math.min(kerbOffset(s,side),outer(s,side)))),street)
 }
 const mouth=(s:number)=>junctions.some(j=>Math.abs(s-j)<6)
 mark(band(1001,1249,()=>4,()=>4.9),pavement)

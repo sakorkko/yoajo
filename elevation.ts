@@ -1,5 +1,5 @@
 import town from './town.js'
-import { roads } from './roads.js'
+import { lines } from './roads.js'
 
 // NLS Finland Elevation model 10 m, sheet S4244, CC BY 4.0.
 // https://www.maanmittauslaitos.fi/en/maps-and-spatial-data/datasets-and-interfaces/product-descriptions/elevation-model-10-m
@@ -827,12 +827,18 @@ function terrain(x: number, z: number) {
   )
 }
 
-// Keskustie crosses the stream on an embankment over a culvert: its profile bridges the 46 m over the
-// stream level, and the fill and its banks cover the water there.
-function culvert(x: number, z: number, along = 23, across = 6.55) {
-  const dx = x - 1077.6, dz = z + 130.2
-  return Math.abs(-.554 * dx + .8325 * dz) < along && Math.abs(.8325 * dx + .554 * dz) < across
+// Keskustie and Itäpuolentie cross the stream on embankments over culverts: their profiles bridge the water
+// level, and the fill and its banks cover it there. Each culvert is its centre, the road's direction, the
+// half-length bridged and the half-width of the top, which on Itäpuolentie takes in the path on its west.
+const culverts = [[1077.6, -130.2, -.554, .8325, 23, 6.55], [1287.5, -53, -.324, .946, 26, 12]]
+function culvert(x: number, z: number, along = 0, across = 0) {
+  return culverts.some(([cx, cz, ux, uz, length, width]) =>
+    Math.abs(ux * (x - cx) + uz * (z - cz)) < length + along && Math.abs(uz * (x - cx) - ux * (z - cz)) < width + across)
 }
+
+// The model has the cutting of Itäpuolentie's cycle underpass right across the road, which really runs level
+// over it. Here road and paths cross at the road's height.
+const underpass = (x: number, z: number) => Math.hypot(x - 1203, z - 194) < 15
 
 // Roads are graded: each way gets a smooth profile along its length, flat across, and the ground
 // blends into it beside the road. Grading is baked at 2 m into premultiplied height and weight grids,
@@ -871,7 +877,7 @@ for (let j = 0; j < gh; j++) {
   }
   cuts.sort((a, b) => a - b)
   for (let k = 0; k + 1 < cuts.length; k += 2)
-    for (let i = Math.max(0, Math.ceil((cuts[k] - gx) / cell)); i <= Math.min(gw - 1, (cuts[k + 1] - gx) / cell); i++) open[j * gw + i] = +culvert(gx + i * cell, z, 30, 20)
+    for (let i = Math.max(0, Math.ceil((cuts[k] - gx) / cell)); i <= Math.min(gw - 1, (cuts[k + 1] - gx) / cell); i++) open[j * gw + i] = +culvert(gx + i * cell, z, 7, 13.5)
 }
 // Soften the mask over a few metres, so grading eases out at the shore.
 for (const stride of [1, gw]) {
@@ -919,10 +925,10 @@ function grade(lines: number[][][], core: (line: number) => number, stiffness: n
     }
     // Sample the terrain, or the main route where its core holds, which is far more binding.
     const cores = points.map(([x, z]) => bilinear(held, x, z))
-    const weights = points.map(([x, z], m) => culvert(x, z) ? 0 : 1 + 1e4 * cores[m])
+    const weights = points.map(([x, z], m) => culvert(x, z) ? 0 : 1 + 1e4 * (underpass(x, z) ? 1 : cores[m]))
     // Ways under a metre long, and the cycle paths along the culvert's top, have too little to profile.
     if (weights.filter(Boolean).length < 2) return
-    const heights = smooth(points.map(([x, z], m) => cores[m] ? bilinear(p1, x, z) / bilinear(w1, x, z) : terrain(x, z)), weights, stiffness)
+    const heights = smooth(points.map(([x, z], m) => cores[m] ? bilinear(p1, x, z) / bilinear(w1, x, z) : underpass(x, z) ? 33 : terrain(x, z)), weights, stiffness)
     points.forEach(([x, z], m) => {
       const h = heights[m], ci = Math.round((x - gx) / cell), cj = Math.round((z - gz) / cell)
       for (let j = Math.max(0, cj - r); j <= Math.min(gh - 1, cj + r); j++) {
@@ -945,17 +951,5 @@ function grade(lines: number[][][], core: (line: number) => number, stiffness: n
   }
 }
 
-// Split ways at the few implausible jumps between OSM nodes, as the street meshes do.
-const pieces: number[][][] = [], flat: number[] = []
-for (const { coords, profile: { half, shoulder } } of roads) {
-  let piece = [coords[0]]
-  for (let i = 1; i <= coords.length; i++) {
-    if (i < coords.length && Math.hypot(coords[i][0] - coords[i - 1][0], coords[i][1] - coords[i - 1][1]) <= 500) piece.push(coords[i])
-    else {
-      if (piece.length > 1) {pieces.push(piece); flat.push(half + shoulder + 2)}
-      piece = [coords[i]]
-    }
-  }
-}
 grade([town.route], () => 12, 3e4, p1, w1, held)
-grade(pieces, n => flat[n], 1e4, p2, w2, new Float32Array(gw * gh))
+grade(lines.map(l => l.coords), n => lines[n].profile.half + lines[n].profile.shoulder + 3, 1e4, p2, w2, new Float32Array(gw * gh))

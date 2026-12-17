@@ -15,9 +15,10 @@ for(let i=1;i<survey.length;i++){
   line.add(new T.LineCurve3(new T.Vector3(x,0,-z),new T.Vector3(u,0,-v)))
 }
 export const length=1263
-const path:T.Vector3[]=[]
+// Station 0 lies 133 m down the line, whose first point is Itäpuolentie's centreline; path[0] is station -lead.
+const path:T.Vector3[]=[],lead=140
 const total=line.getLength()
-for(let s=-100;s<length+185;s++){
+for(let s=-lead;s<length+185;s++){
   const p=new T.Vector3()
   for(let i=-12;i<=12;i++){
     const d=s+133+i
@@ -29,19 +30,25 @@ for(let s=-100;s<length+185;s++){
   path.push(p.divideScalar(25))
 }
 export function heading(s:number){
-  const i=Math.floor(s)+100, t=s-Math.floor(s)
+  const i=Math.floor(s)+lead, t=s-Math.floor(s)
   const a=path[i-2],b=path[i+2],c=path[i-1],d=path[i+3]
   return Math.atan2((b.x-a.x)*(1-t)+(d.x-c.x)*t,(a.z-b.z)*(1-t)+(c.z-d.z)*t)
 }
+// The route starts at Itäpuolentie's edge.
+export const routeStart=-129
 export const junctions=[29,92,184,211,311,356,404,460,525,566,618,656,666,1000,1088,1197,1244]
-export const crossings=[116,193,222,345,541,705,977,1291]
-// Through the centre Keskustie has granite kerbs, grass verges and a path on each side
-// (sides are +1 west and -1 east of the centreline); elsewhere the older generic section remains.
+export const crossings=[-119,116,193,222,345,541,705,977,1291]
+// Through the centre Keskustie has granite kerbs, grass verges and a path on each side (sides are +1 right
+// and -1 left of travel). Kurjentie, before it, has the path right behind each kerb; over its last 20 m
+// the path swings out and the verge opens, `widening` going from 0 to 1. South of the centre the older generic
+// section remains.
 export const centreSpan=[160,730]
+export const kerbed=(s:number)=>s<centreSpan[1]
+export const widening=(s:number)=>T.MathUtils.smoothstep(s,140,centreSpan[0])
 // The route is Kurjentie up to the centre and Keskustie from there.
 export const section=(s:number)=>centre(s)?keskustie:s<centreSpan[0]?kurjentie:keskustieNorth
 export const centre=(s:number)=>s>=centreSpan[0]&&s<centreSpan[1]
-export const islands=[222,345,541,705,977]
+export const islands=[-119,222,345,541,705,977]
 // The route ends where the north arm meets the roundabout's outer edge. The arm's paved splitter
 // island runs from a rounded nose at 1272 and widens to 4.4 m at the ring.
 export const ringEnd=length+38
@@ -66,36 +73,39 @@ const splitter=(s:number)=>s<1272?0:Math.min(Math.sqrt(s-1272)*.5,.35+(s-1273)*.
 // From Jurvantie to the roundabout approach the west side has no kerb: an edge line, then a gravel shoulder.
 export const rural=(s:number,side:number)=>side>0&&s>1000&&s<1250
 // Gaps in the kerb line: station, side, half-width, corner radius (0 for a driveway with a dropped kerb).
-const openings=[[184,1,6,9],[211,1,3.5,7],[311,1,2.5,0],[311,-1,2.5,0],[356,1,3,6],[356,-1,3.5,0],[404,-1,3,0],[460,1,2.5,0],[460,-1,3,0],[525,1,2.5,0],[525,-1,3,7],[566,1,3,6],[566,-1,3,6],[618,-1,2.5,6],[656,1,3,6],[666,-1,3,6]]
+const openings=[[-94,-1,4,6],[-31,1,2.5,0],[29,1,2.5,6],[92,-1,2.5,6],[138,1,3.5,0],[184,1,6,9],[211,1,3.5,7],[311,1,2.5,0],[311,-1,2.5,0],[356,1,3,6],[356,-1,3.5,0],[404,-1,3,0],[460,1,2.5,0],[460,-1,3,0],[525,1,2.5,0],[525,-1,3,7],[566,1,3,6],[566,-1,3,6],[618,-1,2.5,6],[656,1,3,6],[666,-1,3,6]]
 // Offset of the kerb face, Infinity across a side-street mouth. The carriageway widens around refuge islands.
 export function kerbOffset(s:number,side:number){
-  if(!centre(s)){
+  if(!kerbed(s)){
     if(rural(s,side)||junctions.some(j=>Math.abs(s-j)<6))return Infinity
     // About 7 m between kerbs on the embankment over the stream; beside the splitter each lane keeps 3.3 m,
     // and the kerbs turn out into the ring over the last 8 m.
     const k=Math.max(section(s).half-.38*T.MathUtils.smoothstep(Math.min(s-740,875-s),0,10),splitter(s)+3.3),d=Math.min(8,s-ringEnd+8)
     return d>0?k+8-Math.sqrt(64-d*d):k
   }
-  let k=keskustie.half+1.25*Math.max(...islands.map(c=>T.MathUtils.smoothstep(24-Math.abs(s-c),0,14)))
+  const base=T.MathUtils.lerp(kurjentie.half,keskustie.half,widening(s))
+  let k=base+1.25*Math.max(...islands.map(c=>T.MathUtils.smoothstep(24-Math.abs(s-c),0,14)))
   for(const [at,on,w,r] of openings){
     const d=Math.abs(s-at)
-    if(on===side&&r&&d<w+r)k=Math.max(k,d<w?Infinity:keskustie.half+r-Math.sqrt(r*r-(w+r-d)**2))
+    if(on===side&&r&&d<w+r)k=Math.max(k,d<w?Infinity:base+r-Math.sqrt(r*r-(w+r-d)**2))
   }
-  return k
+  // The kerbs turn out into Itäpuolentie over the first 9 m.
+  const turn=Math.max(0,routeStart+9-s)
+  return turn?k+9-Math.sqrt(81-Math.min(9,turn)**2):k
 }
 // Driveways and crossings drop the kerb and pave the verge.
 const crossing=(s:number)=>crossings.some(c=>Math.abs(s-c)<1.7)
 export const paved=(s:number,side:number)=>crossing(s)||openings.some(([at,on,w,r])=>on===side&&!r&&Math.abs(s-at)<w)
-export const outer=(s:number,side:number)=>centre(s)?side>0?10.5:9.7:rural(s,side)?4.5:6.4
+export const outer=(s:number,side:number)=>kerbed(s)?T.MathUtils.lerp(6.7,side>0?10.5:9.7,widening(s)):rural(s,side)?4.5:6.4
 export function island(s:number){
   const d=Math.min(...islands.map(c=>Math.abs(s-c)))
   return Math.max(splitter(s),d<5.5?Math.min(1,(5.5-d)/2.5+.3):0)
 }
 export function point(s:number,o=0){
-  const i=Math.floor(s)+100,a=heading(s),r=Math.abs(o),side=Math.sign(o)||1
+  const i=Math.floor(s)+lead,a=heading(s),r=Math.abs(o),side=Math.sign(o)||1
   const p=path[i].clone().lerp(path[i+1],s-Math.floor(s))
   p.x+=o*Math.cos(a);p.z+=o*Math.sin(a)
-  const rise=r<island(s)?(crossing(s)?.02:.12):r>outer(s,side)?-.13:r<kerbOffset(s,side)?0:!centre(s)?.13:paved(s,side)?.03:.12
+  const rise=r<island(s)?(crossing(s)?.02:.12):r>outer(s,side)?-.13:r<kerbOffset(s,side)?0:!kerbed(s)?.13:paved(s,side)?.03:.12
   p.y=altitude(p.x,p.z)-.61-.04*Math.min(1,r/3.7)+rise
   return p
 }
@@ -166,10 +176,11 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement){
   const at=positionWorld.xz.sub(vec2(x,z)).div(vec2(w,h)),place=vec2(at.x,at.y.oneMinus())
   const aerial=texture(map,place),turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb
   const water=smoothstep(.018,.049,aerial.b.sub(aerial.g))
-  const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b))
+  const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g))
   const grass=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77))
   const ripples=texture(maps.grass_ground,place.mul(vec2(50,1100))).r
-  const cover=mix(grass,vec3(.11,.26,.38).add(ripples.mul(.13)),water)
+  // The photo's blue is water only upstream of the mapped river; in town it is tree shadow, and grass grows there.
+  const cover=mix(grass,vec3(.11,.26,.38).add(ripples.mul(.13)),water.mul(positionWorld.z.lessThan(-1150).and(positionWorld.x.lessThan(1080)).select(1,0)))
   land.material.colorNode=cover
   land.receiveShadow=true;scene.add(land)
   const asphalt=new T.MeshStandardNodeMaterial({map:maps.asphalt,normalMap:maps['asphalt-n'],normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})

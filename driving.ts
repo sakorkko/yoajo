@@ -1,6 +1,6 @@
 import {onGrass,groundHeight,blocked} from './surfaces.js'
 import {Vector3, MathUtils} from 'three/webgpu'
-import {point,section,length} from './stage.js'
+import {point,routeStart,section,length} from './stage.js'
 import town from './town.js'
 import {causeway,laneOffset,roads,type Profile} from './roads.js'
 
@@ -15,7 +15,7 @@ function connect(x:number,z:number,u:number,v:number,name:string,{half}:Profile,
   path.moveTo(x,z);path.lineTo(u,v)
   segments.push({half,x,z,dx,dz,d,name,angle:Math.atan2(dx,-dz)})
 }
-for(let s=-70;s<length+38;s+=3){
+for(let s=routeStart;s<length+38;s+=3){
   const a=point(s),b=point(s+3)
   connect(a.x,a.z,b.x,b.z,s<184?'Kurjentie':'Keskustie',section(s),true)
 }

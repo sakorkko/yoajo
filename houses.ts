@@ -45,7 +45,6 @@ export const houses:Record<number,Look>={
   321:['home','siding',0xc2c6c7,0xa3a8ac,0xeceded,3.3,.45],
   311:['home','siding',0xe2c97c,0x8f5148,0xefebdc,5.4,.55],
   62:['home','siding',0x8b3434,0x74777b,0xece6d8,3.4,.62],
-  310:['home','siding',0xc9c6bc,0x6b615a,0xd9d6cc,5.5,.42],
   61:['home','siding',0xdcdad3,0x9a6a5e,0x6a4a38,2.8,.4],
   // Ahontie
   246:['home','brick',0xe6e2d8,0x5b4b46,0xf0eee8,2.8,.42],

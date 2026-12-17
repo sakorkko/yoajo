@@ -3,7 +3,7 @@ import * as T from 'three/webgpu'
 import town from './town.js'
 import {altitude} from './elevation.js'
 import {houses,type Look} from './houses.js'
-import {bank,healthcentre,jokikullero,kirppis,kmarket,liikekeskus,lukio,metsatalo,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieEast,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloAhontieValkoinen,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloKolhikontie,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seurantalo,tervolansahko,toimintakeskus,townhall,valkotalo} from './models.js'
+import {bank,healthcentre,jokikullero,kirppis,kmarket,liikekeskus,lukio,metsatalo,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieEast,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloAhontieValkoinen,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloKolhikontie,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seurantalo,tervolansahko,toimintakeskus,townhall,valkotalo,vanhaKauppa} from './models.js'
 
 const {buildings,route}=town
 // Modelled stores replace the generic box. Each model's origin is its footprint's first vertex, with Sculta +Y along the first edge.
@@ -22,6 +22,7 @@ stores.set('Rivitalo Ahontie, keltainen',rivitaloAhontieKeltainen).set('Rivitalo
 for(const house of ['etelätalo','pohjoistalo'])stores.set(`Rivitalo Kolhikontie, ${house}`,rivitaloKolhikontie)
 // The two houses of Päiväkodintie 6 share one model, placed by the south one.
 stores.set('Rivitalo Päiväkodintie 6, pohjoinen',[])
+stores.set('Vanha kauppa, Saareksentie',vanhaKauppa)
 const housing=[
   [0x9b4332,0x44484c,0xf2e5d0], [0xc6aa73,0x693e35,0xf4ead8],
   [0xbfc6bf,0x414951,0xf2efe2], [0xd6c6b3,0x555351,0xe6e1d4],
@@ -235,12 +236,18 @@ export function addBuildings(scene:T.Scene){
     const model=stores.get(name)
     if(model){
       const [[x,z],[u,v]]=raw
+      const yaw=Math.atan2(x-u,z-v),y0=altitude(x,z)-.66
       for(const {geometry,material} of model){
         const mesh=new T.Mesh(geometry,material)
-        mesh.position.set(x,altitude(x,z)-.66,z)
-        mesh.rotation.y=Math.atan2(x-u,z-v)
+        mesh.position.set(x,y0,z)
+        mesh.rotation.y=yaw
         mesh.castShadow=mesh.receiveShadow=true
         scene.add(mesh)
+      }
+      if(name==='Vanha kauppa, Saareksentie'){
+        const porchLight=new T.PointLight(0xffb45c,18,12,2)
+        porchLight.position.set(10.05,2.52,-5.65).applyAxisAngle(new T.Vector3(0,1,0),yaw).add(new T.Vector3(x,y0,z))
+        scene.add(porchLight)
       }
       continue
     }

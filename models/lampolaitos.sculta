@@ -10,8 +10,8 @@ def metal(m) = m | mat("galvanized", color=(0.58,0.61,0.64), metallic=0.40, roug
 def dark(m) = m | mat("dark", color=(0.14,0.16,0.19), roughness=0.45)
 def white(m) = m | mat("white", color=(0.91,0.92,0.93), roughness=0.55)
 def glass(m) = m | mat("glass", color=(0.16,0.21,0.26), emissive=(0.05,0.07,0.09), roughness=0.15)
-def lit(m) = m | mat("lit", color=(0.90,0.93,0.96), emissive=(0.48,0.54,0.60), roughness=0.25)
-def warm(m) = m | mat("warm", color=(0.94,0.88,0.74), emissive=(0.64,0.54,0.36), roughness=0.25)
+def lit(m) = m | mat("lit", color=(0.58,0.65,0.72), emissive=(0.22,0.27,0.32), roughness=0.25)
+def warm(m) = m | mat("warm", color=(0.88,0.80,0.64), emissive=(0.46,0.37,0.22), roughness=0.25)
 def lamp(m) = m | mat("light", color=(1,0.98,0.92), emissive=(1,0.94,0.80))
 def yellow(m) = m | mat("sign_yellow", color=(0.86,0.68,0.12), roughness=0.55)
 
@@ -60,14 +60,16 @@ west_door_seams = dark(union([
   block(2.22,2.27,-0.06,0.02,0.12,2.88),
   block(4.13,4.18,-0.06,0.02,0.12,2.88),
   block(3.18,3.22,-0.06,0.02,0.12,2.85),
+  box(0.04,0.07,0.45,at=[(3.04,-0.07,1.25),(3.36,-0.07,1.25)]),
 ]))
 door_lamp = lamp(box(0.28,0.12,0.14,at=(3.20,-0.09,3.15)))
 
 # North-face glazing (ground strip, upper balcony corner, and tall tower ground window).
 north_lit = lit(union([
-  block(-0.04,0.04,0.45,5.65,0.32,2.72),
+  block(-0.04,0.04,0.45,3.05,0.32,2.72),
   block(-0.48,-0.40,16.52,17.58,0.32,3.72),
 ]))
+north_dark = glass(block(-0.04,0.04,3.05,5.65,0.32,2.72))
 north_upper_glass = warm(block(-0.04,0.04,0.45,3.45,3.22,6.32))
 north_frames = white(union([
   block(-0.07,0.05,0.35,5.75,0.22,2.82) | cut(block(-0.2,0.2,0.45,5.65,0.32,2.72)),
@@ -116,7 +118,7 @@ blue_cap = dark(union([
 ]))
 # Galvanized ladder up the NW face of the blue chimney, sampling platform at 13.0 m projecting SW, and flue duct to south wall.
 chimney_gear = metal(union([
-  box(1.55,0.88,0.88,at=(10.82,12.8,3.65)),
+  box(1.60,0.86,0.86,at=(10.80,12.8,3.65)),
   # Maintenance ladder on NW (-X,+Y) side.
   tube([(11.12,12.92,1.8),(11.12,12.92,18.15)],r=0.025,segs=6),
   tube([(11.34,13.22,1.8),(11.34,13.22,18.15)],r=0.025,segs=6),
@@ -130,7 +132,7 @@ chimney_gear = metal(union([
   tube([(11.75,12.40,12.15),(12.48,11.65,12.98)],r=0.035,segs=6),
   # Second shorter grey chimney (14.0 m) at (10.9, 10.3), its flue duct, and horizontal tie-brace to the blue chimney.
   cyl(0.22,13.5,segs=14,at=(10.9,10.3,7.25)),
-  box(0.95,0.44,0.44,at=(10.50,10.3,3.50)),
+  box(1.00,0.44,0.44,at=(10.45,10.3,3.50)),
   tube([(10.9,10.3,12.8),(11.6,12.8,12.8)],r=0.045,segs=6),
 ]))
 grey_cap = dark(cyl(0.24,0.16,segs=14,at=(10.9,10.3,14.06)))

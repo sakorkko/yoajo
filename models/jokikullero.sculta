@@ -1,0 +1,100 @@
+# Jokikullero, Keskustie 80. Origin at the NW corner, +X south along the street front, +Y east along the north gable; the front faces -Y onto Keskustie.
+# The ground falls from about z -0.12 at the north gable to -0.65 at the entrance, so the plinth runs well below it.
+def boards(m) = m | mat("boarding", color=(0.914,0.812,0.565), roughness=0.85)
+def tile(m) = m | mat("tiles", color=(0.761,0.294,0.196), roughness=0.7)
+def trim(m) = m | mat("trim", color=(0.949,0.941,0.918), roughness=0.6)
+def concrete(m) = m | mat("plinth", color=(0.659,0.643,0.612), roughness=0.9)
+def glass(m) = m | mat("glass", color=(0.227,0.271,0.271), emissive=(0.03,0.04,0.04), roughness=0.15)
+def lit(m) = m | mat("lit", color=(0.93,0.86,0.7), emissive=(0.66,0.54,0.34), roughness=0.3)
+def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
+def vent_red(m) = m | mat("vent", color=(0.6,0.22,0.16), roughness=0.6)
+def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
+def dark(m) = m | mat("letters", color=(0.2,0.16,0.13), roughness=0.6)
+def timber(m) = m | mat("timber", color=(0.5,0.36,0.24), roughness=0.85)
+def clay(m) = m | mat("clay", color=(0.72,0.38,0.26), roughness=0.85)
+def txt(s,h) = text3d(s,height=h,depth=0.03) | rot(90,0,0)
+
+# E is the roof's underside at the eave walls, S its slope, R the ridge line of the main roof. The raised south end sits U higher.
+E = 3.7
+S = 0.385
+R = 8.14
+U = 0.93
+# A (across, z) profile run along X, or along Y for the street wing.
+def alongx(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+def alongy(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+# Roof-slope band from a to b with its ridge at c and underside at z there, t thick.
+def band(a,b,c,z,t) = [(a,z-S*(c-a)),(c,z),(b,z-S*(b-c)),(b,z-S*(b-c)+t),(c,z+t),(a,z-S*(c-a)+t)]
+def wall(a,b,c,z) = [(a,0.15),(b,0.15),(b,z-S*(b-c)+0.05),(c,z+0.05),(a,z-S*(c-a)+0.05)]
+_top = E+S*R
+_wing = E+S*8.05
+
+# Boarded walls; both terraces and the entrance corner are open to the weather.
+walls = boards(union([alongx(wall(0,16.28,R,_top),0,39.37), alongy(wall(14.07,30.16,22.11,_wing),-3.87,5), alongx(wall(4.07,16.28,R,_top+U),31.4,45.7)]) | cut(union([box(5.7,6.7,2.85,at=(1.85,2.35,1.525)), box(8.4,4.87,2.85,at=(27,-2.435,1.525))])))
+# Battens every 0.35 m, as (from, to, wall line, bottom, top) runs; those on the gables stop under the roof slope c, z.
+def along(a,b) = [a+0.1+i*0.35 for i in range(round((b-a-0.1)/0.35))]
+def battens_x(a,b,y,z0,z1) = box(0.05,0.08,z1-z0,at=[(x,y,(z0+z1)/2) for x in along(a,b)])
+def battens_y(a,b,x,z0,z1) = box(0.08,0.05,z1-z0,at=[(x,y,(z0+z1)/2) for y in along(a,b)])
+def gable_x(a,b,y,z0,c,z) = [box(0.05,0.08,z-S*abs(x-c)-z0,at=(x,y,(z-S*abs(x-c)+z0)/2)) for x in along(a,b)]
+def gable_y(a,b,x,z0,c,z) = [box(0.08,0.05,z-S*abs(y-c)-z0,at=(x,y,(z-S*abs(y-c)+z0)/2)) for y in along(a,b)]
+battens = boards(union([battens_x(a,b,y,z0,z1) for (a,b,y,z0,z1) in [(0,4.7,0,2.95,E),(4.7,14,0,0.15,E),(30.2,39.37,0,0.15,E),(0,4.7,5.7,0.2,2.92),(22.8,30.1,0,0.2,2.92),(0,31.4,16.28,0.15,E),(31.4,45.7,16.28,0.15,E+U),(39.4,45.7,4.07,0.15,4.8),(31.4,45.7,4.07,5.35,6.2)]] + [battens_y(a,b,x,0.15,z1) for (a,b,x,z1) in [(-3.87,0,14.07,E),(0,4.07,39.37,E),(0,5.7,4.7,2.92),(-3.87,0,22.8,2.92)]] + gable_x(14.07,22.8,-3.87,0.15,22.11,_wing) + gable_x(22.8,30.16,-3.87,2.95,22.11,_wing) + gable_y(5.7,16.28,0,0.15,R,_top) + gable_y(0,5.7,0,2.95,R,_top) + gable_y(4.07,16.28,45.7,0.15,R,_top+U)))
+_plan = [(0,0),(0,16.3),(45.7,16.26),(45.7,4.07),(39.37,4.07),(39.37,0),(30.16,0),(30.16,-3.87),(14.07,-3.87),(14.07,0)]
+base = concrete(extrude2d(_plan,-1.6,0.16))
+soffits = trim(union([box(4.5,5.5,0.04,at=(2.4,2.9,2.94)), box(7.2,3.7,0.04,at=(26.5,-1.95,2.94))]))
+
+# Red tiled roofs: the long main gable (cut away where the raised end replaces it), the street wing meeting it in valleys, the raised south end and the porch lean-to.
+_raised = box(12,16,12,at=(37.2,12.07,6))
+roof = tile(union([alongx(band(-0.6,16.88,R,_top,0.2),-0.55,40) | cut(_raised), alongy(band(13.46,30.76,22.11,_wing,0.2),-4.45,R), alongx(band(3.45,16.88,R,_top+U,0.2),31,46.3), alongx([(-0.5,3.15),(4.2,4.96),(4.2,5.16),(-0.5,3.35)],40.02,46.3)]))
+barges = trim(union([alongx(band(-0.62,16.9,R,_top-0.12,0.28),-0.6,-0.54), alongx(band(-0.62,16.9,R,_top-0.12,0.28),39.98,40.04) | cut(_raised)] + [alongy(band(13.44,30.78,22.11,_wing-0.12,0.28),-4.5,-4.44)] + [alongx(band(3.43,16.9,R,_top+U-0.12,0.28),x,x+0.06) for x in [30.95,46.29]] + [alongx([(-0.52,3.02),(4.1,4.8),(4.1,5.08),(-0.52,3.3)],46.29,46.35)]))
+def gutter(x0,x1,y,z) = box(x1-x0,0.12,0.13,at=((x0+x1)/2,y,z))
+gutters = trim(union([gutter(-0.55,13.5,-0.64,3.5), gutter(30.7,40,-0.64,3.5), gutter(-0.55,31,16.92,3.5), gutter(31,46.3,16.92,3.5+U), gutter(31,46.3,3.41,4.9+U), gutter(40.05,46.3,-0.54,3.2), box(0.12,3.9,0.13,at=[(13.42,-2.5,3.5),(30.8,-2.5,3.5)])]))
+def downpipe(x,y,u,v,h,g) = tube([(x,y,h),(x,y,h-0.2),(u,v,h-0.75),(u,v,g)],r=0.05,segs=6)
+downpipes = trim(union([downpipe(0.15,-0.64,0.15,-0.1,3.5,-0.1), downpipe(0.15,16.92,0.15,16.4,3.5,-0.1), downpipe(13.42,-3.7,13.95,-3.7,3.5,-0.2), downpipe(30.8,-3.7,30.28,-3.75,3.5,-0.4), downpipe(39.2,-0.64,39.2,-0.1,3.5,-0.6), downpipe(30.6,16.92,30.6,16.4,3.5,-0.3), downpipe(45.5,16.92,45.5,16.4,3.5+U,-0.4), downpipe(45.6,3.41,45.6,3.97,4.9+U,4.9)]))
+snow_guards = vent_red(union([box(x1-x0,0.05,0.1,at=((x0+x1)/2,y,z)) for (x0,x1,y,z) in [(-0.3,13,0,4),(31,39.7,0,4),(-0.3,30.8,16.3,4),(31.2,46,16.3,4+U),(40.3,46,0,3.63),(-0.3,30.8,9,6.92)]]))
+vents = vent_red(union([box(0.9,0.9,0.7,at=(41.5,R,8.1)), cyl(0.3,0.5,segs=16,at=(41.5,R,8.6)), cyl(0.5,0.75,segs=20,at=(41.5,R,9.1)), cyl(0.14,1,segs=10,at=[(21.4,0.6,7.2),(6,9.3,6.9),(18,9.3,6.9),(37.5,8.6,8.1)])]))
+aerial = metal(union([cyl(0.03,3.4,segs=6,at=(45.9,4.3,7.7)), box(0.03,0.9,0.03,at=[(45.9,4.3,9.2),(45.9,4.3,8.3)]), box(0.5,0.03,0.03,at=[(45.9,y,9.2) for y in [3.95,4.3,4.65]])]))
+
+# Windows as (x, y, width, bottom, top), mostly the building's wide-and-narrow pairs: _wx on walls along X, _wy on walls along Y. "_on" ones are lit.
+_wx = [(6.5,0,0.2,1,2.4),(7.35,0,1,0.6,2.4),(12.35,0,0.2,1,2.4),(11.45,0,1,0.6,2.4),(32.35,0,0.2,1,2.4),(32.95,0,0.8,0.6,2.4),(1.3,5.7,1,0.6,2.3),(2.2,5.7,0.2,0.6,2.3),(20.75,-3.87,0.22,1,2.4),(26.4,0,0.8,1.9,2.3),
+  (2.9,16.28,1.2,0.6,2.4),(1.95,16.28,0.25,1,2.4),(16.65,16.28,1.2,0.6,2.4),(17.65,16.28,0.25,1,2.4),(23.2,16.28,0.6,1.75,2.35),(27.6,16.28,0.6,1.75,2.35),(34.6,16.28,0.8,0.8,2.4),(35.3,16.28,0.22,1,2.4)]
+_wx_on = [(37.2,0,1,0.6,2.4),(38,0,0.2,1,2.4),(15.2,-3.87,1.1,0.6,2.4),(16.65,-3.87,1.1,0.6,2.4),(21.7,-3.87,1.1,0.6,2.4),(7.2,16.28,1.2,0.6,2.4),(8.1,16.28,0.25,1,2.4),(12.4,16.28,1.2,0.6,2.4),(11.5,16.28,0.25,1,2.4),(32.9,16.28,0.8,0.8,2.4),(32.2,16.28,0.22,1,2.4),
+  (3.4,5.7,0.3,0.3,2.3),(4.1,5.7,0.8,0.3,2.3),(24.5,0,0.85,0.3,2.3),(40.2,4.07,0.7,0.5,2.2),(41.15,4.07,0.8,0.2,2.2),(41.85,4.07,0.35,0.2,2.2),(42.6,4.07,0.5,0.5,2.2)]
+_wy = [(14.07,-1.5,1,0.6,2.4)]
+_wy_on = [(0,6.8,1.1,0.6,2.4),(22.8,-2.5,1.1,0.6,2.3)]
+def panes(a,b,d,o) = union([box(w+o,d,t-l+o,at=(x,y,(l+t)/2)) for (x,y,w,l,t) in a] + [box(d,w+o,t-l+o,at=(x,y,(l+t)/2)) for (x,y,w,l,t) in b])
+windows = glass(panes(_wx,_wy,0.1,0))
+lit_windows = lit(panes(_wx_on,_wy_on,0.1,0))
+frames = trim(union([panes(_wx+_wx_on,_wy+_wy_on,0.17,0.16) | cut(panes(_wx+_wx_on,_wy+_wy_on,1,0)), box(0.8,0.14,0.05,at=[(41.15,4.07,z) for z in [0.8,1.4]] + [(4.1,5.7,z) for z in [0.9,1.5]])]))
+lamps = lamp(union([cyl(0.14,0.05,segs=12,at=[(2,1.5,2.9),(3.9,3.6,2.9),(24.8,-2,2.9),(28.2,-2,2.9)]), box(0.12,0.3,0.12,at=[(-0.09,9.1,3.1),(-0.09,15.2,3.1)]), box(0.4,0.12,0.1,at=(41.5,3.98,3.05))]))
+
+# Covered terraces: timber decks behind boarded parapets with a white top rail and corner posts; a ramp leads down from each.
+decks = timber(union([box(4.7,5.7,0.4,at=(2.36,2.86,0)), box(7.7,4.9,0.9,at=(26.55,-2.47,-0.27))]))
+def rail(x0,x1,y,z) = union([box(x1-x0,0.08,0.07,at=((x0+x1)/2,y,z)), box(0.07,0.07,0.24,at=[(x0+0.04+i*(x1-x0-0.08)/round((x1-x0)/1.2),y,z-0.13) for i in range(round((x1-x0)/1.2)+1)])])
+parapets = boards(union([box(4.7,0.1,0.75,at=(2.35,0.05,0.47)), box(0.1,4.5,0.75,at=(0.05,2.25,0.47)), box(7.8,0.1,0.8,at=(26.5,-4.9,0.45)), box(0.1,1,0.8,at=(22.65,-4.4,0.45)), box(0.1,3,0.8,at=(30.35,-3.45,0.45))] + [box(0.05,0.13,0.75,at=[(0.1+i*0.35,0.05,0.47) for i in range(14)]), box(0.05,0.13,0.8,at=[(22.8+i*0.35,-4.9,0.45) for i in range(22)]), box(0.13,0.05,0.75,at=[(0.05,0.1+i*0.35,0.47) for i in range(13)])]))
+rails = trim(union([rail(0,4.7,0.05,1.08), rail(22.6,30.4,-4.9,1.08), rail(-4.5,0,0.05,1.08) | rot(0,0,-90), rail(1.95,4.95,30.35,1.08) | rot(0,0,-90)]))
+posts = trim(box(0.15,0.15,2.8,at=[(0.12,0.12,1.54),(30.05,-3.77,1.54),(43.4,0.2,1.5),(45.55,0.2,1.5)]))
+def ramp(x0,x1,y0,y1,z0,z1,t) = alongy([(x0,z0-t),(x1,z1-t),(x1,z1),(x0,z0)],y0,y1)
+ramps = timber(union([ramp(-1.6,0,4.6,5.65,-0.1,0.2,0.2), ramp(30.4,34.4,-1.9,-0.2,0.17,-0.42,0.3)]))
+ramp_side = boards(ramp(30.3,34.4,-2,-1.9,0.8,0.3,0.95))
+ramp_rail = trim(union([tube([(30.4,-1.95,1.08),(34.4,-1.95,0.55),(34.4,-1.95,-0.5)],r=0.035,segs=6), tube([(0,5.62,1.05),(-1.6,5.62,0.75),(-1.6,5.62,-0.2)],r=0.03,segs=6)]))
+
+# Entrance: landing under the lean-to with steps between white cheeks, a ramp on the wing side and steel rails, JOKIKULLERO over the doors.
+landing = concrete(union([box(6.3,4.1,1.4,at=(42.52,2.05,-0.6))] + [box(1.9,0.35*(4-i),1.4,at=(42.3,-0.175*(4-i),-1.28+i*0.17-0.08)) for i in range(4)]))
+entrance_ramp = concrete(alongx([(-4.4,-1.2),(0,-1.2),(0,0.1),(-4.4,-0.6)],39.6,41))
+cheeks = trim(union([alongx([(-4.4,-1.2),(0,-1.2),(0,0.45),(-4.4,-0.25)],x,x+0.12) for x in [39.5,41]] + [alongx([(-1.5,-1.2),(0,-1.2),(0,0.45),(-1.5,-0.2)],43.25,43.4), box(2.3,0.1,0.9,at=(44.5,0.03,0)), box(0.1,4,0.9,at=(45.6,2,0))]))
+steel = metal(union([tube([(x,0,1),(x,-4.3,0.3),(x,-4.3,-0.6)],r=0.025,segs=6) for x in [39.56,41.06]] + [tube([(43.4,0.03,h),(45.6,0.03,h),(45.6,4,h)],r=0.025,segs=6) for h in [0.75,1.15]] + [tube([(43.6+i*0.45,-2.6,-0.75),(43.6+i*0.45,-2.6,-0.2),(43.6+i*0.45,-2.1,-0.2),(43.6+i*0.45,-2.1,-0.75)],r=0.02,segs=6) for i in range(6)]))
+letters = dark(union([txt("JOKIKULLERO",0.26) | move(41.5,4.03,2.55), txt("80",0.28) | move(38.9,-0.04,1.75)]))
+plate = mat(box(0.03,0.3,0.35,at=(-0.06,5.98,1.95)), "plate", color=(0.12,0.28,0.62), emissive=(0.02,0.05,0.12))
+
+# Flower boxes under the street gable's windows, the clay planters, garden swings on the terrace.
+flower_boxes = trim(box(1,0.22,0.2,at=[(x,-4.04,0.55) for x in [15.2,16.65,21.7]]))
+def blooms(dx,c,n) = union([icosphere(0.13,subdiv=1,at=[(x+dx+i*0.3,-4.1,0.72) for i in range(3)]) for x in [14.83,16.28,21.33]]) | mat(n, color=c, roughness=0.9)
+red_blooms = blooms(0,(0.75,0.1,0.14),"geranium")
+violet_blooms = blooms(0.15,(0.36,0.24,0.62),"lobelia")
+planters = clay(union([cyl(0.12,0.7,segs=10,at=[(x,-1.6,-0.2) for x in [35,35.7]]), cone(0.16,0.3,0.25,segs=12,at=[(x,-1.6,0.2) for x in [35,35.7]])]))
+swings = metal(union([tube([(x,-1.6,0.17),(x,-1.1,1.6),(x,-0.6,0.17)],r=0.03,segs=6) for x in [25.8,27.4,27.8,29.4]]))
+canopies = mat(union([box(1.8,1.1,0.06,at=[(26.6,-1.1,1.62),(28.6,-1.1,1.62)]), box(1.4,0.5,0.06,at=[(26.6,-1.1,0.6),(28.6,-1.1,0.6)])]), "canvas", color=(0.35,0.33,0.32), roughness=0.95)
+
+# North-east corner: the timber-clad deep-collection bin and the blue waste container beside Hakalantie.
+bin = timber(cyl(0.95,1.3,segs=24,at=(-3.6,21.3,0.3)))
+bin_lid = mat(sphere(1,segs=24,rings=12) | scale(1,1,0.35) | move(-3.6,21.3,0.95), "lid", color=(0.12,0.13,0.14), roughness=0.5)
+container = mat(union([box(1.2,1,1,at=(-1.6,20.6,0.45)), box(1.3,1.1,0.1,at=(-1.6,20.6,1))]), "container", color=(0.13,0.22,0.55), roughness=0.6)

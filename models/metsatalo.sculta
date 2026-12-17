@@ -1,0 +1,108 @@
+# Metsätalo, Keskustie: the forestry association's yellow one-storey office south of the bank. Origin at the NW corner, +X south, +Y east; the sign gable faces +Y onto Keskustie.
+# The ground falls about 0.5 m from the gable to the west end, so the west part stands a 0.45 m step lower, as on the real building.
+def boards(m) = m | mat("boards", color=(0.804,0.71,0.478), roughness=0.8)
+def batten(m) = m | mat("battens", color=(0.7,0.61,0.4), roughness=0.85)
+def wine(m) = m | mat("wine", color=(0.353,0.165,0.173), roughness=0.75)
+def groove(m) = m | mat("board_gaps", color=(0.2,0.09,0.095), roughness=0.85)
+def roofing(m) = m | mat("roof", color=(0.298,0.318,0.341), roughness=0.6)
+def rib(m) = m | mat("roof_ribs", color=(0.23,0.245,0.265), roughness=0.65)
+def plinth_grey(m) = m | mat("plinth", color=(0.27,0.25,0.24), roughness=0.9)
+def concrete(m) = m | mat("concrete", color=(0.6,0.6,0.58), roughness=0.9)
+def frame(m) = m | mat("frames", color=(0.122,0.133,0.149), roughness=0.55)
+def glass(m) = m | mat("windows", color=(0.16,0.19,0.2), emissive=(0.05,0.055,0.055), roughness=0.12)
+def door_brown(m) = m | mat("door", color=(0.247,0.145,0.149), roughness=0.6)
+def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
+def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
+def panel(m) = m | mat("sign_panel", color=(0.86,0.88,0.89), emissive=(0.5,0.53,0.54), roughness=0.5)
+def green(m) = m | mat("sign_green", color=(0.05,0.42,0.33), emissive=(0,0.11,0.08), roughness=0.5)
+def strip(m) = m | mat("window_strip", color=(0.08,0.4,0.24), emissive=(0.01,0.07,0.04), roughness=0.4)
+def poster(m) = m | mat("poster", color=(0.93,0.93,0.92), emissive=(0.14,0.14,0.14), roughness=0.5)
+def red(m) = m | mat("poster_red", color=(0.8,0.13,0.1), emissive=(0.12,0.01,0.01), roughness=0.5)
+# Turns m, drawn in x and y, to stand up facing the street (+Y) and read towards the north (-X).
+def east(m) = m | rot(90,0,0) | rot(0,0,180)
+# Extrudes an (x,z) section from y0 to y1.
+def along(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+
+# East part: g is its ground level, the ridge runs over the middle of the gable.
+g = 0.45
+e = g+2.8
+ridge_x = 5.475
+peak = g+4.35
+slope = 0.206
+plinth = plinth_grey(union([box(10.87,17.25,2,at=(5.475,20.87,g-0.9)), box(8.97,12.2,1.6,at=(4.525,6.14,-0.7))]))
+walls = boards(union([
+  box(10.95,17.33,2.75,at=(5.475,20.865,g+1.475)),
+  along([(0,0.1),(0,2.9),(ridge_x,peak-0.7),(9.05,3.35),(9.05,0.1)],0,12.3)
+]))
+battens = batten(union([
+  box(0.045,0.04,2.7,at=[(0.1+i*0.2,29.53,g+1.45) for i in range(54)]),
+  box(0.04,0.045,2.7,at=[(0,12.3+i*0.2,g+1.45) for i in range(87)] + [(10.95,12.3+i*0.2,g+1.45) for i in range(87)]),
+  box(0.04,0.045,2.7,at=[(0,0.1+i*0.2,1.45) for i in range(61)]),
+  box(0.04,0.045,3.15,at=[(9.05,0.1+i*0.2,1.7) for i in range(61)]),
+  box(0.045,0.04,2.75,at=[(0.1+i*0.2,0,1.48) for i in range(45)])
+]))
+
+# Wine-red gable and eaves fascia under the roof sheet, boarded horizontally on the street side.
+_gable = [(-0.6,e),(-0.6,e+0.23),(ridge_x,peak-0.07),(11.55,e+0.23),(11.55,e)]
+gable = wine(along(_gable,11.7,29.88))
+gable_gaps = groove(box(12.2,0.03,0.02,at=[(5.475,29.885,e+0.15+i*0.15) for i in range(9)]) | intersect(along(_gable,29.8,29.95)))
+def sheet_roof(x1,y0,y1,top,t) = along([(-0.65,top-slope*(ridge_x+0.65)-t),(-0.65,top-slope*(ridge_x+0.65)),(ridge_x,top),(x1,top-slope*(x1-ridge_x)),(x1,top-slope*(x1-ridge_x)-t),(ridge_x,top-t)],y0,y1)
+roof = roofing(union([sheet_roof(11.6,11.65,29.95,peak,0.09), sheet_roof(9.6,-0.55,12.3,peak-0.45,0.28)]))
+def ribs(x1,y0,n,top) = union([sheet_roof(x1-0.02,y0+i*0.4,y0+i*0.4+0.07,top+0.025,0.05) for i in range(n)])
+roof_ribs = rib(union([ribs(11.6,11.8,45,peak), ribs(9.6,-0.4,30,peak-0.45)]))
+ridge_caps = rib(union([box(0.3,18.35,0.07,at=(ridge_x,20.8,peak)), box(0.3,12.2,0.07,at=(ridge_x,5.55,peak-0.45))]))
+vents = frame(union([box(0.75,0.75,1.1,at=(5.3,17.6,g+4.4)), box(0.5,0.5,0.8,at=(5.3,6.1,g+3.9))]))
+vent_grilles = metal(box(0.55,0.02,0.14,at=(5.3,17.985,g+4.8)))
+
+# Windows as (position along the wall, width, sill height, height). The two inner gable windows have a louvred panel beside the door.
+_east = [(9.19,1.5,g+1.18,1.22),(7.18,1.81,g+1.18,1.22),(3.45,1.85,g+1.18,1.22),(1.44,1.52,g+1.18,1.22)]
+_north = [(25.5,1.65,g+1.2,1.22),(22.5,1.6,g+1.2,1.22),(20.25,1.5,g+1.2,1.22),(15.2,1.3,g+1.2,1.22),(13.75,1.2,g+1.2,1.22),(8.7,1.5,0.75,1.22),(5.7,1.5,0.75,1.22),(2.85,1.4,0.75,1.22),(1.2,1.4,0.75,1.22)]
+_south = [(24.65,1.7,g+1.2,1.22),(22.45,1.7,g+1.2,1.22),(19.15,1.7,g+1.2,1.22)]
+window_frames = frame(union(
+  [box(w,0.14,h,at=(x,29.53,z+h/2)) | cut(box(w-0.18,1,h-0.18,at=(x,29.53,z+h/2))) for (x,w,z,h) in _east] +
+  [box(w+0.08,0.2,0.05,at=(x,29.55,z)) for (x,w,z,h) in _east] +
+  [box(0.14,w,h,at=(0,y,z+h/2)) | cut(box(1,w-0.16,h-0.16,at=(0,y,z+h/2))) for (y,w,z,h) in _north] +
+  [box(0.14,w,h,at=(10.95,y,z+h/2)) | cut(box(1,w-0.16,h-0.16,at=(10.95,y,z+h/2))) for (y,w,z,h) in _south]
+))
+panes = glass(union(
+  [box(w-0.1,0.08,h-0.1,at=(x,29.53,z+h/2)) for (x,w,z,h) in _east] +
+  [box(0.08,w-0.1,h-0.1,at=(0,y,z+h/2)) for (y,w,z,h) in _north] +
+  [box(0.08,w-0.1,h-0.1,at=(10.95,y,z+h/2)) for (y,w,z,h) in _south]
+))
+louvres = frame(union([box(0.36,0.12,1.2,at=[(6.46,29.53,g+1.79),(4.19,29.53,g+1.79)]), box(0.28,0.02,0.02,at=[(6.46,29.6,g+1.32+i*0.08) for i in range(13)] + [(4.19,29.6,g+1.32+i*0.08) for i in range(13)])]))
+
+# Window stickers: the forestry association's green strips to the left of the door and on the south side, PRO-PARI to the right.
+strips = strip(union([box(1.3,0.02,0.2,at=(9.19,29.58,g+1.38)), box(1.25,0.02,0.2,at=(7.37,29.58,g+1.38)), box(0.55,0.02,0.28,at=(7,29.58,g+1.7)), box(0.02,1.5,0.25,at=[(11,y,g+1.42) for y in [24.65,22.45,19.15]])]))
+posters = poster(box(1.05,0.02,0.26,at=[(3.3,29.58,g+1.43),(1.44,29.58,g+1.43)]))
+poster_text = red(union([east(text3d("PRO-PARI",height=0.15,depth=0.01)) | move(x,29.6,g+1.44) for x in [3.3,1.44]]))
+
+# Entrance: a plain brown door on a concrete step under a tilted floodlight.
+door_frame = frame(box(1.02,0.1,2.2,at=(5.16,29.53,g+1.28)))
+door = door_brown(box(0.9,0.14,2.1,at=(5.16,29.53,g+1.25)))
+handle = metal(union([box(0.14,0.06,0.03,at=(5.48,29.63,g+1.2)), box(0.05,0.02,0.18,at=(5.54,29.61,g+1.22))]))
+step = concrete(box(1.5,0.8,0.5,at=(5.3,29.93,g-0.07)))
+floodlight = lamp(box(0.26,0.14,0.22) | rot(25,18,0) | move(5.25,29.68,g+2.62))
+cabinets = metal(union([box(0.2,0.5,0.8,at=(-0.08,10,0.6)), box(0.2,0.3,0.4,at=(11.03,28.9,g+0.75))]))
+
+# Roof sign: a lit box 3.85 x 0.5 m over the gable wall on braced steel legs, its north end 6 cm higher.
+def sign(m) = m | rot(0,0.9,0) | move(ridge_x,29.4,g+4.97)
+sign_box = panel(sign(box(3.81,0.2,0.46)))
+sign_rim = metal(sign(box(3.85,0.18,0.5)))
+# METSÄTALO in bold grotesque capitals traced from the sign, because the built-in font is thin and has no Ä. Drawn 212 units tall, 600 to the metre.
+def cap_t(x) = extrude2d([(x,212),(x+172,212),(x+172,176),(x+109,176),(x+109,0),(x+64,0),(x+64,176),(x,176)],0,12)
+def cap_a(x) = extrude2d([(x,0),(x+72,212),(x+116,212),(x+188,0),(x+141,0),(x+127,43),(x+61,43),(x+47,0)],0,12) | cut(extrude2d([(x+72,78),(x+116,78),(x+94,150)],-5,20))
+_caps = union([
+  extrude2d([(0,0),(0,212),(52,212),(105,60),(157,212),(209,212),(209,0),(170,0),(170,150),(122,0),(87,0),(39,150),(39,0)],0,12),
+  extrude2d([(235,0),(235,212),(386,212),(386,177),(277,177),(277,127),(376,127),(376,92),(277,92),(277,36),(391,36),(391,0)],0,12),
+  cap_t(394),
+  tube([(648+60*cos(a*pi/180),155+41*sin(a*pi/180),0) for a in range(10,251,20)] + [(648+67*cos(a*pi/180),59+43*sin(a*pi/180),0) for a in range(60,-171,-20)],r=21,segs=8) | scale(1,1,0.57),
+  cap_a(735), box(31,27,12,at=[(800,228,6),(851,228,6)]), cap_t(875), cap_a(1010),
+  extrude2d([(1210,0),(1210,212),(1254,212),(1254,37),(1362,37),(1362,0)],0,12),
+  cyl(1,12,segs=40) | scale(105,110,1) | cut(cyl(1,40,segs=40) | scale(62,74,1)) | move(1453,106,6)
+])
+sign_text = green(sign(east(_caps | move(-779,-112,0) | scale(1/600,1/600,1/600)) | move(-0.27,0.1,0)))
+# The association's emblem: three open rings round a downward arrow.
+def ring(r,w) = extrude2d([(r*cos(a*pi/180),r*sin(a*pi/180)) for a in range(149,392,11)] + [((r-w)*cos(a*pi/180),(r-w)*sin(a*pi/180)) for a in range(391,148,-11)],0,0.02)
+_arm = box(0.14,0.034,0.02,at=(0.07,0,0.01)) | rot(0,0,30) | move(0,0.055,0)
+emblem = green(sign(east(union([ring(0.172,0.042), ring(0.107,0.026), ring(0.062,0.02), box(0.04,0.25,0.02,at=(0,0.1,0.01)), _arm, _arm | mirror(x)])) | move(1.45,0.1,-0.015)))
+sign_legs = metal(union([tube([(x,29.4,g+4.75),(x,29.4,g+3.9)],r=0.025,segs=6) for x in [7.25,3.7]] + [tube([(x,29.4,g+4.75),(x,28.5,g+3.95)],r=0.02,segs=6) for x in [7.25,3.7]]))

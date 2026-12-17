@@ -2,11 +2,11 @@ import {paint} from './stage.js'
 import * as T from 'three/webgpu'
 import town from './town.js'
 import {altitude} from './elevation.js'
-import {bank,healthcentre,kmarket,liikekeskus,pharmacy,pikkupeikko,sale,tervolansahko,toimintakeskus,townhall} from './models.js'
+import {bank,healthcentre,kmarket,liikekeskus,metsatalo,pharmacy,pikkupeikko,sale,tervolansahko,toimintakeskus,townhall} from './models.js'
 
 const {buildings,route}=town
 // Modelled stores replace the generic box. Each model's origin is its footprint's first vertex, with Sculta +Y along the first edge.
-const stores=new Map([['K-Market Tervola',kmarket],['Sale',sale],['Tervolan Osuuspankki',bank],['Tervolan Apteekki',pharmacy],['Tervolan kunnantalo',townhall],['Liikekeskus',liikekeskus],['Tervolan Sähkö',tervolansahko],['Pikku-Peikon Pesä',pikkupeikko],['Tervolan terveyskeskus',healthcentre],['Toimintakeskus',toimintakeskus]])
+const stores=new Map([['K-Market Tervola',kmarket],['Sale',sale],['Tervolan Osuuspankki',bank],['Tervolan Apteekki',pharmacy],['Tervolan kunnantalo',townhall],['Liikekeskus',liikekeskus],['Tervolan Sähkö',tervolansahko],['Pikku-Peikon Pesä',pikkupeikko],['Tervolan terveyskeskus',healthcentre],['Toimintakeskus',toimintakeskus],['Metsätalo',metsatalo]])
 const housing=[
   [0x9b4332,0x44484c,0xf2e5d0], [0xc6aa73,0x693e35,0xf4ead8],
   [0xbfc6bf,0x414951,0xf2efe2], [0xd6c6b3,0x555351,0xe6e1d4],
@@ -165,7 +165,7 @@ function style(kind:string,name:string,size:number,variant:number):[string,'bric
   if(kind==='retail'||kind==='commercial'){
     return ['shop','brick',0xbca28a,0x525654,0xe6e2d9,3.45,.085]
   }
-  if(['school','hospital','public','sports_hall','service','industrial'].includes(kind)||['Seurantalo','Metsätalo'].includes(name)){
+  if(['school','hospital','public','sports_hall','service','industrial'].includes(kind)||name==='Seurantalo'){
     const timber=name==='Seurantalo'
     const wall=timber?0xa64c38:kind==='hospital'?0xd1c4ad:variant%2?0xa66e55:0xc2b498
     const height=kind==='school'?6.25:kind==='hospital'?3.76:kind==='sports_hall'?6.9:4.15

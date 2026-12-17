@@ -76,7 +76,7 @@ const north = [0, -1], east = [1, 0], south = [0, 1], west = [-1, 0]
 
 // Lamps on the side roads as surveyed: style, side of the road, spacing, distance out from the hard surface and,
 // where the aerial photo shows them, a pole to count the spacing from. Elsewhere 40 m is a guess. The green lamps
-// from M.A. Castrenintie down are a guess too: no photo shows those streets. Roads left out have no lamps.
+// from M.A. Castrenintie down are a guess too: no photo shows a lamp there. Roads left out have no lamps.
 const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: number, out: number, pole?: number[]]> = {
   Itäpuolentie: ['wood', west, 35, 0.6, [1434, -473]],
   causeway: ['wood', north, 36, 1.1, [-48, -3]],

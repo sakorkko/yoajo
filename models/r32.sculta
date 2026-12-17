@@ -81,7 +81,7 @@ lip = rubber(loft([nose(148,2150,822),nose(150,2178,827),nose(158,2189,829),nose
 chassis = dark(box(1510,3980,448,at=(0,-25,436)) | cut(_wells) | cut(box(1470,2130,700,at=(0,-205,620))))
 liners = dark(pipe(369,353,195,segs=72) | rot(0,90,0) | move(706,axle,318) | mirror(x) | mirror(y) | cut(box(2200,3870,735,at=(0,0,-184))))
 hubs = dark(cyl(353,103,segs=72,axis=x,at=(556,axle,318)) | mirror(x) | mirror(y) | cut(box(2200,3870,725,at=(0,0,-184))))
-def sill(v,w) = (-v,[(766,150),(w-40,136),(w-14,141),(w-2,154),(w,168),(w-17,185),(w-31,224),(767,235),(761,165)])
+def sill(v,w) = (-v,[(766,150),(w-40,136),(w-14,141),(w-2,154),(w,168),(w-5,188),(w-14,226),(767,235),(761,165)])
 rockers = enamel(both(loft([sill(995,851),sill(964,854),sill(821,844),sill(-365,841),sill(-748,853),sill(-945,870),sill(-994,870)]) | subsurf(2) | rot(90,0,0)) | cut(_wells))
 
 # Swept side glass and curved screens, with the roof rolled over the gutters.
@@ -201,7 +201,7 @@ def foil(u,h,d) = (u,[(-h,d+145),(-h-14,d+136),(-h-26,d+90),(-h-30,d+20),(-h-26,
 blade = enamel(loft([foil(-670,996,-2087),foil(-660,1000,-2091),foil(-610,998,-2091),foil(-500,988,-2080),foil(0,980,-2072),foil(500,988,-2080),foil(610,998,-2091),foil(660,1000,-2091),foil(670,996,-2087)]) | subsurf(2) | rot(0,90,0))
 # Broad rounded fins just inboard of the tips carry a flat-bottomed aerofoil about 0.08 m above the deck.
 endPlates = enamel(both(extrude2d([(-1890,880),(-2140,880),(-2165,992),(-2030,992)],592,652) | bevel(vertical,34,4) | bevel(top_rim,14,4) | rot(90,0,90)))
-silencer = cyl(84,391,segs=48,axis=y,at=(-557,-1963,204)) | mat("steel",color=(.37,.37,.36),metallic=.76,roughness=.42)
+silencer = cyl(84,391,segs=48,axis=y,at=(-557,-1963,224)) | mat("steel",color=(.12,.115,.11),metallic=.6,roughness=.62)
 tip = bright(revolve([(45,0),(50,4),(50,150),(49,156),(47,158),(43,157),(42,153),(42,0),(45,0)],segs=56) | rot(90,0,0) | move(-557,-2105,189))
 soot = dark(cyl(42,120,axis=y,at=(-557,-2190,189)))
 
@@ -215,22 +215,25 @@ def pairNet(net) = loft(net) | rot(90,0,90) | mirror(x)
 def lens(u,d,h,l) = edge(u,d,h,l,(h-l)*.335)
 _optic = pairNet([lens(211,2151,557,547),lens(232,2150,592,546),lens(266,2147,648,546),lens(281,2145,665,546),lens(398,2140,667,546),lens(580,2119,670,546),lens(618,2111,672,546),lens(659,2101,672,663)])
 def lampUnit(m,u,d) = both(m | rot(-71,0,-8) | move(u,d,609))
-_bowlSeats = lampUnit(cyl(54,100,z0=-70),522,2113) | add(lampUnit(box(132,84,100,at=(0,0,-20)),330,2131))
+_bowlSeats = lampUnit(cyl(54,100,z0=-70),522,2113) | add(lampUnit(cyl(51,100,segs=12,z0=-70),330,2131))
 lampSurround = dark(pairNet([edge(190,2143,548,538,5),edge(205,2144,579,536,17),edge(245,2141,649,536,46),edge(266,2140,676,536,50),edge(355,2137,677,536,49),edge(585,2110,680,536,49),edge(646,2100,682,537,49),edge(735,2071,676,537,43),edge(784,2048,666,537,38),edge(814,2020,643,537,28),edge(822,1998,618,533,15),edge(824,1985,594,533,10)]) | cut(_bowlSeats))
-reflector = _optic | cut(_bowlSeats) | mat("reflector",color=(.34,.35,.37),metallic=1,roughness=.26)
+reflector = _optic | cut(_bowlSeats) | mat("reflector",color=(.72,.74,.77),metallic=1,roughness=.09)
 # Lamp-local +z points out through the lens; each bowl sits 20 mm back in its seat.
 def dish(r,n) = revolve([(0,-30),(r*.25,-29),(r*.5,-24),(r*.75,-15),(r*.93,-5),(r,0),(r+5,0),(r+5,-12),(0,-40)],segs=n) | move(0,0,-20)
 def beam(m) = m | mat("headlight",color=(.62,.69,.76),metallic=.38,roughness=.17,emissive=(.11,.14,.18))
-# The inboard high beam is a rectangular reflector: a four-sided bowl whose rings read as facets.
-bowls = (lampUnit(dish(50,56),522,2113) | add(lampUnit(dish(60,4) | rot(0,0,45) | scale(1.5,.95,1),330,2131))) | mat("chrome",color=(.76,.78,.8),metallic=1,roughness=.13)
+# The inboard high beam is a twelve-sided bowl whose rings read as facets.
+bowls = (lampUnit(dish(50,56),522,2113) | add(lampUnit(dish(46,12),330,2131))) | mat("chrome",color=(.76,.78,.8),metallic=1,roughness=.13)
 lowBeams = beam(lampUnit(revolve([(0,-14),(20,-14),(21,-9),(17,-4),(0,-2)],segs=48) | move(0,0,-28),522,2113))
 highBeams = beam(lampUnit(sphere(10,segs=24) | move(0,0,-36),330,2131))
 bulbCaps = rubber(lampUnit(cyl(5.5,7,z0=-29),330,2131))
 caps = bright(both(box(350,8,7) | bevel(sharp,2,2) | rot(0,0,-6.5) | move(423,2137,552)))
 def lensCover(m) = m | mat("crystal",color=(.86,.9,.95),roughness=.06,alpha=.16,metallic=.1)
 covers = lensCover(_optic | move(0,14,0))
+# Fine vertical flutes on the inside of the clear lens, following its rake like the amber ribs.
+def flute(u,d,h) = tube([(u,d,549),(u,d-(h-549)*.335,h)],r=.8)
+flutes = lensCover(both(union([flute(u,d,h) for (u,d,h) in [(216,2161.8,561),(220,2161.6,568),(224,2161.4,575),(228,2161.2,581),(232,2161.0,588),(236,2160.6,595),(240,2160.3,601),(244,2159.9,608),(248,2159.6,614),(252,2159.2,621),(256,2158.9,628),(260,2158.5,634),(264,2158.2,641),(268,2157.7,646),(272,2157.2,651),(276,2156.7,655),(280,2156.1,660),(284,2155.9,661),(288,2155.7,661),(292,2155.5,661),(296,2155.4,661),(300,2155.2,661),(304,2155.0,661),(308,2154.8,661),(312,2154.7,662),(316,2154.5,662),(320,2154.3,662),(324,2154.2,662),(328,2154.0,662),(332,2153.8,662),(336,2153.6,662),(340,2153.5,662),(344,2153.3,662),(348,2153.1,662),(352,2153.0,662),(356,2152.8,662),(360,2152.6,662),(364,2152.5,662),(368,2152.3,662),(372,2152.1,663),(376,2151.9,663),(380,2151.8,663),(384,2151.6,663),(388,2151.4,663),(392,2151.3,663),(396,2151.1,663),(400,2150.8,663),(404,2150.3,663),(408,2149.8,663),(412,2149.4,663),(416,2148.9,663),(420,2148.5,663),(424,2148.0,663),(428,2147.5,663),(432,2147.1,664),(436,2146.6,664),(440,2146.2,664),(444,2145.7,664),(448,2145.2,664),(452,2144.8,664),(456,2144.3,664),(460,2143.8,664),(464,2143.4,664),(468,2142.9,664),(472,2142.5,664),(476,2142.0,664),(480,2141.5,664),(484,2141.1,664),(488,2140.6,664),(492,2140.2,665),(496,2139.7,665),(500,2139.2,665),(504,2138.8,665),(508,2138.3,665),(512,2137.8,665),(516,2137.4,665),(520,2136.9,665),(524,2136.5,665),(528,2136.0,665),(532,2135.5,665),(536,2135.1,665),(540,2134.6,665),(544,2134.2,665),(548,2133.7,665),(552,2133.2,666),(556,2132.8,666),(560,2132.3,666),(564,2131.8,666),(568,2131.4,666),(572,2130.9,666),(576,2130.5,666),(580,2130.0,666),(584,2129.2,666),(588,2128.3,666),(592,2127.5,667),(596,2126.6,667),(600,2125.8,667),(604,2124.9,667),(608,2124.1,667),(612,2123.3,668)]])))
 _flash = pairNet([lens(618,2114,554,545),lens(638,2110,606,545),lens(664,2106,670,545),lens(712,2091,667,545),lens(762,2071,658,545),lens(797,2047,640,545),lens(820,2017,610,545),lens(828,1998,587,545),lens(829,1984,560,547)])
-flashers = _flash | mat("indicator",color=(.57,.151,.008),emissive=(.12,.016,.001),metallic=.27,roughness=.21)
+flashers = _flash | mat("indicator",color=(.66,.19,0),emissive=(.15,.03,0),metallic=.2,roughness=.17)
 indicatorCovers = lensCover(_flash | move(0,7,0))
 
 # Folded returns catch a thin highlight along each wheel opening.

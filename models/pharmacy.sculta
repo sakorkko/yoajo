@@ -1,0 +1,89 @@
+# Keskustie 94 shopping block. Origin at the NW corner, +Y east along the north wall, +X south; the shopfront faces +X over the car park, the pizzeria wing faces -Y onto Keskustie.
+def white(m) = m | mat("render", color=(0.949,0.949,0.933), roughness=0.8)
+def coping(m) = m | mat("coping", color=(0.84,0.85,0.84), metallic=0.2, roughness=0.5)
+def mint(m) = m | mat("canopy", color=(0.812,0.863,0.835), metallic=0.25, roughness=0.5)
+def edge(m) = m | mat("canopy_edge", color=(0.624,0.722,0.675), metallic=0.25, roughness=0.5)
+def concrete(m) = m | mat("concrete", color=(0.788,0.784,0.761), roughness=0.85)
+def frame(m) = m | mat("frames", color=(0.369,0.549,0.471), roughness=0.5)
+def glass(m) = m | mat("glass", color=(0.243,0.29,0.267), emissive=(0.12,0.17,0.15), roughness=0.15)
+def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
+def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
+def green(m) = m | mat("pharmacy_green", color=(0.18,0.545,0.29), emissive=(0.06,0.6,0.22))
+def teal(m) = m | mat("tapiola", color=(0,0.6,0.78), emissive=(0,0.42,0.62))
+def yellow(m) = m | mat("pizza_board", color=(0.949,0.824,0.478), emissive=(0.62,0.5,0.22))
+def red(m) = m | mat("pizza_red", color=(0.78,0.13,0.09), emissive=(0.3,0.03,0.02))
+def ink(m) = m | mat("ink", color=(0.1,0.09,0.08), roughness=0.6)
+def timber(m) = m | mat("timber", color=(0.42,0.227,0.18), roughness=0.85)
+def txt(s,h) = text3d(s,height=h,depth=0.03) | rot(90,0,0)
+def south(m) = m | rot(0,0,90)
+
+# Footprint from town.json and its 0.3 m parapet inset; the east block stands 0.6 m above the shop row.
+_plan = [(0,0),(0,17.01),(-3.73,17.09),(-3.73,25.14),(-0.21,25.13),(-0.12,41.35),(22.13,41.23),(22.22,44.96),(39.43,44.89),(39.32,26.16),(24.42,26.29),(24.41,29.01),(16.46,29.02),(16.36,5.76),(13.84,5.78),(13.79,-0.06)]
+_inner = [(0.3,0.3),(0.3,17.3),(-3.43,17.38),(-3.43,24.84),(0.09,24.83),(0.18,41.05),(22.42,40.93),(22.51,44.66),(39.13,44.59),(39.02,26.46),(24.72,26.59),(24.71,29.31),(16.16,29.32),(16.06,6.06),(13.54,6.08),(13.49,0.24)]
+_east = [(-0.17,26.2),(-0.12,41.35),(22.13,41.23),(22.22,44.96),(39.43,44.89),(39.32,26.16),(24.42,26.29),(24.41,29.01),(16.46,29.02),(16.45,26.2)]
+_east_inner = [(0.13,26.5),(0.18,41.05),(22.42,40.93),(22.51,44.66),(39.13,44.59),(39.02,26.46),(24.72,26.59),(24.71,29.31),(16.16,29.32),(16.15,26.5)]
+plinth = concrete(extrude2d(_plan,-1,0.3))
+walls = white(extrude2d(_plan,0.3,5.45) | cut(extrude2d(_inner,5.15,6)))
+east_walls = white(extrude2d(_east,5.45,6.05) | cut(extrude2d(_east_inner,5.75,7)))
+copings = coping(union([extrude2d(_plan,5.45,5.52) | cut(extrude2d(_inner,5,6)) | cut(extrude2d(_east,5,6)), extrude2d(_east,6.05,6.12) | cut(extrude2d(_east_inner,5,7))]))
+roof = union([extrude2d(_inner,5.13,5.15), extrude2d(_east_inner,5.73,5.75)]) | mat("membrane", color=(0.78,0.79,0.79), roughness=0.9)
+units = metal(union([box(2.2,1.4,0.8,at=[(6,11,5.55),(8,21,5.55),(28,35,6.15),(10,36,6.15)]), cyl(0.35,1.2,segs=14,at=[(4,3.2,5.7),(13,31,6.3)]), box(1,1,0.5,at=(3,20,5.4))]))
+
+# Tower over the pizzeria corner: a single-pitch roof rising south, ribbed metal above the glazing, a mast on the high corner.
+tower = white(extrude2d([(7.8,0),(13.8,0),(13.8,12.6),(7.8,10)],0,5.8) | rot(90,0,0) | move(0,5.8,0))
+tower_cap = coping(extrude2d([(7.7,9.95),(13.9,12.55),(13.9,12.7),(7.7,10.1)],0,6) | rot(90,0,0) | move(0,5.9,0))
+def roofline(x) = 10+(x-7.8)*0.433
+ribs = white(union([box(0.06,0.08,roofline(7.95+i*0.4)-9.6,at=(7.95+i*0.4,-0.04,(roofline(7.95+i*0.4)+9.6)/2)) for i in range(15)]))
+south_ribs = white(union([box(0.08,0.06,3,at=(13.84,0.2+i*0.4,11.1)) for i in range(14)]))
+tower_glass = glass(box(2.6,0.06,3.8,at=(11.9,-0.03,7.1)))
+tower_mullions = white(union([box(0.08,0.1,3.8,at=[(10.6+i*0.867,-0.05,7.1) for i in range(4)]), box(2.6,0.1,0.08,at=[(11.9,-0.05,5.2+i*0.95) for i in range(5)])]))
+slits = glass(box(0.06,0.35,4.2,at=[(13.83,1.4,7.4),(13.83,2.1,7.4)]))
+mast = white(union([cyl(0.09,9.6,segs=10,at=(13.4,0.5,17.3)), cyl(0.05,0.6,segs=8,at=(13.4,0.5,22.3))]))
+dish = metal(union([sphere(0.4,segs=14,rings=8,at=(14,5.1,5.4)), box(0.25,0.06,0.06,at=(13.95,5.1,5.4))]))
+
+# Pizzeria: yellow boards on the tower and the shop-row fascia, lit window posters and the timber terrace on Keskustie.
+def boards(m) = union([m | move(9.6,-0.06,3.7), south(m) | move(13.86,3.4,3.1), south(m | scale(0.8,1,0.8)) | move(16.42,7.7,4.25)])
+pizza_boards = yellow(boards(box(2.6,0.06,0.85,at=(0,0.03,0))))
+pizza_name = red(boards(union([txt("TERVOLA",0.32) | move(0.42,-0.01,0.13), txt("PIZZA",0.13) | move(-0.9,-0.01,0.24), txt("KEBAB",0.13) | move(-0.9,-0.01,0.04)])))
+pizza_phone = ink(boards(txt("040 1619 313",0.2) | move(0.42,-0.01,-0.24)))
+pizza_door = glass(box(1,0.06,2.1,at=(2.7,-0.03,1.35)))
+pizza_posters = yellow(box(1.3,0.05,1.1,at=[(4.9,-0.04,1.7),(11,-0.04,1.6)]))
+pizza_frames = frame(box(1.5,0.08,1.3,at=[(4.9,-0.02,1.7),(11,-0.02,1.6),(2.7,-0.02,1.4)]) | cut(box(1.3,0.3,1.1,at=[(4.9,0,1.7),(11,0,1.6)])) | cut(box(0.86,0.3,2.1,at=(2.7,0,1.35))))
+fence = timber(union([box(8.6,0.06,0.12,at=[(8.3,-3.2,0.35+i*0.22) for i in range(4)]), box(0.12,0.12,1.1,at=[(4+i*1.43,-3.2,0.55) for i in range(7)])]))
+lamp_posts = timber(cyl(0.08,3.4,segs=10,at=[(4.6,-3.6,1.7),(10.4,-3.6,1.7)]))
+globes = lamp(sphere(0.22,segs=12,rings=8,at=[(4.6,-3.6,3.6),(10.4,-3.6,3.6)]))
+
+# Shopfront under the canopy: green-framed glazing per unit, the pharmacy's glazed double doors under its sign.
+_bays = [(6.9,1),(8.4,1.4),(11.9,4.4),(16,2.2),(18.3,2),(20.6,2),(23,1.2),(24.9,1.8),(27,1.2),(28.3,0.7)]
+shop_glass = glass(union([south(box(w,0.06,2.3,at=(0,0,1.45))) | move(16.42,y,0) for (y,w) in _bays]))
+shop_frames = frame(union([south(box(w+0.16,0.08,2.46,at=(0,0,1.45)) | cut(box(w,0.3,2.3,at=(0,0,1.45)))) | move(16.42,y,0) for (y,w) in _bays] + [box(0.08,0.08,2.3,at=[(16.46,18.3,1.45),(16.46,11.9,1.45),(16.46,13.4,1.45),(16.46,10.4,1.45)]), box(0.08,2,0.08,at=(16.46,18.3,2.3))]))
+door_handles = metal(box(0.06,0.04,0.6,at=[(16.5,18.15,1.15),(16.5,18.45,1.15)]))
+_cross = union([box(0.62,0.2,0.04,at=(0,0,0.02)), box(0.2,0.62,0.04,at=(0,0,0.02))]) | rot(90,0,0)
+pharmacy_posters = lamp(box(0.02,1.8,1,at=[(16.47,16,1.1),(16.47,20.6,1.1)]))
+poster_cross = green(south(_cross | scale(0.8,1,0.8)) | move(16.48,20.6,1.25))
+tapiola_poster = teal(box(0.02,3.6,0.9,at=(16.47,11.9,1.2)))
+no_entry = red(cyl(0.16,0.02,segs=16,axis=x,at=(16.47,19.6,1.5)))
+
+# Raised channel letters on the fascia above the canopy, lit for the car park.
+apteekki = green(union([south(txt("APTEEKKI",0.6)) | move(16.42,19.4,4.3), south(_cross) | move(16.42,16.8,4.3)]))
+_diamond = union([box(0.6,0.6,0.05) | cut(box(0.38,0.38,1)), box(0.2,0.2,0.05)]) | rot(0,0,45) | rot(90,0,0)
+tapiola = teal(union([south(_diamond) | move(16.42,10.3,4.3), south(txt("LAHITAPIOLA",0.36)) | move(16.42,12.85,4.3), box(0.03,0.06,0.06,at=[(16.43,11.47,4.58),(16.43,11.57,4.58)])]))
+physio_board = mat(box(3,0.06,0.6,at=(20.4,28.98,4.7)), "physio", color=(0.48,0.12,0.2), emissive=(0.2,0.03,0.06))
+physio = lamp(txt("FYSIOTERAPIA",0.3) | move(20.4,28.94,4.7))
+
+# Canopy on round concrete columns with globe lamps, wrapping from the pizzeria corner round the jog to the east block.
+canopy = mint(union([box(5.3,1.4,0.1,at=(16.45,5.1,3.2)), box(2.7,22.6,0.1,at=(17.75,17.1,3.2)), box(8.1,2.7,0.1,at=(20.35,27.75,3.2))]))
+fascia = edge(union([box(0.08,24.4,0.32,at=(19.1,16.2,3.12)), box(5.3,0.08,0.32,at=(21.75,26.4,3.12)), box(0.08,2.7,0.32,at=(24.4,27.75,3.12)), box(5.3,0.08,0.32,at=(16.45,4.4,3.12))]))
+_columns = [(18.85,y) for y in [5,9.6,14.2,18.8,23.4,27.7]] + [(21.3,27.7),(24.1,27.7)]
+columns = concrete(cyl(0.18,3.4,segs=14,at=[(x,y,1.45) for (x,y) in _columns]))
+posts = metal(cyl(0.035,0.45,segs=8,at=[(x,y,3.45) for (x,y) in _columns]))
+globe_lamps = lamp(sphere(0.18,segs=12,rings=8,at=[(x,y,3.82) for (x,y) in _columns]))
+downlights = lamp(box(0.5,0.5,0.03,at=[(17.6,y,3.13) for y in [7.3,11.9,16.5,21.1,25.6]] + [(22.7,27.7,3.13)]))
+walkway = mat(union([box(3,24.9,0.06,at=(17.9,16.85,0.03)), box(5.3,3.2,0.06,at=(21.75,27.65,0.03)), box(2.6,7,0.06,at=(15.1,3.8,0.03))]), "pavers", color=(0.788,0.706,0.643), roughness=0.9)
+
+# The jog and the east block's car-park face: physiotherapy door and windows, smaller windows round the back.
+side_glass = glass(union([box(1.2,0.06,2.2,at=(18.4,28.99,1.4)), box(3.4,0.06,1.5,at=(21.8,28.99,1.6)), box(2.8,0.06,1.3,at=[(x,26.16,1.6) for x in [27.6,31.8,36.4]]), box(0.06,2.4,1.3,at=[(39.4,y,1.6) for y in [30,35,40]])]))
+side_frames = frame(union([box(1.36,0.08,2.36,at=(18.4,29,1.4)) | cut(box(1.2,1,2.2,at=(18.4,29,1.4))), box(0.08,0.1,1.5,at=[(21.8,28.98,1.6),(27.6,26.15,1.6),(31.8,26.15,1.6),(36.4,26.15,1.6)])]))
+rear_doors = metal(union([box(0.08,3.2,3,at=(0,33,1.8)), box(0.08,1,2.1,at=[(0,8,1.35),(-3.73,21,1.35)]), box(1,0.08,2.1,at=(30,44.92,1.35))]))
+rear_lights = lamp(box(0.06,0.3,0.2,at=[(-0.06,33,3.6),(-0.06,8,2.7),(-3.79,21,2.7)]))
+bins = mat(box(0.8,1.2,1.2,at=[(-2.2,2+i*1.3,0.6) for i in range(3)]), "bins", color=(0.25,0.45,0.25), roughness=0.7)

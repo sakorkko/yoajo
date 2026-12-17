@@ -5,7 +5,7 @@ import {addBuildings} from './buildings.js'
 import {addChurches} from './churches.js'
 import {townProps} from './townProps.js'
 import {altitude} from './elevation.js'
-import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,outer,paint,paved,point,polar,ring,ringEnd,rural,splitterOutline} from './stage.js'
+import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,outer,paint,paved,point,polar,ringEnd,rural,splitterOutline} from './stage.js'
 
 // Sample both edges of each road so that pavement follows the graded ground.
 export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
@@ -14,7 +14,7 @@ export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
   const lamps=townProps(scene)
   type Shade=number|number[]
   const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],indices:[] as number[]})
-  const road=buffer(),lawn=buffer()
+  const road=buffer(),lawn=buffer(),apron=buffer()
   function vertex(x:number,y:number,z:number,u:number,v:number,shade:Shade,to=road){
     to.pos.push(x,y,z);to.uv.push(u,v);to.colors.push(...typeof shade==='number'?[shade,shade,shade]:shade)
   }
@@ -64,7 +64,7 @@ export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
   // grass verge (shade 0), gravel margin, then the shared path on the west and the footway on the east.
   // Elsewhere: carriageway, gutter, granite kerb and the path behind it; on the rural west edge a gravel
   // shoulder instead, and setts in the gutters over the last 50 m before the roundabout.
-  const granite=2.2,brick=[1.05,.5,.4],gravel=[1.5,1.42,1.25],setts=[1.75,1.72,1.66],pavers=[1.9,1.86,1.78]
+  const granite=2.2,brick=[1.05,.5,.4],gravel=[1.5,1.42,1.25],setts=[1.75,1.72,1.66],pavers=[1.5,1.47,1.42]
   // Bands at `s` laid out as at station `at`, so both ends of a strip have the same layout.
   function bands(s:number,side:number,at=s){
     const i=island(s),k=kerbOffset(s,side),wild=rural(at,side),out=wild?4.9:outer(s,side)
@@ -114,7 +114,7 @@ export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
   annulus(7.6,7.8,granite,()=>.15)
   annulus(7.8,7.82,granite,r=>r<7.81?.15:.07)
   annulus(7.82,8.3,brick,()=>.07)
-  annulus(8.3,12,setts,()=>.07)
+  annulus(8.3,12,1,()=>.07,0,360,apron)
   annulus(12,12.2,granite,r=>r<12.1?.07:0)
   annulus(12.2,19,1,()=>0)
   arms.forEach(([,,mouth,half],i)=>{
@@ -147,6 +147,16 @@ export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
   const turf=new T.TextureLoader().load('./grass_ground.webp')
   turf.colorSpace=T.SRGBColorSpace;turf.wrapS=turf.wrapT=T.RepeatWrapping;turf.anisotropy=8
   mesh(lawn,new T.MeshStandardMaterial({map:turf,roughness:1,side:T.DoubleSide,vertexColors:true}))
+  // Grey granite setts, 20 cm on the apron's 8 m texture repeat.
+  let seed=7
+  const random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
+  mesh(apron,new T.MeshStandardMaterial({roughness:.85,side:T.DoubleSide,vertexColors:true,map:paint(1024,1024,(c,w,h)=>{
+    c.fillStyle='#3d3e40';c.fillRect(0,0,w,h)
+    for(let j=0;j<40;j++)for(let i=-1;i<40;i++){
+      const g=105+random()*55|0
+      c.fillStyle=`rgb(${g},${g},${g+5})`;c.fillRect(i*25.6+(j%2)*12.8+1.6,j*25.6+1.6,22.4,22.4)
+    }
+  })}))
 
   const steel=new T.MeshStandardMaterial({color:0x90979b,metalness:.4})
   const parts=[]

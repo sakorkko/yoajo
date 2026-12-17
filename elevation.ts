@@ -826,10 +826,11 @@ function terrain(x: number, z: number) {
   )
 }
 
-// Keskustie crosses the stream on a 46 m embankment over a culvert, which its profile bridges level.
-const culvert = (x: number, z: number) => {
+// Keskustie crosses the stream on an embankment over a culvert: its profile bridges the 46 m over the
+// stream level, and the fill and its banks cover the water there.
+function culvert(x: number, z: number, along = 23, across = 6.55) {
   const dx = x - 1077.6, dz = z + 130.2
-  return Math.abs(-.554 * dx + .8325 * dz) < 23 && Math.abs(.8325 * dx + .554 * dz) < 6.55
+  return Math.abs(-.554 * dx + .8325 * dz) < along && Math.abs(.8325 * dx + .554 * dz) < across
 }
 
 // Roads are graded: each way gets a smooth profile along its length, flat across, and the ground
@@ -858,7 +859,7 @@ export function altitude(x: number, z: number) {
   return (terrain(x, z) * (1 - main) + bilinear(p1, x, z)) * (1 - local) + bilinear(p2, x, z) * (1 - core)
 }
 
-// Water, rasterised by scanline, keeps its surveyed bed.
+// Water, rasterised by scanline, keeps its surveyed bed except under the culvert's fill.
 const open = new Float32Array(gw * gh).fill(1)
 const river = town.river
 for (let j = 0; j < gh; j++) {
@@ -869,7 +870,7 @@ for (let j = 0; j < gh; j++) {
   }
   cuts.sort((a, b) => a - b)
   for (let k = 0; k + 1 < cuts.length; k += 2)
-    for (let i = Math.max(0, Math.ceil((cuts[k] - gx) / cell)); i <= Math.min(gw - 1, (cuts[k + 1] - gx) / cell); i++) open[j * gw + i] = 0
+    for (let i = Math.max(0, Math.ceil((cuts[k] - gx) / cell)); i <= Math.min(gw - 1, (cuts[k + 1] - gx) / cell); i++) open[j * gw + i] = +culvert(gx + i * cell, z, 30, 20)
 }
 // Soften the mask over a few metres, so grading eases out at the shore.
 for (const stride of [1, gw]) {

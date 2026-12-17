@@ -59,6 +59,14 @@ function keepRight() {
   })
 }
 
+// A give-way triangle in a lane, its point towards v = 0.
+function giveWay() {
+  return paint(256, 384, (c, w, h) => {
+    c.strokeStyle = '#edede9'; c.lineWidth = 34; c.lineJoin = 'miter'
+    c.beginPath(); c.moveTo(w / 2, h - 22); c.lineTo(22, 22); c.lineTo(w - 22, 22); c.closePath(); c.stroke()
+  })
+}
+
 // Lengthwise road legend reading towards v = 0 with its letter tops towards u = 1.
 function legend(text: string) {
   return paint(128, 512, (c, w, h) => {
@@ -297,6 +305,7 @@ export function townProps(scene: THREE.Scene) {
     model(bench, 0, 0)
     model(litterBin, 0.04, -1.34)
   }
+  decal(ringEnd - 27, ringEnd - 23.5, 0.9, 3.3, new THREE.MeshStandardMaterial({ map: giveWay(), alphaTest: 0.5, roughness: 0.9 }))
   // Road number legends in the west lane read northwards, the street name southwards.
   for (const [text, stations, flip] of [['19571', [229, 353, 465, 603], false], ['Keskustie', [380, 515], true]] as const) {
     const material = new THREE.MeshStandardMaterial({ map: legend(text), alphaTest: 0.5, roughness: 0.9 })

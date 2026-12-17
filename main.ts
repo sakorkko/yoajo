@@ -294,9 +294,11 @@ for(const b of document.querySelectorAll<HTMLElement>('[data-key]')){
 world.onpointerdown=e=>{world.setPointerCapture(e.pointerId);dragging=true}
 world.onpointermove=e=>{if(dragging)orbit+=e.movementX*.008}
 world.onlostpointercapture=()=>dragging=false
-window.addEventListener('blur',()=>{
-  keys.clear()
-  if(!dialog.open&&garage.hidden&&(started||music))pause()
+// Losing focus drops held keys so the car can't drive on by itself. Only a hidden tab opens the menu:
+// embedded browsers (like an editor's preview panel) blur the page whenever the host app takes focus.
+window.addEventListener('blur',()=>keys.clear())
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&!dialog.open&&garage.hidden&&(started||music))pause()
 })
 
 function hud(gas:boolean,slide:boolean){

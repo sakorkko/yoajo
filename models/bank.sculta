@@ -1,0 +1,83 @@
+# Keskustie 95: the OP bank hall, the two-storey yellow block on its north and the SW wing. Origin at the NW corner of the yellow block, +X south along Keskustie, +Y east; the street front faces +Y.
+def brick(m) = m | mat("brick", color=(0.886,0.8,0.557), roughness=0.85)
+def tile(m) = m | mat("tiles", color=(0.478,0.208,0.188), roughness=0.7)
+def boards(m) = m | mat("boards", color=(0.933,0.824,0.478), roughness=0.75)
+def white(m) = m | mat("white", color=(0.949,0.949,0.933), roughness=0.6)
+def plinth(m) = m | mat("plinth", color=(0.235,0.243,0.251), roughness=0.85)
+def frame(m) = m | mat("frames", color=(0.227,0.188,0.157), roughness=0.5)
+def glass(m) = m | mat("glass", color=(0.17,0.2,0.19), emissive=(0.22,0.2,0.15), roughness=0.15)
+def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
+def orange(m) = m | mat("op_orange", color=(1,0.416,0.075), emissive=(0.95,0.3,0.03))
+def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
+# Letters stand up facing the street (+Y) and read towards the north (-X).
+def east(m) = m | rot(90,0,0) | rot(0,0,180)
+def txt(s,h) = east(text3d(s,height=h,depth=0.05))
+# Equal-pitch hipped roof over x0..x1, y0..y1 with its eaves at z: the intersection of two gable prisms.
+def hip(x0,x1,y0,y1,z,s) = extrude2d([(y0,0),(y1,0),((y0+y1)/2,s*(y1-y0)/2)],x0,x1) | rot(90,0,0) | rot(0,0,90) | intersect(extrude2d([(x0,0),(x1,0),((x0+x1)/2,s*(x1-x0)/2)],-y1,-y0) | rot(90,0,0)) | move(0,0,z)
+# Gable prism with its ridge along X.
+def gable(x0,x1,y0,y1,z,h) = extrude2d([(y0,0),(y1,0),((y0+y1)/2,h)],x0,x1) | rot(90,0,0) | rot(0,0,90) | move(0,0,z)
+# OP mark: an orange disc with a white ring and upright bar, facing +Y.
+def op_disc(r,t) = cyl(r,t,segs=40,axis=y)
+def op_mark(r) = union([torus(r*0.42,r*0.09,segs=32,rings=8) | rot(90,0,0), box(r*0.17,r*0.04,r*1.3)])
+
+# Bank hall: 18 m deep under one hipped roof, eaves at 3.4 m and 2 m over the colonnade.
+slope = 0.392
+walls = brick(box(27.6,15.85,3.4,at=(35.8,-0.375,1.7)))
+base = plinth(union([box(27.7,15.95,0.7,at=(35.8,-0.375,-0.2)), box(28.2,2.1,0.5,at=(35.98,8.6,-0.2))]))
+roof = tile(hip(21.88,50.6,-8.83,9.55,3.4,slope))
+fascia = white(box(28.72,18.48,0.28,at=(36.24,0.36,3.3)) | cut(box(28.4,18.16,1,at=(36.24,0.36,3.3))))
+soffit = white(box(28.6,2,0.04,at=(36.24,8.55,3.2)))
+posts = white(cyl(0.08,3.2,segs=12,at=[(x,9.25,1.6) for x in [24.4,29.6,32.2,37.8,43.4,49.2]]))
+downlights = lamp(box(0.9,0.12,0.03,at=[(23+i*2.6,8.4,3.17) for i in range(11)]))
+gutter = white(union([box(28.72,0.14,0.14,at=(36.24,9.68,3.25)), cyl(0.05,3.2,segs=8,at=(46.3,7.7,1.6))]))
+
+# Entrance cross-gable over the doors: yellow vertical boarding, white X-truss and barge boards.
+dormer = tile(extrude2d([(30.9,0),(39.1,0),(35,2.05)],-8.25,-1) | cut(extrude2d([(31.3,-0.1),(38.7,-0.1),(35,1.85)],-8.5,-7.7)) | rot(90,0,0) | move(0,0,4.05))
+gable_face = boards(extrude2d([(31.3,0),(38.7,0),(35,1.85)],-7.78,-1) | rot(90,0,0) | move(0,0,4.05))
+battens = frame(box(0.03,0.03,1.8,at=[(31.6+i*0.3,7.79,4.95) for i in range(24)]) | intersect(extrude2d([(31.3,0),(38.7,0),(35,1.85)],-7.9,-7.7) | rot(90,0,0) | move(0,0,4.05)))
+barge = white(union([tube([(30.95,8.27,4.05),(35,8.27,6.1),(39.05,8.27,4.05)],r=0.09,segs=8), box(7.4,0.16,0.18,at=(35,7.86,4.1))]))
+truss = white(union([box(0.12,0.08,1.65,at=(35,7.84,5.03)), tube([(32.6,7.84,4.3),(35,7.84,5.15),(37.4,7.84,4.3)],r=0.05,segs=6), tube([(33.4,7.84,5.15),(35,7.84,4.55),(36.6,7.84,5.15)],r=0.05,segs=6)]))
+skylight = glass(box(3,1.6,0.08,at=(46.6,7.6,3.95)))
+
+# Full-height bronze-framed glazing along the street, brick piers at the south end around the ATM.
+glazing = glass(box(20.4,0.06,2.5,at=(34.6,7.58,1.65)))
+mullions = frame(union([box(0.09,0.12,2.6,at=[(24.4+i*1.6,7.62,1.65) for i in range(13)]), box(20.5,0.12,0.12,at=[(34.6,7.62,h) for h in [0.4,2.9]])]))
+doors = frame(union([box(0.08,0.14,2.15,at=[(x,7.66,1.07) for x in [34,35,36]]), box(2.1,0.14,0.1,at=(35,7.66,2.15))]))
+mat_well = plinth(box(2.6,1.6,0.03,at=(35,8.4,0.02)))
+atm = union([plinth(box(1,0.2,1.5,at=(46.4,7.65,1.25))), lamp(box(0.5,0.05,0.35,at=(46.4,7.77,1.5)))])
+decals = orange(op_disc(0.2,0.01) | move(0,7.62,1.5) | array(5,step=(3.2,0,0)) | move(26.6,0,0))
+decal_marks = white(op_mark(0.2) | scale(1,0.3,1) | move(0,7.64,1.5) | array(5,step=(3.2,0,0)) | move(26.6,0,0))
+euro = union([op_disc(0.3,0.05) | move(49.7,9.75,3.3) | mat("atm_blue", color=(0.16,0.27,0.62), emissive=(0.06,0.12,0.4)), white(union([torus(0.13,0.03,segs=24,rings=6) | rot(90,0,0) | cut(box(0.14,1,0.14,at=(-0.12,0,0))), box(0.24,0.04,0.035,at=[(0.06,0,h) for h in [-0.035,0.035]])]) | move(49.7,9.79,3.3))])
+south_windows = union([glass(box(0.06,1.6,1.2,at=(49.62,y,1.7))) for y in [-5,-1]])
+
+# Roof signage: lit capitals on a frame along the ridge, the OP disc on a stalk at the south end, the clock display at the north.
+ridge_z = 3.4 + slope*9.19
+letters = lamp(txt("TERVOLAN OSUUSPANKKI",0.55) | scale(0.75,1,1) | move(36,0.6,ridge_z+0.95))
+sign_frame = metal(union([box(7.2,0.08,0.08,at=(36,0.5,ridge_z+0.62)), box(0.06,0.06,0.9,at=[(x,0.5,ridge_z+0.2) for x in [33,35,37,39]])]))
+chimney = brick(box(1.1,1.1,1.6,at=(43.5,0.3,ridge_z-0.9)))
+stalk = metal(cyl(0.2,1.1,segs=16,at=(43.5,0.3,ridge_z+0.45)))
+ball = orange(op_disc(0.55,0.28) | move(43.5,0.3,ridge_z+1.55))
+ball_marks = white(union([op_mark(0.55) | move(43.5,0.46,ridge_z+1.55), op_mark(0.55) | move(43.5,0.14,ridge_z+1.55)]))
+display = union([plinth(box(1.5,0.2,0.5,at=(27.8,1.2,ridge_z-0.6))), txt("15.54",0.3) | move(27.8,1.32,ridge_z-0.6) | mat("led", color=(0.9,0.15,0.1), emissive=(1,0.1,0.05))])
+mast = metal(tube([(39,-1.5,ridge_z-0.5),(39,-1.5,ridge_z+2.4)],r=0.03,segs=6))
+
+# Two-storey yellow timber block: tiled gable roof with N and S gables, shop canopy on white posts along the street.
+block = boards(box(21.88,7.55,6.3,at=(10.94,3.775,3.15)))
+block_base = plinth(box(21.98,7.65,0.7,at=(10.94,3.775,-0.2)))
+block_roof = tile(gable(-0.5,22.38,-0.6,8.15,6.15,2.85))
+corners = white(box(0.16,0.16,6.3,at=[(-0.01,-0.01,3.15),(-0.01,7.56,3.15),(21.89,-0.01,3.15),(21.89,7.56,3.15)]))
+eaves = white(box(22.88,0.2,0.22,at=[(10.94,y,6.1) for y in [-0.6,8.15]]))
+canopy = tile(extrude2d([(7.4,3.65),(9.58,3.0),(9.58,2.9),(7.4,3.5)],0.1,21.88) | rot(90,0,0) | rot(0,0,90))
+canopy_posts = white(box(0.14,0.14,2.95,at=[(x,9.35,1.45) for x in [0.4,5.5,10.8,16.2,21.4]]))
+canopy_lights = lamp(box(0.7,0.12,0.03,at=[(2.5+i*4.4,8.5,3.1) for i in range(5)]))
+shopfronts = glass(box(3.2,0.06,1.8,at=[(x,7.58,1.45) for x in [2.6,12.6,18.4]]))
+shop_doors = frame(box(1.1,0.08,2.1,at=[(x,7.6,1.05) for x in [6.2,15.2]]))
+upper = glass(union([box(1.7,0.06,1.25,at=[(x,7.58,4.7) for x in [2.4,7.2,12.4,18.2]]), box(1.3,0.06,1.2,at=[(x,-0.03,4.7) for x in [3,9,15,19]]), box(0.06,1.2,1.2,at=[(-0.03,y,4.7) for y in [2,5.6]])]))
+upper_trim = white(union([box(1.9,0.1,1.45,at=[(x,7.56,4.7) for x in [2.4,7.2,12.4,18.2]]) | cut(box(1.7,1,1.25,at=[(x,7.6,4.7) for x in [2.4,7.2,12.4,18.2]]))]))
+vents = tile(box(0.9,0.6,0.7,at=[(6,2.5,8.4),(17.5,4.5,8.3)]))
+
+# SW wing behind the bank: single storey, brick, its own hipped roof.
+wing = brick(box(11.1,17.6,3.2,at=(47.6,-17.1,1.6)))
+wing_base = plinth(box(11.2,17.5,0.7,at=(47.6,-17.2,-0.2)))
+wing_roof = tile(hip(41.8,53.38,-26.07,-8.3,3.2,slope))
+wing_windows = glass(box(1.4,0.06,1.2,at=[(x,-25.93,1.7) for x in [44,47,50]]))

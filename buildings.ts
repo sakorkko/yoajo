@@ -2,11 +2,11 @@ import {paint} from './stage.js'
 import * as T from 'three/webgpu'
 import town from './town.js'
 import {altitude} from './elevation.js'
-import {kmarket,sale} from './models.js'
+import {bank,kmarket,sale} from './models.js'
 
 const {buildings,route}=town
 // Modelled stores replace the generic box. Each model's origin is its footprint's first vertex, with Sculta +Y along the first edge.
-const stores=new Map([['K-Market Tervola',kmarket],['Sale',sale]])
+const stores=new Map([['K-Market Tervola',kmarket],['Sale',sale],['Tervolan Osuuspankki',bank]])
 const housing=[
   [0x9b4332,0x44484c,0xf2e5d0], [0xc6aa73,0x693e35,0xf4ead8],
   [0xbfc6bf,0x414951,0xf2efe2], [0xd6c6b3,0x555351,0xe6e1d4],
@@ -150,11 +150,11 @@ function textures(){
   const signMap=paint(1024,128*signs.length,(c,w)=>{
     for(let i=0;i<signs.length;i++){
       const name=signs[i],y=i*128
-      const pharmacy=name.includes('Apteekki'),bank=name.includes('Osuuspankki')
-      const background=pharmacy?'#006a50':bank?'#e35215':'#efe7dc'
+      const pharmacy=name.includes('Apteekki')
+      const background=pharmacy?'#006a50':'#efe7dc'
       c.fillStyle=background;c.fillRect(0,y,w,128)
       c.fillStyle='#cbc5b7';c.fillRect(0,y+115,w,9)
-      c.fillStyle=pharmacy||bank?'#fff9e8':'#233447'
+      c.fillStyle=pharmacy?'#fff9e8':'#233447'
       c.textBaseline='middle';c.textAlign='center'
       c.font='800 72px Arial, sans-serif'
       c.fillText(pharmacy?'✚  TERVOLAN APTEEKKI':name,w/2,y+61,w-52)

@@ -82,7 +82,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
       for(const {under} of rigs)under.color.set(color)
       neon.material.color.set(color)
     },
-    update(braking:boolean,drifting:boolean,dt:number,axle:T.Vector3){
+    update(braking:boolean,drifting:boolean,dt:number,axle:T.Vector3,focus:T.Vector3=car.position){
       contact.visible=neon.visible=Object.values(coupes).some(coupe=>coupe.visible)
       for(const sprite of smoke)if(sprite.visible){
         sprite.scale.addScalar(dt*2.7)
@@ -102,7 +102,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
           sprite.visible=true
         }
       }
-      const pos=car.position
+      const pos=focus
       lamps.sort((a,b)=>a.distanceToSquared(pos)-b.distanceToSquared(pos))
       lights.forEach((light,i)=>{
         light.position.copy(lamps[i])

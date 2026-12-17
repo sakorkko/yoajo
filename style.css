@@ -15,7 +15,7 @@ body{margin:0;overflow:hidden;user-select:none;touch-action:none}
 button{cursor:pointer;pointer-events:auto;font:inherit;color:inherit;border:0;background:#0b1124c9;padding:0}
 button:hover,#radio[aria-pressed=true]{color:var(--accent)}
 svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
-header,nav,#gps,#dial,#prompt,#touch{position:absolute}
+header,nav,#gps,#dial,#hint,#prompt,#touch{position:absolute}
 header,nav{top:var(--pad)}
 header{left:var(--pad)}
 nav{display:flex;right:var(--pad);gap:7px}
@@ -32,6 +32,8 @@ nav span{font-size:14px;padding-right:2px}
 #speed{font-size:3.58em;line-height:.96;letter-spacing:-.03em;padding-right:.07em}
 #dial small{font:800 .59em Barlow;letter-spacing:.18em;color:#bbcede}
 #odo{font:600 .56em Barlow;letter-spacing:.12em;margin-top:8%;color:#e3efff}
+#hint{display:flex;align-items:center;gap:8px;bottom:calc(var(--pad) + 34px);left:50%;transform:translateX(-50%);padding:6px 14px 6px 8px;border-radius:9px;background:#0b1124d6;border:1px solid #56fff066;backdrop-filter:blur(10px);white-space:nowrap;font-size:13px;letter-spacing:.4px;box-shadow:0 4px 16px #0008}
+#hint kbd{margin-left:0;color:var(--accent);border-color:#56fff088}
 #prompt{display:flex;align-items:center;gap:6px;bottom:var(--pad);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;text-shadow:0 2px 4px black}
 kbd{font:800 12px Barlow;border-radius:4px;background:#0d1020bb;border:1px solid #ffffff73;padding:4px 6px;min-width:24px;text-align:center;margin-left:12px}
 kbd+kbd{margin-left:-3px}
@@ -61,11 +63,12 @@ a{color:inherit}
 #touch{display:none}
 [hidden]{display:none!important}
 @media(pointer:coarse),(max-width:760px){
- #prompt,.help{display:none}
+ #prompt,#hint,.help{display:none}
  #touch{display:flex;bottom:15px;left:15px;right:15px;gap:8px}
  #touch button{width:clamp(46px,11vw,75px);height:57px;font-size:32px;background:#10171ea6;border:1px solid #fff8;border-radius:9px}
  #touch button[data-key="ShiftLeft"]{margin-left:auto;font-size:18px}
  #touch #horn{position:absolute;bottom:65px;left:0;font-size:15px;height:40px}
+ #touch #foot{position:absolute;bottom:65px;right:0;font-size:15px;height:40px;border-color:#56fff088;color:var(--accent)}
  #touch #handbrake{font-size:18px}
  #touch button:active{color:var(--accent)}
  #gps,#dial{bottom:80px;width:105px}#dial{font-size:11px}#street{font-size:14px}

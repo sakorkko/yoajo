@@ -1,0 +1,322 @@
+import * as T from 'three/webgpu'
+import {groundHeight,pointBlocked} from './surfaces.js'
+import type {Vehicle} from './driving.js'
+
+export const WALK_SPEED=1.6
+export const SPRINT_SPEED=5.5
+export const JUMP_SPEED=6
+export const GRAVITY=18
+export const FOOT_RADIUS=.34
+export const ENTER_RANGE=2.4
+export const EXIT_MAX_SPEED=1.5
+
+export type Walker={
+  active:boolean
+  pos:T.Vector3
+  vy:number
+  grounded:boolean
+  facing:number
+  yaw:number
+  pitch:number
+  speed:number
+  sprint:boolean
+  phase:number
+  distance:number
+  view:number
+  camDist:number
+}
+
+export type FootInput={
+  forward:number
+  right:number
+  sprint:boolean
+  jump:boolean
+}
+
+export function createWalker():Walker{
+  return {
+    active:false,pos:new T.Vector3(),vy:0,grounded:true,
+    facing:0,yaw:0,pitch:-.18,speed:0,sprint:false,
+    phase:0,distance:0,view:0,camDist:3.4,
+  }
+}
+
+function carDims(v:Pick<Vehicle,'bus'|'cycling'>){
+  return {w:v.bus?1.31:v.cycling?.56:.97,l:v.bus?6:v.cycling?.97:2.22}
+}
+
+// Horizontal distance from (x, z) to the outer edge of the vehicle's oriented bounding box.
+export function carDistance(x:number,z:number,v:Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'>){
+  const dx=x-v.pos.x,dz=z-v.pos.z
+  const c=Math.cos(v.angle),s=Math.sin(v.angle)
+  const lx=dx*c+dz*s,lz=dx*s-dz*c
+  const {w,l}=carDims(v)
+  return Math.hypot(Math.max(0,Math.abs(lx)-w),Math.max(0,Math.abs(lz)-l))
+}
+
+const ring=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4)*FOOT_RADIUS,Math.sin(i*Math.PI/4)*FOOT_RADIUS] as const)
+
+// Circle collision against the world raster, crossings and the parked player vehicle.
+export function footBlocked(x:number,z:number,y?:number,v?:Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'>){
+  if(v&&carDistance(x,z,v)<FOOT_RADIUS)return true
+  if(pointBlocked(x,z,y))return true
+  for(const [ox,oz] of ring)if(pointBlocked(x+ox,z+oz,y))return true
+  return false
+}
+
+export function canExitCar(v:Pick<Vehicle,'speed'>){
+  return Math.abs(v.speed)<EXIT_MAX_SPEED
+}
+
+export function canEnterCar(w:Walker,v:Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'>){
+  return w.active&&carDistance(w.pos.x,w.pos.z,v)<=ENTER_RANGE&&Math.abs(w.pos.y-v.pos.y)<3
+}
+
+// Place the player beside the parked vehicle on the driver's side, falling back around the perimeter.
+export function exitCar(w:Walker,v:Vehicle){
+  if(w.active||!canExitCar(v))return false
+  const {w:cw,l:cl}=carDims(v)
+  const door=v.bus?4.2:.1
+  const c=Math.cos(v.angle),s=Math.sin(v.angle)
+  const spots:[number,number][]=[
+    [-(cw+.72),door],[cw+.72,door],[0,-(cl+.85)],[0,cl+.85],[-(cw+1.2),0],[cw+1.2,0],
+  ]
+  for(const [lx,lz] of spots){
+    const px=v.pos.x+lx*c+lz*s,pz=v.pos.z+lx*s-lz*c
+    const py=groundHeight(px,pz,v.pos.y)
+    if(!footBlocked(px,pz,py,v)){
+      v.speed=v.slip=v.steer=v.lift=0
+      w.active=true;w.pos.set(px,py,pz)
+      w.vy=0;w.grounded=true
+      w.yaw=w.facing=v.angle;w.pitch=-.18
+      w.speed=0;w.sprint=false;w.phase=0;w.view=0;w.camDist=3.4
+      return true
+    }
+  }
+  return false
+}
+
+export function enterCar(w:Walker,v:Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'>,force=false){
+  if(!w.active)return false
+  if(!force&&!canEnterCar(w,v))return false
+  w.active=false;w.vy=0;w.speed=0;w.sprint=false;w.grounded=true
+  return true
+}
+
+function wrapAngle(a:number){
+  return Math.atan2(Math.sin(a),Math.cos(a))
+}
+
+// Advance on-foot horizontal movement, wall sliding, ground following and jump physics.
+export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'>){
+  let f=input.forward,r=input.right
+  const mag=Math.hypot(f,r)
+  if(mag>1){f/=mag;r/=mag}
+  const moving=mag>.01
+  const top=input.sprint?SPRINT_SPEED:WALK_SPEED
+  const moveSpeed=moving?top*Math.min(1,mag):0
+  w.sprint=moving&&input.sprint
+  let moved=0
+  if(moving){
+    const dx=f*Math.sin(w.yaw)+r*Math.cos(w.yaw)
+    const dz=-f*Math.cos(w.yaw)+r*Math.sin(w.yaw)
+    const ox=w.pos.x,oz=w.pos.z
+    const nx=ox+dx*moveSpeed*dt,nz=oz+dz*moveSpeed*dt
+    if(!footBlocked(nx,nz,w.pos.y,v)){
+      w.pos.x=nx;w.pos.z=nz
+    }else if(!footBlocked(nx,oz,w.pos.y,v)){
+      w.pos.x=nx
+    }else if(!footBlocked(ox,nz,w.pos.y,v)){
+      w.pos.z=nz
+    }
+    moved=Math.hypot(w.pos.x-ox,w.pos.z-oz)
+    w.distance+=moved
+    if(moved>1e-5)w.phase+=moved*(w.sprint?2.1:3.2)
+    const targetFacing=Math.atan2(dx,-dz)
+    w.facing+=wrapAngle(targetFacing-w.facing)*(1-Math.exp(-14*dt))
+  }else if(w.view===1){
+    w.facing=w.yaw
+  }
+  const actualSpeed=dt>0?moved/dt:0
+  w.speed=T.MathUtils.damp(w.speed,actualSpeed,moving?18:16,dt)
+
+  const gh=groundHeight(w.pos.x,w.pos.z,w.pos.y)
+  if(w.grounded){
+    if(input.jump){
+      w.vy=JUMP_SPEED
+      w.grounded=false
+    }else if(w.pos.y-gh>.35){
+      w.grounded=false
+    }else{
+      w.pos.y=Math.abs(w.pos.y-gh)<.005?gh:T.MathUtils.damp(w.pos.y,gh,26,dt)
+      w.vy=0
+    }
+  }
+  if(!w.grounded){
+    w.vy-=GRAVITY*dt
+    w.pos.y+=w.vy*dt
+    const land=groundHeight(w.pos.x,w.pos.z,w.pos.y)
+    if(w.vy<=0&&w.pos.y<=land){
+      w.pos.y=land;w.vy=0;w.grounded=true
+    }
+  }
+  return moved
+}
+
+// Position the camera for third-person (with wall pull-in) or first-person walking.
+export function updateFootCamera(w:Walker,camera:T.PerspectiveCamera,dt:number){
+  const cp=Math.cos(w.pitch),sp=Math.sin(w.pitch)
+  const fx=Math.sin(w.yaw)*cp,fy=sp,fz=-Math.cos(w.yaw)*cp
+  if(w.view===1){
+    const bob=w.grounded&&w.speed>.2?Math.sin(w.phase*2)*(w.sprint?.035:.018):0
+    const eyeY=w.pos.y+1.62+bob
+    camera.position.set(w.pos.x,eyeY,w.pos.z)
+    camera.lookAt(w.pos.x+fx*10,eyeY+fy*10,w.pos.z+fz*10)
+    camera.fov=T.MathUtils.damp(camera.fov,w.sprint?68:64,10,dt)
+    camera.updateProjectionMatrix()
+    return
+  }
+  const pivotX=w.pos.x,pivotY=w.pos.y+1.52,pivotZ=w.pos.z
+  const want=3.4+Math.max(0,1-camera.aspect)*1.4
+  let maxDist=want
+  for(let d=.4;d<=want;d+=.2){
+    if(pointBlocked(pivotX-fx*d,pivotZ-fz*d,pivotY)){
+      maxDist=Math.max(.55,d-.35)
+      break
+    }
+  }
+  w.camDist=T.MathUtils.damp(w.camDist,maxDist,maxDist<w.camDist?24:9,dt)
+  const cx=pivotX-fx*w.camDist,cz=pivotZ-fz*w.camDist
+  const cy=Math.max(pivotY-fy*w.camDist,groundHeight(cx,cz,pivotY)+.28)
+  camera.position.set(cx,cy,cz)
+  camera.lookAt(pivotX+fx*6,pivotY+fy*6,pivotZ+fz*6)
+  camera.fov=T.MathUtils.damp(camera.fov,w.sprint?58:54,10,dt)
+  camera.updateProjectionMatrix()
+}
+
+// Simple low-poly person facing -Z with feet at y = 0, dark jacket, jeans and beanie.
+export function createPerson(){
+  const mat=(color:number,roughness=.85,lift=.08)=>{
+    const c=new T.Color(color)
+    return new T.MeshStandardMaterial({color:c,roughness,emissive:c.clone().multiplyScalar(lift)})
+  }
+  const jacket=mat(0x273242,.82,.1)
+  const trim=mat(0x4a5b72,.75,.12)
+  const jeans=mat(0x2f4e78,.88,.1)
+  const boot=mat(0x1f1d20,.8,.06)
+  const skin=mat(0xdfae91,.76,.1)
+  const beanie=mat(0x473342,.92,.11)
+  const cuff=mat(0x5d4456,.92,.11)
+  const eye=mat(0x151820,.4,.02)
+
+  const add=(parent:T.Object3D,geo:T.BufferGeometry,m:T.Material,x:number,y:number,z:number)=>{
+    const mesh=new T.Mesh(geo,m)
+    mesh.position.set(x,y,z)
+    mesh.castShadow=mesh.receiveShadow=true
+    parent.add(mesh)
+    return mesh
+  }
+
+  const group=new T.Group()
+  group.visible=false
+  const body=new T.Group()
+  group.add(body)
+
+  // Torso, jacket hem, collar, zipper and folded hood.
+  add(body,new T.BoxGeometry(.42,.54,.24),jacket,0,1.14,0)
+  add(body,new T.BoxGeometry(.44,.14,.26),jacket,0,.86,0)
+  add(body,new T.CylinderGeometry(.11,.135,.08,8),trim,0,1.43,0)
+  add(body,new T.BoxGeometry(.035,.5,.02),trim,0,1.12,-.122)
+  add(body,new T.BoxGeometry(.26,.13,.09),jacket,0,1.36,.135)
+
+  // Head and knitted beanie.
+  const head=new T.Group()
+  head.position.set(0,1.55,0)
+  body.add(head)
+  const skull=add(head,new T.SphereGeometry(.115,10,8),skin,0,0,0)
+  skull.scale.set(.95,1.08,.98)
+  add(head,new T.BoxGeometry(.026,.032,.028),skin,0,-.01,-.108)
+  for(const s of [-1,1])add(head,new T.BoxGeometry(.022,.022,.015),eye,s*.038,.02,-.104)
+  const cap=add(head,new T.SphereGeometry(.124,10,8,0,Math.PI*2,0,Math.PI*.58),beanie,0,.03,.005)
+  cap.rotation.x=.18
+  const band=add(head,new T.CylinderGeometry(.122,.124,.052,10),cuff,0,.04,.005)
+  band.rotation.x=.18
+  add(head,new T.SphereGeometry(.032,8,6),beanie,0,.155,.028)
+
+  // Arms pivoted at shoulders.
+  const makeArm=(side:number)=>{
+    const arm=new T.Group()
+    arm.position.set(side*.27,1.37,0)
+    add(arm,new T.BoxGeometry(.115,.5,.12),jacket,0,-.23,0)
+    add(arm,new T.BoxGeometry(.12,.05,.125),trim,0,-.48,0)
+    add(arm,new T.BoxGeometry(.082,.095,.088),skin,0,-.545,0)
+    body.add(arm)
+    return arm
+  }
+  const leftArm=makeArm(-1),rightArm=makeArm(1)
+
+  // Legs pivoted at hips; boot sole rests at y = 0.
+  const makeLeg=(side:number)=>{
+    const leg=new T.Group()
+    leg.position.set(side*.11,.84,0)
+    add(leg,new T.BoxGeometry(.155,.72,.17),jeans,0,-.36,0)
+    add(leg,new T.BoxGeometry(.145,.125,.23),boot,0,-.7775,-.03)
+    group.add(leg)
+    return leg
+  }
+  const leftLeg=makeLeg(-1),rightLeg=makeLeg(1)
+
+  // Ground contact shadow stays on the surface below during jumps.
+  const shadow=new T.Mesh(
+    new T.CircleGeometry(.32,16),
+    new T.MeshBasicMaterial({color:0x050710,transparent:true,opacity:.55,depthWrite:false})
+  )
+  shadow.rotation.x=-Math.PI/2
+  group.add(shadow)
+
+  return {
+    group,
+    update(w:Walker,dt:number){
+      group.visible=w.active&&w.view===0
+      if(!group.visible)return
+      group.position.copy(w.pos)
+      group.rotation.y=-w.facing
+      const gh=groundHeight(w.pos.x,w.pos.z,w.pos.y)
+      const air=Math.max(0,w.pos.y-gh)
+      shadow.position.y=gh-w.pos.y+.03
+      shadow.scale.setScalar(Math.max(.55,1-air*.35))
+      ;(shadow.material as T.MeshBasicMaterial).opacity=Math.max(.18,.55-air*.25)
+
+      if(!w.grounded){
+        leftLeg.rotation.x=T.MathUtils.damp(leftLeg.rotation.x,.52,14,dt)
+        rightLeg.rotation.x=T.MathUtils.damp(rightLeg.rotation.x,-.4,14,dt)
+        leftArm.rotation.x=T.MathUtils.damp(leftArm.rotation.x,-.6,14,dt)
+        rightArm.rotation.x=T.MathUtils.damp(rightArm.rotation.x,.48,14,dt)
+        leftArm.rotation.z=T.MathUtils.damp(leftArm.rotation.z,.26,14,dt)
+        rightArm.rotation.z=T.MathUtils.damp(rightArm.rotation.z,-.26,14,dt)
+        body.position.y=T.MathUtils.damp(body.position.y,.03,14,dt)
+        body.rotation.x=T.MathUtils.damp(body.rotation.x,-.1,14,dt)
+      }else if(w.speed>.15){
+        const amp=w.sprint?.84:.44
+        const swing=Math.sin(w.phase)*amp
+        leftLeg.rotation.x=swing
+        rightLeg.rotation.x=-swing
+        leftArm.rotation.x=-swing*.9
+        rightArm.rotation.x=swing*.9
+        leftArm.rotation.z=T.MathUtils.damp(leftArm.rotation.z,.08,12,dt)
+        rightArm.rotation.z=T.MathUtils.damp(rightArm.rotation.z,-.08,12,dt)
+        body.position.y=Math.abs(Math.cos(w.phase))*(w.sprint?.065:.028)
+        body.rotation.x=T.MathUtils.damp(body.rotation.x,w.sprint?-.16:-.04,10,dt)
+      }else{
+        leftLeg.rotation.x=T.MathUtils.damp(leftLeg.rotation.x,0,12,dt)
+        rightLeg.rotation.x=T.MathUtils.damp(rightLeg.rotation.x,0,12,dt)
+        leftArm.rotation.x=T.MathUtils.damp(leftArm.rotation.x,0,12,dt)
+        rightArm.rotation.x=T.MathUtils.damp(rightArm.rotation.x,0,12,dt)
+        leftArm.rotation.z=T.MathUtils.damp(leftArm.rotation.z,.06,12,dt)
+        rightArm.rotation.z=T.MathUtils.damp(rightArm.rotation.z,-.06,12,dt)
+        body.position.y=Math.sin(performance.now()*.0025)*.008
+        body.rotation.x=T.MathUtils.damp(body.rotation.x,0,12,dt)
+      }
+    }
+  }
+}

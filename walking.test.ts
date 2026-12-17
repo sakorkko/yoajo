@@ -1,0 +1,74 @@
+import {beforeEach,expect,test} from 'vitest'
+import {drive,place,vehicle} from './driving.js'
+import {point} from './stage.js'
+import {groundHeight} from './surfaces.js'
+import {canEnterCar,createWalker,enterCar,exitCar,footBlocked,stepWalk} from './walking.js'
+
+function walk(w:ReturnType<typeof createWalker>,seconds:number,{forward=0,right=0,sprint=false,jump=false}={},car?:typeof vehicle){
+  let moved=0
+  for(let t=0;t<seconds;t+=1/120)moved+=stepWalk(w,1/120,{forward,right,sprint,jump},car)
+  return moved
+}
+
+beforeEach(()=>{
+  vehicle.bus=vehicle.cycling=false
+  const start=point(432)
+  place(start.x,start.z)
+})
+
+test('walking into a wall stops you',()=>{
+  const w=createWalker()
+  expect(exitCar(w,vehicle)).toBe(true)
+  // Face east off Keskustie directly towards the roadside buildings.
+  w.yaw=Math.PI/2
+  walk(w,15,{forward:1,sprint:true},vehicle)
+  const lastStep=stepWalk(w,1/120,{forward:1,right:0,sprint:true,jump:false},vehicle)
+  expect(lastStep).toBe(0)
+  expect(footBlocked(w.pos.x,w.pos.z,w.pos.y,vehicle)).toBe(false)
+})
+
+test('a jump rises roughly a metre and lands at ground height',()=>{
+  const w=createWalker()
+  expect(exitCar(w,vehicle)).toBe(true)
+  const startY=groundHeight(w.pos.x,w.pos.z,w.pos.y)
+  let peak=startY
+  stepWalk(w,1/120,{forward:0,right:0,sprint:false,jump:true},vehicle)
+  expect(w.grounded).toBe(false)
+  for(let t=0;t<1.2;t+=1/120){
+    stepWalk(w,1/120,{forward:0,right:0,sprint:false,jump:false},vehicle)
+    if(w.pos.y>peak)peak=w.pos.y
+  }
+  expect(peak-startY).toBeGreaterThan(.9)
+  expect(peak-startY).toBeLessThan(1.1)
+  expect(w.grounded).toBe(true)
+  expect(w.pos.y).toBeCloseTo(groundHeight(w.pos.x,w.pos.z,w.pos.y),4)
+})
+
+test('getting out then back in restores the parked car',()=>{
+  const w=createWalker()
+  const parkedX=vehicle.pos.x,parkedZ=vehicle.pos.z,parkedAngle=vehicle.angle
+  vehicle.speed=5
+  expect(exitCar(w,vehicle)).toBe(false)
+  vehicle.speed=0
+  expect(exitCar(w,vehicle)).toBe(true)
+  expect(canEnterCar(w,vehicle)).toBe(true)
+
+  // Walking away puts the car out of reach; walking back brings it in range again.
+  w.yaw=vehicle.angle
+  walk(w,2,{forward:1,sprint:true},vehicle)
+  expect(canEnterCar(w,vehicle)).toBe(false)
+  expect(enterCar(w,vehicle)).toBe(false)
+
+  w.yaw=vehicle.angle+Math.PI
+  walk(w,2,{forward:1,sprint:true},vehicle)
+  expect(canEnterCar(w,vehicle)).toBe(true)
+  expect(enterCar(w,vehicle)).toBe(true)
+  expect(w.active).toBe(false)
+  expect(vehicle.pos.x).toBe(parkedX)
+  expect(vehicle.pos.z).toBe(parkedZ)
+  expect(vehicle.angle).toBe(parkedAngle)
+
+  let travelled=0
+  for(let t=0;t<2;t+=1/120)travelled+=drive(1/120,true,false,false,0)
+  expect(travelled).toBeGreaterThan(5)
+})

@@ -13,6 +13,7 @@ import {scenery} from './scenery.js'
 import {lighting} from './lights.js'
 import {atmosphere} from './atmosphere.js'
 import * as driving from './driving.js'
+import {canEnterCar,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,network,mainRoad,place,drive,nearest}=driving
 import {altitude} from './elevation.js'
 import {bridgeHeight} from './bridge.js'
@@ -62,10 +63,6 @@ function selectRide(name:string){
   el('livery').hidden=!v.bus
   drivers.reset()
   v.cycling=active
-  el('action').textContent=(active?'Pedal':'Drive')+' • Shift to wheelie'
-  el('resume').textContent=active?'Resume ride':'Resume drive'
-  el('controls').textContent=active?'W to pedal • A/D to steer • S or Space to brake • Hold Shift to wheelie':'WASD or arrows to drive • Hold brake to reverse • Space to drift • Hold Shift to wheelie'
-  el('controls').textContent+=' • Shift + Space to drift on a wheelie'
   el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.bus
   v.speed=v.slip=v.steer=v.lift=0
   ride=rides[name as keyof typeof rides];wheels=ride.wheels
@@ -73,6 +70,7 @@ function selectRide(name:string){
   if(v.bus&&v.road&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v))){
     place(v.pos.x,v.pos.z,Math.cos(v.angle-v.road.street.angle)<0)
   }
+  updateHints()
 }
 for(const name of Object.keys(rides))el(name).onclick=()=>selectRide(name)
 function selectLivery(green:boolean){
@@ -82,9 +80,10 @@ function selectLivery(green:boolean){
 }
 el('livery').onclick=()=>selectLivery(localStorage.getItem('yoajo.green')!=='true')
 selectLivery(localStorage.getItem('yoajo.green')==='true')
-selectRide(localStorage.getItem('yoajo.ride')||'coupe')
 function setPaint(color:string){coupe.setPaint(color);trike.setPaint(color)}
 scene.add(car)
+const walker=createWalker(),person=createPerson()
+scene.add(person.group)
 const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving],{r32:coupe.group,w124:w124.group})
 const softbox=new T.PointLight(0xb9cfff,24,8)
 scene.add(softbox)
@@ -94,7 +93,64 @@ place(...town.bridge[0] as [number,number])
 const keys=new Set()
 const held=(a:string,b:string)=>keys.has(a)||keys.has(b)
 let audio:ReturnType<typeof createAudio>|undefined,radio:ReturnType<typeof createRadio>|undefined,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
-let lastMap=-1
+let lastMap=-1,lockReleasedAt=0
+
+function exitPointerLock(){
+  if(document.pointerLockElement===world)document.exitPointerLock()
+}
+function updateHints(){
+  const shiftBtn=document.querySelector<HTMLElement>('#touch [data-key="ShiftLeft"]')!
+  if(walker.active){
+    el('dial').hidden=true
+    el('resume').textContent='Resume walk'
+    el('prompt').innerHTML='<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Walk <kbd>Shift</kbd> Sprint <kbd>Space</kbd> Jump <kbd>Mouse</kbd> Look <kbd>C</kbd> View <kbd>M</kbd> Map'
+    el('prompt').hidden=false
+    el('controls').textContent='WASD to walk • Shift to sprint • Space to jump • Mouse to look • C for first person • F to enter'
+    el('horn').hidden=true
+    shiftBtn.textContent='Run'
+    el('handbrake').textContent='Jump'
+  }else{
+    el('dial').hidden=false
+    el('resume').textContent=v.cycling?'Resume ride':'Resume drive'
+    el('prompt').innerHTML='<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span id="action">'+(v.cycling?'Pedal':'Drive')+' • Shift to wheelie</span> <kbd>Space</kbd> Brake <kbd>F</kbd> Exit <kbd>H</kbd> Horn <kbd>R</kbd> Recover <kbd>M</kbd> Map'
+    el('prompt').hidden=started
+    el('controls').textContent=(v.cycling?'W to pedal • A/D to steer • S or Space to brake • Hold Shift to wheelie':'WASD or arrows to drive • Hold brake to reverse • Space to drift • Hold Shift to wheelie')+' • Shift + Space to drift on a wheelie • F to get out'
+    el('horn').hidden=false
+    shiftBtn.textContent='Lift'
+    el('handbrake').textContent='HB'
+  }
+}
+function updateActionHint(){
+  const ready=walker.active?canEnterCar(walker,v):canExitCar(v)
+  const hint=el('hint'),footBtn=el('foot')
+  const show=ready&&garage.hidden&&!dialog.open
+  hint.hidden=!show
+  if(show){
+    const label=walker.active?(v.cycling?'Get on':'Get in'):(v.cycling?'Get off':'Get out')
+    if(hint.dataset.label!==label){
+      hint.dataset.label=label
+      hint.innerHTML='<kbd>F</kbd> '+label
+    }
+  }
+  footBtn.hidden=!ready
+  footBtn.textContent=walker.active?'In':'Out'
+}
+function forceEnterCar(){
+  if(!walker.active)return
+  enterCar(walker,v,true)
+  exitPointerLock();orbit=0;lastMap=-1;updateHints()
+}
+function toggleFoot(){
+  if(walker.active){
+    if(enterCar(walker,v)){
+      exitPointerLock();keys.clear();orbit=0;lastMap=-1;updateHints()
+    }
+  }else if(exitCar(walker,v)){
+    keys.clear();audio?.silence();audio?.stopHorn();started=true;lastMap=-1;updateHints()
+  }
+}
+el('foot').onclick=toggleFoot
+selectRide(localStorage.getItem('yoajo.ride')||'coupe')
 
 // Vite can swap handling code live. Preserve the parked location on a full scene rebuild.
 if(import.meta.hot){
@@ -140,7 +196,14 @@ el('radio').onclick=()=>{
   else radioState()
 }
 el('sound').onclick=sound
-el('camera').onclick=()=>{view=(view+1)%3;orbit=0}
+el('camera').onclick=()=>{
+  if(walker.active){
+    walker.view=(walker.view+1)%2
+    walker.pitch=T.MathUtils.clamp(walker.pitch,walker.view?-1.2:-.85,walker.view?1.2:.55)
+  }else{
+    view=(view+1)%3;orbit=0
+  }
+}
 
 function palette(id:string,colors:Record<string,string>,apply:(color:string)=>void){
   for(const [name,value] of Object.entries(colors)){
@@ -163,6 +226,7 @@ function palette(id:string,colors:Record<string,string>,apply:(color:string)=>vo
 palette('paint',{Gunmetal:'#4a4e53',Iris:'#894aff',Pacific:'#1478ff',Arctic:'#e8f4ff',Cherry:'#e21041',Citrus:'#ff971a',Lagoon:'#00b493',Graphite:'#292738'},setPaint)
 palette('neon',{Ice:'#00f5ff',Pink:'#ff128d',Violet:'#8722ff',Lime:'#78ff1f',Ember:'#ff4016',White:'#edf4ff',Off:'#000000'},light.tint)
 function tune(){
+  if(garage.hidden)forceEnterCar()
   garage.hidden=!garage.hidden
   el('hud').hidden=!garage.hidden
   keys.clear();audio?.silence();v.lift=0
@@ -177,12 +241,13 @@ const mapHint=help.textContent
 const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970]] as const
 function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}){
   const c=canvas.getContext('2d')!,{width:w,height:h}=canvas
-  const p=v.pos,scale=full?w/area.w:1.55
+  const p=walker.active?walker.pos:v.pos,heading=walker.active?walker.yaw:v.angle
+  const scale=full?w/area.w:1.55
   c.save()
   c.fillStyle='#080d1f';c.fillRect(0,0,w,h)
   if(full){c.scale(scale,scale);c.translate(-area.x,-area.z)}
   else{
-    c.translate(w*.5,h*.57);c.rotate(-v.angle);c.scale(scale,scale)
+    c.translate(w*.5,h*.57);c.rotate(-heading);c.scale(scale,scale)
     c.translate(-p.x,-p.z)
   }
   c.globalAlpha=full?.65:.28
@@ -208,7 +273,14 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.beginPath();c.arc(target.x,target.z,6/scale,0,Math.PI*2)
     c.fillStyle='white';c.fill()
   }
-  c.translate(p.x,p.z);c.rotate(v.angle);c.scale(1/scale,1/scale)
+  if(walker.active){
+    c.save()
+    c.translate(v.pos.x,v.pos.z);c.rotate(v.angle);c.scale(1/scale,1/scale)
+    c.fillStyle='#56fff0';c.strokeStyle='#171526';c.lineWidth=4
+    c.fillRect(-7,-13,14,26);c.strokeRect(-7,-13,14,26)
+    c.restore()
+  }
+  c.translate(p.x,p.z);c.rotate(heading);c.scale(1/scale,1/scale)
   c.beginPath();c.moveTo(0,-24);c.lineTo(17,17);c.lineTo(0,11);c.lineTo(-17,17);c.closePath()
   c.lineWidth=6;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ff418b';c.fill()
   c.restore()
@@ -217,6 +289,7 @@ function pause(){
   keys.clear()
   if(dialog.open)dialog.close()
   else{
+    exitPointerLock()
     audio?.silence()
     Object.assign(area,region)
     help.textContent=mapHint
@@ -226,6 +299,7 @@ function pause(){
   radioState()
 }
 function move(x:number,z:number,reverse=false){
+  forceEnterCar()
   drivers.reset()
   place(x,z,reverse)
   lastMap=-1;orbit=0;keys.clear();audio?.stopHorn()
@@ -250,7 +324,7 @@ function mapPointer(e:MouseEvent){
     if(open)v.pos.set(x,groundHeight(x,z),z)
     return
   }
-  help.textContent=(dest.distance>6&&open?'Near ':'Teleport to ')+dest.street.name+' • '+Math.round(Math.hypot(dest.x-v.pos.x,dest.z-v.pos.z))+' m'
+  help.textContent=(dest.distance>6&&open?'Near ':'Teleport to ')+dest.street.name+' • '+Math.round(Math.hypot(dest.x-(walker.active?walker.pos.x:v.pos.x),dest.z-(walker.active?walker.pos.z:v.pos.z)))+' m'
   drawMap(atlas,true,dest)
 }
 atlas.onclick=atlas.onpointermove=atlas.onwheel=mapPointer
@@ -261,19 +335,24 @@ el('bridge').onclick=()=>{
   v.angle=nearest(475,158).street.angle+Math.PI
 }
 el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
-el('reverse').onclick=()=>{v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;lastMap=-1;pause()}
+el('reverse').onclick=()=>{forceEnterCar();v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;lastMap=-1;pause()}
 el('resume').onclick=el('pause').onclick=el('gps').onclick=pause
 dialog.oncancel=e=>{e.preventDefault();pause()}
 
 function press(code:string){
   keys.add(code)
-  if(!muted&&(!v.cycling||code==='KeyH'))audio??=createAudio()
-  if(!muted&&code==='KeyH')audio!.horn(v.cycling,true)
-  started=true;el('prompt').hidden=true
+  if(!walker.active){
+    if(!muted&&(!v.cycling||code==='KeyH'))audio??=createAudio()
+    if(!muted&&code==='KeyH')audio!.horn(v.cycling,true)
+    started=true;el('prompt').hidden=true
+  }
 }
 function release(code:string){
-  if(keys.delete(code)&&code==='KeyH'&&!muted)audio?.horn(v.cycling,false)
+  if(keys.delete(code)&&!walker.active&&code==='KeyH'&&!muted)audio?.horn(v.cycling,false)
 }
+document.addEventListener('pointerlockchange',()=>{
+  if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
+})
 const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause'}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
@@ -281,6 +360,13 @@ window.addEventListener('keydown',e=>{
   if(!garage.hidden){
     if(e.code==='Escape'||e.code==='KeyG')tune()
     return
+  }
+  if(e.code==='Escape'){
+    if(document.pointerLockElement===world){document.exitPointerLock();return}
+    if(performance.now()-lockReleasedAt<250)return
+  }
+  if(e.code==='KeyF'){
+    e.preventDefault();toggleFoot();return
   }
   if(shortcuts[e.code]){
     e.preventDefault();el(shortcuts[e.code]).click()
@@ -293,8 +379,22 @@ for(const b of document.querySelectorAll<HTMLElement>('[data-key]')){
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.key!)}
   b.onlostpointercapture=()=>release(b.dataset.key!)
 }
-world.onpointerdown=e=>{world.setPointerCapture(e.pointerId);dragging=true}
-world.onpointermove=e=>{if(dragging)orbit+=e.movementX*.008}
+function turnCamera(dx:number,dy:number,sens:number){
+  if(walker.active){
+    walker.yaw+=dx*sens
+    walker.pitch=T.MathUtils.clamp(walker.pitch-dy*sens,walker.view?-1.2:-.85,walker.view?1.2:.55)
+  }else orbit+=dx*.008
+}
+world.onpointerdown=e=>{
+  world.setPointerCapture(e.pointerId);dragging=true
+  if(walker.active&&garage.hidden&&!dialog.open&&e.pointerType==='mouse'&&document.pointerLockElement!==world){
+    try{Promise.resolve(world.requestPointerLock()).catch(()=>{})}catch{}
+  }
+}
+world.onpointermove=e=>{if(dragging&&document.pointerLockElement!==world)turnCamera(e.movementX,e.movementY,.005)}
+window.addEventListener('mousemove',e=>{
+  if(document.pointerLockElement===world&&walker.active&&garage.hidden&&!dialog.open)turnCamera(e.movementX,e.movementY,.003)
+})
 world.onlostpointercapture=()=>dragging=false
 // Losing focus drops held keys so the car can't drive on by itself. Only a hidden tab opens the menu:
 // embedded browsers (like an editor's preview panel) blur the page whenever the host app takes focus.
@@ -319,18 +419,32 @@ function render(dt:number){
   const input=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft'))
   const tuning=!garage.hidden
   if(!tuning){
-    const wheelie=held('ShiftLeft','ShiftRight')
-    let travelled=0
-    for(let t=dt;t>0;t-=1/120){
-      const step=Math.min(t,1/120)
-      travelled+=drive(step,gas,brake,slide,input,wheelie)
-      drivers.step(step,v,nearest)
+    const shift=held('ShiftLeft','ShiftRight')
+    if(walker.active){
+      const forward=Number(gas)-Number(brake)
+      for(let t=dt;t>0;t-=1/120){
+        const step=Math.min(t,1/120)
+        stepWalk(walker,step,{forward,right:input,sprint:shift,jump:slide},v)
+        drivers.step(step,v,nearest,walker.pos)
+      }
+      const road=nearest(walker.pos.x,walker.pos.z)
+      el('street').textContent=road.distance>9?'Off road':road.street.name
+      const mapKey=walker.distance+walker.yaw*4
+      if(lastMap<0||Math.abs(lastMap-mapKey)>.12){drawMap(el<HTMLCanvasElement>('radar'));lastMap=mapKey}
+    }else{
+      let travelled=0
+      for(let t=dt;t>0;t-=1/120){
+        const step=Math.min(t,1/120)
+        travelled+=drive(step,gas,brake,slide,input,shift)
+        drivers.step(step,v,nearest)
+      }
+      for(const wheel of wheels)wheel.rotation.x-=travelled/(v.bus?.52:.34)
+      if(v.cycling&&gas&&!brake&&(!slide||shift))trike.pedal(travelled)
+      hud(gas,slide)
+      if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
     }
-    for(const wheel of wheels)wheel.rotation.x-=travelled/(v.bus?.52:.34)
-    if(v.cycling&&gas&&!brake&&(!slide||wheelie))trike.pedal(travelled)
-    hud(gas,slide)
-    if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
   }else if(!dragging)orbit+=dt*.23
+  updateActionHint()
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
   const pitch=(grade(p.x+dx*2,p.z+dz*2,p.y)-grade(p.x-dx*2,p.z-dz*2,p.y))*.25
@@ -338,7 +452,8 @@ function render(dt:number){
   car.position.copy(p);car.position.y+=.028
   car.rotation.set(pitch,-angle,bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003),'YXZ')
   wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.38
-  brakes.color.set(brake||slide?'#ff6655':'#ff0625')
+  const braking=!walker.active&&(brake||slide)
+  brakes.color.set(braking?'#ff6655':'#ff0625')
   // Pitch about the rear axle, preserving its position on the road.
   const lift=T.MathUtils.smoothstep(v.lift,0,1)
   if(v.bus)bus.wheelie(lift)
@@ -348,28 +463,35 @@ function render(dt:number){
     body.rotation.x=lift*(v.cycling?.83:.215)
     body.position.copy(axle).applyQuaternion(body.quaternion).negate().add(axle)
   }
-  trike.bulb.scale.y=T.MathUtils.damp(trike.bulb.scale.y,keys.has('KeyH')?.024:.049,24,dt)
+  trike.bulb.scale.y=T.MathUtils.damp(trike.bulb.scale.y,!walker.active&&keys.has('KeyH')?.024:.049,24,dt)
   if(v.cycling){
     trike.cat.rotation.set(-.35*lift,.34*Math.sin(performance.now()*.0016),-.16*v.steer)
   }
-  const swing=1-T.MathUtils.smoothstep(Math.abs(v.slip),.04,.46)
-  const follow=angle+orbit+(view===2?0:lift*swing*(v.cycling?.41:v.bus?-.74:.66)-v.slip*.85)
-  const hood=!tuning&&view===2
-  const back=v.bus?(hood?-6.24:(tuning?15:view?20:14+lift*3.5)+Math.max(0,1-camera.aspect)*10):v.cycling?(hood?-.27:tuning?3.2:view?6:4.45):hood?-1.35:(tuning?6.7:view?10:6.85)+Math.max(0,1-camera.aspect)*4.5
-  const height=v.bus?(hood?2.54+lift*6:tuning?3.5:view?8:4.85+lift*1.6):v.cycling?(hood?1.64+lift*.28:tuning?1.22:view?3.1:1.98):hood?1.39+lift*.54:tuning?1.62:view?4.6:2.48
-  camera.position.copy(p).add(new T.Vector3(-Math.sin(follow)*back,height-pitch*back*.5,Math.cos(follow)*back))
-  const look=tuning?0:v.bus&&hood?17:5.5
-  const aim=v.bus?(hood?1.7+lift*7:1.75+lift*2.35):tuning?.78:hood?1.08+lift*1.35:v.cycling?.94+lift*.24:1.28
-  camera.lookAt(p.x+Math.sin(follow)*look,p.y+aim+pitch*look*.5,p.z-Math.cos(follow)*look)
-  camera.fov=(tuning?48:54)+Math.abs(v.speed)*.18
-  if(tuning)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:-innerWidth*.15,innerWidth<551?innerHeight*.15:0,innerWidth,innerHeight)
-  else camera.clearViewOffset()
+  person.update(walker,dt)
+  if(walker.active&&!tuning){
+    updateFootCamera(walker,camera,dt)
+    camera.clearViewOffset()
+  }else{
+    const swing=1-T.MathUtils.smoothstep(Math.abs(v.slip),.04,.46)
+    const follow=angle+orbit+(view===2?0:lift*swing*(v.cycling?.41:v.bus?-.74:.66)-v.slip*.85)
+    const hood=!tuning&&view===2
+    const back=v.bus?(hood?-6.24:(tuning?15:view?20:14+lift*3.5)+Math.max(0,1-camera.aspect)*10):v.cycling?(hood?-.27:tuning?3.2:view?6:4.45):hood?-1.35:(tuning?6.7:view?10:6.85)+Math.max(0,1-camera.aspect)*4.5
+    const height=v.bus?(hood?2.54+lift*6:tuning?3.5:view?8:4.85+lift*1.6):v.cycling?(hood?1.64+lift*.28:tuning?1.22:view?3.1:1.98):hood?1.39+lift*.54:tuning?1.62:view?4.6:2.48
+    camera.position.copy(p).add(new T.Vector3(-Math.sin(follow)*back,height-pitch*back*.5,Math.cos(follow)*back))
+    const look=tuning?0:v.bus&&hood?17:5.5
+    const aim=v.bus?(hood?1.7+lift*7:1.75+lift*2.35):tuning?.78:hood?1.08+lift*1.35:v.cycling?.94+lift*.24:1.28
+    camera.lookAt(p.x+Math.sin(follow)*look,p.y+aim+pitch*look*.5,p.z-Math.cos(follow)*look)
+    camera.fov=(tuning?48:54)+Math.abs(v.speed)*.18
+    if(tuning)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:-innerWidth*.15,innerWidth<551?innerHeight*.15:0,innerWidth,innerHeight)
+    else camera.clearViewOffset()
+  }
+  const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
   softbox.intensity=tuning?135:42
-  sky.sun.target.position.copy(p)
-  sky.sun.position.copy(p).add(sky.offset)
-  sky.update(camera,dt);light.update(brake||slide,!tuning&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2].position)
-  drivers.draw(v,camera)
+  sky.sun.target.position.copy(focus)
+  sky.sun.position.copy(focus).add(sky.offset)
+  sky.update(camera,dt);light.update(braking,!walker.active&&!tuning&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2].position,focus)
+  drivers.draw(v,camera,focus)
   renderer.render(scene,camera)
 }
 let last=performance.now()

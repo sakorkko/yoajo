@@ -30,8 +30,9 @@
     </svg>
     <div id="gear">N</div><div id="speed">000</div><small>KM/H</small><div id="odo"></div>
   </div>
-  <div id="prompt"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span id="action">Drive</span> <kbd>Space</kbd> Brake <kbd>H</kbd> Horn <kbd>R</kbd> Recover <kbd>M</kbd> Map</div>
-  <div id="touch"><button id="horn" data-key="KeyH" aria-label="Horn">Horn</button><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><button data-key="ShiftLeft">Lift</button><button id="handbrake" data-key="Space">HB</button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button></div>
+  <div id="hint" hidden></div>
+  <div id="prompt"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span id="action">Drive</span> <kbd>Space</kbd> Brake <kbd>F</kbd> Exit <kbd>H</kbd> Horn <kbd>R</kbd> Recover <kbd>M</kbd> Map</div>
+  <div id="touch"><button id="horn" data-key="KeyH" aria-label="Horn">Horn</button><button id="foot" hidden aria-label="Exit or enter vehicle">Out</button><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><button data-key="ShiftLeft">Lift</button><button id="handbrake" data-key="Space">HB</button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button></div>
 </main>
 <dialog id="map">
   <div class="sheet">

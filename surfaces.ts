@@ -91,6 +91,10 @@ export function groundHeight(x:number,z:number,y?:number){
   return bridgeHeight(x,z,y)??altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78)
 }
 
+export function pointBlocked(x:number,z:number,y?:number){
+  return surface(x,z)>kerb||crossingBlocked(x,z,y,false)
+}
+
 // Check the car footprint rather than constraining the centre to a street.
 export function blocked(x:number,z:number,angle:number,{cycling,bus}:{cycling?:boolean,bus?:boolean}={},y?:number){
   const dx=Math.sin(angle),dz=-Math.cos(angle)

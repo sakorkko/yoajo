@@ -151,7 +151,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   let kickX=0,kickZ=0,spin=0
   return {
     shout,
-    step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest){
+    step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,z:number}){
       remaining=Math.max(0,remaining-dt)
       const p=v.pos
       if(Math.abs(kickX)+Math.abs(kickZ)>.05){
@@ -172,13 +172,21 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
           const across=Math.abs(dx*Math.cos(car.angle)+dz*Math.sin(car.angle))
           if(inFront<=0||inFront>car.half+(v.bus?8:4)||across>car.width+(v.bus?1.4:1.1))car.wait=Math.max(0,car.wait-dt)
         }
-        // Leave braking room behind the player coach, including when parked.
+        // Leave braking room behind the player coach, the parked car while on foot, and a walking player.
         let clearance=gap-car.half-car.ahead!.half-1.68
-        if(v.bus&&mesh.position.distanceToSquared(p)<35**2){
+        if((v.bus||foot)&&mesh.position.distanceToSquared(p)<35**2){
           const dx=p.x-mesh.position.x,dz=p.z-mesh.position.z
           const along=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
           const across=dx*Math.cos(car.angle)+dz*Math.sin(car.angle)
-          if(along>0&&Math.abs(across)<car.width+1.45)clearance=Math.min(clearance,along-car.half-7.5)
+          if(along>0&&Math.abs(across)<car.width+(v.bus?1.45:1.15))clearance=Math.min(clearance,along-car.half-(v.bus?7.5:3.4))
+        }
+        if(foot){
+          const dx=foot.x-mesh.position.x,dz=foot.z-mesh.position.z
+          if(dx*dx+dz*dz<28**2){
+            const along=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
+            const across=dx*Math.cos(car.angle)+dz*Math.sin(car.angle)
+            if(along>-car.half&&Math.abs(across)<car.width+.85)clearance=Math.min(clearance,along-car.half-2.5)
+          }
         }
         const target=car.wait?0:Math.min(cruise,Math.max(0,clearance*.8))
         car.speed=Math.min(target,car.speed+dt*2.6)
@@ -216,7 +224,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         }
       }
     },
-    draw(v:driving.Vehicle,camera:T.Camera){
+    draw(v:driving.Vehicle,camera:T.Camera,focus:T.Vector3=v.pos){
       reaction.visible=remaining>0
       if(remaining>0){
         const scale=T.MathUtils.smoothstep(Math.min(remaining,2.7-remaining),0,.22)
@@ -226,7 +234,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
       }
       for(const car of cars){
         const {mesh,angle,rear}=car,p=mesh.position
-        mesh.visible=p.distanceToSquared(v.pos)<240**2
+        mesh.visible=p.distanceToSquared(focus)<240**2
         if(!mesh.visible)continue
         const axle=car.bus?3.5:1.5,x=Math.sin(angle)*axle,z=-Math.cos(angle)*axle
         mesh.rotation.set(Math.atan((groundHeight(p.x+x,p.z+z)-groundHeight(p.x-x,p.z-z))/(2*axle)),-angle,0,'YXZ')

@@ -16,7 +16,7 @@ function connect(x:number,z:number,u:number,v:number,name:string,main=false){
 }
 for(let s=-70;s<length+38;s+=3){
   const a=point(s),b=point(s+3)
-  connect(a.x,a.z,b.x,b.z,s<184?'Kurjentie':s<1088?'Keskustie':s<1133?'Kirkkokuja':'M.A. Castrenintie',true)
+  connect(a.x,a.z,b.x,b.z,s<184?'Kurjentie':'Keskustie',true)
 }
 connect(...town.bridge[0] as [number,number],...town.bridge[1] as [number,number],'Siltatie')
 for(const [type,name,coords] of town.roads){

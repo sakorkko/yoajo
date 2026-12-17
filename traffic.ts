@@ -93,7 +93,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   const roundLamp=new T.CircleGeometry(.117,24).rotateY(Math.PI)
   const cars:Car[]=[]
   for(const bridge of [false,true])for(const dir of [-1,1]){
-    const start=bridge?-202:-65,end=bridge?621:1302,count=bridge?3:6
+    const start=bridge?-202:-65,end=bridge?621:1266,count=bridge?3:6
     const lane:Car[]=[]
     for(let i=0;i<count;i++){
       const bus=bridge?i===2:i===4

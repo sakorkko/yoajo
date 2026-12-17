@@ -130,7 +130,7 @@ export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
   span.receiveShadow=true
   scene.add(span)
   const pole=new T.CylinderGeometry(.036,.045,2.52,8)
-  for(const [s,side,name] of [[29,1,'Löökintie'],[92,-1,'Seurantie'],[184,1,'Keskustie'],[211,1,'Ahontie'],[356,1,'Välikuja'],[525,-1,'Päiväkodintie'],[666,-1,'Hakalantie'],[1000,-1,'Jurvantie'],[1088,1,'Kirkkokuja'],[1133,1,'M.A. Castrenintie']] as const){
+  for(const [s,side,name] of [[29,1,'Löökintie'],[92,-1,'Seurantie'],[184,1,'Keskustie'],[211,1,'Ahontie'],[356,1,'Välikuja'],[525,-1,'Päiväkodintie'],[666,-1,'Hakalantie'],[1000,-1,'Jurvantie'],[1088,1,'Kirkkokuja']] as const){
     const p=point(s-7,side*Math.max(5.96,kerbOffset(s-7,side)+1.2))
     const post=new T.Mesh(pole,steel)
     post.position.copy(p);post.position.y+=1.26

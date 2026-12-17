@@ -172,7 +172,7 @@ const area={...region}
 const atlas=el<HTMLCanvasElement>('atlas')
 const help=el('description')
 const mapHint=help.textContent
-const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',845,142],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970]] as const
+const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970]] as const
 function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}){
   const c=canvas.getContext('2d')!,{width:w,height:h}=canvas
   const p=v.pos,scale=full?w/area.w:1.55

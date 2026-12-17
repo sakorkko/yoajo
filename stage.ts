@@ -13,7 +13,7 @@ for(let i=1;i<survey.length;i++){
   const [x,z]=survey[i-1], [u,v]=survey[i]
   line.add(new T.LineCurve3(new T.Vector3(x,0,-z),new T.Vector3(u,0,-v)))
 }
-export const length=1270
+export const length=1263
 const path:T.Vector3[]=[]
 const total=line.getLength()
 for(let s=-100;s<length+185;s++){
@@ -32,8 +32,8 @@ export function heading(s:number){
   const a=path[i-2],b=path[i+2],c=path[i-1],d=path[i+3]
   return Math.atan2((b.x-a.x)*(1-t)+(d.x-c.x)*t,(a.z-b.z)*(1-t)+(c.z-d.z)*t)
 }
-export const junctions=[29,92,184,211,311,356,404,460,525,566,618,656,666,1000,1088,1133,1186]
-export const crossings=[116,193,222,345,541,810,1030]
+export const junctions=[29,92,184,211,311,356,404,460,525,566,618,656,666,1000,1088,1197,1244]
+export const crossings=[116,193,222,345,541,705,977,1291]
 // Through the centre Keskustie has granite kerbs, grass verges and a path on each side
 // (sides are +1 west and -1 east of the centreline); elsewhere the older generic section remains.
 export const centreSpan=[160,700]

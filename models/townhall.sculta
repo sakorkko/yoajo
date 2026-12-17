@@ -1,0 +1,79 @@
+# Tervolan kunnantalo, Keskustie 81. Origin at the NW corner, +X south along the west wall, +Y east; the forecourt opens to +Y.
+# Ground sits near z 0.66 at the origin and falls to about 0.1 by the road, so the plinth starts well below it; floors start at z 1.3.
+def brick(m) = m | mat("brick", color=(0.431,0.235,0.2), roughness=0.88)
+def concrete(m) = m | mat("concrete", color=(0.549,0.545,0.525), roughness=0.9)
+def coping(m) = m | mat("coping", color=(0.788,0.8,0.804), metallic=0.3, roughness=0.5)
+def white(m) = m | mat("white", color=(0.93,0.93,0.918), roughness=0.6)
+def glass(m) = m | mat("glass", color=(0.184,0.227,0.267), emissive=(0.04,0.06,0.07), roughness=0.15)
+def lit(m) = m | mat("lit", color=(0.93,0.84,0.66), emissive=(0.62,0.48,0.28), roughness=0.3)
+def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
+def pillar(m) = m | mat("pillar", color=(0.722,0.706,0.667), roughness=0.8)
+def red(m) = m | mat("red", color=(0.784,0.157,0.18), roughness=0.55)
+def blue(m) = m | mat("blue", color=(0.1,0.25,0.62), roughness=0.5)
+def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
+def bronze(m) = m | mat("bronze", color=(0.29,0.267,0.22), metallic=0.5, roughness=0.55)
+# Faces: m is drawn facing -Y with u along +X; these turn it onto the north (-X), east (+Y) and south (+X) walls.
+def north(m,x,y) = m | rot(0,0,-90) | move(x,y,0)
+def east(m,x,y) = m | rot(0,0,180) | move(x,y,0)
+def south(m,x,y) = m | rot(0,0,90) | move(x,y,0)
+
+# North wing 8.4 m, west range 7.5 m, south block 8.4 m with the 10 m council-hall block over its forecourt corner.
+_plan = [(0,0),(57.68,0.09),(57.65,31.05),(51.3,31.05),(51.3,32.65),(35.5,32.6),(35.5,24.55),(38.8,24.57),(38.8,18.7),(43,18.75),(43.05,11.84),(17.42,11.84),(17.4,19.95),(0,19.85)]
+_wing = [(0,0),(17.4,0),(17.4,19.95),(0,19.85)]
+_range = [(17.4,0),(43.05,0),(43.05,11.84),(17.4,11.84)]
+_block = [(43.05,0),(57.68,0.09),(57.67,20.5),(44,20.5),(44,24.57),(38.8,24.57),(38.8,18.7),(43,18.75)]
+_hall = [(35.5,24.55),(44,24.57),(44,20.5),(57.67,20.5),(57.65,31.05),(51.3,31.05),(51.3,32.65),(35.5,32.6)]
+# The ground floor under the hall's NE corner is open: the entrance sits behind two pillars under the oversailing brick.
+_porch = box(4,8,3,at=(37.5,28.9,2.8))
+plinth = concrete(extrude2d(_plan,-1.2,1.3))
+walls = brick(union([extrude2d(_wing,1.3,9.05), extrude2d(_range,1.3,8.15), extrude2d(_block,1.3,9.05), extrude2d(_hall,1.3,10.65) | cut(_porch)]))
+copings = coping(union([extrude2d(_wing,9.05,9.2), extrude2d(_range,8.15,8.3), extrude2d(_block,9.05,9.2), extrude2d(_hall,10.65,10.8)]))
+roof_light = metal(box(3.2,3.2,0.6,at=(8.5,10,9.5)))
+plant = metal(box(2,1.4,0.9,at=[(47,8,9.6),(52,26,11.2),(28,6,8.7)]))
+
+# Ribbon windows on both floors: dark glass, white heads and sills, mullions every 1.35 m. Forecourt ribbons are lit.
+def rx(c,y,l) = box(l,0.1,1.2,at=[(c,y,2.45),(c,y,5.75)])
+def ry(x,c,l) = box(0.1,l,1.2,at=[(x,c,2.45),(x,c,5.75)])
+def bx(c,y,l) = box(l+0.2,0.18,0.24,at=[(c,y,z) for z in [1.73,3.17,5.03,6.47]])
+def by(x,c,l) = box(0.18,l+0.2,0.24,at=[(x,c,z) for z in [1.73,3.17,5.03,6.47]])
+def mx(c,y,l) = box(0.07,0.14,1.2,at=[(c-l/2+i*l/round(l/1.35),y,2.45) for i in range(round(l/1.35)+1)] + [(c-l/2+i*l/round(l/1.35),y,5.75) for i in range(round(l/1.35)+1)])
+def my(x,c,l) = box(0.14,0.07,1.2,at=[(x,c-l/2+i*l/round(l/1.35),2.45) for i in range(round(l/1.35)+1)] + [(x,c-l/2+i*l/round(l/1.35),5.75) for i in range(round(l/1.35)+1)])
+dark_glass = glass(union([rx(8.7,0,14.4), rx(31,0,22), rx(50.3,0,12), rx(6.9,19.9,6.8), ry(0,10.2,12.2), ry(57.68,10.2,16.2), ry(38.8,21.6,3.8)]))
+lit_glass = lit(union([ry(17.4,15.9,5.4), rx(30.4,11.84,23.6)]))
+bands = white(union([bx(8.7,0,14.4), bx(31,0,22), bx(50.3,0,12), bx(6.9,19.9,6.8), by(0,10.2,12.2), by(57.68,10.2,16.2), by(38.8,21.6,3.8), by(17.4,15.9,5.4), bx(30.4,11.84,23.6)]))
+mullions = white(union([mx(8.7,0,14.4), mx(31,0,22), mx(50.3,0,12), mx(6.9,19.9,6.8), my(0,10.2,12.2), my(57.68,10.2,16.2), my(38.8,21.6,3.8), my(17.4,15.9,5.4), mx(30.4,11.84,23.6)]))
+
+# Glazed link in the forecourt's inner corner, and the lit lobby behind the porch.
+link = lit(union([box(0.1,6.7,6.6,at=(43.02,15.3,4.6)), box(0.1,7.6,2.5,at=(39.45,28.8,2.55))]))
+link_frames = white(union([box(0.16,0.08,6.6,at=[(43.02,12+i*1.65,4.6) for i in range(5)]), box(0.16,6.7,0.1,at=[(43.02,15.3,z) for z in [1.3,3.6,5.9,7.9]]), box(0.16,0.08,2.5,at=[(39.45,25+i*1.8,2.55) for i in range(5)])]))
+pillars = pillar(box(0.45,0.45,3,at=[(36.1,26.4,2.8),(36.1,31.3,2.8)]))
+soffit = concrete(box(4.1,8.05,0.3,at=(37.5,28.9,4.15)))
+downlights = lamp(box(0.4,0.4,0.03,at=[(37.5,y,3.99) for y in [26.5,28.5,30.5,32]]))
+
+# West side door with its timber canopy near the NW corner.
+side_door = glass(box(1.6,0.12,2.2,at=(17.1,0,2.4)))
+side_canopy = box(3,1.6,0.18,at=(17.1,-0.8,3.75)) | mat("wood", color=(0.45,0.31,0.2), roughness=0.85)
+
+# KUNNANVIRASTO letters under the hall's oversailing upper floor, facing the forecourt.
+letters = lamp(north(text3d("KUNNANVIRASTO",height=0.62,depth=0.08) | rot(90,0,0) | move(0,-0.04,6.3), 35.5, 28.1))
+
+# Tervola arms: a red shield with a white crane, twice on the north face and once on the east face.
+_shield = extrude2d([(-0.5,0.62),(0.5,0.62),(0.5,0.05),(0.38,-0.3),(0,-0.6),(-0.38,-0.3),(-0.5,0.05)],0,0.06) | rot(90,0,0)
+_crane = union([sphere(0.17,segs=12,rings=8) | scale(1.3,0.4,0.75) | move(0.07,-0.07,-0.02), tube([(-0.04,-0.08,0.05),(-0.16,-0.08,0.25),(-0.1,-0.08,0.4),(-0.3,-0.08,0.36)],r=0.035,segs=6), tube([(0.05,-0.08,-0.1),(0.02,-0.08,-0.42)],r=0.022,segs=6), tube([(0.12,-0.08,-0.1),(0.18,-0.08,-0.42)],r=0.022,segs=6)])
+def arms(m) = union([north(m | move(0,0,8.9),35.5,31.6), north(m | move(0,0,8.9),35.5,29.6), east(m | move(0,0,8.4),37.6,32.6)])
+shields = red(arms(_shield))
+cranes = white(arms(_crane))
+banner = red(box(0.06,0.4,1.6,at=(35.47,32.3,8.2)))
+
+# Tervolan Vesi / Tenergia logo on the north wing's east face.
+logo = blue(east(union([text3d("TENERGIA",height=0.28,depth=0.04) | rot(90,0,0) | move(0.4,-0.04,4.35), box(0.9,0.04,0.12,at=(-0.95,-0.04,4.55))]),14.6,19.95))
+logo_red = red(east(box(0.9,0.04,0.12,at=(-0.95,-0.05,4.3)),14.6,19.95))
+
+# Three flagpoles and the Raivaajapatsas statue on the forecourt lawn, the name board by the entrance path.
+poles = white(cyl(0.07,12,segs=10,at=[(x,32,6) for x in [17.8,21.4,25]]))
+finials = metal(sphere(0.1,segs=10,rings=6,at=[(x,32,12.05) for x in [17.8,21.4,25]]))
+statue_base = box(2.2,1.6,1.8,at=(20,37,0.6)) | mat("sandstone", color=(0.725,0.635,0.478), roughness=0.95)
+statue = bronze(union([cyl(0.3,1.2,segs=10) | rot(0,12,0) | move(19.95,37,2.6), sphere(0.2,segs=10,rings=6,at=(20.1,37,3.4)), tube([(19.5,37,1.5),(20.6,37.1,4.2)],r=0.05), tube([(19.9,37.25,1.5),(20,37.25,2.1)],r=0.1), tube([(20.1,36.75,1.5),(19.85,36.75,2.1)],r=0.1)]))
+board_posts = metal(cyl(0.04,1.4,segs=8,at=[(33.4,34.6,0.7),(33.4,35.8,0.7)]))
+board = white(box(0.06,1.3,0.45,at=(33.4,35.2,1.2)))
+board_text = red(north(text3d("TERVOLAN KUNNANTALO",height=0.09,depth=0.01) | rot(90,0,0),33.36,35.3) | move(0,0,1.2))

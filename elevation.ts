@@ -929,7 +929,7 @@ function grade(lines: number[][][], core: (line: number) => number, stiffness: n
     // Sample the terrain, or the main route where its core holds, which is far more binding.
     const cores = points.map(([x, z]) => bilinear(held, x, z))
     const weights = points.map(([x, z], m) => deckFrame(x, z).on ? 0 : 1 + 1e4 * cores[m])
-    // The cycle paths along the deck's sides have nothing to be profiled on.
+    // Ways under a metre long, and the cycle paths along the deck's sides, have too little to profile.
     if (weights.filter(Boolean).length < 2) return
     const heights = smooth(points.map(([x, z], m) => cores[m] ? bilinear(p1, x, z) / bilinear(w1, x, z) : terrain(x, z)), weights, stiffness)
     points.forEach(([x, z], m) => {

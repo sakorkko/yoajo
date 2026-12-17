@@ -122,7 +122,8 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement){
   const map=new T.Texture(photo)
   map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;map.anisotropy=8
   const {w,h,x,z}=bounds
-  const plane=new T.PlaneGeometry(w,h,226,301)
+  // 5 m between vertices, fine enough to follow the banks the roads are graded into.
+  const plane=new T.PlaneGeometry(w,h,452,602)
   plane.rotateX(-Math.PI/2);plane.translate(x+w/2,0,z+h/2)
   const pos=plane.attributes.position
   for(let i=0;i<pos.count;i++)pos.setY(i,altitude(pos.getX(i),pos.getZ(i))-.78)

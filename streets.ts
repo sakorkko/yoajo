@@ -7,7 +7,7 @@ import {townProps} from './townProps.js'
 import {altitude} from './elevation.js'
 import {centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,length,outer,paint,paved,point} from './stage.js'
 
-// Sample both edges of each road so that pavement follows the NLS height grid.
+// Sample both edges of each road so that pavement follows the graded ground.
 export function streets(scene:T.Scene,asphalt:T.Material,town:Town){
   addBuildings(scene)
   addChurches(scene)

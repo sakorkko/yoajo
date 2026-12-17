@@ -55,4 +55,32 @@ export const houses:Record<number,Look>={
   288:['home','siding',0x94302a,0x4a4b50,0xf0ece4,3.6,.6],
   279:['home','brick',0xb08a70,0x3e4147,0xefece6,2.7,.42],
   278:['home','siding',0x8d3b32,0x777c82,0xece8e0,2.9,.4],
+  // Keskustie
+  32:['home','siding',0xd9bd70,0x3d3e42,0xf1ede2,3.4,.52],
+  174:['home','siding',0x862f2d,0x6e4d47,0xeeeae0,3.9,.75],
+  262:['shed','siding',0xdfdac6,0x4b4541,0xeeeae0,3.7,.65],
+  41:['shed','siding',0x8d3b34,0xb8432f,0xe9e5da,2.8,.5],
+  10:['home','brick',0x934b39,0x3b3e44,0xe9e1c0,2.7,.3],
+  44:['home','siding',0xddd7ac,0x3f4246,0xe6ebea,2.7,.17],
+  45:['home','brick',0xae5348,0x57585a,0xf1efe9,2.7,.15],
+  46:['home','brick',0xc07052,0x857d72,0xf2f0ea,2.7,.13],
+  43:['home','siding',0xddd7ac,0x3f4246,0xe6ebea,2.7,.2],
+  // Museotie
+  105:['home','siding',0xd9cc9e,0x66686a,0xeeeae0,2.8,.35],
+  104:['home','siding',0xe6cd86,0x8a3b39,0xf0ede6,4.2,.76],
+  97:['home','siding',0x7e2b2d,0x6d6b67,0xe9e5d8,2.7,.16],
+  112:['shed','siding',0x862f2b,0xb4553c,0xece7dc,3,.5],
+  111:['shed','siding',0x7d2c2c,0x96504a,0x7d2c2c,2.6,.6],
+  100:['home','siding',0xa7acac,0x2c303a,0xf1f1ee,2.8,.3],
+  // Siltatie
+  115:['home','siding',0xd8cfa6,0x6c6f72,0xeeebe0,3,.5],
+  108:['shed','siding',0x742d2b,0x4d4038,0xdedbd2,2.8,.65],
+  101:['shed','siding',0x7a2530,0x55585c,0xefece5,3.1,.32],
+  // Hannulantie
+  109:['home','siding',0xc3d0c0,0x3d4247,0xf1f1ec,2.7,.25],
+  110:['home','siding',0xa97965,0x4e4a4b,0xf0ede6,2.7,.28],
+  // Lehmikummuntie
+  276:['home','plaster',0xdcc99f,0xb04a52,0x8c3034,3,.5],
+  // The riverside shed below the big church
+  268:['shed','siding',0xb83a35,0x7d7068,0xf0ede6,2.3,.25],
 }

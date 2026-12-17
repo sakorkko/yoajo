@@ -106,4 +106,10 @@ export const houses:Record<number,Look>={
   27:['civic','siding',0xcbd5db,0xb7483c,0xf2f2ee,3,.16],
   26:['shed','siding',0xf0dca0,0xb7483c,0xf2efe4,2.6,.36],
   28:['home','siding',0x9c3a33,0x3c4045,0xf0eee8,3,.5],
+  // Sheds by Keskustie and the south-west streets
+  39:['shed','siding',0xe9dfb8,0xc14a3c,0xf1ede2,2.3,.35],
+  47:['shed','siding',0xb5473f,0x857d72,0xf2f0ea,2.6,.25],
+  232:['shed','plaster',0xd8c9a2,0x7d3a34,0x8c3034,2.4,.35],
+  227:['shed','siding',0x7a2a2c,0x5a5552,0xece7dc,2.2,.45],
+  266:['shed','siding',0xb4cdb5,0x6b625c,0xdfe6dc,2,.5],
 }

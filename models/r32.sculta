@@ -103,7 +103,7 @@ windows = _canopy | cut(box(2000,4000,400,at=(0,0,615))) | rot(180,0,0) | shell(
 _inner = _canopy | scale(.959,.958,.985) | move(0,-11,0)
 glassSeals = rubber(frame(_canopy | scale(1.007,1.008,1.002),0) | cut(_inner))
 pillars = enamel(frame(_canopy | scale(1.014,1.014,1.004),15) | cut(box(1900,89,422,at=(0,-578,1066))) | cut(_inner))
-roof = enamel(loft([cabin(1249,668,137,-1116),cabin(1270,666,95,-1060),cabin(1291,660,40,-998),cabin(1312,640,-12,-948),cabin(1328,575,-90,-890),cabin(1338,423,-185,-825),cabin(1340,335,-203,-794)]) | subsurf(2) | smooth(55,weighted=false))
+roof = enamel(loft([cabin(1249,668,137,-1116),cabin(1270,666,91,-1056),cabin(1291,660,35,-991),cabin(1312,640,-12,-948),cabin(1328,575,-90,-890),cabin(1338,423,-185,-825),cabin(1340,335,-203,-794)]) | subsurf(2) | smooth(55,weighted=false))
 
 # 225/50 R16 casing and alloy rim, modelled about the spindle.
 _tread = [(316,75),(316,60),(310,57),(310,51),(316,49),(316,23),(308,21),(308,14),(316,12),(316,-12),(308,-14),(308,-21),(316,-23),(316,-49),(310,-51),(310,-57),(316,-60),(316,-75)]
@@ -187,16 +187,17 @@ def lean(pts) = [(x+.24*y,y) for (x,y) in pts]
 _gtG = extrude2d(lean([(40,36),(6,36),(0,30),(0,6),(6,0),(40,0),(40,20),(21,20),(21,14),(34,14),(34,6),(8,6),(6,8),(6,28),(8,30),(40,30)]),0,1)
 _gtT = extrude2d(lean([(0,36),(40,36),(40,30),(23,30),(23,0),(17,0),(17,30),(0,30)]),0,1) | move(48,0,0)
 _gtR = extrude2d(lean([(0,0),(0,36),(34,36),(40,30),(40,22),(34,16),(27,16),(42,0),(34,0),(19,16),(6,16),(6,0)]),0,1,holes=[lean([(6,22),(6,30),(32,30),(34,28),(34,24),(32,22)])])
+def satinChrome(m) = m | mat("badgechrome",color=(.7,.72,.74),metallic=.9,roughness=.34)
 def badgeFace(m,sx,sz,depth,u,h,v) = m | scale(sx,sz,depth) | rot(90,0,0) | align(x,center,u) | align(z,center,h) | move(0,v,0)
 # GT-R badge on the right of the boot above the inner lamp, as on the car.
-badge = bright(badgeFace(_gtG | add(_gtT),.8,.82,7,392,846,-2244))
+badge = satinChrome(badgeFace(_gtG | add(_gtT),.8,.82,7,392,846,-2244))
 badgeR = badgeFace(_gtR,1.05,1.15,8,430,815,-2246) | mat("vermilion",color=(.82,.017,.024),metallic=.24,roughness=.23)
 
 # The wing has a shallow camber between the swept end plates.
-def foil(u,h,d) = (u,[(-h,d+99),(-h-17,d+90),(-h-27,d+40),(-h-33,d-74),(-h-36,d-95),(-h-33,d-101),(-h-15,d-101),(-h+19,d-27),(-h+25,d+48),(-h+16,d+92)])
-blade = enamel(loft([foil(-745,1090,-2087),foil(-735,1096,-2091),foil(-682,1092,-2091),foil(-560,1074,-2080),foil(0,1066,-2072),foil(560,1074,-2080),foil(682,1092,-2091),foil(735,1096,-2091),foil(745,1090,-2087)]) | subsurf(2) | rot(0,90,0))
-# Broad swept stanchions carry a thick blade about 0.12 m above the deck.
-endPlates = enamel(both(extrude2d([(-1870,900),(-2150,900),(-2170,1085),(-2010,1085)],650,690) | bevel(vertical,24,4) | rot(90,0,90)))
+def foil(u,h,d) = (u,[(-h,d+99),(-h-16,d+90),(-h-28,d+50),(-h-28,d-20),(-h-21,d-80),(-h-12,d-98),(-h-4,d-103),(-h+2,d-98),(-h+14,d-40),(-h+24,d+40),(-h+14,d+92)])
+blade = enamel(loft([foil(-745,1045,-2087),foil(-735,1049,-2091),foil(-682,1047,-2091),foil(-560,1033,-2080),foil(0,1025,-2072),foil(560,1033,-2080),foil(682,1047,-2091),foil(735,1049,-2091),foil(745,1045,-2087)]) | subsurf(2) | rot(0,90,0))
+# Broad tapered fins at the blade tips carry an aerofoil about 0.12 m above the deck.
+endPlates = enamel(both(extrude2d([(-1875,880),(-2145,880),(-2160,1040),(-2015,1040)],705,745) | bevel(vertical,30,4) | bevel(top_rim,8,3) | rot(90,0,90)))
 silencer = cyl(84,391,segs=48,axis=y,at=(-557,-1963,204)) | mat("steel",color=(.37,.37,.36),metallic=.76,roughness=.42)
 tip = bright(revolve([(45,0),(50,4),(50,150),(49,156),(47,158),(43,157),(42,153),(42,0),(45,0)],segs=56) | rot(90,0,0) | move(-557,-2105,189))
 soot = dark(cyl(42,120,axis=y,at=(-557,-2190,189)))
@@ -208,21 +209,21 @@ grilleBlades = enamel(slat(587,2134,243) | add(slat(630,2119,256)))
 brow = enamel(slat(665,2116,268))
 def edge(u,d,h,l,run) = (u,[(d-89,h-(h-l)*.08),(d-run-24,h),(d-run-6,h),(d-run,h-(h-l)*.04),(d-2,l+(h-l)*.1),(d,l+(h-l)*.035),(d-6,l),(d-80,l)])
 def pairNet(net) = loft(net) | rot(90,0,90) | mirror(x)
-lampSurround = dark(pairNet([edge(190,2143,548,538,5),edge(205,2144,579,536,17),edge(245,2141,649,536,46),edge(266,2140,676,536,50),edge(355,2137,677,536,49),edge(585,2110,680,536,49),edge(646,2100,682,537,49),edge(735,2071,676,537,43),edge(784,2048,666,537,38),edge(814,2020,643,537,28),edge(822,1998,618,533,15),edge(824,1985,594,533,10)]))
 def lens(u,d,h,l) = edge(u,d,h,l,(h-l)*.335)
 _optic = pairNet([lens(211,2151,557,547),lens(232,2150,592,546),lens(266,2147,648,546),lens(281,2145,665,546),lens(398,2140,667,546),lens(580,2119,670,546),lens(618,2111,672,546),lens(659,2101,672,663)])
 def lampUnit(m,u,d) = both(m | rot(-71,0,-8) | move(u,d,609))
-_bowlSeats = lampUnit(cyl(61,100,z0=-70),522,2113)
-reflector = _optic | cut(_bowlSeats) | mat("reflector",color=(.72,.74,.77),metallic=1,roughness=.1)
-def dish(r) = revolve([(0,-34),(r*.25,-33),(r*.5,-28),(r*.75,-18),(r*.93,-6),(r,0),(r+5,0),(r+5,-12),(0,-44)],segs=56)
+_bowlSeats = lampUnit(cyl(56,100,z0=-70),522,2113) | add(lampUnit(cyl(46,100,z0=-70),330,2131))
+lampSurround = dark(pairNet([edge(190,2143,548,538,5),edge(205,2144,579,536,17),edge(245,2141,649,536,46),edge(266,2140,676,536,50),edge(355,2137,677,536,49),edge(585,2110,680,536,49),edge(646,2100,682,537,49),edge(735,2071,676,537,43),edge(784,2048,666,537,38),edge(814,2020,643,537,28),edge(822,1998,618,533,15),edge(824,1985,594,533,10)]) | cut(_bowlSeats))
+reflector = _optic | cut(_bowlSeats) | mat("reflector",color=(.56,.58,.6),metallic=1,roughness=.22)
+# Lamp-local +z points out through the lens; each bowl sits 20 mm back in its seat.
+def dish(r) = revolve([(0,-30),(r*.25,-29),(r*.5,-24),(r*.75,-15),(r*.93,-5),(r,0),(r+5,0),(r+5,-12),(0,-40)],segs=56) | move(0,0,-20)
 def beam(m) = m | mat("headlight",color=(.62,.69,.76),metallic=.38,roughness=.17,emissive=(.11,.14,.18))
-# Faceted high-beam reflector inboard; its ribs catch the light like the moulded facets.
-bowls = (lampUnit(dish(57),522,2113) | add(lampUnit(box(2.4,96,3,at=(-77,0,-2)) | array(14,step=(12,0,0)),330,2124))) | mat("chrome",color=(.78,.8,.82),metallic=1,roughness=.07)
-lowBeams = beam(lampUnit(revolve([(0,-14),(31,-14),(32,-9),(26,-4),(0,-2)],segs=48),522,2113))
-highBeams = beam(lampUnit(sphere(11,segs=24) | move(0,0,2),330,2124))
-bulbCaps = rubber(lampUnit(cyl(6,8,z0=8),330,2124))
+bowls = (lampUnit(dish(52),522,2113) | add(lampUnit(dish(42),330,2131))) | mat("chrome",color=(.76,.78,.8),metallic=1,roughness=.13)
+lowBeams = beam(lampUnit(revolve([(0,-14),(25,-14),(26,-9),(21,-4),(0,-2)],segs=48) | move(0,0,-28),522,2113))
+highBeams = beam(lampUnit(sphere(10,segs=24) | move(0,0,-36),330,2131))
+bulbCaps = rubber(lampUnit(cyl(5.5,7,z0=-29),330,2131))
 caps = bright(both(box(350,8,7) | bevel(sharp,2,2) | rot(0,0,-6.5) | move(423,2137,552)))
-def lensCover(m) = m | mat("crystal",color=(.86,.9,.95),roughness=.01,alpha=.09,metallic=.1)
+def lensCover(m) = m | mat("crystal",color=(.86,.9,.95),roughness=.06,alpha=.16,metallic=.1)
 covers = lensCover(_optic | move(0,14,0))
 _flash = pairNet([lens(618,2114,554,545),lens(638,2110,606,545),lens(664,2106,670,545),lens(712,2091,667,545),lens(762,2071,658,545),lens(797,2047,640,545),lens(820,2017,610,545),lens(828,1998,587,545),lens(829,1984,560,547)])
 flashers = _flash | mat("indicator",color=(.57,.151,.008),emissive=(.12,.016,.001),metallic=.27,roughness=.21)
@@ -353,14 +354,12 @@ rearView = shade(box(245,52,66) | bevel(sharp,22,4) | move(0,105,1178))
 mirrorPane = box(226,4,50,at=(0,77,1178)) | bevel(vertical,2,1) | mat("darkmirror",color=(.3,.31,.32),metallic=1,roughness=.06)
 stem = shade(tube([(0,62,1268),(0,66,1236),(0,98,1200)],r=10))
 # Parked wipers lie along the base of the screen, about 6 mm off the glass; the pivots sit in the scuttle.
-wiperL = rubber(tube([(-650,708.4,889.4),(-573,718.9,890.1),(-496,728.0,890.8),(-419,735.6,891.5),(-341,741.8,892.2),(-264,746.5,892.9),(-187,749.7,893.6),(-110,751.5,894.4)],r=4.5))
-wiperR = rubber(tube([(-80,766.9,884.4),(0,765.3,886.0),(80,762.1,887.6),(160,757.4,889.2),(240,751.1,890.9),(320,743.2,892.5),(400,733.7,894.1),(480,722.6,895.7),(560,710.0,897.4)],r=4.5))
-wiperArms = rubber(tube([(-135,788.1,875.7),(-198,778.2,880.7),(-260,767.3,885.7),(-322,755.5,890.7),(-385,742.7,895.7)],r=4.5) | add(tube([(565,754.0,873.7),(485,756.6,879.0),(405,757.7,884.2),(325,757.1,889.5),(245,755.0,894.7)],r=4.5)) | add(cyl(11,14,at=(-135,788.1,871.7))) | add(cyl(11,14,at=(565,754.0,869.7))))
+def wiper(m) = m | mat("wiper",color=(.018,.019,.02),roughness=.75)
+wiperL = wiper(tube([(-600,715.2,889.8),(-573,718.9,890.1),(-496,728.0,890.8),(-419,735.6,891.5),(-341,741.8,892.2),(-264,746.5,892.9),(-187,749.7,893.6),(-110,751.5,894.4)],r=4.5))
+wiperR = wiper(tube([(-80,766.9,884.4),(0,765.3,886.0),(80,762.1,887.6),(160,757.4,889.2),(240,751.1,890.9),(320,743.2,892.5),(400,733.7,894.1),(480,722.6,895.7),(560,710.0,897.4)],r=4.5))
+wiperArms = wiper(tube([(-135,788.1,875.7),(-198,778.2,880.7),(-260,767.3,885.7),(-322,755.5,890.7),(-385,742.7,895.7)],r=4.5) | add(tube([(565,754.0,873.7),(485,756.6,879.0),(405,757.7,884.2),(325,757.1,889.5),(245,755.0,894.7)],r=4.5)) | add(cyl(11,14,at=(-135,788.1,871.7))) | add(cyl(11,14,at=(565,754.0,869.7))))
 
 
-# Heated backlight. The wires follow the changing curvature of the glass.
-def heater(h,v) = tube([(u,v+(1+.001*(h-935))*(.00006*u*u+.00000000023*u*u*u*u),h) for u in range(-600,601,60)],r=.84)
-demister = union([heater(h,v) for (h,v) in [(955,-1630),(976,-1596),(997,-1562),(1018,-1528),(1039,-1492),(1060,-1458),(1081,-1422),(1102,-1386),(1123,-1349),(1144,-1311),(1165,-1273),(1186,-1234),(1207,-1194)]]) | mat("copper",color=(.03,.022,.018),roughness=.85)
 rearWiper = rubber(tube([(0,-1670,936),(-22,-1656,963),(-299,-1583,987)],r=9))
 rearBlade = rubber(tube([(-63,-1595,980),(-232,-1589,980),(-392,-1577,981),(-557,-1552,982)],r=7))
 baseSeal = rubber(both(tube([(0,-1669,930),(260,-1665,930),(422,-1652,931),(600,-1622,930),(650,-1607,930),(681,-1585,935),(687,-1569,943)],r=7)))
@@ -404,8 +403,6 @@ bonnetBadge = bright(_nissan | rot(-12.6,0,0) | move(0,2080,699))
 grilleBadge = bright(_gtG | add(_gtT) | scale(.42,.42,3) | rot(90,0,180) | align(x,center,158) | align(z,center,632) | align(y,min,2118))
 grilleBadgeR = _gtR | scale(.42,.42,3) | rot(90,0,180) | align(x,center,121) | align(z,center,632) | align(y,min,2118) | mat("vermilion",color=(.82,.017,.024),metallic=.24,roughness=.23)
 
-# Black ceramic frit along the screen and backlight edges, so the glass reads as bonded in.
-frit = _canopy | scale(1.003,1.002,1.0015) | cut(_canopy | scale(1.0008,1.0006,1.0004)) | intersect(screens(0)) | cut(screens(-40)) | mat("frit",color=(.02,.02,.022),roughness=.18)
 # GT-R emblems on the front wings, behind the arches.
 _wingBadge = _gtG | add(_gtT) | add(box(8,4,1,at=(96,17,.5))) | scale(.45,.7,3)
 _wingBadgeR = _gtR | move(106,0,0) | scale(.45,.7,3)

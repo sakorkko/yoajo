@@ -3,13 +3,15 @@ import * as T from 'three/webgpu'
 import town from './town.js'
 import {altitude} from './elevation.js'
 import {houses,type Look} from './houses.js'
-import {bank,healthcentre,jokikullero,kirppis,kmarket,liikekeskus,metsatalo,pharmacy,pikkupeikko,sale,school,seurantalo,tervolansahko,toimintakeskus,townhall,rivitalot} from './models.js'
+import {bank,healthcentre,jokikullero,kirppis,kmarket,liikekeskus,metsatalo,pharmacy,pikkupeikko,sale,school,seurantalo,tervolansahko,toimintakeskus,townhall,rivitaloEtela,rivitaloKeski,rivitaloPiha,rivitalot} from './models.js'
 
 const {buildings,route}=town
 // Modelled stores replace the generic box. Each model's origin is its footprint's first vertex, with Sculta +Y along the first edge.
-const stores=new Map([['K-Market Tervola',kmarket],['Sale',sale],['Tervolan Osuuspankki',bank],['Tervolan Apteekki',pharmacy],['Tervolan kunnantalo',townhall],['Liikekeskus',liikekeskus],['Tervolan Sähkö',tervolansahko],['Pikku-Peikon Pesä',pikkupeikko],['Tervolan terveyskeskus',healthcentre],['Toimintakeskus',toimintakeskus],['Metsätalo',metsatalo],['Seurantalo Museotie',seurantalo],['Seurakunnan Kirppis',kirppis],['Jokikullero',jokikullero],['Lapinniemen koulu',school],['Rivitalo Keskustie, pohjoinen',rivitalot]])
+const stores=new Map([['K-Market Tervola',kmarket],['Sale',sale],['Tervolan Osuuspankki',bank],['Tervolan Apteekki',pharmacy],['Tervolan kunnantalo',townhall],['Liikekeskus',liikekeskus],['Tervolan Sähkö',tervolansahko],['Pikku-Peikon Pesä',pikkupeikko],['Tervolan terveyskeskus',healthcentre],['Toimintakeskus',toimintakeskus],['Metsätalo',metsatalo],['Seurantalo Museotie',seurantalo],['Seurakunnan Kirppis',kirppis],['Jokikullero',jokikullero],['Lapinniemen koulu',school],['Rivitalo Keskustie, pohjoinen',rivitalot],['Punainen rivitalo, eteläinen',rivitaloEtela],['Punainen rivitalo, keskimmäinen',rivitaloKeski],['Punainen rivitalo, pihapiiri',rivitaloPiha]])
 // The school's model on its main block includes these parts; their footprints stay in the map only to collide with.
 for(const part of ['länsisiipi','eteläsiipi','katos','lämpökeskus'])stores.set(`Lapinniemen koulu, ${part}`,[])
+// The court's model draws its outbuildings the same way.
+for(const part of ['varastorivi','varasto','grillikatos'])stores.set(`Punainen rivitalo, ${part}`,[])
 // Both brown row houses are one model too, placed by the north one's footprint.
 stores.set('Rivitalo Keskustie, eteläinen',[])
 const housing=[

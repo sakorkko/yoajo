@@ -1,0 +1,70 @@
+# Red terrace at the south end of Keskustie, east side. Origin at footprint vertex 0, +Y north-north-east along the road, +X away from it; Keskustie and the lawn are off -X.
+# Three blocks step back from the road going south: north flats, a low store in the middle, south flats.
+# Ground sits near z -0.1 at the front and falls to -0.5 at the north-east corner, so the plinth runs from z -1.2 to 0.12.
+def red(m) = m | mat("red_boards", color=(0.56,0.15,0.11), roughness=0.85)
+def batten(m) = m | mat("battens", color=(0.47,0.115,0.085), roughness=0.85)
+def white(m) = m | mat("white", color=(0.93,0.925,0.9), roughness=0.6)
+def roofing(m) = m | mat("felt", color=(0.17,0.175,0.185), roughness=0.95)
+def concrete(m) = m | mat("concrete", color=(0.62,0.61,0.58), roughness=0.9)
+def glass(m) = m | mat("glass", color=(0.15,0.18,0.2), emissive=(0.02,0.025,0.03), roughness=0.15)
+def lit(m) = m | mat("lit", color=(0.93,0.84,0.66), emissive=(0.66,0.5,0.28), roughness=0.3)
+def brown(m) = m | mat("brown", color=(0.3,0.19,0.13), roughness=0.7)
+def fence(m) = m | mat("picket", color=(0.72,0.5,0.27), roughness=0.8)
+def rust(m) = m | mat("ladder", color=(0.62,0.24,0.13), roughness=0.6)
+def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
+def lamp(m) = m | mat("light", color=(1,0.97,0.88), emissive=(1,0.88,0.66))
+
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# An (x,z) profile extruded from y0 to y1.
+def along_y(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+
+# Each block is (front x, rear x, south y, north y, drop of its eaves); roofs pitch at S with a 0.6 m overhang and the eave underside at E.
+S = 0.32
+E = 2.6
+_blocks = [(0.8,9.6,11.7,29.7,0), (1.8,10.6,0.9,11.7,0.25), (2.9,11.7,-23.2,0.9,0)]
+def gable(a,b,c,d,e) = along_y([(a,-0.5),(b,-0.5),(b,E+0.6*S-e),((a+b)/2,E+(0.6+(b-a)/2)*S-e),(a,E+0.6*S-e)],c,d)
+def slab(a,b,c,d,e,t) = along_y([(a-0.6,E-e),((a+b)/2,E+(0.6+(b-a)/2)*S-e),(b+0.6,E-e),(b+0.6,E-e+t),((a+b)/2,E+(0.6+(b-a)/2)*S-e+t),(a-0.6,E-e+t)],c,d)
+plinth = concrete(union([block(a+0.05,b-0.05,c+0.05,d-0.05,-1.2,0.12) for (a,b,c,d,e) in _blocks]))
+walls = red(union([gable(a,b,c,d,e) for (a,b,c,d,e) in _blocks]) | intersect(box(40,80,8,at=(5,3,4.1))))
+roofs = roofing(union([slab(a,b,c-0.35,d+0.35,e,0.16) for (a,b,c,d,e) in _blocks]))
+# White verge boards on the gable ends, eaves boards with their gutters, and corner boards.
+verges = white(union([slab(a,b,y-0.03,y+0.03,e+0.06,0.2) for (a,b,y,e) in [(0.8,9.6,30.07,0),(0.8,9.6,11.33,0),(1.8,10.6,0.53,0.25),(2.9,11.7,-23.57,0)]]))
+eaves = white(union([block(x-0.06,x+0.06,c-0.35,d+0.35,E-e-0.06,E-e+0.15) for (x,c,d,e) in [(0.16,11.7,29.7,0),(10.24,11.7,29.7,0),(1.16,0.9,11.7,0.25),(11.24,0.9,11.7,0.25),(2.26,-23.2,0.9,0),(12.34,-23.2,0.9,0)]]))
+corners = white(union([box(0.14,0.14,2.6,at=[(0.82,29.66,1.45),(9.58,29.66,1.45),(2.92,-23.16,1.45),(11.68,-23.16,1.45)]), box(0.1,0.1,2.5,at=[(0.8,11.75,1.35),(2.9,0.8,1.35)])]))
+downpipes = white(union([tube([(x-0.6,y,E-0.02),(x-0.06,y,E-0.5),(x-0.06,y,0)],r=0.05,segs=8) for (x,y) in [(0.8,12.1),(0.8,29.3),(2.9,-6.5),(2.9,-22.8)]]))
+
+# Board-and-batten cladding: full battens on the road front and the two end gables, wider ones on the back, which no photo shows.
+def battens(x,c,d,z,n) = box(0.05,0.06,z-0.14,at=[(x,c+(i+0.5)*(d-c)/n,0.14+(z-0.14)/2) for i in range(n)])
+front_battens = batten(union([battens(0.79,11.9,29.5,2.75,60), battens(1.79,1,11.6,2.5,36), battens(2.89,-23,0.8,2.75,80)]))
+back_battens = batten(union([battens(9.61,11.9,29.5,2.75,30), battens(10.61,1,11.6,2.5,18), battens(11.71,-23,0.8,2.75,40)]))
+def end_row(a,y) = union([block(a+0.3+i*0.31,a+0.36+i*0.31,y-0.03,y+0.03,0.14,E+0.15+S*(4.4-abs(i*0.31-4.07))) for i in range(27)])
+end_battens = batten(union([end_row(0.8,29.71), end_row(2.9,-23.21)]))
+
+# Road front openings as (wall x, y from, y to): big living-room windows beside the garden doors, and five high slots in the store.
+_lit = [(0.8,22.95,24.65), (0.8,16.5,17.9), (2.9,-5.3,-3.8), (2.9,-16.6,-15.2)]
+_dark = [(0.8,26.6,28.3), (0.8,19.7,21.1), (0.8,12.4,13.7), (2.9,-2.1,-0.4), (2.9,-9.2,-7.4), (2.9,-12.5,-11.1), (2.9,-21.2,-19.5)]
+_slots = [(1.8,y-0.45,y+0.45) for y in [9.1,8,4.65,3.55,2.5]]
+_doors_brown = [(0.8,25.6,26.5), (0.8,21.9,22.8), (2.9,-3.2,-2.3)]
+_doors_white = [(0.8,14.7,15.6), (2.9,-10.3,-9.4), (2.9,-18.85,-17.95)]
+def panes(l,z0,z1) = union([block(x-0.07,x+0.02,a,b,z0,z1) for (x,a,b) in l])
+def rims(l,z0,z1,w) = union([block(x-0.09,x+0.02,a-w,b+w,z0-w,z1+w) | cut(block(x-1,x+1,a,b,z0,z1)) for (x,a,b) in l])
+lit_windows = lit(union([panes(_lit,0.95,2.28), panes([(1.8,3.1,4)],1.65,2.23)]))
+dark_windows = glass(union([panes(_dark,0.95,2.28), panes(_slots,1.65,2.23), panes([(x-0.02,a+0.18,b-0.18) for (x,a,b) in _doors_white],1.25,2)]))
+window_rims = white(union([rims(_lit+_dark,0.95,2.28,0.08), box(0.1,0.06,1.33,at=[(x-0.04,a+(b-a)*0.28,1.615) for (x,a,b) in _lit+_dark]), rims(_doors_brown+_doors_white,0.14,2.23,0.07)]))
+slot_rims = brown(rims(_slots,1.65,2.23,0.06))
+white_doors = white(panes(_doors_white,0.14,2.23))
+brown_doors = brown(panes(_doors_brown,0.14,2.23))
+door_lamps = lamp(box(0.14,0.2,0.2,at=[(x-0.14,(a+b)/2,2.46) for (x,a,b) in _doors_brown+_doors_white]))
+doorsteps = concrete(union([block(x-1.1,x,a-0.2,b+0.2,-0.6,0.04) for (x,a,b) in _doors_brown+_doors_white]))
+
+# Garden side: slatted screens between flats, two low picket fences, and the rust-red roof ladder on the store.
+screens = brown(union([block(x-1.8,x-0.02,y-0.03,y+0.03,-0.4,1.75) for (x,y) in [(0.8,29.55),(2.9,0.75),(2.9,-13.8)]]))
+def pickets(x,a,n) = union([box(0.03,0.09,0.8,at=[(x,a+i*0.15,0.3) for i in range(n)]), block(x+0.02,x+0.06,a-0.05,a+(n-1)*0.15+0.05,0.1,0.17), block(x+0.02,x+0.06,a-0.05,a+(n-1)*0.15+0.05,0.48,0.55)])
+picket_fence = fence(union([pickets(0.6,-9.2,20), pickets(0.6,-13.6,14)]))
+white_fence = white(pickets(-1.2,16.6,22))
+ladder = rust(union([tube([(1.55,y,-0.3),(1.2,y,1.5),(1.05,y,3.2),(1.35,y,3.3)],r=0.03,segs=6) for y in [6.1,6.65]] + [box(0.03,0.55,0.03,at=[(1.58-0.2*z,6.375,z) for z in [0.4,0.8,1.2,1.6,2,2.4,2.8]])]))
+
+# Roof: boxed vents along the ridge, two flues and the television aerial.
+vents = roofing(union([box(0.5,0.6,0.5,at=[(5.2,28.2,4.4),(5.2,20,4.4),(5.2,12.9,4.4),(7.3,-5,4.4),(7.3,-12.2,4.4),(7.3,-18.8,4.4)]), box(0.7,0.8,0.06,at=[(5.2,28.2,4.68),(5.2,20,4.68),(5.2,12.9,4.68),(7.3,-5,4.68),(7.3,-12.2,4.68),(7.3,-18.8,4.68)])]))
+flues = metal(cyl(0.08,0.9,segs=10,at=[(7,-14,4.6),(6,9,4.4)]))
+aerial = metal(union([cyl(0.03,5,segs=6,at=(6.4,2.8,6.4)), box(0.03,1.2,0.03,at=(6.4,2.8,8.85)), box(0.5,0.03,0.03,at=(6.4,2.8,8.85)), box(0.03,0.8,0.1,at=(6.4,2.6,8.2))]))

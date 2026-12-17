@@ -1,17 +1,20 @@
 # Tervolan Sähkö at Keskustie and Välitie: the 2023 shell without the OSM south leg. Origin at the NW corner, +X south along Keskustie, +Y east along Välitie; the shopfront faces +Y.
-def brick(m) = m | mat("brick", color=(0.557,0.231,0.18), roughness=0.9)
-def boards(m) = m | mat("red_boards", color=(0.635,0.227,0.18), roughness=0.8)
-def fascia(m) = m | mat("fascia", color=(0.137,0.145,0.169), roughness=0.55)
-def yellow(m) = m | mat("band", color=(0.847,0.78,0.494), roughness=0.7)
-def groove(m) = m | mat("grooves", color=(0.45,0.4,0.25), roughness=0.9)
-def plinth(m) = m | mat("plinth", color=(0.4,0.4,0.39), roughness=0.9)
-def blue(m) = m | mat("frames", color=(0.616,0.718,0.8), roughness=0.5)
-def metal(m) = m | mat("galvanized", color=(0.722,0.737,0.745), metallic=0.32, roughness=0.6)
-def glass(m) = m | mat("glass", color=(0.2,0.24,0.26), emissive=(0.16,0.17,0.15), roughness=0.15)
-def sign(m) = m | mat("sign", color=(0.937,0.937,0.925), emissive=(0.62,0.62,0.6))
-def ink(m) = m | mat("ink", color=(0.08,0.09,0.15), roughness=0.6)
-def script(m) = m | mat("script", color=(0.753,0.224,0.294), emissive=(0.35,0.04,0.07))
-def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
+# The ground rises about 0.6 m from the origin corner to the shopfront, so every material lifts its parts F to put the front sill at grade.
+F = 0.45
+def lift(m) = m | move(0,0,F)
+def brick(m) = lift(m) | mat("brick", color=(0.557,0.231,0.18), roughness=0.9)
+def boards(m) = lift(m) | mat("red_boards", color=(0.635,0.227,0.18), roughness=0.8)
+def fascia(m) = lift(m) | mat("fascia", color=(0.137,0.145,0.169), roughness=0.55)
+def yellow(m) = lift(m) | mat("band", color=(0.847,0.78,0.494), roughness=0.7)
+def groove(m) = lift(m) | mat("grooves", color=(0.45,0.4,0.25), roughness=0.9)
+def plinth(m) = lift(m) | mat("plinth", color=(0.4,0.4,0.39), roughness=0.9)
+def blue(m) = lift(m) | mat("frames", color=(0.616,0.718,0.8), roughness=0.5)
+def metal(m) = lift(m) | mat("galvanized", color=(0.722,0.737,0.745), metallic=0.32, roughness=0.6)
+def glass(m) = lift(m) | mat("glass", color=(0.2,0.24,0.26), emissive=(0.16,0.17,0.15), roughness=0.15)
+def sign(m) = lift(m) | mat("sign", color=(0.937,0.937,0.925), emissive=(0.62,0.62,0.6))
+def ink(m) = lift(m) | mat("ink", color=(0.08,0.09,0.15), roughness=0.6)
+def script(m) = lift(m) | mat("script", color=(0.753,0.224,0.294), emissive=(0.35,0.04,0.07))
+def lamp(m) = lift(m) | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
 # Letters stand up facing the street (+Y) and read towards the north (-X); the font has capitals only.
 def txt(s,h) = text3d(s,height=h,depth=0.03) | rot(90,0,0) | rot(0,0,180)
 # Umlaut dots over the glyph at x, for text of height h whose top is at z.
@@ -21,8 +24,8 @@ W = 16.55
 
 # Brick shell; the east wall steps back 0.35 m behind corner piers for the glazed front.
 walls = brick(union([box(W,L-0.35,4.5,at=(W/2,(L-0.35)/2,1.25)), box(0.7,0.35,4.5,at=[(0.35,L-0.175,1.25),(W-0.35,L-0.175,1.25)])]))
-base = plinth(box(W+0.04,L+0.04,0.3,at=(W/2,L/2,0.05)))
-roof = box(W-0.1,L-0.1,0.04,at=(W/2,L/2,5)) | mat("membrane", color=(0.7,0.71,0.71), roughness=0.9)
+base = plinth(box(W+0.04,L+0.04,1.2,at=(W/2,L/2,-0.4)))
+roof = lift(box(W-0.1,L-0.1,0.04,at=(W/2,L/2,5))) | mat("membrane", color=(0.7,0.71,0.71), roughness=0.9)
 vents = metal(box(0.6,0.6,0.5,at=[(6,8,5.2),(8,15,5.2),(10,22,5.2)]))
 south_boards = boards(box(0.04,7.5,3.15,at=(W+0.02,24.6,1.58)))
 board_ribs = boards(box(0.06,0.04,3.15,at=[(W+0.04,20.95+i*0.3,1.58) for i in range(25)]))
@@ -56,11 +59,11 @@ brands = ink(union([
   txt("-ABLOY-AVAIMET",0.16) | align(x,max,6.3) | move(0,y,4.44), txt("-KILPIKAIVERRUS",0.16) | align(x,max,6.3) | move(0,y,4.22)
 ]))
 name = script(union([txt("TERVOLAN",0.3) | move(8.4,y,4.83), txt("SAHKO",0.42) | move(8.4,y,4.35), dots(8.76,y+0.015,4.56,0.42), dots(7.68,y+0.015,4.56,0.42)]))
-bolt = extrude2d([(0,0.5),(0.22,0.5),(0.02,0.06),(0.16,0.06),(-0.24,-0.5),(-0.06,-0.04),(-0.2,-0.04)],0,0.02) | scale(1.2,1.15,1) | rot(90,0,0) | rot(0,0,180) | move(9.8,y,4.55) | mat("bolt", color=(0.62,0.62,0.66), roughness=0.5)
+bolt = extrude2d([(0,0.5),(0.22,0.5),(0.02,0.06),(0.16,0.06),(-0.24,-0.5),(-0.06,-0.04),(-0.2,-0.04)],0,0.02) | scale(1.2,1.15,1) | rot(90,0,0) | rot(0,0,180) | move(9.8,y,4.55+F) | mat("bolt", color=(0.62,0.62,0.66), roughness=0.5)
 
 # North wall on Välitie: steel service door and the red lean-to bin shed at the west end.
-service_door = mat(box(0.04,1,2.1,at=(-0.02,2.6,1.05)), "door", color=(0.68,0.66,0.55), roughness=0.6)
+service_door = mat(lift(box(0.04,1,2.1,at=(-0.02,2.6,1.05))), "door", color=(0.68,0.66,0.55), roughness=0.6)
 door_light = lamp(box(0.12,0.25,0.12,at=(-0.08,2.6,2.45)))
 downpipe = fascia(cyl(0.05,3.4,segs=8,at=(-0.1,0.9,1.7)))
-shed = boards(box(1.5,3.2,1.9,at=(-0.75,5.4,0.95)))
-shed_roof = boards(extrude2d([(0,2.05),(-1.7,1.7),(-1.7,1.62),(0,1.97)],-7.1,-3.7) | rot(90,0,0))
+shed = boards(box(1.5,3.2,2,at=(-0.75,5.4,0.9-F)))
+shed_roof = boards(extrude2d([(0,2.05),(-1.7,1.7),(-1.7,1.62),(0,1.97)],-7.1,-3.7) | rot(90,0,0) | move(0,0,-F))

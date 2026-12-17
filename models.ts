@@ -18,7 +18,7 @@ async function load(name:string){
   return [...parts].map(([material,geometries])=>({material,geometry:mergeGeometries(geometries)}))
 }
 
-export const [parkedCar,bench,litterBin,kmarket,sale,bank,pharmacy,townhall,liikekeskus,tervolansahko,pikkupeikko,healthcentre,toimintakeskus,ornament,metsatalo,seurantalo]=await Promise.all(['parked-car','bench','litter-bin','kmarket','sale','bank','pharmacy','townhall','liikekeskus','tervolansahko','pikkupeikko','healthcentre','toimintakeskus','ornament','metsatalo','seurantalo'].map(load))
+export const [parkedCar,bench,litterBin,kmarket,sale,bank,pharmacy,townhall,liikekeskus,tervolansahko,pikkupeikko,healthcentre,toimintakeskus,ornament,metsatalo,seurantalo,kirppis]=await Promise.all(['parked-car','bench','litter-bin','kmarket','sale','bank','pharmacy','townhall','liikekeskus','tervolansahko','pikkupeikko','healthcentre','toimintakeskus','ornament','metsatalo','seurantalo','kirppis'].map(load))
 // The player cars keep their node trees so car.ts can find and turn the wheel groups.
 const [r32,w124]=await Promise.all(['r32','w124'].map(async name=>(await new GLTFLoader().loadAsync(`./models/${name}.glb`)).scene))
 export const cars={r32,w124}

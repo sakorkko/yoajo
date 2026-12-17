@@ -1,0 +1,113 @@
+# Kurjentie 1 after the 2023 rebrand. Origin at the NW corner, +X south along the car-park front, +Y east; the front faces -Y.
+def brown(m) = m | mat("slats", color=(0.478,0.388,0.322), roughness=0.82)
+def gap(m) = m | mat("gaps", color=(0.29,0.239,0.212), roughness=0.9)
+def grey(m) = m | mat("panels", color=(0.561,0.576,0.584), roughness=0.62)
+def red(m) = m | mat("red", color=(0.878,0.227,0.184), roughness=0.55)
+def neon(m) = m | mat("neon", color=(0.88,0.23,0.18), emissive=(0.9,0.1,0.06))
+def white(m) = m | mat("white", color=(0.957,0.945,0.933), roughness=0.6)
+def dark(m) = m | mat("fascia", color=(0.243,0.247,0.227), roughness=0.6)
+def ochre(m) = m | mat("ochre", color=(0.831,0.635,0.298), roughness=0.6)
+def frame(m) = m | mat("frames", color=(0.478,0.18,0.149), roughness=0.5)
+def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
+def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
+def green(m) = m | mat("green", color=(0.18,0.61,0.28), emissive=(0.04,0.3,0.09))
+def txt(s,h) = text3d(s,height=h,depth=0.025) | rot(90,0,0)
+# Shears letters 0.2 to the right per unit of height, like the Sale script, then stands them up facing -Y.
+def lean(m) = m | rot(0,0,-47.855) | scale(1.105,0.905,1) | rot(0,0,42.145) | rot(90,0,0)
+def slant(s) = lean(text3d(s,height=1,depth=0.06))
+def south(m) = m | rot(0,0,90)
+# Lowercase "ale" outlines, as in kmarket.sculta, behind the font's capital S.
+def letter(outline, holes=[]) = extrude2d(outline,0,0.06,holes=holes)
+_sale = lean(union([
+  text3d("S",height=1,depth=0.06) | move(0.34,0.5,0),
+  letter([(0.03,0.53),(0.09,0.67),(0.29,0.72),(0.49,0.7),(0.62,0.6),(0.65,0.46),(0.65,0),(0.45,0),(0.44,0.055),(0.31,0),(0.15,0),(0.04,0.06),(0,0.17),(0,0.28),(0.07,0.38),(0.21,0.43),(0.44,0.43),(0.41,0.51),(0.32,0.54),(0.17,0.51),(0.09,0.47)], [[(0.21,0.22),(0.26,0.16),(0.36,0.16),(0.44,0.22),(0.44,0.3),(0.27,0.3),(0.21,0.27)]]) | move(0.74,0,0),
+  box(0.22,1,0.06,at=(1.56,0.5,0.03)),
+  letter([(0,0.31),(0.01,0.46),(0.07,0.59),(0.19,0.69),(0.34,0.72),(0.5,0.69),(0.61,0.6),(0.67,0.47),(0.68,0.29),(0.22,0.29),(0.26,0.22),(0.34,0.18),(0.48,0.18),(0.59,0.23),(0.66,0.09),(0.53,0.02),(0.35,0),(0.2,0.02),(0.08,0.1),(0.02,0.21)], [[(0.215,0.425),(0.47,0.425),(0.44,0.51),(0.34,0.55),(0.26,0.52)]]) | move(1.73,0,0)
+]) | move(-1.205,-0.5,0))
+
+# Low main hall and the 6 m block over the SW corner, whose ground floor is cut back for the entrance.
+_recess = [box(7.9,2.8,4.2,at=(52.15,0.4,1)), box(3,7.5,4.2,at=(54.5,2.75,1))]
+walls = brown(box(48.2,18.3,5.5,at=(24.1,9.15,2.45)))
+corner = brown(box(6.65,18.3,6.3,at=(51.475,9.15,2.85)) | cut(_recess))
+plinth = dark(box(54.84,18.34,0.55,at=(27.4,9.15,-0.025)) | cut(_recess))
+coping = dark(union([box(48.3,18.4,0.16,at=(24.1,9.15,5.2)) | cut(box(47.9,18,1,at=(24.1,9.15,5.7))), box(6.75,18.4,0.16,at=(51.475,9.15,6)) | cut(box(6.35,18,1,at=(51.475,9.15,6.5)))]))
+roof = box(47.9,18,0.02,at=(24.1,9.15,5.21)) | mat("membrane", color=(0.725,0.737,0.741), roughness=0.9)
+units = metal(box(2.4,1.6,0.8,at=[(9,12,5.6),(27,7,5.5),(40,10,5.5)]))
+grooves = gap(union([
+  box(14,0.02,0.035,at=[(7,-0.01,3.9+i*0.12) for i in range(10)]),
+  box(5.67,0.02,0.035,at=[(28.17,-0.01,0.35+i*0.12) for i in range(40)]),
+  box(5.87,0.02,0.035,at=[(45.27,-0.01,0.35+i*0.12) for i in range(40)]),
+  box(6.6,0.02,0.035,at=[(51.5,-0.01,3.55+i*0.12) for i in range(20)])
+]))
+cladding = red(union([box(0.04,11.8,5.67,at=(54.82,12.4,3.085)), box(0.04,6.5,2.47,at=(54.82,3.25,4.685))]))
+bays = grey(box(5.56,0.06,4.85,at=[(c,-0.03,2.675) for c in [16.83,22.5,33.83,39.5]]))
+
+# Service annex, roll-up door and timber shed at the north end of the car park.
+annex = box(14,5.05,4.1,at=(7,-2.475,1.75)) | mat("annex", color=(0.604,0.231,0.184), roughness=0.7)
+annex_roof = dark(box(14.1,5.15,0.15,at=(7,-2.5,3.85)))
+door = grey(box(3.4,0.05,3,at=(9.5,-5.02,1.5)))
+shed = box(6,5,2.4,at=(-2.5,-8.5,1.2)) | mat("shed", color=(0.42,0.33,0.267), roughness=0.85)
+shed_roof = dark(box(6.4,5.4,0.12,at=(-2.5,-8.5,2.46)))
+
+# Recessed corner entrance: canopy on a timber V-post, glazing with red-brown frames.
+canopy = dark(box(7.65,7.75,0.4,at=(51.775,3.425,3.25)))
+edge = ochre(union([box(7.65,0.06,0.07,at=(51.775,-0.45,3.07)), box(0.06,7.75,0.07,at=(55.6,3.425,3.07))]))
+posts = ochre(union([tube([(53.6,-0.35,3.08),(54.6,-0.2,0),(55.4,0.6,3.08)],r=0.1), box(0.14,0.14,3.05,at=(48.27,0.07,1.52))]))
+downlights = lamp(box(0.5,0.5,0.03,at=[(49.6,0.7,3.04),(51.6,0.7,3.04),(54,0.7,3.04),(54,3.4,3.04),(54,5.6,3.04)]))
+globe = lamp(sphere(0.22,segs=12,rings=8,at=(55.45,-0.55,2.75)))
+glass = union([box(4.8,0.06,1.8,at=(50.6,1.77,1.5)), box(1.8,0.06,0.6,at=(49.9,1.77,0.3)), box(0.06,4.7,1.8,at=(53.03,4.15,1.5))]) | mat("glass", color=(0.24,0.35,0.4), emissive=(0.1,0.15,0.16), roughness=0.17)
+kick = white(union([box(0.8,0.06,0.6,at=(48.6,1.77,0.3)), box(2.2,0.06,0.6,at=(51.9,1.77,0.3)), box(0.06,4.7,0.6,at=(53.03,4.15,0.3))]))
+band = white(union([box(4.8,0.06,0.65,at=(50.6,1.77,2.725)), box(0.06,4.7,0.65,at=(53.03,4.15,2.725))]))
+mullions = frame(union([
+  box(0.08,0.1,2.4,at=[(u,1.72,1.2) for u in [48.24,49,49.9,50.8,51.9,52.96]]),
+  box(4.8,0.1,0.08,at=[(50.6,1.72,h) for h in [0.6,2.1,2.4]]),
+  box(0.1,0.08,2.4,at=[(53.08,v,1.2) for v in [1.84,3.4,5,6.46]]),
+  box(0.1,4.7,0.08,at=[(53.08,4.15,h) for h in [0.6,2.4]])
+]))
+awning = red(union([box(0.16,0.02,0.2,at=[(48.45+i*0.3,1.73,2.27) for i in range(16)]), box(0.02,0.16,0.2,at=[(53.07,1.95+i*0.3,2.27) for i in range(16)])]))
+welcome = red(box(2,0.04,0.42,at=(50.3,1.72,2.75)))
+greeting = white(txt("TERVETULOA",0.2) | move(50.3,1.7,2.75))
+window_hours = white(union([txt("7-21",0.3) | move(51.4,1.73,1.8), txt("9-21",0.3) | move(51.4,1.73,1.2)]))
+sticker = white(cyl(0.45,0.02,segs=24,axis=y,at=(52.4,1.73,1.45)))
+kick_logo = red(txt("Sale",0.28) | move(51.9,1.73,0.3))
+
+# Red Sale script over the canopy, white on the south block, and the S ARINA co-op mark.
+letters = neon(_sale | scale(1.35,1,1.2) | move(51.4,-0.01,4.7))
+south_letters = lamp(south(_sale | scale(0.9,1,0.9)) | move(54.84,3.3,4.7))
+arina = lamp(txt("ARINA",0.62) | move(45.8,-0.01,4.3))
+s_mark = green(slant("S") | scale(1.1,1,1.1) | move(43.55,-0.01,4.32))
+
+# Lit posters in the grey bays, each under three wall lamps.
+_poster = box(4.2,0.05,3.2,at=(0,-0.085,2.2))
+dark_poster = _poster | move(16.83,0,0) | mat("poster_black", color=(0.12,0.12,0.13), emissive=(0.02,0.02,0.02))
+red_posters = union([_poster | move(22.5,0,0), _poster | move(39.5,0,0)]) | mat("poster_red", color=(0.88,0.23,0.18), emissive=(0.45,0.06,0.04))
+white_poster = _poster | move(33.83,0,0) | mat("poster_white", color=(0.94,0.93,0.9), emissive=(0.4,0.4,0.38))
+heart = green(extrude2d([(0,-0.45),(-0.42,0),(-0.45,0.22),(-0.3,0.38),(-0.12,0.36),(0,0.24),(0.12,0.36),(0.3,0.38),(0.45,0.22),(0.42,0)],0,0.03) | rot(90,0,0) | move(16.83,-0.11,3.05))
+poster_text = lamp(union([
+  txt("POHJOIS-",0.36) | move(16.83,-0.11,2.2), txt("SUOMELLE",0.36) | move(16.83,-0.11,1.65),
+  _sale | scale(0.85,0.4,0.85) | move(22.5,-0.11,2.2),
+  txt("Avoinna aina",0.22) | move(39.5,-0.11,3.35), txt("7-21",0.62) | move(39.5,-0.11,2.75),
+  txt("paitsi sunnuntaina",0.18) | move(39.5,-0.11,2.13), txt("9-21",0.62) | move(39.5,-0.11,1.5)
+]))
+lettuce = union([sphere(0.95,segs=16,rings=10) | scale(1,0.08,1.05), sphere(0.6,segs=12,rings=8) | scale(1,0.1,1) | move(0.1,-0.03,-0.15)]) | move(33.83,-0.11,2.2) | mat("lettuce", color=(0.35,0.6,0.24), emissive=(0.08,0.18,0.05))
+def bays3(m) = m | array(3,step=(1.4,0,0)) | move(-1.4,0,0)
+brackets = dark(union([bays3(box(0.04,0.6,0.04,at=(c,-0.3,4.35))) for c in [16.83,22.5,33.83,39.5]]))
+shades = dark(union([bays3(box(0.3,0.2,0.09,at=(c,-0.6,4.32))) for c in [16.83,22.5,33.83,39.5]]))
+bulbs = lamp(union([bays3(box(0.26,0.17,0.025,at=(c,-0.6,4.27))) for c in [16.83,22.5,33.83,39.5]]))
+locker = white(box(1.6,0.6,1.9,at=(32.1,-0.38,0.95)))
+
+# South block: opening hours on the red cladding beside a lit poster.
+hours = lamp(union([south(txt("Avoinna aina",0.2)) | move(54.86,10,3.3), south(txt("7-21",0.55)) | move(54.86,10,2.7), south(txt("9-21",0.55)) | move(54.86,10,1.9)]))
+side_poster = south(box(2.4,0.05,3.2,at=(0,-0.025,2.2))) | move(54.84,14.2,0) | mat("poster_white", color=(0.94,0.93,0.9), emissive=(0.4,0.4,0.38))
+side_mark = red(south(cyl(0.6,0.02,segs=24,axis=y,at=(0,-0.06,2.4))) | move(54.84,14.2,0))
+
+# Roadside pylon and three banner poles on the verge between the car park and Kurjentie, facing south-west drivers.
+def pylon(m) = m | rot(0,0,45) | move(59,1,0)
+pylon_body = red(pylon(box(1.1,0.35,4,at=(0,0,2))))
+pylon_base = metal(pylon(box(1.2,0.45,0.3,at=(0,0,0.05))))
+pylon_text = lamp(pylon(union([_sale | scale(0.3,0.5,0.3) | move(0,-0.175,3.5), txt("7-21",0.3) | move(0,-0.175,2.8)])))
+def flags(m) = m | rot(0,0,45) | move(61,-12,0) | array(3,step=(0,3,0))
+poles = white(flags(cyl(0.05,9.5,segs=10,at=(0,0,4.75))))
+arms = white(flags(box(1.05,0.05,0.05,at=(0.5,0,9.05))))
+banners = red(flags(box(0.9,0.03,3.2,at=(0.53,0,7.4))))
+banner_text = white(flags(_sale | rot(0,90,0) | scale(0.55,0.4,0.6) | move(0.53,-0.015,7.4)))

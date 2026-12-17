@@ -2,10 +2,11 @@ import {paint} from './stage.js'
 import * as T from 'three/webgpu'
 import town from './town.js'
 import {altitude} from './elevation.js'
-import {kmarket} from './models.js'
+import {kmarket,sale} from './models.js'
 
 const {buildings,route}=town
-const market='K-Market Tervola'
+// Modelled stores replace the generic box. Each model's origin is its footprint's first vertex, with Sculta +Y along the first edge.
+const stores=new Map([['K-Market Tervola',kmarket],['Sale',sale]])
 const housing=[
   [0x9b4332,0x44484c,0xf2e5d0], [0xc6aa73,0x693e35,0xf4ead8],
   [0xbfc6bf,0x414951,0xf2efe2], [0xd6c6b3,0x555351,0xe6e1d4],
@@ -145,17 +146,17 @@ function textures(){
     // Reserve a white texel cluster for the light strips and porch fixtures.
     c.fillStyle='#fff';c.fillRect(0,0,12,12)
   })
-  const signs=[...new Set(buildings.map(([,name])=>name).filter(name=>name&&name!==market))]
+  const signs=[...new Set(buildings.map(([,name])=>name).filter(name=>name&&!stores.has(name)))]
   const signMap=paint(1024,128*signs.length,(c,w)=>{
     for(let i=0;i<signs.length;i++){
-      const name=signs[i],y=i*128,sale=name==='Sale'
+      const name=signs[i],y=i*128
       const pharmacy=name.includes('Apteekki'),bank=name.includes('Osuuspankki')
-      const background=sale?'#ffe052':pharmacy?'#006a50':bank?'#e35215':'#efe7dc'
+      const background=pharmacy?'#006a50':bank?'#e35215':'#efe7dc'
       c.fillStyle=background;c.fillRect(0,y,w,128)
-      c.fillStyle=sale?'#284879':'#cbc5b7';c.fillRect(0,y+115,w,9)
+      c.fillStyle='#cbc5b7';c.fillRect(0,y+115,w,9)
       c.fillStyle=pharmacy||bank?'#fff9e8':'#233447'
       c.textBaseline='middle';c.textAlign='center'
-      c.font=`800 ${sale?96:72}px Arial, sans-serif`
+      c.font='800 72px Arial, sans-serif'
       c.fillText(pharmacy?'✚  TERVOLAN APTEEKKI':name,w/2,y+61,w-52)
     }
   })
@@ -164,7 +165,6 @@ function textures(){
 
 function style(kind:string,name:string,size:number,variant:number):[string,'brick'|'siding'|'plaster',number,number,number,number,number]{
   if(kind==='retail'||kind==='commercial'){
-    if(name==='Sale')return ['shop','brick',0xcbb385,0x494c49,0xefd14d,3.8,.032]
     return ['shop','brick',0xbca28a,0x525654,0xe6e2d9,3.45,.085]
   }
   if(['school','hospital','public','sports_hall','service','industrial'].includes(kind)||['Seurantalo','Metsätalo'].includes(name)){
@@ -216,10 +216,10 @@ export function addBuildings(scene:T.Scene){
     chunk.trim.push([dummy.matrix.clone(),color])
   }
   for(const [kind,name,raw] of buildings){
-    if(name===market){
-      // The first edge runs from the model origin (SW) north along Keskustie.
+    const model=stores.get(name)
+    if(model){
       const [[x,z],[u,v]]=raw
-      for(const {geometry,material} of kmarket){
+      for(const {geometry,material} of model){
         const mesh=new T.Mesh(geometry,material)
         mesh.position.set(x,altitude(x,z)-.66,z)
         mesh.rotation.y=Math.atan2(x-u,z-v)
@@ -264,7 +264,7 @@ export function addBuildings(scene:T.Scene){
     }
     const front=edges.filter(e=>e.w>2.9).sort((a,b)=>roadScore(b)-roadScore(a))[0]??main
     const base=altitude((front.a[0]+front.b[0])/2,(front.a[1]+front.b[1])/2)-.76
-    const cool=name==='Sale'||name.includes('Apteekki')||(!name&&variation%2===0)
+    const cool=name.includes('Apteekki')||(!name&&variation%2===0)
     const shopLight=cool?0xc0f4ff:0xffcf94
     let seed=variation
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)

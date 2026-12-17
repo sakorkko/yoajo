@@ -1,0 +1,258 @@
+# SEO Tervola (Itäpuolentie, July 2022). Origin at service hall NW corner (1139.0, 466.0), +X SSW along front, +Y ESE along north wall; front faces -Y.
+# Local ground z: NW hall -0.04, SW shop +0.08, SE bldg +0.30, N post +0.03, S post +0.19, price sign -0.28, railing -0.62..-0.30.
+def hall_wall(m) = m | mat("hall_wall", color=(0.29,0.30,0.35), roughness=0.78)
+def shop_wall(m) = m | mat("shop_wall", color=(0.49,0.52,0.57), roughness=0.78)
+def wainscot(m) = m | mat("wainscot", color=(0.17,0.18,0.21), roughness=0.82)
+def rear_wall(m) = m | mat("rear_wall", color=(0.76,0.78,0.79), roughness=0.80)
+def white(m) = m | mat("white", color=(0.94,0.95,0.96), roughness=0.55)
+def blue(m) = m | mat("seo_blue", color=(0.11,0.27,0.58), roughness=0.42)
+def sign_blue(m) = m | mat("sign_blue", color=(0.12,0.32,0.68), emissive=(0.06,0.17,0.42), roughness=0.35)
+def dark(m) = m | mat("door_dark", color=(0.14,0.13,0.14), roughness=0.52)
+def roof_mat(m) = m | mat("roof_metal", color=(0.48,0.50,0.52), metallic=0.25, roughness=0.65)
+def concrete(m) = m | mat("concrete", color=(0.62,0.62,0.60), roughness=0.92)
+def bright(m) = m | mat("canopy_light", color=(1,1,1), emissive=(1,1,0.97))
+def warm(m) = m | mat("warm_window", color=(1,0.88,0.66), emissive=(0.92,0.66,0.32), roughness=0.22)
+def glass_dim(m) = m | mat("dim_glass", color=(0.20,0.24,0.28), emissive=(0.08,0.06,0.04), roughness=0.18)
+def led(m) = m | mat("led_red", color=(1,0.14,0.08), emissive=(1,0.11,0.05))
+def c_green(m) = m | mat("castrol_green", color=(0.08,0.52,0.25), emissive=(0.02,0.14,0.06))
+def c_red(m) = m | mat("castrol_red", color=(0.82,0.15,0.14), emissive=(0.22,0.03,0.03))
+def bush_mat(m) = m | mat("bush_green", color=(0.17,0.28,0.15), roughness=0.92)
+
+def blk(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+def txt(s,h,d=0.025) = text3d(s,height=h,depth=d) | rot(90,0,0)
+
+# 1. Service hall (north half: x 0..10.6, y 0..22.2) with gentle monopitch sloping back to east.
+_hall_prof = [(0,-0.8),(22.2,-0.8),(22.2,4.35),(0,4.95)]
+hall_body = hall_wall(extrude2d(_hall_prof,0,10.6) | rot(90,0,90))
+hall_roof = roof_mat(extrude2d([(-0.15,4.94),(22.35,4.34),(22.35,4.48),(-0.15,5.08)],-0.15,10.75) | rot(90,0,90))
+hall_trim = white(union([
+  blk(-0.16,10.76,-0.18,0.04,4.88,5.08),
+  blk(-0.04,0.08,-0.04,0.08,-0.2,4.9),
+  blk(10.52,10.64,-0.04,0.08,-0.2,4.9),
+  # White surrounds for the two garage bays and centre personnel door
+  blk(0.58,4.72,-0.06,0.02,3.95,4.08), blk(0.58,0.70,-0.06,0.02,-0.2,4.08), blk(4.60,4.72,-0.06,0.02,-0.2,4.08),
+  blk(6.18,10.22,-0.06,0.02,3.95,4.08), blk(6.18,6.30,-0.06,0.02,-0.2,4.08), blk(10.10,10.22,-0.06,0.02,-0.2,4.08),
+  blk(4.96,6.04,-0.06,0.02,2.14,2.24), blk(4.96,5.06,-0.06,0.02,-0.2,2.24), blk(5.94,6.04,-0.06,0.02,-0.2,2.24),
+  # Thin white frames around hall signs and circular Wash & Drive badge rim
+  blk(1.15,4.45,-0.07,-0.01,4.22,4.68) | cut(blk(1.21,4.39,-0.1,0.02,4.28,4.62)),
+  blk(6.28,9.82,-0.07,-0.01,4.20,4.72) | cut(blk(6.34,9.76,-0.1,0.02,4.26,4.66)),
+  cyl(0.32,0.07,segs=20,axis=y,at=(6.26,-0.07,4.52))
+]))
+hall_doors = dark(union([
+  blk(0.70,4.60,-0.03,0.05,-0.2,3.95),
+  blk(6.30,10.10,-0.03,0.05,-0.2,3.95),
+  blk(5.06,5.94,-0.03,0.05,-0.2,2.14),
+  # Horizontal sectional door seams
+  blk(0.70,4.60,-0.045,-0.02,0.65,0.68) | array(5,step=(0,0,0.65)),
+  blk(6.30,10.10,-0.045,-0.02,0.65,0.68) | array(5,step=(0,0,0.65)),
+  # Rear plain service door on east wall (unseen)
+  blk(3.0,6.2,22.18,22.25,-0.1,3.4)
+]))
+hall_panes = glass_dim(union([
+  box(0.88,0.04,0.34,at=[(1.35+i*1.25,-0.045,1.62) for i in range(3)]),
+  box(0.88,0.04,0.34,at=[(1.35+i*1.25,-0.045,2.18) for i in range(3)]),
+  box(0.86,0.04,0.34,at=[(6.95+i*1.22,-0.045,1.62) for i in range(3)]),
+  box(0.86,0.04,0.34,at=[(6.95+i*1.22,-0.045,2.18) for i in range(3)]),
+  box(0.56,0.04,0.36,at=(5.50,-0.045,1.65))
+]))
+hall_signs_bg = sign_blue(union([
+  blk(1.21,4.39,-0.06,-0.01,4.28,4.62),
+  blk(6.34,9.76,-0.06,-0.01,4.26,4.66),
+  cyl(0.26,0.08,segs=20,axis=y,at=(6.26,-0.08,4.52))
+]))
+hall_signs_txt = bright(union([
+  txt("HUOLTO",0.20) | move(2.85,-0.07,4.45),
+  txt("WASH DRIVE",0.22) | move(8.18,-0.07,4.46),
+  box(0.18,0.04,0.22,at=(6.26,-0.115,4.52))
+]))
+hall_vents = roof_mat(union([
+  blk(5.15,5.85,-0.05,0.02,4.32,4.62),
+  box(0.85,0.85,0.65,at=[(5.5,4.5,5.15),(8.2,14.5,4.95)]),
+  box(0.55,0.55,0.95,at=(14.5,6.0,4.05))
+]))
+
+# 2. Shop & cafe wing (south half: x 10.6..20.8, y 1.2..22.2) + taller pale rear block + south entrance porch.
+shop_plinth = wainscot(union([
+  blk(10.6,20.8,1.18,22.2,-0.8,0.90),
+  blk(10.6,19.5,10.2,22.0,3.5,3.7)
+]))
+shop_body = shop_wall(blk(10.6,20.8,1.20,22.2,0.90,3.62))
+shop_rear = rear_wall(blk(10.6,19.5,10.2,22.0,3.62,4.80))
+shop_roof = roof_mat(union([
+  blk(10.5,21.1,0.82,22.3,3.60,3.74),
+  blk(10.5,19.6,10.1,22.1,4.78,4.92),
+  # South entrance & outdoor cafe porch roof
+  blk(20.7,22.4,2.2,10.5,2.85,3.02)
+]))
+shop_trim = white(union([
+  # Front & south roof fascia, horizontal wainscot strip, corners
+  blk(10.5,21.15,0.80,0.92,3.54,3.74),
+  blk(21.02,21.15,0.80,22.3,3.54,3.74),
+  blk(10.5,19.65,10.05,10.22,4.72,4.92),
+  blk(10.6,20.84,1.15,1.22,0.88,0.96),
+  blk(20.76,20.86,1.15,22.22,0.88,0.96),
+  blk(20.72,20.84,1.15,1.25,-0.2,3.60),
+  blk(17.88,18.02,1.14,1.24,-0.2,3.60),
+  # Window frames & mullions on west shopfront
+  blk(11.50,12.70,1.14,1.22,1.80,2.72) | cut(blk(11.60,12.60,1.0,1.3,1.90,2.62)),
+  blk(14.15,17.65,1.14,1.22,1.10,2.72) | cut(blk(14.25,17.55,1.0,1.3,1.20,2.62)),
+  blk(15.85,15.95,1.13,1.22,1.10,2.72),
+  # 3-pane SW cafe bay window frame & mullions
+  blk(18.12,20.56,1.14,1.22,1.10,2.72) | cut(blk(18.22,20.46,1.0,1.3,1.20,2.62)),
+  blk(18.92,19.00,1.13,1.22,1.10,2.72), blk(19.68,19.76,1.13,1.22,1.10,2.72),
+  # South entrance door & cafe window frames + porch posts & fascia
+  blk(20.76,20.86,4.05,6.05,-0.1,2.45) | cut(blk(20.6,21.0,4.17,5.93,-0.1,2.33)),
+  blk(20.76,20.88,5.00,5.10,-0.1,2.40),
+  blk(20.76,20.86,6.75,9.35,1.10,2.72) | cut(blk(20.6,21.0,6.85,9.25,1.20,2.62)),
+  blk(20.76,20.88,8.00,8.10,1.10,2.72),
+  blk(22.25,22.42,2.18,10.52,2.83,3.04),
+  blk(22.15,22.30,2.50,2.65,-0.3,2.90), blk(22.15,22.30,9.85,10.00,-0.3,2.90),
+  # Castrol white sign backing
+  blk(11.40,13.55,1.12,1.20,2.96,3.40)
+]))
+shop_windows = warm(union([
+  blk(11.60,12.60,1.16,1.22,1.90,2.62),
+  blk(14.25,17.55,1.16,1.22,1.20,2.62),
+  blk(18.22,20.46,1.16,1.22,1.20,2.62),
+  blk(20.78,20.84,4.17,5.93,0.12,2.33),
+  blk(20.78,20.84,6.85,9.25,1.20,2.62)
+]))
+shop_signs_blue = sign_blue(blk(14.15,17.75,1.12,1.20,2.96,3.40))
+shop_signs_txt = bright(union([
+  txt("SEO. KAHVILA",0.20) | move(15.95,1.11,3.18),
+  # Porch downlight over shop entrance + soffit wall-packs along shopfront & hall
+  box(0.55,1.60,0.04,at=(21.55,5.05,2.83)),
+  box(0.55,0.16,0.05,at=[(13.0,1.02,3.58),(18.2,1.02,3.58)]),
+  box(0.42,0.14,0.06,at=[(2.65,-0.10,4.82),(8.20,-0.10,4.82)])
+]))
+castrol_logo = c_green(cyl(0.14,0.03,segs=16,axis=y,at=(11.68,1.11,3.18)))
+castrol_txt = c_red(txt("CASTROL",0.20) | move(12.68,1.11,3.18))
+
+# 3. Pump canopy (19.8 x 7.6 m: x 22.6..42.4, y -5.4..+2.2), soffit z 4.65, on two white centre columns.
+canopy_white = white(union([
+  # Soffit & lower fascia rim + top coping + thin white pinstripe
+  blk(22.6,42.4,-5.4,2.2,4.65,4.82),
+  blk(22.58,42.42,-5.42,2.22,5.32,5.48),
+  blk(22.57,42.43,-5.43,2.23,4.91,4.95),
+  # Two main white columns
+  box(0.48,0.48,5.15,at=[(27.6,-1.6,2.15),(37.2,-1.6,2.15)])
+]))
+canopy_blue = sign_blue(blk(22.6,42.4,-5.41,2.21,4.82,5.32))
+canopy_roof = roof_mat(blk(22.7,42.3,-5.3,2.1,5.46,5.52))
+canopy_lights = bright(union([
+  # 2x4 bright under-canopy LED fixtures
+  box(1.85,0.62,0.04,at=[(x,-3.3,4.63) for x in [25.0,30.0,35.0,40.0]]),
+  box(1.85,0.62,0.04,at=[(x,0.1,4.63) for x in [25.0,30.0,35.0,40.0]]),
+  # Glowing white SEO. logos on all 4 canopy fascias
+  txt("SEO.",0.28) | move(40.7,-5.43,5.10),
+  txt("SEO.",0.28) | move(24.3,-5.43,5.10),
+  txt("SEO.",0.28) | rot(0,0,180) | move(40.7,2.23,5.10),
+  txt("SEO.",0.28) | rot(0,0,180) | move(24.3,2.23,5.10),
+  txt("SEO.",0.28) | rot(0,0,-90) | move(22.57,-1.6,5.10),
+  txt("SEO.",0.28) | rot(0,0,90) | move(42.43,-1.6,5.10)
+]))
+
+# Pump islands (north top z 0.20, south top z 0.35), fuel pumps, card terminal & hanging blue signs.
+islands_curb = concrete(union([
+  blk(25.4,29.8,-2.2,-1.0,-0.4,0.20),
+  blk(35.0,39.4,-2.2,-1.0,-0.4,0.35)
+]))
+_pumps = [(26.3,0.20),(28.9,0.20),(35.9,0.35),(38.5,0.35)]
+pumps_white = white(union([
+  union([
+    box(0.92,0.52,0.92,at=(px,-1.6,z0+0.46)),
+    box(0.92,0.44,0.68,at=(px,-1.6,z0+1.52)),
+    box(0.12,0.44,0.40,at=[(px-0.40,-1.6,z0+1.10),(px+0.40,-1.6,z0+1.10)])
+  ]) for (px,z0) in _pumps
+]))
+pumps_blue = blue(union([
+  union([
+    box(0.94,0.54,0.14,at=(px,-1.6,z0+0.88)),
+    box(0.94,0.46,0.14,at=(px,-1.6,z0+1.82)),
+    # End crash bollards
+    cyl(0.06,0.95,segs=10,at=[(px-0.78,-1.6,z0+0.47),(px+0.78,-1.6,z0+0.47)])
+  ]) for (px,z0) in _pumps
+] + [
+  # Card payment terminal beside south column
+  box(0.42,0.42,1.52,at=(37.82,-1.6,0.35+0.76))
+]))
+pumps_dark = dark(union([
+  box(0.68,0.48,0.42,at=(px,-1.6,z0+1.48)) for (px,z0) in _pumps
+] + [
+  box(0.32,0.46,0.45,at=(37.82,-1.6,0.35+1.18))
+]))
+pumps_screens = bright(union([
+  box(0.56,0.50,0.22,at=(px,-1.6,z0+1.50)) for (px,z0) in _pumps
+] + [
+  box(0.24,0.48,0.22,at=(37.82,-1.6,0.35+1.26))
+]))
+island_signs_bg = sign_blue(union([
+  box(1.22,0.10,0.44,at=[(26.4,-1.6,2.85),(28.8,-1.6,2.85),(36.0,-1.6,2.85),(38.4,-1.6,2.85)])
+]))
+island_signs_txt = bright(union([
+  txt("KASSA",0.16) | move(26.4,-1.66,2.85),
+  txt("KASSA",0.16) | move(28.8,-1.66,2.85),
+  txt("AUTO",0.16) | move(36.0,-1.66,2.85),
+  txt("AUTO",0.16) | move(38.4,-1.66,2.85),
+  txt("KASSA",0.16) | rot(0,0,180) | move(26.4,-1.54,2.85),
+  txt("AUTO",0.16) | rot(0,0,180) | move(38.4,-1.54,2.85)
+]))
+
+# 4. Tall blue SEO price sign monolith (2022) on grass island at (36.4, -14.8), ground z -0.28.
+# Wide faces look north (-X) and south (+X) along Itäpuolentie.
+_sx = 36.4
+_sy = -14.8
+def pylon_face(m, side) = m | rot(0,0,side*90) | move(_sx+side*0.21,_sy,0)
+pylon_body = sign_blue(box(0.40,1.54,6.25,at=(_sx,_sy,2.32)))
+pylon_trim = white(union([
+  box(0.44,0.08,6.28,at=[(_sx,_sy-0.79,2.33),(_sx,_sy+0.79,2.33)]),
+  box(0.44,1.66,0.08,at=(_sx,_sy,5.47))
+]))
+pylon_panels = dark(union([
+  union([pylon_face(box(0.92,0.03,0.34,at=(0.24,0,z)), s) for z in [3.12,2.68,2.24,1.80]]) for s in [-1,1]
+]))
+pylon_white_gfx = bright(union([
+  union([
+    pylon_face(txt("SEO.",0.38) | move(0,0,4.68), s),
+    # Service icon frames (3 top + 2 bottom)
+    pylon_face(box(0.28,0.03,0.28,at=[(-0.32,0,3.95),(0,0,3.95),(0.32,0,3.95),(-0.16,0,3.62),(0.16,0,3.62)]), s),
+    # Fuel labels on left of price strips
+    pylon_face(txt("95E",0.13) | move(-0.46,0,3.12), s),
+    pylon_face(txt("98E",0.13) | move(-0.46,0,2.68), s),
+    pylon_face(txt("D",0.15) | move(-0.46,0,2.24), s),
+    pylon_face(txt("MPO",0.12) | move(-0.46,0,1.80), s),
+    pylon_face(box(0.025,0.025,0.025,at=[(-0.345,0,1.89),(-0.305,0,1.89)]), s)
+  ]) for s in [-1,1]
+]))
+pylon_prices = led(union([
+  union([
+    pylon_face(txt("1.889",0.24,0.03) | move(0.24,-0.015,3.12), s),
+    pylon_face(txt("1.979",0.24,0.03) | move(0.24,-0.015,2.68), s),
+    pylon_face(txt("1.769",0.24,0.03) | move(0.24,-0.015,2.24), s),
+    pylon_face(txt("1.390",0.24,0.03) | move(0.24,-0.015,1.80), s)
+  ]) for s in [-1,1]
+]))
+
+# 5. Blue pipe railing, 3 tall blue vent pipes, low blue air/water stand & island bushes (all still there in 2022).
+# Ground slopes from z -0.62 at x=15 to z -0.30 at x=32.5.
+railing_and_stand = blue(union([
+  # Top rail with end drops following ground slope
+  tube([(15.0,-15.4,-1.0),(15.0,-15.4,0.14),(32.5,-14.5,0.46),(32.5,-14.5,-0.9)],r=0.036,segs=8),
+  # Intermediate vertical railing posts
+  union([tube([(15.0+i*3.5,-15.4+i*0.18,-1.0),(15.0+i*3.5,-15.4+i*0.18,0.14+i*0.064)],r=0.034,segs=8) for i in range(1,5)]),
+  # 3 tall vertical tank vent pipes + crossbar + low feeder pipe (x ~ 24.4..25.6, y ~ -15.2)
+  tube([(24.4,-15.2,-1.0),(24.4,-15.2,3.55)],r=0.042,segs=8),
+  tube([(24.85,-15.18,-1.0),(24.85,-15.18,3.25),(25.35,-15.15,3.25),(25.35,-15.15,-1.0)],r=0.042,segs=8),
+  tube([(25.55,-15.14,-1.0),(25.55,-15.14,3.62)],r=0.048,segs=8),
+  tube([(23.8,-15.25,-0.32),(26.2,-15.12,-0.28)],r=0.045,segs=8),
+  # Low blue air/water box beside vent pipes (ground z -0.40)
+  box(1.10,0.46,0.72,at=(26.7,-15.05,-0.12))
+]))
+# Small green shrubs on the grass island (one right at railing south end as in 2022, two smaller along island)
+island_bushes = bush_mat(union([
+  icosphere(0.55,subdiv=1) | scale(1.1,0.9,0.95) | move(31.2,-14.6,0.05),
+  icosphere(0.40,subdiv=1) | scale(1.0,1.1,0.85) | move(31.6,-14.9,-0.02),
+  icosphere(0.65,subdiv=1) | scale(1.2,1.0,0.90) | move(33.2,-16.8,0.02),
+  icosphere(0.45,subdiv=1) | scale(1.0,0.9,0.85) | move(33.8,-16.4,-0.06),
+  icosphere(0.58,subdiv=1) | scale(1.1,1.0,0.85) | move(20.5,-17.5,-0.22)
+]))

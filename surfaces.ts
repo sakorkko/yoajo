@@ -7,7 +7,7 @@ import {bridgeHeight,rails} from './bridge.js'
 import {crossingBlocked,streamWater} from './crossings.js'
 import {pierHeight,pierWalkable} from './pier.js'
 
-export const region={x:-88,z:-1140,w:1820,h:1638}
+export const region={x:-88,z:-1140,w:1860,h:1674}
 const grass=0,pavement=64,street=128,kerb=192,solid=255
 const canvas=document.createElement('canvas')
 canvas.width=2*region.w;canvas.height=2*region.h

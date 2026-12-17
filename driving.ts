@@ -10,7 +10,7 @@ type Segment={half:number,x:number,z:number,dx:number,dz:number,d:number,name:st
 const segments:Segment[]=[]
 function connect(x:number,z:number,u:number,v:number,name:string,{half}:Profile,main=false){
   const dx=u-x,dz=v-z,d=dx*dx+dz*dz
-  if(!d||d>500**2||Math.max(x,u)>1700||Math.min(z,v)<-1140||Math.max(z,v)>480)return
+  if(!d||d>500**2||Math.max(x,u)>1700||Math.min(z,v)<-1140||Math.max(z,v)>535)return
   const path=main?mainRoad:network
   path.moveTo(x,z);path.lineTo(u,v)
   segments.push({half,x,z,dx,dz,d,name,angle:Math.atan2(dx,-dz)})

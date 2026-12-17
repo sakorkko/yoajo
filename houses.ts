@@ -153,4 +153,6 @@ export const houses:Record<number,Look>={
   120:['home','siding',0xd8dac6,0x373a40,0xf2f1ea,2.8,.25],
   // Viiantie, the heating plant's fuel store
   169:['shed','siding',0xa9b0b4,0x4a4d50,0x8d9498,3.2,.25],
+  // Itäpuolentie, the blue house opposite SEO Tervola (matching garage 210)
+  380:['home','siding',0x47687f,0x30353f,0xf0f1f0,3.4,.68],
 }

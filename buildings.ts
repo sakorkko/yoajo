@@ -3,11 +3,11 @@ import * as T from 'three/webgpu'
 import town from './town.js'
 import {altitude} from './elevation.js'
 import {houses,type Look} from './houses.js'
-import {bank,healthcentre,jokikullero,kirppis,kmarket,liikekeskus,lukio,metsatalo,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seurantalo,tervolansahko,toimintakeskus,townhall,valkotalo} from './models.js'
+import {bank,healthcentre,jokikullero,kirppis,kmarket,liikekeskus,lukio,metsatalo,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieEast,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seurantalo,tervolansahko,toimintakeskus,townhall,valkotalo} from './models.js'
 
 const {buildings,route}=town
 // Modelled stores replace the generic box. Each model's origin is its footprint's first vertex, with Sculta +Y along the first edge.
-const stores=new Map([['K-Market Tervola',kmarket],['Sale',sale],['Tervolan Osuuspankki',bank],['Tervolan Apteekki',pharmacy],['Tervolan kunnantalo',townhall],['Liikekeskus',liikekeskus],['Tervolan Sähkö',tervolansahko],['Pikku-Peikon Pesä',pikkupeikko],['Tervolan terveyskeskus',healthcentre],['Toimintakeskus',toimintakeskus],['Metsätalo',metsatalo],['Seurantalo Museotie',seurantalo],['Seurakunnan Kirppis',kirppis],['Jokikullero',jokikullero],['Lapinniemen koulu',school],['Rivitalo Keskustie, pohjoinen',rivitalot],['Punainen rivitalo, eteläinen',rivitaloEtela],['Punainen rivitalo, keskimmäinen',rivitaloKeski],['Punainen rivitalo, pihapiiri',rivitaloPiha],['Tervolan lukio',lukio],['Tervolan paloasema',paloasema],['Rivitalo Lukiontie, pohjoinen',rivitalotLukiontie]])
+const stores=new Map([['K-Market Tervola',kmarket],['Sale',sale],['Tervolan Osuuspankki',bank],['Tervolan Apteekki',pharmacy],['Tervolan kunnantalo',townhall],['Liikekeskus',liikekeskus],['Tervolan Sähkö',tervolansahko],['Pikku-Peikon Pesä',pikkupeikko],['Tervolan terveyskeskus',healthcentre],['Toimintakeskus',toimintakeskus],['Metsätalo',metsatalo],['Seurantalo Museotie',seurantalo],['Seurakunnan Kirppis',kirppis],['Jokikullero',jokikullero],['Lapinniemen koulu',school],['Rivitalo Keskustie, pohjoinen',rivitalot],['Punainen rivitalo, eteläinen',rivitaloEtela],['Punainen rivitalo, keskimmäinen',rivitaloKeski],['Punainen rivitalo, pihapiiri',rivitaloPiha],['Tervolan lukio',lukio],['Tervolan paloasema',paloasema],['Rivitalo Lukiontie, pohjoinen',rivitalotLukiontie],['Rivitalo Päiväkodintie 6, eteläinen',paivakodintie6],['Rivitalo Päiväkodintie 4 A',paivakodintie4a],['Rivitalo Päiväkodintie 4 B',paivakodintie4b],['Rivitalo Päiväkodintie, itäpää',paivakodintieEast]])
 // The school's model on its main block includes these parts; their footprints stay in the map only to collide with.
 for(const part of ['länsisiipi','eteläsiipi','katos','lämpökeskus'])stores.set(`Lapinniemen koulu, ${part}`,[])
 // The court's model draws its outbuildings the same way.
@@ -19,6 +19,8 @@ stores.set('Rivitalo Lukiontie, eteläinen',[])
 // Hakalantie's long terrace is two models end to end; the shorter one behind it repeats the eastern half. The cabin's model includes its shed.
 for(const [name,model] of [['Rivitalo Hakalantie, länsiosa',rivitaloHakalantieLansi],['Rivitalo Hakalantie, itäosa',rivitaloHakalantie],['Rivitalo Hakalantie, takatalo',rivitaloHakalantie],['Punamökki Asevelitie',punamokki],['Punamökki Asevelitie, vaja',[]],['Valkoinen talo Hakalantie',valkotalo]] as const)stores.set(name,[...model])
 stores.set('Rivitalo Ahontie, keltainen',rivitaloAhontieKeltainen).set('Rivitalo Ahontie, punatiili',rivitaloAhontieTiili)
+// The two houses of Päiväkodintie 6 share one model, placed by the south one.
+stores.set('Rivitalo Päiväkodintie 6, pohjoinen',[])
 const housing=[
   [0x9b4332,0x44484c,0xf2e5d0], [0xc6aa73,0x693e35,0xf4ead8],
   [0xbfc6bf,0x414951,0xf2efe2], [0xd6c6b3,0x555351,0xe6e1d4],

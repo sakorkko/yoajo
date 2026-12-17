@@ -1,0 +1,65 @@
+# The L-shaped single-storey row house at the east end of Päiväkodintie. Origin at the roof's NE corner, +Y south along the 45 m range, +X west; a short wing turns west at the road end.
+# The ground lies between z -0.25 and 0, so the concrete runs from -0.9 to 0.1.
+def brick(m) = m | mat("brick", color=(0.64,0.32,0.24), roughness=0.88)
+def mortar(m) = m | mat("mortar", color=(0.76,0.56,0.47), roughness=0.95)
+def concrete(m) = m | mat("concrete", color=(0.45,0.45,0.44), roughness=0.9)
+def boards(m) = m | mat("cream_boards", color=(0.85,0.82,0.72), roughness=0.75)
+def groove(m) = m | mat("grooves", color=(0.68,0.65,0.57), roughness=0.8)
+def white(m) = m | mat("white", color=(0.92,0.91,0.87), roughness=0.6)
+def tile(m) = m | mat("tiles", color=(0.64,0.35,0.27), roughness=0.75)
+def course(m) = m | mat("tile_edges", color=(0.48,0.24,0.18), roughness=0.8)
+def redmetal(m) = m | mat("red_sheet", color=(0.62,0.1,0.11), roughness=0.5)
+def dark(m) = m | mat("dark_trim", color=(0.1,0.09,0.09), roughness=0.6)
+def glass(m) = m | mat("glass", color=(0.16,0.2,0.23), emissive=(0.03,0.04,0.05), roughness=0.15)
+def lit(m) = m | mat("lit", color=(0.93,0.86,0.7), emissive=(0.62,0.48,0.28), roughness=0.3)
+def lamp(m) = m | mat("light", color=(1,0.97,0.88), emissive=(1,0.88,0.68))
+
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# Solids with the (x,z) section p between y0 and y1, or the (y,z) section p between x0 and x1.
+def along_y(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+def along_x(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+# Both ranges share one eave height E and slope S: the long one's ridge is at x 6, the wing's at y 40.9.
+S = 0.33
+E = 3.05
+def gable(c,h,t) = [(c-h,E-0.1),(c-h,E+t),(c,E+t+h*S),(c+h,E+t),(c+h,E-0.1),(c,E-0.1+h*S)]
+
+plinth = concrete(union([block(0.65,11.35,0.2,44.15,-0.9,0.1), block(11,16.55,37.35,44.15,-0.9,0.1), block(3.2,11.6,44,46,-0.9,0.06)]))
+# Brick gables and piers; cream boarding fills the garden side and the sheltered parts of the road end.
+def bay(i) = 5.4+i*7.5
+core = boards(union([along_y([(0.65,0.1),(11.35,0.1),(11.35,E-0.02),(6,E+1.82),(0.65,E-0.02)],0.3,44.1), block(11,16.4,37.4,44.1,0.1,3)]))
+brickwork = brick(union([along_y([(0.6,0.1),(11.4,0.1),(11.4,E),(6,E+1.88),(0.6,E)],0.15,0.4), along_x([(37.3,0.1),(44.2,0.1),(44.2,E+0.1),(40.9,E+1.2),(37.3,E)],16.3,16.6), block(11.4,16.6,44,44.2,0.1,E), block(11.4,16.6,37.3,37.5,0.1,E), block(0.6,3.1,44,44.2,0.1,E), block(0.6,11.4,44,44.18,2.75,3.3)] + [block(11.2,11.42,bay(i)+2.7,bay(i)+4.1,0.1,E) for i in range(4)] + [block(0.58,0.8,bay(i)+2.4,bay(i)+6,0.1,E) for i in range(5)] + [block(0.58,0.8,0.2,3.6,0.1,E), block(11.2,11.42,0.2,2.2,0.1,E)]))
+joints = mortar(union([block(16.585,16.605,37.32,44.2,0.35+i*0.25,0.365+i*0.25) for i in range(11)] + [block(11.4,16.6,44.19,44.21,0.35+i*0.25,0.365+i*0.25) for i in range(11)] + [block(0.6,11.4,0.14,0.16,0.35+i*0.25,0.365+i*0.25) for i in range(11)]))
+grooves = groove(union([box(0.02,0.03,2.9,at=[(11.36,0.5+i*0.5,1.55) for i in range(73)])] + [block(0.8+i*0.75,11.2-i*0.75,44.09,44.12,3.45+i*0.22,3.47+i*0.22) for i in range(7)] + [box(0.03,0.02,2.6,at=[(3.3+i*0.5,44.11,1.4) for i in range(16)])]))
+
+roofs = tile(union([along_y(gable(6,6.2,0.02),0.3,44.1), along_x(gable(40.9,3.75,0.02),8.4,16.4)]))
+tile_edges = course(union([box(0.05,43.7,0.05,at=[(-0.1+i*0.37,22.2,E+0.04+i*0.37*S) for i in range(17)]), box(0.05,36.9,0.05,at=[(12.1-i*0.37,18.8,E+0.04+i*0.37*S) for i in range(17)]), box(0.05,6.8,0.05,at=[(8.4-i*0.37,40.6,E+0.04+(3.7+i*0.37)*S) for i in range(7)])] + [block(12.1-i*0.37,16.3,44.5-i*0.37,44.55-i*0.37,E+0.02+i*0.37*S,E+0.07+i*0.37*S) for i in range(10)] + [block(12.1-i*0.37,16.3,37.25+i*0.37,37.3+i*0.37,E+0.02+i*0.37*S,E+0.07+i*0.37*S) for i in range(10)]))
+def coping(c,h) = [(c-h,E-0.16),(c-h,E+0.1),(c,E+0.1+h*S),(c+h,E+0.1),(c+h,E-0.16),(c,E-0.16+h*S)]
+copings = redmetal(union([along_y(coping(6,6.2),0.05,0.4), along_y(coping(6,6.2),43.95,44.3), along_x(coping(40.9,3.7),16.3,16.68), block(3.5,10.4,44.2,44.34,3.42,3.6)]))
+gutters = white(union([block(-0.32,-0.18,0.3,44.2,E-0.14,E+0.03), block(12.18,12.32,0.3,37.2,E-0.14,E+0.03), block(12.5,16.4,44.62,44.76,E-0.14,E+0.03), block(-0.2,0.7,0.3,44.1,E-0.14,E-0.09), block(11.3,12.2,0.3,37.3,E-0.14,E-0.09), block(11.3,16.4,44.1,44.65,E-0.14,E-0.09)]))
+chimneys = redmetal(box(0.65,0.65,0.85,at=[(7.4,4.4+i*7.7,5.1) for i in range(4)]))
+chimney_caps = dark(union([box(0.8,0.8,0.06,at=[(7.4,4.4+i*7.7,5.55) for i in range(4)]), box(0.9,0.7,0.25,at=[(7.7,6+i*7.7,4.65) for i in range(4)]+[(7.5,35.2,4.65),(7.6,39.6,4.65)]), cyl(0.07,0.9,segs=8,at=(5.4,41.6,5.3))]))
+downpipes = white(union([tube([(16.2,44.7,2.95),(16.2,44.28,2.5),(16.2,44.28,-0.1)],r=0.05,segs=6), tube([(16.35,37.2,2.95),(16.35,37.2,-0.1)],r=0.05,segs=6)] + [tube([(-0.25,y,2.95),(0.52,y,2.5),(0.52,y,-0.1)],r=0.05,segs=6) for y in [0.6,15.2,30.2,43.9]] + [tube([(12.25,y,2.95),(11.48,y,2.5),(11.48,y,-0.1)],r=0.05,segs=6) for y in [0.6,16,31]]))
+
+# Low tiled canopies carry the roof past the eaves over every terrace (west) and entrance (east), on white raking struts with a red verge at each end.
+def canopy_lid(l) = along_x([(-l,0),(l,0),(l,0.09),(-l,0.09)],0,1.75) | rot(0,17,0)
+def canopies(m) = union([m | move(11.75,bay(i),3.12) for i in range(5)] + [m | scale(-1,1,1) | move(0.25,bay(i)+0.6,3.12) for i in range(5)])
+canopy_lids = tile(canopies(canopy_lid(2.2)))
+canopy_edges = course(canopies(union([block(0.3+i*0.36,0.35+i*0.36,-2.2,2.2,0.08,0.13) for i in range(4)]) | rot(0,17,0)))
+canopy_verges = redmetal(canopies(union([block(0,1.78,y,y+0.08,-0.08,0.15) for y in [-2.28,2.2]]) | rot(0,17,0)))
+struts = white(canopies(union([block(1.64,1.74,-2.2,2.2,-0.66,-0.5)] + [along_y([(-0.35,-1.9),(-0.35,-1.7),(1.5,-0.56),(1.64,-0.6)],y,y+0.12) for y in [-2,1.88]])))
+
+# Garden side: a wide window, a glazed door and a smaller window in each bay. Road-end wing: one window to the west room.
+def west(y0,y1,z0,z1,d) = block(11.3,11.36+d,y0,y1,z0,z1)
+def eastside(y0,y1,z0,z1,d) = block(0.64-d,0.75,y0,y1,z0,z1)
+frames = white(union([west(bay(i)-2.75,bay(i)-0.25,0.8,2.35,0.05) for i in range(5)] + [west(bay(i)-0.2,bay(i)+0.8,0.1,2.35,0.05) for i in range(5)] + [west(bay(i)+0.9,bay(i)+2.5,0.8,2.35,0.05) for i in range(5)] + [eastside(bay(i)-0.7,bay(i)+0.4,0.1,2.3,0.05) for i in range(5)] + [eastside(bay(i)+0.8,bay(i)+2.2,1,2.35,0.05) for i in range(5)] + [block(12.5,14.5,44.1,44.26,0.95,2.35), block(3.6,4.9,44.05,44.2,0.9,2.35), block(5.6,6.6,44.05,44.2,0.1,2.3), block(9.6,10.6,44.05,44.2,0.1,2.3)]))
+panes = glass(union([west(bay(i)-2.65,bay(i)-1.5,0.9,2.25,0.08) for i in [0,2,3]] + [west(bay(i)-1.42,bay(i)-0.35,0.9,2.25,0.08) for i in [0,2,3]] + [west(bay(i)+1,bay(i)+2.4,0.9,2.25,0.08) for i in [0,1,4]] + [eastside(bay(i)+0.9,bay(i)+2.1,1.1,2.25,0.08) for i in [1,2,4]] + [block(12.6,14.4,44.1,44.28,1.05,2.25), block(3.7,4.8,44.05,44.22,1,2.25)]))
+lit_panes = lit(union([west(bay(i)-2.65,bay(i)-1.5,0.9,2.25,0.08) for i in [1,4]] + [west(bay(i)-1.42,bay(i)-0.35,0.9,2.25,0.08) for i in [1,4]] + [west(bay(i)+1,bay(i)+2.4,0.9,2.25,0.08) for i in [2,3]] + [eastside(bay(i)+0.9,bay(i)+2.1,1.1,2.25,0.08) for i in [0,3]] + [west(bay(i)-0.05,bay(i)+0.65,1.1,2.2,0.08) for i in range(5)] + [block(9.8,10.4,44.05,44.22,1.4,2.15)]))
+lamps = lamp(union([box(0.12,0.2,0.22,at=[(0.5,bay(i)-0.95,2.1) for i in range(5)]), box(0.28,0.14,0.3,at=(11.7,44.3,2.45)), box(0.2,0.12,0.2,at=(8,44.24,2.2))]))
+steps = concrete(block(-0.7,0.6,-0.8,0.8,-0.5,0.02) | move(0,bay(0),0) | array(5,step=(0,7.5,0)))
+
+# Road-end porch: the tiles run on over a boarded ramp and two cream doors, carried by crossed white struts.
+porch_roof = tile(along_x([(44.2,3.36),(44.2,3.46),(46.4,2.86),(46.4,2.76)],3.1,12.3))
+porch_edges = course(union([block(3.15,12.25,44.5+i*0.36,44.55+i*0.36,3.39-i*0.098,3.44-i*0.098) for i in range(6)]))
+porch_verge = redmetal(union([along_x([(44.2,3.28),(44.2,3.52),(46.45,2.92),(46.45,2.68)],x,x+0.08) for x in [3.03,12.28]]))
+porch_struts = white(union([block(3.1,12.3,46.38,46.5,2.64,2.82)] + [along_x([(44.2,1.1),(44.2,1.32),(46.2,2.74),(46.36,2.7)],x,x+0.14) for x in [3.5,7.6,11.5]] + [along_y([(3.6,0.2),(3.85,0.2),(6.3,2.66),(6.05,2.66)],46.16,46.28), along_y([(7.5,0.2),(7.75,0.2),(5.3,2.66),(5.05,2.66)],46.28,46.4)]))
+balustrade = white(union([block(3.3,8,46.02,46.1,-0.15+i*0.2,0.02+i*0.2) for i in range(6)] + [block(3.3,3.38,44.2,46.1,-0.15+i*0.2,0.02+i*0.2) for i in range(6)] + [block(3.3,8,46.02,46.1,z,z+0.07) for z in [1.25,1.5]] + [block(x,x+0.1,46,46.12,-0.5,1.57) for x in [3.3,5.6,7.9]]))

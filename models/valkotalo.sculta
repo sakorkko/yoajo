@@ -53,7 +53,7 @@ roof = tin(union([along(roofing(0.6,0.06,0.08),-0.45,L+0.45)] + [along(roofing(0
 eaves = white(union([along(roofing(0.58,-0.1,0.17),-0.44,-0.38), along(roofing(0.58,-0.1,0.17),L+0.38,L+0.44), along(roofing(0.56,-0.02,0.08),-0.4,L+0.4)]))
 chimney = stack(block(2.4,3.3,5.1,6,7.2,9.15))
 chimney_cap = dark(block(2.34,3.36,5.04,6.06,9.15,9.21))
-gutters = dark(union([block(-0.4,L+0.4,B+0.58,B+0.7,5.46,5.56), block(-0.4,L+0.4,-0.7,-0.58,5.46,5.56), tube([(L-0.2,B+0.62,5.5),(L-0.2,B+0.08,5.1),(L-0.2,B+0.08,0.1)],r=0.05,segs=6), tube([(-0.1,-0.62,5.5),(0.15,-0.08,5.1),(0.15,-0.08,0.1)],r=0.05,segs=6), tube([(P0+0.1,PB+0.35,3),(P0+0.1,PB+0.08,2.7),(P0+0.1,PB+0.08,0.1)],r=0.05,segs=6)]))
+gutters = dark(union([block(-0.4,L+0.4,B+0.58,B+0.7,5.46,5.56), block(-0.4,L+0.4,-0.7,-0.58,5.46,5.56), tube([(L-0.2,B+0.62,5.5),(L-0.2,B+0.08,5.1),(L-0.2,B+0.08,0.1)],r=0.05,segs=6), tube([(L-0.2,-0.62,5.5),(L-0.2,-0.08,5.1),(L-0.2,-0.08,0.1)],r=0.05,segs=6), tube([(P0+0.1,PB+0.35,3),(P0+0.1,PB+0.08,2.7),(P0+0.1,PB+0.08,0.1)],r=0.05,segs=6)]))
 
 # Balcony on the porch roof behind white upright boards, the two ladders and the red-railed steps down to the yard.
 deck = dark(block(P0-0.35,P1+0.35,B,PB+0.4,3,3.16))

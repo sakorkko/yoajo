@@ -1,6 +1,6 @@
 # The 53 m terrace east of the health centre, placed twice: as the eastern part of the long terrace on Hakalantie and as the shorter one behind it. Origin at the NW corner of the eaves, +Y east along the first edge, +X south.
 # The ground falls to about z -1.1 at the east end, so the brickwork runs down to -1.6. Trees hide the north side from every photo: its entrances repeat those of the western part.
-def render(m) = m | mat("render", color=(0.87,0.71,0.42), roughness=0.9)
+def render(m) = m | mat("render", color=(0.9,0.75,0.47), roughness=0.9)
 def brick(m) = m | mat("brick", color=(0.76,0.75,0.73), roughness=0.9)
 def mortar(m) = m | mat("mortar", color=(0.6,0.59,0.57), roughness=0.95)
 def white(m) = m | mat("white", color=(0.91,0.91,0.89), roughness=0.6)
@@ -41,7 +41,7 @@ _gdoors = shift(_gdoor,3.9)+shift(_gdoor,10.05)+shift(_gdoor,16.2)+shift(_gdoor,
 _section = [(N,-0.05),(S,-0.05),(S,2.5),(5.12,3.56),(N,2.5)]
 walls = render(along(_section,0.3,L-0.3))
 bricks = brick(union([block(N-0.05,S+0.05,0.25,L-0.25,-1.6,0.84), along([(N-0.05,-1.6),(S+0.05,-1.6),(S+0.05,2.05),(N-0.05,2.05)],52.7,52.96)]))
-courses = mortar(union([block(N-0.06,S+0.06,0.24,L-0.24,z,z+0.02) for z in [-0.94+i*0.2 for i in range(9)]] + [block(N-0.04,S+0.04,52.8,52.98,z,z+0.02) for z in [0.86+i*0.2 for i in range(6)]]))
+courses = mortar(union([block(N-0.06,S+0.06,0.24,L-0.24,z,z+0.02) for z in [-0.94+i*0.2 for i in range(9)]] + [block(N-0.06,S+0.06,52.8,52.98,z,z+0.02) for z in [-0.94+i*0.2 for i in range(15)]]))
 slabs = concrete(union([block(N-1.1,N,a-0.4,b+0.4,-1.2,-0.02) for (a,b,l,t) in _doors] + [block(S,S+1.3,a-0.4,b+0.4,-1.6,-0.02) for (a,b,l,t) in _gdoors]))
 
 panels = panel(union([north(shift(_panel,1.6)+shift(_panel,9.8)+shift(_panel,21.2)+shift(_panel,28)+shift(_panel,36.4)+shift(_panel,45.6),0.065,0), south(_gwins + _gdoors,0.065,0.12)]))

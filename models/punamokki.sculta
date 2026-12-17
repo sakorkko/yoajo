@@ -1,7 +1,7 @@
 # The empty red-boarded cabin on the corner of Keskustie and Asevelitie, with its shed. Origin at the cabin's SW corner, +Y north along the first edge, +X east; Keskustie is off -X.
 # One model covers both, so town.json's shed footprint carries none of its own. The ground lies between z -0.1 and -0.4, and the boarding runs down into the grass.
-def red(m) = m | mat("boards", color=(0.56,0.17,0.15), roughness=0.9)
-def batten(m) = m | mat("battens", color=(0.47,0.13,0.12), roughness=0.9)
+def red(m) = m | mat("boards", color=(0.6,0.2,0.18), roughness=0.9)
+def batten(m) = m | mat("battens", color=(0.52,0.16,0.145), roughness=0.9)
 def weathered(m) = m | mat("weathered", color=(0.4,0.19,0.17), roughness=0.95)
 def weathered_batten(m) = m | mat("weathered_battens", color=(0.31,0.15,0.14), roughness=0.95)
 def white(m) = m | mat("white", color=(0.87,0.86,0.82), roughness=0.75)

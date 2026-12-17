@@ -80,7 +80,7 @@ export const houses:Record<number,Look>={
   109:['home','siding',0xc3d0c0,0x3d4247,0xf1f1ec,2.7,.25],
   110:['home','siding',0xa97965,0x4e4a4b,0xf0ede6,2.7,.28],
   // Lehmikummuntie
-  276:['home','plaster',0xdcc99f,0xb04a52,0x8c3034,3,.5],
+  276:['home','plaster',0xdcc99f,0xb04a52,0x8c3034,2.8,.3],
   // The riverside shed below the big church
   268:['shed','siding',0xb83a35,0x7d7068,0xf0ede6,2.3,.25],
 }

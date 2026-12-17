@@ -4,6 +4,8 @@ export type Look=[string,'brick'|'siding'|'plaster',number,number,number,number,
 /** Real looks of houses seen in Street View, by index in town.json `buildings`. Every other building gets an invented one. */
 export const houses:Record<number,Look>={
   // Jurvantie
+  139:['home','brick',0x8c4a3c,0x3c3e42,0xe6e4de,2.8,.35],
+  157:['home','siding',0x84403a,0x4a4c50,0xe6e2da,2.8,.4],
   159:['home','siding',0x8a342c,0x33363a,0xf0ece2,2.8,.35],
   // Vuolukantie
   355:['home','siding',0xb07a38,0x7a3d38,0xf1ece2,3.4,.85],
@@ -113,4 +115,17 @@ export const houses:Record<number,Look>={
   232:['shed','plaster',0xd8c9a2,0x7d3a34,0x8c3034,2.4,.35],
   227:['shed','siding',0x7a2a2c,0x5a5552,0xece7dc,2.2,.45],
   266:['shed','siding',0xb4cdb5,0x6b625c,0xdfe6dc,2,.5],
+  // Hakkauksentie
+  163:['home','siding',0x8e3430,0x80524a,0xece8e0,2.8,.3],
+  128:['home','brick',0xc2a074,0x8a5c50,0xa58a74,2.8,.34],
+  129:['home','brick',0xcbb084,0x3a3a3e,0xe4dccb,2.8,.32],
+  130:['home','siding',0xe4ddcb,0xb0afaa,0xefece4,2.8,.28],
+  131:['home','siding',0xccd5da,0x4a494b,0xf2f3f2,2.8,.36],
+  136:['shed','siding',0xebe6d4,0x2f323b,0xf2f0ea,2.8,.48],
+  137:['home','plaster',0xe6e2d5,0x33363c,0xf1efe8,2.8,.34],
+  207:['home','siding',0xd9ceb2,0x7f776d,0xefe9db,2.8,.28],
+  209:['home','brick',0xcba56e,0xa9503f,0x8f4a3c,2.7,.14],
+  210:['home','siding',0xa3b59c,0x3a3d44,0xf3f2ec,3.6,.7],
+  // Lapinniementie
+  120:['home','siding',0xe6e6e0,0x704a44,0xefeee8,2.8,.34],
 }

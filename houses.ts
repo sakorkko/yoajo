@@ -139,4 +139,6 @@ export const houses:Record<number,Look>={
   206:['shed','siding',0x9a9688,0x3b4048,0xeeece4,2.7,.26],
   119:['home','siding',0x935d46,0xbac0bc,0xede8dc,2.8,.24],
   122:['home','siding',0xd8dac6,0x373a40,0xf2f1ea,2.8,.25],
+  // Viiantie, the heating plant's fuel store
+  171:['shed','siding',0xa9b0b4,0x4a4d50,0x8d9498,3.2,.25],
 }

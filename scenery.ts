@@ -57,8 +57,9 @@ export function scenery(scene:T.Scene,nearest:typeof driving.nearest){
       for(const {geometry,material} of parkedCar)part(geometry,0,0,0,1,1,1,material.name==='paint'?body:0xffffff)
     }
   }
-  for(const [s,side,label,bg,fg] of [[124,1,'Sale','#e03a2f','white'],[315,-1,'APTEEKKI','#168354','white']] as const){
-    at(s,side*7.9)
+  // The pharmacy pylon stands behind Keskustie's east footway.
+  for(const [s,side,offset,label,bg,fg] of [[124,1,7.9,'Sale','#e03a2f','white'],[315,-1,11,'APTEEKKI','#168354','white']] as const){
+    at(s,side*offset)
     block(0,2.1,0,.24,4.2,.26,steel)
     block(0,4.3,0,3.8,1.18,.24,bg==='#e03a2f'?0xe03a2f:0x29394d)
     const board=paint(768,240,(c,w,h)=>{

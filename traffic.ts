@@ -93,12 +93,12 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   const roundLamp=new T.CircleGeometry(.117,24).rotateY(Math.PI)
   const cars:Car[]=[]
   for(const bridge of [false,true])for(const dir of [-1,1]){
-    const start=bridge?-202:-65,end=bridge?621:1302,count=bridge?6:11
+    const start=bridge?-202:-65,end=bridge?621:1302,count=bridge?3:6
     const lane:Car[]=[]
     for(let i=0;i<count;i++){
-      const bus=bridge?i===2:i===4||i===9
+      const bus=bridge?i===2:i===4
       const half=bus?6:2.16,width=bus?1.31:.9
-      const mesh=(bus?coaches[(dir>0)!==(i===9)?1:0]:models[cars.length%models.length]).clone()
+      const mesh=(bus?coaches[dir>0?1:0]:models[cars.length%models.length]).clone()
       const rear=new T.MeshBasicMaterial({color:0xff1225})
       for(const side of [-1,1])for(const front of [true,false]){
         const lamp=new T.Mesh(bus&&front?roundLamp:lens,front?head:rear)

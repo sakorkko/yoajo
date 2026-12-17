@@ -110,9 +110,9 @@ _tread = [(316,75),(316,60),(310,57),(310,51),(316,49),(316,23),(308,21),(308,14
 _tyre = revolve([(201,92),(211,105),(220,107),(224,110),(228,110),(229,109),(248,112),(269,112),(275,111),(278,112),(281,112),(283,110),(296,107),(305,102),(312,94),(315,86)]+_tread+[(314,-88),(308,-100),(290,-109),(266,-112),(231,-111),(211,-105),(201,-92),(201,92)],segs=80) | mat("tyre",color=(.045,.045,.047),roughness=.88)
 # The barrel sits in the tyre's shadow; only the lip carries the alloy finish.
 _rim = revolve([(193,-96),(205,-96),(206,88),(198,88),(191,87),(188,83),(193,-96)],segs=80) | mat("barrel",color=(.06,.062,.065),metallic=.2,roughness=.6) | add(revolve([(197,86),(207,86),(207,95),(211,98),(210,104),(204,105),(199,102),(197,92),(197,86)],segs=80) | mat("alloy",color=(.42,.43,.445),metallic=.75,roughness=.35))
-# Stock BNR32 alloy: five spokes that narrow and sweep as they run out to a shallow dish.
-def sweptSpoke(u,w,top,th,o) = (u,[(o-w,top-4),(o-w+5,top),(o+w-5,top),(o+w,top-4),(o+w-3,top-th+3),(o+w-7,top-th),(o-w+7,top-th),(o-w+3,top-th+3)])
-_spoke = loft([sweptSpoke(50,36,99,30,0),sweptSpoke(75,36,99,29,2),sweptSpoke(105,37,98,28,6),sweptSpoke(135,39,96,27,11),sweptSpoke(165,42,94,26,17),sweptSpoke(188,47,92,25,23),sweptSpoke(202,52,90,24,28),sweptSpoke(213,57,88,24,32)]) | subsurf(1) | rot(90,0,0)
+# Stock BNR32 alloy: five narrow, slightly concave spokes that curve like a pinwheel and flare into the rim.
+def sweptSpoke(u,w,top,th,o) = (u,[(o-w,top-4),(o-w+5,top),(o,top-3),(o+w-5,top),(o+w,top-4),(o+w-3,top-th+3),(o+w-7,top-th),(o-w+7,top-th),(o-w+3,top-th+3)])
+_spoke = loft([sweptSpoke(50,35,99,30,0),sweptSpoke(75,31,98,29,3),sweptSpoke(105,28,96,28,9),sweptSpoke(135,27,94,27,17),sweptSpoke(165,28,92,26,27),sweptSpoke(188,32,91,25,36),sweptSpoke(202,39,90,24,42),sweptSpoke(213,49,90,24,46)]) | subsurf(1) | rot(90,0,0)
 def bolts(rad) = [(rad*cos(2*pi*i/5),rad*sin(2*pi*i/5),0) for i in range(5)]
 _boss = revolve([(0,33),(80,33),(84,64),(85,84),(82,91),(77,93),(46,90),(40,87),(36,86),(34,82),(0,82)],segs=60)
 _face = _boss | cut(cyl(15,40,z0=72),at=bolts(57)) | mat("alloy",color=(.42,.43,.445),metallic=.75,roughness=.35)
@@ -162,7 +162,7 @@ def redLens(m) = m | mat("ruby",color=(.24,.004,.014),metallic=.21,roughness=.17
 reflectors = redLens(circles(revolve([(0,-22),(86,-22),(86,0),(84,2),(76,3),(62,3.6),(46,3.6),(43,3),(0,2.5)],segs=72)))
 tailRings = circles(revolve([(45,3.3),(46,4.4),(50,4.6),(51,4),(55,4.6),(56,4),(60,4.6),(61,4),(65,4.6),(66,4),(70,4.6),(71,4),(75,4.4),(76,3.6),(75,3),(45,3.3)],segs=72)) | mat("taillight",color=(.51,.007,.033),roughness=.25,emissive=(.21,0,.026))
 coreRibs = circles(torus(13,.7,segs=40,rings=6,at=(0,0,6.6)) | add(torus(22,.7,segs=48,rings=6,at=(0,0,6.5))) | add(torus(31,.7,segs=56,rings=6,at=(0,0,6.3)))) | mat("tailcore",color=(.82,.07,.07),roughness=.25,emissive=(.32,.006,.02))
-chromeRims = bright(circles(torus(88.5,1,segs=64,rings=6) | move(0,0,1.6)))
+chromeRims = bright(circles(torus(89,2.6,segs=64,rings=8) | move(0,0,1.6)))
 centres = circles(revolve([(0,2),(40,2),(40,4.5),(38.5,5.8),(35,6.2),(0,6.4)],segs=64)) | mat("tailcore",color=(.82,.07,.07),roughness=.25,emissive=(.32,.006,.02))
 def rearMarker(m) = m | rot(90,0,3) | move(536,-2245,704) | mirror(x)
 reverseGaskets = rubber(rearMarker(box(58,91,16) | bevel(vertical,5,3)))
@@ -212,14 +212,14 @@ def pairNet(net) = loft(net) | rot(90,0,90) | mirror(x)
 def lens(u,d,h,l) = edge(u,d,h,l,(h-l)*.335)
 _optic = pairNet([lens(211,2151,557,547),lens(232,2150,592,546),lens(266,2147,648,546),lens(281,2145,665,546),lens(398,2140,667,546),lens(580,2119,670,546),lens(618,2111,672,546),lens(659,2101,672,663)])
 def lampUnit(m,u,d) = both(m | rot(-71,0,-8) | move(u,d,609))
-_bowlSeats = lampUnit(cyl(61,100,z0=-70),522,2113) | add(lampUnit(cyl(47,100,segs=8,z0=-70) | rot(0,0,22.5) | scale(1.2,1,1),330,2131))
+_bowlSeats = lampUnit(cyl(61,100,z0=-70),522,2113) | add(lampUnit(cyl(49,100,z0=-70),330,2131))
 lampSurround = dark(pairNet([edge(190,2143,548,538,5),edge(205,2144,579,536,17),edge(245,2141,649,536,46),edge(266,2140,676,536,50),edge(355,2137,677,536,49),edge(585,2110,680,536,49),edge(646,2100,682,537,49),edge(735,2071,676,537,43),edge(784,2048,666,537,38),edge(814,2020,643,537,28),edge(822,1998,618,533,15),edge(824,1985,594,533,10)]) | cut(_bowlSeats))
 reflector = _optic | cut(_bowlSeats) | mat("reflector",color=(.56,.58,.6),metallic=1,roughness=.22)
 # Lamp-local +z points out through the lens; each bowl sits 20 mm back in its seat.
 def dish(r,n) = revolve([(0,-30),(r*.25,-29),(r*.5,-24),(r*.75,-15),(r*.93,-5),(r,0),(r+5,0),(r+5,-12),(0,-40)],segs=n) | move(0,0,-20)
 def beam(m) = m | mat("headlight",color=(.62,.69,.76),metallic=.38,roughness=.17,emissive=(.11,.14,.18))
-# The inboard high beam is a squarish eight-faceted reflector.
-bowls = (lampUnit(dish(57,56),522,2113) | add(lampUnit(dish(42,8) | rot(0,0,22.5) | scale(1.2,1,1),330,2131))) | mat("chrome",color=(.76,.78,.8),metallic=1,roughness=.13)
+# The inboard high beam is a round bowl with eight facets inside; the ring rounds off the facet corners.
+bowls = (lampUnit(dish(57,56),522,2113) | add(lampUnit(dish(44,8) | rot(0,0,22.5),330,2131)) | add(lampUnit(cyl(49,4,z0=-22) | cut(cyl(40,10,z0=-25)),330,2131))) | mat("chrome",color=(.76,.78,.8),metallic=1,roughness=.13)
 lowBeams = beam(lampUnit(revolve([(0,-14),(28,-14),(29,-9),(24,-4),(0,-2)],segs=48) | move(0,0,-28),522,2113))
 highBeams = beam(lampUnit(sphere(10,segs=24) | move(0,0,-36),330,2131))
 bulbCaps = rubber(lampUnit(cyl(5.5,7,z0=-29),330,2131))

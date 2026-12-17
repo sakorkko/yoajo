@@ -2,7 +2,13 @@ import * as T from 'three/webgpu'
 import {diffuseColor,positionLocal,texture,vec2} from 'three/tsl'
 import {paint} from './stage.js'
 
-export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],road:T.MeshStandardNodeMaterial,coupe:T.Object3D){
+// Right-hand headlamp and tail-lamp centres of each player car, in glb space.
+const lampsAt={
+  r32:{head:[.509,.609,-2.16],tail:[.536,.703,2.29]},
+  w124:{head:[.47,.62,-2.03],tail:[.58,.75,2.6]},
+}
+
+export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],road:T.MeshStandardNodeMaterial,coupes:Record<keyof typeof lampsAt,T.Object3D>){
   const glow=paint(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64)
     for(const [r,a] of [[0,1],[.08,.68],[.28,.25],[.6,.07],[1,0]])radial.addColorStop(r,'rgba(255,255,255,'+a+')')
@@ -38,26 +44,31 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],road:T.M
   }))
   contact.rotation.x=-Math.PI/2;contact.position.y=.045
   car.add(contact)
-  const under=new T.PointLight(0x10efff,6,3.8,1.8)
-  under.position.y=.24
-  coupe.add(under)
   const neon=new T.Mesh(new T.PlaneGeometry(5.8,8.5),new T.MeshBasicMaterial({
     map:glow,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
   }))
   neon.rotation.x=-Math.PI/2;neon.position.y=.066;car.add(neon)
-  const tail=new T.PointLight(0xff0729,2,4,1.65)
-  tail.position.set(0,.52,2.4);coupe.add(tail)
   const red=halo.clone();red.color.set(0xff0320)
   const front=halo.clone();front.color.set(0xbdeaff)
-  for(const side of [-1,1]){
-    const lamp=new T.SpotLight(0xcceaff,155,56,.48,.8,1.32)
-    lamp.position.set(.509*side,.609,-2.16)
-    lamp.target.position.set(side*1.72,-.44,-17)
-    const rear=new T.Sprite(red),head=new T.Sprite(front)
-    rear.position.set(.536*side,.703,2.29);rear.scale.set(1.86,1.06,1)
-    head.position.set(.509*side,.609,-2.16);head.scale.set(2.2,1.2,1)
-    coupe.add(lamp,lamp.target,rear,head)
-  }
+  // Each car carries its own lamps; the renderer skips those of the hidden cars.
+  const rigs=Object.entries(coupes).map(([model,coupe])=>{
+    const {head:[hx,hy,hz],tail:[tx,ty,tz]}=lampsAt[model as keyof typeof lampsAt]
+    const under=new T.PointLight(0x10efff,6,3.8,1.8)
+    under.position.y=.24
+    const tail=new T.PointLight(0xff0729,2,4,1.65)
+    tail.position.set(0,.52,tz+.11)
+    coupe.add(under,tail)
+    for(const side of [-1,1]){
+      const lamp=new T.SpotLight(0xcceaff,155,56,.48,.8,1.32)
+      lamp.position.set(hx*side,hy,hz)
+      lamp.target.position.set(side*1.72,-.44,-17)
+      const rear=new T.Sprite(red),head=new T.Sprite(front)
+      rear.position.set(tx*side,ty,tz);rear.scale.set(1.86,1.06,1)
+      head.position.copy(lamp.position);head.scale.set(2.2,1.2,1)
+      coupe.add(lamp,lamp.target,rear,head)
+    }
+    return {under,tail}
+  })
   const smoke=Array.from({length:32},()=>{
     const sprite=new T.Sprite(new T.SpriteMaterial({map:glow,transparent:true,depthWrite:false,color:0xb0c3dc}))
     sprite.visible=false
@@ -67,10 +78,11 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],road:T.M
   let puff=0,interval=0
   return {
     tint(color:T.ColorRepresentation){
-      under.color.set(color);neon.material.color.set(color)
+      for(const {under} of rigs)under.color.set(color)
+      neon.material.color.set(color)
     },
     update(braking:boolean,drifting:boolean,dt:number,axle:T.Vector3){
-      contact.visible=neon.visible=coupe.visible
+      contact.visible=neon.visible=Object.values(coupes).some(coupe=>coupe.visible)
       for(const sprite of smoke)if(sprite.visible){
         sprite.scale.addScalar(dt*2.7)
         sprite.position.y+=dt*.58
@@ -96,7 +108,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],road:T.M
         light.intensity=155*T.MathUtils.smoothstep(29-pos.distanceTo(lamps[i]),0,13)
       })
       red.opacity=braking?1:.6
-      tail.intensity=braking?5:1.75
+      for(const {tail} of rigs)tail.intensity=braking?5:1.75
     }
   }
 }

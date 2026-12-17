@@ -18,5 +18,6 @@ async function load(name:string){
 }
 
 export const [parkedCar,bench,litterBin]=await Promise.all(['parked-car','bench','litter-bin'].map(load))
-// The player car keeps its node tree so car.ts can find and turn the wheel groups.
-export const {scene:r32}=await new GLTFLoader().loadAsync('./models/r32.glb')
+// The player cars keep their node trees so car.ts can find and turn the wheel groups.
+const [r32,w124]=await Promise.all(['r32','w124'].map(async name=>(await new GLTFLoader().loadAsync(`./models/${name}.glb`)).scene))
+export const cars={r32,w124}

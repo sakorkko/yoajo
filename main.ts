@@ -42,13 +42,13 @@ const lamps=streets(scene,asphalt,town)
 scenery(scene,nearest)
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
-const coupe=createCar(),trike=createTrike()
+const coupe=createCar('r32'),w124=createCar('w124'),trike=createTrike()
 const {brakes}=coupe
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
-const rides={coupe,trike,bus}
-car.add(coupe.group,trike.group,bus.group)
-let wheels:T.Object3D[]
+const rides={coupe,w124,trike,bus}
+car.add(coupe.group,w124.group,trike.group,bus.group)
+let ride:(typeof rides)[keyof typeof rides],wheels:T.Object3D[]
 function selectRide(name:string){
   const active=name==='trike'
   v.bus=name==='bus'
@@ -66,7 +66,7 @@ function selectRide(name:string){
   el('controls').textContent+=' • Shift + Space to drift on a wheelie'
   el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.bus
   v.speed=v.slip=v.steer=v.lift=0
-  wheels=rides[name as keyof typeof rides].wheels
+  ride=rides[name as keyof typeof rides];wheels=ride.wheels
   localStorage.setItem('yoajo.ride',name)
   if(v.bus&&v.road&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v))){
     place(v.pos.x,v.pos.z,Math.cos(v.angle-v.road.street.angle)<0)
@@ -83,7 +83,7 @@ selectLivery(localStorage.getItem('yoajo.green')==='true')
 selectRide(localStorage.getItem('yoajo.ride')||'coupe')
 function setPaint(color:string){coupe.setPaint(color);trike.setPaint(color)}
 scene.add(car)
-const light=lighting(scene,car,lamps,asphalt,coupe.group)
+const light=lighting(scene,car,lamps,asphalt,{r32:coupe.group,w124:w124.group})
 const softbox=new T.PointLight(0xb9cfff,24,8)
 scene.add(softbox)
 // Start at the foot of the big bridge's west ramp, facing across the river towards town.
@@ -340,7 +340,7 @@ function render(dt:number){
   if(v.bus)bus.wheelie(lift)
   else{
     const axle=wheels[2].position
-    const body=v.cycling?trike.group:coupe.group
+    const body=ride.group
     body.rotation.x=lift*(v.cycling?.83:.215)
     body.position.copy(axle).applyQuaternion(body.quaternion).negate().add(axle)
   }

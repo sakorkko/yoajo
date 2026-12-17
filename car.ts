@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { r32 } from './models.js'
+import { cars } from './models.js'
 
 function paintTexture(width: number, height: number, paint: (c: CanvasRenderingContext2D, w: number, h: number) => void) {
   const canvas = document.createElement('canvas')
@@ -37,25 +37,28 @@ function batchMeshes(group: THREE.Group) {
   }
 }
 
-// The player's Skyline R32 from models/r32.sculta. Its paint, glass and lamp materials become the
-// game's clearcoat, night glass and lit lamps; the wheel_* groups pivot at the hubs.
-export function createCar() {
-  const group = r32
-  const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
-  const paint = new THREE.MeshPhysicalMaterial({
-    roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .105, envMapIntensity: 1.45,
-  })
-  function setPaint(hexString: THREE.ColorRepresentation) {
-    paint.color.set(hexString)
-    paint.emissive.copy(paint.color).multiplyScalar(.115)
-  }
-  setPaint('#246dff')
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: '#0c182b', roughness: .11, metalness: .52, clearcoat: 1, clearcoatRoughness: .09,
-    emissive: '#081126',
-  })
-  const brakes = lit('#ff0827')
-  const swaps: Record<string, THREE.Material> = { paint, glass, taillight: brakes, headlight: lit('#ecfbff'), indicator: lit('#ff9a2e'), tailcore: lit('#c8101e') }
+// The player's cars, models/r32.sculta and models/w124.sculta, share one set of materials: their paint,
+// glass and lamp materials become the game's clearcoat, night glass and lit lamps. The wheel_* groups
+// pivot at the hubs. Plates sit on each model's rear recess, in glb space.
+const plates = { r32: [0, .47, 2.301], w124: [0, .64, 2.598] } as const
+const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
+const paint = new THREE.MeshPhysicalMaterial({
+  roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .105, envMapIntensity: 1.45,
+})
+function setPaint(hexString: THREE.ColorRepresentation) {
+  paint.color.set(hexString)
+  paint.emissive.copy(paint.color).multiplyScalar(.115)
+}
+setPaint('#246dff')
+const glass = new THREE.MeshPhysicalMaterial({
+  color: '#0c182b', roughness: .11, metalness: .52, clearcoat: 1, clearcoatRoughness: .09,
+  emissive: '#081126',
+})
+const brakes = lit('#ff0827')
+const swaps: Record<string, THREE.Material> = { paint, glass, taillight: brakes, headlight: lit('#ecfbff'), indicator: lit('#ff9a2e'), tailcore: lit('#c8101e') }
+
+export function createCar(model: keyof typeof plates) {
+  const group = cars[model]
   group.traverse(object => {
     const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>
     if (!mesh.isMesh) return
@@ -82,7 +85,7 @@ export function createCar() {
     c.fillText('YÖN-247', 282, 96, 420)
   })
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(.5, .11), new THREE.MeshBasicMaterial({ map: plateMap, toneMapped: false }))
-  plate.position.set(0, .47, 2.301)
+  plate.position.fromArray(plates[model])
   group.add(plate)
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)

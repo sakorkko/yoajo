@@ -10,7 +10,7 @@ def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
 def vent_red(m) = m | mat("vent", color=(0.6,0.22,0.16), roughness=0.6)
 def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
 def dark(m) = m | mat("letters", color=(0.2,0.16,0.13), roughness=0.6)
-def timber(m) = m | mat("timber", color=(0.5,0.36,0.24), roughness=0.85)
+def timber(m) = m | mat("timber", color=(0.46,0.41,0.35), roughness=0.85)
 def clay(m) = m | mat("clay", color=(0.72,0.38,0.26), roughness=0.85)
 def txt(s,h) = text3d(s,height=h,depth=0.03) | rot(90,0,0)
 
@@ -48,7 +48,7 @@ barges = trim(union([alongx(band(-0.62,16.9,R,_top-0.12,0.28),-0.6,-0.54), along
 def gutter(x0,x1,y,z) = box(x1-x0,0.12,0.13,at=((x0+x1)/2,y,z))
 gutters = trim(union([gutter(-0.55,13.5,-0.64,3.5), gutter(30.7,40,-0.64,3.5), gutter(-0.55,31,16.92,3.5), gutter(31,46.3,16.92,3.5+U), gutter(31,46.3,3.41,4.9+U), gutter(40.05,46.3,-0.54,3.2), box(0.12,3.9,0.13,at=[(13.42,-2.5,3.5),(30.8,-2.5,3.5)])]))
 def downpipe(x,y,u,v,h,g) = tube([(x,y,h),(x,y,h-0.2),(u,v,h-0.75),(u,v,g)],r=0.05,segs=6)
-downpipes = trim(union([downpipe(0.15,-0.64,0.15,-0.1,3.5,-0.1), downpipe(0.15,16.92,0.15,16.4,3.5,-0.1), downpipe(13.42,-3.7,13.95,-3.7,3.5,-0.2), downpipe(30.8,-3.7,30.28,-3.75,3.5,-0.4), downpipe(39.2,-0.64,39.2,-0.1,3.5,-0.6), downpipe(30.6,16.92,30.6,16.4,3.5,-0.3), downpipe(45.5,16.92,45.5,16.4,3.5+U,-0.4), downpipe(45.6,3.41,45.6,3.97,4.9+U,4.9)]))
+downpipes = trim(union([downpipe(0.15,-0.64,0.15,-0.1,3.5,-0.1), downpipe(0.15,16.92,0.15,16.4,3.5,-0.1), downpipe(13.42,-3.7,13.95,-3.7,3.5,-0.2), downpipe(30.8,-3.7,30.28,-3.75,3.5,0.2), downpipe(39.2,-0.64,39.2,-0.1,3.5,-0.6), downpipe(30.6,16.92,30.6,16.4,3.5,-0.3), downpipe(45.5,16.92,45.5,16.4,3.5+U,-0.4), downpipe(45.6,3.41,45.6,3.97,4.9+U,4.9)]))
 snow_guards = vent_red(union([box(x1-x0,0.05,0.1,at=((x0+x1)/2,y,z)) for (x0,x1,y,z) in [(-0.3,13,0,4),(31,39.7,0,4),(-0.3,30.8,16.3,4),(31.2,46,16.3,4+U),(40.3,46,0,3.63),(-0.3,30.8,9,6.92)]]))
 vents = vent_red(union([box(0.9,0.9,0.7,at=(41.5,R,8.1)), cyl(0.3,0.5,segs=16,at=(41.5,R,8.6)), cyl(0.5,0.75,segs=20,at=(41.5,R,9.1)), cyl(0.14,1,segs=10,at=[(21.4,0.6,7.2),(6,9.3,6.9),(18,9.3,6.9),(37.5,8.6,8.1)])]))
 aerial = metal(union([cyl(0.03,3.4,segs=6,at=(45.9,4.3,7.7)), box(0.03,0.9,0.03,at=[(45.9,4.3,9.2),(45.9,4.3,8.3)]), box(0.5,0.03,0.03,at=[(45.9,y,9.2) for y in [3.95,4.3,4.65]])]))
@@ -67,11 +67,11 @@ frames = trim(union([panes(_wx+_wx_on,_wy+_wy_on,0.17,0.16) | cut(panes(_wx+_wx_
 lamps = lamp(union([cyl(0.14,0.05,segs=12,at=[(2,1.5,2.9),(3.9,3.6,2.9),(24.8,-2,2.9),(28.2,-2,2.9)]), box(0.12,0.3,0.12,at=[(-0.09,9.1,3.1),(-0.09,15.2,3.1)]), box(0.4,0.12,0.1,at=(41.5,3.98,3.05))]))
 
 # Covered terraces: timber decks behind boarded parapets with a white top rail and corner posts; a ramp leads down from each.
-decks = timber(union([box(4.7,5.7,0.4,at=(2.36,2.86,0)), box(7.7,4.9,0.9,at=(26.55,-2.47,-0.27))]))
+decks = timber(union([box(4.7,5.7,0.4,at=(2.36,2.86,0)), box(7.6,4.86,0.9,at=(26.5,-2.45,-0.27))]))
 def rail(x0,x1,y,z) = union([box(x1-x0,0.08,0.07,at=((x0+x1)/2,y,z)), box(0.07,0.07,0.24,at=[(x0+0.04+i*(x1-x0-0.08)/round((x1-x0)/1.2),y,z-0.13) for i in range(round((x1-x0)/1.2)+1)])])
 parapets = boards(union([box(4.7,0.1,0.75,at=(2.35,0.05,0.47)), box(0.1,4.5,0.75,at=(0.05,2.25,0.47)), box(7.8,0.1,0.8,at=(26.5,-4.9,0.45)), box(0.1,1,0.8,at=(22.65,-4.4,0.45)), box(0.1,3,0.8,at=(30.35,-3.45,0.45))] + [box(0.05,0.13,0.75,at=[(0.1+i*0.35,0.05,0.47) for i in range(14)]), box(0.05,0.13,0.8,at=[(22.8+i*0.35,-4.9,0.45) for i in range(22)]), box(0.13,0.05,0.75,at=[(0.05,0.1+i*0.35,0.47) for i in range(13)])]))
 rails = trim(union([rail(0,4.7,0.05,1.08), rail(22.6,30.4,-4.9,1.08), rail(-4.5,0,0.05,1.08) | rot(0,0,-90), rail(1.95,4.95,30.35,1.08) | rot(0,0,-90)]))
-posts = trim(box(0.15,0.15,2.8,at=[(0.12,0.12,1.54),(30.05,-3.77,1.54),(43.4,0.2,1.5),(45.55,0.2,1.5)]))
+posts = trim(box(0.15,0.15,2.8,at=[(0.12,0.12,1.54),(30.05,-3.77,1.54),(44,0.2,1.5),(45.55,0.2,1.5)]))
 def ramp(x0,x1,y0,y1,z0,z1,t) = alongy([(x0,z0-t),(x1,z1-t),(x1,z1),(x0,z0)],y0,y1)
 ramps = timber(union([ramp(-1.6,0,4.6,5.65,-0.1,0.2,0.2), ramp(30.4,34.4,-1.9,-0.2,0.17,-0.42,0.3)]))
 ramp_side = boards(ramp(30.3,34.4,-2,-1.9,0.8,0.3,0.95))
@@ -82,7 +82,7 @@ landing = concrete(union([box(6.3,4.1,1.4,at=(42.52,2.05,-0.6))] + [box(1.9,0.35
 entrance_ramp = concrete(alongx([(-4.4,-1.2),(0,-1.2),(0,0.1),(-4.4,-0.6)],39.6,41))
 cheeks = trim(union([alongx([(-4.4,-1.2),(0,-1.2),(0,0.45),(-4.4,-0.25)],x,x+0.12) for x in [39.5,41]] + [alongx([(-1.5,-1.2),(0,-1.2),(0,0.45),(-1.5,-0.2)],43.25,43.4), box(2.3,0.1,0.9,at=(44.5,0.03,0)), box(0.1,4,0.9,at=(45.6,2,0))]))
 steel = metal(union([tube([(x,0,1),(x,-4.3,0.3),(x,-4.3,-0.6)],r=0.025,segs=6) for x in [39.56,41.06]] + [tube([(43.4,0.03,h),(45.6,0.03,h),(45.6,4,h)],r=0.025,segs=6) for h in [0.75,1.15]] + [tube([(43.6+i*0.45,-2.6,-0.75),(43.6+i*0.45,-2.6,-0.2),(43.6+i*0.45,-2.1,-0.2),(43.6+i*0.45,-2.1,-0.75)],r=0.02,segs=6) for i in range(6)]))
-letters = dark(union([txt("JOKIKULLERO",0.26) | move(41.5,4.03,2.55), txt("80",0.28) | move(38.9,-0.04,1.75)]))
+letters = dark(union([txt("JOKIKULLERO",0.26) | move(41.35,4.03,2.55), txt("80",0.28) | move(38.65,-0.04,1.75)]))
 plate = mat(box(0.03,0.3,0.35,at=(-0.06,5.98,1.95)), "plate", color=(0.12,0.28,0.62), emissive=(0.02,0.05,0.12))
 
 # Flower boxes under the street gable's windows, the clay planters, garden swings on the terrace.
@@ -95,6 +95,6 @@ swings = metal(union([tube([(x,-1.6,0.17),(x,-1.1,1.6),(x,-0.6,0.17)],r=0.03,seg
 canopies = mat(union([box(1.8,1.1,0.06,at=[(26.6,-1.1,1.62),(28.6,-1.1,1.62)]), box(1.4,0.5,0.06,at=[(26.6,-1.1,0.6),(28.6,-1.1,0.6)])]), "canvas", color=(0.35,0.33,0.32), roughness=0.95)
 
 # North-east corner: the timber-clad deep-collection bin and the blue waste container beside Hakalantie.
-bin = timber(cyl(0.95,1.3,segs=24,at=(-3.6,21.3,0.3)))
+bin = mat(cyl(0.95,1.3,segs=24,at=(-3.6,21.3,0.3)), "cladding", color=(0.42,0.26,0.17), roughness=0.85)
 bin_lid = mat(sphere(1,segs=24,rings=12) | scale(1,1,0.35) | move(-3.6,21.3,0.95), "lid", color=(0.12,0.13,0.14), roughness=0.5)
 container = mat(union([box(1.2,1,1,at=(-1.6,20.6,0.45)), box(1.3,1.1,0.1,at=(-1.6,20.6,1))]), "container", color=(0.13,0.22,0.55), roughness=0.6)

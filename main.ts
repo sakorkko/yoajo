@@ -4,7 +4,7 @@ import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
 import {createCar,createTrike} from './car.js'
 import {addNature} from './nature.js'
-import {smallDeck,ground,landCover,bounds,point} from './stage.js'
+import {smallDeck,ground,landCover,bounds} from './stage.js'
 import {streets} from './streets.js'
 import {coach,playableBus} from './bus.js'
 import {traffic} from './traffic.js'
@@ -86,8 +86,8 @@ scene.add(car)
 const light=lighting(scene,car,lamps,asphalt,coupe.group)
 const softbox=new T.PointLight(0xb9cfff,24,8)
 scene.add(softbox)
-const start=point(432)
-place(start.x,start.z)
+// Start at the foot of the big bridge's west ramp, facing across the river towards town.
+place(...town.bridge[0] as [number,number])
 
 const keys=new Set()
 const held=(a:string,b:string)=>keys.has(a)||keys.has(b)

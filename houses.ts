@@ -115,7 +115,7 @@ export const houses:Record<number,Look>={
   227:['shed','siding',0x7a2a2c,0x5a5552,0xece7dc,2.2,.45],
   266:['shed','siding',0xb4cdb5,0x6b625c,0xdfe6dc,2,.5],
   // Hakkauksentie
-  163:['home','siding',0x8e3430,0x80524a,0xece8e0,2.8,.3],
+  163:['home','siding',0x8e3430,0x80524a,0xece8e0,2.8,.16],
   128:['home','brick',0xc2a074,0x8a5c50,0xa58a74,2.8,.34],
   129:['home','brick',0xcbb084,0x3a3a3e,0xe4dccb,2.8,.32],
   130:['home','siding',0xe4ddcb,0xb0afaa,0xefece4,2.8,.28],
@@ -126,7 +126,7 @@ export const houses:Record<number,Look>={
   209:['home','brick',0xcba56e,0xa9503f,0x8f4a3c,2.7,.14],
   210:['home','siding',0xa3b59c,0x3a3d44,0xf3f2ec,3.6,.7],
   // Lapinniementie
-  120:['home','siding',0xe6e6e0,0x704a44,0xefeee8,2.8,.34],
+  120:['home','siding',0xe6e6e0,0x704a44,0xefeee8,2.8,.24],
   // Seitasaarentie
   204:['shed','siding',0xaa7848,0x3b3e43,0xeeece4,2.6,.22],
   203:['shed','siding',0x9a6d48,0x3b3f45,0xeeece4,2.6,.24], // walls guessed

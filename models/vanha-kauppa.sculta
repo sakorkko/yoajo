@@ -9,28 +9,29 @@ R = 7.45
 
 # Materials: weathered peeling white siding, dark roof, timber steps, painted panels, autumn clothes, bottles.
 def siding(m) = m | mat("siding", color=(0.82,0.815,0.78), roughness=0.92)
-def gap(m) = m | mat("board_gaps", color=(0.62,0.615,0.58), roughness=0.95)
-def peel(m) = m | mat("peeling", color=(0.56,0.53,0.47), roughness=0.95)
+def gap(m) = m | mat("board_gaps", color=(0.60,0.595,0.56), roughness=0.95)
+def peel(m) = m | mat("peeling", color=(0.65,0.625,0.57), roughness=0.95)
+def peel_raw(m) = m | mat("peeling_raw", color=(0.50,0.46,0.40), roughness=0.96)
 def trim(m) = m | mat("trim", color=(0.86,0.855,0.82), roughness=0.8)
 def plinth_mat(m) = m | mat("concrete", color=(0.42,0.41,0.40), roughness=0.95)
 def roof_mat(m) = m | mat("roof", color=(0.24,0.225,0.215), roughness=0.72, metallic=0.15)
 def dark_metal(m) = m | mat("dark_metal", color=(0.15,0.155,0.16), roughness=0.6, metallic=0.3)
-def door_mat(m) = m | mat("door", color=(0.66,0.62,0.55), roughness=0.85)
+def door_mat(m) = m | mat("door", color=(0.64,0.60,0.53), roughness=0.85)
 def step_wood(m) = m | mat("steps", color=(0.44,0.40,0.34), roughness=0.95)
 def glass_dark(m) = m | mat("glass", color=(0.13,0.16,0.18), emissive=(0.02,0.025,0.03), roughness=0.15)
-def lamp_bulb(m) = m | mat("lamp_bulb", color=(1.0,0.92,0.72), emissive=(1.0,0.78,0.42), roughness=0.2)
+def lamp_bulb(m) = m | mat("lamp_bulb", color=(1.0,0.90,0.68), emissive=(0.95,0.72,0.34), roughness=0.2)
 
-# Invented abstract painted panels behind the two left shop windows (slight emissive so colour reads at night).
-def art_bg(m) = m | mat("art_bg", color=(0.18,0.52,0.54), emissive=(0.04,0.10,0.10), roughness=0.65)
-def art_ochre(m) = m | mat("art_ochre", color=(0.88,0.70,0.20), emissive=(0.14,0.10,0.03), roughness=0.65)
-def art_coral(m) = m | mat("art_coral", color=(0.82,0.32,0.24), emissive=(0.13,0.05,0.03), roughness=0.65)
-def art_green(m) = m | mat("art_green", color=(0.30,0.60,0.34), emissive=(0.05,0.10,0.05), roughness=0.65)
-def art_cream(m) = m | mat("art_cream", color=(0.92,0.87,0.74), emissive=(0.12,0.11,0.08), roughness=0.65)
+# Invented abstract painted panels behind the two left shop windows (muted weathered paint behind glass).
+def art_bg(m) = m | mat("art_bg", color=(0.18,0.44,0.46), emissive=(0.02,0.05,0.055), roughness=0.55)
+def art_ochre(m) = m | mat("art_ochre", color=(0.76,0.60,0.20), emissive=(0.06,0.045,0.015), roughness=0.55)
+def art_coral(m) = m | mat("art_coral", color=(0.70,0.30,0.24), emissive=(0.06,0.025,0.02), roughness=0.55)
+def art_green(m) = m | mat("art_green", color=(0.26,0.50,0.30), emissive=(0.025,0.05,0.03), roughness=0.55)
+def art_cream(m) = m | mat("art_cream", color=(0.80,0.75,0.64), emissive=(0.05,0.045,0.035), roughness=0.55)
 
 # Bicycle materials
-def bike_yellow(m) = m | mat("bike_yellow", color=(0.94,0.76,0.08), roughness=0.35, metallic=0.2)
+def bike_yellow(m) = m | mat("bike_yellow", color=(0.92,0.74,0.08), roughness=0.35, metallic=0.2)
 def rubber(m) = m | mat("rubber", color=(0.08,0.08,0.085), roughness=0.85)
-def chrome(m) = m | mat("chrome", color=(0.76,0.78,0.80), metallic=0.8, roughness=0.28)
+def chrome(m) = m | mat("chrome", color=(0.62,0.64,0.66), metallic=0.75, roughness=0.34)
 def saddle_brown(m) = m | mat("saddle", color=(0.24,0.14,0.08), roughness=0.75)
 
 # Character clothes & plain warm skin
@@ -55,7 +56,7 @@ def green_glass(m) = m | mat("green_glass", color=(0.09,0.34,0.12), roughness=0.
 def can_silver(m) = m | mat("can_silver", color=(0.76,0.78,0.80), metallic=0.82, roughness=0.3)
 def can_blue(m) = m | mat("can_blue", color=(0.18,0.38,0.68), metallic=0.55, roughness=0.35)
 def can_red(m) = m | mat("can_red", color=(0.70,0.18,0.18), metallic=0.55, roughness=0.35)
-def bag_mat(m) = m | mat("plastic_bag", color=(0.84,0.87,0.90), roughness=0.45)
+def bag_mat(m) = m | mat("plastic_bag", color=(0.82,0.85,0.88), roughness=0.45)
 
 # Geometry helpers
 def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
@@ -69,21 +70,28 @@ _gable = [(0,0.25),(W,0.25),(W,E),(W/2,R),(0,E)]
 plinth = plinth_mat(block(0.05,W-0.05,0.05,L-0.05,-1.0,0.28))
 walls = siding(alongy(_gable,0,L))
 
-# Horizontal clapboard seams on body and gable triangles (8 mm proud so glass/frames sit cleanly ahead).
-board_seams = gap(box(W+0.016,L+0.016,0.016,at=[(W/2,L/2,0.44+i*0.20) for i in range(27)]))
-gable_seams = gap(union([box(W*(1-(z-E)/(R-E))+0.016,L+0.016,0.016,at=(W/2,L/2,z)) for z in [5.95,6.15,6.35,6.55,6.75,6.95,7.15]]))
+# Horizontal clapboard seams (10 mm proud, sitting ahead of peeling strips so board lines stay crisp).
+board_seams = gap(box(W+0.020,L+0.020,0.016,at=[(W/2,L/2,0.44+i*0.20) for i in range(27)]))
+gable_seams = gap(union([box(W*(1-(z-E)/(R-E))+0.020,L+0.020,0.016,at=(W/2,L/2,z)) for z in [5.95,6.15,6.35,6.55,6.75,6.95,7.15]]))
 corner_boards = trim(union([block(-0.03,0.14,-0.03,0.14,0.25,E), block(W-0.14,W+0.03,-0.03,0.14,0.25,E), block(-0.03,0.14,L-0.14,L+0.03,0.25,E), block(W-0.14,W+0.03,L-0.14,L+0.03,0.25,E)]))
 
-# Narrow horizontal weathered/peeling board strips on east front and gables (1-2 boards tall, organic wear).
-peeling_patches = peel(union([
-  block(W,W+0.010,0.35,0.82,0.45,0.83), block(W,W+0.010,1.05,2.35,2.65,3.03),
-  block(W,W+0.010,2.80,4.35,2.85,3.23), block(W,W+0.010,1.95,3.20,3.25,3.43),
-  block(W,W+0.010,4.55,5.02,0.45,1.03), block(W,W+0.010,4.45,5.05,2.65,3.03),
-  block(W,W+0.010,6.25,6.82,0.65,1.23), block(W,W+0.010,7.05,8.45,2.85,3.23),
-  block(W,W+0.010,10.55,11.35,0.45,1.03), block(W,W+0.010,2.45,4.15,5.05,5.43),
-  block(W,W+0.010,8.45,10.10,4.85,5.23),
-  block(6.4,7.6,-0.010,0,0.65,1.03), block(4.1,5.8,-0.010,0,2.65,3.03),
-  block(6.1,8.3,L,L+0.010,0.65,1.23), block(1.8,3.6,L,L+0.010,2.25,2.63)
+# Weathered peeling horizontal clapboard strips (4 mm proud, BEHIND board_seams so clapboard grooves slice them cleanly).
+def e_strip(y0,y1,row) = block(W,W+0.004,y0,y1,0.45+row*0.20,0.63+row*0.20)
+def s_strip(x0,x1,row) = block(x0,x1,-0.004,0,0.45+row*0.20,0.63+row*0.20)
+def n_strip(x0,x1,row) = block(x0,x1,L,L+0.004,0.45+row*0.20,0.63+row*0.20)
+peeling_pale = peel(union([
+  e_strip(0.20,0.78,1), e_strip(0.32,0.72,2), e_strip(0.95,2.25,11), e_strip(1.40,2.70,12),
+  e_strip(2.60,4.30,11), e_strip(3.10,4.55,12), e_strip(2.85,3.80,13),
+  e_strip(4.50,5.02,1), e_strip(4.60,5.05,2), e_strip(4.48,4.98,11),
+  e_strip(6.28,6.82,2), e_strip(6.35,6.75,3), e_strip(7.00,8.40,12), e_strip(7.40,8.10,13),
+  e_strip(10.55,11.30,1), e_strip(10.70,11.15,2), e_strip(2.50,3.90,23), e_strip(8.60,9.95,22),
+  s_strip(6.40,7.55,2), s_strip(6.65,7.40,3), s_strip(4.10,5.60,11), s_strip(4.50,5.30,12),
+  n_strip(6.10,8.10,2), n_strip(6.40,7.60,3), n_strip(2.00,3.40,10)
+]))
+peeling_dark = peel_raw(union([
+  e_strip(1.30,1.95,11), e_strip(3.30,4.05,12), e_strip(4.58,4.92,1), e_strip(6.38,6.72,2),
+  e_strip(7.25,7.95,12), e_strip(0.28,0.62,1), e_strip(10.72,11.10,1),
+  s_strip(6.80,7.35,2), n_strip(6.60,7.40,2)
 ]))
 
 # Low-pitched weathered standing-seam sheet-metal roof + bargeboards + chimney + north-gable ladder.
@@ -99,21 +107,21 @@ wall_ladder = dark_metal(union([tube([(0.95,L+0.12,0.3),(0.95,L+0.12,E+0.7)],r=0
 
 # Windows helper on East front (x = W), South gable (y = 0), North gable (y = L), West back (x = 0).
 def e_frame(y0,y1,z0,z1,mullion) = union([
-  block(W-0.02,W+0.065,y0-0.09,y0,z0-0.06,z1+0.10), block(W-0.02,W+0.065,y1,y1+0.09,z0-0.06,z1+0.10),
-  block(W-0.02,W+0.075,y0-0.11,y1+0.11,z1,z1+0.11), block(W-0.02,W+0.095,y0-0.09,y1+0.09,z0-0.07,z0)]
-  + [block(W-0.01,W+0.055,(y0+y1)/2-0.03,(y0+y1)/2+0.03,z0,z1) for i in range(mullion)])
+  block(W-0.02,W+0.075,y0-0.09,y0,z0-0.06,z1+0.10), block(W-0.02,W+0.075,y1,y1+0.09,z0-0.06,z1+0.10),
+  block(W-0.02,W+0.085,y0-0.11,y1+0.11,z1,z1+0.11), block(W-0.02,W+0.105,y0-0.09,y1+0.09,z0-0.07,z0)]
+  + [block(W-0.01,W+0.060,(y0+y1)/2-0.03,(y0+y1)/2+0.03,z0,z1) for i in range(mullion)])
 def s_frame(x0,x1,z0,z1,mullion) = union([
-  block(x0-0.09,x0,-0.065,0.02,z0-0.06,z1+0.10), block(x1,x1+0.09,-0.065,0.02,z0-0.06,z1+0.10),
-  block(x0-0.11,x1+0.11,-0.075,0.02,z1,z1+0.11), block(x0-0.09,x1+0.09,-0.095,0.02,z0-0.07,z0)]
-  + [block((x0+x1)/2-0.03,(x0+x1)/2+0.03,-0.055,0.01,z0,z1) for i in range(mullion)])
+  block(x0-0.09,x0,-0.075,0.02,z0-0.06,z1+0.10), block(x1,x1+0.09,-0.075,0.02,z0-0.06,z1+0.10),
+  block(x0-0.11,x1+0.11,-0.085,0.02,z1,z1+0.11), block(x0-0.09,x1+0.09,-0.105,0.02,z0-0.07,z0)]
+  + [block((x0+x1)/2-0.03,(x0+x1)/2+0.03,-0.060,0.01,z0,z1) for i in range(mullion)])
 def n_frame(x0,x1,z0,z1,mullion) = union([
-  block(x0-0.09,x0,L-0.02,L+0.065,z0-0.06,z1+0.10), block(x1,x1+0.09,L-0.02,L+0.065,z0-0.06,z1+0.10),
-  block(x0-0.11,x1+0.11,L-0.02,L+0.075,z1,z1+0.11), block(x0-0.09,x1+0.09,L-0.02,L+0.095,z0-0.07,z0)]
-  + [block((x0+x1)/2-0.03,(x0+x1)/2+0.03,L-0.01,L+0.055,z0,z1) for i in range(mullion)])
+  block(x0-0.09,x0,L-0.02,L+0.075,z0-0.06,z1+0.10), block(x1,x1+0.09,L-0.02,L+0.075,z0-0.06,z1+0.10),
+  block(x0-0.11,x1+0.11,L-0.02,L+0.085,z1,z1+0.11), block(x0-0.09,x1+0.09,L-0.02,L+0.105,z0-0.07,z0)]
+  + [block((x0+x1)/2-0.03,(x0+x1)/2+0.03,L-0.01,L+0.060,z0,z1) for i in range(mullion)])
 def w_frame(y0,y1,z0,z1,mullion) = union([
-  block(-0.065,0.02,y0-0.09,y0,z0-0.06,z1+0.10), block(-0.065,0.02,y1,y1+0.09,z0-0.06,z1+0.10),
-  block(-0.075,0.02,y0-0.11,y1+0.11,z1,z1+0.11), block(-0.095,0.02,y0-0.09,y1+0.09,z0-0.07,z0)]
-  + [block(-0.055,0.01,(y0+y1)/2-0.03,(y0+y1)/2+0.03,z0,z1) for i in range(mullion)])
+  block(-0.075,0.02,y0-0.09,y0,z0-0.06,z1+0.10), block(-0.075,0.02,y1,y1+0.09,z0-0.06,z1+0.10),
+  block(-0.085,0.02,y0-0.11,y1+0.11,z1,z1+0.11), block(-0.105,0.02,y0-0.09,y1+0.09,z0-0.07,z0)]
+  + [block(-0.060,0.01,(y0+y1)/2-0.03,(y0+y1)/2+0.03,z0,z1) for i in range(mullion)])
 
 win_frames = trim(union([
   e_frame(0.85,2.50,0.68,2.48,0), e_frame(2.75,4.40,0.68,2.48,0),
@@ -127,47 +135,53 @@ win_frames = trim(union([
 ]))
 
 win_glass = glass_dark(union([
-  block(W-0.01,W+0.028,6.90,8.55,0.68,2.48), block(W-0.01,W+0.028,8.80,10.45,0.68,2.48),
-  block(W-0.01,W+0.028,11.45,12.85,0.92,2.26),
-  block(W-0.01,W+0.028,1.05,2.35,3.78,5.02), block(W-0.01,W+0.028,6.85,8.25,3.78,5.02), block(W-0.01,W+0.028,11.45,12.85,3.78,5.02),
-  block(7.75,9.05,-0.028,0.01,0.68,2.48), block(7.75,9.00,-0.028,0.01,3.78,5.02), block(2.20,3.50,-0.028,0.01,3.78,5.02),
-  block(2.15,3.95,L-0.01,L+0.028,3.78,5.02),
-  block(-0.028,0.01,2.0,3.3,1.10,2.30), block(-0.028,0.01,7.2,8.5,1.10,2.30), block(-0.028,0.01,10.8,12.1,1.10,2.30),
-  block(-0.028,0.01,2.0,3.3,3.78,5.02), block(-0.028,0.01,7.2,8.5,3.78,5.02), block(-0.028,0.01,10.8,12.1,3.78,5.02)
+  block(W-0.01,W+0.030,6.90,8.55,0.68,2.48), block(W-0.01,W+0.030,8.80,10.45,0.68,2.48),
+  block(W-0.01,W+0.030,11.45,12.85,0.92,2.26),
+  block(W-0.01,W+0.030,1.05,2.35,3.78,5.02), block(W-0.01,W+0.030,6.85,8.25,3.78,5.02), block(W-0.01,W+0.030,11.45,12.85,3.78,5.02),
+  block(7.75,9.05,-0.030,0.01,0.68,2.48), block(7.75,9.00,-0.030,0.01,3.78,5.02), block(2.20,3.50,-0.030,0.01,3.78,5.02),
+  block(2.15,3.95,L-0.01,L+0.030,3.78,5.02),
+  block(-0.030,0.01,2.0,3.3,1.10,2.30), block(-0.030,0.01,7.2,8.5,1.10,2.30), block(-0.030,0.01,10.8,12.1,1.10,2.30),
+  block(-0.030,0.01,2.0,3.3,3.78,5.02), block(-0.030,0.01,7.2,8.5,3.78,5.02), block(-0.030,0.01,10.8,12.1,3.78,5.02)
 ]))
 
-# Invented simple abstract painted panels behind the two left shop windows (y = 0.85..2.50 and 2.75..4.40).
+# Invented abstract painted panels recessed behind the two left shop windows (y = 0.85..2.50 and 2.75..4.40).
+panel_shadow = dark_metal(union([
+  block(W+0.018,W+0.044,0.85,0.89,0.68,2.48), block(W+0.018,W+0.044,2.46,2.50,0.68,2.48),
+  block(W+0.018,W+0.044,0.85,2.50,2.44,2.48), block(W+0.018,W+0.044,0.85,2.50,0.68,0.72),
+  block(W+0.018,W+0.044,2.75,2.79,0.68,2.48), block(W+0.018,W+0.044,4.36,4.40,0.68,2.48),
+  block(W+0.018,W+0.044,2.75,4.40,2.44,2.48), block(W+0.018,W+0.044,2.75,4.40,0.68,0.72)
+]))
 panel_bg = art_bg(union([block(W-0.01,W+0.022,0.85,2.50,0.68,2.48), block(W-0.01,W+0.022,2.75,4.40,0.68,2.48)]))
 panel_ochre = art_ochre(union([
-  cyl(0.42,0.014,segs=16,axis=x,at=(W+0.026,1.45,1.88)),
-  block(W+0.020,W+0.030,2.85,4.25,0.78,1.22),
-  cyl(0.30,0.014,segs=16,axis=x,at=(W+0.026,3.95,2.02))
+  cyl(0.40,0.010,segs=16,axis=x,at=(W+0.024,1.46,1.88)),
+  block(W+0.018,W+0.028,2.86,4.24,0.78,1.18),
+  cyl(0.28,0.010,segs=16,axis=x,at=(W+0.024,3.96,2.04))
 ]))
 panel_coral = art_coral(union([
-  block(W+0.022,W+0.033,1.60,2.42,0.82,1.65),
-  cyl(0.38,0.015,segs=16,axis=x,at=(W+0.028,3.35,1.65)),
-  block(W+0.022,W+0.033,0.94,1.55,1.02,1.38)
+  block(W+0.020,W+0.030,1.62,2.40,0.86,1.62),
+  cyl(0.36,0.012,segs=16,axis=x,at=(W+0.026,3.34,1.64)),
+  block(W+0.020,W+0.030,0.96,1.52,1.06,1.38)
 ]))
 panel_green = art_green(union([
-  block(W+0.021,W+0.031,0.92,2.44,0.70,1.04),
-  cyl(0.32,0.014,segs=14,axis=x,at=(W+0.027,2.15,2.05)),
-  block(W+0.021,W+0.031,2.82,3.45,1.85,2.40)
+  block(W+0.019,W+0.029,0.92,2.42,0.72,1.02),
+  cyl(0.30,0.011,segs=14,axis=x,at=(W+0.025,2.14,2.06)),
+  block(W+0.019,W+0.029,2.84,3.44,1.86,2.38)
 ]))
 panel_cream = art_cream(union([
-  cyl(0.20,0.016,segs=14,axis=x,at=(W+0.030,1.52,1.76)),
-  block(W+0.024,W+0.035,3.48,4.30,1.30,1.72),
-  cyl(0.16,0.016,segs=12,axis=x,at=(W+0.030,3.20,1.78))
+  cyl(0.18,0.012,segs=14,axis=x,at=(W+0.028,1.52,1.78)),
+  block(W+0.022,W+0.032,3.48,4.28,1.32,1.68),
+  cyl(0.15,0.012,segs=12,axis=x,at=(W+0.028,3.20,1.76))
 ]))
 
 # Plain grey-beige front door (y = 5.15..6.15, z = 0.42..2.48) with vertical board grooves & small upper panel.
-door_frame = trim(union([block(W-0.02,W+0.075,5.06,5.15,0.40,2.56), block(W-0.02,W+0.075,6.15,6.24,0.40,2.56), block(W-0.02,W+0.085,5.04,6.26,2.48,2.58)]))
+door_frame = trim(union([block(W-0.02,W+0.08,5.06,5.15,0.40,2.56), block(W-0.02,W+0.08,6.15,6.24,0.40,2.56), block(W-0.02,W+0.09,5.04,6.26,2.48,2.58)]))
 door_leaf = door_mat(block(W-0.01,W+0.042,5.15,6.15,0.42,2.48))
 door_grooves = dark_metal(union([block(W+0.038,W+0.048,5.31+i*0.16,5.325+i*0.16,0.44,2.46) for i in range(5)] + [block(W+0.042,W+0.095,6.00,6.08,1.36,1.40), block(W+0.075,W+0.105,5.94,6.08,1.365,1.395)]))
 door_window = glass_dark(block(W+0.038,W+0.050,5.38,5.92,1.78,2.28))
 
 # Dim warm outdoor porch lamp right above the door (y = 5.65, z = 2.74).
 porch_lamp_body = dark_metal(union([cyl(0.08,0.05,segs=10,axis=x,at=(W+0.025,5.65,2.76)), tube([(W+0.03,5.65,2.76),(W+0.17,5.65,2.78),(W+0.20,5.65,2.72)],r=0.014,segs=6), cone(0.14,0.05,0.07,segs=12,at=(W+0.20,5.65,2.71))]))
-porch_lamp_glass = lamp_bulb(sphere(0.065,segs=10,rings=8,at=(W+0.20,5.65,2.63)))
+porch_lamp_glass = lamp_bulb(sphere(0.062,segs=10,rings=8,at=(W+0.20,5.65,2.63)))
 
 # Low weathered wooden porch steps (3 tiers: z = 0.42, 0.28, 0.14) sunk well below terrain.
 porch_steps = step_wood(union([
@@ -194,7 +208,9 @@ bike_metal = chrome(bike_at(union([
   tube([(0,-0.22,0.75),(0,-0.24,0.87)],r=0.013,segs=6),
   tube([(0,0.36,0.80),(0,0.34,0.95)],r=0.013,segs=6),
   tube([(-0.23,0.30,0.96),(-0.14,0.36,0.96),(0,0.34,0.95),(0.14,0.36,0.96),(0.23,0.30,0.96)],r=0.011,segs=6),
-  cyl(0.075,0.014,segs=12,axis=x,at=(0.04,-0.08,0.28)),
+  # Hollow chainring + crank arms
+  torus(0.068,0.008,segs=14,rings=6) | rot(0,90,0) | move(0.04,-0.08,0.28),
+  cyl(0.022,0.014,segs=8,axis=x,at=(0.04,-0.08,0.28)),
   tube([(-0.10,-0.08,0.16),(-0.04,-0.08,0.28),(0.04,-0.08,0.28),(0.10,-0.08,0.40)],r=0.009,segs=6),
   cyl(0.028,0.05,segs=8,axis=y,at=(0,0.44,0.74))
 ])))
@@ -224,7 +240,6 @@ def boot(ax,ay,az,tx,ty,tz) = union([
   limb([(ax,ay,az-0.015),(tx,ty,tz-0.015)],0.056,0.047),
   sphere(0.047,segs=8,rings=6,at=(tx,ty,tz-0.015))
 ])
-# Broad human torso (wider side-to-side in Y than front-to-back in X).
 def torso(cx,cy,cz,dx,dy,dz,rx,ry,rz) = sphere(1,segs=12,rings=8) | scale(dx,dy,dz) | rot(rx,ry,rz) | move(cx,cy,cz)
 def plain_head(hx,hy,hz,rx,ry,rz) = sphere(1,segs=12,rings=8) | scale(0.096,0.090,0.110) | rot(rx,ry,rz) | move(hx,hy,hz)
 def beanie(hx,hy,hz,rx,ry,rz) = union([
@@ -233,115 +248,114 @@ def beanie(hx,hy,hz,rx,ry,rz) = union([
   sphere(0.032,segs=8,rings=6,at=(0,0,0.142))
 ]) | rot(rx,ry,rz) | move(hx,hy,hz)
 
-# --- Person 1: Nodding off against the wall on top landing (y ~ 6.72) ---
-# Indigo overalls over rust flannel shirt, mustard beanie, dark boots on middle step (z = 0.28).
+# --- Person 1: Nodding off against the wall on top landing (y ~ 6.76) ---
+# Indigo overalls (rounded bib + straps) over rust flannel shirt, mustard beanie, boots on middle step (z = 0.28).
 p1_shirt = rust(union([
-  torso(9.94,6.72,0.84,0.135,0.205,0.20,0,-8,0),
-  limb([(9.94,6.92,0.93),(10.06,6.96,0.70)],0.064,0.050), sphere(0.062,segs=8,rings=6,at=(9.94,6.92,0.93)),
-  limb([(10.06,6.96,0.70),(10.17,6.74,0.66)],0.050,0.040), sphere(0.048,segs=8,rings=6,at=(10.06,6.96,0.70)),
-  limb([(9.94,6.52,0.93),(10.06,6.48,0.70)],0.064,0.050), sphere(0.062,segs=8,rings=6,at=(9.94,6.52,0.93)),
-  limb([(10.06,6.48,0.70),(10.18,6.68,0.69)],0.050,0.040), sphere(0.048,segs=8,rings=6,at=(10.06,6.48,0.70))
+  torso(9.94,6.76,0.84,0.135,0.205,0.20,0,-8,0),
+  # Arms folded comfortably in front of overalls bib
+  limb([(9.95,6.96,0.93),(10.10,7.00,0.71)],0.064,0.050), sphere(0.062,segs=8,rings=6,at=(9.95,6.96,0.93)),
+  limb([(10.10,7.00,0.71),(10.22,6.78,0.68)],0.050,0.040), sphere(0.048,segs=8,rings=6,at=(10.10,7.00,0.71)),
+  limb([(9.95,6.56,0.93),(10.10,6.52,0.71)],0.064,0.050), sphere(0.062,segs=8,rings=6,at=(9.95,6.56,0.93)),
+  limb([(10.10,6.52,0.71),(10.23,6.72,0.71)],0.050,0.040), sphere(0.048,segs=8,rings=6,at=(10.10,6.52,0.71))
 ]))
 p1_overalls = denim(union([
-  torso(9.99,6.72,0.58,0.15,0.20,0.16,0,0,0),
-  block(9.86,10.10,6.59,6.85,0.58,0.88),
-  tube([(9.96,6.82,0.86),(9.93,6.82,1.01),(9.84,6.82,0.95)],r=0.022,segs=6),
-  tube([(9.96,6.62,0.86),(9.93,6.62,1.01),(9.84,6.62,0.95)],r=0.022,segs=6),
-  limb([(10.04,6.83,0.52),(10.45,6.90,0.50)],0.088,0.070), sphere(0.070,segs=8,rings=6,at=(10.45,6.90,0.50)),
-  limb([(10.45,6.90,0.50),(10.85,6.94,0.34)],0.068,0.054),
-  limb([(10.04,6.61,0.52),(10.46,6.56,0.51)],0.088,0.070), sphere(0.070,segs=8,rings=6,at=(10.46,6.56,0.51)),
-  limb([(10.46,6.56,0.51),(10.82,6.48,0.34)],0.068,0.054)
+  torso(9.99,6.76,0.58,0.15,0.20,0.16,0,0,0),
+  torso(10.01,6.76,0.75,0.115,0.15,0.15,0,-6,0),
+  tube([(10.02,6.85,0.85),(9.96,6.85,1.01),(9.85,6.85,0.95)],r=0.022,segs=6),
+  tube([(10.02,6.67,0.85),(9.96,6.67,1.01),(9.85,6.67,0.95)],r=0.022,segs=6),
+  limb([(10.04,6.87,0.52),(10.45,6.94,0.50)],0.088,0.070), sphere(0.070,segs=8,rings=6,at=(10.45,6.94,0.50)),
+  limb([(10.45,6.94,0.50),(10.85,6.98,0.34)],0.068,0.054),
+  limb([(10.04,6.65,0.52),(10.46,6.60,0.51)],0.088,0.070), sphere(0.070,segs=8,rings=6,at=(10.46,6.60,0.51)),
+  limb([(10.46,6.60,0.51),(10.82,6.52,0.34)],0.068,0.054)
 ]))
 p1_skin = skin(union([
-  limb([(9.95,6.72,0.97),(10.03,6.68,1.04)],0.056,0.052),
-  plain_head(10.09,6.65,1.09,16,32,-12),
-  sphere(0.042,segs=8,rings=6,at=[(10.18,6.73,0.66),(10.19,6.69,0.69)])
+  limb([(9.95,6.76,0.97),(10.03,6.72,1.04)],0.056,0.052),
+  plain_head(10.09,6.69,1.09,16,32,-12),
+  sphere(0.042,segs=8,rings=6,at=[(10.23,6.77,0.68),(10.24,6.73,0.71)])
 ]))
-p1_hat = mustard(beanie(10.09,6.65,1.09,16,32,-12))
-p1_boots = boots(union([boot(10.85,6.94,0.34,11.00,6.97,0.335), boot(10.82,6.48,0.34,10.97,6.44,0.335)]))
+p1_hat = mustard(beanie(10.09,6.69,1.09,16,32,-12))
+p1_boots = boots(union([boot(10.85,6.98,0.34,11.00,7.01,0.335), boot(10.82,6.52,0.34,10.97,6.48,0.335)]))
 
-# --- Person 2: Holding a green bottle on middle step (y ~ 5.20) ---
+# --- Person 2: Holding a green bottle on middle step (y ~ 5.28) ---
 # Warm ochre-brown hooded parka, charcoal trousers, grey beanie, boots on gravel ground (z ~ 0.00).
 p2_parka = parka(union([
-  torso(10.91,5.20,0.64,0.16,0.22,0.29,0,12,0),
-  # Folded parka hood & collar hugging the neck
-  sphere(1,segs=10,rings=6) | scale(0.11,0.16,0.085) | move(10.85,5.20,0.89),
+  torso(10.91,5.28,0.64,0.16,0.22,0.29,0,12,0),
+  sphere(1,segs=10,rings=6) | scale(0.11,0.16,0.085) | move(10.85,5.28,0.89),
   # Left arm resting on thigh
-  limb([(10.96,5.40,0.82),(11.12,5.44,0.60)],0.068,0.056), sphere(0.066,segs=8,rings=6,at=(10.96,5.40,0.82)),
-  limb([(11.12,5.44,0.60),(11.27,5.35,0.49)],0.055,0.045), sphere(0.054,segs=8,rings=6,at=(11.12,5.44,0.60)),
+  limb([(10.96,5.48,0.82),(11.12,5.52,0.60)],0.068,0.056), sphere(0.066,segs=8,rings=6,at=(10.96,5.48,0.82)),
+  limb([(11.12,5.52,0.60),(11.27,5.43,0.49)],0.055,0.045), sphere(0.054,segs=8,rings=6,at=(11.12,5.52,0.60)),
   # Right arm raised holding green bottle clearly out in front-right
-  limb([(10.96,5.00,0.82),(11.13,4.93,0.60)],0.068,0.056), sphere(0.066,segs=8,rings=6,at=(10.96,5.00,0.82)),
-  limb([(11.13,4.93,0.60),(11.35,5.03,0.74)],0.055,0.045), sphere(0.054,segs=8,rings=6,at=(11.13,4.93,0.60))
+  limb([(10.96,5.08,0.82),(11.13,5.01,0.60)],0.068,0.056), sphere(0.066,segs=8,rings=6,at=(10.96,5.08,0.82)),
+  limb([(11.13,5.01,0.60),(11.35,5.12,0.76)],0.055,0.045), sphere(0.054,segs=8,rings=6,at=(11.13,5.01,0.60))
 ]))
 p2_pants = charcoal(union([
-  limb([(10.90,5.31,0.38),(11.32,5.38,0.40)],0.088,0.070), sphere(0.070,segs=8,rings=6,at=(11.32,5.38,0.40)),
-  limb([(11.32,5.38,0.40),(11.59,5.40,0.06)],0.068,0.054),
-  limb([(10.90,5.09,0.38),(11.30,5.02,0.41)],0.088,0.070), sphere(0.070,segs=8,rings=6,at=(11.30,5.02,0.41)),
-  limb([(11.30,5.02,0.41),(11.57,5.00,0.06)],0.068,0.054)
+  limb([(10.90,5.39,0.38),(11.32,5.46,0.40)],0.088,0.070), sphere(0.070,segs=8,rings=6,at=(11.32,5.46,0.40)),
+  limb([(11.32,5.46,0.40),(11.59,5.48,0.06)],0.068,0.054),
+  limb([(10.90,5.17,0.38),(11.30,5.13,0.41)],0.088,0.070), sphere(0.070,segs=8,rings=6,at=(11.30,5.13,0.41)),
+  limb([(11.30,5.13,0.41),(11.57,5.12,0.06)],0.068,0.054)
 ]))
 p2_skin = skin(union([
-  limb([(10.97,5.20,0.87),(11.01,5.20,0.95)],0.056,0.052),
-  plain_head(11.03,5.20,1.02,0,10,4),
-  sphere(0.043,segs=8,rings=6,at=[(11.29,5.34,0.48),(11.37,5.04,0.75)])
+  limb([(10.97,5.28,0.87),(11.01,5.28,0.95)],0.056,0.052),
+  plain_head(11.03,5.28,1.02,0,10,4),
+  sphere(0.043,segs=8,rings=6,at=[(11.29,5.42,0.48),(11.37,5.13,0.77)])
 ]))
-p2_hat = grey_knit(beanie(11.03,5.20,1.02,0,10,4))
-p2_boots = boots(union([boot(11.59,5.40,0.06,11.74,5.42,0.055), boot(11.57,5.00,0.06,11.72,4.98,0.055)]))
+p2_hat = grey_knit(beanie(11.03,5.28,1.02,0,10,4))
+p2_boots = boots(union([boot(11.59,5.48,0.06,11.74,5.50,0.055), boot(11.57,5.12,0.06,11.72,5.10,0.055)]))
 
-# --- Person 3: Leaning back on left elbow (sprawled on top landing, y ~ 6.00) ---
-# Burgundy hoodie (folded hood at collar + dark hair cap), olive trousers, boots on middle & bottom steps.
+# --- Person 3: Leaning back on left elbow (sprawled on top landing, y ~ 6.02) ---
+# Burgundy hoodie (folded hood at collar + dark hair), olive trousers, boots on middle & bottom steps.
 p3_hoodie = hoodie(union([
-  torso(10.36,6.02,0.71,0.145,0.205,0.26,12,-34,10),
-  # Folded hoodie hood resting behind neck/shoulders
-  sphere(1,segs=10,rings=6) | scale(0.10,0.145,0.075) | move(10.16,6.10,0.89),
-  # Left arm propping weight on elbow/forearm flat on top landing (z = 0.42)
-  limb([(10.22,6.24,0.78),(10.06,6.24,0.48)],0.064,0.054), sphere(0.062,segs=8,rings=6,at=(10.22,6.24,0.78)),
-  limb([(10.06,6.24,0.48),(10.25,6.36,0.465)],0.052,0.042), sphere(0.054,segs=8,rings=6,at=(10.06,6.24,0.48)),
+  torso(10.36,6.04,0.71,0.145,0.205,0.26,14,-32,12),
+  sphere(1,segs=10,rings=6) | scale(0.10,0.145,0.075) | move(10.16,6.12,0.89),
+  # Left arm clearly propped out on elbow/forearm flat on top landing (z = 0.42)
+  limb([(10.22,6.26,0.78),(10.16,6.34,0.48)],0.064,0.054), sphere(0.062,segs=8,rings=6,at=(10.22,6.26,0.78)),
+  limb([(10.16,6.34,0.48),(10.36,6.40,0.465)],0.052,0.042), sphere(0.054,segs=8,rings=6,at=(10.16,6.34,0.48)),
   # Right arm resting lazily on bent right knee
-  limb([(10.30,5.90,0.86),(10.52,5.81,0.72)],0.064,0.054), sphere(0.062,segs=8,rings=6,at=(10.30,5.90,0.86)),
-  limb([(10.52,5.81,0.72),(10.78,5.80,0.73)],0.052,0.042), sphere(0.050,segs=8,rings=6,at=(10.52,5.81,0.72))
+  limb([(10.30,5.92,0.86),(10.52,5.83,0.72)],0.064,0.054), sphere(0.062,segs=8,rings=6,at=(10.30,5.92,0.86)),
+  limb([(10.52,5.83,0.72),(10.78,5.82,0.73)],0.052,0.042), sphere(0.050,segs=8,rings=6,at=(10.52,5.83,0.72))
 ]))
 p3_pants = olive(union([
-  torso(10.52,5.96,0.53,0.145,0.19,0.115,0,0,0),
-  # Left leg stretched down to bottom step (z = 0.14)
-  limb([(10.54,6.07,0.52),(10.92,6.14,0.40)],0.086,0.068), sphere(0.068,segs=8,rings=6,at=(10.92,6.14,0.40)),
-  limb([(10.92,6.14,0.40),(11.28,6.18,0.20)],0.066,0.052),
+  torso(10.52,5.98,0.53,0.145,0.19,0.115,0,0,0),
+  # Left leg gently bent down to bottom step (z = 0.14)
+  limb([(10.54,6.09,0.52),(10.92,6.16,0.45)],0.086,0.068), sphere(0.068,segs=8,rings=6,at=(10.92,6.16,0.45)),
+  limb([(10.92,6.16,0.45),(11.27,6.20,0.20)],0.066,0.052),
   # Right knee bent up high, boot planted on middle step (z = 0.28)
-  limb([(10.54,5.85,0.52),(10.86,5.78,0.71)],0.086,0.068), sphere(0.068,segs=8,rings=6,at=(10.86,5.78,0.71)),
-  limb([(10.86,5.78,0.71),(10.94,5.78,0.34)],0.066,0.052)
+  limb([(10.54,5.87,0.52),(10.86,5.80,0.71)],0.086,0.068), sphere(0.068,segs=8,rings=6,at=(10.86,5.80,0.71)),
+  limb([(10.86,5.80,0.71),(10.94,5.80,0.34)],0.066,0.052)
 ]))
 p3_skin = skin(union([
-  limb([(10.24,6.08,0.88),(10.24,6.08,0.95)],0.054,0.050),
-  plain_head(10.25,6.08,1.02,0,-10,-6),
-  sphere(0.042,segs=8,rings=6,at=[(10.27,6.38,0.465),(10.82,5.80,0.74)])
+  limb([(10.24,6.10,0.88),(10.24,6.10,0.95)],0.054,0.050),
+  plain_head(10.25,6.10,1.02,0,-10,-6),
+  sphere(0.042,segs=8,rings=6,at=[(10.38,6.41,0.465),(10.82,5.82,0.74)])
 ]))
-p3_hair = hair_dark(sphere(1,segs=12,rings=8) | scale(0.102,0.096,0.095) | move(-0.018,0,0.035) | rot(0,-10,-6) | move(10.25,6.08,1.02))
-p3_boots = boots(union([boot(11.28,6.18,0.20,11.42,6.20,0.195), boot(10.94,5.78,0.34,11.08,5.78,0.335)]))
+p3_hair = hair_dark(sphere(1,segs=12,rings=8) | scale(0.102,0.096,0.095) | move(-0.018,0,0.035) | rot(0,-10,-6) | move(10.25,6.10,1.02))
+p3_boots = boots(union([boot(11.27,6.20,0.20,11.41,6.22,0.195), boot(10.94,5.80,0.34,11.08,5.80,0.335)]))
 
-# --- Person 4: Slumped on bottom step left corner (y ~ 4.72), chin propped on hand ---
+# --- Person 4: Slumped on bottom step south corner (y ~ 4.62), chin propped on hand ---
 # Slate-blue padded jacket, khaki trousers, dark red beanie, boots on gravel ground (z ~ 0.01).
 p4_jacket = slate(union([
-  torso(11.30,4.70,0.48,0.155,0.21,0.26,-6,14,-12),
+  torso(11.30,4.60,0.48,0.155,0.21,0.26,-6,14,-12),
   # Left arm: elbow on left knee, hand propping up chin
-  limb([(11.36,4.86,0.66),(11.56,4.88,0.50)],0.066,0.054), sphere(0.064,segs=8,rings=6,at=(11.36,4.86,0.66)),
-  limb([(11.56,4.88,0.50),(11.48,4.73,0.75)],0.052,0.042), sphere(0.052,segs=8,rings=6,at=(11.56,4.88,0.50)),
-  # Right arm hanging loosely beside step
-  limb([(11.29,4.51,0.64),(11.28,4.42,0.41)],0.066,0.054), sphere(0.064,segs=8,rings=6,at=(11.29,4.51,0.64)),
-  limb([(11.28,4.42,0.41),(11.34,4.45,0.21)],0.052,0.042), sphere(0.052,segs=8,rings=6,at=(11.28,4.42,0.41))
+  limb([(11.36,4.76,0.66),(11.56,4.78,0.50)],0.066,0.054), sphere(0.064,segs=8,rings=6,at=(11.36,4.76,0.66)),
+  limb([(11.56,4.78,0.50),(11.48,4.63,0.75)],0.052,0.042), sphere(0.052,segs=8,rings=6,at=(11.56,4.78,0.50)),
+  # Right arm resting relaxed on right knee
+  limb([(11.29,4.41,0.64),(11.36,4.34,0.45)],0.066,0.054), sphere(0.064,segs=8,rings=6,at=(11.29,4.41,0.64)),
+  limb([(11.36,4.34,0.45),(11.52,4.40,0.44)],0.052,0.042), sphere(0.052,segs=8,rings=6,at=(11.36,4.34,0.45))
 ]))
 p4_pants = khaki(union([
-  torso(11.24,4.72,0.25,0.145,0.185,0.11,0,0,0),
-  limb([(11.28,4.82,0.24),(11.60,4.89,0.44)],0.084,0.066), sphere(0.066,segs=8,rings=6,at=(11.60,4.89,0.44)),
-  limb([(11.60,4.89,0.44),(11.74,4.92,0.07)],0.064,0.050),
-  limb([(11.22,4.62,0.24),(11.52,4.46,0.42)],0.084,0.066), sphere(0.066,segs=8,rings=6,at=(11.52,4.46,0.42)),
-  limb([(11.52,4.46,0.42),(11.70,4.40,0.075)],0.064,0.050)
+  torso(11.24,4.62,0.25,0.145,0.185,0.11,0,0,0),
+  limb([(11.28,4.72,0.24),(11.60,4.78,0.44)],0.084,0.066), sphere(0.066,segs=8,rings=6,at=(11.60,4.78,0.44)),
+  limb([(11.60,4.78,0.44),(11.74,4.80,0.07)],0.064,0.050),
+  limb([(11.22,4.52,0.24),(11.52,4.38,0.42)],0.084,0.066), sphere(0.066,segs=8,rings=6,at=(11.52,4.38,0.42)),
+  limb([(11.52,4.38,0.42),(11.70,4.34,0.075)],0.064,0.050)
 ]))
 p4_skin = skin(union([
-  limb([(11.37,4.68,0.69),(11.41,4.68,0.76)],0.054,0.050),
-  plain_head(11.44,4.69,0.83,-8,14,-16),
-  sphere(0.042,segs=8,rings=6,at=[(11.47,4.73,0.75),(11.35,4.46,0.19)])
+  limb([(11.37,4.58,0.69),(11.41,4.58,0.76)],0.054,0.050),
+  plain_head(11.44,4.59,0.83,-8,14,-16),
+  sphere(0.042,segs=8,rings=6,at=[(11.47,4.63,0.75),(11.54,4.41,0.44)])
 ]))
-p4_hat = red_knit(beanie(11.44,4.69,0.83,-8,14,-16))
-p4_boots = boots(union([boot(11.74,4.92,0.07,11.90,4.95,0.065), boot(11.70,4.40,0.075,11.86,4.35,0.07)]))
+p4_hat = red_knit(beanie(11.44,4.59,0.83,-8,14,-16))
+p4_boots = boots(union([boot(11.74,4.80,0.07,11.90,4.82,0.065), boot(11.70,4.34,0.075,11.86,4.30,0.07)]))
 
 # === 4. SCATTERED BOTTLES, CANS & PLASTIC BAG (unbranded) ===
 _bottle_s = revolve([(0,0),(0.032,0),(0.032,0.13),(0.024,0.16),(0.013,0.19),(0.013,0.23),(0.015,0.236),(0.014,0.24),(0,0.24)],segs=10)
@@ -353,44 +367,44 @@ def lay(m,x,y,z,yaw,r) = m | rot(90,0,yaw) | move(x,y,z+r)
 
 # Plain brown glass bottles (standing & lying on steps + gravel ground)
 bottles_brown = brown_glass(union([
-  stand(_bottle_s,10.28,7.12,0.42),
-  stand(_bottle_s,11.24,4.58,0.14),
-  stand(_bottle_s,10.42,4.78,0.42),
+  stand(_bottle_s,10.28,7.18,0.42),
+  stand(_bottle_s,10.80,4.68,0.28),
+  stand(_bottle_s,10.35,4.78,0.42),
   lay(_bottle_s,10.88,6.38,0.28,35,0.032),
   lay(_bottle_s,11.72,5.76,gz(5.76),118,0.032),
   lay(_bottle_s,11.96,6.52,gz(6.52),-42,0.032)
 ]))
 
-# Plain green glass bottles (including one held in Person 2's right hand!)
+# Plain green glass bottles (including one held clearly in Person 2's right hand + one peeking out of plastic bag)
 bottles_green = green_glass(union([
-  _bottle_t | move(0,0,-0.15) | rot(-16,20,0) | move(11.37,5.04,0.76),
-  stand(_bottle_t,10.82,4.82,0.28),
+  _bottle_t | move(0,0,-0.12) | rot(-8,12,0) | move(11.37,5.13,0.79),
+  stand(_bottle_t,10.82,4.88,0.28),
   stand(_bottle_t,11.68,6.24,gz(6.24)),
   lay(_bottle_t,10.18,5.42,0.42,68,0.034),
-  lay(_bottle_t,11.26,6.68,0.14,-25,0.034),
-  # Bottle peeking out of plastic bag on top landing
-  _bottle_t | rot(26,18,0) | move(10.22,5.05,0.48)
+  lay(_bottle_t,11.26,6.58,0.14,-25,0.034),
+  # Bottle peeking out of plastic bag on bottom step north end
+  _bottle_t | rot(26,18,0) | move(11.28,7.06,0.20)
 ]))
 
 # Generic metallic beverage cans (silver, blue, red — no brands)
 cans_silver = can_silver(union([
-  stand(_can,10.42,6.48,0.42),
-  stand(_can,11.30,5.65,0.14),
+  stand(_can,10.48,6.48,0.42),
+  stand(_can,11.30,5.68,0.14),
   lay(_can,11.80,6.04,gz(6.04),52,0.032)
 ]))
 cans_blue = can_blue(union([
-  stand(_can,10.85,5.56,0.28),
+  stand(_can,10.85,5.60,0.28),
   lay(_can,11.84,5.24,gz(5.24),-75,0.032)
 ]))
 cans_red = can_red(union([
-  lay(_can,10.90,7.14,0.28,20,0.032),
-  stand(_can,11.64,7.02,gz(7.02))
+  lay(_can,11.25,6.80,0.14,22,0.032),
+  stand(_can,11.64,7.14,gz(7.14))
 ]))
 
-# Rumpled plastic carrier bag resting on top landing left of door (x = 10.22, y = 5.02, z = 0.42).
+# Rumpled plastic carrier bag resting clearly in view on bottom step north end (x = 11.28, y = 7.04, z = 0.14).
 plastic_bag = bag_mat(union([
-  icosphere(0.14,subdiv=1) | scale(1.15,1.35,0.75) | rot(6,-10,20) | move(10.22,5.02,0.50),
-  icosphere(0.10,subdiv=1) | scale(1.1,0.9,0.85) | move(10.18,4.93,0.56),
-  tube([(10.16,5.12,0.57),(10.12,5.18,0.68),(10.20,5.19,0.69),(10.24,5.11,0.58)],r=0.011,segs=6),
-  tube([(10.26,4.94,0.57),(10.33,4.91,0.65),(10.36,4.98,0.63),(10.28,5.00,0.56)],r=0.011,segs=6)
+  icosphere(0.14,subdiv=1) | scale(1.15,1.35,0.75) | rot(6,-10,20) | move(11.28,7.04,0.22),
+  icosphere(0.10,subdiv=1) | scale(1.1,0.9,0.85) | move(11.24,6.95,0.28),
+  tube([(11.22,7.14,0.29),(11.18,7.20,0.40),(11.26,7.21,0.41),(11.30,7.13,0.30)],r=0.011,segs=6),
+  tube([(11.32,6.96,0.29),(11.39,6.93,0.37),(11.42,7.00,0.35),(11.34,7.02,0.28)],r=0.011,segs=6)
 ]))

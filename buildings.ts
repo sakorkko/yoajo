@@ -246,8 +246,8 @@ export function addBuildings(scene:T.Scene){
         scene.add(mesh)
       }
       if(name==='Vanha kauppa, Saareksentie'){
-        const porchLight=new T.PointLight(0xffb45c,18,12,2)
-        porchLight.position.set(10.05,2.52,-5.65).applyAxisAngle(new T.Vector3(0,1,0),yaw).add(new T.Vector3(x,y0,z))
+        const porchLight=new T.PointLight(0xffa84c,7.5,11,1.7)
+        porchLight.position.set(10.35,2.45,-5.65).applyAxisAngle(new T.Vector3(0,1,0),yaw).add(new T.Vector3(x,y0,z))
         scene.add(porchLight)
       }
       continue

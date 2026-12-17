@@ -2,6 +2,7 @@ import {paint} from './stage.js'
 import * as T from 'three/webgpu'
 import town from './town.js'
 import {altitude} from './elevation.js'
+import {houses,type Look} from './houses.js'
 import {bank,healthcentre,jokikullero,kirppis,kmarket,liikekeskus,metsatalo,pharmacy,pikkupeikko,sale,school,seurantalo,tervolansahko,toimintakeskus,townhall,rivitalot} from './models.js'
 
 const {buildings,route}=town
@@ -165,7 +166,7 @@ function textures(){
   return {plaster,siding,brick,metal,glass,signMap,signs,interiors,glow}
 }
 
-function style(kind:string,name:string,size:number,variant:number):[string,'brick'|'siding'|'plaster',number,number,number,number,number]{
+function style(kind:string,name:string,size:number,variant:number):Look{
   if(kind==='retail'||kind==='commercial'){
     return ['shop','brick',0xbca28a,0x525654,0xe6e2d9,3.45,.085]
   }
@@ -217,7 +218,7 @@ export function addBuildings(scene:T.Scene){
     dummy.scale.set(w,h,d);dummy.updateMatrix()
     chunk.trim.push([dummy.matrix.clone(),color])
   }
-  for(const [kind,name,raw] of buildings){
+  for(const [index,[kind,name,raw]] of buildings.entries()){
     const model=stores.get(name)
     if(model){
       const [[x,z],[u,v]]=raw
@@ -237,7 +238,7 @@ export function addBuildings(scene:T.Scene){
     const cx=points.reduce((sum,p)=>sum+p[0],0)/points.length
     const cz=points.reduce((sum,p)=>sum+p[1],0)/points.length
     const variation=Math.abs(Math.floor(cx*37+cz*123))
-    const [use,wallMat,wall,roof,trim,height,pitch]=style(kind,name,size,variation)
+    const [use,wallMat,wall,roof,trim,height,pitch]=houses[index]??style(kind,name,size,variation)
     const road=nearest(cx,cz)
     const [rx,rz]=road.position!
     const close=road.distance<150

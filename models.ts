@@ -12,12 +12,13 @@ async function load(name:string){
     const mesh=object as Mesh<BufferGeometry,Material>
     if(!mesh.isMesh)return
     if(!parts.has(mesh.material))parts.set(mesh.material,[])
-    parts.get(mesh.material)!.push(mesh.geometry.applyMatrix4(mesh.matrixWorld))
+    // Sculta can reuse one geometry for differently placed and scaled parts.
+    parts.get(mesh.material)!.push(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld))
   })
   return [...parts].map(([material,geometries])=>({material,geometry:mergeGeometries(geometries)}))
 }
 
-export const [parkedCar,bench,litterBin]=await Promise.all(['parked-car','bench','litter-bin'].map(load))
+export const [parkedCar,bench,litterBin,kmarket]=await Promise.all(['parked-car','bench','litter-bin','kmarket'].map(load))
 // The player cars keep their node trees so car.ts can find and turn the wheel groups.
 const [r32,w124]=await Promise.all(['r32','w124'].map(async name=>(await new GLTFLoader().loadAsync(`./models/${name}.glb`)).scene))
 export const cars={r32,w124}

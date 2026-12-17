@@ -5,6 +5,7 @@ Finnish speech generated with eSpeak NG.
 Roads and buildings derived from OpenStreetMap contributors (ODbL 1.0).
 https://www.openstreetmap.org/copyright
 Derived map data: https://github.com/sakorkko/yoajo/blob/main/town.json
+K-Market Tervola model and footprint estimated from Google Street View, August 2023.
 
 Three.js
 The MIT License

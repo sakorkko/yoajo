@@ -1,0 +1,119 @@
+# Keskustie 84. Origin at the SW corner, +X along the shopfront, +Y towards the service lane.
+def white(m) = m | mat("cladding", color=(0.957,0.961,0.965), roughness=0.76)
+def black(m) = m | mat("charcoal", color=(0.165,0.153,0.157), roughness=0.59)
+def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
+def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
+def orange(m) = m | mat("orange", color=(0.95,0.47,0.13), emissive=(0.94,0.39,0.035))
+
+_plan = [(0,0),(27.75,0),(27.75,8.35),(36.83,8.35),(36.83,24.92),(0,24.92)]
+_rim = [(0,24.92),(0,0),(27.75,0),(27.75,8.35),(36.83,8.35),(36.83,24.92),(36.6,24.92),(36.6,8.58),(27.52,8.58),(27.52,0.23),(0.23,0.23),(0.23,24.92)]
+foundation = black(extrude2d(_plan,-0.65,0.22))
+walls = white(extrude2d(_plan,0.22,4.08))
+parapet = white(extrude2d(_rim,4.08,5.97))
+flashing = black(extrude2d(_rim,5.97,6.2))
+roof = metal(extrude2d(_plan,0,0.12) | scale(0.995,0.996,1) | rot(-3.5,0,0) | move(0.09,0.08,5.59))
+band = black(extrude2d([(-0.04,-0.04),(27.79,-0.04),(27.79,8.35),(36.83,8.35),(36.83,8.39),(27.71,8.39),(27.71,0.04),(0.04,0.04),(0.04,8),(-0.04,8)],0.12,3.7))
+gutter = box(36.85,0.32,0.26,at=(18.415,25,4.18)) | mat("fascia",color=(0.29,0.23,0.21))
+pipes = white(cyl(0.078,4.08,segs=10,at=[(u,25.02,2.1) for u in [0.4,8.5,18.4,27.6,36.4]]))
+rails = metal(tube([(0,25.25,0.8),(0,25.25,4.83),(0,25.1,5.03),(0,24.83,5.03),(0,24.68,4.84),(0,24.68,4.15)],r=0.024) | move(11.7,0,0) | array(2,step=(0.56,0,0)))
+rungs = metal(box(0.56,0.04,0.04,at=[(11.98,25.25,1+i*0.3) for i in range(12)]))
+
+# Recessed entrance with sliding glass doors.
+door = 7.8
+portal = white(box(7,2,6.6,at=(door,-1,2.99)) | cut(box(3.36,2.3,4.2,at=(door,-1,1.42))))
+cap = black(box(7.06,2.06,0.21,at=(door,-1,6.395)))
+reveals = black(box(0.05,1.93,3.7,at=[(door+s*1.665,-0.98,1.66) for s in [-1,1]]))
+soffit = box(3.32,1.96,0.06,at=(door,-1,3.5)) | mat("wood",color=(0.61,0.42,0.27))
+downlights = lamp(box(0.13,1.32,0.035,at=[(door+s,-1,3.46) for s in [-1,1]]))
+glass = box(3.21,0.08,2.25,at=(door,-0.08,1.13)) | mat("doors",color=(0.24,0.35,0.4),emissive=(0.08,0.13,0.14),roughness=0.17)
+mullions = black(box(0.064,0.09,2.32,at=[(door+i*0.8,-0.13,1.16) for i in range(-2,3)]))
+tracks = metal(box(3.28,0.048,0.09,at=[(door,-0.17,h) for h in [0.09,1.04,2.25]]))
+threshold = metal(box(3.35,2.06,0.19,at=(door,-1,-0.059)))
+
+# Recessed goods entrance in the SE corner.
+canopy = black(box(9.12,2.25,0.35,at=(32.29,7.24,4.02)))
+dock = black(box(9.08,0.13,3.8,at=(32.29,8.29,1.86)))
+shutter = metal(box(3.55,0.1,3.42,at=(31.65,8.2,1.74)))
+slats = black(box(3.55,0.035,0.027,at=[(31.65,8.14,i*0.34) for i in range(1,11)]))
+posts = black(box(0.14,0.14,4.3,at=[(u,6.29,1.72) for u in [28,36.54]]))
+docklight = lamp(box(2.4,0.16,0.05,at=(31.65,6.75,3.83)))
+
+# Raised channel letters, drawn face up so the same profiles fit both facades.
+def letter(outline, holes=[]) = extrude2d(outline,0,0.12,holes=holes)
+_k = union([
+  letter([(0.1,0.2),(0.1,0.8),(0.32,0.8),(0.32,0.59),(0.51,0.8),(0.79,0.8),(0.53,0.51),(0.8,0.2),(0.51,0.2),(0.32,0.43),(0.32,0.2)]),
+  box(0.9,0.12,0.12,at=[(0.45,0.06,0.06),(0.45,0.94,0.06)])
+])
+_market = union([
+  letter([(0,0),(0,1),(0.16,1),(0.5,0.61),(0.84,1),(1,1),(1,0),(0.77,0),(0.77,0.57),(0.5,0.27),(0.23,0.57),(0.23,0)]),
+  letter([(0.03,0.53),(0.09,0.67),(0.29,0.72),(0.49,0.7),(0.62,0.6),(0.65,0.46),(0.65,0),(0.45,0),(0.44,0.055),(0.31,0),(0.15,0),(0.04,0.06),(0,0.17),(0,0.28),(0.07,0.38),(0.21,0.43),(0.44,0.43),(0.41,0.51),(0.32,0.54),(0.17,0.51),(0.09,0.47)], [[(0.21,0.22),(0.26,0.16),(0.36,0.16),(0.44,0.22),(0.44,0.3),(0.27,0.3),(0.21,0.27)]]) | move(1.07,0,0),
+  letter([(0,0),(0,0.7),(0.2,0.7),(0.21,0.59),(0.31,0.69),(0.46,0.72),(0.46,0.5),(0.34,0.49),(0.23,0.41),(0.23,0)]) | move(1.8,0,0),
+  letter([(0,0),(0,1),(0.22,1),(0.22,0.44),(0.43,0.7),(0.7,0.7),(0.43,0.37),(0.73,0),(0.45,0),(0.22,0.29),(0.22,0)]) | move(2.32,0,0),
+  letter([(0,0.31),(0.01,0.46),(0.07,0.59),(0.19,0.69),(0.34,0.72),(0.5,0.69),(0.61,0.6),(0.67,0.47),(0.68,0.29),(0.22,0.29),(0.26,0.22),(0.34,0.18),(0.48,0.18),(0.59,0.23),(0.66,0.09),(0.53,0.02),(0.35,0),(0.2,0.02),(0.08,0.1),(0.02,0.21)], [[(0.215,0.425),(0.47,0.425),(0.44,0.51),(0.34,0.55),(0.26,0.52)]]) | move(3.045,0,0),
+  letter([(0,0.52),(0,0.7),(0.09,0.7),(0.09,0.88),(0.31,0.94),(0.31,0.7),(0.48,0.7),(0.48,0.52),(0.31,0.52),(0.31,0.24),(0.35,0.19),(0.48,0.19),(0.48,0.02),(0.34,0),(0.19,0.02),(0.11,0.1),(0.09,0.19),(0.09,0.52)]) | move(3.76,0,0)
+]) | move(1,0,0)
+def logo(m) = m | move(-2.62,-0.5,0) | rot(90,0,0)
+def signs(m) = union([
+  logo(m) | rot(0,0,-90) | move(-0.09,10.15,4.76),
+  logo(m) | scale(0.87,0.87,0.87) | move(door,-2.09,4.95),
+  logo(m) | scale(0.31,0.31,0.31) | move(door,-0.12,2.77)
+])
+brand = orange(signs(_k | scale(1,1,0.14) | move(0,0,0.108)))
+letters = lamp(signs(_market | scale(1,1,0.14) | move(0,0,0.108)))
+returns = black(signs(union([_market,_k]) | scale(1,1,1.9) | move(0,-0.006,-0.12)))
+
+# Paired illuminated posters on Keskustie, the car park and the north service lane.
+def hours(m) = union([
+  m | rot(0,0,-90) | move(0,11.1,2.4),
+  m | move(2.27,-0.04,2.4),
+  m | rot(0,0,180) | move(2.9,24.92,2.54)
+])
+def village(m) = union([
+  m | rot(0,0,-90) | move(0,18.48,2.4),
+  m | move(13.45,-0.04,2.4),
+  m | rot(0,0,180) | move(6.31,24.92,2.54)
+])
+def panels(m) = union([hours(m),village(m)])
+wine = panels(box(1.75,0.085,1.97,at=(-0.76,-0.06,0))) | mat("wine",color=(0.56,0.23,0.27),emissive=(0.16,0.024,0.032))
+peach = panels(box(1.52,0.085,1.97,at=(0.875,-0.06,0))) | mat("peach",color=(1,0.808,0.678),emissive=(0.53,0.34,0.24))
+def printline(s,h,z) = text3d(s,height=h,depth=0.019) | rot(90,0,0) | move(-0.76,-0.11,z)
+times = lamp(hours(union([printline("7-21",0.31,0.51),printline("7-21",0.31,0),printline("9-21",0.31,-0.51)])))
+slogan = orange(village(union([printline("OMAN",0.345,0.48),printline("KYLAN",0.312,0),printline("KAUPPA",0.303,-0.48),box(0.055,0.019,0.055,at=[(-0.54,-0.12,0.218),(-0.445,-0.12,0.218)])])))
+def graphic(p,d) = extrude2d(p,d,d+0.016) | rot(90,0,0) | move(0.875,-0.11,0)
+apple = village(graphic([(0,-0.66),(-0.25,-0.71),(-0.43,-0.6),(-0.64,0.14),(-0.59,0.43),(-0.35,0.58),(-0.14,0.57),(0,0.49),(0.14,0.57),(0.35,0.58),(0.59,0.43),(0.64,0.14),(0.43,-0.6),(0.25,-0.71)],0)) | mat("apple",color=(0.9,0.46,0.43),emissive=(0.38,0.065,0.048))
+flesh = lamp(village(graphic([(0,-0.58),(0,0.4),(0.16,0.49),(0.35,0.47),(0.51,0.34),(0.54,0.14),(0.35,-0.55),(0.22,-0.61)],0.025)))
+stem = black(village(graphic([(-0.04,0.46),(-0.03,0.69),(0.08,0.82),(0.19,0.83),(0.18,0.76),(0.06,0.68),(0.03,0.46)],0.05)))
+seeds = black(village(cyl(0.046,0.025,segs=8,axis=y,at=[(1.03,-0.165,-0.12),(0.96,-0.165,-0.26),(0.96,-0.165,0.02)])))
+aubergine = hours(graphic([(-0.27,0.46),(0.27,0.46),(0.42,-0.28),(0.38,-0.52),(0.21,-0.66),(0,-0.72),(-0.21,-0.66),(-0.38,-0.52),(-0.42,-0.28)],0)) | mat("aubergine",color=(0.64,0.13,0.2),emissive=(0.2,0.012,0.02))
+leaves = hours(graphic([(-0.34,0.28),(-0.27,0.53),(-0.05,0.68),(-0.04,0.81),(0.04,0.81),(0.05,0.68),(0.27,0.53),(0.34,0.28),(0.12,0.4),(0,0.29),(-0.12,0.4)],0.025)) | mat("leaf",color=(0.48,0.78,0.37),emissive=(0.085,0.26,0.065))
+brackets = black(panels(box(0.04,0.66,0.04,at=[(i,-0.32,1.32) for i in [-1,0,1]])))
+shades = black(panels(box(0.32,0.2,0.09,at=[(i,-0.62,1.29) for i in [-1,0,1]])))
+bulbs = lamp(panels(box(0.28,0.17,0.025,at=[(i,-0.62,1.24) for i in [-1,0,1]])))
+
+# Vertical cladding seams, the street number and the narrow black campaign boards.
+west_joints = metal(box(0.015,0.021,5.75,at=[(0,i*3.56,3.1) for i in range(1,7)]))
+south_joints = metal(box(0.02,0.015,2.25,at=[(i*3.47,0,4.84) for i in range(1,8)]))
+east_joints = metal(box(0.015,0.021,5.75,at=[(36.83,8.35+i*3.31,3.1) for i in range(1,5)]))
+north_joints = metal(box(0.02,0.015,3.83,at=[(i*3.68,24.92,2.14) for i in range(1,10)]))
+address = white(text3d("84",height=0.185,depth=0.03) | rot(90,0,-90) | move(-0.055,0.78,1.97))
+def posters(m) = union([m | rot(0,0,-90) | move(-0.04,6.85,2.38),m | move(17.37,-0.04,2.38)])
+boards = black(posters(box(1.02,0.1,2.02,at=(0,-0.06,0))))
+borders = orange(posters(box(0.89,0.02,1.86,at=(0,-0.12,0)) | cut(box(0.854,0.1,1.82,at=(0,-0.12,0)))))
+percent = white(posters(text3d("80",height=0.28,depth=0.02) | rot(90,0,0) | move(0,-0.13,0.38)))
+country = orange(posters(tube([(-0.17,-0.14,-0.76),(-0.24,-0.14,-0.58),(-0.1,-0.14,-0.39),(-0.11,-0.14,-0.19),(-0.24,-0.14,0.02),(-0.12,-0.14,-0.03),(0.04,-0.14,0.1),(0.12,-0.14,-0.24),(0.26,-0.14,-0.5),(0.08,-0.14,-0.7),(-0.17,-0.14,-0.76)],r=0.014,segs=6)))
+
+# The access sign faces drivers approaching from the south-west.
+def pylon(m) = m | rot(0,0,-53) | move(-2.1,-14,-0.22)
+marker = black(pylon(box(0.87,0.28,2.76,at=(0,0,1.13))))
+base = metal(pylon(box(0.92,0.34,0.44,at=(0,0,-0.12))))
+def vertical(m) = logo(m) | rot(0,90,0) | scale(0.34,0.34,0.34) | move(-0.14,-0.145,1.43)
+initial = orange(pylon(vertical(_k)))
+name = lamp(pylon(vertical(_market)))
+arrow = orange(pylon(extrude2d([(0.12,0.65),(0.36,0.91),(0.12,1.17)],0.145,0.18) | rot(90,0,0)))
+
+# Banners on the grass verge.
+def flags(m) = m | rot(0,0,-80) | move(-2.58,4.35,0) | array(3,step=(0,-3.72,0))
+poles = white(flags(cyl(0.048,9.95,segs=10,at=(0,0,4.57))))
+finials = metal(flags(sphere(0.08,segs=10,rings=6,at=(0,0,9.55))))
+banners = flags(extrude2d([(0,0),(0.37,-0.045),(0.82,0.03),(1.17,-0.04),(1.17,-0.01),(0.82,0.06),(0.37,-0.015),(0,0.03)],5.56,9.31)) | mat("cloth",color=(0.24,0.25,0.28),roughness=0.93)
+flag_logo = white(flags(logo(union([_market,_k])) | rot(0,90,0) | scale(0.6,0.23,0.6) | move(0.57,-0.05,7.44)))

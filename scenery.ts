@@ -57,7 +57,7 @@ export function scenery(scene:T.Scene,nearest:typeof driving.nearest){
       for(const {geometry,material} of parkedCar)part(geometry,0,0,0,1,1,1,material.name==='paint'?body:0xffffff)
     }
   }
-  for(const [s,side,label,bg,fg] of [[124,1,'Sale','#ffce22','#be2227'],[315,-1,'APTEEKKI','#168354','white'],[468,-1,'K-MARKET','#152c49','white']] as const){
+  for(const [s,side,label,bg,fg] of [[124,1,'Sale','#ffce22','#be2227'],[315,-1,'APTEEKKI','#168354','white']] as const){
     at(s,side*7.9)
     block(0,2.1,0,.24,4.2,.26,steel)
     block(0,4.3,0,3.8,1.18,.24,bg==='#ffce22'?0xffce22:0x29394d)

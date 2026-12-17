@@ -58,17 +58,14 @@ export function scenery(scene:T.Scene,nearest:typeof driving.nearest){
     }
   }
   // The pharmacy pylon stands behind Keskustie's east footway.
-  for(const [s,side,offset,label,bg,fg] of [[124,1,7.9,'Sale','#e03a2f','white'],[315,-1,11,'APTEEKKI','#168354','white']] as const){
-    at(s,side*offset)
-    block(0,2.1,0,.24,4.2,.26,steel)
-    block(0,4.3,0,3.8,1.18,.24,bg==='#e03a2f'?0xe03a2f:0x29394d)
-    const board=paint(768,240,(c,w,h)=>{
-      c.fillStyle=bg;c.fillRect(0,0,w,h)
-      c.fillStyle=fg;c.font='800 150px Barlow';c.textAlign='center'
-      c.fillText(label,w/2,170,w-50)
-    })
-    sign(0,4.3,.13,3.8,1.18,board)
-  }
+  at(315,-11)
+  block(0,2.1,0,.24,4.2,.26,steel)
+  block(0,4.3,0,3.8,1.18,.24,0x29394d)
+  sign(0,4.3,.13,3.8,1.18,paint(768,240,(c,w,h)=>{
+    c.fillStyle='#168354';c.fillRect(0,0,w,h)
+    c.fillStyle='white';c.font='800 150px Barlow';c.textAlign='center'
+    c.fillText('APTEEKKI',w/2,170,w-50)
+  }))
   for(const batch of batches.values())for(const [geometry,instances] of batch){
     const mesh=new T.InstancedMesh(geometry,modelMaterial.get(geometry)??structure,instances.length)
     instances.forEach(([matrix,color],i)=>{

@@ -4,7 +4,7 @@ import {paint} from './stage.js'
 
 // Right-hand headlamp and tail-lamp centres of each player car, in glb space.
 const lampsAt={
-  r32:{head:[.509,.609,-2.16],tail:[.536,.703,2.29]},
+  r32:{head:[.522,.609,-2.16],tail:[.536,.703,2.29]},
   w124:{head:[.47,.62,-2.03],tail:[.58,.75,2.6]},
 }
 

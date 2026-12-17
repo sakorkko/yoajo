@@ -34,6 +34,9 @@ Worn asphalt, gravel and woodchip textures from Poly Haven (CC0): asphalt_04, gr
 https://polyhaven.com/textures
 Roundabout crane sculpture designed after the Tervola coat of arms (Ahti Hammar, 1957).
 Tervola boat harbour pier, ramp and moored boats estimated from Google Street View, September 2011 and August 2023, and the NLS orthophoto.
+Tree canopy heights and forest species shares derived from the Finnish Forest Centre (Suomen metsäkeskus) canopy height model (Latvusmalli 1 m) and 16 m forest resource grid (Hila), CC BY 4.0, refined with the NLS orthophoto and Google Street View.
+https://www.metsakeskus.fi/fi/avoin-metsa-ja-luontotieto/aineistot-paikkatieto-ohjelmille/latvusmalli
+https://creativecommons.org/licenses/by/4.0/
 
 Three.js
 The MIT License

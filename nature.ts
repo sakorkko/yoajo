@@ -13,7 +13,7 @@ type Plot = { bounds: readonly [x0: number, z0: number, x1: number, z1: number],
 // trees inside its bounds (after consuming random() unchanged) and places its own list instead.
 const planted: readonly Plot[] = [
   {
-    // Vanha kauppa, Saareksentie (building 310): corner pine, south bushes, two slim birches right
+    // Vanha kauppa, Saareksentie: corner pine, south bushes, two slim birches right
     // of the steps, dense birch grove along Saareksentie to the north, spruces and birches behind.
     bounds: [1166, -866, 1195, -830],
     trees: [

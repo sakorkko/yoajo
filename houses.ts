@@ -4,67 +4,67 @@ export type Look=[string,'brick'|'siding'|'plaster',number,number,number,number,
 /** Real looks of houses seen in Street View, by index in town.json `buildings`. Every other building gets an invented one. */
 export const houses:Record<number,Look>={
   // Jurvantie
-  139:['home','brick',0x8c4a3c,0x3c3e42,0xe6e4de,2.8,.35],
-  157:['home','siding',0x84403a,0x4a4c50,0xe6e2da,2.8,.4],
-  159:['home','siding',0x8a342c,0x33363a,0xf0ece2,2.8,.35],
-  158:['home','brick',0xc4a67e,0x40444a,0xeeeae0,2.8,.2], // walls guessed
-  140:['home','siding',0xdec88c,0x4c5056,0xf0ece2,2.8,.32], // walls guessed
-  143:['home','siding',0xc8d0d4,0x3e4248,0xf1f2f0,2.8,.32], // walls guessed
-  144:['home','plaster',0xe2ddd0,0x35383e,0xf0eee8,2.8,.32], // walls guessed
+  137:['home','brick',0x8c4a3c,0x3c3e42,0xe6e4de,2.8,.35],
+  155:['home','siding',0x84403a,0x4a4c50,0xe6e2da,2.8,.4],
+  157:['home','siding',0x8a342c,0x33363a,0xf0ece2,2.8,.35],
+  156:['home','brick',0xc4a67e,0x40444a,0xeeeae0,2.8,.2], // walls guessed
+  138:['home','siding',0xdec88c,0x4c5056,0xf0ece2,2.8,.32], // walls guessed
+  141:['home','siding',0xc8d0d4,0x3e4248,0xf1f2f0,2.8,.32], // walls guessed
+  142:['home','plaster',0xe2ddd0,0x35383e,0xf0eee8,2.8,.32], // walls guessed
   // Vuolukantie
-  355:['home','siding',0xb07a38,0x7a3d38,0xf1ece2,3.4,.85],
-  376:['shed','siding',0xcf945c,0x9c443b,0xf1e6d6,2.9,.42],
-  374:['shed','siding',0xa9473d,0x6b4a43,0xece8e0,4.3,.68],
-  219:['home','siding',0xebe9e0,0x8f5347,0xf2f0ea,5.2,.6],
-  362:['home','plaster',0xe9e7e0,0xc2473a,0xf2f0ea,3,.36],
-  357:['home','siding',0x9d3b32,0x84746b,0xf2efe8,3.4,.6],
+  353:['home','siding',0xb07a38,0x7a3d38,0xf1ece2,3.4,.85],
+  374:['shed','siding',0xcf945c,0x9c443b,0xf1e6d6,2.9,.42],
+  372:['shed','siding',0xa9473d,0x6b4a43,0xece8e0,4.3,.68],
+  217:['home','siding',0xebe9e0,0x8f5347,0xf2f0ea,5.2,.6],
+  360:['home','plaster',0xe9e7e0,0xc2473a,0xf2f0ea,3,.36],
+  355:['home','siding',0x9d3b32,0x84746b,0xf2efe8,3.4,.6],
   67:['home','plaster',0xe4e3de,0x4a4b4e,0x3b3937,2.8,.2],
-  72:['home','siding',0xdce2d2,0x8e4138,0x63895f,3.8,.8],
-  369:['home','siding',0xe8e6de,0x7f868b,0xf2f0ea,2.9,.28],
-  220:['home','siding',0xe1cc93,0x4f4c4b,0xf2efe6,2.8,.28],
-  354:['shed','siding',0x8e302c,0x9a9690,0xeeeae2,3,.35],
-  359:['shed','siding',0x8e302c,0x9a9690,0xeeeae2,2.8,.35],
+  71:['home','siding',0xdce2d2,0x8e4138,0x63895f,3.8,.8],
+  367:['home','siding',0xe8e6de,0x7f868b,0xf2f0ea,2.9,.28],
+  218:['home','siding',0xe1cc93,0x4f4c4b,0xf2efe6,2.8,.28],
+  352:['shed','siding',0x8e302c,0x9a9690,0xeeeae2,3,.35],
+  357:['shed','siding',0x8e302c,0x9a9690,0xeeeae2,2.8,.35],
   69:['home','brick',0x9a5f48,0x6f5548,0x4a3b33,2.8,.3],
   66:['home','brick',0xb5553d,0x817a75,0xeeece6,2.7,.22],
   70:['home','siding',0xa13832,0x5a5553,0xf0ece4,3,.5],
-  282:['home','siding',0x9fafbb,0x3e4247,0xf0f1f0,3.8,.5],
+  280:['home','siding',0x9fafbb,0x3e4247,0xf0f1f0,3.8,.5],
   64:['home','siding',0x8b3031,0xa8a8a5,0xeeebe4,2.7,.16],
   65:['home','plaster',0xe8e6e0,0x55585b,0x5b4a40,2.7,.2],
-  312:['home','siding',0xb2bfc5,0x303d55,0xf0f1f0,2.8,.2],
-  73:['home','brick',0xe6cfa5,0x898884,0x5e4f45,2.9,.32],
+  310:['home','siding',0xb2bfc5,0x303d55,0xf0f1f0,2.8,.2],
+  72:['home','brick',0xe6cfa5,0x898884,0x5e4f45,2.9,.32],
   // Romsintie
-  358:['home','brick',0xb07b5c,0x5d514e,0x4c3a32,2.8,.3],
-  363:['home','siding',0xa14139,0x6f635c,0xeeeae2,2.8,.3],
-  361:['home','siding',0xdfc47a,0x8a5650,0xf2efe6,2.8,.2],
-  364:['home','siding',0xcbb68a,0x8a3c38,0x6b2e2c,2.8,.25],
+  356:['home','brick',0xb07b5c,0x5d514e,0x4c3a32,2.8,.3],
+  361:['home','siding',0xa14139,0x6f635c,0xeeeae2,2.8,.3],
+  359:['home','siding',0xdfc47a,0x8a5650,0xf2efe6,2.8,.2],
+  362:['home','siding',0xcbb68a,0x8a3c38,0x6b2e2c,2.8,.25],
   // Saareksentie
   56:['home','siding',0xdfc37a,0x3e3d40,0xe9e6dc,2.8,.06],
-  367:['home','siding',0x77757f,0x3b3d44,0xeceae6,4.5,.45],
-  373:['home','siding',0x8c2f2e,0xa9503f,0xf0ece4,2.8,.5],
-  331:['home','siding',0xdcb984,0xa5493c,0xf1eee6,3.3,.5],
-  283:['home','brick',0xd8cbb2,0x47474a,0x584439,5.2,.05],
-  287:['home','siding',0xdfbe8c,0xb5573f,0xf1eee6,3.2,.48],
-  328:['home','siding',0xdfbe8c,0xb5573f,0xf1eee6,2.9,.5],
-  286:['home','siding',0xdfbe8c,0xb5573f,0xf1eee6,2.3,.5],
-  321:['home','siding',0xc2c6c7,0xa3a8ac,0xeceded,3.3,.45],
-  311:['home','siding',0xe2c97c,0x8f5148,0xefebdc,5.4,.55],
+  365:['home','siding',0x77757f,0x3b3d44,0xeceae6,4.5,.45],
+  371:['home','siding',0x8c2f2e,0xa9503f,0xf0ece4,2.8,.5],
+  329:['home','siding',0xdcb984,0xa5493c,0xf1eee6,3.3,.5],
+  281:['home','brick',0xd8cbb2,0x47474a,0x584439,5.2,.05],
+  285:['home','siding',0xdfbe8c,0xb5573f,0xf1eee6,3.2,.48],
+  326:['home','siding',0xdfbe8c,0xb5573f,0xf1eee6,2.9,.5],
+  284:['home','siding',0xdfbe8c,0xb5573f,0xf1eee6,2.3,.5],
+  319:['home','siding',0xc2c6c7,0xa3a8ac,0xeceded,3.3,.45],
+  309:['home','siding',0xe2c97c,0x8f5148,0xefebdc,5.4,.55],
   62:['home','siding',0x8b3434,0x74777b,0xece6d8,3.4,.62],
   61:['home','siding',0xdcdad3,0x9a6a5e,0x6a4a38,2.8,.4],
   // Ahontie
-  246:['home','brick',0xe6e2d8,0x5b4b46,0xf0eee8,2.8,.42],
-  269:['shed','plaster',0xe9e8e4,0x3b3e43,0xf0efec,3.2,.42],
-  270:['home','plaster',0xebeae6,0x383b40,0x454a4a,5.5,.42],
+  244:['home','brick',0xe6e2d8,0x5b4b46,0xf0eee8,2.8,.42],
+  267:['shed','plaster',0xe9e8e4,0x3b3e43,0xf0efec,3.2,.42],
+  268:['home','plaster',0xebeae6,0x383b40,0x454a4a,5.5,.42],
   58:['home','siding',0x8d979d,0x56585c,0xe9eae8,3.9,.65],
-  251:['shed','siding',0xdedcd4,0x54433a,0x5b4030,2.7,.1],
+  249:['shed','siding',0xdedcd4,0x54433a,0x5b4030,2.7,.1],
   // Löökintie
-  336:['shed','siding',0x863a38,0x6a5f5a,0xece8e0,2.8,.6],
-  288:['home','siding',0x94302a,0x4a4b50,0xf0ece4,3.6,.6],
-  279:['home','brick',0xb08a70,0x3e4147,0xefece6,2.7,.42],
-  278:['home','siding',0x8d3b32,0x777c82,0xece8e0,2.9,.18],
+  334:['shed','siding',0x863a38,0x6a5f5a,0xece8e0,2.8,.6],
+  286:['home','siding',0x94302a,0x4a4b50,0xf0ece4,3.6,.6],
+  277:['home','brick',0xb08a70,0x3e4147,0xefece6,2.7,.42],
+  276:['home','siding',0x8d3b32,0x777c82,0xece8e0,2.9,.18],
   // Keskustie
   32:['home','siding',0xd9bd70,0x3d3e42,0xf1ede2,3.4,.52],
-  174:['home','siding',0x862f2d,0x6e4d47,0xeeeae0,3.9,.75],
-  262:['home','siding',0xdfdac6,0x4b4541,0xeeeae0,3.7,.65],
+  172:['home','siding',0x862f2d,0x6e4d47,0xeeeae0,3.9,.75],
+  260:['home','siding',0xdfdac6,0x4b4541,0xeeeae0,3.7,.65],
   41:['shed','siding',0x8d3b34,0xb8432f,0xe9e5da,2.8,.5],
   10:['home','brick',0x934b39,0x3b3e44,0xe9e1c0,2.7,.3],
   44:['home','siding',0xddd7ac,0x3f4246,0xe6ebea,2.7,.17],
@@ -72,40 +72,40 @@ export const houses:Record<number,Look>={
   46:['home','brick',0xc07052,0x857d72,0xf2f0ea,2.7,.13],
   43:['home','siding',0xddd7ac,0x3f4246,0xe6ebea,2.7,.2],
   // Museotie
-  105:['home','siding',0xd9cc9e,0x66686a,0xeeeae0,2.8,.35],
-  104:['home','siding',0xe6cd86,0x8a3b39,0xf0ede6,4.2,.76],
-  97:['home','siding',0x7e2b2d,0x6d6b67,0xe9e5d8,2.7,.16],
-  112:['shed','siding',0x862f2b,0xb4553c,0xece7dc,3,.5],
-  111:['shed','siding',0x7d2c2c,0x96504a,0x7d2c2c,2.6,.6],
-  100:['home','siding',0xa7acac,0x2c303a,0xf1f1ee,2.8,.3],
+  103:['home','siding',0xd9cc9e,0x66686a,0xeeeae0,2.8,.35],
+  102:['home','siding',0xe6cd86,0x8a3b39,0xf0ede6,4.2,.76],
+  95:['home','siding',0x7e2b2d,0x6d6b67,0xe9e5d8,2.7,.16],
+  110:['shed','siding',0x862f2b,0xb4553c,0xece7dc,3,.5],
+  109:['shed','siding',0x7d2c2c,0x96504a,0x7d2c2c,2.6,.6],
+  98:['home','siding',0xa7acac,0x2c303a,0xf1f1ee,2.8,.3],
   // Siltatie
-  115:['home','siding',0xd8cfa6,0x6c6f72,0xeeebe0,3,.5],
-  108:['shed','siding',0x742d2b,0x4d4038,0xdedbd2,2.8,.65],
-  101:['shed','siding',0x742a2b,0x55585c,0xefece5,3.1,.32],
+  113:['home','siding',0xd8cfa6,0x6c6f72,0xeeebe0,3,.5],
+  106:['shed','siding',0x742d2b,0x4d4038,0xdedbd2,2.8,.65],
+  99:['shed','siding',0x742a2b,0x55585c,0xefece5,3.1,.32],
   // Hannulantie
-  109:['home','siding',0xc3d0c0,0x3d4247,0xf1f1ec,2.7,.25],
-  110:['home','siding',0xa97965,0x4e4a4b,0xf0ede6,2.7,.28],
+  107:['home','siding',0xc3d0c0,0x3d4247,0xf1f1ec,2.7,.25],
+  108:['home','siding',0xa97965,0x4e4a4b,0xf0ede6,2.7,.28],
   // Lehmikummuntie
-  276:['home','plaster',0xdcc99f,0xb04a52,0x8c3034,2.8,.3],
+  274:['home','plaster',0xdcc99f,0xb04a52,0x8c3034,2.8,.3],
   // The riverside shed below the big church
-  268:['shed','siding',0xb83a35,0x7d7068,0xf0ede6,2.3,.25],
+  266:['shed','siding',0xb83a35,0x7d7068,0xf0ede6,2.3,.25],
   // Itäpuolentie, south to north
-  212:['home','siding',0x47687f,0x30353f,0xf0f1f0,2.7,.5],
-  132:['shed','siding',0xdcddd6,0x44474b,0xf2f1ec,2.5,.33],
-  298:['home','siding',0xe2dcc9,0x4a464b,0xf0eee6,2.6,.36],
-  126:['shed','siding',0xd8ccb2,0x7a665d,0xeeeadf,2.5,.34],
+  210:['home','siding',0x47687f,0x30353f,0xf0f1f0,2.7,.5],
+  130:['shed','siding',0xdcddd6,0x44474b,0xf2f1ec,2.5,.33],
+  296:['home','siding',0xe2dcc9,0x4a464b,0xf0eee6,2.6,.36],
+  124:['shed','siding',0xd8ccb2,0x7a665d,0xeeeadf,2.5,.34],
   11:['home','brick',0x934b39,0x3b3e44,0xe9e1c0,2.7,.3],
   12:['home','brick',0x934b39,0x3b3e44,0xe9e1c0,2.7,.3],
   13:['home','brick',0x934b39,0x3b3e44,0xe9e1c0,2.7,.3],
-  191:['home','plaster',0xe2e5e6,0xb23b42,0xf2f2ee,2.8,.42],
-  190:['home','brick',0xb9674c,0xa83f36,0xefece4,2.7,.17],
-  90:['home','brick',0xb58b84,0x68493f,0xf0ece4,3.1,.16],
-  303:['home','siding',0x8e2a30,0x68737f,0xeeeeea,3.4,.64],
-  304:['home','siding',0x98343a,0xa84a41,0xeeeae4,2.9,.33],
-  339:['home','siding',0xa83a33,0x4a4e53,0xf2f0ea,2.8,.3],
-  338:['shed','siding',0x8f3233,0x9ea09f,0xeeeae4,2.8,.22],
-  340:['home','plaster',0xdcd8cd,0x67696b,0xc9c6be,2.7,.1],
-  95:['home','plaster',0xe5dcb0,0x8c4a43,0xf0eee6,2.7,.36],
+  189:['home','plaster',0xe2e5e6,0xb23b42,0xf2f2ee,2.8,.42],
+  188:['home','brick',0xb9674c,0xa83f36,0xefece4,2.7,.17],
+  88:['home','brick',0xb58b84,0x68493f,0xf0ece4,3.1,.16],
+  301:['home','siding',0x8e2a30,0x68737f,0xeeeeea,3.4,.64],
+  302:['home','siding',0x98343a,0xa84a41,0xeeeae4,2.9,.33],
+  337:['home','siding',0xa83a33,0x4a4e53,0xf2f0ea,2.8,.3],
+  336:['shed','siding',0x8f3233,0x9ea09f,0xeeeae4,2.8,.22],
+  338:['home','plaster',0xdcd8cd,0x67696b,0xc9c6be,2.7,.1],
+  93:['home','plaster',0xe5dcb0,0x8c4a43,0xf0eee6,2.7,.36],
   // Seurantie: the daycare, its yellow outbuilding and the red house on the rise behind
   27:['civic','siding',0xcbd5db,0xb7483c,0xf2f2ee,3,.16],
   26:['shed','siding',0xf0dca0,0xb7483c,0xf2efe4,2.6,.36],
@@ -113,44 +113,44 @@ export const houses:Record<number,Look>={
   // Sheds by Keskustie and the south-west streets
   39:['shed','siding',0xe9dfb8,0xc14a3c,0xf1ede2,2.3,.35],
   47:['shed','siding',0xb5473f,0x857d72,0xf2f0ea,2.6,.25],
-  232:['shed','plaster',0xd8c9a2,0x7d3a34,0x8c3034,2.4,.35],
-  227:['shed','siding',0x7a2a2c,0x5a5552,0xece7dc,2.2,.45],
-  266:['shed','siding',0xb4cdb5,0x6b625c,0xdfe6dc,2,.5],
+  230:['shed','plaster',0xd8c9a2,0x7d3a34,0x8c3034,2.4,.35],
+  225:['shed','siding',0x7a2a2c,0x5a5552,0xece7dc,2.2,.45],
+  264:['shed','siding',0xb4cdb5,0x6b625c,0xdfe6dc,2,.5],
   // Hakkauksentie
-  163:['home','siding',0x8e3430,0x80524a,0xece8e0,2.8,.16],
-  128:['home','brick',0xc2a074,0x8a5c50,0xa58a74,2.8,.34],
-  129:['home','brick',0xcbb084,0x3a3a3e,0xe4dccb,2.8,.32],
-  130:['home','siding',0xe4ddcb,0xb0afaa,0xefece4,2.8,.28],
-  131:['home','siding',0xccd5da,0x4a494b,0xf2f3f2,2.8,.36],
-  136:['shed','siding',0xebe6d4,0x2f323b,0xf2f0ea,2.8,.48],
-  137:['home','plaster',0xe6e2d5,0x33363c,0xf1efe8,2.8,.34],
-  207:['home','siding',0xd9ceb2,0x7f776d,0xefe9db,2.8,.28],
-  209:['home','brick',0xcba56e,0xa9503f,0x8f4a3c,2.7,.14],
-  210:['home','siding',0xa3b59c,0x3a3d44,0xf3f2ec,3.6,.7],
-  154:['home','siding',0x94483a,0x42464b,0xeeeae0,2.8,.34], // walls guessed
-  155:['home','brick',0xb67d5e,0x86847f,0xeeeae2,2.8,.22], // walls guessed
-  138:['home','siding',0x8d5e45,0xbfc3c0,0xede8dc,2.8,.14], // walls guessed
-  149:['home','siding',0xa6b2a2,0x3a3e44,0xf0efe8,2.8,.22], // walls guessed
+  161:['home','siding',0x8e3430,0x80524a,0xece8e0,2.8,.16],
+  126:['home','brick',0xc2a074,0x8a5c50,0xa58a74,2.8,.34],
+  127:['home','brick',0xcbb084,0x3a3a3e,0xe4dccb,2.8,.32],
+  128:['home','siding',0xe4ddcb,0xb0afaa,0xefece4,2.8,.28],
+  129:['home','siding',0xccd5da,0x4a494b,0xf2f3f2,2.8,.36],
+  134:['shed','siding',0xebe6d4,0x2f323b,0xf2f0ea,2.8,.48],
+  135:['home','plaster',0xe6e2d5,0x33363c,0xf1efe8,2.8,.34],
+  205:['home','siding',0xd9ceb2,0x7f776d,0xefe9db,2.8,.28],
+  207:['home','brick',0xcba56e,0xa9503f,0x8f4a3c,2.7,.14],
+  208:['home','siding',0xa3b59c,0x3a3d44,0xf3f2ec,3.6,.7],
+  152:['home','siding',0x94483a,0x42464b,0xeeeae0,2.8,.34], // walls guessed
+  153:['home','brick',0xb67d5e,0x86847f,0xeeeae2,2.8,.22], // walls guessed
+  136:['home','siding',0x8d5e45,0xbfc3c0,0xede8dc,2.8,.14], // walls guessed
+  147:['home','siding',0xa6b2a2,0x3a3e44,0xf0efe8,2.8,.22], // walls guessed
   // Lapinniementie
-  120:['home','siding',0xe6e6e0,0x704a44,0xefeee8,2.8,.24],
-  121:['home','brick',0x9c5240,0x3c3f45,0xeeeae2,2.8,.28], // walls guessed
-  146:['home','siding',0xe0d5b8,0x44484e,0xf2f0e8,2.8,.34], // walls guessed
-  147:['home','siding',0xbfc8cc,0x3c4046,0xf1f2f0,2.8,.24], // walls guessed
-  148:['home','brick',0xc6a87c,0x75797e,0xebe5d8,2.8,.14], // walls guessed
+  118:['home','siding',0xe6e6e0,0x704a44,0xefeee8,2.8,.24],
+  119:['home','brick',0x9c5240,0x3c3f45,0xeeeae2,2.8,.28], // walls guessed
+  144:['home','siding',0xe0d5b8,0x44484e,0xf2f0e8,2.8,.34], // walls guessed
+  145:['home','siding',0xbfc8cc,0x3c4046,0xf1f2f0,2.8,.24], // walls guessed
+  146:['home','brick',0xc6a87c,0x75797e,0xebe5d8,2.8,.14], // walls guessed
   // Seitasaarentie
-  204:['shed','siding',0x96683c,0x3b3e43,0xeeece4,2.6,.22],
-  203:['shed','siding',0x8c5f3d,0x3b3f45,0xeeece4,2.6,.24], // walls guessed
-  141:['home','siding',0x875440,0x4c5156,0xeae5d8,2.8,.28],
-  202:['shed','siding',0x933b33,0x5b6065,0xf0ece2,2.5,.25], // walls guessed
-  142:['home','siding',0x933b33,0x595e63,0xf0ece2,2.8,.28], // walls guessed
-  205:['shed','siding',0x9fa29b,0x363e4a,0xeeece5,2.7,.28],
-  145:['home','brick',0xba9b7c,0x3a3e43,0x8e332c,2.8,.22],
-  151:['home','brick',0x9c3f32,0xc8cbc4,0xf2f0ea,2.8,.28],
-  152:['home','siding',0xdcded9,0x3f4c59,0xf1f0ec,2.8,.3],
-  153:['shed','siding',0xdcded9,0x3e4853,0xf1f0ec,2.6,.28], // walls guessed
-  206:['shed','siding',0x9a9688,0x3b4048,0xeeece4,2.7,.26],
-  119:['home','siding',0x935d46,0xbac0bc,0xede8dc,2.8,.24],
-  122:['home','siding',0xd8dac6,0x373a40,0xf2f1ea,2.8,.25],
+  202:['shed','siding',0x96683c,0x3b3e43,0xeeece4,2.6,.22],
+  201:['shed','siding',0x8c5f3d,0x3b3f45,0xeeece4,2.6,.24], // walls guessed
+  139:['home','siding',0x875440,0x4c5156,0xeae5d8,2.8,.28],
+  200:['shed','siding',0x933b33,0x5b6065,0xf0ece2,2.5,.25], // walls guessed
+  140:['home','siding',0x933b33,0x595e63,0xf0ece2,2.8,.28], // walls guessed
+  203:['shed','siding',0x9fa29b,0x363e4a,0xeeece5,2.7,.28],
+  143:['home','brick',0xba9b7c,0x3a3e43,0x8e332c,2.8,.22],
+  149:['home','brick',0x9c3f32,0xc8cbc4,0xf2f0ea,2.8,.28],
+  150:['home','siding',0xdcded9,0x3f4c59,0xf1f0ec,2.8,.3],
+  151:['shed','siding',0xdcded9,0x3e4853,0xf1f0ec,2.6,.28], // walls guessed
+  204:['shed','siding',0x9a9688,0x3b4048,0xeeece4,2.7,.26],
+  117:['home','siding',0x935d46,0xbac0bc,0xede8dc,2.8,.24],
+  120:['home','siding',0xd8dac6,0x373a40,0xf2f1ea,2.8,.25],
   // Viiantie, the heating plant's fuel store
-  171:['shed','siding',0xa9b0b4,0x4a4d50,0x8d9498,3.2,.25],
+  169:['shed','siding',0xa9b0b4,0x4a4d50,0x8d9498,3.2,.25],
 }

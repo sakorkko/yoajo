@@ -1,0 +1,79 @@
+# Pikku-Peikon Pesä daycare, Keskustie 92: a former shop. Origin at the NW corner, +X south along the shopfront, +Y east; the shopfront faces -Y onto Keskustie.
+def white(m) = m | mat("boarding", color=(0.925,0.925,0.902), roughness=0.8)
+def brown(m) = m | mat("fascia", color=(0.231,0.165,0.133), roughness=0.75)
+def plinth_grey(m) = m | mat("plinth", color=(0.302,0.267,0.251), roughness=0.85)
+def roofing(m) = m | mat("shingle", color=(0.29,0.227,0.2), roughness=0.92)
+def concrete(m) = m | mat("concrete", color=(0.62,0.61,0.59), roughness=0.9)
+def glass(m) = m | mat("shop_window", color=(0.36,0.4,0.38), emissive=(0.42,0.4,0.33), roughness=0.15)
+def dark_glass(m) = m | mat("glass", color=(0.2,0.24,0.24), emissive=(0.1,0.1,0.08), roughness=0.15)
+def curtain(m) = m | mat("curtain", color=(0.886,0.761,0.29), emissive=(0.6,0.46,0.12))
+def seat(m) = m | mat("seats", color=(0.82,0.66,0.45), emissive=(0.35,0.26,0.14))
+def red(m) = m | mat("letters", color=(0.784,0.157,0.176), emissive=(0.4,0.04,0.05))
+def blue(m) = m | mat("sticker", color=(0.2,0.42,0.7), emissive=(0.1,0.2,0.4))
+def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
+def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
+def picket(m) = m | mat("picket", color=(0.95,0.95,0.93), roughness=0.7)
+def timber(m) = m | mat("timber", color=(0.62,0.42,0.24), roughness=0.85)
+def sand(m) = m | mat("sand", color=(0.84,0.75,0.56), roughness=1)
+def leaves(m) = m | mat("rowan", color=(0.24,0.42,0.16), roughness=0.9)
+def berries(m) = m | mat("berries", color=(0.85,0.3,0.12), roughness=0.6)
+def bark(m) = m | mat("bark", color=(0.33,0.3,0.27), roughness=0.95)
+def txt(s,h) = text3d(s,height=h,depth=0.03) | rot(90,0,0)
+
+# L-shaped footprint from town.json: the 20.4 m shop along the road and the south-east extension.
+_plan = [(0,0),(0,10.7),(10,10.7),(10,22.7),(20.4,22.7),(20.4,0)]
+plinth = plinth_grey(extrude2d(_plan,-1.5,0.9))
+walls = white(extrude2d(_plan,0.9,3.3))
+band = brown(extrude2d(_plan,3.3,4.3))
+
+# Hipped roof at about 19 degrees with a 0.6 m eave; the two wings' hips meet in the valley over the inside corner.
+def hip(x0,x1,y0,y1,rx0,rx1,ry0,ry1) = loft([(4.3,[(x0,y0),(x1,y0),(x1,y1),(x0,y1)]),(6.3,[(rx0,ry0),(rx1,ry0),(rx1,ry1),(rx0,ry1)])])
+roof = roofing(union([hip(-0.6,21,-0.6,11.3,5.35,15.05,5.33,5.37), hip(9.4,21,4,23.3,15.18,15.22,9.8,17.5)]))
+eaves = brown(union([box(21.6,0.04,0.2,at=(10.2,-0.62,4.25)), box(0.04,11.9,0.2,at=(-0.62,5.35,4.25)), box(0.04,23.9,0.2,at=(21.02,11.35,4.25)), box(11.6,0.04,0.2,at=(15.2,23.32,4.25))]))
+
+# Shopfront: glazing with timber window seats behind, white infill panels, and the entrance door with its transom.
+_panes = [(2.6,3.4),(6.1,3.4),(9.15,0.7),(11.5,0.8),(13,2.2),(14.85,1.3),(18.3,2.4)]
+panes = glass(union([box(w,0.06,2.4,at=(x,-0.03,2.1)) for (x,w) in _panes]))
+seats = seat(union([box(w-0.1,0.02,0.45,at=(x,-0.065,1.15)) for (x,w) in _panes]))
+curtains = curtain(union([box(2.1,0.02,1.2,at=(13,-0.07,2.65)), box(0.6,0.02,0.4,at=(11.5,-0.07,3.05))]))
+panels = white(box(1.6,0.06,2.4,at=[(10.3,-0.03,2.1),(16.3,-0.03,2.1)]))
+door = glass(box(0.86,0.06,2.1,at=(8.35,-0.04,1.55)))
+transom = blue(box(0.86,0.06,0.5,at=(8.35,-0.04,2.9)))
+mullions = brown(union([box(0.08,0.1,2.46,at=[(x,-0.05,2.1) for x in [0.9,4.3,4.4,7.8,7.9,8.8,9.5,11.1,11.9,14.1,14.2,15.5,17.1,19.5]]), box(18.6,0.1,0.08,at=[(10.2,-0.05,z) for z in [0.9,3.3]]), box(0.96,0.1,0.08,at=(8.35,-0.06,2.63))]))
+corners = white(box(0.05,0.02,2.4,at=[(0.2+i*0.12,-0.01,2.1) for i in range(5)] + [(19.7+i*0.12,-0.01,2.1) for i in range(6)]))
+
+# Red letters over the northern half of the fascia, the house number, the round window sticker.
+# The font has no Ä, so the umlaut dots sit over the last A.
+letters = red(union([txt("PIKKU-PEIKON PESA",0.42) | move(5,-0.02,3.69), box(0.07,0.03,0.07,at=[(7.77,-0.035,3.97),(7.95,-0.035,3.97)])]))
+number = white(box(0.4,0.03,0.25,at=(0.5,-0.02,3.65)))
+number_text = brown(txt("92",0.16) | move(0.5,-0.04,3.65))
+sticker = blue(cyl(0.3,0.02,segs=24,axis=y,at=(6.8,-0.07,2.4)))
+door_light = lamp(box(0.3,0.1,0.1,at=(8.35,-0.12,3.25)))
+
+# Three entrance steps with a steel handrail, the A-board and the painted boulder on the lawn.
+steps = concrete(union([box(5.7,0.8,0.5,at=(9.85,-0.4,0.25)), box(5.7,0.4,0.33,at=(9.85,-1,0.165)), box(5.7,0.4,0.17,at=(9.85,-1.4,0.085))]))
+handrail = metal(union([tube([(10.2,-1.6,0.95),(10.2,-0.8,1.4),(12.4,-0.8,1.4),(12.4,-1.6,0.95)],r=0.025), cyl(0.025,1.4,segs=8,at=[(10.2,-0.8,0.7),(12.4,-0.8,0.7)])]))
+a_board = white(union([box(0.6,0.04,0.9,at=(0,0,0.45)) | rot(a,0,0) | move(7.4,-2.2,0) for a in [12,-12]]))
+boulder = mat(sphere(0.55,segs=12,rings=8) | scale(1.2,1,0.7) | move(14.8,-4.5,0.2), "boulder", color=(0.55,0.45,0.5), emissive=(0.06,0.05,0.06), roughness=0.8)
+
+# Hidden walls: plain windows and the yard door onto the play yard.
+yard_windows = glass(union([box(0.06,1.6,1.2,at=[(9.97,y,2) for y in [14,18.5]] + [(20.43,5,2)]), box(1.6,0.06,1.2,at=[(15.2,22.73,2),(5,10.73,2)])]))
+yard_door = brown(box(0.06,1,2.1,at=(20.43,16,1.4)))
+yard_light = lamp(box(0.1,0.3,0.1,at=(20.5,16,2.8)))
+
+# Play yard east and south of the building behind a 1.2 m white picket fence, with a sandpit, a playhouse and rowans.
+_run = [(4,22.7,4,34),(4,34,24,34),(24,34,24,9),(24,9,20.4,9)]
+def pickets(x0,y0,x1,y1) = box(0.08,0.08,1.1,at=[(x0+(x1-x0)*i/(abs(x1-x0)+abs(y1-y0))/5,y0+(y1-y0)*i/(abs(x1-x0)+abs(y1-y0))/5,0.55) for i in range(round((abs(x1-x0)+abs(y1-y0))*5)+1)])
+def rails(x0,y0,x1,y1) = box(abs(x1-x0)+0.06,abs(y1-y0)+0.06,0.07,at=[((x0+x1)/2,(y0+y1)/2,z) for z in [0.3,0.85]])
+fence = picket(union([pickets(a,b,c,d) for (a,b,c,d) in _run] + [rails(a,b,c,d) for (a,b,c,d) in _run]))
+sandpit = timber(box(3,3,0.3,at=(9,28,0.15)) | cut(box(2.7,2.7,1,at=(9,28,0.6))))
+sandbox = sand(box(2.7,2.7,0.05,at=(9,28,0.2)))
+playhouse = mat(box(2,1.6,1.5,at=(21,30.5,0.75)), "playhouse", color=(0.7,0.2,0.16), roughness=0.8)
+playhouse_roof = brown(loft([(1.5,[(19.8,29.5),(22.2,29.5),(22.2,31.5),(19.8,31.5)]),(2.2,[(19.8,30.48),(22.2,30.48),(22.2,30.52),(19.8,30.52)])]))
+swing = metal(union([tube([(14,25,0),(14,26,2.2),(14,27,0)],r=0.05), tube([(17,25,0),(17,26,2.2),(17,27,0)],r=0.05), cyl(0.05,3,segs=8,axis=x,at=(15.5,26,2.2))]))
+swing_ropes = metal(cyl(0.015,1.7,segs=6,at=[(x,26,1.35) for x in [14.8,15.3,15.7,16.2]]))
+swing_seats = timber(box(0.6,0.25,0.04,at=[(15.05,26,0.5),(15.95,26,0.5)]))
+_rowans = [(6,31,4.5),(22,20,5),(19,-4,5.5)]
+trunks = bark(cyl(0.12,3.8,segs=8,at=[(x,y,1.6) for (x,y,h) in _rowans]))
+crowns = leaves(union([icosphere(1.9,subdiv=2) | scale(1,1,0.85) | move(x,y,h-0.8) for (x,y,h) in _rowans]))
+rowan_berries = berries(union([sphere(0.12,segs=6,rings=4,at=[(x+1.3*dx,y+1.3*dy,h-0.6+0.5*dz) for (dx,dy,dz) in [(1,0,0),(-0.7,0.7,0.5),(0,-1,-0.4),(0.5,0.6,0.8)]]) for (x,y,h) in _rowans]))

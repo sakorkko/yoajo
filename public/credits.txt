@@ -10,6 +10,7 @@ Sale Tervola model estimated from Google Street View, August 2023, and the NLS o
 Tervolan Osuuspankki model estimated from Google Street View, August 2023, and the NLS orthophoto.
 Tervolan Apteekki block model estimated from Google Street View, August 2023, and the NLS orthophoto.
 Tervolan kunnantalo model estimated from Google Street View, August 2023, and the NLS orthophoto.
+Pikku-Peikon Pesä model estimated from Google Street View, August 2023, and the NLS orthophoto.
 Liikekeskus arcade and bus station model estimated from Google Street View, August 2023, and the NLS orthophoto.
 Tervolan Sähkö model and its 2023 footprint estimated from Google Street View, August 2023, and the NLS orthophoto.
 

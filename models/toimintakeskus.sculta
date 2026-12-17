@@ -1,5 +1,5 @@
 # Toimintakeskus, Asevelitie 1, opposite the municipal hall. Origin at the NW corner of the north block, +X south, +Y east; Keskustie is to -Y.
-# Ground sits near z 0.66 at the origin; the plinth starts below it and the brick starts at z 1.
+# The terrain sits near z -0.12 at the origin (altitude - 0.78 against the model's altitude - 0.66); the brick starts at z 0.25.
 def brick(m) = m | mat("brick", color=(0.612,0.29,0.212), roughness=0.88)
 def relief(m) = m | mat("relief", color=(0.42,0.19,0.145), roughness=0.92)
 def concrete(m) = m | mat("concrete", color=(0.741,0.722,0.675), roughness=0.9)
@@ -20,35 +20,35 @@ def south(m,x,y) = m | rot(0,0,90) | move(x,y,0)
 _plan = [(0,0),(0,14.86),(19.07,14.79),(19.12,13.08),(33.07,13.06),(33.06,-6.52),(14.59,-6.5),(14.55,-0.07)]
 _north = [(0,0),(0,14.86),(19.07,14.79),(19.12,13.07),(14.57,13.07),(14.55,-0.07)]
 _wing = [(14.57,13.07),(33.07,13.06),(33.06,-6.52),(14.59,-6.5)]
-plinth = concrete(extrude2d(_plan,-1.2,1))
-walls = brick(union([extrude2d(_north,1,6.66), extrude2d(_wing,1,4.66)]))
-copings = coping(union([extrude2d(_north,6.66,6.8), extrude2d(_wing,4.66,4.8)]))
-roofs = roofing(union([box(14.05,14.35,0.04,at=(7.28,7.43,6.81)), box(17.95,19.05,0.04,at=(23.83,3.28,4.81))]))
+plinth = concrete(extrude2d(_plan,-1.2,0.25))
+walls = brick(union([extrude2d(_north,0.25,5.9), extrude2d(_wing,0.25,3.9)]))
+copings = coping(union([extrude2d(_north,5.9,6.04), extrude2d(_wing,3.9,4.04)]))
+roofs = roofing(union([box(14.05,14.35,0.04,at=(7.28,7.43,6.05)), box(17.95,19.05,0.04,at=(23.83,3.28,4.05))]))
 
 # Three brick cranes on the north block's west wall, 4.3 m tall, beaks to the north, each lit by a small wall lamp above its head.
-cranes = relief(union([extrude2d([(-1.05,1.25),(-1.05,1.85),(0.2,2.8),(1.4,3.25),(1.4,2.3),(0.8,1.1),(-0.45,0.9)],0,0.07) | rot(90,0,0), box(0.42,0.07,1.3,at=(1.18,-0.035,3.55)), box(0.6,0.07,0.36,at=(1.1,-0.035,4.15)), box(0.24,0.07,0.12,at=(0.7,-0.035,4.18)), box(0.16,0.07,1.05,at=[(0.15,-0.035,0.53),(0.5,-0.035,0.53)])]) | move(0,0,1.15) | array(3,step=(3.3,0,0)) | move(2.4,0,0))
-wall_lamps = lamp(box(0.2,0.16,0.12,at=[(3+i*3.3,-0.42,5.95) for i in range(3)]))
-lamp_arms = dark(box(0.04,0.42,0.04,at=[(3+i*3.3,-0.2,5.95) for i in range(3)]))
-vent = dark(box(0.05,1.1,0.7,at=(-0.03,6,4.6)))
+cranes = relief(union([extrude2d([(-1.05,1.25),(-1.05,1.85),(0.2,2.8),(1.4,3.25),(1.4,2.3),(0.8,1.1),(-0.45,0.9)],0,0.07) | rot(90,0,0), box(0.42,0.07,1.3,at=(1.18,-0.035,3.55)), box(0.6,0.07,0.36,at=(1.1,-0.035,4.15)), box(0.24,0.07,0.12,at=(0.7,-0.035,4.18)), box(0.16,0.07,1.05,at=[(0.15,-0.035,0.53),(0.5,-0.035,0.53)])]) | move(0,0,0.4) | array(3,step=(3.3,0,0)) | move(2.4,0,0))
+wall_lamps = lamp(box(0.2,0.16,0.12,at=[(3+i*3.3,-0.42,5.2) for i in range(3)]))
+lamp_arms = dark(box(0.04,0.42,0.04,at=[(3+i*3.3,-0.2,5.2) for i in range(3)]))
+vent = dark(box(0.05,1.1,0.7,at=(-0.03,6,3.85)))
 
 # Ribbon window on the wing's west front: lit glass behind vertical blinds, white frame and mullions.
-ribbon = lit(box(10,0.06,1.6,at=(25.8,-6.54,2.46)))
-ribbon_frame = white(union([box(10.2,0.1,1.8,at=(25.8,-6.55,2.46)) | cut(box(10,1,1.6,at=(25.8,-6.55,2.46))), box(0.07,0.12,1.6,at=[(20.8+i*10/9,-6.56,2.46) for i in range(10)]), box(10.3,0.25,0.06,at=(25.8,-6.62,1.63))]))
-south_windows = lit(south(box(1.6,0.06,1.4,at=(-8.4,0,2.5)),33.1,0))
-south_frames = white(south(box(1.8,0.08,1.6,at=(-8.4,0,2.5)) | cut(box(1.6,1,1.4,at=(-8.4,0,2.5))),33.1,0))
+ribbon = lit(box(10,0.06,1.6,at=(25.8,-6.54,1.7)))
+ribbon_frame = white(union([box(10.2,0.1,1.8,at=(25.8,-6.55,1.7)) | cut(box(10,1,1.6,at=(25.8,-6.55,1.7))), box(0.07,0.12,1.6,at=[(20.8+i*10/9,-6.56,1.7) for i in range(10)]), box(10.3,0.25,0.06,at=(25.8,-6.62,0.87))]))
+south_windows = lit(south(box(1.6,0.06,1.4,at=(-8.4,0,1.75)),33.1,0))
+south_frames = white(south(box(1.8,0.08,1.6,at=(-8.4,0,1.75)) | cut(box(1.6,1,1.4,at=(-8.4,0,1.75))),33.1,0))
 
 # Glazed doors under thin flat canopies: the link door in the north block's west wall and the south-west entrance.
-doors = glass(union([box(1.2,0.06,2.2,at=(13.7,-0.03,2.1)), south(box(1.6,0.06,2.2,at=(-5.2,0,2.1)),33.09,0)]))
-door_frames = dark(union([box(1.36,0.08,2.3,at=(13.7,-0.02,2.15)) | cut(box(1.2,1,2.2,at=(13.7,0,2.1))), south(box(1.76,0.08,2.3,at=(-5.2,0,2.15)) | cut(box(1.6,1,2.2,at=(-5.2,0,2.1))),33.08,0)]))
-canopies = dark(union([box(2.2,1.7,0.22,at=(13.45,-0.85,3.5)), box(1.6,3.8,0.2,at=(33.85,5.3,3.5))]))
-canopy_lights = lamp(box(0.3,0.3,0.03,at=[(13.6,-0.85,3.38),(33.85,5.3,3.39)]))
-steps = concrete(box(1.4,3,0.5,at=(33.75,5.3,0.6)))
+doors = glass(union([box(1.2,0.06,2.2,at=(13.7,-0.03,1.35)), south(box(1.6,0.06,2.2,at=(-5.2,0,1.35)),33.09,0)]))
+door_frames = dark(union([box(1.36,0.08,2.3,at=(13.7,-0.02,1.4)) | cut(box(1.2,1,2.2,at=(13.7,0,1.35))), south(box(1.76,0.08,2.3,at=(-5.2,0,1.4)) | cut(box(1.6,1,2.2,at=(-5.2,0,1.35))),33.08,0)]))
+canopies = dark(union([box(2.2,1.7,0.22,at=(13.45,-0.85,2.75)), box(1.6,3.8,0.2,at=(33.85,5.3,2.75))]))
+canopy_lights = lamp(box(0.3,0.3,0.03,at=[(13.6,-0.85,2.63),(33.85,5.3,2.64)]))
+steps = concrete(box(1.4,3,0.5,at=(33.75,5.3,0)))
 
 # Roof: the stainless flue on the north block, a ladder from the canopy up to it, a vent box and the wing's small aerial.
-flue = steel(cyl(0.45,1.6,segs=20,at=(5.6,3.2,7.4)) | cut(box(2,2,1,at=(5.6,3.2,8.4))))
-ladder = metal(union([box(0.05,0.05,3.6,at=[(x,-0.15,5.4) for x in [11.6,12.05]]), box(0.45,0.04,0.04,at=[(11.825,-0.15,3.8+i*0.3) for i in range(12)])]))
-roof_box = metal(box(1.2,0.8,0.5,at=[(9,9,6.9),(26,3,4.9)]))
-aerial = metal(union([tube([(23.5,9,4.6),(23.5,9,9.6)],r=0.03,segs=6), box(0.03,1.2,0.03,at=[(23.5,9,z) for z in [8.6,9.2]])]))
+flue = steel(cyl(0.45,1.6,segs=20,at=(5.6,3.2,6.65)) | cut(box(2,2,1,at=(5.6,3.2,7.65))))
+ladder = metal(union([box(0.05,0.05,3.6,at=[(x,-0.15,4.65) for x in [11.6,12.05]]), box(0.45,0.04,0.04,at=[(11.825,-0.15,3.05+i*0.3) for i in range(12)])]))
+roof_box = metal(box(1.2,0.8,0.5,at=[(9,9,6.15),(26,3,4.15)]))
+aerial = metal(union([tube([(23.5,9,3.85),(23.5,9,8.85)],r=0.03,segs=6), box(0.03,1.2,0.03,at=[(23.5,9,z) for z in [7.85,8.45]])]))
 
 # Telecom mast north of the building: a 33 m triangular lattice tapering upwards, panel antennas and a red beacon on top.
 def leg(k,z) = (-2.9+(0.75-0.45*z/33)*cos(pi/2+k*2*pi/3), 9.3+(0.75-0.45*z/33)*sin(pi/2+k*2*pi/3), z)
@@ -57,9 +57,9 @@ mast_braces = metal(union([tube([leg(k+j%2,0.3+j*1.5) for j in range(22)],r=0.02
 mast_rings = metal(union([tube([leg(k,z) for k in range(4)],r=0.025,segs=6) for z in [3,9,15,21,27,32.8]]))
 antennas = white(union([box(0.32,0.12,1.5,at=(0,0.42,31.2)) | rot(0,0,k*120) | move(-2.9,9.3,0) for k in range(3)]))
 mast_top = metal(cyl(0.05,2,segs=8,at=(-2.9,9.3,34)))
-beacon_light = beacon(sphere(0.16,segs=12,rings=8,at=(-2.9,9.3,35.05)))
+beacon_light = beacon(sphere(0.25,segs=12,rings=8,at=(-2.9,9.3,35.1)))
 cabinet = metal(box(2.4,1.2,2.2,at=(-3.4,12.2,1.1)))
 
 # White flagpole south-west of the building by the Asevelitie car park.
-flagpole = white(cyl(0.06,11.5,segs=10,at=(38.7,-9.7,5.25)))
-finial = steel(sphere(0.1,segs=10,rings=6,at=(38.7,-9.7,11.05)))
+flagpole = white(cyl(0.06,11.5,segs=10,at=(38.7,-9.7,5)))
+finial = steel(sphere(0.1,segs=10,rings=6,at=(38.7,-9.7,10.8)))

@@ -6,8 +6,8 @@ import {groundHeight} from './surfaces.js'
 // Checkpoint races. Each gate is a rough road point that snaps to the nearest street; the last gate is the finish.
 // Any path between gates counts, as long as they are passed in order.
 export const routes:{name:string,start:[number,number],gates:[number,number][]}[]=[
-  {name:'Keskusta loop',start:[1035,-60],gates:[[968,200],[918,365],[1055,357],[1198,208],[1095,36],[1010,-10]]},
-  {name:'Bridge run',start:[850,287],gates:[[680,229],[120,50],[475,158],[862,291]]},
+  {name:'Keskusta loop',start:[1035,-60],gates:[[970,140],[918,365],[1055,357],[1198,208],[1095,36],[1010,-10]]},
+  {name:'Bridge run',start:[850,287],gates:[[680,229],[150,47],[475,158],[862,291]]},
   {name:'Sawmill sprint',start:[1149,-370],gates:[[1166,-596],[1495,-665],[1578,-469],[1810,-392],[1962,-337]]},
 ]
 type Gate={x:number,y:number,z:number,angle:number,half:number}

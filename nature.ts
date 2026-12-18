@@ -197,6 +197,7 @@ function addHedges(woodland: THREE.Group, foliage: THREE.MeshLambertMaterial[], 
     const mesh = new THREE.Mesh(geo, foliage[kind])
     mesh.castShadow = true
     mesh.receiveShadow = true
+    mesh.matrixAutoUpdate = false
     woodland.add(mesh)
   }
 }
@@ -232,9 +233,10 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
 
   const woodland = new THREE.Group()
   woodland.name = 'Tervola woodland and verges'
+  woodland.matrixAutoUpdate = false
   scene.add(woodland)
 
-  const sectionSize = 140
+  const sectionSize = 220, rimStep = 140
   const sections = new Map<number, Placement[]>()
   const addToSection = (p: Placement) => {
     const key = Math.floor((p.x + 600) / sectionSize) * 1024 + Math.floor((p.z + 1800) / sectionSize)
@@ -261,11 +263,11 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
   }
 
   // 2. Random woodland rim outside the CHM coverage so no bare horizon edge shows.
-  for (let gx = -520; gx < 1730; gx += sectionSize) for (let gz = -1650; gz < 550; gz += sectionSize) {
+  for (let gx = -520; gx < 1730; gx += rimStep) for (let gz = -1650; gz < 550; gz += rimStep) {
     // Skip sections wholly inside the real-tree coverage box.
-    if (inTreeData(gx, gz) && inTreeData(gx + sectionSize, gz) && inTreeData(gx, gz + sectionSize) && inTreeData(gx + sectionSize, gz + sectionSize)) continue
+    if (inTreeData(gx, gz) && inTreeData(gx + rimStep, gz) && inTreeData(gx, gz + rimStep) && inTreeData(gx + rimStep, gz + rimStep)) continue
     for (let i = 0; i < 110; i++) {
-      const x = gx + random() * sectionSize, z = gz + random() * sectionSize
+      const x = gx + random() * rimStep, z = gz + random() * rimStep
       if (inTreeData(x, z) || !wooded({ x, z })) continue
       const u = random()
       const kind: TreeKind = u < .43 ? 'spruce' : u < .86 ? 'birch' : 'pine'
@@ -308,6 +310,7 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
         mesh.setColorAt(i, tint.setRGB(p.shade * 1.02, p.shade, p.shade * .92))
       }
       mesh.computeBoundingSphere()
+      mesh.matrixAutoUpdate = false
       woodland.add(mesh)
     }
 
@@ -330,6 +333,7 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
         mesh.setMatrixAt(i, transform.matrix)
       }
       mesh.computeBoundingSphere()
+      mesh.matrixAutoUpdate = false
       woodland.add(mesh)
     }
   }

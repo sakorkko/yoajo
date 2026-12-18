@@ -1,6 +1,6 @@
 import {altitude,shore} from './elevation.js'
 import * as T from 'three/webgpu'
-import {abs,float,min,mix,positionWorld,smoothstep,texture,uv,vec2,vec3} from 'three/tsl'
+import {abs,float,min,mix,positionLocal,positionWorld,smoothstep,texture,uv,vec2,vec3} from 'three/tsl'
 import {frost,snow,white} from './season.js'
 
 import town from './town.js'
@@ -272,5 +272,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
   const rut=smoothstep(.5,.1,min(abs(out.sub(1)),abs(out.sub(2.5))))
   frost(asphalt,float(.85),mix(vec3(.5,.52,.56),vec3(.3,.31,.33),rut).mul(grain.add(.7)))
   frost(lawn,float(.95))
+  // Ploughed snow piles up on the main route's verges.
+  lawn.positionNode=positionLocal.add(vec3(0,snow.mul(.3),0))
   return {asphalt,lawn,land:landMaterial,cover,maps}
 }

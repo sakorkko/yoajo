@@ -84,7 +84,12 @@ export function kerbOffset(s:number,side:number){
     return d>0?k+8-Math.sqrt(64-d*d):k
   }
   const base=T.MathUtils.lerp(kurjentie.half,keskustie.half,widening(s))
-  let k=base+1.25*Math.max(...islands.map(c=>T.MathUtils.smoothstep(24-Math.abs(s-c),0,14)))
+  let wide=0
+  for(let i=0;i<islands.length;i++){
+    const v=T.MathUtils.smoothstep(24-Math.abs(s-islands[i]),0,14)
+    if(v>wide)wide=v
+  }
+  let k=base+1.25*wide
   for(const [at,on,w,r] of openings){
     const d=Math.abs(s-at)
     if(on===side&&r&&d<w+r)k=Math.max(k,d<w?Infinity:base+r-Math.sqrt(r*r-(w+r-d)**2))
@@ -98,7 +103,11 @@ const crossing=(s:number)=>crossings.some(c=>Math.abs(s-c)<1.7)
 export const paved=(s:number,side:number)=>crossing(s)||openings.some(([at,on,w,r])=>on===side&&!r&&Math.abs(s-at)<w)
 export const outer=(s:number,side:number)=>kerbed(s)?T.MathUtils.lerp(6.7,side>0?10.5:9.7,widening(s)):rural(s,side)?4.5:6.4
 export function island(s:number){
-  const d=Math.min(...islands.map(c=>Math.abs(s-c)))
+  let d=Infinity
+  for(let i=0;i<islands.length;i++){
+    const a=Math.abs(s-islands[i])
+    if(a<d)d=a
+  }
   return Math.max(splitter(s),d<5.5?Math.min(1,(5.5-d)/2.5+.3):0)
 }
 export function point(s:number,o=0){
@@ -117,7 +126,7 @@ export function landCover(photo:HTMLImageElement){
   const w=photo.width>>2,h=photo.height>>2
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h
-  const c=canvas.getContext('2d')!
+  const c=canvas.getContext('2d',{willReadFrequently:true})!
   c.drawImage(photo,0,0,w,h)
   c.scale(w/bounds.w,h/bounds.h)
   c.translate(-bounds.x,-bounds.z)
@@ -164,12 +173,13 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement){
   map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;map.anisotropy=8
   const {w,h,x,z}=bounds
   // 5 m between vertices, fine enough to follow the banks the roads are graded into.
-  const plane=new T.PlaneGeometry(w,h,452,602)
+  // Share one vertex and normal buffer across frustum-culled tiles so normals stay seamless at tile edges.
+  const sx=452,sz=602,plane=new T.PlaneGeometry(w,h,sx,sz)
   plane.rotateX(-Math.PI/2);plane.translate(x+w/2,0,z+h/2)
   const pos=plane.attributes.position
   for(let i=0;i<pos.count;i++)pos.setY(i,altitude(pos.getX(i),pos.getZ(i))-.78)
   plane.computeVertexNormals()
-  const land=new T.Mesh(plane,new T.MeshStandardNodeMaterial({roughness:1}))
+  const landMaterial=new T.MeshStandardNodeMaterial({roughness:1})
   // Placed by world position, so that the road verges can fade into the same ground.
   const at=positionWorld.xz.sub(vec2(x,z)).div(vec2(w,h)),place=vec2(at.x,at.y.oneMinus())
   const aerial=texture(map,place),turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb
@@ -179,9 +189,37 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement){
   const ripples=texture(maps.grass_ground,place.mul(vec2(50,1100))).r
   // The photo's blue is water only upstream of the mapped river; in town it is tree shadow, and grass grows there.
   const cover=mix(grass,vec3(.11,.26,.38).add(ripples.mul(.13)),water.mul(positionWorld.z.lessThan(-1150).and(positionWorld.x.lessThan(1080)).select(1,0)))
-  land.material.colorNode=cover
-  land.receiveShadow=true;scene.add(land)
+  landMaterial.colorNode=cover
+  const cols=8,rows=10,stride=sx+1,srcIdx=plane.index!.array
+  for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
+    const ix0=Math.floor(tx*sx/cols),ix1=Math.floor((tx+1)*sx/cols)
+    const iz0=Math.floor(ty*sz/rows),iz1=Math.floor((ty+1)*sz/rows)
+    const idx=new Uint32Array((ix1-ix0)*(iz1-iz0)*6)
+    let p=0,minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity
+    for(let iz=iz0;iz<iz1;iz++){
+      for(let ix=ix0;ix<ix1;ix++){
+        const q=(iz*sx+ix)*6
+        for(let k=0;k<6;k++)idx[p++]=srcIdx[q+k]
+      }
+    }
+    for(let iz=iz0;iz<=iz1;iz++)for(let ix=ix0;ix<=ix1;ix++){
+      const vi=iz*stride+ix,vx=pos.getX(vi),vy=pos.getY(vi),vz=pos.getZ(vi)
+      if(vx<minX)minX=vx;if(vx>maxX)maxX=vx
+      if(vy<minY)minY=vy;if(vy>maxY)maxY=vy
+      if(vz<minZ)minZ=vz;if(vz>maxZ)maxZ=vz
+    }
+    const tileGeo=new T.BufferGeometry()
+    tileGeo.setAttribute('position',pos)
+    tileGeo.setAttribute('normal',plane.attributes.normal)
+    tileGeo.setIndex(new T.BufferAttribute(idx,1))
+    tileGeo.boundingBox=new T.Box3(new T.Vector3(minX,minY,minZ),new T.Vector3(maxX,maxY,maxZ))
+    tileGeo.boundingSphere=tileGeo.boundingBox.getBoundingSphere(new T.Sphere())
+    const tile=new T.Mesh(tileGeo,landMaterial)
+    tile.receiveShadow=true
+    tile.matrixAutoUpdate=false
+    scene.add(tile)
+  }
   const asphalt=new T.MeshStandardNodeMaterial({map:maps.asphalt,normalMap:maps['asphalt-n'],normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})
   const lawn=new T.MeshStandardNodeMaterial({map:maps.grass_ground,roughness:1,side:T.DoubleSide,vertexColors:true})
-  return {asphalt,lawn,land:land.material,cover,maps}
+  return {asphalt,lawn,land:landMaterial,cover,maps}
 }

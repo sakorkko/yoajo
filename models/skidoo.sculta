@@ -50,6 +50,8 @@ railL = _rail | move(-1016,0,0) | group("ski_L")
 
 # Rising tunnel, running boards, short mountain seat and rear grab bar.
 tunnel = orange(side([(-1492,593),(-211,297),(106,311),(43,594),(-1468,693)],-222,222))
+turboR = black(lettering("850 TURBO R",42,222,-793,555))
+turboL = black(lettering("850 TURBO R",42,222,-793,555) | rot(0,0,180) | move(0,-1586,0))
 trim = both(black(side([(-1492,598),(-942,506),(-1004,575),(-1422,649)],222,226)))
 slash = both(gold(side([(-1300,603),(-1012,533),(-1077,576)],226,228)))
 board = both(orange(tube([(332,49,323),(359,-214,313),(311,-897,456),(218,-1022,623)],r=16)))

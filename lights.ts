@@ -8,7 +8,7 @@ const lampsAt={
   w124:{head:[.47,.62,-2.03],tail:[.58,.75,2.6]},
 }
 
-export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T.MeshStandardNodeMaterial[],coupes:Record<keyof typeof lampsAt,T.Object3D>){
+export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T.MeshStandardNodeMaterial[],coupes:Record<keyof typeof lampsAt,T.Object3D>,sled:T.Object3D){
   const glow=paint(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64)
     for(const [r,a] of [[0,1],[.08,.68],[.28,.25],[.6,.07],[1,0]])radial.addColorStop(r,'rgba(255,255,255,'+a+')')
@@ -94,7 +94,9 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
       neon.material.color.set(color)
     },
     update(braking:boolean,drifting:boolean,dt:number,axle:T.Vector3,focus:T.Vector3=car.position){
-      contact.visible=neon.visible=Object.values(coupes).some(coupe=>coupe.visible)
+      neon.visible=Object.values(coupes).some(coupe=>coupe.visible)
+      contact.visible=neon.visible||sled.visible
+      contact.scale.set(sled.visible?.34:1,sled.visible?.66:1,1)
       for(const sprite of smoke)if(sprite.visible){
         sprite.scale.addScalar(dt*2.7)
         sprite.position.y+=dt*.58

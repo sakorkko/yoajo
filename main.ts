@@ -158,7 +158,7 @@ function setPaint(color:string){coupe.setPaint(color);trike.setPaint(color)}
 scene.add(car)
 const walker=createWalker(),person=createPerson()
 scene.add(person.group)
-const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving],{r32:coupe.group,w124:w124.group})
+const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving],{r32:coupe.group,w124:w124.group},skidoo.group)
 // three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
 // disappear recompiled every material in town on a ride switch (seconds). The ride lamps stay hidden as
 // templates; this fixed pool copies the active ride's lamps every frame.

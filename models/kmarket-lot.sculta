@@ -30,8 +30,8 @@ lamp_poles = pole_mat(union([lamp_col(x,y,z) for (x,y,z,a) in _lamps]))
 lamp_heads = head_mat(union([lamp_cap(x,y,z,a) for (x,y,z,a) in _lamps]))
 lamp_bulbs = led(union([lamp_lens(x,y,z,a) for (x,y,z,a) in _lamps]))
 
-# 2. Two car-heater / EV outlet posts along the central parking spine.
-_heaters = [(9.25, -23.18, -0.33), (16.00, -23.08, -0.27)]
+# 2. Two car-heater / EV outlet posts along the central parking spine (on bay dividers, clear of parked cars).
+_heaters = [(10.75, -23.05, -0.30), (16.50, -22.98, -0.27)]
 heater_poles = pole_mat(union([cyl(0.032,1.25,segs=8,at=(x,y,z+0.58)) for (x,y,z) in _heaters]))
 heater_boxes = white(union([box(0.22,0.16,0.28,at=(x,y,z+1.26)) for (x,y,z) in _heaters]))
 
@@ -86,4 +86,4 @@ green_skip = skip_green(union([
 ]))
 
 # 5. White-painted concrete entry kerb bordering the north side of K-Market's back lane mouth off Keskustie.
-nw_lane_kerb = concrete(box(6.7,0.22,0.36,at=(-4.95,30.40,0.14)))
+nw_lane_kerb = concrete(box(6.7,0.22,0.36,at=(-4.95,31.10,0.14)))

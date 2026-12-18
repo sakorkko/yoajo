@@ -48,6 +48,9 @@ await loaded(.88,'Paving roads')
 const paving=sideRoads(scene,floor)
 const lamps=streets(scene,floor.asphalt,floor.lawn,paving[0])
 scenery(scene,nearest)
+// Freeze static world matrices once so the renderer skips traversing them each frame.
+scene.updateMatrixWorld(true)
+scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
 await loaded(.92,'Adding traffic')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
@@ -259,24 +262,46 @@ const atlas=el<HTMLCanvasElement>('atlas')
 const help=el('description')
 const mapHint=help.textContent
 const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970]] as const
+// Pre-render the static radar map layer once so per-frame updates only blit and draw the marker.
+const radarPad=220,radarBox={x:region.x-radarPad,z:region.z-radarPad,w:region.w+radarPad*2,h:region.h+radarPad*2}
+let radarBg:HTMLCanvasElement|undefined
+function getRadarBg(){
+  if(radarBg)return radarBg
+  radarBg=document.createElement('canvas')
+  radarBg.width=Math.ceil(radarBox.w);radarBg.height=Math.ceil(radarBox.h)
+  const rc=radarBg.getContext('2d')!
+  rc.fillStyle='#080d1f';rc.fillRect(0,0,radarBg.width,radarBg.height)
+  rc.translate(-radarBox.x,-radarBox.z)
+  rc.globalAlpha=.28
+  rc.drawImage(photo,bounds.x,bounds.z,bounds.w,bounds.h)
+  rc.globalAlpha=1
+  rc.lineJoin='round';rc.lineCap='round'
+  for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
+    rc.lineWidth=11/1.55;rc.strokeStyle='#071423';rc.stroke(path)
+    rc.lineWidth=6/1.55;rc.strokeStyle=color;rc.stroke(path)
+  }
+  return radarBg
+}
 function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}){
   const c=canvas.getContext('2d')!,{width:w,height:h}=canvas
   const p=walker.active?walker.pos:v.pos,heading=walker.active?walker.yaw:v.angle
   const scale=full?w/area.w:1.55
   c.save()
   c.fillStyle='#080d1f';c.fillRect(0,0,w,h)
-  if(full){c.scale(scale,scale);c.translate(-area.x,-area.z)}
-  else{
+  if(full){
+    c.scale(scale,scale);c.translate(-area.x,-area.z)
+    c.globalAlpha=.65
+    c.drawImage(photo,bounds.x,bounds.z,bounds.w,bounds.h)
+    c.globalAlpha=1
+    c.lineJoin='round';c.lineCap='round'
+    for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
+      c.lineWidth=6/scale;c.strokeStyle='#071423';c.stroke(path)
+      c.lineWidth=3/scale;c.strokeStyle=color;c.stroke(path)
+    }
+  }else{
     c.translate(w*.5,h*.57);c.rotate(-heading);c.scale(scale,scale)
     c.translate(-p.x,-p.z)
-  }
-  c.globalAlpha=full?.65:.28
-  c.drawImage(photo,bounds.x,bounds.z,bounds.w,bounds.h)
-  c.globalAlpha=1
-  c.lineJoin='round';c.lineCap='round'
-  for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
-    c.lineWidth=(full?6:11)/scale;c.strokeStyle='#071423';c.stroke(path)
-    c.lineWidth=(full?3:6)/scale;c.strokeStyle=color;c.stroke(path)
+    c.drawImage(getRadarBg(),radarBox.x,radarBox.z,radarBox.w,radarBox.h)
   }
   if(full){
     c.fillStyle='white';c.font='800 '+19/scale+'px Barlow'
@@ -507,7 +532,7 @@ function render(dt:number){
     const hood=!tuning&&view===2
     const back=v.bus?(hood?-6.24:(tuning?15:view?20:14+lift*3.5)+Math.max(0,1-camera.aspect)*10):v.cycling?(hood?-.27:tuning?3.2:view?6:4.45):hood?-1.35:(tuning?6.7:view?10:6.85)+Math.max(0,1-camera.aspect)*4.5
     const height=v.bus?(hood?2.54+lift*6:tuning?3.5:view?8:4.85+lift*1.6):v.cycling?(hood?1.64+lift*.28:tuning?1.22:view?3.1:1.98):hood?1.39+lift*.54:tuning?1.62:view?4.6:2.48
-    camera.position.copy(p).add(new T.Vector3(-Math.sin(follow)*back,height-pitch*back*.5,Math.cos(follow)*back))
+    camera.position.set(p.x-Math.sin(follow)*back,p.y+height-pitch*back*.5,p.z+Math.cos(follow)*back)
     const look=tuning?0:v.bus&&hood?17:5.5
     const aim=v.bus?(hood?1.7+lift*7:1.75+lift*2.35):tuning?.78:hood?1.08+lift*1.35:v.cycling?.94+lift*.24:1.28
     camera.lookAt(p.x+Math.sin(follow)*look,p.y+aim+pitch*look*.5,p.z-Math.cos(follow)*look)
@@ -526,7 +551,11 @@ function render(dt:number){
   drivers.draw(v,camera,focus)
   renderer.render(scene,camera)
 }
+// Precompile pipelines for all visible scene materials, including those outside the starting frustum.
+const culled:T.Object3D[]=[]
+scene.traverseVisible(o=>{if(o.frustumCulled){o.frustumCulled=false;culled.push(o)}})
 await renderer.compileAsync(scene,camera)
+for(const o of culled)o.frustumCulled=true
 let last=performance.now()
 function frame(now:number){
   const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now

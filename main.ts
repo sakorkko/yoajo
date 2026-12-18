@@ -1,7 +1,8 @@
 import {finish,loaded} from './loading.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import './models.js'
-import {region,blocked,groundHeight} from './surfaces.js'
+import {region,blocked,cover,groundHeight} from './surfaces.js'
+import {setWinter,winter} from './season.js'
 import * as T from 'three/webgpu'
 import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
@@ -473,6 +474,16 @@ function mapPointer(e:MouseEvent){
 atlas.onclick=atlas.onpointermove=atlas.onwheel=mapPointer
 atlas.onpointerleave=()=>{help.textContent=mapHint;drawMap(atlas,true)}
 el('smallBridge').onclick=()=>{trial.quit();move(1104,-170)}
+function setSeason(on:boolean){
+  // Summer has no ice, so whoever is out on the river goes back to the road.
+  const p=walker.active?walker.pos:v.pos,stranded=!on&&cover(p.x,p.z,p.y)==='ice'
+  setWinter(on)
+  el('season').setAttribute('aria-pressed',String(on))
+  el('season').textContent=on?'Winter':'Summer'
+  if(stranded)move(v.pos.x,v.pos.z)
+}
+el('season').onclick=()=>setSeason(!winter)
+setSeason(winter)
 el('bridge').onclick=()=>{
   trial.quit()
   move(748,252,true)

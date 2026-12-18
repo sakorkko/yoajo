@@ -118,7 +118,6 @@ function addHedges(woodland: THREE.Group, foliage: THREE.MeshLambertMaterial[], 
       const x0 = coords[k - 2], z0 = coords[k - 1], x1 = coords[k], z1 = coords[k + 1]
       const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz)
       if (len < .2) continue
-      obstacle((x0 + x1) * .5, (z0 + z1) * .5, Math.max(.45, width * .85), len, -Math.atan2(dx, dz))
       const tx = dx / len, tz = dz / len, nx = -tz, nz = tx
       const steps = Math.max(1, Math.ceil(len / .55))
       const stepLen = len / steps
@@ -255,10 +254,8 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
     const sx = THREE.MathUtils.clamp(r / spec.r, sy * .65, sy * 1.65)
     const u = hash01(x, z)
     const y = altitude(x, z) - (kind === 'bush' ? .82 : .86)
-    if (inRegion(x, z)) {
-      const box = kind === 'bush' ? Math.min(1.1, Math.max(.5, r * 1.1)) : .46
-      obstacle(x, z, box, box)
-    }
+    // Bushes and hedges stay drivable; only tree trunks block.
+    if (kind !== 'bush' && inRegion(x, z)) obstacle(x, z, .46, .46)
     addToSection({ x, y, z, sx, sy, h, yaw: u * tau, shade: .78 + ((u * 7) % 1) * .28, kind, near })
   }
 

@@ -1,4 +1,4 @@
-import {onGrass,groundHeight,blocked} from './surfaces.js'
+import {cover,groundHeight,blocked} from './surfaces.js'
 import {Vector3, MathUtils} from 'three/webgpu'
 import {point,routeStart,section,length} from './stage.js'
 import town from './town.js'
@@ -59,7 +59,7 @@ export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:num
   const speed=Math.abs(v.speed)
   v.steer=MathUtils.damp(v.steer,input,10,dt)
   const oldAngle=v.angle
-  const grass=onGrass(p.x,p.z)
+  const ground=cover(p.x,p.z,p.y),grass=ground==='grass'||ground==='snow',ice=ground==='ice'
   const raised=wheelie&&!brake&&v.speed>1
   v.lift=MathUtils.damp(v.lift,raised?1:0,raised?4:6,dt)
   const combo=wheelie&&hand&&!brake
@@ -76,16 +76,16 @@ export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:num
     const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:(v.bus?5.8:9.3)-speed*.1):0
     const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
     const drag=(hand?handDrag:.84)+speed*speed*.0027+(grass?1.2+speed*.19:0)
-    v.speed=MathUtils.clamp(v.speed+push*dt,-9,50)
+    v.speed=MathUtils.clamp(v.speed+push*(ice?.45:1)*dt,-9,50)
     v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
 
     const turn=steering*Math.sign(v.speed)*Math.min(speed*(v.bus?.098:.217),v.bus?.92:1.9,22/Math.max(1,speed))
     yaw=turn*(grass?.78:1)*(1+slide*(v.bus?.86:.33))
-    rollingSlip=steering*Math.min(.2,speed*(grass?.012:.004))
+    rollingSlip=steering*Math.min(ice?.4:.2,speed*(grass?.012:ice?.02:.004))
   }
   // With the rear tyres sliding, the body rotates faster than the direction of travel.
   // As grip returns, split the correction between turning the body and pulling the path around.
-  const grip=slide?1.22:grass?3.2:4.6
+  const grip=(slide?1.22:grass?3.2:4.6)*(ice?.35:1)
   const limit=v.bus?.88:.76
   const slip=MathUtils.clamp(v.slip+yaw*slide*dt,-limit,limit)
   v.slip=MathUtils.damp(slip,rollingSlip,grip,dt)

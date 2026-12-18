@@ -1,6 +1,8 @@
 // Tervolan venesatama: local pier coordinates, walkable deck/gangway heights, harbour basin bed cut and lamps.
 export const WATER_Y = 27.04
 export const DECK_Y = WATER_Y + 0.42
+// Below this a vehicle over the river is down on the ice in winter, not on a bridge or a bank above it.
+export const ICE_LEVEL = WATER_Y + 1.5
 export const PIER_X = 1065.5
 export const PIER_Z = -228.1
 const UX = 0.6027, UZ = 0.7980, YX = UZ, YZ = -UX

@@ -2,7 +2,9 @@ import {beforeEach,expect,test} from 'vitest'
 import {drive,place,vehicle} from './driving.js'
 import {point} from './stage.js'
 import {at,outlines} from './sideroads.js'
-import {groundHeight,onGrass,region} from './surfaces.js'
+import {blocked,cover,groundHeight,onGrass,region} from './surfaces.js'
+import {setWinter} from './season.js'
+import town from './town.js'
 
 function run(seconds:number,{gas=false,brake=false,hand=false,input=0}={}){
   let travelled=0
@@ -11,6 +13,7 @@ function run(seconds:number,{gas=false,brake=false,hand=false,input=0}={}){
 }
 
 beforeEach(()=>{
+  setWinter(true)
   vehicle.bus=vehicle.cycling=false
   const start=point(432)
   place(start.x,start.z)
@@ -34,6 +37,8 @@ test('a handbrake turn at speed slides the rear',()=>{
 })
 
 test('driving off the road stops at the first obstacle',()=>{
+  // Here that is the river, which only freezes over in winter.
+  setWinter(false)
   vehicle.angle+=Math.PI/2
   run(20,{gas:true})
   expect(vehicle.speed).toBe(0)
@@ -70,4 +75,18 @@ test('the sawmill gate opens onto a paved yard that ends at the halls',()=>{
   expect(vehicle.pos.x).toBeLessThan(2140)
   expect(vehicle.speed).toBe(0)
   expect(onGrass(vehicle.pos.x,vehicle.pos.z)).toBe(false)
+})
+
+test('the frozen river is drivable in winter and solid in summer, under a bridge that stays a bridge',()=>{
+  const [[x0,z0],[x1,z1]]=town.bridge,angle=Math.atan2(x1-x0,z0-z1)
+  // 30 m downstream of the bridge's middle, heading across the river alongside it.
+  const x=(x0+x1)/2-(z1-z0)/478*30,z=(z0+z1)/2+(x1-x0)/478*30
+  setWinter(false)
+  expect(blocked(x,z,angle,vehicle,groundHeight(x,z))).toBe(true)
+  setWinter(true)
+  vehicle.pos.set(x,groundHeight(x,z),z);vehicle.angle=angle
+  expect(run(4,{gas:true})).toBeGreaterThan(10)
+  expect(cover(vehicle.pos.x,vehicle.pos.z,vehicle.pos.y)).toBe('ice')
+  expect(groundHeight((x0+x1)/2,(z0+z1)/2,36)).toBeGreaterThan(35)
+  expect(groundHeight((x0+x1)/2,(z0+z1)/2,vehicle.pos.y)).toBeLessThan(28)
 })

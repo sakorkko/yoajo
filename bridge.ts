@@ -4,6 +4,7 @@ import {altitude} from './elevation.js'
 import {crossingHeight} from './crossings.js'
 import {paint} from './stage.js'
 import town from './town.js'
+import {ICE_LEVEL} from './pier.js'
 
 // OSM 207839484 runs west to east. Positive lateral offsets face downstream.
 const [[x0,z0],[x1,z1]]=town.bridge
@@ -29,9 +30,15 @@ export const rails=[-3.99,3.99].map(o=>[start,end].map(s=>{
   return [x,z]
 }))
 
+// Pier footprints, which stand in the ice when the river freezes.
+export const piers=Array.from({length:22},(_,i)=>[[-.84,-1.05],[.84,-1.05],[.84,1.05],[-.84,1.05]].map(([a,b])=>{
+  const {x,z}=at(Math.floor(i/2)*span/10+a,(i%2?2.7:-2.7)+b,0)
+  return [x,z]
+}))
+
 export function bridgeHeight(x:number,z:number,y?:number){
   const s=(x-x0)*ux+(z-z0)*uz,o=(z-z0)*ux-(x-x0)*uz
-  if(s>=start&&s<=end&&o>=-5.8&&o<=4.5)return deck(s)+(o<-3.8?.16:0)
+  if(s>=start&&s<=end&&o>=-5.8&&o<=4.5&&(y===undefined||y>ICE_LEVEL))return deck(s)+(o<-3.8?.16:0)
   return crossingHeight(x,z,y)
 }
 

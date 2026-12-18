@@ -3,14 +3,15 @@ import {altitude} from './elevation.js'
 import {at,outlines} from './sideroads.js'
 import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,island,islands,ring,arms,polar,splitterOutline} from './stage.js'
 
-import {bridgeHeight,rails} from './bridge.js'
+import {bridgeHeight,piers,rails} from './bridge.js'
 import {crossingBlocked} from './crossings.js'
-import {pierHeight,pierWalkable} from './pier.js'
+import {ICE_LEVEL,WATER_Y,pierHeight,pierWalkable} from './pier.js'
 import {sportsFence,sportsGrass,sportsPaving,sportsSolids} from './sports.js'
 import {sawmillSolids,sawmillYards} from './sawmill.js'
+import {winter} from './season.js'
 
 export const region={x:-88,z:-1140,w:2520,h:1680}
-const grass=0,pavement=64,street=128,kerb=192,solid=255
+const grass=0,ice=32,pavement=64,street=128,kerb=192,solid=255
 const canvas=document.createElement('canvas')
 canvas.width=2*region.w;canvas.height=2*region.h
 const c=canvas.getContext('2d',{willReadFrequently:true})!
@@ -18,10 +19,10 @@ c.scale(2,2)
 c.translate(-region.x,-region.z)
 c.lineJoin=c.lineCap='round'
 
-function mark(coords:number[][],value:number,width=0){
+function mark(coords:number[][],value:number|string,width=0){
   c.beginPath()
   for(const [x,z] of coords)c.lineTo(x,z)
-  c.strokeStyle=c.fillStyle='rgb('+value+',0,0)'
+  c.strokeStyle=c.fillStyle=typeof value==='string'?value:'rgb('+value+',0,0)'
   if(width){c.lineWidth=width;c.stroke()}
   else c.fill()
 }
@@ -74,6 +75,12 @@ for(const rail of rails)mark(rail,solid,.7)
 for(const deck of pierWalkable)mark(deck,pavement)
 for(const seg of sportsFence)mark(seg,solid,.6)
 for(const poly of [...sportsSolids,...sawmillSolids])mark(poly,solid)
+// The river's ice goes in the other channels, added over whatever lies on the water: green where it
+// freezes, blue where the bridge piers stand in it.
+c.globalCompositeOperation='lighter'
+mark(town.river,'#00ff00')
+for(const pier of piers)mark(pier,'#0000ff')
+c.globalCompositeOperation='source-over'
 
 // The raster's pixels, read back on the first query after it was last drawn on.
 let pixels:Uint8ClampedArray|undefined
@@ -87,31 +94,40 @@ export function obstacle(x:number,z:number,width:number,depth:number,angle=0){
   pixels=undefined
 }
 
-function surface(x:number,z:number){
+// In winter, down at water level, the frozen river is ice wherever no pier stands; above it the bridge keeps its surface.
+function surface(x:number,z:number,y?:number){
   const u=Math.floor((x-region.x)*2),v=Math.floor((z-region.z)*2)
   if(u<0||v<0||u>=canvas.width||v>=canvas.height||x>2420)return solid
   pixels??=c.getImageData(0,0,canvas.width,canvas.height).data
-  return Math.round(pixels[4*(v*canvas.width+u)]/64)*64
+  const i=4*(v*canvas.width+u)
+  if(winter&&pixels[i+1]>127&&(y===undefined||y<=ICE_LEVEL))return pixels[i+2]>127?solid:ice
+  return Math.round(pixels[i]/64)*64
 }
 export function onGrass(x:number,z:number){return surface(x,z)===grass}
+// What a point is, for handling: road (any paving), snow (unpaved ground in winter), grass, ice (the frozen river) or solid.
+export function cover(x:number,z:number,y?:number){
+  const type=surface(x,z,y)
+  return type===ice?'ice':type===grass?winter?'snow':'grass':type===solid?'solid':'road'
+}
 export function groundHeight(x:number,z:number,y?:number){
-  const type=surface(x,z)
-  return bridgeHeight(x,z,y)??pierHeight(x,z)??altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78)
+  const type=surface(x,z,y)
+  return bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?WATER_Y+.06:altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78))
 }
 
 export function pointBlocked(x:number,z:number,y?:number){
-  return surface(x,z)>kerb||crossingBlocked(x,z,y,false)
+  return surface(x,z,y)>kerb||crossingBlocked(x,z,y,false)
 }
 
 // Check the car footprint rather than constraining the centre to a street.
 export function blocked(x:number,z:number,angle:number,{cycling,bus,sled}:{cycling?:boolean,bus?:boolean,sled?:boolean}={},y?:number){
-  const dx=Math.sin(angle),dz=-Math.cos(angle)
+  // From the ice a vehicle climbs out only where the bank is low.
+  const dx=Math.sin(angle),dz=-Math.cos(angle),bank=y!==undefined&&surface(x,z,y)===ice?y+1.5:Infinity
   if(cycling){
     for(let i=-.96;i<=.96;i+=.24){
       const width=i<-.24?.56:.19
       for(const j of [-width,0,width]){
         const px=x+dx*i-dz*j,pz=z+dz*i+dx*j
-        if(surface(px,pz)>kerb||crossingBlocked(px,pz,y,false))return true
+        if(surface(px,pz,y)>kerb||crossingBlocked(px,pz,y,false)||groundHeight(px,pz,y)>bank)return true
       }
     }
     return false
@@ -119,7 +135,7 @@ export function blocked(x:number,z:number,angle:number,{cycling,bus,sled}:{cycli
   const length=bus?6:sled?1.55:1.95,width=bus?1.3:sled?.59:.9
   for(let i=-length;i<=length;i+=length/Math.ceil(length/.49))for(let j=-3;j<=3;j++){
     const lateral=j*width/3,px=x+dx*i-dz*lateral,pz=z+dz*i+dx*lateral
-    if(surface(px,pz)>kerb||crossingBlocked(px,pz,y,bus))return true
+    if(surface(px,pz,y)>kerb||crossingBlocked(px,pz,y,bus)||groundHeight(px,pz,y)>bank)return true
   }
   return false
 }

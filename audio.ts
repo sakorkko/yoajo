@@ -4,7 +4,7 @@ const TAU = 2 * Math.PI
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 
 type Webkit = typeof globalThis & { webkitAudioContext?: typeof AudioContext }
-type EngineState = { rpm: number, speed: number, throttle: boolean, slide: boolean, slip: number, gear: number, muted: boolean, sled?: { soft: boolean, volume: number, sound: number } }
+type EngineState = { rpm: number, speed: number, throttle: boolean, slide: boolean, slip: number, gear: number, muted: boolean, sled?: { soft: boolean, volume: number } }
 
 function gain(audio: BaseAudioContext, level: number, target: AudioNode | AudioParam) {
   const node = audio.createGain()
@@ -206,8 +206,8 @@ export function createAudio() {
         twin.connect(pipe)
       })
     }
-    if (controls.sound) {
-      controls.sound.setValueAtTime(sled?.sound ?? 0, now)
+    if (controls.active) {
+      controls.active.setValueAtTime(sled ? 1 : 0, now)
       controls.rpm.setValueAtTime(rpm, now)
       controls.load.setValueAtTime(load, now)
     }
@@ -221,7 +221,7 @@ export function createAudio() {
     to(crank.frequency, firingRate * 0.5, 0.075)
     to(intake.frequency, 240 + 440 * rev + 600 * engineLoad, 0.13)
     to(combustion.gain, sled ? 0 : 0.046 + 0.028 * rev + 0.092 * engineLoad, 0.068)
-    to(exhaust.gain, sled && controls.sound ? 0 : 0.093 + 0.089 * engineLoad - 0.032 * rev, 0.061)
+    to(exhaust.gain, sled && controls.active ? 0 : 0.093 + 0.089 * engineLoad - 0.032 * rev, 0.061)
     to(turbine.frequency, 570 + 1680 * pressure, load ? .12 : .21)
     to(spool.gain, (sled ? .013 : .026) * pressure ** 1.6, .09)
     to(boost.frequency, 970 + pressure * 1860, .085)

@@ -71,21 +71,28 @@ function index(){
     const a=point(s),b=point(s+3),half=Math.min(outer(s,1),outer(s,-1))
     add(-1,9,section(s).half,half,[a.x,a.z],[b.x,b.z])
   }
-  return function*(x:number,z:number,self:number){
-    for(const seg of cells.get(Math.floor(x/size)*4096+Math.floor(z/size))??[]){
-      if(seg.line===self)continue
-      const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d,t=Math.min(1,Math.max(0,l))
-      // The route stops square at Itäpuolentie's edge.
-      if(seg.line<0&&Math.abs(l-.5)>.7)continue
-      yield {seg,distance:Math.hypot(x-seg.x-t*seg.dx,z-seg.z-t*seg.dz)}
-    }
-  }
+  return (x:number,z:number)=>cells.get(Math.floor(x/size)*4096+Math.floor(z/size))
 }
 
-const near=index()
+const cellAt=index()
+function segDistance(seg:{x:number,z:number,dx:number,dz:number,d:number},x:number,z:number){
+  const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
+  const t=l<0?0:l>1?1:l
+  return Math.hypot(x-seg.x-t*seg.dx,z-seg.z-t*seg.dz)
+}
 // Whether the carriageway's edge opens onto other paving, where it neither crumbles nor carries an edge line.
 function joined(x:number,z:number,self:number){
-  for(const {seg,distance} of near(x,z,self))if(distance<(seg.line<0?seg.hard:seg.half)+(seg.level<2?-.2:.6))return true
+  const list=cellAt(x,z)
+  if(list)for(let i=0;i<list.length;i++){
+    const seg=list[i]
+    if(seg.line===self)continue
+    const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
+    if(seg.line<0&&Math.abs(l-.5)>.7)continue
+    const t=l<0?0:l>1?1:l
+    const rx=x-seg.x-t*seg.dx,rz=z-seg.z-t*seg.dz
+    const limit=(seg.line<0?seg.hard:seg.half)+(seg.level<2?-.2:.6)
+    if(rx*rx+rz*rz<limit*limit)return true
+  }
   return inLot(x,z)
 }
 
@@ -100,7 +107,13 @@ export const outlines=lines.filter(l=>l.profile.rank<9).map(line=>{
   let k=0
   for(const [n,[x,z]] of coords.entries()){
     while(k+1<path.length&&Math.hypot(path[k+1].x-x,path[k+1].z-z)<=Math.hypot(path[k].x-x,path[k].z-z)+1e-6)k++
-    for(const {seg,distance} of near(x,z,id)){
+    const list=cellAt(x,z)
+    if(list)for(let i=0;i<list.length;i++){
+      const seg=list[i]
+      if(seg.line===id)continue
+      const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
+      if(seg.line<0&&Math.abs(l-.5)>.7)continue
+      const distance=segDistance(seg,x,z)
       if(distance>(seg.line<0?3:1))continue
       if(!n)ends[0]=false
       if(n===coords.length-1)ends[1]=false
@@ -121,7 +134,13 @@ export const outlines=lines.filter(l=>l.profile.rank<9).map(line=>{
       if(free&&d<half)flare=Math.sqrt(half*half-(half-d)**2)-half
     }
     let double=false
-    for(const {seg,distance} of near(p.x,p.z,id)){
+    const list=cellAt(p.x,p.z)
+    if(list)for(let i=0;i<list.length;i++){
+      const seg=list[i]
+      if(seg.line===id)continue
+      const l=((p.x-seg.x)*seg.dx+(p.z-seg.z)*seg.dz)/seg.d
+      if(seg.line<0&&Math.abs(l-.5)>.7)continue
+      const distance=segDistance(seg,p.x,p.z)
       if(seg.level>=5&&distance<seg.hard+5)quiet=0
       // The map's paths along the main street are the ones drawn behind its kerbs.
       if(rank<2&&seg.line<0&&distance<seg.hard+2.3&&Math.abs(p.nx*seg.dx+p.nz*seg.dz)/Math.sqrt(seg.d)<.35)double=true
@@ -146,7 +165,16 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
     if(bridgeHeight(x,z,rank<2?29:undefined)!==undefined)return 9
     let depth=19-Math.hypot(x-ring.x,z-ring.z)
     if(level<2.99&&inLot(x,z))depth=Math.max(depth,.6)
-    for(const {seg,distance} of near(x,z,self))if(seg.level>level)depth=Math.max(depth,(seg.line<0||level<-.15?seg.hard:seg.half)-distance)
+    const list=cellAt(x,z)
+    if(list)for(let i=0;i<list.length;i++){
+      const seg=list[i]
+      if(seg.line===self||seg.level<=level)continue
+      const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
+      if(seg.line<0&&Math.abs(l-.5)>.7)continue
+      const distance=segDistance(seg,x,z)
+      const d=(seg.line<0||level<-.15?seg.hard:seg.half)-distance
+      if(d>depth)depth=d
+    }
     return depth
   }
   for(const {line,rows} of outlines){

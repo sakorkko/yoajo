@@ -872,9 +872,20 @@ function bilinear(grid: Float32Array, x: number, z: number) {
 
 // Returns metres above the N2000 datum in stage coordinates, with the roads graded into the terrain.
 export function altitude(x: number, z: number) {
-  const main = bilinear(w1, x, z), core = bilinear(held, x, z)
-  const local = bilinear(w2, x, z) * (1 - core)
-  const base = (terrain(x, z) * (1 - main) + bilinear(p1, x, z)) * (1 - local) + bilinear(p2, x, z) * (1 - core)
+  const u = (x - gx) / cell, v = (z - gz) / cell
+  const i = Math.floor(u), j = Math.floor(v)
+  let main = 0, core = 0, local = 0, gp1 = 0, gp2 = 0
+  if (i >= 0 && j >= 0 && i < gw - 1 && j < gh - 1) {
+    const k = j * gw + i, k1 = k + 1, kg = k + gw, kg1 = kg + 1
+    const fx = u - i, fx1 = 1 - fx, fy = v - j, fy1 = 1 - fy
+    const w00 = fx1 * fy1, w10 = fx * fy1, w01 = fx1 * fy, w11 = fx * fy
+    main = w1[k] * w00 + w1[k1] * w10 + w1[kg] * w01 + w1[kg1] * w11
+    core = held[k] * w00 + held[k1] * w10 + held[kg] * w01 + held[kg1] * w11
+    local = (w2[k] * w00 + w2[k1] * w10 + w2[kg] * w01 + w2[kg1] * w11) * (1 - core)
+    gp1 = p1[k] * w00 + p1[k1] * w10 + p1[kg] * w01 + p1[kg1] * w11
+    gp2 = p2[k] * w00 + p2[k1] * w10 + p2[kg] * w01 + p2[kg1] * w11
+  }
+  const base = (terrain(x, z) * (1 - main) + gp1) * (1 - local) + gp2 * (1 - core)
   const sc = streamCut(x, z), uc = underpassCut(x, z), bc = basinCut(x, z)
   const withStream = sc ? base * (1 - sc) + 27.15 * sc : base
   const withBasin = bc ? withStream * (1 - bc) + 27.15 * bc : withStream
@@ -936,7 +947,7 @@ function smooth(ys: number[], weights: number[], stiffness: number) {
 function grade(lines: number[][][], core: (line: number) => number, stiffness: number, p: Float32Array, w: Float32Array, hold: Float32Array, bridgeOver = (_line: number) => true) {
   const kh = new Float64Array(gw * gh), k = new Float64Array(gw * gh), reach = new Float32Array(gw * gh), inside = new Float32Array(gw * gh)
   lines.forEach((line, n) => {
-    const inner = core(n), edge = inner + 8, r = Math.ceil(edge / cell)
+    const inner = core(n), edge = inner + 8
     const points = [line[0]]
     let l = 1
     for (let i = 1; i < line.length; i++) {
@@ -951,20 +962,36 @@ function grade(lines: number[][][], core: (line: number) => number, stiffness: n
     // Ways under a metre long, and the cycle paths along the culvert's top, have too little to profile.
     if (weights.filter(Boolean).length < 2) return
     const heights = smooth(points.map(([x, z], m) => cores[m] ? bilinear(p1, x, z) / bilinear(w1, x, z) : over && underpass(x, z) ? 33 : terrain(x, z)), weights, stiffness)
-    points.forEach(([x, z], m) => {
-      const h = heights[m], ci = Math.round((x - gx) / cell), cj = Math.round((z - gz) / cell)
-      for (let j = Math.max(0, cj - r); j <= Math.min(gh - 1, cj + r); j++) {
-        for (let i = Math.max(0, ci - r); i <= Math.min(gw - 1, ci + r); i++) {
-          const d2 = (gx + i * cell - x) ** 2 + (gz + j * cell - z) ** 2
-          if (d2 > edge * edge) continue
-          const c = j * gw + i, kernel = Math.exp(-d2 / 32), d = Math.sqrt(d2)
-          const t = Math.min(1, (edge - d) / 8), u = Math.min(1, Math.max(0, (inner - d) / 4))
+    const edge2 = edge * edge
+    for (let m = 0; m < points.length; m++) {
+      const [x, z] = points[m], h = heights[m]
+      const j0 = Math.max(0, Math.ceil((z - edge - gz) / cell))
+      const j1 = Math.min(gh - 1, Math.floor((z + edge - gz) / cell))
+      for (let j = j0; j <= j1; j++) {
+        const dz = gz + j * cell - z, dz2 = dz * dz
+        const rem = edge2 - dz2
+        if (rem < 0) continue
+        const span = Math.sqrt(rem)
+        const i0 = Math.max(0, Math.ceil((x - span - gx) / cell))
+        const i1 = Math.min(gw - 1, Math.floor((x + span - gx) / cell))
+        const row = j * gw, expZ = Math.exp(-dz2 / 32)
+        for (let i = i0; i <= i1; i++) {
+          const dx = gx + i * cell - x, dx2 = dx * dx
+          const d2 = dx2 + dz2
+          if (d2 > edge2) continue
+          const c = row + i, kernel = expZ * Math.exp(-dx2 / 32), d = Math.sqrt(d2)
           k[c] += kernel; kh[c] += kernel * h
-          reach[c] = Math.max(reach[c], t * t * (3 - 2 * t))
-          inside[c] = Math.max(inside[c], u * u * (3 - 2 * u))
+          const t = d <= inner ? 1 : (edge - d) / 8
+          const rt = t * t * (3 - 2 * t)
+          if (rt > reach[c]) reach[c] = rt
+          if (d < inner) {
+            const u = d <= inner - 4 ? 1 : (inner - d) / 4
+            const ru = u * u * (3 - 2 * u)
+            if (ru > inside[c]) inside[c] = ru
+          }
         }
       }
-    })
+    }
   })
   for (let c = 0; c < gw * gh; c++) {
     w[c] = reach[c] * open[c]

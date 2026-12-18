@@ -1,0 +1,98 @@
+import * as T from 'three/webgpu'
+import {abs,attribute,fract,fwidth,instanceIndex,length,max,mix,positionView,smoothstep,uniform,uv,vec2,vec3} from 'three/tsl'
+import {cover,groundHeight} from './surfaces.js'
+import {only} from './season.js'
+import {cars} from './models.js'
+import type {Vehicle} from './driving.js'
+import type {Walker} from './walking.js'
+
+// Tracks pressed into snow and scuffed on the river ice, in winter only. main.ts calls `update` once a frame
+// after moving the player. Every mark is a ground-hugging quad in one ring buffer, so the oldest go first;
+// they fade with age, unlit and multiplied over whatever lights the snow, so they add no light to the scene.
+const N=16384,STEP=.5,LIFT=.03,PITCH=.0762
+const TYRE=0,TRACK=1,SKI=2,FOOT=3
+type Contact=[x:number,z:number,width:number,kind:number]
+// The Ski-Doo's 16" track behind the rear axle of its suspension, and its skis.
+const sled:Contact[]=[[0,cars.skidoo.getObjectByName('wheel_idler')!.position.z-.2,.42,TRACK],
+  ...['ski_L','ski_R'].map((name):Contact=>{
+    const {x,z}=cars.skidoo.getObjectByName(name)!.position
+    return [x,z,.07,SKI]
+  })]
+
+export function trails(scene:T.Scene){
+  const plane=new T.PlaneGeometry().rotateX(-Math.PI/2)
+  const data=new T.InstancedBufferAttribute(new Float32Array(N*4),4).setUsage(T.DynamicDrawUsage)
+  plane.setAttribute('trail',data)
+  const material=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,blending:T.MultiplyBlending,premultipliedAlpha:true,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4})
+  const head=uniform(0)
+  // Per mark: pattern, strength and the distance along the trail at its start and end (u runs across, v from end to start).
+  const mark=attribute<'vec4'>('trail','vec4'),kind=mark.x
+  const q=uv().x.mul(2).sub(1),d=mix(mark.w,mark.z,uv().y),lug=fract(d.div(PITCH)),sharp=smoothstep(.5,.15,fwidth(d).div(PITCH))
+  const tyre=smoothstep(1,.6,abs(q)).mul(fract(lug.add(abs(q).mul(.6))).lessThan(.5).select(.8,1))
+  const track=smoothstep(1,.8,abs(q)).mul(mix(.8,smoothstep(.15,.4,lug).mul(smoothstep(.85,.6,lug)).mul(.35).add(.65),sharp))
+  const ski=q.mul(q).oneMinus().pow(2)
+  const sole=(at:number,reach:number,wide:number)=>smoothstep(1,.7,length(vec2(q.mul(wide),d.sub(at).div(reach))))
+  const foot=max(sole(.64,.34,1),sole(.17,.17,1.2))
+  const shape=kind.lessThan(.5).select(tyre,kind.lessThan(1.5).select(track,kind.lessThan(2.5).select(ski,foot)))
+  const age=head.sub(instanceIndex.toFloat()).add(N-1).mod(N).div(N)
+  material.colorNode=vec3(.6,.68,.84)
+  material.opacityNode=shape.mul(mark.y).mul(smoothstep(1,.55,age)).mul(smoothstep(200,90,positionView.z.negate()))
+  const mesh=new T.InstancedMesh(plane,material,N)
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  // Unwritten marks are collapsed to a point; drawing them costs less than keeping a count in step.
+  mesh.instanceMatrix.array.fill(0)
+  mesh.frustumCulled=false
+  only(mesh,true)
+  scene.add(mesh)
+
+  const m=new T.Matrix4()
+  let next=0
+  function lay(x0:number,z0:number,x1:number,z1:number,y:number,width:number,type:number,strength:number,from:number,to:number){
+    const y0=groundHeight(x0,z0,y)+LIFT,y1=groundHeight(x1,z1,y)+LIFT
+    const ax=x1-x0,az=z1-z0,s=width/Math.hypot(ax,az)
+    m.set(az*s,0,ax,(x0+x1)/2, 0,1,y1-y0,(y0+y1)/2, -ax*s,0,az,(z0+z1)/2, 0,0,0,1)
+    mesh.setMatrixAt(next,m)
+    data.setXYZW(next,type,strength,from,to)
+    mesh.instanceMatrix.addUpdateRange(next*16,16);mesh.instanceMatrix.needsUpdate=true
+    data.addUpdateRange(next*4,4);data.needsUpdate=true
+    next=(next+1)%N;head.value=next
+  }
+  const press=(x:number,z:number,y:number)=>{
+    const ground=cover(x,z,y)
+    return ground==='snow'?1:ground==='ice'?.35:0
+  }
+
+  // Where each contact last left a mark, and how far along its trail that was.
+  const last:({x:number,z:number,d:number}|undefined)[]=[]
+  let source:T.Object3D[]|undefined,stride=0,side=1
+  return {
+    update(v:Vehicle,wheels:T.Object3D[],w:Walker){
+      if(w.active){
+        const strength=w.grounded?press(w.pos.x,w.pos.z,w.pos.y):0
+        if(!strength||w.distance<stride)stride=Math.max(stride,w.distance)
+        else{
+          stride=w.distance+(w.sprint?.95:.62);side=-side
+          const dx=Math.sin(w.facing),dz=-Math.cos(w.facing),x=w.pos.x-dz*side*.1,z=w.pos.z+dx*side*.1
+          lay(x-dx*.14,z-dz*.14,x+dx*.14,z+dz*.14,w.pos.y,.12,FOOT,strength,0,1)
+        }
+        return
+      }
+      const contacts=v.sled?sled:wheels.map((o):Contact=>[o.position.x,o.position.z,v.bus?.3:v.cycling?.05:.21,TYRE])
+      // main.ts hands over a new array on every ride switch.
+      if(source!==wheels){source=wheels;last.length=0}
+      const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos
+      contacts.forEach(([lx,lz,width,type],i)=>{
+        const x=p.x+lx*c-lz*s,z=p.z+lx*s+lz*c
+        // A wheelie lifts the front contacts off the ground.
+        const strength=v.airborne||lz<0&&v.lift>.3?0:press(x,z,p.y)
+        const t=last[i],gap=t?Math.hypot(x-t.x,z-t.z):Infinity
+        if(!strength)last[i]=undefined
+        else if(gap>3)last[i]={x,z,d:0}
+        else if(gap>=STEP){
+          lay(t!.x,t!.z,x,z,p.y,width,type,strength,t!.d,t!.d+gap)
+          t!.x=x;t!.z=z;t!.d=(t!.d+gap)%(PITCH*1000)
+        }
+      })
+    }
+  }
+}

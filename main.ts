@@ -19,6 +19,7 @@ import {trials} from './trials.js'
 import {scenery} from './scenery.js'
 import {lighting} from './lights.js'
 import {atmosphere} from './atmosphere.js'
+import {trails} from './trails.js'
 import * as driving from './driving.js'
 import {canEnterCar,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,network,mainRoad,place,drive,nearest}=driving
@@ -174,7 +175,7 @@ el('hudToggle').onclick=()=>setHud(el('hud').classList.contains('off'))
 world.addEventListener('click',()=>{if(el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)setHud(true)})
 function setPaint(color:string){coupe.setPaint(color);trike.setPaint(color)}
 scene.add(car)
-const walker=createWalker(),person=createPerson()
+const walker=createWalker(),person=createPerson(),tracks=trails(scene)
 scene.add(person.group)
 const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving],{r32:coupe.group,w124:w124.group},skidoo.group)
 // three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
@@ -695,6 +696,7 @@ function render(dt:number){
   sky.sun.position.copy(focus).add(sky.offset)
   sky.update(camera,dt);light.update(braking,v.airborne,!flying&&!walker.active&&!tuning&&!v.sled&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2]?.position??p,focus)
   drivers.draw(v,camera,focus)
+  tracks.update(v,wheels,walker)
   syncLamps()
   renderer.render(scene,camera)
 }

@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {diffuseColor,positionLocal,texture,vec2} from 'three/tsl'
+import {diffuseColor,instancedBufferAttribute,positionLocal,texture,vec2} from 'three/tsl'
 import {paint} from './stage.js'
 
 // Right-hand headlamp and tail-lamp centres of each player car, in glb space.
@@ -15,18 +15,24 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
     c.fillStyle=radial;c.fillRect(0,0,128,128)
   })
   const halo=new T.SpriteMaterial({map:glow,color:0xffc777,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.75})
+  const haloPos=new Float32Array(lamps.length*3)
   const canvas=paint(2048,2048,c=>{
     c.fillStyle='black';c.fillRect(0,0,2048,2048)
-    for(const p of lamps){
+    for(let i=0;i<lamps.length;i++){
+      const p=lamps[i]
       const x=p.x+150,z=p.z+1330
       const pool=c.createRadialGradient(x,z,0,x,z,19)
       pool.addColorStop(0,'#ffb25d');pool.addColorStop(.42,'#ba8144');pool.addColorStop(1,'#00000000')
       c.fillStyle=pool;c.fillRect(x-19,z-19,38,38)
-      const sprite=new T.Sprite(halo)
-      sprite.position.copy(p);sprite.scale.set(6,6,1)
-      scene.add(sprite)
+      haloPos[i*3]=p.x;haloPos[i*3+1]=p.y;haloPos[i*3+2]=p.z
     }
   })
+  const lampHalo=new T.SpriteNodeMaterial({map:glow,color:0xffc777,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.75})
+  lampHalo.positionNode=instancedBufferAttribute(new T.InstancedBufferAttribute(haloPos,3))
+  const halos=new T.Sprite(lampHalo)
+  halos.count=lamps.length;halos.scale.set(6,6,1);halos.frustumCulled=false
+  halos.matrixAutoUpdate=false;halos.updateMatrix()
+  scene.add(halos)
   canvas.wrapS=canvas.wrapT=T.ClampToEdgeWrapping
   // Bake distant lamp pools into the paving and the grass beside it. Only nearby lamps need real-time specular.
   const spill=texture(canvas,vec2(positionLocal.x.add(150),positionLocal.z.negate().add(718)).div(2048)).rgb
@@ -77,6 +83,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
     return sprite
   })
   let puff=0,interval=0
+  const top=[0,0,0]
   return {
     tint(color:T.ColorRepresentation){
       for(const {under} of rigs)under.color.set(color)
@@ -103,11 +110,19 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
         }
       }
       const pos=focus
-      lamps.sort((a,b)=>a.distanceToSquared(pos)-b.distanceToSquared(pos))
-      lights.forEach((light,i)=>{
-        light.position.copy(lamps[i])
-        light.intensity=155*T.MathUtils.smoothstep(29-pos.distanceTo(lamps[i]),0,13)
-      })
+      let d0=Infinity,d1=Infinity,d2=Infinity,i0=0,i1=0,i2=0
+      for(let i=0;i<lamps.length;i++){
+        const d=lamps[i].distanceToSquared(pos)
+        if(d<d0){d2=d1;i2=i1;d1=d0;i1=i0;d0=d;i0=i}
+        else if(d<d1){d2=d1;i2=i1;d1=d;i1=i}
+        else if(d<d2){d2=d;i2=i}
+      }
+      top[0]=i0;top[1]=i1;top[2]=i2
+      for(let i=0;i<3;i++){
+        const p=lamps[top[i]]
+        lights[i].position.copy(p)
+        lights[i].intensity=155*T.MathUtils.smoothstep(29-pos.distanceTo(p),0,13)
+      }
       red.opacity=braking?1:.6
       for(const {tail} of rigs)tail.intensity=braking?5:1.75
     }

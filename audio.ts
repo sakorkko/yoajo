@@ -2,7 +2,7 @@ const TAU = 2 * Math.PI
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 
 type Webkit = typeof globalThis & { webkitAudioContext?: typeof AudioContext }
-type EngineState = { rpm: number, speed: number, throttle: boolean, slide: boolean, slip: number, gear: number, muted: boolean }
+type EngineState = { rpm: number, speed: number, throttle: boolean, slide: boolean, slip: number, gear: number, muted: boolean, sled?: { soft: boolean, volume: number } }
 
 function gain(audio: BaseAudioContext, level: number, target: AudioNode | AudioParam) {
   const node = audio.createGain()
@@ -129,6 +129,18 @@ export function createAudio() {
   // Slow, shared combustion fluctuations keep the crank and exhaust in phase.
   const flutter = filter(audio, 'lowpass', 13, .7, gain(audio, 330, fire.detune))
   flutter.connect(gain(audio, 330, crank.detune))
+  // Two firing pulses per revolution, with pronounced odd partials and a crank subharmonic.
+  const pipe = gain(audio, 0, drivetrain)
+  const twin = oscillator(audio,
+    [0, 1, .12, .76, .05, .49, .08, .31, .03, .19, 0, .11],
+    [0, .17, .08, .18, .04, .1, 0, -.09, 0, -.07, 0, .04], 42, pipe)
+  flutter.connect(gain(audio, 510, twin.detune))
+  // Modulate slide noise at the rate the track paddles pass the guides.
+  const track = gain(audio, 0, mix)
+  const strikes = gain(audio, 1, track)
+  const paddles = oscillator(audio, [0, 1, .74, .53, .35, .22], [0, 0, 0, 0, 0, 0], 0, gain(audio, 2, strikes.gain))
+  const runners = filter(audio, 'bandpass', 480, .8, strikes)
+  noise.connect(runners)
   noise.connect(flutter)
   noise.start()
 
@@ -145,7 +157,7 @@ export function createAudio() {
   let pressure = 0
   let previousTime = audio.currentTime
 
-  function update({ rpm, speed, throttle, slide, slip, gear, muted }: EngineState) {
+  function update({ rpm, speed, throttle, slide, slip, gear, muted, sled }: EngineState) {
     const now = audio.currentTime
     const to = (param: AudioParam, value: number, rate: number) => param.setTargetAtTime(value, now, rate)
     const velocity = Math.abs(speed)
@@ -153,7 +165,7 @@ export function createAudio() {
     const load = Number(throttle)
     const rolling = clamp01((velocity - 0.45) / 39) ** 0.72
     const sideways = clamp01(Math.abs(slip) * (slide ? 3.1 : 2.1) + (slide ? 0.12 : 0))
-    const shifting = previousGear !== undefined && gear !== previousGear && velocity > 4 && now >= shiftUntil
+    const shifting = !sled && previousGear !== undefined && gear !== previousGear && velocity > 4 && now >= shiftUntil
     const dt = Math.min(.1, now - previousTime)
     previousTime = now
     if (!muted && pressure > .32 && (shifting || !load)) {
@@ -183,13 +195,19 @@ export function createAudio() {
       }
     }
     previousGear = gear
-    const shiftCut = clamp01((shiftUntil - now) / 0.154)
-    const firingRate = (30 + 174 * rev) * (1 + shiftPitch * shiftCut)
+    const shiftCut = sled ? 0 : clamp01((shiftUntil - now) / 0.154)
+    const idle = !load && sled ? (1 - rev) * (Math.sin(now * 19) + .58 * Math.sin(now * 31)) : 0
+    const firingRate = sled ? rpm * 8500 / 30 + 3 * idle : (30 + 174 * rev) * (1 + shiftPitch * shiftCut)
+    to(twin.frequency, firingRate, .028)
+    to(pipe.gain, sled ? .085 + .144 * load + .035 * idle : 0, .026)
+    to(paddles.frequency, velocity / .079, .026)
+    to(runners.frequency, sled?.soft ? 520 + 360 * rolling : 1450 + 1130 * rolling, .06)
+    to(track.gain, sled ? Math.sqrt(rolling) * (sled.soft ? .16 : .29) : 0, .042)
     const engineLoad = load * (1 - 0.8 * shiftCut)
     to(fire.frequency, firingRate, 0.075)
     to(crank.frequency, firingRate * 0.5, 0.075)
     to(intake.frequency, 240 + 440 * rev + 600 * engineLoad, 0.13)
-    to(combustion.gain, 0.046 + 0.028 * rev + 0.092 * engineLoad, 0.068)
+    to(combustion.gain, sled ? 0 : 0.046 + 0.028 * rev + 0.092 * engineLoad, 0.068)
     to(exhaust.gain, 0.093 + 0.089 * engineLoad - 0.032 * rev, 0.061)
     to(turbine.frequency, 570 + 1680 * pressure, load ? .12 : .21)
     to(spool.gain, .026 * pressure ** 1.6, .09)
@@ -199,12 +217,12 @@ export function createAudio() {
     to(rumble.frequency, 165 + 215 * rolling, 0.13)
     to(asphalt.frequency, 840 + 820 * rolling, 0.13)
     to(roadBody.gain, rolling * .135, .084)
-    to(roadHiss.gain, rolling ** 2 * .089, .092)
+    to(roadHiss.gain, sled ? 0 : rolling ** 2 * .089, .092)
     to(scrub.frequency, 690 + 310 * rolling + 270 * sideways, .085)
     to(brakeScrub.gain, sideways * rolling * .31, .06)
     to(tire.frequency, 1160 + 480 * rolling - 315 * sideways, .038)
-    to(squeal.gain, sideways ** 1.5 * rolling * .49, .042)
-    to(master.gain, muted ? 0 : 0.34, 0.03)
+    to(squeal.gain, sled ? 0 : sideways ** 1.5 * rolling * .49, .042)
+    to(master.gain, muted ? 0 : .34 * (sled?.volume ?? 1), .03)
   }
 
   function silence() {

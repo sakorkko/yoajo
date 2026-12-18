@@ -1,87 +1,265 @@
-# Liikekeskus shopping arcade and bus station, Keskustie. Origin at the NW corner, +X south along the west front, +Y east; the front faces -Y to Keskustie.
-# Rendered ground sits near z -0.1 at the origin and falls to about -1 at the SE corner, so the plinth starts well below it.
+# Liikekeskus shopping arcade (Keskustie 90: Kampaamo Pirkko & Nuorkka). Origin at NW corner, +X south along west front, +Y east; front faces -Y to Keskustie.
+# Rendered ground sits near z -0.04 at NW, -0.34 at SW, -0.73 at Nuorkka SW, -0.96 at SE and -0.05 at NE.
 def logs(m) = m | mat("logs", color=(0.29,0.31,0.333), roughness=0.85)
 def groove(m) = m | mat("log_gaps", color=(0.16,0.17,0.18), roughness=0.9)
 def trim(m) = m | mat("eaves", color=(0.243,0.259,0.275), roughness=0.75)
+def brown(m) = m | mat("brackets", color=(0.29,0.20,0.16), roughness=0.82)
 def roofing(m) = m | mat("roof", color=(0.42,0.357,0.322), roughness=0.8)
-def concrete(m) = m | mat("concrete", color=(0.612,0.6,0.573), roughness=0.9)
+def concrete(m) = m | mat("concrete", color=(0.66,0.65,0.62), roughness=0.9)
+def paver(m) = m | mat("paver_red", color=(0.56,0.36,0.32), roughness=0.92)
 def glass(m) = m | mat("glass", color=(0.184,0.227,0.251), emissive=(0.03,0.04,0.045), roughness=0.15)
-def lit(m) = m | mat("lit", color=(0.93,0.86,0.7), emissive=(0.6,0.5,0.32), roughness=0.3)
+def lit(m) = m | mat("lit", color=(0.93,0.86,0.7), emissive=(0.58,0.47,0.29), roughness=0.3)
+def warm_red(m) = m | mat("poster_red", color=(0.74,0.33,0.24), emissive=(0.26,0.10,0.06), roughness=0.55)
 def frame(m) = m | mat("frames", color=(0.424,0.451,0.471), roughness=0.5)
-def timber(m) = m | mat("timber", color=(0.627,0.345,0.18), roughness=0.6)
+def timber(m) = m | mat("timber", color=(0.58,0.34,0.20), roughness=0.65)
+def weathered(m) = m | mat("weathered", color=(0.44,0.43,0.41), roughness=0.88)
 def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
 def panel(m) = m | mat("sign_white", color=(0.93,0.93,0.918), emissive=(0.55,0.55,0.53), roughness=0.5)
-def ink(m) = m | mat("sign_ink", color=(0.239,0.267,0.282), roughness=0.5)
-def white(m) = m | mat("white", color=(0.93,0.93,0.918), roughness=0.6)
+def ink(m) = m | mat("sign_ink", color=(0.18,0.20,0.22), roughness=0.5)
+def white(m) = m | mat("white", color=(0.91,0.91,0.89), roughness=0.62)
 def blue(m) = m | mat("blue", color=(0.1,0.25,0.62), roughness=0.5)
 def yellow(m) = m | mat("yellow", color=(0.95,0.78,0.1), roughness=0.5)
-def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
+def metal(m) = m | mat("galvanized", color=(0.58,0.61,0.64), metallic=0.32, roughness=0.55)
+def bush(m) = m | mat("bush", color=(0.16,0.27,0.14), roughness=0.93)
+def bush_hi(m) = m | mat("bush_hi", color=(0.21,0.34,0.16), roughness=0.92)
 def txt(s,h) = text3d(s,height=h,depth=0.04) | rot(90,0,0)
 # Turns m, drawn facing -Y with u along +X, onto the south (+X) walls.
 def south(m,x,y) = m | rot(0,0,90) | move(x,y,0)
-# Equal-pitch hipped roof over x0..x1, y0..y1 with its eaves at z (from bank.sculta).
+# Equal-pitch hipped roof over x0..x1, y0..y1 with its eaves at z.
 def hip(x0,x1,y0,y1,z,s) = extrude2d([(y0,0),(y1,0),((y0+y1)/2,s*(y1-y0)/2)],x0,x1) | rot(90,0,0) | rot(0,0,90) | intersect(extrude2d([(x0,0),(x1,0),((x0+x1)/2,s*(x1-x0)/2)],-y1,-y0) | rot(90,0,0)) | move(0,0,z)
 
-# L plan: the 25 m west range along the street and the east wing running south, which holds the bus station.
+# L plan: the 25 m west range along Keskustie and the east wing running south (Nuorkka).
 _plan = [(0,0),(0,37.55),(7.8,37.55),(7.8,46.7),(39.9,46.7),(39.9,29.1),(25.3,29.1),(25.3,0)]
 _eave = [(-2,-2),(-2,39.55),(5.8,39.55),(5.8,48.7),(41.9,48.7),(41.9,27.1),(27.3,27.1),(27.3,-2)]
 # The NW corner is cut back on the diagonal for the glazed corner entrance under the eave.
 _corner = extrude2d([(-0.1,-0.1),(3.2,-0.1),(-0.1,3.2)],-2,3.2)
-plinth = concrete(extrude2d(_plan,-1.3,0.05) | cut(_corner))
-walls = logs(extrude2d(_plan,0.05,3.2) | cut(_corner))
+plinth = concrete(union([
+  extrude2d([(0,0),(0,37.55),(7.8,37.55),(7.8,46.7),(25.3,46.7),(25.3,0)],-1.3,0.05) | cut(_corner),
+  extrude2d([(25.3,29.1),(25.3,46.7),(39.9,46.7),(39.9,29.1)],-1.5,-0.52)
+]))
+walls = logs(union([
+  extrude2d([(0,0),(0,37.55),(7.8,37.55),(7.8,46.7),(25.3,46.7),(25.3,0)],0.05,3.2) | cut(_corner),
+  extrude2d([(25.3,29.1),(25.3,46.7),(39.9,46.7),(39.9,29.1)],-0.52,3.2)
+]))
 grooves = groove(union([
   box(22,0.04,0.05,at=[(14.3,-0.01,0.25+i*0.21) for i in range(14)]),
   box(0.04,34.3,0.05,at=[(-0.01,20.4,0.25+i*0.21) for i in range(14)]),
   box(0.04,29,0.05,at=[(25.31,14.5,0.25+i*0.21) for i in range(14)]),
-  box(14.6,0.04,0.05,at=[(32.6,29.09,0.25+i*0.21) for i in range(14)])
+  box(14.6,0.04,0.05,at=[(32.6,29.09,0.25+i*0.21) for i in range(14)]),
+  box(0.04,17.6,0.05,at=[(39.91,37.9,1.88+i*0.21) for i in range(6)]),
+  box(32.1,0.04,0.05,at=[(23.85,46.71,-0.35+i*0.21) for i in range(16)])
 ]))
 
-# Deep flat eaves 2 m out all round, raised over the north half of the front; a clerestory band under the hipped roof.
+# Deep flat eaves 2 m out all round, white fascia trim on south/east eaves, raised tier over west range.
 eaves = trim(union([extrude2d(_eave,3,3.35), box(14,41.5,0.35,at=(5,18.75,3.75))]))
+eave_fascia = white(union([
+  box(0.08,21.6,0.30,at=(41.92,37.9,3.18)),
+  box(16.6,0.08,0.30,at=(33.6,27.08,3.18)),
+  box(36.1,0.08,0.30,at=(23.85,48.72,3.18)),
+  box(0.08,29.3,0.26,at=(27.32,12.65,3.18))
+]))
 eave_tops = roofing(union([extrude2d(_eave,3.35,3.38), box(14,41.5,0.03,at=(5,18.75,3.94))]))
 clerestory = logs(box(23.3,33.5,0.6,at=(12.65,18.75,3.65)))
 roof = roofing(union([hip(1,24.3,2,35.5,3.95,0.3), hip(9.8,37.9,31,44.7,3.35,0.3)]))
-# Louvred lantern along the ridge.
+# Louvred lantern along the ridge + small brick chimney on east wing.
 lantern = trim(box(3.2,9,1.1,at=(12.65,18.8,7.6)))
 louvres = groove(box(3.24,0.06,0.9,at=[(12.65,14.8+i*0.4,7.6) for i in range(21)]))
 lantern_cap = roofing(hip(10.75,14.55,14,23.6,8.15,0.35))
+chimney = brown(box(0.95,0.95,0.9,at=(31.5,38.0,4.7)))
 
-# Dark timber brackets every 3.5 m and round downlights in the soffit.
-brackets = trim(union([
+# Dark timber brackets around eaves (heavy dark brown beams under Nuorkka & east wall).
+brackets = brown(union([
   box(0.25,2,0.35,at=[(4+i*3.5,-1,2.85) for i in range(7)]),
   box(2,0.25,0.35,at=[(-1,4+i*3.5,2.85) for i in range(10)]),
   box(2,0.25,0.35,at=[(26.3,2+i*3.5,2.85) for i in range(8)]),
-  box(2,0.25,0.35,at=[(40.9,31+i*3.5,2.85) for i in range(5)])
+  box(2,0.26,0.38,at=[(40.9,29.5+i*3.4,2.82) for i in range(6)]),
+  box(0.26,2,0.38,at=[(28.5+i*3.6,28.1,2.82) for i in range(4)]),
+  box(0.28,2,0.38,at=[(8.2+i*6.3,47.7,2.82) for i in range(6)])
 ]))
 downlights = lamp(union([
   cyl(0.13,0.03,segs=12,at=[(2.5+i*3,-1,2.99) for i in range(8)]),
   cyl(0.13,0.03,segs=12,at=[(-1,2.5+i*3,2.99) for i in range(12)]),
   cyl(0.13,0.03,segs=12,at=[(26.3,1.5+i*3,2.99) for i in range(9)]),
-  cyl(0.13,0.03,segs=12,at=[(27+i*3,28.1,2.99) for i in range(5)])
+  cyl(0.13,0.03,segs=12,at=[(27.5+i*3,28.1,2.99) for i in range(5)]),
+  cyl(0.13,0.03,segs=12,at=[(40.9,30.5+i*3.5,2.99) for i in range(5)])
 ]))
 
-# Corner entrance: orange timber double doors on the diagonal, a post under the eave corner.
+# Corner entrance (NW): orange timber double doors on the diagonal, post under eave corner.
 doors = timber(box(3.4,0.12,2.3,at=(0,0,1.2)) | rot(0,0,-45) | move(1.55,1.55,0))
 door_glass = glass(box(0.6,0.14,1.7,at=[(-1.2+i*0.8,0,1.25) for i in range(4)]) | rot(0,0,-45) | move(1.55,1.55,0))
 post = trim(box(0.25,0.25,3,at=(-1.3,-1.3,1.5)))
-# West front shop units: lit glazing in the occupied ones, dark glass in the empty ones, grey frames.
+# West front shop units: lit glazing in occupied ones, dark glass in empty ones, grey frames.
 lit_shop = lit(box(2.6,0.06,2.2,at=[(6.6,-0.03,1.35),(9.4,-0.03,1.35),(20,-0.03,1.35)]))
 dark_shop = glass(box(2.6,0.06,2.2,at=[(14.5,-0.03,1.35),(17.2,-0.03,1.35),(23.2,-0.03,1.35)]))
 shop_frames = frame(box(0.1,0.12,2.3,at=[(x,-0.04,1.35) for x in [5.25,7.95,8.05,10.75,13.15,15.85,18.55,18.65,21.35,21.85,24.55]]))
 fascia_box = white(box(2.4,0.06,0.45,at=(20,-0.04,2.75)))
-# North wall: tall narrow windows; south wall: the KAMPAAMO PIRKKO shop and its fascia board.
+# North wall: tall narrow windows.
 north_windows = glass(box(0.06,0.55,1.6,at=[(-0.03,6+i*3.5,1.4) for i in range(9)]))
-salon = lit(box(0.06,6,2.2,at=(25.33,10,1.35)))
-salon_board = white(box(0.06,3.2,0.6,at=(25.36,10,2.75)))
-salon_text = blue(south(txt("KAMPAAMO PIRKKO",0.26),25.4,10) | move(0,0,2.75))
-south_glass = glass(box(0.06,4,2.2,at=[(25.33,19,1.35),(25.33,25,1.35)]))
-# Bus station at the east end: lit waiting-room glazing on the wing's west and south faces.
-station = lit(union([box(6,0.06,2.2,at=(34,29.07,1.35)), box(0.06,8,2.2,at=(39.93,38,1.35))]))
-station_sign = white(box(0.06,3.6,0.5,at=(39.96,38,2.75)))
-station_text = ink(south(txt("LINJA-AUTOASEMA",0.26),40,38) | move(0,0,2.75))
 
-# Roof sign box over the south end of the front, turned towards drivers coming from the south-west.
-# The birch in front of it hides the end of the second line in every photo, so only "Liikekeskus" and the bird are shown.
+# South wall (west range, x = 25.3): KAMPAAMO PIRKKO hair salon + neighbouring arcade shopfronts.
+salon_door = timber(box(0.08,1.1,2.2,at=(25.34,8.2,1.15)))
+salon_door_glass = lit(box(0.09,0.62,1.35,at=(25.36,8.2,1.35)))
+salon_lit = lit(union([
+  box(0.06,1.35,1.9,at=(25.33,10.4,1.3)),
+  box(0.06,2.2,2.0,at=(25.33,27.2,1.15))
+]))
+salon_panels = white(union([
+  # Kampaamo Pirkko fascia board & white shopfront piers
+  box(0.08,5.8,0.52,at=(25.36,10.2,2.68)),
+  box(0.08,0.85,2.25,at=[(25.34,7.25,1.2),(25.34,9.2,1.2),(25.34,11.7,1.2),(25.34,12.75,1.2)]),
+  # White fascia & side pilasters along arcade bays
+  box(0.06,14.5,0.42,at=(25.34,20.5,2.66)),
+  box(0.08,0.5,2.25,at=[(25.34,16.8,1.2),(25.34,21.4,1.2),(25.34,25.5,1.2)])
+]))
+salon_text = blue(south(txt("KAMPAAMO PIRKKO",0.25),25.41,10.2) | move(0,0,2.68))
+south_glass = glass(union([
+  box(0.06,4.8,2.15,at=(25.33,3.6,1.22)),
+  box(0.06,3.2,2.15,at=(25.33,14.8,1.22)),
+  box(0.06,3.8,2.15,at=(25.33,19.1,1.22)),
+  box(0.06,3.2,2.15,at=(25.33,23.5,1.22))
+]))
+south_mullions = frame(box(0.09,0.08,2.25,at=[(25.36,y,1.22) for y in [1.2,3.6,6.0,13.2,14.8,16.4,17.2,19.1,21.0,21.9,23.5,25.1,26.1,27.2,28.3]]))
+
+# Tall weathered-timber & ribbed-white sign pylon + concrete steps in front of Kampaamo Pirkko.
+pylon_frame = weathered(union([
+  box(0.24,0.34,6.1,at=[(27.0,6.65,2.6),(28.25,6.65,2.6)]),
+  box(1.5,0.36,0.22,at=[(27.62,6.65,5.68),(27.62,6.65,2.25)])
+]))
+pylon_box = panel(box(1.06,0.26,3.25,at=(27.62,6.65,3.96)))
+pylon_ribs = frame(box(1.08,0.28,0.03,at=[(27.62,6.65,2.48+i*0.24) for i in range(13)]))
+pylon_lamps = metal(union([
+  tube([(27.0,6.52,5.5),(26.4,6.52,5.5),(26.3,6.52,5.35)],r=0.025,segs=6),
+  tube([(27.0,6.78,5.5),(26.4,6.78,5.5),(26.3,6.78,5.35)],r=0.025,segs=6)
+]))
+arcade_steps = concrete(union(
+  # Steps west of pylon down to P7
+  [box(0.55,2.3,0.48-i*0.12,at=(26.0+i*0.52,5.2,-0.15-i*0.06)) for i in range(4)] +
+  # Small steps at inner L entrance beside Nuorkka
+  [box(0.45,2.4,0.55-i*0.14,at=(26.1+i*0.42,27.3,-0.15-i*0.07)) for i in range(4)] +
+  # Upper arcade walkway slab along south wall
+  [box(2.2,29.1,0.55,at=(26.4,14.55,-0.22))]
+))
+
+# Landscaped shrub slope, diagonal pedestrian ramp with galvanized railings, red-paver path, birch-island kerb & bin.
+# Ramp runs diagonally from (32.4, 13.8, z=-0.42) up to (27.4, 25.8, z=0.02); length 13.0 m, angle atan2(12,-5)=112.6 deg.
+_ramp_len = 13.0
+def on_ramp(m) = m | rot(0,-2.0,112.6) | move(29.9,19.8,-0.20)
+ramp_deck = concrete(on_ramp(union([
+  box(_ramp_len,1.35,0.38,at=(0,0,-0.19)),
+  box(_ramp_len,0.12,0.12,at=[(0,-0.64,0.05),(0,0.64,0.05)])
+])))
+ramp_rails = metal(on_ramp(union([
+  box(_ramp_len,0.045,0.045,at=[(0,-0.62,0.92),(0,0.62,0.92),(0,-0.62,0.48),(0,0.62,0.48)]),
+  box(0.045,0.045,0.96,at=[(u,-0.62,0.46) for u in [-6.3,-4.2,-2.1,0,2.1,4.2,6.3]]),
+  box(0.045,0.045,0.96,at=[(u,0.62,0.46) for u in [-6.3,-4.2,-2.1,0,2.1,4.2,6.3]])
+])))
+red_pavers = paver(extrude2d([(39.9,29.1),(39.9,26.6),(45.2,17.8),(43.2,16.8),(37.6,26.0),(37.6,29.1)],-0.95,-0.58))
+island_kerb = concrete(union([
+  # Concrete kerb bordering the triangular grass/birch island SE of P7
+  extrude2d([(45.4,13.6),(45.6,18.2),(43.2,17.0),(43.0,16.6),(45.1,17.7),(44.9,13.6)],-1.05,-0.46),
+  extrude2d([(30.8,12.9),(45.4,13.6),(45.4,14.0),(30.8,13.3)],-1.05,-0.46)
+]))
+litter_bin = weathered(union([
+  cyl(0.32,0.92,segs=10,at=(38.8,26.4,-0.12)),
+  sphere(0.32,segs=10,rings=5,at=(38.8,26.4,0.34))
+]))
+# Short dark-grey courtyard post lamps along the birch island & pedestrian ramp.
+courtyard_posts = trim(union([
+  cyl(0.06,2.55,segs=8,at=(44.2,14.8,0.62)),
+  cyl(0.24,0.08,segs=12,at=(44.2,14.8,2.10)),
+  cyl(0.06,2.55,segs=8,at=(34.5,16.2,0.72)),
+  cyl(0.24,0.08,segs=12,at=(34.5,16.2,2.20)),
+  cyl(0.06,2.55,segs=8,at=(32.5,25.0,0.82)),
+  cyl(0.24,0.08,segs=12,at=(32.5,25.0,2.30))
+]))
+courtyard_globes = lamp(union([
+  cyl(0.13,0.22,segs=10,at=[(44.2,14.8,1.96),(34.5,16.2,2.06),(32.5,25.0,2.16)])
+]))
+# Natural low shrub bank under Kampaamo Pirkko & along the pedestrian ramp.
+def shrub(x,y,z,s) = union([
+  icosphere(0.62*s,subdiv=0) | scale(1.3,1.2,0.68) | move(x,y,z+0.20*s),
+  icosphere(0.50*s,subdiv=0) | scale(1.2,1.3,0.75) | move(x+0.4*s,y-0.3*s,z+0.24*s),
+  icosphere(0.46*s,subdiv=0) | scale(1.15,1.1,0.72) | move(x-0.35*s,y+0.35*s,z+0.22*s)
+])
+shrubs_base = bush(union([
+  shrub(28.8,8.5,-0.32,1.15), shrub(29.0,10.8,-0.30,1.25), shrub(29.2,13.2,-0.28,1.2),
+  shrub(29.0,15.6,-0.20,1.1), shrub(28.6,18.2,-0.12,1.05), shrub(28.2,21.0,-0.08,1.0),
+  shrub(34.8,15.8,-0.48,1.15), shrub(34.0,18.4,-0.44,1.2), shrub(33.2,21.2,-0.38,1.15),
+  shrub(32.2,23.8,-0.34,1.05), shrub(37.2,23.5,-0.52,1.15), shrub(38.5,20.2,-0.54,1.15),
+  shrub(40.2,17.5,-0.56,1.1)
+]))
+shrubs_top = bush_hi(union([
+  icosphere(0.42,subdiv=0) | scale(1.2,1.1,0.7) | move(x,y,z) for (x,y,z) in [
+    (28.9,8.7,0.22),(29.1,11.0,0.26),(29.2,13.4,0.22),(29.0,15.8,0.26),(28.6,18.4,0.32),
+    (34.9,16.0,-0.02),(34.0,18.6,0.04),(33.1,21.4,0.08),(37.2,23.6,-0.06),(38.6,20.4,-0.08)
+  ]
+]))
+
+# South-east wing (Nuorkka youth centre, x = 25.3..39.9, y = 29.1..46.7).
+# Ground falls to z -0.73 at SW corner and -0.96 at SE corner; terrace & doors sit at real ground height.
+nuorkka_terrace = concrete(union([
+  # Raised concrete paver platform wrapping south wall and SE corner
+  extrude2d([(39.9,28.8),(42.8,28.8),(42.8,48.3),(39.9,48.3)],-1.35,-0.68),
+  # Subtle kerb edge along front of terrace
+  box(0.18,19.6,0.16,at=(42.82,38.55,-0.71))
+]))
+nuorkka_joints = white(union([
+  box(2.9,0.05,0.02,at=[(41.35,30.5+i*3.4,-0.67) for i in range(6)]),
+  box(0.06,19.5,0.02,at=(42.75,38.55,-0.67))
+]))
+# West face of east wing (y = 29.1): glazed shopfront + recessed corner entrance with "NUORKKA" fascia.
+nuorkka_west_glass = lit(union([
+  box(5.8,0.06,2.1,at=(31.6,29.07,0.65)),
+  box(2.5,0.06,2.1,at=(37.9,29.07,0.45))
+]))
+nuorkka_west_frames = frame(union([
+  box(0.10,0.12,2.2,at=[(x,29.05,0.65) for x in [28.7,30.6,32.5,34.5]]),
+  box(0.10,0.12,2.2,at=[(x,29.05,0.45) for x in [36.65,37.9,39.15]]),
+  box(2.6,0.10,0.08,at=[(37.9,29.04,0.45),(37.9,29.04,1.48)])
+]))
+nuorkka_sign_bg = panel(box(3.3,0.08,0.92,at=(37.9,29.04,2.05)))
+nuorkka_sign_txt = ink(txt("NUORKKA",0.34) | move(37.9,28.99,2.05))
+# South wall of east wing (x = 39.9): corner window, white window panels, double white door, white pilasters.
+nuorkka_south_win = lit(box(0.06,3.7,1.95,at=(39.93,32.15,0.58)))
+nuorkka_poster = warm_red(union([
+  box(0.05,1.2,1.65,at=(39.96,32.55,0.52)),
+  box(0.07,1.05,1.25,at=(39.96,39.65,0.62))
+]))
+nuorkka_south_white = white(union([
+  # Corner pilasters & white window panels along south wall
+  box(0.18,0.42,3.5,at=[(39.94,29.3,1.2),(39.94,46.55,1.2)]),
+  box(0.08,1.8,1.9,at=[(39.94,35.6,0.52),(39.94,37.6,0.52),(39.94,39.65,0.52),(39.94,43.8,0.52),(39.94,45.6,0.52)]),
+  # White double utility door + transom frame
+  box(0.08,1.75,2.45,at=(39.94,41.7,0.62)),
+  # White downpipes at SW & SE corners
+  cyl(0.06,3.8,segs=8,at=[(40.02,29.45,1.25),(40.02,46.6,1.25)])
+]))
+nuorkka_south_frames = frame(union([
+  box(0.10,0.08,2.05,at=[(39.96,y,0.55) for y in [30.3,32.15,34.0,34.65,36.6,38.6,40.75,41.7,42.65,44.7,46.5]]),
+  box(0.10,3.8,0.08,at=(39.96,32.15,1.15))
+]))
+
+# East wall of Liikekeskus (y = 46.7, x = 7.8..39.9): white pilasters, recessed north door, window, service doors.
+east_pilasters = white(union([
+  box(0.38,0.16,3.95,at=[(x,46.72,1.02) for x in [8.2,14.5,20.8,27.1,33.4,39.6]]),
+  # Concrete step + mailbox by grey service door
+  box(2.1,0.95,0.42,at=(28.8,47.2,-0.52)),
+  box(0.32,0.18,0.36,at=(27.7,46.82,1.05)),
+  # White southern utility door + frame around north entrance
+  box(1.3,0.08,2.15,at=(35.2,46.73,0.48)),
+  box(1.15,0.10,2.18,at=(12.2,46.73,1.12)) | cut(box(0.95,0.2,2.05,at=(12.2,46.73,1.08)))
+]))
+east_doors = brown(union([
+  box(0.95,0.08,2.05,at=(12.2,46.71,1.08)),
+  box(1.15,0.08,2.05,at=(29.0,46.73,0.68))
+]))
+east_window = glass(union([
+  box(2.1,0.06,1.8,at=(23.8,46.73,1.02)),
+  box(0.85,0.06,0.9,at=(34.1,46.73,1.15))
+]))
+east_door_lamp = lamp(box(0.28,0.14,0.12,at=(12.2,46.84,2.45)))
+
+# Roof sign box over the south end of the west front, turned towards drivers coming from the south-west.
 def sign(m) = m | rot(0,0,30) | move(21,7,0)
 sign_box = panel(sign(box(3.2,0.6,3.6,at=(0,0,7.3))))
 sign_frame = frame(sign(union([box(3.4,0.7,0.12,at=[(0,0,5.45),(0,0,9.15)]), box(0.12,0.7,3.8,at=[(-1.65,0,7.3),(1.65,0,7.3)]), box(0.2,0.2,2.6,at=[(-1,0,4.2),(1,0,4.2)])])))
@@ -98,7 +276,7 @@ sign_lamp_heads = lamp(sign(box(0.3,0.2,0.08,at=[(-0.9,-0.95,9.55),(0.9,-0.95,9.
 # Free-standing white pylon by the north car-park mouth, on the lawn behind the footway.
 pylon = white(box(1,0.6,9.8,at=(-12,-3.5,4.2)))
 
-# Bus stop: paver pad, glazed shelter behind the footway and the stop sign on the verge behind the kerb.
+# Bus stop on Keskustie: paver pad, glazed shelter behind the footway and stop sign on the verge behind kerb.
 pad = concrete(box(6,2.4,0.3,at=(17,-5.2,-0.72)))
 shelter_roof = trim(box(4.2,1.7,0.12,at=(17,-5,1.95)))
 shelter_posts = trim(box(0.1,0.1,2.5,at=[(15,-5.75,0.7),(19,-5.75,0.7),(15,-4.25,0.7),(19,-4.25,0.7)]))

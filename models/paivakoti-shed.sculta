@@ -1,0 +1,107 @@
+# Lapinniemen päiväkoti waste shed (B294), picket fence, hexagonal gazebo, playground frame & east plaza curb.
+# Origin at B294 SW corner (1240.5, -535.4), +Y NNE 5.16 m along west wall, +X ESE 3.55 m.
+def siding(m) = m | mat("white_siding", color=(0.89,0.90,0.89), roughness=0.82)
+def seam(m) = m | mat("seam", color=(0.68,0.70,0.71), roughness=0.88)
+def red_trim(m) = m | mat("red_trim", color=(0.62,0.20,0.18), roughness=0.72)
+def dark_wood(m) = m | mat("dark_wood", color=(0.24,0.22,0.22), roughness=0.85)
+def bin_black(m) = m | mat("bin_black", color=(0.15,0.16,0.18), roughness=0.65)
+def fence_mat(m) = m | mat("picket_fence", color=(0.83,0.86,0.87), roughness=0.84)
+def gazebo_dark(m) = m | mat("gazebo_dark", color=(0.24,0.26,0.28), roughness=0.80)
+def concrete(m) = m | mat("concrete", color=(0.64,0.63,0.60), roughness=0.90)
+def timber(m) = m | mat("play_wood", color=(0.66,0.44,0.24), roughness=0.82)
+def slide_green(m) = m | mat("play_green", color=(0.22,0.52,0.26), roughness=0.55)
+
+# 1. White vertical-plank lean-to waste/bin shed (3.55 x 5.16 m), sloping east from z 2.48 to 2.08.
+_prof = [(0,-0.45),(3.55,-0.45),(3.55,2.08),(0,2.48)]
+_alcove = box(1.1,1.72,1.88,at=(0.45,2.55,0.94))
+shed_walls = siding(extrude2d(_prof,-5.16,0) | rot(90,0,0) | cut(_alcove))
+shed_interior = dark_wood(box(0.08,1.74,1.90,at=(0.98,2.55,0.94)))
+shed_seams = seam(union([
+  box(0.03,0.03,2.35,at=[(0,0.3+i*0.42,1.2) for i in range(4)]),
+  box(0.03,0.03,2.35,at=[(0,3.6+i*0.42,1.2) for i in range(4)]),
+  box(0.03,0.03,2.20,at=[(0.4+i*0.45,5.16,1.08) for i in range(7)]),
+  box(0.03,0.03,2.20,at=[(0.4+i*0.45,0,1.08) for i in range(7)])
+]))
+_roof_prof = [(-0.35,2.46),(3.85,2.02),(3.85,2.14),(-0.35,2.58)]
+shed_roof = dark_wood(extrude2d(_roof_prof,-5.46,0.30) | rot(90,0,0))
+shed_fascia = red_trim(union([
+  box(0.10,5.82,0.16,at=(-0.38,2.58,2.54)),
+  box(4.26,0.10,0.14,at=(0,0,0)) | rot(0,6.0,0) | move(1.75,-0.32,2.32),
+  box(4.26,0.10,0.14,at=(0,0,0)) | rot(0,6.0,0) | move(1.75,5.48,2.32)
+]))
+# Wheeled black refuse bins (one tucked in alcove, two outside).
+def wheelie(x,y,z) = union([
+  box(0.68,0.86,0.92,at=(x,y,z+0.48)),
+  box(0.74,0.92,0.12,at=(x,y,z+0.98)),
+  cyl(0.10,0.88,segs=8,axis="y",at=(x+0.22,y,z+0.10))
+])
+bins = bin_black(union([
+  wheelie(0.55,2.75,-0.02),
+  wheelie(-0.46,1.10,-0.04),
+  wheelie(-0.46,4.55,-0.02)
+]))
+
+# 2. Pale grey-white daycare picket fence wrapping SW & S borders of Lapinniemen päiväkoti.
+def picket_run(x0,y0,z0,x1,y1,z1,n) = union(
+  [box(0.07,0.12,1.18,at=(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,z0+(z1-z0)*i/n+0.55)) for i in range(n+1)]
+)
+def rail_run(x0,y0,z0,x1,y1,z1) = union([
+  tube([(x0,y0,z0+0.30),(x1,y1,z1+0.30)],r=0.04,segs=6),
+  tube([(x0,y0,z0+0.92),(x1,y1,z1+0.92)],r=0.04,segs=6)
+])
+fence_pickets = fence_mat(union([
+  # West run south of shed (15.6 m)
+  picket_run(3.79,-0.32,-0.12, 9.13,-14.97,-0.63, 36),
+  rail_run(3.79,-0.32,-0.12, 9.13,-14.97,-0.63),
+  # South run along Päiväkodintie verge (25.3 m)
+  picket_run(9.13,-14.97,-0.63, 34.08,-19.15,-0.40, 56),
+  rail_run(9.13,-14.97,-0.63, 34.08,-19.15,-0.40),
+  # East-south continuation past B305 (13.6 m)
+  picket_run(34.08,-19.15,-0.40, 45.98,-12.42,0.15, 28),
+  rail_run(34.08,-19.15,-0.40, 45.98,-12.42,0.15)
+]))
+
+# 3. Dark-grey hexagonal playground gazebo at (14.24, -10.12, z=-0.24).
+_gx = 14.24
+_gy = -10.12
+_gz = -0.24
+gazebo = gazebo_dark(union([
+  # 6 corner posts around r = 1.75 m
+  cyl(0.075,2.45,segs=6,at=[
+    (_gx+1.75,_gy,_gz+1.05), (_gx-1.75,_gy,_gz+1.05),
+    (_gx+0.875,_gy+1.515,_gz+1.05), (_gx-0.875,_gy+1.515,_gz+1.05),
+    (_gx+0.875,_gy-1.515,_gz+1.05), (_gx-0.875,_gy-1.515,_gz+1.05)
+  ]),
+  # Low side rails (open on north side facing daycare)
+  box(1.75,0.08,0.72,at=(_gx,_gy-1.515,_gz+0.50)),
+  box(1.75,0.08,0.72,at=(0,0,0)) | rot(0,0,60) | move(_gx+1.31,_gy-0.76,_gz+0.50),
+  box(1.75,0.08,0.72,at=(0,0,0)) | rot(0,0,-60) | move(_gx-1.31,_gy-0.76,_gz+0.50),
+  box(1.75,0.08,0.72,at=(0,0,0)) | rot(0,0,-60) | move(_gx+1.31,_gy+0.76,_gz+0.50),
+  box(1.75,0.08,0.72,at=(0,0,0)) | rot(0,0,60) | move(_gx-1.31,_gy+0.76,_gz+0.50),
+  # Hexagonal pitched roof
+  cyl(2.25,0.14,segs=6,at=(_gx,_gy,_gz+2.24)),
+  cone(2.25,0.12,0.95,segs=6,at=(_gx,_gy,_gz+2.78)),
+  # Centre bench & table inside
+  cyl(0.65,0.08,segs=6,at=(_gx,_gy,_gz+0.75)),
+  cyl(0.12,0.85,segs=6,at=(_gx,_gy,_gz+0.35))
+]))
+
+# 4. Simple wooden playground climbing frame & slide inside yard at (22.93, -7.44, z=0.27).
+_px = 22.93
+_py = -7.44
+_pz = 0.27
+play_frame = timber(union([
+  box(0.12,0.12,2.7,at=[(_px-0.9,_py-0.9,_pz+1.2),(_px+0.9,_py-0.9,_pz+1.2),(_px-0.9,_py+0.9,_pz+1.2),(_px+0.9,_py+0.9,_pz+1.2)]),
+  box(1.9,1.9,0.12,at=(_px,_py,_pz+1.35)),
+  box(2.1,2.1,0.12,at=(0,0,0)) | rot(18,0,0) | move(_px,_py,_pz+2.65),
+  # Bridge & second lower tower
+  box(2.6,1.1,0.12,at=(_px+2.2,_py,_pz+1.25)),
+  box(0.12,0.12,2.2,at=[(_px+3.4,_py-0.6,_pz+1.0),(_px+3.4,_py+0.6,_pz+1.0)])
+]))
+play_slide = slide_green(union([
+  box(0.65,2.2,0.10,at=(0,0,0)) | rot(32,0,0) | move(_px,_py-1.7,_pz+0.72),
+  box(1.8,0.08,0.85,at=(_px,_py-0.92,_pz+1.82))
+]))
+
+# 5. Concrete curb bordering the east edge of the east parking plaza south of the shed.
+plaza_curb = concrete(tube([(2.15,-9.18,-0.28),(-0.13,-20.47,-0.66)],r=0.14,segs=6) | scale(1,1,1.0))

@@ -11,7 +11,7 @@ Tervolan Osuuspankki model estimated from Google Street View, August 2023, and t
 Tervolan Apteekki block model estimated from Google Street View, August 2023, and the NLS orthophoto.
 Tervolan kunnantalo model estimated from Google Street View, August 2023, and the NLS orthophoto.
 Pikku-Peikon Pesä model estimated from Google Street View, August 2023, and the NLS orthophoto.
-Liikekeskus arcade and bus station model estimated from Google Street View, August 2023, and the NLS orthophoto.
+Liikekeskus arcade (Kampaamo Pirkko, Nuorkka), K-Market parking & back courtyard, and Lapinniemen päiväkoti yard edge estimated from Google Street View, August 2023, and the NLS orthophoto.
 Tervolan Sähkö model and its 2023 footprint estimated from Google Street View, August 2023, and the NLS orthophoto.
 Tervolan terveyskeskus model estimated from Google Street View, August 2023, and the NLS orthophoto.
 Jokikullero model estimated from Google Street View, August 2023, and the NLS orthophoto.

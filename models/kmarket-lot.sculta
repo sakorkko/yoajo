@@ -1,0 +1,89 @@
+# K-Market Tervola car park & back-lane furniture (origin at K-Market SW corner 1164.4, -470.0, +X east, +Y north).
+# Leaves models/kmarket.sculta untouched; adds the real parking lamps, heating posts, P-signs, east waste bins & NW lane kerb.
+def pole_mat(m) = m | mat("galvanized", color=(0.64,0.67,0.69), metallic=0.35, roughness=0.48)
+def head_mat(m) = m | mat("lamp_head", color=(0.45,0.48,0.50), metallic=0.3, roughness=0.55)
+def led(m) = m | mat("led", color=(1,0.97,0.88), emissive=(1,0.92,0.75))
+def white(m) = m | mat("white", color=(0.94,0.94,0.92), roughness=0.55)
+def sign_blue(m) = m | mat("sign_blue", color=(0.06,0.34,0.66), emissive=(0.015,0.06,0.14), roughness=0.45)
+def bin_dark(m) = m | mat("bin_dark", color=(0.22,0.24,0.26), roughness=0.78)
+def bin_lid(m) = m | mat("bin_lid", color=(0.14,0.15,0.17), roughness=0.70)
+def skip_green(m) = m | mat("skip_green", color=(0.30,0.40,0.26), roughness=0.75)
+def concrete(m) = m | mat("concrete", color=(0.76,0.76,0.74), roughness=0.90)
+def txt(s,h) = text3d(s,height=h,depth=0.02) | rot(90,0,0)
+
+# 1. Five tall galvanized parking lamp columns (4 around south lot + 1 at NE grass corner facing back courtyard).
+_lamps = [
+  (0.10, -15.12, -0.22, 90),
+  (0.14, -25.20, -0.22, 90),
+  (22.84, -22.98, -0.24, 0),
+  (43.65, -8.80, -0.28, -90),
+  (43.47, 26.49, 0.11, 0)
+]
+def lamp_col(x,y,z) = union([
+  cyl(0.10,0.32,segs=8,at=(x,y,z+0.08)),
+  cyl(0.062,6.65,segs=8,at=(x,y,z+3.28))
+])
+def lamp_cap(x,y,z,a) = box(0.24,0.52,0.10,at=(0,0.18,0)) | rot(0,0,a) | move(x,y,z+6.60)
+def lamp_lens(x,y,z,a) = box(0.18,0.40,0.04,at=(0,0.18,0)) | rot(0,0,a) | move(x,y,z+6.54)
+
+lamp_poles = pole_mat(union([lamp_col(x,y,z) for (x,y,z,a) in _lamps]))
+lamp_heads = head_mat(union([lamp_cap(x,y,z,a) for (x,y,z,a) in _lamps]))
+lamp_bulbs = led(union([lamp_lens(x,y,z,a) for (x,y,z,a) in _lamps]))
+
+# 2. Two car-heater / EV outlet posts along the central parking spine.
+_heaters = [(9.25, -23.18, -0.33), (16.00, -23.08, -0.27)]
+heater_poles = pole_mat(union([cyl(0.032,1.25,segs=8,at=(x,y,z+0.58)) for (x,y,z) in _heaters]))
+heater_boxes = white(union([box(0.22,0.16,0.28,at=(x,y,z+1.26)) for (x,y,z) in _heaters]))
+
+# 3. Two twin-post blue & white "P" + parking-disc signs (west entry & east row end).
+def p_posts(x,y,z,a) = union([
+  cyl(0.028,2.25,segs=8,at=(-0.34,0,1.08)),
+  cyl(0.028,2.25,segs=8,at=(0.34,0,1.08))
+]) | rot(0,0,a) | move(x,y,z)
+def p_plates(x,y,z,a) = union([
+  box(0.68,0.03,0.68,at=(0,0,1.82)),
+  box(0.68,0.03,0.42,at=(0,0,1.22))
+]) | rot(0,0,a) | move(x,y,z)
+def p_gfx(x,y,z,a) = union([
+  # Front & back white borders, "P" letter and 3 parking-disc bars
+  txt("P",0.46) | move(0,-0.02,1.82),
+  txt("P",0.46) | rot(0,0,180) | move(0,0.02,1.82),
+  box(0.62,0.04,0.04,at=[(0,0,2.13),(0,0,1.51),(0,0,1.40),(0,0,1.04)]),
+  box(0.04,0.04,0.62,at=[(-0.30,0,1.82),(0.30,0,1.82)]),
+  box(0.04,0.04,0.36,at=[(-0.30,0,1.22),(0.30,0,1.22)]),
+  box(0.09,0.04,0.22,at=[(-0.16,0,1.22),(0,0,1.22),(0.16,0,1.22)])
+]) | rot(0,0,a) | move(x,y,z)
+
+psign_poles = pole_mat(union([
+  p_posts(1.72,-23.48,-0.28, 82),
+  p_posts(32.12,-22.95,-0.23, 0)
+]))
+psign_blue = sign_blue(union([
+  p_plates(1.72,-23.48,-0.28, 82),
+  p_plates(32.12,-22.95,-0.23, 0)
+]))
+psign_white = white(union([
+  p_gfx(1.72,-23.48,-0.28, 82),
+  p_gfx(32.12,-22.95,-0.23, 0)
+]))
+
+# 4. East loading-dock waste & recycling enclosure (3 dark-grey bins + 1 olive-green metal skip).
+waste_bodies = bin_dark(union([
+  box(1.45,2.05,1.42,at=(44.85,-8.55,0.44)),
+  box(1.45,2.05,1.42,at=(44.85,-6.30,0.46)),
+  box(1.45,2.05,1.42,at=(44.85,-4.05,0.48))
+]))
+waste_lids = bin_lid(union([
+  box(1.52,2.10,0.12,at=(44.85,-8.55,1.18)),
+  box(1.52,2.10,0.12,at=(44.85,-6.30,1.20)),
+  box(1.52,2.10,0.12,at=(44.85,-4.05,1.22)),
+  # Front hatch recesses
+  box(0.06,1.10,0.34,at=[(44.12,-8.55,0.88),(44.12,-6.30,0.90),(44.12,-4.05,0.92)])
+]))
+green_skip = skip_green(union([
+  box(1.42,2.35,1.38,at=(44.85,-1.55,0.52)),
+  box(1.48,2.40,0.10,at=(44.85,-1.55,1.22))
+]))
+
+# 5. White-painted concrete entry kerb bordering the north side of K-Market's back lane mouth off Keskustie.
+nw_lane_kerb = concrete(box(6.7,0.22,0.36,at=(-4.95,30.40,0.14)))

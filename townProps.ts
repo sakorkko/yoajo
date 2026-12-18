@@ -5,8 +5,9 @@ import { altitude } from './elevation.js'
 import { groundHeight, obstacle, onGrass } from './surfaces.js'
 import { bridgeHeight } from './bridge.js'
 import { causeway, roads, type Profile } from './roads.js'
-import { bench, litterBin, ornament, venesatama } from './models.js'
+import { bench, kmarketLot, litterBin, ornament, venesatama } from './models.js'
 import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
+import { KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_YAW, KMARKET_LOT_Z, kmarketBackLamps, kmarketBackObstacles } from './kmarketBack.js'
 import { addSports } from './sports.js'
 
 const metal = 0x929da2
@@ -251,7 +252,7 @@ export function townProps(scene: THREE.Scene) {
   const crossTexture = new THREE.MeshStandardMaterial({ map: crossingSign(), roughness: 0.68 })
   const keepTexture = new THREE.MeshStandardMaterial({ map: keepRight(), alphaTest: 0.5, roughness: 0.68 })
   const zebra = new THREE.MeshStandardMaterial({ map: stripePaint(), alphaTest: 0.41, roughness: 0.94 })
-  const solid = new Set([structure, ...[...bench, ...litterBin, ...ornament, ...venesatama].map(p => p.material)])
+  const solid = new Set([structure, ...[...bench, ...kmarketLot, ...litterBin, ...ornament, ...venesatama].map(p => p.material)])
   const white = new THREE.Color()
   const dummy = new THREE.Object3D()
   const yAxis = new THREE.Vector3(0, 1, 0)
@@ -537,6 +538,12 @@ export function townProps(scene: THREE.Scene) {
   yaw = PIER_YAW
   model(venesatama, 0, 0)
   for (const [x, y, z] of pierLamps) lamps.push(new THREE.Vector3(x, y, z))
+  chunk = 'kmarket-back'
+  origin = new THREE.Vector3(KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_Z)
+  yaw = KMARKET_LOT_YAW
+  model(kmarketLot, 0, 0)
+  for (const [x, y, z] of kmarketBackLamps) lamps.push(new THREE.Vector3(x, y, z))
+  for (const [x, z, w, d, a] of kmarketBackObstacles) obstacle(x, z, w, d, a)
   addSports(scene, lamps)
   for (const s of crossings) crosswalk(s)
   for (const s of [222, 541, 705, 977]) planter(s - 3, 0)

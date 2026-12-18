@@ -39,6 +39,7 @@ Kurkiareena sports hall, service building and Tervolan keskusurheilukenttä trac
 Tree canopy heights and forest species shares derived from the Finnish Forest Centre (Suomen metsäkeskus) canopy height model (Latvusmalli 1 m) and 16 m forest resource grid (Hila), CC BY 4.0, refined with the NLS orthophoto and Google Street View.
 https://www.metsakeskus.fi/fi/avoin-metsa-ja-luontotieto/aineistot-paikkatieto-ohjelmille/latvusmalli
 https://creativecommons.org/licenses/by/4.0/
+Eastern map extension along Viiantie and Romsinvaara: NLS Finland orthophoto via Kapsi (saha-east.jpg), NLS 10 m elevation model (sheet S4244, via CSC/Funet open mirror, CC BY 4.0), Finnish Forest Centre Latvusmalli & Hila (CC BY 4.0), and OpenStreetMap road and building outlines (ODbL 1.0).
 
 Three.js
 The MIT License

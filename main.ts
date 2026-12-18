@@ -7,7 +7,7 @@ import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
 import {createCar,createTrike} from './car.js'
 import {addNature} from './nature.js'
-import {ground,landCover,bounds} from './stage.js'
+import {ground,landCover,westBounds,eastBounds} from './stage.js'
 import {streets} from './streets.js'
 import {sideRoads} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
@@ -70,10 +70,11 @@ fsBtn.onclick=()=>{
 }
 fsHint.onclick=()=>fsHint.hidden=true
 const world=el<HTMLCanvasElement>('world'),dialog=el<HTMLDialogElement>('map'),garage=el('garage')
-const photo=new Image(),logo=new Image()
+const photo=new Image(),eastPhoto=new Image(),logo=new Image()
 logo.src='./salmela.webp'
 photo.src='./paakontie.jpg'
-await Promise.all([photo.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),document.fonts.ready])
+eastPhoto.src='./saha-east.jpg'
+await Promise.all([photo.decode(),eastPhoto.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),document.fonts.ready])
 await loaded(.78,'Starting up')
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true})
 await renderer.init()
@@ -89,7 +90,7 @@ function resize(){
 }
 resize()
 window.addEventListener('resize',resize)
-const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo),addNature(scene,landCover(photo))])
+const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,eastPhoto),addNature(scene,landCover(photo,eastPhoto))])
 await loaded(.88,'Paving roads')
 const paving=sideRoads(scene,floor)
 await loaded(.9,'Placing buildings')
@@ -306,9 +307,10 @@ el('tune').onclick=el('done').onclick=tune
 
 const area={...region}
 const atlas=el<HTMLCanvasElement>('atlas')
+atlas.height=Math.round(atlas.width*region.h/region.w)
 const help=el('description')
 const mapHint=help.textContent
-const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970]] as const
+const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455]] as const
 // Pre-render the static radar map layer once so per-frame updates only blit and draw the marker.
 const radarPad=220,radarBox={x:region.x-radarPad,z:region.z-radarPad,w:region.w+radarPad*2,h:region.h+radarPad*2}
 let radarBg:HTMLCanvasElement|undefined
@@ -320,7 +322,8 @@ function getRadarBg(){
   rc.fillStyle='#080d1f';rc.fillRect(0,0,radarBg.width,radarBg.height)
   rc.translate(-radarBox.x,-radarBox.z)
   rc.globalAlpha=.28
-  rc.drawImage(photo,bounds.x,bounds.z,bounds.w,bounds.h)
+  rc.drawImage(photo,westBounds.x,westBounds.z,westBounds.w,westBounds.h)
+  rc.drawImage(eastPhoto,eastBounds.x,eastBounds.z,eastBounds.w,eastBounds.h)
   rc.globalAlpha=1
   rc.lineJoin='round';rc.lineCap='round'
   for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
@@ -338,7 +341,8 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
   if(full){
     c.scale(scale,scale);c.translate(-area.x,-area.z)
     c.globalAlpha=.65
-    c.drawImage(photo,bounds.x,bounds.z,bounds.w,bounds.h)
+    c.drawImage(photo,westBounds.x,westBounds.z,westBounds.w,westBounds.h)
+    c.drawImage(eastPhoto,eastBounds.x,eastBounds.z,eastBounds.w,eastBounds.h)
     c.globalAlpha=1
     c.lineJoin='round';c.lineCap='round'
     for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
@@ -354,7 +358,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.fillStyle='white';c.font='800 '+19/scale+'px Barlow'
     c.lineWidth=4/scale;c.strokeStyle='#111d25'
     for(const [name,x,z] of labels){c.strokeText(name,x,z);c.fillText(name,x,z)}
-    for(const [name,x,z] of [['Keskustie Bridge',1078,-130],['Kemijoki Bridge',475,158],['Churches',798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393]] as const){
+    for(const [name,x,z] of [['Keskustie Bridge',1078,-130],['Kemijoki Bridge',475,158],['Churches',798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393],['Veljekset Vaara',1963,-337]] as const){
       c.fillStyle='#ff5191';c.beginPath();c.arc(x,z,7/scale,0,Math.PI*2);c.stroke();c.fill()
       c.font='800 '+15/scale+'px Barlow';c.fillStyle='#ffafcd';c.strokeText(name,x+17,z+7);c.fillText(name,x+17,z+7)
     }

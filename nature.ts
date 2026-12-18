@@ -260,7 +260,7 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
   }
 
   // 2. Random woodland rim outside the CHM coverage so no bare horizon edge shows.
-  for (let gx = -520; gx < 1730; gx += rimStep) for (let gz = -1650; gz < 550; gz += rimStep) {
+  for (let gx = -520; gx < 2450; gx += rimStep) for (let gz = -1650; gz < 550; gz += rimStep) {
     // Skip sections wholly inside the real-tree coverage box.
     if (inTreeData(gx, gz) && inTreeData(gx + rimStep, gz) && inTreeData(gx, gz + rimStep) && inTreeData(gx + rimStep, gz + rimStep)) continue
     for (let i = 0; i < 110; i++) {

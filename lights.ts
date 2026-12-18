@@ -16,8 +16,10 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   })
   const halo=new T.SpriteMaterial({map:glow,color:0xffc777,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.75})
   const haloPos=new Float32Array(lamps.length*3)
+  const spillW=2600,spillH=2048
   const canvas=paint(2048,2048,c=>{
     c.fillStyle='black';c.fillRect(0,0,2048,2048)
+    c.save();c.scale(2048/spillW,2048/spillH)
     for(let i=0;i<lamps.length;i++){
       const p=lamps[i]
       const x=p.x+150,z=p.z+1330
@@ -26,6 +28,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
       c.fillStyle=pool;c.fillRect(x-19,z-19,38,38)
       haloPos[i*3]=p.x;haloPos[i*3+1]=p.y;haloPos[i*3+2]=p.z
     }
+    c.restore()
   })
   const lampHalo=new T.SpriteNodeMaterial({map:glow,color:0xffc777,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.75})
   lampHalo.positionNode=instancedBufferAttribute(new T.InstancedBufferAttribute(haloPos,3))
@@ -36,7 +39,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   scene.add(halos)
   canvas.wrapS=canvas.wrapT=T.ClampToEdgeWrapping
   // Bake distant lamp pools into the paving and the grass beside it. Only nearby lamps need real-time specular.
-  const spill=texture(canvas,vec2(positionLocal.x.add(150),positionLocal.z.negate().add(718)).div(2048)).rgb
+  const spill=texture(canvas,vec2(positionLocal.x.add(150).div(spillW),positionLocal.z.negate().add(718).div(spillH))).rgb
   for(const material of paving)material.emissiveNode=spill.mul(diffuseColor.rgb).mul(1.12)
   const lights=Array.from({length:3},()=>{
     const light=new T.PointLight(0xffc285,0,27,2)

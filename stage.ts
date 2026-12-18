@@ -119,34 +119,41 @@ export function point(s:number,o=0){
   return p
 }
 
-// North-up Finnish orthophoto, bounds 24.774..24.824 E and 66.079..66.106 N.
-export const bounds={x:-527.936,z:-2460.805,w:2260,h:3010.5}
-export function landCover(photo:HTMLImageElement){
+// North-up Finnish orthophoto (paakontie.jpg west of 24.824 E, saha-east.jpg east to ~24.840 E).
+export const westBounds={x:-527.936,z:-2460.805,w:2260,h:3010.5}
+export const eastBounds={x:1732.064,z:-2460.805,w:720,h:3010.5}
+export const bounds={x:-527.936,z:-2460.805,w:2980,h:3010.5}
+export function landCover(photo:HTMLImageElement,eastPhoto?:HTMLImageElement){
   // Downsampled aerial mask for the distant woodland rim outside the CHM tree data.
-  const w=photo.width>>2,h=photo.height>>2
-  const canvas=document.createElement('canvas')
-  canvas.width=w;canvas.height=h
-  const c=canvas.getContext('2d',{willReadFrequently:true})!
-  c.drawImage(photo,0,0,w,h)
-  c.scale(w/bounds.w,h/bounds.h)
-  c.translate(-bounds.x,-bounds.z)
-  c.lineJoin=c.lineCap='round'
-  c.fillStyle=c.strokeStyle='#ff0000'
-  function clearing(coords:number[][],width:number){
-    c.beginPath()
-    for(const [x,z] of coords)c.lineTo(x,z)
-    c.lineWidth=width;c.stroke()
+  function raster(img:HTMLImageElement,b:{x:number,z:number,w:number,h:number}){
+    const w=img.width>>2,h=img.height>>2
+    const canvas=document.createElement('canvas')
+    canvas.width=w;canvas.height=h
+    const c=canvas.getContext('2d',{willReadFrequently:true})!
+    c.drawImage(img,0,0,w,h)
+    c.scale(w/b.w,h/b.h)
+    c.translate(-b.x,-b.z)
+    c.lineJoin=c.lineCap='round'
+    c.fillStyle=c.strokeStyle='#ff0000'
+    function clearing(coords:number[][],width:number){
+      c.beginPath()
+      for(const [x,z] of coords)c.lineTo(x,z)
+      c.lineWidth=width;c.stroke()
+    }
+    clearing(town.bridge,11)
+    clearing(town.river,11);c.fill()
+    for(const {coords,profile:{half,shoulder}} of roads)clearing(coords,2*(half+shoulder)+6)
+    return {w,h,b,pixels:c.getImageData(0,0,w,h).data}
   }
-  clearing(town.bridge,11)
-  clearing(town.river,11);c.fill()
-  for(const {coords,profile:{half,shoulder}} of roads)clearing(coords,2*(half+shoulder)+6)
-  const pixels=c.getImageData(0,0,w,h).data
+  const west=raster(photo,westBounds)
+  const east=eastPhoto?raster(eastPhoto,eastBounds):undefined
   return (p:{x:number,z:number})=>{
-    const x=Math.floor((p.x-bounds.x)/bounds.w*w)
-    const y=Math.floor((p.z-bounds.z)/bounds.h*h)
-    if(x<0||y<0||x>=w||y>=h)return false
-    const i=4*(y*w+x)
-    return pixels[i+1]>pixels[i]*1.05&&pixels[i+1]>pixels[i+2]*.94&&pixels[i+1]<130
+    const r=p.x>=eastBounds.x&&east?east:west
+    const x=Math.floor((p.x-r.b.x)/r.b.w*r.w)
+    const y=Math.floor((p.z-r.b.z)/r.b.h*r.h)
+    if(x<0||y<0||x>=r.w||y>=r.h)return false
+    const i=4*(y*r.w+x)
+    return r.pixels[i+1]>r.pixels[i]*1.05&&r.pixels[i+1]>r.pixels[i+2]*.94&&r.pixels[i+1]<130
   }
 }
 export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:number,h:number)=>void){
@@ -160,7 +167,7 @@ export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:numbe
   return tex
 }
 
-export async function ground(scene:T.Scene,photo:HTMLImageElement){
+export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTMLImageElement){
   const names=['asphalt','asphalt-n','grass_ground','asphalt-worn','gravel','gravel-packed','gravel-n','woodchips'] as const
   const maps=Object.fromEntries(await Promise.all(names.map(async name=>{
       const tex=await new T.TextureLoader().loadAsync('./'+name+'.webp')
@@ -169,20 +176,27 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement){
       tex.anisotropy=8
       return [name,tex]
     }))) as Record<typeof names[number],T.Texture>
-  const map=new T.Texture(photo)
-  map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;map.anisotropy=8
+  const makeAerial=(img:HTMLImageElement)=>{
+    const tex=new T.Texture(img)
+    tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;tex.anisotropy=8
+    tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping
+    return tex
+  }
+  const map=makeAerial(photo),eastMap=makeAerial(eastPhoto)
   const {w,h,x,z}=bounds
   // 5 m between vertices, fine enough to follow the banks the roads are graded into.
   // Share one vertex and normal buffer across frustum-culled tiles so normals stay seamless at tile edges.
-  const sx=452,sz=602,plane=new T.PlaneGeometry(w,h,sx,sz)
+  const sx=596,sz=602,plane=new T.PlaneGeometry(w,h,sx,sz)
   plane.rotateX(-Math.PI/2);plane.translate(x+w/2,0,z+h/2)
   const pos=plane.attributes.position
   for(let i=0;i<pos.count;i++)pos.setY(i,altitude(pos.getX(i),pos.getZ(i))-.78)
   plane.computeVertexNormals()
   const landMaterial=new T.MeshStandardNodeMaterial({roughness:1})
   // Placed by world position, so that the road verges can fade into the same ground.
-  const at=positionWorld.xz.sub(vec2(x,z)).div(vec2(w,h)),place=vec2(at.x,at.y.oneMinus())
-  const aerial=texture(map,place),turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb
+  const atWest=positionWorld.xz.sub(vec2(westBounds.x,westBounds.z)).div(vec2(westBounds.w,westBounds.h)),place=vec2(atWest.x,atWest.y.oneMinus())
+  const atEast=positionWorld.xz.sub(vec2(eastBounds.x,eastBounds.z)).div(vec2(eastBounds.w,eastBounds.h)),placeEast=vec2(atEast.x,atEast.y.oneMinus())
+  const aerial=positionWorld.x.lessThan(eastBounds.x).select(texture(map,place),texture(eastMap,placeEast))
+  const turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb
   const water=smoothstep(.018,.049,aerial.b.sub(aerial.g))
   const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g))
   const grass=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77))
@@ -190,7 +204,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement){
   // The photo's blue is water only upstream of the mapped river; in town it is tree shadow, and grass grows there.
   const cover=mix(grass,vec3(.11,.26,.38).add(ripples.mul(.13)),water.mul(positionWorld.z.lessThan(-1150).and(positionWorld.x.lessThan(1080)).select(1,0)))
   landMaterial.colorNode=cover
-  const cols=8,rows=10,stride=sx+1,srcIdx=plane.index!.array
+  const cols=10,rows=10,stride=sx+1,srcIdx=plane.index!.array
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
     const ix0=Math.floor(tx*sx/cols),ix1=Math.floor((tx+1)*sx/cols)
     const iz0=Math.floor(ty*sz/rows),iz1=Math.floor((ty+1)*sz/rows)

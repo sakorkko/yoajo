@@ -6,7 +6,7 @@ import {DefaultLoadingManager} from 'three/webgpu'
 
 // main.ts asks for the map photo and the ground and tree textures only after every model has loaded.
 // Preloading them here lets them download alongside the models instead of after them.
-for(const file of ['paakontie.jpg','asphalt.webp','asphalt-n.webp','grass_ground.webp','asphalt-worn.webp','gravel.webp','gravel-packed.webp','gravel-n.webp','woodchips.webp','pine.webp','aspen.webp','pine-bark.webp','birch-bark.webp']){
+for(const file of ['paakontie.jpg','saha-east.jpg','asphalt.webp','asphalt-n.webp','grass_ground.webp','asphalt-worn.webp','gravel.webp','gravel-packed.webp','gravel-n.webp','woodchips.webp','pine.webp','aspen.webp','pine-bark.webp','birch-bark.webp']){
   const link=Object.assign(document.createElement('link'),{rel:'preload',as:'image',href:'./'+file})
   // TextureLoader requests in CORS mode; the preload has to match it to be reused.
   if(file.endsWith('.webp'))link.crossOrigin='anonymous'

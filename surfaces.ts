@@ -8,7 +8,7 @@ import {crossingBlocked,streamWater} from './crossings.js'
 import {pierHeight,pierWalkable} from './pier.js'
 import {sportsFence,sportsGrass,sportsPaving,sportsSolids} from './sports.js'
 
-export const region={x:-88,z:-1140,w:1860,h:1674}
+export const region={x:-88,z:-1140,w:2520,h:1680}
 const grass=0,pavement=64,street=128,kerb=192,solid=255
 const canvas=document.createElement('canvas')
 canvas.width=2*region.w;canvas.height=2*region.h
@@ -88,7 +88,7 @@ export function obstacle(x:number,z:number,width:number,depth:number,angle=0){
 
 function surface(x:number,z:number){
   const u=Math.floor((x-region.x)*2),v=Math.floor((z-region.z)*2)
-  if(u<0||v<0||u>=canvas.width||v>=canvas.height||x>1729)return solid
+  if(u<0||v<0||u>=canvas.width||v>=canvas.height||x>2420)return solid
   pixels??=c.getImageData(0,0,canvas.width,canvas.height).data
   return Math.round(pixels[4*(v*canvas.width+u)]/64)*64
 }

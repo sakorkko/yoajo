@@ -42,6 +42,16 @@ test('driving off the road stops at the first obstacle',()=>{
 test('every side road is paved out to its edges, flares included',()=>{
   const {x:left,z:top,w,h}=region
   const bare=outlines.flatMap(({line,rows})=>rows.filter(row=>row.w>1).flatMap(row=>[-1,1].map(side=>at(row,side*(row.w-.3)))
-    .filter(([x,z])=>x>left&&x<1729&&z>top&&z<top+h&&x<left+w&&onGrass(x,z)).map(([x,z])=>`${line.id} at ${x.toFixed()}, ${z.toFixed()}`)))
+    .filter(([x,z])=>x>left&&x<2420&&z>top&&z<top+h&&x<left+w&&onGrass(x,z)).map(([x,z])=>`${line.id} at ${x.toFixed()}, ${z.toFixed()}`)))
   expect(bare).toEqual([])
+})
+
+test('driving east along Viiantie reaches the sawmill entrance',()=>{
+  place(1740,-415)
+  expect(vehicle.road?.street.name).toBe('Viiantie')
+  expect(run(6,{gas:true})).toBeGreaterThan(25)
+  expect(vehicle.pos.x).toBeGreaterThan(1760)
+  place(1962.6,-337.3)
+  expect(vehicle.road?.street.name).toBe('Viiantie')
+  expect(onGrass(vehicle.pos.x,vehicle.pos.z)).toBe(false)
 })

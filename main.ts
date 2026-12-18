@@ -25,7 +25,7 @@ import {canEnterCar,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWa
 let {vehicle:v,network,mainRoad,place,drive,nearest}=driving
 import {altitude} from './elevation.js'
 import {bridgeHeight} from './bridge.js'
-const grade=(x:number,z:number,y?:number)=>bridgeHeight(x,z,y)??altitude(x,z)-.686
+const grade=(x:number,z:number,y:number)=>cover(x,z,y)==='ice'?groundHeight(x,z,y):bridgeHeight(x,z,y)??altitude(x,z)-.686
 import town from './town.js'
 
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E

@@ -42,7 +42,7 @@ export function createWalker():Walker{
 }
 
 type Parked=Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'|'sled'>
-function carDims(v:Parked){
+export function carDims(v:Parked){
   if(v.sled)return {w:.59,l:1.6}
   return {w:v.bus?1.31:v.cycling?.56:.97,l:v.bus?6:v.cycling?.97:2.22}
 }

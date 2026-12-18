@@ -610,7 +610,7 @@ function render(dt:number){
   // Pitch about the rear axle, preserving its position on the road.
   const lift=T.MathUtils.smoothstep(v.lift,0,1)
   if(v.bus)bus.wheelie(lift)
-  else if(v.sled)skidoo.animate(v,travelled,braking)
+  else if(v.sled)skidoo.animate(v,travelled,braking,!walker.active&&!tuning&&view!==2)
   else if(!flying){
     const axle=wheels[2].position
     const body=ride.group

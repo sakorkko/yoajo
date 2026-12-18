@@ -88,9 +88,9 @@ section>button{width:100%;background:#1b2b42;padding:12px;font-weight:800;text-t
 footer{margin-top:15px}
 a{color:inherit}
 #atlas{width:min(48%,52vh);cursor:crosshair;border-radius:8px}
-#garage{position:fixed;left:var(--pad);top:50%;transform:translateY(-50%);width:min(325px,36vw);backdrop-filter:blur(12px)}
-#rides{display:flex;gap:5px;margin:12px 0}
-#rides button{flex:1;background:#1b2b42;color:white;padding:10px 0;font-weight:800;border-radius:6px}
+#garage{position:fixed;max-height:95vh;overflow:auto;left:var(--pad);top:50%;transform:translateY(-50%);width:min(325px,36vw);backdrop-filter:blur(12px)}
+#rides{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:12px 0}
+#rides button{background:#1b2b42;color:white;padding:10px 0;font-weight:800;border-radius:6px}
 #rides button[aria-pressed=true]{color:#0a1422;background:var(--accent)}
 #garage p{margin:18px 0 8px}
 #garage div:not(.label){display:flex;gap:7px}

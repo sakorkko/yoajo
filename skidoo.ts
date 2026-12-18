@@ -1,14 +1,15 @@
 import * as T from 'three/webgpu'
 import {batchTree,cars} from './models.js'
 import {advance,type Vehicle} from './driving.js'
-import {onGrass} from './surfaces.js'
+import {cover} from './surfaces.js'
+import {winter} from './season.js'
 
 const {damp,clamp,smoothstep}=T.MathUtils
 
 export function createSkidoo(brakes:T.Material){
   const group=cars.skidoo
-  const [left,right,bars,idler,paddle]=['ski_L','ski_R','bars','wheel_idler','paddle'].map(name=>group.getObjectByName(name)!)
-  const moving=new Set([left,right,bars,idler,paddle])
+  const [left,right,bars,idler,paddle,rider]=['ski_L','ski_R','bars','wheel_idler','paddle','rider'].map(name=>group.getObjectByName(name)!)
+  const moving=new Set([left,right,bars,idler,paddle,rider])
   batchTree(group,{taillight:brakes,headlight:new T.MeshBasicMaterial({color:0xe9faff,toneMapped:false})},moving)
   for(const part of moving)batchTree(part,{})
   const lamp=new T.SpotLight(0xd3eeff,260,62,.51,.82,1.32)
@@ -30,9 +31,11 @@ export function createSkidoo(brakes:T.Material){
     get soft(){return soft},
     ride(v:Vehicle,dt:number,gas:boolean,brake:boolean,hand:boolean,input:number,lift:boolean){
       const speed=Math.abs(v.speed),angle=v.angle
-      soft=onGrass(v.pos.x,v.pos.z)
-      const push=hand?0:brake?(v.speed>0?-15:-6):gas?(soft?14:9):0
-      const drag=(hand?18:1.75)+speed*speed*(soft?.0074:.034)
+      const ground=cover(v.pos.x,v.pos.z,v.pos.y),ice=ground==='ice'
+      soft=ground==='snow'||ground==='grass'
+      const thrust=soft?14:ice?11:winter?12:9
+      const push=hand?0:brake?(v.speed>0?ice?-8:-15:-6):gas?thrust:0
+      const drag=(hand?ice?9:18:ice?1:1.75)+speed*speed*(soft?.0074:ice?.006:winter?.011:.034)
       v.speed=Math.max(-7,v.speed+push*dt)
       v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
 
@@ -44,11 +47,14 @@ export function createSkidoo(brakes:T.Material){
       v.lift=damp(v.lift,lift&&gas&&!brake&&!hand?smoothstep(v.speed,1,7):0,6,dt)
       const yaw=v.steer*Math.sign(v.speed)*Math.min(speed*.39,2.38,30/Math.max(1,speed))*(1-.65*v.lift)
       v.angle+=yaw*dt
-      v.slip=damp(clamp(v.slip+yaw*dt,-.83,.83),0,hand?2:soft?10:6,dt)
+      v.slip=damp(clamp(v.slip+yaw*dt,-.83,.83),0,ice?1.55:hand?2:soft?10:6,dt)
       return advance(v,dt,angle)
     },
-    animate(v:Vehicle,travelled:number,braking:boolean){
-      left.rotation.y=right.rotation.y=bars.rotation.y=-v.steer*.42
+    animate(v:Vehicle,travelled:number,braking:boolean,mounted:boolean){
+      rider.visible=mounted
+      rider.rotation.y=-v.steer*.13
+      left.rotation.y=right.rotation.y=-v.steer*.42
+      bars.rotation.y=-v.steer*.18
       tail.intensity=braking?7:1.4
       const lean=-v.steer*smoothstep(Math.abs(v.speed),1,12)*.22
       group.rotation.set(v.lift*.38,0,lean)
@@ -70,7 +76,7 @@ export function createSkidoo(brakes:T.Material){
       const first=!tuning&&view===2
       const a=v.angle+orbit-(first?0:v.slip*.82)
       const back=first?.47:(tuning?3.1:view?7:4.35)+Math.max(0,1-camera.aspect)*3
-      const height=first?1.54+v.lift*.4:tuning?1.12:view?3.4:1.77
+      const height=first?1.54+v.lift*.4:tuning?1.12:view?3.4:2.17
       const look=tuning?0:5
       const aim=tuning?.62:first?.73+v.lift*1.6:.85
       const p=v.pos

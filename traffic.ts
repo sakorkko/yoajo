@@ -4,6 +4,7 @@ import {causeway,laneOffset} from './roads.js'
 import {point,heading,island,kerbOffset,polar,routeStart,section,paint} from './stage.js'
 import {blocked,groundHeight} from './surfaces.js'
 import town from './town.js'
+import {carDims} from './walking.js'
 import type * as driving from './driving.js'
 
 interface Car{mesh:T.Object3D,bus:boolean,half:number,width:number,rear:T.MeshBasicMaterial,u:number,cruise:number,speed:number,wait:number,angle:number,ahead?:Car}
@@ -103,7 +104,7 @@ function locate(car:Car){
 function contact(v:driving.Vehicle,car:Car){
   const p=car.mesh.position,dx=v.pos.x-p.x,dz=v.pos.z-p.z
   if(dx*dx+dz*dz>(car.half+(v.bus?7:3))**2)return
-  const w=v.bus?1.31:v.cycling?.56:.97,l=v.bus?6:v.cycling?.97:2.22
+  const {w,l}=carDims(v)
   let depth=Infinity,nx!:number,nz!:number
   for(const a of [car.angle,car.angle+Math.PI/2,v.angle,v.angle+Math.PI/2]){
     const x=Math.cos(a),z=Math.sin(a),d=x*dx+z*dz

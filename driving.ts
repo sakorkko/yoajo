@@ -37,8 +37,8 @@ export function nearest(x:number,z:number){
   return {x:x0,z:z0,street,distance:Math.sqrt(best)}
 }
 
-export type Vehicle={pos:Vector3,speed:number,angle:number,steer:number,slip:number,lift:number,km:number,road?:ReturnType<typeof nearest>,bus:boolean,cycling:boolean}
-export const vehicle:Vehicle={pos:new Vector3(),speed:0,angle:0,steer:0,slip:0,lift:0,km:0,bus:false,cycling:false}
+export type Vehicle={pos:Vector3,speed:number,angle:number,steer:number,slip:number,lift:number,km:number,road?:ReturnType<typeof nearest>,bus:boolean,cycling:boolean,sled:boolean}
+export const vehicle:Vehicle={pos:new Vector3(),speed:0,angle:0,steer:0,slip:0,lift:0,km:0,bus:false,cycling:false,sled:false}
 export function place(x:number,z:number,reverse=false){
   const v=vehicle
   v.road=nearest(x,z)
@@ -91,7 +91,11 @@ export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:num
   v.slip=MathUtils.damp(slip,rollingSlip,grip,dt)
   if(!hand)v.angle-=MathUtils.clamp(slip-v.slip,-.53*dt,.53*dt)*momentum
   v.angle+=yaw*dt
-  const step=v.speed*dt
+  return advance(v,dt,oldAngle)
+}
+
+export function advance(v:Vehicle,dt:number,oldAngle:number){
+  const p=v.pos,step=v.speed*dt
   const x=p.x+step*Math.sin(v.angle-v.slip),z=p.z-step*Math.cos(v.angle-v.slip)
   if(blocked(x,z,v.angle,v,p.y)){
     v.angle=oldAngle

@@ -41,12 +41,14 @@ export function createWalker():Walker{
   }
 }
 
-function carDims(v:Pick<Vehicle,'bus'|'cycling'>){
+type Parked=Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'|'sled'>
+function carDims(v:Parked){
+  if(v.sled)return {w:.59,l:1.6}
   return {w:v.bus?1.31:v.cycling?.56:.97,l:v.bus?6:v.cycling?.97:2.22}
 }
 
 // Horizontal distance from (x, z) to the outer edge of the vehicle's oriented bounding box.
-export function carDistance(x:number,z:number,v:Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'>){
+export function carDistance(x:number,z:number,v:Parked){
   const dx=x-v.pos.x,dz=z-v.pos.z
   const c=Math.cos(v.angle),s=Math.sin(v.angle)
   const lx=dx*c+dz*s,lz=dx*s-dz*c
@@ -57,7 +59,7 @@ export function carDistance(x:number,z:number,v:Pick<Vehicle,'pos'|'angle'|'bus'
 const ring=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4)*FOOT_RADIUS,Math.sin(i*Math.PI/4)*FOOT_RADIUS] as const)
 
 // Circle collision against the world raster, crossings and the parked player vehicle.
-export function footBlocked(x:number,z:number,y?:number,v?:Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'>){
+export function footBlocked(x:number,z:number,y?:number,v?:Parked){
   if(v&&carDistance(x,z,v)<FOOT_RADIUS)return true
   if(pointBlocked(x,z,y))return true
   for(const [ox,oz] of ring)if(pointBlocked(x+ox,z+oz,y))return true
@@ -68,7 +70,7 @@ export function canExitCar(v:Pick<Vehicle,'speed'>){
   return Math.abs(v.speed)<EXIT_MAX_SPEED
 }
 
-export function canEnterCar(w:Walker,v:Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'>){
+export function canEnterCar(w:Walker,v:Parked){
   return w.active&&carDistance(w.pos.x,w.pos.z,v)<=ENTER_RANGE&&Math.abs(w.pos.y-v.pos.y)<3
 }
 
@@ -96,7 +98,7 @@ export function exitCar(w:Walker,v:Vehicle){
   return false
 }
 
-export function enterCar(w:Walker,v:Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'>,force=false){
+export function enterCar(w:Walker,v:Parked,force=false){
   if(!w.active)return false
   if(!force&&!canEnterCar(w,v))return false
   w.active=false;w.vy=0;w.speed=0;w.sprint=false;w.grounded=true
@@ -108,7 +110,7 @@ function wrapAngle(a:number){
 }
 
 // Advance on-foot horizontal movement, wall sliding, ground following and jump physics.
-export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'>){
+export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Parked){
   let f=input.forward,r=input.right
   const mag=Math.hypot(f,r)
   if(mag>1){f/=mag;r/=mag}

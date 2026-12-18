@@ -4,7 +4,7 @@ import {at,outlines} from './sideroads.js'
 import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,island,islands,ring,arms,polar,splitterOutline} from './stage.js'
 
 import {bridgeHeight,rails} from './bridge.js'
-import {crossingBlocked,streamWater} from './crossings.js'
+import {crossingBlocked} from './crossings.js'
 import {pierHeight,pierWalkable} from './pier.js'
 import {sportsFence,sportsGrass,sportsPaving,sportsSolids} from './sports.js'
 import {sawmillSolids,sawmillYards} from './sawmill.js'
@@ -29,7 +29,7 @@ function mark(coords:number[][],value:number,width=0){
 // Rasterize once at half-metre resolution, including the generated scenery.
 // Roads and bridges take precedence over the water polygon.
 mark(town.river,solid)
-mark(streamWater,solid)
+mark(town.stream,solid)
 for(const lot of [...town.parking,...sawmillYards.map(y=>y.coords)])mark(lot,pavement)
 // A raised path lies under the carriageways, so that the mouths crossing it stay level.
 for(const {line:{profile:{walk}},rows} of outlines)if(walk)mark([...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()],kerb)

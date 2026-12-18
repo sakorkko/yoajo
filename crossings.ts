@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {altitude} from './elevation.js'
 import {obstacle} from './surfaces.js'
 import {waterMaterial} from './bridge.js'
+import town from './town.js'
 
 // Local 2D frame along a straight road/path crossing: `s` runs northbound along (ux, uz), `o` runs east along (ex, ez).
 type Frame={cx:number,cz:number,ux:number,uz:number,ex:number,ez:number}
@@ -35,10 +36,6 @@ const roadDeck=deckLine(stream,blendSpan)
 const footDeck=deckLine(foot,blendSpan)
 const underDeck=deckLine(under,underBlend)
 
-// Open stream water corridor around the Itäpuolentie crossing, marked solid under the bridges in surfaces.ts.
-export const streamWater:number[][]=[
-  [-45,-14],[-18,-7],[12,-7],[45,-20],[45,10],[12,6],[-18,6],[-45,2],
-].map(([o,s])=>toWorld(stream,s,o))
 
 // Deck height for the stream road bridge, west footbridge, and the upper road deck over the Hakkauksentie underpass.
 // When `y` is below `underSplitY`, the underpass returns undefined so vehicles on the lower cycleway follow the tunnel floor.
@@ -158,13 +155,9 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
     quad(0,4,5,1);quad(2,3,7,6);quad(1,5,7,3);quad(0,2,6,4);quad(4,6,7,5);quad(0,1,3,2)
   }
 
-  // Stream water surface across the stream valley east and west of Itäpuolentie (stops well east of Keskustie's culvert).
-  const basin=[[-135,-36],[85,-36],[85,36],[-135,36]].map(([o,s])=>{
-    const [x,z]=toWorld(stream,s,o)
-    return new T.Vector2(x,-z)
-  })
+  // The stream's water, whose banks elevation.ts carves below it.
   const water=new T.Mesh(
-    new T.ShapeGeometry(new T.Shape(basin)),
+    new T.ShapeGeometry(new T.Shape(town.stream.map(([x,z])=>new T.Vector2(x,-z)))),
     waterMaterial(stream.cx-4.7*stream.ex,stream.cz-4.7*stream.ez,stream.ux,stream.uz,70,2,true)
   )
   water.rotation.x=-Math.PI/2

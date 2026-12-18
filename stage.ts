@@ -1,4 +1,4 @@
-import {altitude} from './elevation.js'
+import {altitude,shore} from './elevation.js'
 import * as T from 'three/webgpu'
 import {mix,positionWorld,smoothstep,texture,vec2,vec3} from 'three/tsl'
 
@@ -205,6 +205,34 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
   const cover=mix(grass,vec3(.11,.26,.38).add(ripples.mul(.13)),water.mul(positionWorld.z.lessThan(-1150).and(positionWorld.x.lessThan(1080)).select(1,0)))
   landMaterial.colorNode=cover
   const cols=10,rows=10,stride=sx+1,srcIdx=plane.index!.array
+  // The 5 m grid would cut the stream's waterline into saw teeth, so cells near its shore get a 1.25 m
+  // grid instead. Where that grid meets a coarse cell it follows the shared edge, so no seam opens.
+  const cw=w/sx,ch=h/sz,n=4,fine=new Uint8Array(sx*sz)
+  for(let iz=0;iz<sz;iz++)for(let ix=0;ix<sx;ix++)fine[iz*sx+ix]=+(shore(x+(ix+.5)*cw,z+(iz+.5)*ch)>-6)
+  const isFine=(ix:number,iz:number)=>ix>=0&&iz>=0&&ix<sx&&iz<sz&&fine[iz*sx+ix]===1
+  const coarseY=(ix:number,iz:number)=>pos.getY(iz*stride+ix)
+  const finePos:number[]=[],fineIdx:number[]=[],ids=new Map<number,number>()
+  function fineVertex(fx:number,fz:number){
+    const key=fz*(sx*n+1)+fx
+    let id=ids.get(key)
+    if(id!==undefined)return id
+    const ix=Math.floor(fx/n),iz=Math.floor(fz/n),u=fx%n/n,v=fz%n/n,px=x+fx*cw/n,pz=z+fz*ch/n
+    const y=!u&&v&&!(isFine(ix-1,iz)&&isFine(ix,iz))?coarseY(ix,iz)+(coarseY(ix,iz+1)-coarseY(ix,iz))*v
+      :!v&&u&&!(isFine(ix,iz-1)&&isFine(ix,iz))?coarseY(ix,iz)+(coarseY(ix+1,iz)-coarseY(ix,iz))*u
+      :altitude(px,pz)-.78
+    ids.set(key,id=finePos.length/3);finePos.push(px,y,pz)
+    return id
+  }
+  for(let iz=0;iz<sz;iz++)for(let ix=0;ix<sx;ix++)if(fine[iz*sx+ix])for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const fx=ix*n+i,fz=iz*n+j,a=fineVertex(fx,fz),b=fineVertex(fx,fz+1),c=fineVertex(fx+1,fz+1),d=fineVertex(fx+1,fz)
+    fineIdx.push(a,b,d,b,c,d)
+  }
+  const fineGeo=new T.BufferGeometry()
+  fineGeo.setAttribute('position',new T.Float32BufferAttribute(finePos,3))
+  fineGeo.setIndex(fineIdx);fineGeo.computeVertexNormals()
+  const shoreTile=new T.Mesh(fineGeo,landMaterial)
+  shoreTile.receiveShadow=true;shoreTile.matrixAutoUpdate=false
+  scene.add(shoreTile)
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
     const ix0=Math.floor(tx*sx/cols),ix1=Math.floor((tx+1)*sx/cols)
     const iz0=Math.floor(ty*sz/rows),iz1=Math.floor((ty+1)*sz/rows)
@@ -212,6 +240,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
     let p=0,minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity
     for(let iz=iz0;iz<iz1;iz++){
       for(let ix=ix0;ix<ix1;ix++){
+        if(fine[iz*sx+ix])continue
         const q=(iz*sx+ix)*6
         for(let k=0;k<6;k++)idx[p++]=srcIdx[q+k]
       }
@@ -225,7 +254,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
     const tileGeo=new T.BufferGeometry()
     tileGeo.setAttribute('position',pos)
     tileGeo.setAttribute('normal',plane.attributes.normal)
-    tileGeo.setIndex(new T.BufferAttribute(idx,1))
+    tileGeo.setIndex(new T.BufferAttribute(idx.subarray(0,p),1))
     tileGeo.boundingBox=new T.Box3(new T.Vector3(minX,minY,minZ),new T.Vector3(maxX,maxY,maxZ))
     tileGeo.boundingSphere=tileGeo.boundingBox.getBoundingSphere(new T.Sphere())
     const tile=new T.Mesh(tileGeo,landMaterial)

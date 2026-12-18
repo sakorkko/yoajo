@@ -1088,6 +1088,23 @@ function streamCut(x: number, z: number) {
   const b = (1 - smoothstep(14, 24, o)) * smoothstep(-28, -17, o)
   return a * b
 }
+// Jurvanoja's water (town.json `stream`) is drawn as a flat sheet at 28.08 here. Inside its shore the bank
+// is reshaped from half a metre above the water down to the bed, so the waterline runs 1.1 m in from the
+// mapped bank on a steady slope instead of along the 10 m survey's flat valley floor. Roads stay outside it.
+const stream = town.stream
+const shoreBox = [0, 1].flatMap(k => [Math.min(...stream.map(p => p[k])) - 8, Math.max(...stream.map(p => p[k])) + 8])
+// Signed distance to the stream's shore in metres, positive in the water; -8 anywhere further out.
+export function shore(x: number, z: number) {
+  if (x < shoreBox[0] || x > shoreBox[1] || z < shoreBox[2] || z > shoreBox[3]) return -8
+  let d2 = 64, inside = false
+  for (let k = 0, l = stream.length - 1; k < stream.length; l = k++) {
+    const [x0, z0] = stream[l], [x1, z1] = stream[k], dx = x1 - x0, dz = z1 - z0
+    if ((z0 > z) !== (z1 > z) && x < x0 + (z - z0) * dx / dz) inside = !inside
+    const t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz)))
+    d2 = Math.min(d2, (x - x0 - t * dx) ** 2 + (z - z0 - t * dz) ** 2)
+  }
+  return inside ? Math.sqrt(d2) : -Math.sqrt(d2)
+}
 function underpassCut(x: number, z: number) {
   const dx = x - 1203.09, dz = z - 193.72
   const s = dx * .3242 - dz * .9460, o = dx * .9460 + dz * .3242
@@ -1130,8 +1147,10 @@ export function altitude(x: number, z: number) {
     gp2 = p2[k] * w00 + p2[k1] * w10 + p2[kg] * w01 + p2[kg1] * w11
   }
   const base = (terrain(x, z) * (1 - main) + gp1) * (1 - local) + gp2 * (1 - core)
-  const sc = streamCut(x, z), uc = underpassCut(x, z), bc = basinCut(x, z)
-  const withStream = sc ? base * (1 - sc) + 27.15 * sc : base
+  const sc = streamCut(x, z), uc = underpassCut(x, z), bc = basinCut(x, z), sd = shore(x, z)
+  const cut = sc ? base * (1 - sc) + 27.15 * sc : base
+  const bank = Math.max(27.15, 28.58 - .45 * sd)
+  const withStream = sd <= 0 ? cut : sd < 1.1 ? cut + (bank - cut) * smoothstep(0, 1.1, sd) : Math.min(cut, bank)
   const withBasin = bc ? withStream * (1 - bc) + 27.15 * bc : withStream
   return uc ? withBasin * (1 - uc) + 29.74 * uc : withBasin
 }

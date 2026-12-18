@@ -1,0 +1,32 @@
+# Telecom mast at the town hall's SW corner (OSM node 4290890254), placed by mast.ts.
+# Origin at the mast's centre on the ground, +Y north along the hall's west wall, +X east. The hall's SW corner is at
+# (1.28, 1.44): its west face runs north along x 1.28 and its south face east along y 1.44, so the fence closes on them.
+def galv(m) = m | mat("galvanized", color=(0.74,0.76,0.77), metallic=0.4, roughness=0.5)
+def red(m) = m | mat("mast_red", color=(0.7,0.12,0.09), roughness=0.6)
+def white(m) = m | mat("mast_white", color=(0.9,0.9,0.88), roughness=0.55)
+def panel_white(m) = m | mat("antenna", color=(0.88,0.89,0.88), roughness=0.5)
+def concrete(m) = m | mat("concrete", color=(0.6,0.59,0.56), roughness=0.9)
+def mesh(m) = m | mat("fence", color=(0.42,0.44,0.45), metallic=0.3, roughness=0.7)
+def sign(m) = m | mat("sign", color=(0.95,0.78,0.08), roughness=0.5)
+def lamp(m) = m | mat("obstruction", color=(0.9,0.1,0.06), emissive=(1,0.07,0.03))
+
+# Square lattice, 2.3 m across at the ground tapering to 1.1 m at its 36 m top, in 3 m panels of X bracing.
+def c(k,z) = ((1.15-z/60)*sqrt(2)*cos(pi/4+k*pi/2), (1.15-z/60)*sqrt(2)*sin(pi/4+k*pi/2), z)
+def panel(i) = union([tube([c(k,3*i),c(k,3*i+3)],r=0.06,segs=6) for k in range(4)] + [tube([c(k,3*i),c(k+1,3*i+3)],r=0.03,segs=6) for k in range(4)] + [tube([c(k+1,3*i),c(k,3*i+3)],r=0.03,segs=6) for k in range(4)] + [tube([c(k,3*i),c(k+1,3*i)],r=0.03,segs=6) for k in range(4)])
+# Galvanised to 12 m, then the aviation bands alternate white and red up to a red top.
+lattice = galv(union([panel(i) for i in range(4)]))
+bands_white = white(union([panel(i) for i in [4,6,8,10]] + [tube([c(k,36),c(k+1,36)],r=0.03,segs=6) for k in range(4)]))
+bands_red = red(union([panel(i) for i in [5,7,9,11]]))
+footings = concrete(box(0.6,0.6,0.8,at=[c(k,-0.2) for k in range(4)]))
+ladder = galv(box(0.4,0.06,36,at=(0,0,18)))
+
+# Three operator sectors of two panel antennas with radio units below, a whip to 38.5 m and a yagi at 17 m.
+def sector(a) = union([box(0.3,0.12,2.6,at=(x,1.05,34.3)) for x in [-0.25,0.25]] + [box(0.28,0.18,0.45,at=(0,0.98,32)), box(0.06,0.5,0.06,at=(0,0.75,33.2)), box(0.06,0.5,0.06,at=(0,0.75,35.2))]) | rot(0,0,a)
+antennas = panel_white(union([sector(a) for a in [30,150,270]]))
+mounts = galv(union([cyl(0.05,2.9,segs=8,at=(0,0,37.45)), cyl(0.02,1.2,segs=6,at=(0.3,0,38.2)), box(2.2,2.2,0.08,at=(0,0,32.9)) | cut(box(1.6,1.6,0.3,at=(0,0,32.9))), tube([(-0.9,0,17),(-2.4,0,17)],r=0.03,segs=6), box(0.03,0.03,0.6,at=[(-1.2-0.3*i,0,17) for i in range(5)])]))
+lamps = lamp(cyl(0.08,0.16,segs=8,at=[(0,0,38.58),(-0.85,-0.85,18.1),(0.85,0.85,18.1)]))
+
+# 2 m grey mesh fence on three sides of the base, closing on the hall's walls, with the gate and warning sign on the north.
+fence = mesh(union([box(3.03,0.03,2.15,at=(-0.235,3.6,0.875)), box(0.03,5.5,2.15,at=(-1.75,0.85,0.875)), box(4.35,0.03,2.15,at=(0.425,-1.9,0.875)), box(0.03,3.34,2.15,at=(2.6,-0.23,0.875))]))
+posts = galv(cyl(0.035,2.3,segs=6,at=[(x,y,0.9) for (x,y) in [(-1.75,3.6),(-1.75,0.85),(-1.75,-1.9),(0.4,-1.9),(2.6,-1.9),(-0.6,3.6),(0.5,3.6)]]))
+warning = sign(box(0.4,0.02,0.45,at=(0,3.63,1.45)))

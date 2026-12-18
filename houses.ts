@@ -206,4 +206,11 @@ export const houses:Record<number,Look>={
   186:['home','siding',0xeeeeea,0x3a3c40,0xf0f0ee,5.4,.2],
   340:['shed','siding',0x9a8f80,0xb0b0ac,0xb0a898,2.6,.35],
   191:['shed','siding',0xe6e6e2,0x9a9a98,0xf0f0ee,2.5,.3],
+  // Saareksentie and the west end of Vuolukantie
+  222:['home','siding',0x8e3230,0x9a4a3c,0xf2f0ea,2.8,.65],
+  278:['shed','siding',0xd8dccc,0xb4b6b4,0xf0f0ea,2.4,.3],
+  371:['shed','siding',0x8e3430,0x3c3e42,0xf0ece4,2.6,.3],
+  362:['home','siding',0xeeeeea,0x3a3c40,0xf2f2f0,2.7,.2],
+  73:['home','siding',0x7a4e36,0x3a3a3a,0xe8dcc0,2.6,.12],
+  213:['shed','siding',0x9a4a32,0x3a3c40,0xf0ece4,2.3,.45],
 }

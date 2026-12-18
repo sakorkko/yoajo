@@ -41,6 +41,8 @@
     <div id="gear">N</div><div id="speed">000</div><small>KM/H</small><div id="odo"></div>
   </div>
   <div id="hint" hidden></div>
+  <div id="trial" hidden><span id="trialName"></span><b id="trialGates"></b><div id="trialTime"></div><span id="trialBest"></span><button id="retry" title="Restart trial (T)" aria-label="Restart trial">↻<span>Retry <kbd>T</kbd></span></button><button id="quit" title="Quit trial (X)" aria-label="Quit trial">✕<span>Close <kbd>X</kbd></span></button></div>
+  <div id="countdown" hidden></div>
   <div id="prompt"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span id="action">Drive</span> <kbd>Space</kbd> Brake <kbd>F</kbd> Exit <kbd>H</kbd> Horn <kbd>R</kbd> Recover <kbd>M</kbd> Map</div>
   <div id="touch"><button id="horn" data-key="KeyH" aria-label="Horn">Horn</button><button id="foot" hidden aria-label="Exit or enter vehicle">Out</button><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><button data-key="ShiftLeft">Lift</button><button id="handbrake" data-key="Space">HB</button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button></div>
 </main>
@@ -55,7 +57,11 @@
       <button id="smallBridge">Small bridge</button>
       <button id="reset">Return to road</button>
       <button id="reverse">Turn around</button>
-      <p class="help"><span id="controls"></span><br>H for horn • Drag to look around<br>G for garage • C for camera • B for radio</p>
+      <button id="traffic" aria-pressed="true">Traffic on</button>
+      <div class="label">TIME TRIALS</div>
+      <div id="trials"></div>
+      <p id="tip">Tip: switch traffic off for a clean run.</p>
+      <p class="help"><span id="controls"></span><br>H for horn • Drag to look around<br>G for garage • C for camera • B for radio<br>T to restart a trial • X to quit it</p>
     </section>
     <canvas id="atlas" width="1200" height="1080" aria-label="Tervola fast travel map"></canvas>
   </div>

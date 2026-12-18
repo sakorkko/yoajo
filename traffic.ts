@@ -178,11 +178,23 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   }),depthWrite:false}))
   bubble.position.set(.2,1.14,0);bubble.scale.set(1.68,.525,1)
   reaction.add(sleeve,arm,hand,bubble)
-  let remaining=0
+  let remaining=0,on=true
   let kickX=0,kickZ=0,spin=0
+  function reset(){
+    remaining=0
+    shout.pause()
+    kickX=kickZ=spin=0
+  }
   return {
     shout,
+    reset,
+    // Switched off, the cars are hidden and neither move nor collide.
+    toggle(value:boolean){
+      on=value;reset()
+      for(const car of cars)car.mesh.visible=on
+    },
     step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,z:number}){
+      if(!on)return
       remaining=Math.max(0,remaining-dt)
       const p=v.pos
       if(Math.abs(kickX)+Math.abs(kickZ)>.05){
@@ -258,6 +270,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
       }
     },
     draw(v:driving.Vehicle,camera:T.Camera,focus:T.Vector3=v.pos){
+      if(!on)return
       reaction.visible=remaining>0
       if(remaining>0){
         const scale=T.MathUtils.smoothstep(Math.min(remaining,2.7-remaining),0,.22)
@@ -274,10 +287,5 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         rear.color.set(car.speed<car.cruise*.7?0xff7350:0xf01025)
       }
     },
-    reset(){
-      remaining=0
-      shout.pause()
-      kickX=kickZ=spin=0
-    }
   }
 }

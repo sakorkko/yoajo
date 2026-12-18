@@ -13,6 +13,7 @@ import {sideRoads} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
 import {createHeli} from './heli.js'
 import {traffic} from './traffic.js'
+import {trials} from './trials.js'
 import {scenery} from './scenery.js'
 import {lighting} from './lights.js'
 import {atmosphere} from './atmosphere.js'
@@ -102,6 +103,7 @@ scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpd
 await loaded(.92,'Adding traffic')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
+const trial=trials(scene,move)
 const coupe=createCar('r32'),w124=createCar('w124'),trike=createTrike()
 const {brakes}=coupe
 const car=new T.Group()
@@ -120,6 +122,7 @@ function selectRide(name:string){
   el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=v.bus||heli.group.visible
   el('livery').hidden=!v.bus
   drivers.reset()
+  trial.ride(name)
   v.cycling=active
   el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.bus||heli.group.visible
   v.speed=v.slip=v.steer=v.lift=0
@@ -140,6 +143,14 @@ function selectLivery(green:boolean){
 }
 el('livery').onclick=()=>selectLivery(localStorage.getItem('yoajo.green')!=='true')
 selectLivery(localStorage.getItem('yoajo.green')==='true')
+function setTraffic(on:boolean){
+  drivers.toggle(on)
+  el('traffic').setAttribute('aria-pressed',String(on))
+  el('traffic').textContent=on?'Traffic on':'Traffic off'
+  localStorage.setItem('yoajo.traffic',String(on))
+}
+el('traffic').onclick=()=>setTraffic(el('traffic').getAttribute('aria-pressed')!=='true')
+setTraffic(localStorage.getItem('yoajo.traffic')!=='false')
 function setPaint(color:string){coupe.setPaint(color);trike.setPaint(color)}
 scene.add(car)
 const walker=createWalker(),person=createPerson()
@@ -448,6 +459,7 @@ function mapPointer(e:MouseEvent){
   const open=!blocked(x,z,dest.street.angle,v)
   if(open){dest.x=x;dest.z=z}
   if(e.type==='click'){
+    trial.quit()
     move(dest.x,dest.z)
     if(open)v.pos.set(x,groundHeight(x,z),z)
     return
@@ -457,8 +469,9 @@ function mapPointer(e:MouseEvent){
 }
 atlas.onclick=atlas.onpointermove=atlas.onwheel=mapPointer
 atlas.onpointerleave=()=>{help.textContent=mapHint;drawMap(atlas,true)}
-el('smallBridge').onclick=()=>move(1104,-170)
+el('smallBridge').onclick=()=>{trial.quit();move(1104,-170)}
 el('bridge').onclick=()=>{
+  trial.quit()
   move(748,252,true)
   v.angle=nearest(475,158).street.angle+Math.PI
 }
@@ -481,7 +494,7 @@ function release(code:string){
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
 })
-const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause'}
+const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyT:'retry',KeyX:'quit'}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
   if(dialog.open){if(e.code==='KeyM')pause();return}
@@ -532,7 +545,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 
 function hud(gas:boolean,slide:boolean){
-  if(lastMap<0||Math.abs(lastMap-v.km)>.00025||ride===heli&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'));lastMap=v.km}
+  if(lastMap<0||Math.abs(lastMap-v.km)>.00025||ride===heli&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target());lastMap=v.km}
   el('street').textContent=ride===heli&&heli.height?'Airborne':v.road!.distance>9?'Off road':v.road!.street.name
   el('odo').textContent=v.km.toFixed(2)+' KM'
   const km=Math.round(Math.abs(v.speed)*3.6),gear=Math.min(6,1+Math.floor(km/33))
@@ -574,6 +587,7 @@ function render(dt:number){
       if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
     }
   }else if(!dragging)orbit+=dt*.23
+  trial.update(dt,v)
   updateActionHint()
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)

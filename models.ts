@@ -4,6 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
 import {attribute} from 'three/tsl'
 import {download} from './loading.js'
+import {frost} from './season.js'
 
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 function glb(name:string){
@@ -18,6 +19,9 @@ const pbrAttr=attribute<'vec2'>('pbr','vec2')
 scultaMaterial.roughnessNode=pbrAttr.x
 scultaMaterial.metalnessNode=pbrAttr.y
 scultaMaterial.emissiveNode=attribute<'vec3'>('glow','vec3')
+// Snow settles on everything but the player's rides, which take a copy made before it does.
+const rideMaterial=scultaMaterial.clone()
+frost(scultaMaterial)
 
 const keepNames=new Set(['paint','crane','onion'])
 const noKeep=new Set<string>()
@@ -90,7 +94,7 @@ export function batchTree(root:Object3D,swaps:Record<string,Material>,skip:Set<O
         rel.multiplyMatrices(inv,mesh.matrixWorld)
         const swapped=swaps[mesh.material.name]
         const bake=!swapped&&canBake(mesh.material,noKeep)
-        const target=swapped??(bake?scultaMaterial:mesh.material)
+        const target=swapped??(bake?rideMaterial:mesh.material)
         let list=parts.get(target)
         if(!list)parts.set(target,list=[])
         list.push(unpack(mesh.geometry,rel,bake?mesh.material as MeshStandardMaterial:undefined))
@@ -128,6 +132,6 @@ async function load(name:string){
 // The player cars keep their node trees so car.ts can find and turn the wheel groups. They are the
 // largest files, so their downloads start first rather than after every prop has loaded.
 const playerCars=Promise.all(['r32','w124','skidoo'].map(async name=>(await glb(name)).scene))
-export const [parkedCar,bench,litterBin,kmarket,sale,bank,pharmacy,townhall,liikekeskus,tervolansahko,pikkupeikko,healthcentre,toimintakeskus,ornament,metsatalo,seurantalo,kirppis,jokikullero,school,rivitalot,rivitaloEtela,rivitaloKeski,rivitaloPiha,lukio,paloasema,rivitalotLukiontie,rivitaloHakalantie,rivitaloHakalantieLansi,punamokki,valkotalo,rivitaloAhontieKeltainen,rivitaloAhontieTiili,paivakodintie6,paivakodintie4a,paivakodintie4b,paivakodintieEast,rivitaloAhontieValkoinen,rivitaloKolhikontie,vanhaKauppa,lampolaitos,venesatama,seo,kurkiareena,paivakotiShed,kmarketLot,radiomasto]=await Promise.all(['parked-car','bench','litter-bin','kmarket','sale','bank','pharmacy','townhall','liikekeskus','tervolansahko','pikkupeikko','healthcentre','toimintakeskus','ornament','metsatalo','seurantalo','kirppis','jokikullero','school','rivitalot','rivitalo-etela','rivitalo-keski','rivitalo-piha','lukio','paloasema','rivitalot-lukiontie','rivitalo-hakalantie','rivitalo-hakalantie-lansi','punamokki','valkotalo','rivitalo-ahontie-keltainen','rivitalo-ahontie-tiili','paivakodintie6','paivakodintie4a','paivakodintie4b','paivakodintie-east','rivitalo-ahontie-valkoinen','rivitalo-kolhikontie','vanha-kauppa','lampolaitos','venesatama','seo','kurkiareena','paivakoti-shed','kmarket-lot','radiomasto'].map(load))
+export const [parkedCar,bench,litterBin,kmarket,sale,bank,pharmacy,townhall,liikekeskus,tervolansahko,pikkupeikko,healthcentre,toimintakeskus,ornament,metsatalo,seurantalo,kirppis,jokikullero,school,rivitalot,rivitaloEtela,rivitaloKeski,rivitaloPiha,lukio,paloasema,rivitalotLukiontie,rivitaloHakalantie,rivitaloHakalantieLansi,punamokki,valkotalo,rivitaloAhontieKeltainen,rivitaloAhontieTiili,paivakodintie6,paivakodintie4a,paivakodintie4b,paivakodintieEast,rivitaloAhontieValkoinen,rivitaloKolhikontie,vanhaKauppa,lampolaitos,venesatama,seo,kurkiareena,paivakotiShed,kmarketLot,radiomasto,venesatamaBoats]=await Promise.all(['parked-car','bench','litter-bin','kmarket','sale','bank','pharmacy','townhall','liikekeskus','tervolansahko','pikkupeikko','healthcentre','toimintakeskus','ornament','metsatalo','seurantalo','kirppis','jokikullero','school','rivitalot','rivitalo-etela','rivitalo-keski','rivitalo-piha','lukio','paloasema','rivitalot-lukiontie','rivitalo-hakalantie','rivitalo-hakalantie-lansi','punamokki','valkotalo','rivitalo-ahontie-keltainen','rivitalo-ahontie-tiili','paivakodintie6','paivakodintie4a','paivakodintie4b','paivakodintie-east','rivitalo-ahontie-valkoinen','rivitalo-kolhikontie','vanha-kauppa','lampolaitos','venesatama','seo','kurkiareena','paivakoti-shed','kmarket-lot','radiomasto','venesatama-boats'].map(load))
 const [r32,w124,skidoo]=await playerCars
 export const cars={r32,w124,skidoo}

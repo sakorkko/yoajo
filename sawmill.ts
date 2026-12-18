@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {altitude} from './elevation.js'
+import {frost} from './season.js'
 
 // Veljekset Vaara Oy's sawmill and Vaaran Palkki's log plant, Viiantie 70b/72, at the east end of the map.
 // Halls are the OpenStreetMap outlines; their heights, roofs and the yard's layout are read off the NLS
@@ -168,6 +169,7 @@ export function addSawmill(scene:T.Scene,lamps:T.Vector3[]){
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=8
   const materials=[new T.MeshStandardMaterial({map,vertexColors:true,roughness:.82,metalness:.08}),new T.MeshBasicMaterial({vertexColors:true})]
+  frost(materials[0])
   const plain=[2/256,1-2/256],tile=2.4
   // One buffer per material and 250 m band, so frustum and shadow passes can cull the far end of the site.
   const buffers=new Map<string,{p:number[],c:number[],uv:number[]}>()

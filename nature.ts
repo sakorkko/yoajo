@@ -2,6 +2,8 @@ import {obstacle, region} from './surfaces.js'
 import {altitude} from './elevation.js'
 import {hedges, inTreeData, loadTrees, type TreeKind} from './trees.js'
 import * as THREE from 'three/webgpu'
+import {abs,float,mix,mx_noise_float,normalWorldGeometry,positionWorld,smoothstep,vec3} from 'three/tsl'
+import {frost,snow,white} from './season.js'
 
 const tau = Math.PI * 2
 
@@ -89,7 +91,7 @@ function crown(random: () => number, kind: TreeKind, distant: boolean) {
 }
 
 // Build shingled foliage cards along surveyed hedge centrelines, reusing the tree foliage materials.
-function addHedges(woodland: THREE.Group, foliage: THREE.MeshLambertMaterial[], random: () => number) {
+function addHedges(woodland: THREE.Group, foliage: THREE.MeshLambertNodeMaterial[], random: () => number) {
   if (!hedges.length) return
   const buckets = [0, 1].map(() => ({ pos: [] as number[], uv: [] as number[], col: [] as number[], idx: [] as number[] }))
   const pushCard = (
@@ -211,9 +213,15 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
     map.wrapT = THREE.RepeatWrapping
     return map
   }))
-  const foliage = [fir, leaf].map(map => new THREE.MeshLambertMaterial({
+  const foliage = [fir, leaf].map(map => new THREE.MeshLambertNodeMaterial({
     map, side: THREE.DoubleSide, vertexColors: true, alphaTest: .44, alphaToCoverage: true,
   }))
+  // In winter snow lies in clumps on the needles, most on cards that face up; the leaves are gone, leaving a thin
+  // frosted tangle of twigs.
+  const flat = smoothstep(.15, .75, abs(normalWorldGeometry.y)), clumps = mx_noise_float(positionWorld.mul(1.7))
+  frost(foliage[0], flat.mul(.6).add(clumps.mul(.35)).add(.1).clamp(), white.mul(.9))
+  foliage[1].opacityNode = mix(float(1), smoothstep(-.05, .2, mx_noise_float(positionWorld.mul(2.3))), snow)
+  frost(foliage[1], float(.92), mix(vec3(.17, .15, .14), white, flat.mul(.5).add(.25)))
   pineBark.repeat.y = 5
   birchBark.repeat.y = 5
   const bark = [

@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import { diffuseColor, dot, exp, float, max, positionLocal, step, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { altitude } from './elevation.js'
+import { frost } from './season.js'
 
 const palette = {
   salmon: 0xb4503f, salmonLine: 0x9a4334, oldRed: 0x7d3f2d, oldLine: 0x6d3728,
@@ -105,6 +106,7 @@ function building(scene: T.Scene, x: number, z: number, angle: number, decorate:
       emissive: wall ? 0 : material === 'gold' ? 0xa47634 : 0xffb66e,
       emissiveIntensity: glass ? .96 : 1.65
     })
+    if (!glass) frost(finish)
     // Evaluate the fixtures only on this building, without adding scene-wide lights.
     if (wall) {
       const wash = spots.reduce<T.Node<'float'>>((sum, spot) => {

@@ -5,7 +5,8 @@ import { altitude } from './elevation.js'
 import { groundHeight, obstacle, onGrass } from './surfaces.js'
 import { bridgeHeight } from './bridge.js'
 import { causeway, roads, type Profile } from './roads.js'
-import { bench, kmarketLot, litterBin, ornament, radiomasto, venesatama } from './models.js'
+import { bench, kmarketLot, litterBin, ornament, radiomasto, venesatama, venesatamaBoats } from './models.js'
+import { only } from './season.js'
 import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
 import { KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_YAW, KMARKET_LOT_Z, kmarketBackLamps, kmarketBackObstacles } from './kmarketBack.js'
 import { addSports } from './sports.js'
@@ -539,6 +540,9 @@ export function townProps(scene: THREE.Scene) {
   origin = new THREE.Vector3(PIER_X, WATER_Y, PIER_Z)
   yaw = PIER_YAW
   model(venesatama, 0, 0)
+  // The boats are hauled out for the winter.
+  chunk = 'boats'
+  model(venesatamaBoats, 0, 0)
   for (const [x, y, z] of pierLamps) lamps.push(new THREE.Vector3(x, y, z))
   chunk = 'kmarket-back'
   origin = new THREE.Vector3(KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_Z)
@@ -564,8 +568,9 @@ export function townProps(scene: THREE.Scene) {
   }
   decal(ringEnd - 27, ringEnd - 23.5, 0.9, 3.3, new THREE.MeshStandardMaterial({ map: giveWay(), alphaTest: 0.5, roughness: 0.9 }))
 
-  for (const { geometry, material, poses } of batches.values()) {
+  for (const [key, { geometry, material, poses }] of batches) {
     const mesh = new THREE.InstancedMesh(geometry, material, poses.length)
+    if (key.startsWith('boats ')) only(mesh, false)
     for (let i = 0; i < poses.length; i++) {
       mesh.setMatrixAt(i, poses[i][0])
       mesh.setColorAt(i, white.setHex(poses[i][1]))

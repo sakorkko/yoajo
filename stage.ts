@@ -1,6 +1,7 @@
 import {altitude,shore} from './elevation.js'
 import * as T from 'three/webgpu'
-import {mix,positionWorld,smoothstep,texture,vec2,vec3} from 'three/tsl'
+import {abs,float,min,mix,positionWorld,smoothstep,texture,uv,vec2,vec3} from 'three/tsl'
+import {frost,snow,white} from './season.js'
 
 import town from './town.js'
 import {keskustie,keskustieNorth,kurjentie,roads} from './roads.js'
@@ -202,7 +203,9 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
   const grass=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77))
   const ripples=texture(maps.grass_ground,place.mul(vec2(50,1100))).r
   // The photo's blue is water only upstream of the mapped river; in town it is tree shadow, and grass grows there.
-  const cover=mix(grass,vec3(.11,.26,.38).add(ripples.mul(.13)),water.mul(positionWorld.z.lessThan(-1150).and(positionWorld.x.lessThan(1080)).select(1,0)))
+  const summer=mix(grass,vec3(.11,.26,.38).add(ripples.mul(.13)),water.mul(positionWorld.z.lessThan(-1150).and(positionWorld.x.lessThan(1080)).select(1,0)))
+  // Snow shades a little with the photo, so woods and clearings still read from afar.
+  const cover=mix(summer,white.mul(aerial.g.mul(.4).add(.78)),snow)
   landMaterial.colorNode=cover
   const cols=10,rows=10,stride=sx+1,srcIdx=plane.index!.array
   // The 5 m grid would cut the stream's waterline into saw teeth, so cells near its shore get a 1.25 m
@@ -264,5 +267,10 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
   }
   const asphalt=new T.MeshStandardNodeMaterial({map:maps.asphalt,normalMap:maps['asphalt-n'],normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})
   const lawn=new T.MeshStandardNodeMaterial({map:maps.grass_ground,roughness:1,side:T.DoubleSide,vertexColors:true})
+  // Ploughed packed snow, darker in the wheel tracks, which lie about 1 and 2.5 m out from the centreline (u is offset/7.4+.6).
+  const out=abs(uv().x.sub(.6).mul(7.4)),grain=texture(maps.grass_ground,positionWorld.xz.mul(.37)).g
+  const rut=smoothstep(.5,.1,min(abs(out.sub(1)),abs(out.sub(2.5))))
+  frost(asphalt,float(.85),mix(vec3(.5,.52,.56),vec3(.3,.31,.33),rut).mul(grain.add(.7)))
+  frost(lawn,float(.95))
   return {asphalt,lawn,land:landMaterial,cover,maps}
 }

@@ -1,11 +1,15 @@
 import * as T from 'three/webgpu'
-import { cameraProjectionMatrix, cameraViewMatrix, color, dot, exp, floor, fract, fwidth, length, max, mix, normalize, positionLocal, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { cameraPosition, cameraProjectionMatrix, cameraViewMatrix, color, cos, dot, exp, float, floor, fract, fwidth, hash as scatter, instanceIndex, length, max, mix, mod, normalize, positionLocal, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { only, snow, winter } from './season.js'
 
 // The same sky supplies the distant background and the car's reflection probe.
 export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const offset = new T.Vector3(-82, 29, 50)
   const horizon = new T.Color(0x314969)
-  scene.fog = new T.FogExp2(horizon, .0045)
+  // Winter nights are bluer and, with snow on the ground throwing back the lamps, a little brighter.
+  const cold = { horizon: new T.Color(0x3b587c), moon: new T.Color(0x9cc3ff), sky: new T.Color(0x8fb3ff), ground: new T.Color(0x7d8cb0) }
+  const fog = new T.FogExp2(horizon.clone(), .0045)
+  scene.fog = fog
 
   const noise = new T.DataTexture(Uint8Array.from({ length: 256 ** 2 }, () => Math.random() * 256), 256, 256, T.RedFormat)
   noise.wrapS = noise.wrapT = T.RepeatWrapping
@@ -21,7 +25,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const d = normalize(positionLocal)
   const h = max(0, d.y)
   const clear = smoothstep(.015, .22, h)
-  const gradient = mix(mix(vec3(.001, .002, .013), vec3(.009, .027, .093), exp(h.mul(-4))), color(horizon), exp(h.mul(-16)))
+  const gradient = mix(mix(vec3(.001, .002, .013), vec3(.009, .027, .093), exp(h.mul(-4))), mix(color(horizon), color(cold.horizon), snow), exp(h.mul(-16)))
 
   const cell = d.mul(104)
   const hash = fract(floor(cell).mul(vec3(.1031, .1030, .0973)))
@@ -66,10 +70,34 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = .035
   sun.shadow.bias = -.00022
-  scene.add(sun, sun.target, new T.HemisphereLight(0x92b7ff, 0x554966, .64))
+  const fill = new T.HemisphereLight(0x92b7ff, 0x554966, .64)
+  scene.add(sun, sun.target, fill)
+  const summer = { moon: sun.color.clone(), sky: fill.color.clone(), ground: fill.groundColor.clone() }
+
+  // Falling snow: each flake drifts down through a 70 by 36 m box that wraps around the camera, all on the GPU.
+  const flakes = new T.SpriteNodeMaterial({ transparent: true, depthWrite: false })
+  const box = vec3(70, 36, 70), flake = vec3(scatter(instanceIndex), scatter(instanceIndex.add(65537)), scatter(instanceIndex.add(131071)))
+  const sway = time.mul(flake.y.mul(.6).add(.5)).add(flake.x.mul(6.28))
+  const fall = vec3(sin(sway).mul(.5).add(time.mul(.4)), time.mul(flake.z.mul(.5).add(.9)).negate(), cos(sway).mul(.5))
+  flakes.positionNode = mod(flake.mul(box).add(fall).sub(cameraPosition), box).sub(box.mul(.5)).add(cameraPosition)
+  flakes.scaleNode = float(.065)
+  flakes.colorNode = vec3(.72, .78, .88)
+  flakes.opacityNode = smoothstep(.5, .2, length(uv().sub(.5)))
+  const snowfall = new T.Sprite(flakes)
+  snowfall.count = 9000
+  snowfall.frustumCulled = false
+  only(snowfall, true)
+  scene.add(snowfall)
 
   function update(camera: T.Camera, dt: number) {
     drift.value += dt * .009
+    fog.color.copy(winter ? cold.horizon : horizon)
+    fog.density = winter ? .0062 : .0045
+    sun.color.copy(winter ? cold.moon : summer.moon)
+    sun.intensity = winter ? 1.12 : 1.06
+    fill.color.copy(winter ? cold.sky : summer.sky)
+    fill.groundColor.copy(winter ? cold.ground : summer.ground)
+    fill.intensity = winter ? .72 : .64
   }
   return { sun, offset, update }
 }

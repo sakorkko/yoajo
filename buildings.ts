@@ -2,6 +2,7 @@ import {paint} from './stage.js'
 import * as T from 'three/webgpu'
 import town from './town.js'
 import {altitude} from './elevation.js'
+import {frost} from './season.js'
 import {houses,type Look} from './houses.js'
 import {bank,healthcentre,jokikullero,kirppis,kmarket,kurkiareena,lampolaitos,liikekeskus,lukio,metsatalo,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieEast,paivakotiShed,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloAhontieValkoinen,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloKolhikontie,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seo,seurantalo,tervolansahko,toimintakeskus,townhall,valkotalo,vanhaKauppa} from './models.js'
 
@@ -218,6 +219,7 @@ export function addBuildings(scene:T.Scene){
     glow:new T.MeshBasicMaterial({map:maps.glow,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.32}),
     solid:new T.MeshStandardMaterial({vertexColors:true,roughness:.85}),
   }
+  for(const m of [materials.metal,materials.solid])frost(m)
   type Material=keyof typeof materials
   const batchColor=new T.Color()
   const trimGeometry=new T.BoxGeometry()

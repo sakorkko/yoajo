@@ -162,6 +162,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   )
   water.rotation.x=-Math.PI/2
   water.position.y=waterY
+  water.receiveShadow=true
   scene.add(water)
 
   // === 1. STREAM ROAD BRIDGE ===

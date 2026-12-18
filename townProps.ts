@@ -527,7 +527,7 @@ export function townProps(scene: THREE.Scene) {
   at(-44, outer(-44, 1) + 1.2)
   board('town', '')
   // Each obstacle drops the cached raster, so they follow the last read of the ground.
-  for (const [x, z, length, angle] of solids) obstacle(x, z, 0.4, length, -angle)
+  for (const [x, z, length, angle] of solids) obstacle(x, z, 0.4, length, -angle, true)
 
   // The crane with an onion on the island's crown walks west-south-west, side-on to Keskustie and three-quarters
   // to the bridge road. Its ground spots wash only its own materials, strongest low down and on undersides.

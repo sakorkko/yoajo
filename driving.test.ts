@@ -25,6 +25,62 @@ test('accelerating follows the main road',()=>{
   expect(vehicle.road?.street.name).toBe('Keskustie')
 })
 
+test('normal driving stays grounded along Keskustie',()=>{
+  const start=point(200,2)
+  vehicle.pos.set(start.x,groundHeight(start.x,start.z),start.z)
+  for(let i=1;i<=5000;i++){
+    const p=point(200+i/5,2)
+    vehicle.angle=Math.atan2(p.x-vehicle.pos.x,vehicle.pos.z-p.z)
+    vehicle.speed=24
+    drive(1/120,false,false,false,0)
+    if(vehicle.airborne)throw Error('Airborne at '+p.x+', '+p.z)
+  }
+  expect(vehicle.pos.distanceTo(point(1200,2))).toBeLessThan(2)
+})
+
+test('speed carries a jump farther off the winter bank south of Siltatie',()=>{
+  function jump(speed:number){
+    place(730,420)
+    vehicle.pos.set(730,groundHeight(730,420),420)
+    vehicle.angle=-Math.PI/2
+    vehicle.speed=speed
+    let peak=0
+    for(let i=0;i<600;i++){
+      const flying=vehicle.airborne,before=vehicle.speed
+      drive(1/120,true,false,flying,flying?1:0)
+      const {x,y,z}=vehicle.pos
+      if(flying){
+        expect(vehicle.speed).toBe(before)
+        expect(vehicle.angle).toBe(-Math.PI/2)
+      }
+      if(vehicle.airborne)peak=Math.max(peak,y-groundHeight(x,z,y))
+      if(flying&&!vehicle.airborne){
+        expect(y).toBeCloseTo(groundHeight(x,z,y),4)
+        break
+      }
+      if(!peak&&cover(x,z,y)==='ice')break
+    }
+    expect(vehicle.airborne).toBe(false)
+    return {peak,distance:730-vehicle.pos.x}
+  }
+  const slow=jump(6),fast=jump(38)
+  expect(fast.peak).toBeGreaterThan(1)
+  expect(fast.distance).toBeGreaterThan(slow.distance+5)
+})
+
+test('Siltatie holds the car across the full span',()=>{
+  const [[x,z],[u,w]]=town.bridge
+  vehicle.angle=Math.atan2(u-x,z-w)
+  const start=x-28*Math.sin(vehicle.angle),north=z+28*Math.cos(vehicle.angle)
+  vehicle.pos.set(start,groundHeight(start,north),north)
+  for(let i=0;i<3000;i++){
+    vehicle.speed=22
+    drive(1/120,false,false,false,0)
+    if(vehicle.airborne||vehicle.pos.y<30)throw Error('Lost the deck at '+vehicle.pos.x)
+  }
+  expect(vehicle.pos.x).toBeGreaterThan(u+26)
+})
+
 test('holding the brake at a standstill reverses',()=>{
   run(1,{brake:true})
   expect(vehicle.speed).toBeLessThan(0)

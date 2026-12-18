@@ -52,7 +52,7 @@ export function scenery(scene:T.Scene,nearest:typeof driving.nearest){
       if(random()<.36||nearest(a,b).distance<5.4)continue
       angle+=random()>.5?Math.PI:0
       scale=.92+random()*.15
-      obstacle(a,b,1.8*scale,4.24*scale,angle)
+      obstacle(a,b,1.8*scale,4.24*scale,angle,true)
       const body=paints[Math.floor(random()*paints.length)]
       for(const {geometry,material} of parkedCar)part(geometry,0,0,0,1,1,1,material.name==='paint'?body:0xffffff)
     }

@@ -37,13 +37,14 @@ export function nearest(x:number,z:number){
   return {x:x0,z:z0,street,distance:Math.sqrt(best)}
 }
 
-export type Vehicle={pos:Vector3,speed:number,angle:number,steer:number,slip:number,lift:number,km:number,road?:ReturnType<typeof nearest>,bus:boolean,cycling:boolean,sled:boolean}
-export const vehicle:Vehicle={pos:new Vector3(),speed:0,angle:0,steer:0,slip:0,lift:0,km:0,bus:false,cycling:false,sled:false}
+export type Vehicle={pos:Vector3,speed:number,vy:number,airborne:boolean,dip:number,angle:number,steer:number,slip:number,lift:number,km:number,road?:ReturnType<typeof nearest>,bus:boolean,cycling:boolean,sled:boolean}
+export const vehicle:Vehicle={pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,bus:false,cycling:false,sled:false}
 export function place(x:number,z:number,reverse=false){
   const v=vehicle
   v.road=nearest(x,z)
   v.angle=v.road.street.angle+(reverse?Math.PI:0)
-  v.speed=v.steer=v.slip=v.lift=0
+  v.speed=v.steer=v.slip=v.lift=v.vy=v.dip=0
+  v.airborne=false
   x=v.road.x;z=v.road.z
   // The coach straddles both traffic lanes when spawned on the centreline.
   if(v.bus){
@@ -56,6 +57,7 @@ export function place(x:number,z:number,reverse=false){
 
 export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:number,wheelie=false){
   const v=vehicle,p=v.pos
+  if(v.airborne)return advance(v,dt,v.angle)
   const speed=Math.abs(v.speed)
   v.steer=MathUtils.damp(v.steer,input,10,dt)
   const oldAngle=v.angle
@@ -95,17 +97,34 @@ export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:num
 }
 
 export function advance(v:Vehicle,dt:number,oldAngle:number){
-  const p=v.pos,step=v.speed*dt
+  const p=v.pos
+  let step=v.speed*dt
   const x=p.x+step*Math.sin(v.angle-v.slip),z=p.z-step*Math.cos(v.angle-v.slip)
   if(blocked(x,z,v.angle,v,p.y)){
     v.angle=oldAngle
     v.slip=0
-    v.speed=v.lift=0
-    return 0
+    step=v.speed=v.lift=0
+  }else{
+    p.x=x;p.z=z
+    v.road=nearest(x,z)
+    v.km+=Math.abs(step)*.001
   }
-  p.x=x;p.z=z
-  v.road=nearest(x,z)
-  v.km+=Math.abs(step)*.001
-  p.y=MathUtils.damp(p.y,groundHeight(x,z,p.y),26,dt)
+
+  const floor=groundHeight(p.x,p.z,p.y)
+  const gravity=9.81
+  const y=p.y+(v.vy-gravity*dt/2)*dt
+  v.vy-=gravity*dt
+  v.dip=MathUtils.damp(v.dip,0,9,dt)
+  if(y>floor){
+    // Let the suspension extend over kerbs before the tyres lose grip.
+    if(y-floor>.2)v.airborne=true
+    p.y=y
+  }else{
+    if(v.airborne)v.dip=Math.min(.14,Math.abs(v.vy)*.018)
+    // Follow the rise, limiting the kick from a single step up a kerb.
+    v.vy=v.airborne?0:Math.min((floor-p.y)/dt,v.vy+60*dt)
+    v.airborne=false
+    p.y=floor
+  }
   return step
 }

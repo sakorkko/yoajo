@@ -12,6 +12,7 @@ import {winter} from './season.js'
 
 export const region={x:-88,z:-1140,w:2520,h:1680}
 const grass=0,ice=32,pavement=64,street=128,kerb=192,solid=255
+const low='#ff0040'
 const canvas=document.createElement('canvas')
 canvas.width=2*region.w;canvas.height=2*region.h
 const c=canvas.getContext('2d',{willReadFrequently:true})!
@@ -56,7 +57,7 @@ mark(band(1001,1249,()=>4,()=>4.9),pavement)
 mark(band(1001,1249,s=>mouth(s)?6.5:4.9,()=>6.5),grass)
 for(const [from,to] of [...islands.map(c=>[c-6,c+6]),[1272,ringEnd]])mark(band(from,to,s=>island(s),s=>-island(s)),kerb)
 // Guard rails along the embankment over the stream.
-for(const [side,from] of [[1,750],[-1,800]])mark(along(from,865,()=>side*6.2),solid,.75)
+for(const [side,from] of [[1,750],[-1,800]])mark(along(from,865,()=>side*6.2),low,.75)
 // The roundabout: outer kerb, carriageway (out past the kerb line in the arms' mouths), the raised sett
 // apron and the central island; then the side arms' splitters.
 const circle=(r:number,from=0,to=360)=>Array.from({length:Math.ceil((to-from)/3)+1},(_,i)=>polar(Math.min(to,from+3*i),r))
@@ -71,9 +72,9 @@ for(const area of sportsGrass)mark(area,grass)
 for(const footprint of [...town.buildings.map(b=>b[2]),...town.churches])mark(footprint,solid)
 
 mark(town.bridge,pavement,8)
-for(const rail of rails)mark(rail,solid,.7)
+for(const rail of rails)mark(rail,low,.7)
 for(const deck of pierWalkable)mark(deck,pavement)
-for(const seg of sportsFence)mark(seg,solid,.6)
+for(const seg of sportsFence)mark(seg,low,.6)
 for(const poly of [...sportsSolids,...sawmillSolids])mark(poly,solid)
 // The river's ice goes in the other channels, added over whatever lies on the water: green where it
 // freezes, blue where the bridge piers stand in it.
@@ -84,11 +85,11 @@ c.globalCompositeOperation='source-over'
 
 // The raster's pixels, read back on the first query after it was last drawn on.
 let pixels:Uint8ClampedArray|undefined
-export function obstacle(x:number,z:number,width:number,depth:number,angle=0){
+export function obstacle(x:number,z:number,width:number,depth:number,angle=0,short=false){
   c.save()
   c.translate(x,z)
   c.rotate(angle)
-  c.fillStyle='#ff0000'
+  c.fillStyle=short?low:'#ff0000'
   c.fillRect(-width/2,-depth/2,width,depth)
   c.restore()
   pixels=undefined
@@ -100,7 +101,11 @@ function surface(x:number,z:number,y?:number){
   if(u<0||v<0||u>=canvas.width||v>=canvas.height||x>2420)return solid
   pixels??=c.getImageData(0,0,canvas.width,canvas.height).data
   const i=4*(v*canvas.width+u)
-  if(winter&&pixels[i+1]>127&&(y===undefined||y<=ICE_LEVEL))return pixels[i+2]>127?solid:ice
+  // Over open river a jump can start well above ICE_LEVEL. Keep elevated roads and decks intact.
+  const blue=pixels[i+2]
+  if(winter&&pixels[i+1]>127&&(y===undefined||y<=ICE_LEVEL||pixels[i]>224&&bridgeHeight(x,z,y)===undefined))return blue>127?solid:ice
+  // Rails, fences and parked cars use the low bits of blue. Keep buildings and water solid.
+  if(blue>0&&blue<=64&&y!==undefined&&y>(bridgeHeight(x,z,y)??altitude(x,z)-.7)+2.5)return grass
   return Math.round(pixels[i]/64)*64
 }
 export function onGrass(x:number,z:number){return surface(x,z)===grass}

@@ -30,6 +30,7 @@ export function createSkidoo(brakes:T.Material){
     get rpm(){return rpm},
     get soft(){return soft},
     ride(v:Vehicle,dt:number,gas:boolean,brake:boolean,hand:boolean,input:number,lift:boolean){
+      if(v.airborne)return advance(v,dt,v.angle)
       const speed=Math.abs(v.speed),angle=v.angle
       const ground=cover(v.pos.x,v.pos.z,v.pos.y),ice=ground==='ice'
       soft=ground==='snow'||ground==='grass'

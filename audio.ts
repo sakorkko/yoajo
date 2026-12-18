@@ -1,8 +1,10 @@
+import sledURL from './skidoo-sound.ts?worker&url'
+
 const TAU = 2 * Math.PI
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 
 type Webkit = typeof globalThis & { webkitAudioContext?: typeof AudioContext }
-type EngineState = { rpm: number, speed: number, throttle: boolean, slide: boolean, slip: number, gear: number, muted: boolean, sled?: { soft: boolean, volume: number } }
+type EngineState = { rpm: number, speed: number, throttle: boolean, slide: boolean, slip: number, gear: number, muted: boolean, sled?: { soft: boolean, volume: number, sound: number } }
 
 function gain(audio: BaseAudioContext, level: number, target: AudioNode | AudioParam) {
   const node = audio.createGain()
@@ -129,12 +131,9 @@ export function createAudio() {
   // Slow, shared combustion fluctuations keep the crank and exhaust in phase.
   const flutter = filter(audio, 'lowpass', 13, .7, gain(audio, 330, fire.detune))
   flutter.connect(gain(audio, 330, crank.detune))
-  // Two firing pulses per revolution, with pronounced odd partials and a crank subharmonic.
-  const pipe = gain(audio, 0, drivetrain)
-  const twin = oscillator(audio,
-    [0, 1, .12, .76, .05, .49, .08, .31, .03, .19, 0, .11],
-    [0, .17, .08, .18, .04, .1, 0, -.09, 0, -.07, 0, .04], 42, pipe)
-  flutter.connect(gain(audio, 510, twin.detune))
+  const pipe = filter(audio, 'lowpass', 4100, .6, drivetrain)
+  const controls: Record<string, AudioParam> = {}
+  let loading = false
   // Modulate slide noise at the rate the track paddles pass the guides.
   const track = gain(audio, 0, mix)
   const strikes = gain(audio, 1, track)
@@ -196,23 +195,33 @@ export function createAudio() {
     }
     previousGear = gear
     const shiftCut = sled ? 0 : clamp01((shiftUntil - now) / 0.154)
-    const idle = !load && sled ? (1 - rev) * (Math.sin(now * 19) + .58 * Math.sin(now * 31)) : 0
-    const firingRate = sled ? rpm * 8500 / 30 + 3 * idle : (30 + 174 * rev) * (1 + shiftPitch * shiftCut)
-    to(twin.frequency, firingRate, .028)
-    to(pipe.gain, sled ? .085 + .144 * load + .035 * idle : 0, .026)
+    if (sled && !loading && audio.audioWorklet) {
+      loading = true
+      audio.audioWorklet.addModule(sledURL).then(() => {
+        const twin = new AudioWorkletNode(audio, 'skidoo', {numberOfInputs:0, outputChannelCount:[1]})
+        twin.parameters.forEach((param, name) => controls[name] = param)
+        twin.connect(pipe)
+      })
+    }
+    if (controls.sound) {
+      controls.sound.setValueAtTime(sled?.sound ?? 0, now)
+      controls.rpm.setValueAtTime(rpm, now)
+      controls.load.setValueAtTime(load, now)
+    }
+    const firingRate = sled ? rpm * 8500 / 30 : (30 + 174 * rev) * (1 + shiftPitch * shiftCut)
     to(paddles.frequency, velocity / .079, .026)
     to(runners.frequency, sled?.soft ? 520 + 360 * rolling : 1450 + 1130 * rolling, .06)
-    to(track.gain, sled ? Math.sqrt(rolling) * (sled.soft ? .16 : .29) : 0, .042)
+    to(track.gain, sled ? Math.sqrt(rolling) * (sled.soft ? .10 : .19) : 0, .042)
     const engineLoad = load * (1 - 0.8 * shiftCut)
     to(fire.frequency, firingRate, 0.075)
     to(crank.frequency, firingRate * 0.5, 0.075)
     to(intake.frequency, 240 + 440 * rev + 600 * engineLoad, 0.13)
     to(combustion.gain, sled ? 0 : 0.046 + 0.028 * rev + 0.092 * engineLoad, 0.068)
-    to(exhaust.gain, 0.093 + 0.089 * engineLoad - 0.032 * rev, 0.061)
+    to(exhaust.gain, sled && controls.sound ? 0 : 0.093 + 0.089 * engineLoad - 0.032 * rev, 0.061)
     to(turbine.frequency, 570 + 1680 * pressure, load ? .12 : .21)
-    to(spool.gain, .026 * pressure ** 1.6, .09)
+    to(spool.gain, (sled ? .013 : .026) * pressure ** 1.6, .09)
     to(boost.frequency, 970 + pressure * 1860, .085)
-    to(intakeAir.gain, .165 * pressure ** 1.35, .074)
+    to(intakeAir.gain, (sled ? .108 : .165) * pressure ** 1.35, .074)
 
     to(rumble.frequency, 165 + 215 * rolling, 0.13)
     to(asphalt.frequency, 840 + 820 * rolling, 0.13)

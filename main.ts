@@ -125,6 +125,7 @@ function selectRide(name:string){
   }
   el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=v.sled||v.bus||heli.group.visible
   el('livery').hidden=!v.bus
+  el('sledSound').hidden=!v.sled
   drivers.reset()
   trial.ride(name)
   v.cycling=active
@@ -140,6 +141,14 @@ function selectRide(name:string){
   updateHints()
 }
 for(const name of Object.keys(rides))el(name).onclick=()=>selectRide(name)
+let sledSound=Number(localStorage.getItem('yoajo.sledSound'))||1
+function selectSound(n:number){
+  sledSound=n
+  el('sledSound').textContent='Sound '+n+' / 5 ⇄'
+  localStorage.setItem('yoajo.sledSound',String(n))
+}
+el('sledSound').onclick=()=>selectSound(sledSound%5+1)
+selectSound(sledSound)
 function selectLivery(green:boolean){
   bus.livery(green)
   el('livery').textContent=green?'Salmela • Green ⇄':'Salmela • Cream ⇄'
@@ -667,7 +676,7 @@ function render(dt:number){
   if(v.sled&&!tuning){
     const volume=(walker.active?.34:1)*Math.min(1,4.7/camera.position.distanceTo(p))
     const throttle=!walker.active&&!slide&&(brake?v.speed<0:gas)
-    audio?.update({rpm:walker.active?.15:skidoo.rpm,speed:v.speed,throttle,slide,slip:v.slip,gear:1,muted,sled:{soft:skidoo.soft,volume}})
+    audio?.update({rpm:walker.active?.15:skidoo.rpm,speed:v.speed,throttle,slide,slip:v.slip,gear:1,muted,sled:{soft:skidoo.soft,volume,sound:sledSound}})
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2

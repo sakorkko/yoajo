@@ -1,4 +1,5 @@
-import {cover,groundHeight,blocked} from './surfaces.js'
+import {cover,groundHeight,blocked,vehicleHit} from './surfaces.js'
+import {move,recover} from './collide.js'
 import {Vector3, MathUtils} from 'three/webgpu'
 import {point,routeStart,section,length} from './stage.js'
 import town from './town.js'
@@ -70,10 +71,11 @@ export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:num
   const steering=v.steer*(1-v.lift*(.78-.66*slide))
   let yaw,rollingSlip=0
   if(v.cycling){
-    const effort=gas?2.45:0
+    const effort=brake?(v.speed>0?-5:-2):gas?2.45:0
     const resistance=.15+speed*speed*.023+(grass?.7:0)
-    v.speed=Math.max(0,v.speed+dt*(brake||(hand&&!combo)?-5:effort-resistance-slide*.6))
-    yaw=steering*Math.min(speed*.39,1.52)
+    v.speed=Math.max(-2,v.speed+effort*dt)
+    v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),dt*(hand&&!combo?5:resistance+slide*.6))
+    yaw=steering*Math.sign(v.speed)*Math.min(speed*.39,1.52)
   }else{
     const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:(v.bus?5.8:9.3)-speed*.1):0
     const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
@@ -98,17 +100,29 @@ export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:num
 
 export function advance(v:Vehicle,dt:number,oldAngle:number){
   const p=v.pos
-  let step=v.speed*dt
-  const x=p.x+step*Math.sin(v.angle-v.slip),z=p.z-step*Math.cos(v.angle-v.slip)
-  if(blocked(x,z,v.angle,v,p.y)){
-    v.angle=oldAngle
-    v.slip=0
-    step=v.speed=v.lift=0
-  }else{
-    p.x=x;p.z=z
-    v.road=nearest(x,z)
-    v.km+=Math.abs(step)*.001
+  recover(p,(x,z)=>blocked(x,z,oldAngle,v,p.y))
+  const x=p.x,z=p.z,d=v.speed*dt,dir=v.angle-v.slip
+  const hit=move(p,d*Math.sin(dir),-d*Math.cos(dir),(x,z)=>vehicleHit(x,z,v.angle,v,p.y),true)
+  const step=Math.sign(d)*Math.hypot(p.x-x,p.z-z)
+  if(hit){
+    if(hit.dx||hit.dz){
+      v.speed=Math.sign(d)*Math.hypot(hit.dx,hit.dz)/dt
+      const slip=v.angle-Math.atan2(hit.dx/d,-hit.dz/d)
+      v.slip=Math.atan2(Math.sin(slip),Math.cos(slip))
+    }else{
+      // At a dead stop normal steering has no yaw. Let the driven wheels
+      // turn the nose clear, provided the tail can swing the other way.
+      v.angle=oldAngle
+      if(!v.airborne&&Math.abs(v.speed)<1){
+        const turn=oldAngle+Math.sign(d)*v.steer*dt*(v.bus?.92:1.9)
+        if(!blocked(p.x,p.z,turn,v,p.y))v.angle=turn
+      }
+      v.slip=v.lift=0
+      v.speed=Math.abs(v.speed)>4?-Math.sign(v.speed)*Math.min(1.6,Math.abs(v.speed)*.09):0
+    }
   }
+  v.road=nearest(p.x,p.z)
+  v.km+=Math.abs(step)*.001
 
   const floor=groundHeight(p.x,p.z,p.y)
   const gravity=9.81

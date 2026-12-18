@@ -1075,7 +1075,7 @@ function terrain(x: number, z: number) {
 // Keskustie crosses the stream on an embankment over a culvert; Itäpuolentie spans the stream on an open
 // bridge with a separate west footbridge, so its profile still bridges the gap while the channel stays open.
 const culverts = [[1077.6, -130.2, -.554, .8325, 23, 6.55], [1286.5, -50.05, .3145, -.9493, 24, 15]]
-function culvert(x: number, z: number, along = 0, across = 0, onlyFill = false) {
+export function culvert(x: number, z: number, along = 0, across = 0, onlyFill = false) {
   return (onlyFill ? culverts.slice(0, 1) : culverts).some(([cx, cz, ux, uz, length, width]) =>
     Math.abs(ux * (x - cx) + uz * (z - cz)) < length + along && Math.abs(uz * (x - cx) - ux * (z - cz)) < width + across)
 }

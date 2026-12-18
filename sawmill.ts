@@ -123,7 +123,7 @@ rows([2140,100],[2185,112],[0,16],[0,16],3,line(wrapped,false,6.2))
 // The log sorting line runs down the log yard from the infeed to its cabin, with log bunks on either side.
 const sorter:[P,P]=[[2081,-250],[2041,-112]]
 // Chain-link fence along Viiantie, with gates at the main entrance and at Viiantie 72's northern drive.
-const fences:P[][]=[
+export const sawmillFences:P[][]=[
   [[1996,-333.8],[1997.9,-306.7],[2004.1,-291.9],[2008.4,-272.1],[2008.4,-251.9],[1994.4,-155.4],[1993.2,-135.6],[1995.1,-105.3],[2000.9,-69.6],[2014.2,-6.6],[2051.7,155]],
   [[2054.2,168],[2058.6,191.4],[2063.7,233.2],[2065.9,265.3],[2066.1,297.8],[2064.7,326.7],[2061.2,358.2],[2054.1,398]],
 ]
@@ -139,7 +139,6 @@ export const sawmillSolids:P[][]=[
   ...halls.map(([,poly])=>poly),
   ...piles.map(({x,z,ux,uz,length})=>rect(x,z,ux,uz,length,4.8)),
   ...stacks.map(({x,z,ux,uz,length})=>rect(x,z,ux,uz,length,2.4)),
-  ...fences.flatMap(segments).map(([[ax,az],[bx,bz]])=>{const d=Math.hypot(bx-ax,bz-az);return rect((ax+bx)/2,(az+bz)/2,(bx-ax)/d,(bz-az)/d,d,.3)}),
   ...gates.flat().map(([x,z])=>rect(x,z,1,0,.4,.4)),
   ...poles.map(([x,z])=>rect(x,z,1,0,.5,.5)),
   rect((sorter[0][0]+sorter[1][0])/2,(sorter[0][1]+sorter[1][1])/2,(sorter[1][0]-sorter[0][0])/sorterLength,(sorter[1][1]-sorter[0][1])/sorterLength,sorterLength,2.6),
@@ -308,7 +307,7 @@ export function addSawmill(scene:T.Scene,lamps:T.Vector3[]){
     cuboid([x,y+.03,z],[ux,0,uz],length*.9,.1,2.2,0x4b3d2f)
   }
   // Fences: posts every 3 m with a top, bottom and two middle rails of the chain-link.
-  for(const fence of fences)for(const [[ax,az],[bx,bz]] of segments(fence)){
+  for(const fence of sawmillFences)for(const [[ax,az],[bx,bz]] of segments(fence)){
     const d=Math.hypot(bx-ax,bz-az),k=Math.ceil(d/3)
     for(let i=0;i<k;i++){
       const x=ax+(bx-ax)*i/k,z=az+(bz-az)*i/k,u=ax+(bx-ax)*(i+1)/k,v=az+(bz-az)*(i+1)/k

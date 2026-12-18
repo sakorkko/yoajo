@@ -302,6 +302,7 @@ export function townProps(scene: THREE.Scene) {
   }
   // A column at the current pose, its arm reaching along local -x (and +x too for a twin-arm column).
   function light({ color, height, width, head, reach, top, fixture }: typeof styles.wood, twin = false) {
+    obstacle(origin.x, origin.z, 0.21, 0.21)
     cylinder(color, 0, 0.094, 0, Math.max(0.21, width), 0.19, Math.max(0.21, width))
     part(post, color, 0, height / 2 + 0.06, 0, width, height, width)
     block(0x687379, -0.07, 0.68, 0, 0.027, 0.37, 0.086)

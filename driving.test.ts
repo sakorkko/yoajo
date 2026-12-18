@@ -1,8 +1,8 @@
 import {beforeEach,expect,test} from 'vitest'
-import {drive,place,vehicle} from './driving.js'
+import {advance,drive,place,vehicle} from './driving.js'
 import {point} from './stage.js'
 import {at,outlines} from './sideroads.js'
-import {blocked,cover,groundHeight,onGrass,region} from './surfaces.js'
+import {blocked,cover,groundHeight,obstacle,onGrass,region} from './surfaces.js'
 import {setWinter} from './season.js'
 import town from './town.js'
 
@@ -98,6 +98,82 @@ test('driving off the road stops at the first obstacle',()=>{
   vehicle.angle+=Math.PI/2
   run(20,{gas:true})
   expect(vehicle.speed).toBe(0)
+})
+
+test('Jurvanoja freezes at the stream surface and opens only in winter',()=>{
+  const x=1220,z=-57
+  setWinter(false)
+  expect(cover(x,z)).toBe('solid')
+  expect(blocked(x,z,0,vehicle)).toBe(true)
+  setWinter(true)
+  expect(cover(x,z)).toBe('ice')
+  vehicle.pos.set(x,groundHeight(x,z),z)
+  vehicle.angle=Math.PI/2
+  expect(run(2,{gas:true})).toBeGreaterThan(5)
+  expect(vehicle.pos.y).toBeCloseTo(27.3)
+})
+
+test('the stream passes below both open decks but not through the culvert or bridge abutments',()=>{
+  const a=Math.atan2(.95,-.31)
+  vehicle.pos.set(1268,27.3,-56)
+  vehicle.angle=a;vehicle.speed=12
+  run(2.6)
+  expect(vehicle.pos.x).toBeGreaterThan(1292)
+  expect(vehicle.pos.y).toBeCloseTo(27.3)
+  expect(groundHeight(1286.5,-50,30)).toBeGreaterThan(30)
+  expect(blocked(1286.5,-50,a,{bus:true},27.3)).toBe(true)
+  expect(blocked(1289.4,-59,a,vehicle,27.3)).toBe(true)
+  expect(blocked(1077.6,-130.2,a,vehicle,27.3)).toBe(true)
+  expect(groundHeight(1077.6,-130.2)).toBeGreaterThan(31)
+})
+
+test('a trunk between raster pixels stops a car but lets it reverse and turn away',()=>{
+  obstacle(120,400,.46,.46)
+  vehicle.pos.set(120,groundHeight(120,406),406)
+  vehicle.angle=0;vehicle.speed=10
+  run(1,{gas:true})
+  const stop=vehicle.pos.z
+  expect(stop).toBeGreaterThan(402)
+  expect(vehicle.speed).toBe(0)
+  run(1.5,{brake:true,input:1})
+  expect(vehicle.pos.z).toBeGreaterThan(stop+1)
+  expect(vehicle.angle).toBeLessThan(0)
+})
+
+test('a shallow scrape keeps moving along the wall',()=>{
+  obstacle(185,400,10,60)
+  vehicle.pos.set(178,groundHeight(178,410),410)
+  vehicle.angle=.18;vehicle.speed=12
+  run(1,{gas:true})
+  expect(vehicle.pos.x).toBeLessThan(180)
+  expect(vehicle.pos.z).toBeLessThan(399)
+  expect(vehicle.speed).toBeGreaterThan(11)
+})
+
+test('turning with the throttle held frees a stopped bumper from a trunk',()=>{
+  obstacle(150,400,.46,.46)
+  vehicle.pos.set(150,groundHeight(150,406),406)
+  vehicle.angle=0;vehicle.speed=10
+  run(1,{gas:true})
+  run(2,{gas:true,input:-1})
+  expect(vehicle.pos.x).toBeLessThan(149)
+  expect(vehicle.speed).toBeGreaterThan(1)
+})
+
+test('a stationary ride inside the sawmill office returns to clear ground',()=>{
+  const p=vehicle.pos
+  p.set(2079,groundHeight(2079,-444),-444)
+  expect(blocked(p.x,p.z,vehicle.angle,vehicle,p.y)).toBe(true)
+  run(.01)
+  expect(blocked(p.x,p.z,vehicle.angle,vehicle,p.y)).toBe(false)
+  expect(Math.hypot(p.x-2079,p.z+444)).toBeLessThan(8)
+})
+
+test('one long step cannot cross the thin fence on Viiantie',()=>{
+  vehicle.pos.set(1992,groundHeight(1992,-320),-320)
+  vehicle.angle=Math.PI/2;vehicle.speed=50
+  advance(vehicle,.16,vehicle.angle)
+  expect(vehicle.pos.x).toBeLessThan(1997)
 })
 
 test('every side road is paved out to its edges, flares included',()=>{

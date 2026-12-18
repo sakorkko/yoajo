@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {altitude} from './elevation.js'
 import {obstacle} from './surfaces.js'
 import {waterMaterial} from './bridge.js'
+import {ICE_LEVEL} from './pier.js'
 import town from './town.js'
 
 // Local 2D frame along a straight road/path crossing: `s` runs northbound along (ux, uz), `o` runs east along (ex, ez).
@@ -26,7 +27,11 @@ const under:Frame={cx:1203.09,cz:193.72,ux:.3242,uz:-.9460,ex:.9460,ez:.3242}
 
 const streamSpan=8.6,footSpan=8.54,blendSpan=12
 const underPortal=3.8,underBlend=13.5,underSplitY=30.8
-const waterY=27.3
+export const streamY=27.3
+export const streamRails=[-1,1].flatMap(side=>[
+  {line:[-1,1].map(end=>toWorld(stream,end*(streamSpan+.3),side*4.15)),width:.45},
+  {line:[-1,1].map(end=>toWorld(foot,end*(footSpan+.2),side*1.72)),width:.3},
+])
 
 function deckLine(f:Frame,half:number){
   const a=altitude(...toWorld(f,-half,0))-.69,b=altitude(...toWorld(f,half,0))-.69
@@ -40,6 +45,7 @@ const underDeck=deckLine(under,underBlend)
 // Deck height for the stream road bridge, west footbridge, and the upper road deck over the Hakkauksentie underpass.
 // When `y` is below `underSplitY`, the underpass returns undefined so vehicles on the lower cycleway follow the tunnel floor.
 export function crossingHeight(x:number,z:number,y?:number){
+  if(y!==undefined&&y<=ICE_LEVEL)return
   const [ss,so]=toLocal(stream,x,z)
   if(Math.abs(ss)<=blendSpan&&Math.abs(so)<=4.6)return roadDeck(ss)
   const [fs,fo]=toLocal(foot,x,z)
@@ -52,14 +58,22 @@ export function crossingHeight(x:number,z:number,y?:number){
 
 // Two-level collision at the Hakkauksentie underpass: upper road railings stop traffic above, while lower tunnel
 // concrete walls and flared wing walls guide path users underneath (and reject tall coaches).
-export function crossingBlocked(x:number,z:number,y?:number,bus=false){
+export function crossingBlocked(x:number,z:number,y?:number,bus=false,r=0){
+  // The concrete ends are solid down to the bed. The two open spans
+  // have just over two metres under their beams at ice level.
+  if(y!==undefined&&y<=ICE_LEVEL){
+    const [ss,so]=toLocal(stream,x,z),[fs,fo]=toLocal(foot,x,z)
+    const top=y+(bus?3.5:1.9)
+    if(Math.abs(so)<4.9+r&&Math.abs(ss)<10.65+r&&(Math.abs(ss)+r>8.25||top>roadDeck(ss)-.67))return true
+    if(Math.abs(fo)<2.25+r&&Math.abs(fs)<10.44+r&&(Math.abs(fs)+r>8.24||top>footDeck(fs)-.45))return true
+  }
   const [s,o]=toLocal(under,x,z)
   if(Math.abs(s)>underBlend||Math.abs(o)>9.5)return false
-  if(y===undefined||y>=underSplitY)return Math.abs(o)>3.92&&Math.abs(o)<4.58
-  if(Math.abs(o)<5.3)return bus||Math.abs(s)>1.86
+  if(y===undefined||y>=underSplitY)return Math.abs(o)>3.92-r&&Math.abs(o)<4.58+r
+  if(Math.abs(o)<5.3)return bus||Math.abs(s)>1.86-r
   const t=(Math.abs(o)-5.3)/3.7
   const wall=1.95+t*2.4
-  return Math.abs(s)>wall-.15&&Math.abs(s)<wall+.65
+  return Math.abs(s)>wall-.15-r&&Math.abs(s)<wall+.65+r
 }
 
 // Build the stream bridge, its separate west footbridge, the stream water surface, and the Hakkauksentie underpass.
@@ -161,7 +175,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
     waterMaterial(stream.cx-4.7*stream.ex,stream.cz-4.7*stream.ez,stream.ux,stream.uz,70,2,true)
   )
   water.rotation.x=-Math.PI/2
-  water.position.y=waterY
+  water.position.y=streamY
   water.receiveShadow=true
   scene.add(water)
 
@@ -194,9 +208,6 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
       const s=-8.32+k*16.64/8,y=roadDeck(s)
       addBox(stream,s,side*4.12,y+.48,.075,.96,.075,sage)
     }
-    // Bridge railing obstacle collider.
-    const [bx,bz]=toWorld(stream,0,side*4.15)
-    obstacle(bx,bz,.45,2*streamSpan+.6,-Math.atan2(stream.ux,stream.uz))
 
     // Approach W-beam guard rails bolted into the outer faces of the 4 concrete pylons, dipping into the grass at far ends.
     for(const dir of [-1,1]){
@@ -259,8 +270,6 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
       const y=footDeck(s)
       addBox(foot,s,side*1.72,y+.71,.02,.94,.02,galv)
     }
-    const [fx,fz]=toWorld(foot,0,side*1.72)
-    obstacle(fx,fz,.3,2*footSpan+.4,-Math.atan2(foot.ux,foot.uz))
 
     // Footbridge approach 3-bar horizontal steel railings (~9 m on both north & south approaches).
     for(const dir of [-1,1]){

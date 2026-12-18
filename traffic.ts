@@ -200,10 +200,10 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
       const p=v.pos
       if(Math.abs(kickX)+Math.abs(kickZ)>.05){
         const x=p.x+kickX*dt,z=p.z+kickZ*dt
-        if(!blocked(x,z,v.angle,v)){
-          p.x=x;p.z=z;v.road=nearest(x,z)
+        const angle=v.angle+spin*dt
+        if(!blocked(x,z,angle,v,p.y)){
+          p.x=x;p.z=z;v.angle=angle;v.road=nearest(x,z)
         }
-        v.angle+=spin*dt
         const damping=Math.exp(-5*dt)
         kickX*=damping;kickZ*=damping;spin*=damping
       }
@@ -256,11 +256,15 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
           }
         }
         car.speed=0;car.wait=1.6
-        v.speed=v.lift=v.slip=0
         const x=p.x+nx*(depth+.04),z=p.z+nz*(depth+.04)
-        if(!blocked(x,z,v.angle,v)){
+        if(!blocked(x,z,v.angle,v,p.y)){
           p.x=x;p.z=z;v.road=nearest(x,z)
+        }else{
+          // Pinned against scenery: let the player drive out along or away from the contact.
+          const dir=v.angle-v.slip
+          if(v.speed*(nx*Math.sin(dir)-nz*Math.cos(dir))>=0)continue
         }
+        v.speed=v.lift=v.slip=0
         if(impact>1){
           const force=Math.min(impact*.58,v.cycling?7:3)
           kickX=nx*force;kickZ=nz*force

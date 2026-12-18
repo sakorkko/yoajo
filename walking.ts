@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
-import {groundHeight,pointBlocked} from './surfaces.js'
+import {disc,groundHeight,pointBlocked} from './surfaces.js'
 import type {Vehicle} from './driving.js'
+import {move,recover} from './collide.js'
 
 export const WALK_SPEED=1.6
 export const SPRINT_SPEED=5.5
@@ -47,23 +48,26 @@ export function carDims(v:Parked){
   return {w:v.bus?1.31:v.cycling?.56:.97,l:v.bus?6:v.cycling?.97:2.22}
 }
 
-// Horizontal distance from (x, z) to the outer edge of the vehicle's oriented bounding box.
-export function carDistance(x:number,z:number,v:Parked){
+// Offset from the nearest point of the parked vehicle's footprint.
+function carOffset(x:number,z:number,v:Parked){
   const dx=x-v.pos.x,dz=z-v.pos.z
   const c=Math.cos(v.angle),s=Math.sin(v.angle)
-  const lx=dx*c+dz*s,lz=dx*s-dz*c
   const {w,l}=carDims(v)
-  return Math.hypot(Math.max(0,Math.abs(lx)-w),Math.max(0,Math.abs(lz)-l))
+  const a=T.MathUtils.clamp(dx*c+dz*s,-w,w),b=T.MathUtils.clamp(dx*s-dz*c,-l,l)
+  const ox=dx-a*c-b*s,oz=dz-a*s+b*c
+  return {x:ox,z:oz,d:Math.hypot(ox,oz)}
 }
 
-const ring=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4)*FOOT_RADIUS,Math.sin(i*Math.PI/4)*FOOT_RADIUS] as const)
+function footHit(x:number,z:number,y?:number,v?:Parked){
+  if(v){
+    const offset=carOffset(x,z,v),d=offset.d
+    if(d<FOOT_RADIUS)return {nx:d?offset.x/d:0,nz:d?offset.z/d:0,depth:FOOT_RADIUS-d}
+  }
+  return disc(x,z,FOOT_RADIUS,y)
+}
 
-// Circle collision against the world raster, crossings and the parked player vehicle.
 export function footBlocked(x:number,z:number,y?:number,v?:Parked){
-  if(v&&carDistance(x,z,v)<FOOT_RADIUS)return true
-  if(pointBlocked(x,z,y))return true
-  for(const [ox,oz] of ring)if(pointBlocked(x+ox,z+oz,y))return true
-  return false
+  return !!footHit(x,z,y,v)
 }
 
 export function canExitCar(v:Pick<Vehicle,'speed'>){
@@ -71,7 +75,7 @@ export function canExitCar(v:Pick<Vehicle,'speed'>){
 }
 
 export function canEnterCar(w:Walker,v:Parked){
-  return w.active&&carDistance(w.pos.x,w.pos.z,v)<=ENTER_RANGE&&Math.abs(w.pos.y-v.pos.y)<3
+  return w.active&&carOffset(w.pos.x,w.pos.z,v).d<=ENTER_RANGE&&Math.abs(w.pos.y-v.pos.y)<3
 }
 
 // Place the player beside the parked vehicle on the driver's side, falling back around the perimeter.
@@ -111,6 +115,7 @@ function wrapAngle(a:number){
 
 // Advance on-foot horizontal movement, wall sliding, ground following and jump physics.
 export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Parked){
+  recover(w.pos,(x,z)=>footBlocked(x,z,w.pos.y,v))
   let f=input.forward,r=input.right
   const mag=Math.hypot(f,r)
   if(mag>1){f/=mag;r/=mag}
@@ -123,14 +128,7 @@ export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Parked){
     const dx=f*Math.sin(w.yaw)+r*Math.cos(w.yaw)
     const dz=-f*Math.cos(w.yaw)+r*Math.sin(w.yaw)
     const ox=w.pos.x,oz=w.pos.z
-    const nx=ox+dx*moveSpeed*dt,nz=oz+dz*moveSpeed*dt
-    if(!footBlocked(nx,nz,w.pos.y,v)){
-      w.pos.x=nx;w.pos.z=nz
-    }else if(!footBlocked(nx,oz,w.pos.y,v)){
-      w.pos.x=nx
-    }else if(!footBlocked(ox,nz,w.pos.y,v)){
-      w.pos.z=nz
-    }
+    move(w.pos,dx*moveSpeed*dt,dz*moveSpeed*dt,(x,z)=>footHit(x,z,w.pos.y,v))
     moved=Math.hypot(w.pos.x-ox,w.pos.z-oz)
     w.distance+=moved
     if(moved>1e-5)w.phase+=moved*(w.sprint?2.1:3.2)

@@ -1,7 +1,7 @@
 import {beforeEach,expect,test} from 'vitest'
 import {drive,place,vehicle} from './driving.js'
 import {point} from './stage.js'
-import {groundHeight} from './surfaces.js'
+import {groundHeight,obstacle} from './surfaces.js'
 import {canEnterCar,createWalker,enterCar,exitCar,footBlocked,stepWalk} from './walking.js'
 
 function walk(w:ReturnType<typeof createWalker>,seconds:number,{forward=0,right=0,sprint=false,jump=false}={},car?:typeof vehicle){
@@ -25,6 +25,16 @@ test('walking into a wall stops you',()=>{
   const lastStep=stepWalk(w,1/120,{forward:1,right:0,sprint:true,jump:false},vehicle)
   expect(lastStep).toBe(0)
   expect(footBlocked(w.pos.x,w.pos.z,w.pos.y,vehicle)).toBe(false)
+})
+
+test('a walker inside a trunk can step clear and walk away',()=>{
+  const w=createWalker()
+  obstacle(100.25,400.25,.46,.46)
+  w.pos.set(100.25,groundHeight(100.25,400.25),400.25)
+  walk(w,.1)
+  expect(footBlocked(w.pos.x,w.pos.z,w.pos.y)).toBe(false)
+  w.yaw=Math.atan2(w.pos.x-100.25,400.25-w.pos.z)
+  expect(walk(w,1,{forward:1})).toBeGreaterThan(1.5)
 })
 
 test('a jump rises roughly a metre and lands at ground height',()=>{

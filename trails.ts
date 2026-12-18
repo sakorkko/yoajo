@@ -27,16 +27,19 @@ export function trails(scene:T.Scene){
   const head=uniform(0)
   // Per mark: pattern, strength and the distance along the trail at its start and end (u runs across, v from end to start).
   const mark=attribute<'vec4'>('trail','vec4'),kind=mark.x
-  const q=uv().x.mul(2).sub(1),d=mix(mark.w,mark.z,uv().y),lug=fract(d.div(PITCH)),sharp=smoothstep(.5,.15,fwidth(d).div(PITCH))
-  const tyre=smoothstep(1,.6,abs(q)).mul(fract(lug.add(abs(q).mul(.6))).lessThan(.5).select(.8,1))
-  const track=smoothstep(1,.8,abs(q)).mul(mix(.8,smoothstep(.15,.4,lug).mul(smoothstep(.85,.6,lug)).mul(.35).add(.65),sharp))
-  const ski=q.mul(q).oneMinus().pow(2)
-  const sole=(at:number,reach:number,wide:number)=>smoothstep(1,.7,length(vec2(q.mul(wide),d.sub(at).div(reach))))
+  // 1 up to `lo`, easing to 0 at `hi` (Metal leaves smoothstep with swapped edges undefined). Multisampling can
+  // shade a thin mark outside its quad, so every shape stays within 0..1 for any uv.
+  const fall=(lo:number,hi:number,x:T.Node<'float'>)=>smoothstep(lo,hi,x).oneMinus()
+  const q=uv().x.mul(2).sub(1),d=mix(mark.w,mark.z,uv().y),lug=fract(d.div(PITCH)),sharp=fall(.15,.5,fwidth(d).div(PITCH))
+  const tyre=fall(.6,1,abs(q)).mul(fract(lug.add(abs(q).mul(.6))).lessThan(.5).select(.8,1))
+  const track=fall(.8,1,abs(q)).mul(mix(.8,smoothstep(.15,.4,lug).mul(fall(.6,.85,lug)).mul(.3).add(.7),sharp))
+  const ski=q.mul(q).oneMinus().max(0).pow(2)
+  const sole=(at:number,reach:number,wide:number)=>fall(.7,1,length(vec2(q.mul(wide),d.sub(at).div(reach))))
   const foot=max(sole(.64,.34,1),sole(.17,.17,1.2))
   const shape=kind.lessThan(.5).select(tyre,kind.lessThan(1.5).select(track,kind.lessThan(2.5).select(ski,foot)))
   const age=head.sub(instanceIndex.toFloat()).add(N-1).mod(N).div(N)
-  material.colorNode=vec3(.6,.68,.84)
-  material.opacityNode=shape.mul(mark.y).mul(smoothstep(1,.55,age)).mul(smoothstep(200,90,positionView.z.negate()))
+  material.colorNode=vec3(.5,.58,.8)
+  material.opacityNode=shape.mul(mark.y).mul(fall(.55,1,age)).mul(fall(90,200,positionView.z.negate()))
   const mesh=new T.InstancedMesh(plane,material,N)
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   // Unwritten marks are collapsed to a point; drawing them costs less than keeping a count in step.
@@ -59,7 +62,7 @@ export function trails(scene:T.Scene){
   }
   const press=(x:number,z:number,y:number)=>{
     const ground=cover(x,z,y)
-    return ground==='snow'?1:ground==='ice'?.35:0
+    return ground==='snow'?1:ground==='ice'?.55:0
   }
 
   // Where each contact last left a mark, and how far along its trail that was.
@@ -87,7 +90,7 @@ export function trails(scene:T.Scene){
         const strength=v.airborne||lz<0&&v.lift>.3?0:press(x,z,p.y)
         const t=last[i],gap=t?Math.hypot(x-t.x,z-t.z):Infinity
         if(!strength)last[i]=undefined
-        else if(gap>3)last[i]={x,z,d:0}
+        else if(gap>8)last[i]={x,z,d:0}
         else if(gap>=STEP){
           lay(t!.x,t!.z,x,z,p.y,width,type,strength,t!.d,t!.d+gap)
           t!.x=x;t!.z=z;t!.d=(t!.d+gap)%(PITCH*1000)

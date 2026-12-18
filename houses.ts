@@ -157,4 +157,11 @@ export const houses:Record<number,Look>={
   378:['home','siding',0x47687f,0x30353f,0xf0f1f0,3.4,.68],
   // Lapinniemen päiväkoti yard shed (white siding, dark roof)
   305:['shed','siding',0xeceee8,0x45494e,0xf4f4f0,2.4,.28],
+  // Keskustie roundabout and Museotie riverside sheds
+  162:['shed','siding',0x8e2f2c,0xa9adb0,0xf0eee8,2.4,.3],
+  112:['home','siding',0x8f3330,0xb4b8b8,0xf0eee8,2.7,.18],
+  265:['shed','siding',0x8c302e,0x9a9a96,0xf0eee8,2.2,.3],
+  224:['shed','siding',0xa9adb0,0xc8cacb,0xf2f2f0,2.4,.2],
+  262:['shed','siding',0xa9adb0,0xc8cacb,0xf2f2f0,2.2,.25],
+  97:['home','siding',0x8a302e,0xa8aaa8,0xf0eee8,2.8,.3],
 }

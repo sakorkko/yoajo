@@ -125,3 +125,5 @@ a{color:inherit}
 #air{position:absolute;right:calc(var(--pad) + env(safe-area-inset-right));top:calc(var(--pad) + env(safe-area-inset-top) + 52px);font-size:11px;letter-spacing:1.6px;color:var(--accent);text-shadow:0 2px 6px black}
 
 dialog{width:min(980px,94vw)}#atlas{width:min(54%,57vh)}#description{color:var(--accent);min-height:1.6em}@media(max-width:550px){#atlas{width:min(100%,34vh)}}
+#volumeRow{display:flex;align-items:center;gap:12px;background:#1b2b42;padding:9px 12px;margin-bottom:8px;border-radius:6px;font-weight:800;text-transform:uppercase}
+#volume{flex:1;accent-color:var(--accent)}

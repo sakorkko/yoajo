@@ -5,6 +5,7 @@ import {region,blocked,cover,groundHeight} from './surfaces.js'
 import {setWinter,winter} from './season.js'
 import * as T from 'three/webgpu'
 import {createAudio} from './audio.js'
+import {getVolume,setVolume} from './volume.js'
 import {createRadio} from './radio.js'
 import {createCar,createTrike} from './car.js'
 import {addNature} from './nature.js'
@@ -163,6 +164,9 @@ function setHud(on:boolean){
   el('hudToggle').textContent=on?'HUD on':'HUD off'
 }
 el('hudToggle').onclick=()=>setHud(el('hud').classList.contains('off'))
+const volumeSlider=el('volume') as HTMLInputElement
+volumeSlider.value=String(getVolume())
+volumeSlider.oninput=()=>setVolume(Number(volumeSlider.value))
 world.addEventListener('click',()=>{if(el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)setHud(true)})
 function setPaint(color:string){coupe.setPaint(color);trike.setPaint(color)}
 scene.add(car)

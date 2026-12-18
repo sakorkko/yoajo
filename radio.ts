@@ -1,3 +1,5 @@
+import { output } from './volume.js'
+
 const eighth = 30 / 98
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
 
@@ -27,7 +29,7 @@ export function createRadio() {
   const audio = new AudioContext()
   const master = audio.createGain()
   master.gain.value = 0
-  master.connect(audio.destination)
+  master.connect(output(audio))
 
   const pads = audio.createBiquadFilter()
   pads.frequency.value = 970

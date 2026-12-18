@@ -4,6 +4,7 @@ import {causeway,laneOffset} from './roads.js'
 import {point,heading,island,kerbOffset,polar,routeStart,section,paint} from './stage.js'
 import {blocked,groundHeight} from './surfaces.js'
 import town from './town.js'
+import {level} from './volume.js'
 import {carDims} from './walking.js'
 import type * as driving from './driving.js'
 
@@ -151,7 +152,6 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   cars.forEach((car,i)=>car.ahead=cars[(i+1)%count])
   // Only the most recent impact gets a reaction, even in a pile-up.
   const shout=new Audio('./perkele.mp3')
-  shout.volume=.74
   const reaction=new T.Group()
   const sleeve=new T.Mesh(new T.CapsuleGeometry(.085,.29,6,12),new T.MeshStandardMaterial({color:0x28528e}))
   sleeve.rotation.z=-1.42;sleeve.position.set(.16,.02,0)
@@ -252,6 +252,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
           reaction.rotation.y=side<0?Math.PI:0
           if(!shout.muted){
             shout.currentTime=0
+            shout.volume=.74*level()
             shout.play().catch(()=>{})
           }
         }

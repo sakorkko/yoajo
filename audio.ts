@@ -1,3 +1,4 @@
+import { output } from './volume.js'
 import sledURL from './skidoo-sound.ts?worker&url'
 
 const TAU = 2 * Math.PI
@@ -45,9 +46,10 @@ export function createAudio() {
   if (!AudioContext) return { update() {}, thump() {}, silence() {}, horn() {}, stopHorn() {} }
   const audio = new AudioContext()
   if (audio.state === 'suspended') audio.resume().catch(() => {})
+  const out = output(audio)
 
   // The horn stays independent so cycling never opens the engine mix.
-  const horns = gain(audio, 0, audio.destination)
+  const horns = gain(audio, 0, out)
   const brass = gain(audio, 0, horns)
   const reed = gain(audio, 0, horns)
   for (const hz of [398, 503]) {
@@ -87,7 +89,7 @@ export function createAudio() {
     reed.gain.setTargetAtTime(0, now, .006)
   }
 
-  const master = gain(audio, 0, audio.destination)
+  const master = gain(audio, 0, out)
   const mix = audio.createDynamicsCompressor()
   mix.threshold.value = -18
   mix.knee.value = 20

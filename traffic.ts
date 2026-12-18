@@ -1,12 +1,12 @@
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {causeway,laneOffset} from './roads.js'
-import {point,heading,island,kerbOffset,routeStart,section,paint} from './stage.js'
+import {point,heading,island,kerbOffset,polar,routeStart,section,paint} from './stage.js'
 import {blocked,groundHeight} from './surfaces.js'
 import town from './town.js'
 import type * as driving from './driving.js'
 
-interface Car{mesh:T.Object3D,bus:boolean,half:number,width:number,rear:T.MeshBasicMaterial,dir:number,bridge:boolean,start:number,end:number,s:number,cruise:number,speed:number,wait:number,angle:number,ahead?:Car}
+interface Car{mesh:T.Object3D,bus:boolean,half:number,width:number,rear:T.MeshBasicMaterial,u:number,cruise:number,speed:number,wait:number,angle:number,ahead?:Car}
 
 // Build a single coloured mesh per body style, shared by every matching car.
 function body(color:number,wagon:number){
@@ -45,22 +45,58 @@ function body(color:number,wagon:number){
 
 const [[x0,z0],[x1,z1]]=town.bridge
 const bearing=Math.atan2(x1-x0,z0-z1)
-function locate(car:Car){
-  const {s,dir,bridge,mesh,width}=car
+// A car keeping right in its lane, dir 1 towards the roundabout, s stations along the route or metres along the bridge's line.
+function lane(bridge:boolean,dir:number,s:number,width:number){
   const refuge=bridge?0:island(s)
   const offset=dir*Math.max(laneOffset(bridge?causeway.half:Math.min(section(s).half,kerbOffset(s,dir)),width),refuge&&refuge+width+.1)
-  let angle
-  if(bridge){
-    angle=bearing
-    const x=x0+s*Math.sin(angle)+offset*Math.cos(angle)
-    const z=z0-s*Math.cos(angle)+offset*Math.sin(angle)
-    mesh.position.set(x,groundHeight(x,z),z)
+  const angle=bridge?bearing:heading(s)
+  const p=bridge?new T.Vector3(x0+s*Math.sin(angle)+offset*Math.cos(angle),0,z0-s*Math.cos(angle)+offset*Math.sin(angle)):point(s,offset)
+  if(bridge)p.y=groundHeight(p.x,p.z)
+  return {p,angle:angle+(dir<0?Math.PI:0)}
+}
+// Traffic drives one loop, so nobody vanishes at the roundabout: down the route, right onto Siltatie and over the bridge,
+// back over it, three quarters round the roundabout and up the route again. Cars turn on the spot at the far ends.
+const routeEnd=1266,bridgeEnd=660,routeFar=routeStart+3,bridgeFar=-202
+// The two turns through the roundabout for a car of the given width, along the ring's centreline where the arms meet it.
+function turns(width:number){
+  const at=(bridge:boolean,dir:number,s:number)=>lane(bridge,dir,s,width).p.setY(0)
+  const ring=(...bearings:number[])=>bearings.map(b=>{
+    const [x,z]=polar(b,15.5)
+    return new T.Vector3(x,0,z)
+  })
+  return [
+    [at(false,1,routeEnd),at(false,1,routeEnd+6),...ring(345),at(true,-1,bridgeEnd+6),at(true,-1,bridgeEnd)],
+    [at(true,1,bridgeEnd),at(true,1,bridgeEnd+6),...ring(265,235,205,175,145,115,85,55),at(false,-1,routeEnd+6),at(false,-1,routeEnd)],
+  ].map(points=>new T.CatmullRomCurve3(points,false,'centripetal'))
+}
+const carTurns=turns(.9),busTurns=turns(1.31)
+const legs:({length:number}&({turn:number}|{bridge:boolean,dir:number,from:number}))[]=[
+  {bridge:false,dir:1,from:routeFar,length:routeEnd-routeFar},
+  {turn:0,length:carTurns[0].getLength()},
+  {bridge:true,dir:-1,from:bridgeEnd,length:bridgeEnd-bridgeFar},
+  {bridge:true,dir:1,from:bridgeFar,length:bridgeEnd-bridgeFar},
+  {turn:1,length:carTurns[1].getLength()},
+  {bridge:false,dir:-1,from:routeEnd,length:routeEnd-routeFar},
+]
+const loop=legs.reduce((sum,leg)=>sum+leg.length,0)
+function locate(car:Car){
+  let t=car.u,i=0
+  // Rounding can leave t a hair past the last leg.
+  for(;i<legs.length-1&&t>=legs[i].length;i++)t-=legs[i].length
+  const leg=legs[i]
+  if('turn' in leg){
+    const curve=(car.bus?busTurns:carTurns)[leg.turn],f=t/leg.length
+    const p=curve.getPointAt(f),d=curve.getTangentAt(f)
+    car.mesh.position.set(p.x,groundHeight(p.x,p.z),p.z)
+    car.angle=Math.atan2(d.x,-d.z)
+    car.cruise=8
   }else{
-    angle=heading(s)
-    mesh.position.copy(point(s,offset))
+    const {p,angle}=lane(leg.bridge,leg.dir,leg.from+leg.dir*t,car.width)
+    car.mesh.position.copy(p)
+    car.angle=angle
+    car.cruise=leg.bridge?14:10
   }
-  car.angle=angle+(dir<0?Math.PI:0)
-  mesh.rotation.y=-car.angle
+  car.mesh.rotation.y=-car.angle
 }
 
 // Test both vehicles' longitudinal and lateral axes, retaining the shortest exit.
@@ -94,29 +130,24 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   const lens=new T.BoxGeometry(.4,.13,.05),beam=new T.PlaneGeometry(5,10)
   const roundLamp=new T.CircleGeometry(.117,24).rotateY(Math.PI)
   const cars:Car[]=[]
-  for(const bridge of [false,true])for(const dir of [-1,1]){
-    const start=bridge?-202:routeStart+3,end=bridge?621:1266,count=bridge?3:6
-    const lane:Car[]=[]
-    for(let i=0;i<count;i++){
-      const bus=bridge?i===2:i===4
-      const half=bus?6:2.16,width=bus?1.31:.9
-      const mesh=(bus?coaches[dir>0?1:0]:models[cars.length%models.length]).clone()
-      const rear=new T.MeshBasicMaterial({color:0xff1225})
-      for(const side of [-1,1])for(const front of [true,false]){
-        const lamp=new T.Mesh(bus&&front?roundLamp:lens,front?head:rear)
-        if(bus&&!front)lamp.scale.set(.6,1.6,1)
-        lamp.position.set(side*(bus?.88:.64),bus?.94:.7,(front?-1:1)*(bus?6.01:2.137))
-        mesh.add(lamp)
-      }
-      const glow=new T.Mesh(beam,pool)
-      glow.rotation.x=-Math.PI/2;glow.position.set(0,.075,-half-4.54);mesh.add(glow)
-      const cruise=bridge?14:10
-      const s=start+(i+(dir===1?.79:.28))*(end-start)/count
-      const car:Car={mesh,bus,half,width,rear,dir,bridge,start,end,s,cruise,speed:cruise,wait:0,angle:0}
-      locate(car);scene.add(mesh);lane.push(car);cars.push(car)
+  const count=18
+  for(let i=0;i<count;i++){
+    const bus=i%4===2
+    const half=bus?6:2.16,width=bus?1.31:.9
+    const mesh=(bus?coaches[(i>>2)%2]:models[cars.length%models.length]).clone()
+    const rear=new T.MeshBasicMaterial({color:0xff1225})
+    for(const side of [-1,1])for(const front of [true,false]){
+      const lamp=new T.Mesh(bus&&front?roundLamp:lens,front?head:rear)
+      if(bus&&!front)lamp.scale.set(.6,1.6,1)
+      lamp.position.set(side*(bus?.88:.64),bus?.94:.7,(front?-1:1)*(bus?6.01:2.137))
+      mesh.add(lamp)
     }
-    lane.forEach((car,i)=>car.ahead=lane[(i+dir+count)%count])
+    const glow=new T.Mesh(beam,pool)
+    glow.rotation.x=-Math.PI/2;glow.position.set(0,.075,-half-4.54);mesh.add(glow)
+    const car:Car={mesh,bus,half,width,rear,u:i*loop/count,cruise:0,speed:0,wait:0,angle:0}
+    locate(car);car.speed=car.cruise;scene.add(mesh);cars.push(car)
   }
+  cars.forEach((car,i)=>car.ahead=cars[(i+1)%count])
   // Only the most recent impact gets a reaction, even in a pile-up.
   const shout=new Audio('./perkele.mp3')
   shout.volume=.74
@@ -164,8 +195,8 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         kickX*=damping;kickZ*=damping;spin*=damping
       }
       for(const car of cars){
-        const {dir,start,end,cruise,mesh}=car
-        const gap=T.MathUtils.euclideanModulo((car.ahead!.s-car.s)*dir,end-start)
+        const {cruise,mesh}=car
+        const gap=T.MathUtils.euclideanModulo(car.ahead!.u-car.u,loop)
         const above=p.y-mesh.position.y>(car.bus?3.5:1.55)
         if(car.wait>0){
           const dx=p.x-mesh.position.x,dz=p.z-mesh.position.z
@@ -191,15 +222,15 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         }
         const target=car.wait?0:Math.min(cruise,Math.max(0,clearance*.8))
         car.speed=Math.min(target,car.speed+dt*2.6)
-        const previous=car.s
-        car.s=start+T.MathUtils.euclideanModulo(car.s+car.speed*dt*dir-start,end-start)
+        const previous=car.u
+        car.u=T.MathUtils.euclideanModulo(car.u+car.speed*dt,loop)
         locate(car)
         if(above)continue
         const hit=contact(v,car)
         if(!hit)continue
         const {nx,nz,depth}=hit
         const impact=Math.abs(v.speed)+car.speed
-        car.s=previous;locate(car)
+        car.u=previous;locate(car)
         if(!remaining&&impact>.2){
           remaining=2.7
           const side=(p.x-mesh.position.x)*Math.cos(car.angle)+(p.z-mesh.position.z)*Math.sin(car.angle)>0?1:-1

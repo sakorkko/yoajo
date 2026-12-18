@@ -1,0 +1,56 @@
+// Evaluates models/*.sculta into meshopt-compressed public/models/*.glb.
+import { execFile } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import { Logger, NodeIO } from '@gltf-transform/core'
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
+import { dedup, flatten, join, meshopt, quantize, weld } from '@gltf-transform/functions'
+import { MeshoptEncoder } from 'meshoptimizer'
+
+const exec = promisify(execFile)
+const outDir = 'public/models'
+fs.mkdirSync(outDir, { recursive: true })
+
+await MeshoptEncoder.ready
+const io = new NodeIO()
+  .setLogger(new Logger(Logger.Verbosity.SILENT))
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ 'meshopt.encoder': MeshoptEncoder })
+
+const files = fs.readdirSync('models').filter(f => f.endsWith('.sculta')).sort()
+const sculta = path.resolve('node_modules/.bin/sculta')
+
+// Skip rebuild when the .glb is newer than both its .sculta source and this script.
+const scriptMtime = fs.statSync(new URL(import.meta.url)).mtimeMs
+const queue = [...files]
+
+async function build(file) {
+  const name = path.basename(file, '.sculta')
+  const src = path.join('models', file)
+  const dst = path.join(outDir, `${name}.glb`)
+  const srcMtime = Math.max(fs.statSync(src).mtimeMs, scriptMtime)
+  if (fs.existsSync(dst) && fs.statSync(dst).mtimeMs >= srcMtime) return
+  const tmp = path.join(outDir, `.${name}.${process.pid}.glb`)
+  try {
+    await exec(sculta, ['eval', '--strict', '--scene', '-o', tmp, src], { maxBuffer: 16 * 1024 * 1024 })
+    const doc = await io.read(tmp)
+    // Player cars keep their node hierarchy so car.ts can pivot and turn the wheel_* groups.
+    const hasWheels = doc.getRoot().listNodes().some(n => n.getName().startsWith('wheel_'))
+    const steps = hasWheels
+      ? [dedup(), weld(), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' })]
+      : [dedup(), flatten(), join(), weld(), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' })]
+    await doc.transform(...steps)
+    await io.write(tmp, doc)
+    fs.renameSync(tmp, dst)
+  } catch (err) {
+    fs.rmSync(tmp, { force: true })
+    throw err
+  }
+}
+
+const workers = Math.min(files.length, Math.max(2, os.availableParallelism()))
+await Promise.all(Array.from({ length: workers }, async () => {
+  while (queue.length) await build(queue.shift())
+}))

@@ -1,11 +1,13 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import type {BufferGeometry,Material,Mesh} from 'three/webgpu'
 import {download} from './loading.js'
 
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 function glb(name:string){
   const url=`./models/${name}.glb`
-  return new GLTFLoader().loadAsync(url,download(url))
+  return loader.loadAsync(url,download(url))
 }
 
 // Sculta props built by `pnpm models` from models/*.sculta. Each model becomes one merged
@@ -21,7 +23,7 @@ async function load(name:string){
     // Sculta can reuse one geometry for differently placed and scaled parts.
     parts.get(mesh.material)!.push(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld))
   })
-  return [...parts].map(([material,geometries])=>({material,geometry:mergeGeometries(geometries)}))
+  return [...parts].map(([material,geometries])=>({material,geometry:geometries.length===1?geometries[0]:mergeGeometries(geometries)}))
 }
 
 // The player cars keep their node trees so car.ts can find and turn the wheel groups. They are the

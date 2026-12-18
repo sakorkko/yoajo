@@ -134,12 +134,13 @@ export function createAudio() {
   const pipe = filter(audio, 'lowpass', 4100, .6, drivetrain)
   const controls: Record<string, AudioParam> = {}
   let loading = false
-  // Modulate slide noise at the rate the track paddles pass the guides.
-  const track = gain(audio, 0, mix)
-  const strikes = gain(audio, 1, track)
-  const paddles = oscillator(audio, [0, 1, .74, .53, .35, .22], [0, 0, 0, 0, 0, 0], 0, gain(audio, 2, strikes.gain))
-  const runners = filter(audio, 'bandpass', 480, .8, strikes)
-  noise.connect(runners)
+  // Rubber rolling over the idlers, with irregular bumps instead of a pitched belt tone.
+  const track = gain(audio, 0, drivetrain)
+  const belt = gain(audio, 1, track)
+  const rollers = filter(audio, 'bandpass', 130, .85, belt)
+  const bumps = filter(audio, 'lowpass', 32, .6, gain(audio, 8, belt.gain))
+  const runners = filter(audio, 'bandpass', 820, 1.2, gain(audio, .24, track))
+  for (const layer of [rollers, bumps, runners]) noise.connect(layer)
   noise.connect(flutter)
   noise.start()
 
@@ -211,9 +212,10 @@ export function createAudio() {
       controls.load.setValueAtTime(load, now)
     }
     const firingRate = sled ? rpm * 8500 / 30 : (30 + 174 * rev) * (1 + shiftPitch * shiftCut)
-    to(paddles.frequency, velocity / .079, .026)
-    to(runners.frequency, sled?.soft ? 520 + 360 * rolling : 1450 + 1130 * rolling, .06)
-    to(track.gain, sled ? Math.sqrt(rolling) * (sled.soft ? .10 : .19) : 0, .042)
+    to(rollers.frequency, 130 + 235 * rolling, .12)
+    to(bumps.frequency, 32 + 80 * rolling, .12)
+    to(runners.frequency, (sled?.soft ? 720 : 1850) + 540 * rolling, .08)
+    to(track.gain, sled ? .06 * rolling * (1 + sideways) : 0, .08)
     const engineLoad = load * (1 - 0.8 * shiftCut)
     to(fire.frequency, firingRate, 0.075)
     to(crank.frequency, firingRate * 0.5, 0.075)
@@ -227,10 +229,10 @@ export function createAudio() {
 
     to(rumble.frequency, 165 + 215 * rolling, 0.13)
     to(asphalt.frequency, 840 + 820 * rolling, 0.13)
-    to(roadBody.gain, rolling * .135, .084)
+    to(roadBody.gain, sled ? 0 : rolling * .135, .084)
     to(roadHiss.gain, sled ? 0 : rolling ** 2 * .089, .092)
     to(scrub.frequency, 690 + 310 * rolling + 270 * sideways, .085)
-    to(brakeScrub.gain, sideways * rolling * .31, .06)
+    to(brakeScrub.gain, sled ? 0 : sideways * rolling * .31, .06)
     to(tire.frequency, 1160 + 480 * rolling - 315 * sideways, .038)
     to(squeal.gain, sled ? 0 : sideways ** 1.5 * rolling * .49, .042)
     to(master.gain, muted ? 0 : .34 * (sled?.volume ?? 1), .03)

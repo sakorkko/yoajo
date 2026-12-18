@@ -28,6 +28,8 @@ stores.set('SEO Tervola',seo)
 for(const part of ['mittarikenttä pohjoinen','mittarikenttä eteläinen','hintatolppa'])stores.set(`SEO Tervola, ${part}`,[])
 stores.set('Kurkiareena',kurkiareena)
 stores.set('Kurkiareena, huoltorakennus',[])
+// The fire station's model includes its hose tower, which stands outside the mapped footprint.
+stores.set('Tervolan paloasema, letkutorni',[])
 stores.set('Lapinniemen päiväkoti, jätekatos',paivakotiShed)
 const housing=[
   [0x9b4332,0x44484c,0xf2e5d0], [0xc6aa73,0x693e35,0xf4ead8],

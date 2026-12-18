@@ -2,7 +2,7 @@ import {beforeEach,expect,test} from 'vitest'
 import {drive,place,vehicle} from './driving.js'
 import {point} from './stage.js'
 import {at,outlines} from './sideroads.js'
-import {onGrass,region} from './surfaces.js'
+import {groundHeight,onGrass,region} from './surfaces.js'
 
 function run(seconds:number,{gas=false,brake=false,hand=false,input=0}={}){
   let travelled=0
@@ -54,4 +54,11 @@ test('driving east along Viiantie reaches the sawmill entrance',()=>{
   place(1962.6,-337.3)
   expect(vehicle.road?.street.name).toBe('Viiantie')
   expect(onGrass(vehicle.pos.x,vehicle.pos.z)).toBe(false)
+})
+
+test('the fire station hose tower stops the car',()=>{
+  vehicle.pos.set(1584,groundHeight(1584,-1119.8),-1119.8);vehicle.angle=-Math.PI/2
+  run(6,{gas:true})
+  expect(vehicle.speed).toBe(0)
+  expect(vehicle.pos.x).toBeGreaterThan(1571)
 })

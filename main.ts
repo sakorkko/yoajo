@@ -491,7 +491,6 @@ function mapPointer(e:MouseEvent){
 }
 atlas.onclick=atlas.onpointermove=atlas.onwheel=mapPointer
 atlas.onpointerleave=()=>{help.textContent=mapHint;drawMap(atlas,true)}
-el('smallBridge').onclick=()=>{trial.quit();move(1104,-170)}
 function setSeason(on:boolean){
   // Summer has no ice, so whoever is out on the river goes back to the road.
   const p=walker.active?walker.pos:v.pos,stranded=!on&&cover(p.x,p.z,p.y)==='ice'
@@ -502,11 +501,6 @@ function setSeason(on:boolean){
 }
 el('season').onclick=()=>setSeason(!winter)
 setSeason(winter)
-el('bridge').onclick=()=>{
-  trial.quit()
-  move(748,252,true)
-  v.angle=nearest(475,158).street.angle+Math.PI
-}
 el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
 el('reverse').onclick=()=>{forceEnterCar();v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;lastMap=-1;pause()}
 el('resume').onclick=el('pause').onclick=el('gps').onclick=pause

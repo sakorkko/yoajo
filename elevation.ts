@@ -905,11 +905,19 @@ for (let j = 0; j < gh; j++) {
   for (let k = 0; k + 1 < cuts.length; k += 2)
     for (let i = Math.max(0, Math.ceil((cuts[k] - gx) / cell)); i <= Math.min(gw - 1, (cuts[k + 1] - gx) / cell); i++) open[j * gw + i] = +culvert(gx + i * cell, z, 7, 13.5, true)
 }
-// Keep road grading off the open stream channel and the underpass cutting so the embankments stay open.
-for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-  const x = gx + i * cell, z = gz + j * cell
-  const cut = Math.max(streamCut(x, z), underpassCut(x, z), basinCut(x, z))
-  if (cut > .01) open[j * gw + i] = Math.min(open[j * gw + i], 1 - cut)
+// Keep road grading off the open stream channel, underpass cutting and harbour basin so embankments stay open.
+for (let j = 0; j < gh; j++) {
+  const z = gz + j * cell, row = j * gw
+  const inStream = z > -95 && z < -5, inUnder = z > 155 && z < 235, inBasin = z > -275 && z < -180
+  if (!inStream && !inUnder && !inBasin) continue
+  for (let i = 0; i < gw; i++) {
+    const x = gx + i * cell
+    const sc = inStream && x > 1240 && x < 1335 ? streamCut(x, z) : 0
+    const uc = inUnder && x > 1165 && x < 1245 ? underpassCut(x, z) : 0
+    const bc = inBasin && x > 1020 && x < 1110 ? basinCut(x, z) : 0
+    const cut = Math.max(sc, uc, bc)
+    if (cut > .01) open[row + i] = Math.min(open[row + i], 1 - cut)
+  }
 }
 // Soften the mask over a few metres, so grading eases out at the shore.
 for (const stride of [1, gw]) {

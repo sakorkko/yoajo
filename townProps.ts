@@ -7,6 +7,7 @@ import { bridgeHeight } from './bridge.js'
 import { causeway, roads, type Profile } from './roads.js'
 import { bench, litterBin, ornament, venesatama } from './models.js'
 import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
+import { addSports } from './sports.js'
 
 const metal = 0x929da2
 
@@ -536,6 +537,7 @@ export function townProps(scene: THREE.Scene) {
   yaw = PIER_YAW
   model(venesatama, 0, 0)
   for (const [x, y, z] of pierLamps) lamps.push(new THREE.Vector3(x, y, z))
+  addSports(scene, lamps)
   for (const s of crossings) crosswalk(s)
   for (const s of [222, 541, 705, 977]) planter(s - 3, 0)
   planter(840, -6.74)

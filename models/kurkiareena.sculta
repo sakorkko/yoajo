@@ -1,0 +1,209 @@
+# Kurkiareena (Urheilukuja 1, Tervola) & adjacent huoltorakennus (service building).
+# Origin at buildings[4] NW corner (1390.0, 142.2); +X runs SSW (61.07 m), +Y runs ESE (31.56 m).
+# West side (y = 0) faces the gravel car park; south gable (x = 61.07) faces the paved yard & athletics track.
+# Local ground z ≈ -0.14..+0.10 under the hall and +0.05..+0.35 under the service building.
+
+def pvc_roof(m) = m | mat("pvc_white", color=(0.93, 0.94, 0.95), emissive=(0.14, 0.13, 0.10), roughness=0.58)
+def pvc_wall(m) = m | mat("pvc_dark", color=(0.24, 0.23, 0.22), roughness=0.78)
+def pvc_rib(m) = m | mat("pvc_rib", color=(0.31, 0.30, 0.29), roughness=0.72)
+def roof_rib(m) = m | mat("roof_rib", color=(0.78, 0.80, 0.82), roughness=0.55)
+def steel(m) = m | mat("galvanized", color=(0.66, 0.69, 0.71), metallic=0.35, roughness=0.48)
+def dark_metal(m) = m | mat("dark_metal", color=(0.18, 0.19, 0.21), metallic=0.25, roughness=0.52)
+def concrete(m) = m | mat("concrete", color=(0.56, 0.56, 0.54), roughness=0.92)
+def svc_wall(m) = m | mat("svc_siding", color=(0.76, 0.78, 0.77), roughness=0.84)
+def svc_roof(m) = m | mat("svc_roof", color=(0.86, 0.88, 0.89), metallic=0.18, roughness=0.56)
+def trim_white(m) = m | mat("trim_white", color=(0.94, 0.94, 0.92), roughness=0.58)
+def sign_blue(m) = m | mat("sign_blue", color=(0.12, 0.28, 0.48), emissive=(0.04, 0.10, 0.20), roughness=0.40)
+def warm(m) = m | mat("warm_window", color=(1.0, 0.90, 0.70), emissive=(0.88, 0.68, 0.38), roughness=0.24)
+def dim_glass(m) = m | mat("dim_glass", color=(0.22, 0.26, 0.30), emissive=(0.07, 0.06, 0.05), roughness=0.22)
+def lamp(m) = m | mat("lamp_glow", color=(1.0, 0.97, 0.90), emissive=(1.0, 0.92, 0.74))
+
+def blk(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+def along_x(p, x0, x1) = extrude2d(p, x0, x1) | rot(90, 0, 0) | rot(0, 0, 90)
+def along_y(p, y0, y1) = extrude2d(p, -y1, -y0) | rot(90, 0, 0)
+
+# 1. Kurkiareena: 61.07 m x 31.56 m steel-truss PVC membrane sports hall.
+L = 61.07
+W = 31.56
+MID_Y = W / 2
+EAVE = 4.95
+RIDGE = 9.25
+
+hall_plinth = concrete(blk(-0.10, L + 0.10, -0.10, W + 0.10, -1.0, 0.35))
+hall_lower = pvc_wall(blk(0, L, 0, W, 0.35, EAVE))
+
+# White translucent PVC pitched roof and gable triangles (glows softly from interior lights at night).
+_hall_gable = [(0, EAVE), (W, EAVE), (MID_Y, RIDGE)]
+_hall_roof = [
+  (-0.35, EAVE - 0.04), (MID_Y, RIDGE + 0.06), (W + 0.35, EAVE - 0.04),
+  (W + 0.35, EAVE + 0.16), (MID_Y, RIDGE + 0.28), (-0.35, EAVE + 0.16),
+]
+hall_upper = pvc_roof(union([
+  along_x(_hall_gable, 0, L),
+  along_x(_hall_roof, -0.30, L + 0.30),
+]))
+
+# Structural truss bay ribs along long walls (12 bays @ ~5.09 m), gable end posts, and subtle roof ribs.
+_bays_x = [i * L / 12 for i in range(13)]
+_bays_y = [i * W / 6 for i in range(7)]
+hall_wall_ribs = pvc_rib(union(
+  [box(0.18, 0.12, EAVE - 0.35, at=(x, -0.04, (EAVE + 0.35) / 2)) for x in _bays_x] +
+  [box(0.18, 0.12, EAVE - 0.35, at=(x, W + 0.04, (EAVE + 0.35) / 2)) for x in _bays_x] +
+  [box(0.12, 0.18, EAVE - 0.35, at=(-0.04, y, (EAVE + 0.35) / 2)) for y in _bays_y] +
+  [box(0.12, 0.18, EAVE - 0.35, at=(L + 0.04, y, (EAVE + 0.35) / 2)) for y in _bays_y]
+))
+_roof_seam = [
+  (-0.36, EAVE + 0.14), (MID_Y, RIDGE + 0.26), (W + 0.36, EAVE + 0.14),
+  (W + 0.36, EAVE + 0.22), (MID_Y, RIDGE + 0.34), (-0.36, EAVE + 0.22),
+]
+hall_roof_ribs = roof_rib(union(
+  [along_x(_roof_seam, x - 0.06, x + 0.06) for x in _bays_x] +
+  [blk(-0.34, L + 0.34, MID_Y - 0.18, MID_Y + 0.18, RIDGE + 0.24, RIDGE + 0.36)]
+))
+
+# Eaves trim, snow guards, twin gable exhaust fans, and door canopies.
+hall_steel = steel(union([
+  blk(-0.32, L + 0.32, -0.38, -0.26, EAVE - 0.06, EAVE + 0.18),
+  blk(-0.32, L + 0.32, W + 0.26, W + 0.38, EAVE - 0.06, EAVE + 0.18),
+  # Twin circular gable exhaust fan housings (seen inside in ref-kurkiareena1.jpeg)
+  cyl(0.42, 0.22, segs=16, axis=x, at=(-0.06, MID_Y - 2.3, 7.65)),
+  cyl(0.42, 0.22, segs=16, axis=x, at=(-0.06, MID_Y + 2.3, 7.65)),
+  cyl(0.42, 0.22, segs=16, axis=x, at=(L + 0.06, MID_Y - 2.3, 7.65)),
+  cyl(0.42, 0.22, segs=16, axis=x, at=(L + 0.06, MID_Y + 2.3, 7.65)),
+  # South gable sliding door top rail & maintenance door frame
+  blk(L - 0.02, L + 0.14, 11.4, 20.2, 4.10, 4.24),
+  # West main entrance canopy fascia & posts
+  blk(10.0, 14.8, -1.75, 0.05, 2.85, 3.08),
+  box(0.10, 0.10, 3.2, at=[(10.2, -1.62, 1.35), (14.6, -1.62, 1.35)]),
+  # West secondary side door canopy
+  blk(22.6, 25.0, -1.10, 0.05, 2.55, 2.74),
+  # South pedestrian door canopy
+  blk(L - 0.04, L + 1.15, 5.7, 8.3, 2.55, 2.74),
+]))
+
+# Doors: west main entrance (facing car park walkway), west side exit, south Zamboni sliding door + side door, north & east exits.
+hall_doors = dark_metal(union([
+  # West main entrance double door frame & solid kick panels
+  blk(11.1, 13.7, -0.10, 0.06, -0.15, 2.45),
+  # West secondary exit door
+  blk(23.1, 24.5, -0.08, 0.06, -0.15, 2.28),
+  # South gable large equipment/Zamboni sliding door (6.0 m wide x 4.05 m high)
+  blk(L - 0.05, L + 0.08, 12.8, 18.8, -0.15, 4.08),
+  # South gable pedestrian door
+  blk(L - 0.05, L + 0.08, 6.3, 7.7, -0.15, 2.28),
+  # North gable & east emergency exits
+  blk(-0.08, 0.05, MID_Y - 0.85, MID_Y + 0.85, -0.15, 2.28),
+  blk(29.5, 31.0, W - 0.05, W + 0.08, -0.15, 2.28),
+  # Exhaust fan dark centres
+  cyl(0.32, 0.25, segs=16, axis=x, at=(-0.07, MID_Y - 2.3, 7.65)),
+  cyl(0.32, 0.25, segs=16, axis=x, at=(-0.07, MID_Y + 2.3, 7.65)),
+  cyl(0.32, 0.25, segs=16, axis=x, at=(L + 0.07, MID_Y - 2.3, 7.65)),
+  cyl(0.32, 0.25, segs=16, axis=x, at=(L + 0.07, MID_Y + 2.3, 7.65)),
+]))
+
+hall_glass = warm(union([
+  # Glazed panes in west main entrance doors & sidelights
+  blk(11.35, 12.25, -0.12, -0.06, 0.95, 2.25),
+  blk(12.55, 13.45, -0.12, -0.06, 0.95, 2.25),
+  # Glazed panes in secondary doors
+  blk(23.35, 24.25, -0.10, -0.04, 1.15, 2.08),
+  blk(L + 0.04, L + 0.10, 6.55, 7.45, 1.15, 2.08),
+  blk(-0.10, -0.04, MID_Y - 0.55, MID_Y + 0.55, 1.15, 2.08),
+]))
+
+# Entrance signage on the west car-park facade above the main entrance canopy, and south gable facing the track.
+hall_sign_bg = sign_blue(union([
+  blk(9.6, 15.2, -0.10, 0.02, 3.45, 4.35),
+  blk(L - 0.02, L + 0.10, 12.4, 19.2, 5.30, 6.30),
+]))
+hall_sign_txt = lamp(union([
+  text3d("KURKIAREENA", height=0.42, depth=0.04) | rot(90, 0, 0) | move(12.4, -0.11, 3.90),
+  text3d("KURKIAREENA", height=0.48, depth=0.04) | rot(90, 0, 0) | rot(0, 0, 90) | move(L + 0.11, 15.8, 5.80),
+  # Canopy downlights & wall-pack lamps along west car-park side and south yard gable
+  box(0.90, 0.35, 0.05, at=(12.4, -0.90, 2.83)),
+  box(0.45, 0.22, 0.05, at=(23.8, -0.60, 2.53)),
+  box(0.22, 0.45, 0.05, at=(L + 0.60, 7.0, 2.53)),
+  box(0.45, 0.12, 0.14, at=[(x, -0.08, 4.55) for x in [5.5, 20.5, 35.5, 50.5]]),
+  box(0.12, 0.45, 0.14, at=[(L + 0.08, y, 4.55) for y in [6.5, 15.8, 25.0]]),
+]))
+
+# 2. Huoltorakennus (service / changing rooms building, buildings[5]): L-shaped building SE of hall.
+# East wing: x 59.64..77.88, y 42.28..54.54 (ridge along X at y = 48.41).
+# West wing: x 68.31..77.88, y 28.90..42.40 (ridge along Y at x = 73.10).
+SE = 3.55
+SR = 6.10
+WE = 3.35
+WR = 5.15
+
+svc_plinth = concrete(union([
+  blk(59.60, 77.92, 42.24, 54.58, -0.8, 0.60),
+  blk(68.27, 77.92, 28.86, 42.40, -0.8, 0.60),
+]))
+svc_body = svc_wall(union([
+  blk(59.64, 77.88, 42.28, 54.54, 0.60, SE),
+  blk(68.31, 77.88, 28.90, 42.40, 0.60, WE),
+  # Gable end fill triangles
+  along_x([(42.28, SE), (54.54, SE), (48.41, SR)], 59.64, 77.88),
+  along_y([(68.31, WE), (77.88, WE), (73.10, WR)], 28.90, 44.0),
+]))
+_svc_e_roof = [
+  (41.78, SE - 0.15), (48.41, SR + 0.04), (55.04, SE - 0.15),
+  (55.04, SE + 0.04), (48.41, SR + 0.24), (41.78, SE + 0.04),
+]
+_svc_w_roof = [
+  (67.81, WE - 0.14), (73.10, WR + 0.04), (78.38, WE - 0.14),
+  (78.38, WE + 0.04), (73.10, WR + 0.22), (67.81, WE + 0.04),
+]
+svc_roofing = svc_roof(union([
+  along_x(_svc_e_roof, 59.14, 78.38),
+  along_y(_svc_w_roof, 28.40, 48.50),
+]))
+svc_trim = trim_white(union([
+  # Corner boards
+  blk(59.58, 59.76, 42.22, 42.40, 0.60, SE),
+  blk(59.58, 59.76, 54.42, 54.60, 0.60, SE),
+  blk(77.76, 77.94, 54.42, 54.60, 0.60, SE),
+  blk(68.25, 68.43, 28.84, 29.02, 0.60, WE),
+  blk(77.76, 77.94, 28.84, 29.02, 0.60, WE),
+  # Window frames along west wing north face (x = 68.31) and south face (x = 77.88, facing track)
+  blk(68.25, 68.35, 30.8, 32.4, 1.35, 2.45),
+  blk(68.25, 68.35, 34.4, 36.0, 1.35, 2.45),
+  blk(68.25, 68.35, 38.0, 39.6, 1.35, 2.45),
+  blk(77.84, 77.94, 31.0, 32.6, 1.35, 2.45),
+  blk(77.84, 77.94, 35.0, 36.6, 1.35, 2.45),
+  blk(77.84, 77.94, 39.0, 40.6, 1.35, 2.45),
+  blk(77.84, 77.94, 45.2, 47.0, 1.35, 2.50),
+  blk(77.84, 77.94, 49.8, 51.6, 1.35, 2.50),
+  # West end windows (y = 28.90, facing paved yard)
+  blk(70.0, 71.4, 28.84, 28.94, 1.35, 2.45),
+  blk(74.8, 76.2, 28.84, 28.94, 1.35, 2.45),
+]))
+svc_doors = dark_metal(union([
+  # West yard entrance door & north court door
+  blk(72.3, 73.7, 28.84, 28.96, 0.25, 2.42),
+  blk(62.2, 63.6, 42.22, 42.34, 0.25, 2.42),
+  blk(65.0, 66.4, 42.22, 42.34, 0.25, 2.42),
+  # Roof gutters
+  blk(59.14, 78.38, 41.72, 41.84, SE - 0.22, SE - 0.12),
+  blk(59.14, 78.38, 54.98, 55.10, SE - 0.22, SE - 0.12),
+  blk(67.75, 67.87, 28.40, 42.40, WE - 0.22, WE - 0.12),
+  blk(78.32, 78.44, 28.40, 42.40, WE - 0.22, WE - 0.12),
+]))
+svc_lit = warm(union([
+  blk(68.24, 68.30, 30.92, 32.28, 1.47, 2.33),
+  blk(68.24, 68.30, 34.52, 35.88, 1.47, 2.33),
+  blk(77.88, 77.95, 45.32, 46.88, 1.47, 2.38),
+  blk(70.12, 71.28, 28.83, 28.89, 1.47, 2.33),
+]))
+svc_dim = dim_glass(union([
+  blk(68.24, 68.30, 38.12, 39.48, 1.47, 2.33),
+  blk(77.88, 77.95, 31.12, 32.48, 1.47, 2.33),
+  blk(77.88, 77.95, 35.12, 36.48, 1.47, 2.33),
+  blk(77.88, 77.95, 39.12, 40.48, 1.47, 2.33),
+  blk(77.88, 77.95, 49.92, 51.48, 1.47, 2.38),
+  blk(74.92, 76.08, 28.83, 28.89, 1.47, 2.33),
+]))
+svc_lamps = lamp(union([
+  box(0.26, 0.12, 0.14, at=(73.0, 28.82, 2.68)),
+  box(0.12, 0.26, 0.14, at=(64.3, 42.20, 2.68)),
+]))

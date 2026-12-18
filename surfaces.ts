@@ -6,6 +6,7 @@ import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,island,
 import {bridgeHeight,rails} from './bridge.js'
 import {crossingBlocked,streamWater} from './crossings.js'
 import {pierHeight,pierWalkable} from './pier.js'
+import {sportsFence,sportsGrass,sportsPaving,sportsSolids} from './sports.js'
 
 export const region={x:-88,z:-1140,w:1860,h:1674}
 const grass=0,pavement=64,street=128,kerb=192,solid=255
@@ -63,11 +64,15 @@ for(const [,,mouth,half] of arms)mark([[ring.x,ring.z],...circle(21.5,mouth-half
 mark(circle(12.2),kerb)
 mark(circle(7.8),solid)
 for(const [bearing,nose] of arms.slice(1))mark(splitterOutline(bearing,nose),kerb)
+for(const area of sportsPaving)mark(area,pavement)
+for(const area of sportsGrass)mark(area,grass)
 for(const footprint of [...town.buildings.map(b=>b[2]),...town.churches])mark(footprint,solid)
 
 mark(town.bridge,pavement,8)
 for(const rail of rails)mark(rail,solid,.7)
 for(const deck of pierWalkable)mark(deck,pavement)
+for(const seg of sportsFence)mark(seg,solid,.6)
+for(const poly of sportsSolids)mark(poly,solid)
 
 // The raster's pixels, read back on the first query after it was last drawn on.
 let pixels:Uint8ClampedArray|undefined

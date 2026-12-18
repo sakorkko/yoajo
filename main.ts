@@ -145,6 +145,37 @@ scene.add(car)
 const walker=createWalker(),person=createPerson()
 scene.add(person.group)
 const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving],{r32:coupe.group,w124:w124.group})
+// three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
+// disappear recompiled every material in town on a ride switch (seconds). The ride lamps stay hidden as
+// templates; this fixed pool copies the active ride's lamps every frame.
+const pool={spots:[new T.SpotLight(),new T.SpotLight()],points:[new T.PointLight(),new T.PointLight()]}
+for(const l of pool.spots)scene.add(l,l.target)
+scene.add(...pool.points)
+const rideLamps=new Map(Object.values(rides).map(r=>{
+  const spots:T.SpotLight[]=[],points:T.PointLight[]=[]
+  r.group.traverse(o=>{
+    if(o instanceof T.SpotLight)spots.push(o)
+    else if(o instanceof T.PointLight)points.push(o)
+    else return
+    o.visible=false
+  })
+  return [r.group,{spots,points}]
+}))
+function copyLamp(from:T.PointLight|T.SpotLight|undefined,to:T.PointLight|T.SpotLight){
+  to.intensity=from?.intensity??0
+  if(!from)return
+  to.color.copy(from.color);to.distance=from.distance;to.decay=from.decay
+  from.getWorldPosition(to.position)
+  if(from instanceof T.SpotLight&&to instanceof T.SpotLight){
+    to.angle=from.angle;to.penumbra=from.penumbra
+    from.target.getWorldPosition(to.target.position)
+  }
+}
+function syncLamps(){
+  const {spots,points}=rideLamps.get(ride.group)!
+  pool.spots.forEach((l,i)=>copyLamp(spots[i],l))
+  pool.points.forEach((l,i)=>copyLamp(points[i],l))
+}
 const softbox=new T.PointLight(0xb9cfff,24,8)
 scene.add(softbox)
 // Start at the foot of the big bridge's west ramp, facing across the river towards town.
@@ -600,10 +631,13 @@ function render(dt:number){
   sky.sun.position.copy(focus).add(sky.offset)
   sky.update(camera,dt);light.update(braking,!flying&&!walker.active&&!tuning&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2]?.position??p,focus)
   drivers.draw(v,camera,focus)
+  syncLamps()
   renderer.render(scene,camera)
 }
 // Precompile one representative per unique material/instancing/shadow layout so every pipeline is ready without walking all 1,800 meshes.
-const culled:T.Object3D[]=[],seen=new Set<string>()
+// Hidden meshes (the other rides, the walker) are shown for the warm-up too; otherwise their first appearance compiles for seconds.
+const culled:T.Object3D[]=[],seen=new Set<string>(),hidden:T.Object3D[]=[]
+scene.traverse(o=>{if(!o.visible&&!(o instanceof T.Light)){hidden.push(o);o.visible=true}})
 scene.traverseVisible(o=>{
   const m=(o as T.Mesh).material as T.Material|undefined
   if(!m||!o.frustumCulled)return
@@ -613,6 +647,7 @@ scene.traverseVisible(o=>{
 })
 await renderer.compileAsync(scene,camera)
 for(const o of culled)o.frustumCulled=true
+for(const o of hidden)o.visible=false
 let last=performance.now()
 function frame(now:number){
   const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now

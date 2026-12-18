@@ -34,8 +34,10 @@ export function createSkidoo(brakes:T.Material){
       const ground=cover(v.pos.x,v.pos.z,v.pos.y),ice=ground==='ice'
       soft=ground==='snow'||ground==='grass'
       const thrust=soft?14:ice?11:winter?12:9
-      const push=hand?0:brake?(v.speed>0?ice?-8:-15:-6):gas?thrust:0
-      const drag=(hand?ice?9:18:ice?1:1.75)+speed*speed*(soft?.0074:ice?.006:winter?.011:.034)
+      const stop=ice?9:18
+      const push=hand?0:brake?(v.speed>0?-stop:-6):gas?thrust:0
+      const resistance=soft?.0074:ice?.006:winter?.011:.034
+      const drag=(hand?stop:ice?1:1.75)+speed*speed*resistance
       v.speed=Math.max(-7,v.speed+push*dt)
       v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
 
@@ -75,8 +77,9 @@ export function createSkidoo(brakes:T.Material){
     camera(camera:T.PerspectiveCamera,v:Vehicle,orbit:number,view:number,tuning:boolean,pitch:number){
       const first=!tuning&&view===2
       const a=v.angle+orbit-(first?0:v.slip*.82)
-      const back=first?.47:(tuning?3.1:view?7:4.35)+Math.max(0,1-camera.aspect)*3
-      const height=first?1.54+v.lift*.4:tuning?1.12:view?3.4:2.17
+      const garage=Math.max(3.1,(innerWidth<551?4.1:5.25)/camera.aspect)
+      const back=first?.47:tuning?garage:(view?7:4.75)+Math.max(0,1-camera.aspect)*3
+      const height=first?1.54+v.lift*.4:tuning?.62+.16*garage:view?3.4:2.17
       const look=tuning?0:5
       const aim=tuning?.62:first?.73+v.lift*1.6:.85
       const p=v.pos

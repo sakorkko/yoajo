@@ -164,4 +164,16 @@ export const houses:Record<number,Look>={
   224:['shed','siding',0xa9adb0,0xc8cacb,0xf2f2f0,2.4,.2],
   262:['shed','siding',0xa9adb0,0xc8cacb,0xf2f2f0,2.2,.25],
   97:['home','siding',0x8a302e,0xa8aaa8,0xf0eee8,2.8,.3],
+  // Välikuja and the Ahontie end by the river
+  31:['home','brick',0xd6c8ad,0x56585a,0xf0eee8,2.8,.25],
+  173:['home','siding',0xd9dad6,0x56595d,0xf0f0ee,3.6,.6],
+  174:['shed','siding',0xc9cbc8,0x3c3e42,0xf0f0ee,3,.25],
+  175:['home','siding',0xa7b5c0,0x8a3236,0xf2f2f0,3.6,.7],
+  177:['shed','siding',0xa7b5c0,0x8a3236,0xf2f2f0,2.9,.55],
+  178:['shed','siding',0xa7b5c0,0x8a3236,0xf2f2f0,2.2,.5],
+  248:['shed','siding',0x9ea4a6,0x8a3236,0xf2f2f0,2.3,.3],
+  273:['shed','siding',0xb9b9b4,0x9c9c98,0xb9b9b4,2.4,.15],
+  86:['home','siding',0xe6e6e2,0x2e3440,0xf2f2f0,2.7,.3],
+  87:['home','siding',0xdcd3b8,0x2f3236,0xf2f2f0,3.6,.75],
+  37:['home','plaster',0xe6d9aa,0x6e6a66,0xf0eee8,2.8,.1], // roof guessed
 }

@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<link rel="icon" href="data:,"><title>Yöajo • Tervola</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Yöajo">
+<meta name="theme-color" content="#070c1b">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<title>Yöajo • Tervola</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -16,7 +24,9 @@
     <button id="camera" title="Camera (C)" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg></button>
     <button id="tune" title="Garage (G)" aria-label="Garage"><svg viewBox="0 0 24 24"><path d="M3 20V8l9-5 9 5v12M6 20V10h12v10M6 14h12M6 18h12"/></svg><span>Garage</span></button>
     <button id="pause" title="Map and pause (M / Esc)" aria-label="Map and pause"><svg viewBox="0 0 24 24"><path d="M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2zM9 3v15m6-12v15"/></svg></button>
+    <button id="fs" hidden title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
   </nav>
+  <div id="fs-hint" hidden><span>Tap <b>Share</b> → <b>Add to Home Screen</b></span><button id="fs-close" aria-label="Dismiss">×</button></div>
   <div id="air" hidden>● &nbsp; NIGHT FM &nbsp; / &nbsp; 98.0</div>
   <button id="gps" aria-label="Open map"><canvas id="radar" width="400" height="400"></canvas><span id="street"></span></button>
   <div id="dial">

@@ -25,6 +25,50 @@ const grade=(x:number,z:number,y?:number)=>bridgeHeight(x,z,y)??altitude(x,z)-.6
 import town from './town.js'
 
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
+// iOS Safari ignores user-scalable=no and still triggers pinch and double-tap zoom on rapid taps.
+const block=(e:Event)=>e.preventDefault()
+for(const ev of ['gesturestart','gesturechange','dblclick'])document.addEventListener(ev,block,{passive:false})
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false})
+el('touch').oncontextmenu=block
+let lastTap=0,tapX=0,tapY=0
+document.addEventListener('touchstart',e=>{
+  const t=e.changedTouches[0]
+  if(t){tapX=t.clientX;tapY=t.clientY}
+},{passive:true})
+document.addEventListener('touchend',e=>{
+  const now=e.timeStamp,rapid=now-lastTap<350;lastTap=now
+  if(!rapid||!e.cancelable)return
+  e.preventDefault()
+  const t=e.changedTouches[0]
+  const btn=(e.target as Element|null)?.closest<HTMLElement>('button:not([data-key])')
+  if(btn&&t&&Math.hypot(t.clientX-tapX,t.clientY-tapY)<12&&document.elementFromPoint(t.clientX,t.clientY)?.closest('button')===btn)btn.click()
+},{passive:false})
+
+const fsBtn=el('fs'),fsHint=el('fs-hint')
+const fsDoc=document as Document&{webkitFullscreenEnabled?:boolean;webkitFullscreenElement?:Element|null;webkitExitFullscreen?:()=>Promise<void>|void}
+const fsRoot=document.documentElement as HTMLElement&{webkitRequestFullscreen?:()=>Promise<void>|void}
+const standaloneQuery=matchMedia('(display-mode:standalone),(display-mode:fullscreen)')
+const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
+// iPhone Safari has no element Fullscreen API; check UA too so emulated iPhones take the hint path.
+const iphone=/iPhone|iPod/.test(navigator.userAgent)
+const canFullscreen=!iphone&&Boolean((fsDoc.fullscreenEnabled&&fsRoot.requestFullscreen)||(fsDoc.webkitFullscreenEnabled&&fsRoot.webkitRequestFullscreen))
+const isFullscreen=()=>Boolean(fsDoc.fullscreenElement||fsDoc.webkitFullscreenElement)
+const isStandalone=()=>standaloneQuery.matches||(navigator as {standalone?:boolean}).standalone===true
+function syncFs(){
+  const hide=!touch||isStandalone()||isFullscreen()
+  fsBtn.hidden=hide
+  if(hide)fsHint.hidden=true
+}
+syncFs()
+for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,syncFs)
+standaloneQuery.addEventListener('change',syncFs)
+fsBtn.onclick=()=>{
+  if(canFullscreen){
+    const run=isFullscreen()?(fsDoc.exitFullscreen?.()??fsDoc.webkitExitFullscreen?.()):(fsRoot.requestFullscreen?.()??fsRoot.webkitRequestFullscreen?.())
+    Promise.resolve(run).catch(()=>{fsHint.hidden=false})
+  }else fsHint.hidden=!fsHint.hidden
+}
+fsHint.onclick=()=>fsHint.hidden=true
 const world=el<HTMLCanvasElement>('world'),dialog=el<HTMLDialogElement>('map'),garage=el('garage')
 const photo=new Image(),logo=new Image()
 logo.src='./salmela.webp'

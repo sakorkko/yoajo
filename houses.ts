@@ -12,18 +12,18 @@ export const houses:Record<number,Look>={
   141:['home','siding',0xc8d0d4,0x3e4248,0xf1f2f0,2.8,.32], // walls guessed
   142:['home','plaster',0xe2ddd0,0x35383e,0xf0eee8,2.8,.32], // walls guessed
   // Vuolukantie
-  353:['home','siding',0xb07a38,0x7a3d38,0xf1ece2,3.4,.85],
-  374:['shed','siding',0xcf945c,0x9c443b,0xf1e6d6,2.9,.42],
-  372:['shed','siding',0xa9473d,0x6b4a43,0xece8e0,4.3,.68],
+  351:['home','siding',0xb07a38,0x7a3d38,0xf1ece2,3.4,.85],
+  372:['shed','siding',0xcf945c,0x9c443b,0xf1e6d6,2.9,.42],
+  370:['shed','siding',0xa9473d,0x6b4a43,0xece8e0,4.3,.68],
   217:['home','siding',0xebe9e0,0x8f5347,0xf2f0ea,5.2,.6],
-  360:['home','plaster',0xe9e7e0,0xc2473a,0xf2f0ea,3,.36],
-  355:['home','siding',0x9d3b32,0x84746b,0xf2efe8,3.4,.6],
+  358:['home','plaster',0xe9e7e0,0xc2473a,0xf2f0ea,3,.36],
+  353:['home','siding',0x9d3b32,0x84746b,0xf2efe8,3.4,.6],
   67:['home','plaster',0xe4e3de,0x4a4b4e,0x3b3937,2.8,.2],
   71:['home','siding',0xdce2d2,0x8e4138,0x63895f,3.8,.8],
-  367:['home','siding',0xe8e6de,0x7f868b,0xf2f0ea,2.9,.28],
+  365:['home','siding',0xe8e6de,0x7f868b,0xf2f0ea,2.9,.28],
   218:['home','siding',0xe1cc93,0x4f4c4b,0xf2efe6,2.8,.28],
-  352:['shed','siding',0x8e302c,0x9a9690,0xeeeae2,3,.35],
-  357:['shed','siding',0x8e302c,0x9a9690,0xeeeae2,2.8,.35],
+  350:['shed','siding',0x8e302c,0x9a9690,0xeeeae2,3,.35],
+  355:['shed','siding',0x8e302c,0x9a9690,0xeeeae2,2.8,.35],
   69:['home','brick',0x9a5f48,0x6f5548,0x4a3b33,2.8,.3],
   66:['home','brick',0xb5553d,0x817a75,0xeeece6,2.7,.22],
   70:['home','siding',0xa13832,0x5a5553,0xf0ece4,3,.5],
@@ -33,14 +33,14 @@ export const houses:Record<number,Look>={
   310:['home','siding',0xb2bfc5,0x303d55,0xf0f1f0,2.8,.2],
   72:['home','brick',0xe6cfa5,0x898884,0x5e4f45,2.9,.32],
   // Romsintie
-  356:['home','brick',0xb07b5c,0x5d514e,0x4c3a32,2.8,.3],
-  361:['home','siding',0xa14139,0x6f635c,0xeeeae2,2.8,.3],
-  359:['home','siding',0xdfc47a,0x8a5650,0xf2efe6,2.8,.2],
-  362:['home','siding',0xcbb68a,0x8a3c38,0x6b2e2c,2.8,.25],
+  354:['home','brick',0xb07b5c,0x5d514e,0x4c3a32,2.8,.3],
+  359:['home','siding',0xa14139,0x6f635c,0xeeeae2,2.8,.3],
+  357:['home','siding',0xdfc47a,0x8a5650,0xf2efe6,2.8,.2],
+  360:['home','siding',0xcbb68a,0x8a3c38,0x6b2e2c,2.8,.25],
   // Saareksentie
   56:['home','siding',0xdfc37a,0x3e3d40,0xe9e6dc,2.8,.06],
-  365:['home','siding',0x77757f,0x3b3d44,0xeceae6,4.5,.45],
-  371:['home','siding',0x8c2f2e,0xa9503f,0xf0ece4,2.8,.5],
+  363:['home','siding',0x77757f,0x3b3d44,0xeceae6,4.5,.45],
+  369:['home','siding',0x8c2f2e,0xa9503f,0xf0ece4,2.8,.5],
   329:['home','siding',0xdcb984,0xa5493c,0xf1eee6,3.3,.5],
   281:['home','brick',0xd8cbb2,0x47474a,0x584439,5.2,.05],
   285:['home','siding',0xdfbe8c,0xb5573f,0xf1eee6,3.2,.48],
@@ -154,7 +154,7 @@ export const houses:Record<number,Look>={
   // Viiantie, the heating plant's fuel store
   169:['shed','siding',0xa9b0b4,0x4a4d50,0x8d9498,3.2,.25],
   // Itäpuolentie, the blue house opposite SEO Tervola (matching garage 210)
-  380:['home','siding',0x47687f,0x30353f,0xf0f1f0,3.4,.68],
+  378:['home','siding',0x47687f,0x30353f,0xf0f1f0,3.4,.68],
   // Lapinniemen päiväkoti yard shed (white siding, dark roof)
   305:['shed','siding',0xeceee8,0x45494e,0xf4f4f0,2.4,.28],
 }

@@ -21,7 +21,7 @@ const sled:Contact[]=[[0,cars.skidoo.getObjectByName('wheel_idler')!.position.z-
 
 export function trails(scene:T.Scene){
   const plane=new T.PlaneGeometry().rotateX(-Math.PI/2)
-  const data=new T.InstancedBufferAttribute(new Float32Array(N*4),4).setUsage(T.DynamicDrawUsage)
+  const data=new T.InstancedBufferAttribute(new Float32Array(N*4),4)
   plane.setAttribute('trail',data)
   const material=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,blending:T.MultiplyBlending,premultipliedAlpha:true,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4})
   const head=uniform(0)
@@ -41,9 +41,7 @@ export function trails(scene:T.Scene){
   material.colorNode=vec3(.5,.58,.8)
   material.opacityNode=shape.mul(mark.y).mul(fall(.55,1,age)).mul(fall(90,200,positionView.z.negate()))
   const mesh=new T.InstancedMesh(plane,material,N)
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  // Unwritten marks are collapsed to a point; drawing them costs less than keeping a count in step.
-  mesh.instanceMatrix.array.fill(0)
+  mesh.count=0
   mesh.frustumCulled=false
   only(mesh,true)
   scene.add(mesh)
@@ -58,7 +56,8 @@ export function trails(scene:T.Scene){
     data.setXYZW(next,type,strength,from,to)
     mesh.instanceMatrix.addUpdateRange(next*16,16);mesh.instanceMatrix.needsUpdate=true
     data.addUpdateRange(next*4,4);data.needsUpdate=true
-    next=(next+1)%N;head.value=next
+    mesh.count=Math.max(mesh.count,++next)
+    next%=N;head.value=next
   }
   const press=(x:number,z:number,y:number)=>{
     const ground=cover(x,z,y)

@@ -626,11 +626,14 @@ function render(dt:number){
   updateActionHint()
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
-  const slope=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24)
-    :(grade(p.x+dx*2,p.z+dz*2,p.y)-grade(p.x-dx*2,p.z-dz*2,p.y))*.25
-  const pitch=T.MathUtils.damp(car.rotation.x,slope,13,dt)
+  const slope=(grade(p.x+dx*2,p.z+dz*2,p.y)-grade(p.x-dx*2,p.z-dz*2,p.y))*.25
+  const path=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24):slope
+  // Level the axles with the landing surface before the nose digs in.
+  const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y):2
+  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x,path,13,dt),T.MathUtils.smoothstep(clearance,0,2))
   const bank=v.airborne?0:(grade(p.x-dz,p.z+dx,p.y)-grade(p.x+dz,p.z-dx,p.y))*.5
-  car.position.copy(p);car.position.y+=.028-v.dip
+  car.position.copy(p);car.position.y+=.028
+  car.scale.y=1-v.dip*(v.bus?.25:.6)
   if(flying){
     car.rotation.set(0,-angle,0)
     heli.animate(v,walker.active?0:dt)

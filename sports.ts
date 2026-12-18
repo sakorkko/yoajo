@@ -5,23 +5,26 @@ import { paint } from './stage.js'
 
 // Tervolan keskusurheilukenttä (400 m Novotan M track, grass soccer pitch, stands, dugouts,
 // 4 floodlight masts, 2 m chain-link perimeter fence with open west vehicle gate & north
-// pedestrian gate) and the Kurkiareena / huoltorakennus paved service yard.
+// pedestrian gate) and the Kurkiareena / huoltorakennus paved service yard; and Lapinniemen koulu's
+// grounds north of the school: fenced artificial-turf pitch, gravel field, futsal pitch and playground.
+
+// A field's local frame: +u along the unit vector (ux, uz), +n to its left on the map; yaw turns a box's local X onto +u.
+type Frame = { at: (u: number, n: number) => [number, number], yaw: number }
+const frame = (x: number, z: number, ux: number, uz: number): Frame =>
+  ({ at: (u, n) => [x + u * ux + n * uz, z + u * uz - n * ux], yaw: -Math.atan2(uz, ux) })
 
 // Track local frame: origin at oval centre, +u ENE along straights, +n NW towards stands.
 export const TRACK_X = 1379.46
 export const TRACK_Z = 324.58
-const UX = 0.89542, UZ = -0.44522
-const NX = -0.44522, NZ = -0.89542
-const TRACK_YAW = -Math.atan2(UZ, UX) // rotation around Y aligning local +X with +u
+const track = frame(TRACK_X, TRACK_Z, 0.89542, -0.44522)
+const TRACK_YAW = track.yaw
 
 const HALF_S = 42.2
 const R_IN = 36.2
 const LW = 1.22
 const R_OUT4 = R_IN + 4 * LW + 0.72 // 41.80 m outer red edge of 4-lane curves/back straight
 
-export function trackWorld(u: number, n: number): [number, number] {
-  return [TRACK_X + u * UX + n * NX, TRACK_Z + u * UZ + n * NZ]
-}
+export const trackWorld = track.at
 
 // Oval boundary helper (r metres from centreline of the two semicircles + straights).
 function ovalPoly(r: number, segs = 28): [number, number][] {
@@ -37,8 +40,9 @@ function ovalPoly(r: number, segs = 28): [number, number][] {
   return pts
 }
 
-const rectTrack = (u0: number, u1: number, n0: number, n1: number): [number, number][] =>
-  [[u0, n0], [u1, n0], [u1, n1], [u0, n1]].map(([u, n]) => trackWorld(u, n))
+const rect = (f: Frame, u0: number, u1: number, n0: number, n1: number) =>
+  [[u0, n0], [u1, n0], [u1, n1], [u0, n1]].map(([u, n]) => f.at(u, n))
+const square = (x: number, z: number, r: number): [number, number][] => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
 
 // Paved yard polygon connecting parking[11], Kurkiareena south/west entrances, huoltorakennus and north gate.
 const YARD_POLY: [number, number][] = [
@@ -54,17 +58,40 @@ const GATE_APRON_POLY: [number, number][] = [
   trackWorld(-89, 36.5), trackWorld(-55, 36.2), trackWorld(-55, 46.8), trackWorld(-89, 44.5),
 ]
 
+// Lapinniemen koulu's fields (OSM ways 849570030 and 1458255448, NLS orthophoto, Street View Jul 2022). Origin
+// mid-way along their shared side, +u NE: the artificial-turf pitch (70 x 50 m markings) lies at n 0.3..54.3,
+// the unfenced gravel field at n -51..0.
+const field = frame(1352.55, -676.2, 0.7276, -0.6862)
+const FU = 37.5, FN0 = -51, FN1 = 54.3
+// Low green mesh fence round the turf, open at the south corner of the SW end where the path from the school
+// arrives; the tall ball-stop net stands only along the NW side and the NE end.
+const TURF_FENCE = [[-FU, 3.5], [-FU, FN1], [FU, FN1], [FU, 0.3], [-FU, 0.3]].map(([u, n]) => field.at(u, n))
+const TURF_NET = [[-FU, FN1], [FU, FN1], [FU, 0.3]].map(([u, n]) => field.at(u, n))
+// Wooden floodlight masts found from their orthophoto shadows, with the centre of the field each one lights.
+const FIELD_MASTS: [u: number, n: number, aimN: number][] = [[-16, 58.5, 27], [39, 30, 27], [39, 0.8, 0], [39.7, -31.6, -25], [-39.7, -16, -25], [-16, -57.3, -25]]
+// The school's boarded futsal pitch (OSM way 1458255444) behind the main block's north-west corner.
+const futsal = frame(1340.15, -584.1, 0.3445, -0.9378)
+const FUTSAL_BOARDS = [[-10.45, -6], [10.45, -6], [10.45, 6], [-10.45, 6], [-10.45, -6]].map(([u, n]) => futsal.at(u, n))
+// Playground sand (OSM way 1458255449) east of the gravel field: two roofed play towers, a gazebo and a swing.
+const PLAYGROUND: [number, number][] = [[1443.9, -655.3], [1429.2, -623.5], [1403.5, -631.5], [1409.3, -644.7], [1426.1, -662.3]]
+const TOWERS: [number, number][] = [[1423, -648.5], [1426.6, -646.4]]
+const GAZEBO: [number, number] = [1436.5, -646]
+const swing = frame(1432, -655.5, 0.931, 0.366)
+
 // Drivable/walkable surfaces stamped into surfaces.ts (`pavement` first, then inner `grass` soccer pitch).
 export const sportsPaving: [number, number][][] = [
   ovalPoly(R_OUT4),
-  rectTrack(-58, 65, R_IN, 46.8),
-  rectTrack(26, 48, 46.2, 49.0),
+  rect(track, -58, 65, R_IN, 46.8),
+  rect(track, 26, 48, 46.2, 49.0),
   GATE_APRON_POLY,
   YARD_POLY,
   MAIN_YARD_POLY,
+  rect(field, -FU, FU, FN0, FN1),
+  rect(futsal, -10.45, 10.45, -6, 6),
+  PLAYGROUND,
 ]
 export const sportsGrass: [number, number][][] = [
-  rectTrack(-51.5, 51.5, -34.5, 34.5),
+  rect(track, -51.5, 51.5, -34.5, 34.5),
 ]
 
 // Perimeter chain-link fence from OSM way 1458248668 (45 vertices).
@@ -98,6 +125,8 @@ export const sportsFence: [number, number][][] = [
   WEST_GATE_LEAF_N,
   WEST_GATE_LEAF_S,
   NORTH_GATE_LEAF_OPEN,
+  TURF_FENCE,
+  FUTSAL_BOARDS,
 ]
 
 // Solid footprint obstacles (the two dugouts and the 4 floodlight mast plinths) stamped in surfaces.ts.
@@ -106,8 +135,12 @@ const MASTS_U = [-54.0, -24.5, 5.0, 34.5]
 const MAST_N = 48.2
 
 export const sportsSolids: [number, number][][] = [
-  ...DUGOUTS.map(([u0, u1]) => rectTrack(u0, u1, 47.1, 49.9)),
-  ...MASTS_U.map(u => rectTrack(u - 0.35, u + 0.35, MAST_N - 0.35, MAST_N + 0.35)),
+  ...DUGOUTS.map(([u0, u1]) => rect(track, u0, u1, 47.1, 49.9)),
+  ...MASTS_U.map(u => rect(track, u - 0.35, u + 0.35, MAST_N - 0.35, MAST_N + 0.35)),
+  ...FIELD_MASTS.map(([u, n]) => square(...field.at(u, n), 0.35)),
+  ...TOWERS.map(([x, z]) => square(x, z, 1.1)),
+  square(...GAZEBO, 1.5),
+  rect(swing, -2.2, 2.2, -0.8, 0.8),
 ]
 
 // Track texture bounds in local (u, n) metres.
@@ -208,13 +241,7 @@ function trackTexture() {
     // Subtle polyurethane surface grain over all opaque areas.
     c.save()
     c.globalCompositeOperation = 'source-atop'
-    let seed = 4001
-    const rng = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
-    for (let i = 0; i < 18000; i++) {
-      c.fillStyle = rng() > 0.5 ? 'rgba(255,245,235,0.06)' : 'rgba(20,10,8,0.08)'
-      const d = 1 + rng() * 2.5
-      c.fillRect(rng() * w, rng() * h, d, d)
-    }
+    speckle(c, 4001, 18000, 'rgba(255,245,235,0.06)', 'rgba(20,10,8,0.08)', 0, 0, w, h)
     c.restore()
 
     // 5. Crisp white painted lane lines (5 cm scale), inner curb, start/finish lines & yellow stagger ticks.
@@ -262,59 +289,96 @@ function trackTexture() {
   })
 }
 
+// Seeded light/dark grain dots over the canvas rectangle x, y, w, h.
+function speckle(c: CanvasRenderingContext2D, seed: number, count: number, light: string, dark: string, x: number, y: number, w: number, h: number) {
+  const rng = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
+  for (let i = 0; i < count; i++) {
+    c.fillStyle = rng() > 0.5 ? light : dark
+    const d = 1 + rng() * 2.5
+    c.fillRect(x + rng() * w, y + rng() * h, d, d)
+  }
+}
+
+// Mown stripes across the canvas rectangle x, y, w, h, one every `step` pixels.
+function mown(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, step: number, light: string, dark: string) {
+  for (let i = 0; i * step < w; i++) {
+    c.fillStyle = i % 2 ? light : dark
+    c.fillRect(x + i * step, y, Math.min(step + 1, w - i * step), h)
+  }
+  speckle(c, 9102, w * h / 58, 'rgba(220,235,170,0.05)', 'rgba(18,32,12,0.07)', x, y, w, h)
+}
+
+// White football markings for a len x wid pitch whose centre spot is at px(0), py(0) (sx, sy pixels per metre):
+// penalty and goal areas of the given depth and width, penalty spot and arcs, centre circle of radius `circle`.
+function pitchLines(c: CanvasRenderingContext2D, px: (u: number) => number, py: (n: number) => number, sx: number, sy: number,
+  len: number, wid: number, box: number, boxW: number, goal: number, goalW: number, spot: number, circle: number) {
+  const l = len / 2, arc = Math.acos((box - spot) / circle)
+  c.strokeStyle = c.fillStyle = '#eceee6'
+  c.strokeRect(px(-l), py(wid / 2), len * sx, wid * sy)
+  c.beginPath(); c.moveTo(px(0), py(-wid / 2)); c.lineTo(px(0), py(wid / 2)); c.stroke()
+  c.beginPath(); c.ellipse(px(0), py(0), circle * sx, circle * sy, 0, 0, Math.PI * 2); c.stroke()
+  c.beginPath(); c.arc(px(0), py(0), 3.2, 0, Math.PI * 2); c.fill()
+  for (const side of [-1, 1]) {
+    c.strokeRect(px(side < 0 ? -l : l - box), py(boxW / 2), box * sx, boxW * sy)
+    c.strokeRect(px(side < 0 ? -l : l - goal), py(goalW / 2), goal * sx, goalW * sy)
+    const pen = side * (l - spot), a0 = side < 0 ? -arc : Math.PI - arc
+    c.beginPath(); c.arc(px(pen), py(0), 2.5, 0, Math.PI * 2); c.fill()
+    c.beginPath(); c.ellipse(px(pen), py(0), circle * sx, circle * sy, 0, a0, a0 + 2 * arc); c.stroke()
+  }
+}
+
 function pitchTexture() {
   return paint(1024, 680, (c, w, h) => {
-    // Mowed alternating grass stripes on the 102 m x 68 m soccer pitch.
-    const stripes = 18
-    for (let i = 0; i < stripes; i++) {
-      c.fillStyle = i % 2 ? '#4a6b31' : '#3f5f29'
-      c.fillRect(i * w / stripes, 0, Math.ceil(w / stripes) + 1, h)
-    }
-    let seed = 9102
-    const rng = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
-    for (let i = 0; i < 12000; i++) {
-      c.fillStyle = rng() > 0.5 ? 'rgba(220,235,170,0.05)' : 'rgba(18,32,12,0.07)'
-      c.fillRect(rng() * w, rng() * h, 2, 2)
-    }
-    // White pitch lines (102 m x 68 m with small outer grass margin).
+    // Mowed alternating grass stripes on the 102 m x 68 m soccer pitch, with a small outer grass margin.
+    mown(c, 0, 0, w, h, w / 18, '#4a6b31', '#3f5f29')
     const sx = w / 106, sy = h / 72
-    const px = (u: number) => (u + 53) * sx
-    const py = (n: number) => (36 - n) * sy
-    c.strokeStyle = '#eceee6'
-    c.fillStyle = '#eceee6'
     c.lineWidth = 2.4
-    // Touchlines & goal lines
-    c.strokeRect(px(-51), py(34), 102 * sx, 68 * sy)
-    // Halfway line & centre circle (r = 9.15 m)
-    c.beginPath(); c.moveTo(px(0), py(-34)); c.lineTo(px(0), py(34)); c.stroke()
-    c.beginPath(); c.ellipse(px(0), py(0), 9.15 * sx, 9.15 * sy, 0, 0, Math.PI * 2); c.stroke()
-    c.beginPath(); c.arc(px(0), py(0), 3.2, 0, Math.PI * 2); c.fill()
-    // Penalty areas (16.5 m x 40.32 m) and goal areas (5.5 m x 18.32 m) at both ends
+    pitchLines(c, u => (u + 53) * sx, n => (36 - n) * sy, sx, sy, 102, 68, 16.5, 40.32, 5.5, 18.32, 11, 9.15)
+  })
+}
+
+// Lapinniemi fields on one canvas over u -FU..FU, n FN0..FN1: artificial turf with 8-a-side markings above the
+// gravel field, whose winter drift rings still show in the orthophoto.
+function fieldTexture() {
+  return paint(1024, Math.round(1024 * (FN1 - FN0) / (2 * FU)), (c, w, h) => {
+    const s = w / (2 * FU), px = (u: number) => (u + FU) * s, py = (n: number) => (FN1 - n) * s
+    c.fillStyle = '#9a917f'
+    c.fillRect(0, 0, w, h)
+    speckle(c, 77, 20000, 'rgba(240,232,214,0.12)', 'rgba(42,36,30,0.12)', 0, 0, w, h)
+    c.strokeStyle = 'rgba(226,220,204,0.3)'
+    c.lineWidth = 2
+    for (const [u, n, a, b] of [[-5, -24, 14, 11], [3, -28, 10, 13], [-15, -32, 9, 8], [9, -19, 12, 9], [-25, -39, 6, 6]]) {
+      c.beginPath(); c.ellipse(px(u), py(n), a * s, b * s, 0, 0, Math.PI * 2); c.stroke()
+    }
+    mown(c, 0, 0, w, py(0.3), 5 * s, '#3d7536', '#346a2f')
+    c.lineWidth = 1.8
+    pitchLines(c, px, n => py(n + 27.3), s, s, 70, 50, 11, 31, 5, 16, 8, 5)
+  })
+}
+
+// Futsal pitch, 21 x 12 m: outline, halfway line, centre circle and the D-shaped penalty areas.
+function futsalTexture() {
+  return paint(448, 256, (c, w, h) => {
+    c.fillStyle = '#4f7b49'
+    c.fillRect(0, 0, w, h)
+    speckle(c, 9102, 2000, 'rgba(220,235,170,0.05)', 'rgba(18,32,12,0.07)', 0, 0, w, h)
+    const s = w / 21, px = (u: number) => (u + 10.5) * s, py = (n: number) => (6 - n) * s
+    c.strokeStyle = '#e6e8e0'
+    c.lineWidth = 2
+    c.strokeRect(px(-10), py(5.6), 20 * s, 11.2 * s)
+    c.beginPath(); c.moveTo(px(0), py(-5.6)); c.lineTo(px(0), py(5.6)); c.stroke()
+    c.beginPath(); c.arc(px(0), py(0), 2 * s, 0, Math.PI * 2); c.stroke()
     for (const side of [-1, 1]) {
-      const gx = side < 0 ? -51 : 51 - 16.5
-      c.strokeRect(px(gx), py(20.16), 16.5 * sx, 40.32 * sy)
-      const bx = side < 0 ? -51 : 51 - 5.5
-      c.strokeRect(px(bx), py(9.16), 5.5 * sx, 18.32 * sy)
-      const pen = side * (51 - 11)
-      c.beginPath(); c.arc(px(pen), py(0), 2.5, 0, Math.PI * 2); c.fill()
-      // Penalty arc outside the 16.5 m box
-      const a0 = side < 0 ? -0.92 : Math.PI - 0.92
-      c.beginPath(); c.ellipse(px(pen), py(0), 9.15 * sx, 9.15 * sy, 0, a0, a0 + 1.84); c.stroke()
+      c.beginPath(); c.arc(px(side * 10), py(0), 4 * s, side * Math.PI / 2, -side * Math.PI / 2); c.stroke()
     }
   })
 }
 
-function yardTexture() {
+function yardTexture(ground: string) {
   return paint(256, 256, (c, w, h) => {
-    c.fillStyle = '#535552'
+    c.fillStyle = ground
     c.fillRect(0, 0, w, h)
-    let seed = 2024
-    const rng = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
-    for (let i = 0; i < 4500; i++) {
-      c.fillStyle = rng() > 0.5 ? 'rgba(220,218,210,0.09)' : 'rgba(22,22,20,0.11)'
-      const d = 1 + rng() * 2.5
-      c.fillRect(rng() * w, rng() * h, d, d)
-    }
+    speckle(c, 2024, 4500, 'rgba(220,218,210,0.09)', 'rgba(22,22,20,0.11)', 0, 0, w, h)
   })
 }
 
@@ -332,14 +396,14 @@ function chainLinkTexture() {
   })
 }
 
-// Terrain-following subdivided grid mesh in local track (u, n) coordinates.
-function localGridMesh(u0: number, u1: number, n0: number, n1: number, cols: number, rows: number, lift: number, material: THREE.Material) {
+// Terrain-following subdivided grid mesh in a field's local (u, n) coordinates.
+function localGridMesh(f: Frame, u0: number, u1: number, n0: number, n1: number, cols: number, rows: number, lift: number, material: THREE.Material) {
   const pos: number[] = [], uvs: number[] = [], idx: number[] = []
   for (let r = 0; r <= rows; r++) {
     const v = r / rows, n = n0 + (n1 - n0) * v
     for (let col = 0; col <= cols; col++) {
       const uFrac = col / cols, u = u0 + (u1 - u0) * uFrac
-      const [x, z] = trackWorld(u, n)
+      const [x, z] = f.at(u, n)
       pos.push(x, altitude(x, z) + lift, z)
       uvs.push(uFrac, v)
     }
@@ -398,14 +462,14 @@ function polySurfaceMesh(polys: [number, number][][], lift: number, material: TH
   return mesh
 }
 
-// Soft warm floodlight spill map in local (u, n) bounds so the 4 stadium masts wash the track & pitch at night.
-function floodSpillTexture(u0: number, u1: number, n0: number, n1: number) {
-  const tex = paint(256, 128, (c, w, h) => {
+// Soft warm floodlight spill map in local (u, n) bounds so floodlights at the (u, n) spots wash a surface at night.
+function floodSpillTexture(u0: number, u1: number, n0: number, n1: number, spots: [number, number][]) {
+  const du = u1 - u0, dn = n1 - n0
+  const tex = paint(256, Math.round(256 * dn / du), (c, w, h) => {
     c.fillStyle = '#000'
     c.fillRect(0, 0, w, h)
-    const du = u1 - u0, dn = n1 - n0
-    for (const u of MASTS_U) {
-      const cx = (u - u0) / du * w, cy = (n1 - 38) / dn * h
+    for (const [u, n] of spots) {
+      const cx = (u - u0) / du * w, cy = (n1 - n) / dn * h
       const r = 34 / du * w
       const g = c.createRadialGradient(cx, cy, 0, cx, cy, r)
       g.addColorStop(0, '#ffd8a2')
@@ -423,26 +487,34 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   // 1. Ground surfaces: Novotan M running track + D-zones + west gate apron, grass soccer pitch, and service yard.
   const trackMap = trackTexture()
   trackMap.wrapS = trackMap.wrapT = THREE.ClampToEdgeWrapping
-  const trackSpill = floodSpillTexture(U0, U1, N0, N1)
+  const spots = MASTS_U.map((u): [number, number] => [u, 38])
+  const trackSpill = floodSpillTexture(U0, U1, N0, N1, spots)
   const trackMat = new THREE.MeshStandardNodeMaterial({
     map: trackMap, alphaTest: 0.4, roughness: 0.86, side: THREE.DoubleSide,
   })
   trackMat.emissiveNode = texture(trackSpill, uv()).rgb.mul(diffuseColor.rgb).mul(0.85)
-  scene.add(localGridMesh(U0, U1, N0, N1, 72, 38, -0.685, trackMat))
+  scene.add(localGridMesh(track, U0, U1, N0, N1, 72, 38, -0.685, trackMat))
 
   const pitchMap = pitchTexture()
   pitchMap.wrapS = pitchMap.wrapT = THREE.ClampToEdgeWrapping
-  const pitchSpill = floodSpillTexture(-53, 53, -36, 36)
+  const pitchSpill = floodSpillTexture(-53, 53, -36, 36, spots)
   const pitchMat = new THREE.MeshStandardNodeMaterial({
     map: pitchMap, roughness: 0.96, side: THREE.DoubleSide,
   })
   pitchMat.emissiveNode = texture(pitchSpill, uv()).rgb.mul(diffuseColor.rgb).mul(0.65)
-  scene.add(localGridMesh(-53, 53, -36, 36, 36, 24, -0.766, pitchMat))
+  scene.add(localGridMesh(track, -53, 53, -36, 36, 36, 24, -0.766, pitchMat))
 
   const yardMat = new THREE.MeshStandardMaterial({
-    map: yardTexture(), roughness: 0.88, side: THREE.DoubleSide,
+    map: yardTexture('#535552'), roughness: 0.88, side: THREE.DoubleSide,
   })
   scene.add(polySurfaceMesh([YARD_POLY, MAIN_YARD_POLY], -0.674, yardMat))
+
+  // Lapinniemi: turf and gravel fields under their masts' spill, the futsal pitch and the playground sand.
+  const fieldMat = new THREE.MeshStandardNodeMaterial({ map: fieldTexture(), roughness: 0.92, side: THREE.DoubleSide })
+  fieldMat.emissiveNode = texture(floodSpillTexture(-FU, FU, FN0, FN1, FIELD_MASTS.map(([u, n]) => [u, n])), uv()).rgb.mul(diffuseColor.rgb).mul(0.7)
+  scene.add(localGridMesh(field, -FU, FU, FN0, FN1, 30, 42, -0.7, fieldMat))
+  scene.add(localGridMesh(futsal, -10.45, 10.45, -6, 6, 6, 4, -0.7, new THREE.MeshStandardMaterial({ map: futsalTexture(), roughness: 0.9 })))
+  scene.add(polySurfaceMesh([PLAYGROUND], -0.7, new THREE.MeshStandardMaterial({ map: yardTexture('#b3a07c'), roughness: 0.95 })))
 
   // 2. Instanced geometry helper for all posts, rails, masts, stands, dugouts and goals.
   const boxGeo = new THREE.BoxGeometry()
@@ -486,15 +558,19 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
     push(key, boxGeo, mat, dummy.matrix, hex, false)
   }
 
-  // 3. Perimeter 2.0 m galvanised chain-link fence & open gates (instanced posts/rails + 1 merged chain-link mesh).
+  // 3. Chain-link fences & open gates (instanced posts/rails + 1 merged chain-link mesh tinted per fence by vertex
+  // colour): the track's 2.0 m galvanised perimeter, and Lapinniemi's green turf fence and dark ball-stop net.
   const fenceH = 2.0
-  const meshPos: number[] = [], meshUv: number[] = [], meshIdx: number[] = []
-  const addFenceChain = (pts: [number, number][], isGateLeaf = false) => {
+  const meshPos: number[] = [], meshUv: number[] = [], meshCol: number[] = [], meshIdx: number[] = []
+  const addFenceChain = (pts: [number, number][], isGateLeaf = false, h = fenceH, post = 0x9aa3a8, link = 0xffffff) => {
+    // Ball-stop nets hang between posts 5 m apart, fences between posts every 3 m.
+    const spacing = h > 3 ? 5 : 3
+    color.setHex(link)
     for (let i = 0; i < pts.length - 1; i++) {
       const [x0, z0] = pts[i], [x1, z1] = pts[i + 1]
       const len = Math.hypot(x1 - x0, z1 - z0)
       if (len < 0.1) continue
-      const steps = isGateLeaf ? 1 : Math.max(1, Math.round(len / 3.0))
+      const steps = isGateLeaf ? 1 : Math.max(1, Math.round(len / spacing))
       for (let s = 0; s < steps; s++) {
         const f0 = s / steps, f1 = (s + 1) / steps
         const ax = x0 + (x1 - x0) * f0, az = z0 + (z1 - z0) * f0
@@ -503,17 +579,18 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
         const segLen = Math.hypot(bx - ax, bz - az)
         // Posts at segment start (and end of whole polyline); heavier posts at gate ends.
         const gateEnd = isGateLeaf || (i === 0 && s === 0) || (i === pts.length - 2 && s === steps - 1)
-        const postD = gateEnd ? 0.095 : 0.055
-        if (!isGateLeaf || s === 0) placeCyl(ax, ay + fenceH / 2, az, postD, fenceH + 0.12, 0x9aa3a8)
-        if (i === pts.length - 2 && s === steps - 1) placeCyl(bx, by + fenceH / 2, bz, postD, fenceH + 0.12, 0x9aa3a8)
-        // Top & bottom galvanised rails (and mid bar on gate leaves).
-        placeSpan(ax, ay + fenceH - 0.04, az, bx, by + fenceH - 0.04, bz, 0.045, 0.045, 0x9da6ab)
-        placeSpan(ax, ay + 0.12, az, bx, by + 0.12, bz, 0.04, 0.04, 0x8f989d)
-        if (isGateLeaf) placeSpan(ax, ay + fenceH * 0.5, az, bx, by + fenceH * 0.5, bz, 0.04, 0.04, 0x9da6ab)
+        const postD = gateEnd || h > 3 ? 0.095 : 0.055
+        if (!isGateLeaf || s === 0) placeCyl(ax, ay + h / 2, az, postD, h + 0.12, post)
+        if (i === pts.length - 2 && s === steps - 1) placeCyl(bx, by + h / 2, bz, postD, h + 0.12, post)
+        // Top & bottom rails (and mid bar on gate leaves).
+        placeSpan(ax, ay + h - 0.04, az, bx, by + h - 0.04, bz, 0.045, 0.045, post)
+        placeSpan(ax, ay + 0.12, az, bx, by + 0.12, bz, 0.04, 0.04, post)
+        if (isGateLeaf) placeSpan(ax, ay + h * 0.5, az, bx, by + h * 0.5, bz, 0.04, 0.04, post)
         // Chain-link quad
         const base = meshPos.length / 3
-        meshPos.push(ax, ay + 0.1, az, bx, by + 0.1, bz, ax, ay + fenceH - 0.05, az, bx, by + fenceH - 0.05, bz)
-        meshUv.push(0, 0, segLen, 0, 0, fenceH, segLen, fenceH)
+        meshPos.push(ax, ay + 0.1, az, bx, by + 0.1, bz, ax, ay + h - 0.05, az, bx, by + h - 0.05, bz)
+        meshUv.push(0, 0, segLen, 0, 0, h, segLen, h)
+        meshCol.push(color.r, color.g, color.b, color.r, color.g, color.b, color.r, color.g, color.b, color.r, color.g, color.b)
         meshIdx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2)
       }
     }
@@ -524,47 +601,49 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   addFenceChain(WEST_GATE_LEAF_N, true)
   addFenceChain(WEST_GATE_LEAF_S, true)
   addFenceChain(NORTH_GATE_LEAF_OPEN, true)
+  addFenceChain(TURF_FENCE, false, 1.1, 0x2c4433, 0x5f9a66)
+  addFenceChain(TURF_NET, false, 6.5, 0x2c4433, 0x34423a)
 
   const linkGeo = new THREE.BufferGeometry()
   linkGeo.setAttribute('position', new THREE.Float32BufferAttribute(meshPos, 3))
   linkGeo.setAttribute('uv', new THREE.Float32BufferAttribute(meshUv, 2))
+  linkGeo.setAttribute('color', new THREE.Float32BufferAttribute(meshCol, 3))
   linkGeo.setIndex(meshIdx)
   linkGeo.computeVertexNormals()
   const linkMat = new THREE.MeshStandardMaterial({
-    map: chainLinkTexture(), transparent: true, opacity: 0.88, depthWrite: false, roughness: 0.55, metalness: 0.4, side: THREE.DoubleSide,
+    map: chainLinkTexture(), vertexColors: true, transparent: true, opacity: 0.88, depthWrite: false, roughness: 0.55, metalness: 0.4, side: THREE.DoubleSide,
   })
   const linkMesh = new THREE.Mesh(linkGeo, linkMat)
   linkMesh.receiveShadow = true
   scene.add(linkMesh)
 
-  // 4. 4 tall galvanised stadium floodlight masts along the NW home straight (ref-kentta.jpg).
-  const mastH = 11.4
-  for (const u of MASTS_U) {
-    const [mx, mz] = trackWorld(u, MAST_N)
-    const gy = altitude(mx, mz) - 0.78
-    // Concrete plinth + tall round steel pole + top round cap
-    placeCyl(mx, gy + 0.25, mz, 0.48, 0.7, 0x8a8c88, 'plinth', solidMat)
-    placeCyl(mx, gy + mastH / 2, mz, 0.22, mastH, 0xa8b0b5)
-    placeCyl(mx, gy + mastH + 0.06, mz, 1.05, 0.12, 0x5c6368)
-    // Crossbar + twin dark floodlight housings angled down towards the track (-n)
-    const [cx, cz] = trackWorld(u, MAST_N - 0.18)
-    placeBox(cx, gy + mastH - 0.28, cz, 1.15, 0.09, 0.09, TRACK_YAW, 0x4b5156, metalMat, 'metalBox')
+  // 4. Floodlight mast at (x, z), h m tall on a concrete plinth: cap, crossbar and twin dark housings with bright lenses
+  // tilted down towards the unit direction (fx, fz).
+  const floodMast = (x: number, z: number, h: number, fx: number, fz: number, d: number, hex: number) => {
+    const gy = altitude(x, z) - 0.78, yaw = Math.atan2(fx, fz)
+    placeCyl(x, gy + 0.25, z, d + 0.26, 0.7, 0x8a8c88, 'plinth', solidMat)
+    placeCyl(x, gy + h / 2, z, d, h, hex)
+    placeCyl(x, gy + h + 0.06, z, 1.05, 0.12, 0x5c6368)
+    placeBox(x + fx * 0.18, gy + h - 0.28, z + fz * 0.18, 1.15, 0.09, 0.09, yaw, 0x4b5156, metalMat, 'metalBox')
     for (const side of [-0.36, 0.36]) {
-      const [fx, fz] = trackWorld(u + side, MAST_N - 0.32)
-      dummy.position.set(fx, gy + mastH - 0.34, fz)
-      dummy.rotation.set(0.55, TRACK_YAW, 0, 'YXZ')
+      dummy.position.set(x + fz * side + fx * 0.32, gy + h - 0.34, z - fx * side + fz * 0.32)
+      dummy.rotation.set(0.55, yaw, 0, 'YXZ')
       dummy.scale.set(0.42, 0.34, 0.26)
       dummy.updateMatrix()
       push('metalBox', boxGeo, metalMat, dummy.matrix.clone(), 0x262a2e, false)
-      // Bright luminaire lens facing towards the track/field
-      const [lx, lz] = trackWorld(u + side, MAST_N - 0.44)
-      dummy.position.set(lx, gy + mastH - 0.42, lz)
+      dummy.position.set(x + fz * side + fx * 0.44, gy + h - 0.42, z - fx * side + fz * 0.44)
       dummy.scale.set(0.36, 0.26, 0.04)
       dummy.updateMatrix()
       push('glow', boxGeo, glowMat, dummy.matrix.clone(), 0xffffff, false)
     }
-    const [lx, lz] = trackWorld(u, MAST_N - 0.8)
-    lamps.push(new THREE.Vector3(lx, gy + mastH - 0.6, lz))
+    lamps.push(new THREE.Vector3(x + fx * 0.8, gy + h - 0.6, z + fz * 0.8))
+  }
+  // 4 tall galvanised stadium masts along the track's NW home straight (ref-kentta.jpg), facing -n.
+  for (const u of MASTS_U) floodMast(...trackWorld(u, MAST_N), 11.4, 0.44522, 0.89542, 0.22, 0xa8b0b5)
+  // Lapinniemi's 15 m wooden poles (Street View), each aimed at the middle of its field.
+  for (const [u, n, aimN] of FIELD_MASTS) {
+    const [x, z] = field.at(u, n), [ax, az] = field.at(0, aimN), l = Math.hypot(ax - x, az - z)
+    floodMast(x, z, 15, (ax - x) / l, (az - z) / l, 0.32, 0x6e6458)
   }
 
   // 5. White tubular barrier rail along the NW outer track edge (seen in ref-kentta.jpg).
@@ -634,23 +713,29 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
     }
   }
 
-  // 8. Two full-size white football goals on the grass pitch (7.32 m x 2.44 m).
-  for (const side of [-1, 1]) {
-    const gu = side * 51.0, back = side * 52.8
-    const [cx, cz] = trackWorld(gu, 0)
-    const gy = altitude(cx, cz) - 0.766
-    // Crossbar & two posts
-    placeBox(cx, gy + 2.44, cz, 0.11, 0.11, 7.36, TRACK_YAW, 0xf2f4f0, solidMat, 'solid', false)
-    for (const s of [-3.66, 3.66]) {
-      const [px, pz] = trackWorld(gu, s)
-      placeCyl(px, gy + 1.22, pz, 0.11, 2.44, 0xf2f4f0, 'whiteCyl', solidMat, false)
-      const [bx, bz] = trackWorld(back, s)
-      placeSpan(px, gy + 2.44, pz, bx, gy + 0.08, bz, 0.05, 0.05, 0xd8dcd8, 'whiteSpan', solidMat)
+  // 8. White goal w x h with its goal line across frame f at (u, n), the net frame reaching back to u + back.
+  const goal = (f: Frame, u: number, n: number, back: number, w: number, h: number) => {
+    const [cx, cz] = f.at(u, n), gy = altitude(cx, cz) - 0.766
+    placeBox(cx, gy + h, cz, 0.11, 0.11, w + 0.04, f.yaw, 0xf2f4f0, solidMat, 'solid', false)
+    for (const s of [-w / 2, w / 2]) {
+      const [px, pz] = f.at(u, n + s), [bx, bz] = f.at(u + back, n + s)
+      placeCyl(px, gy + h / 2, pz, 0.11, h, 0xf2f4f0, 'whiteCyl', solidMat, false)
+      placeSpan(px, gy + h, pz, bx, gy + 0.08, bz, 0.05, 0.05, 0xd8dcd8, 'whiteSpan', solidMat)
       placeSpan(px, gy + 0.08, pz, bx, gy + 0.08, bz, 0.05, 0.05, 0xd8dcd8, 'whiteSpan', solidMat)
     }
-    const [blx, blz] = trackWorld(back, -3.66), [brx, brz] = trackWorld(back, 3.66)
+    const [blx, blz] = f.at(u + back, n - w / 2), [brx, brz] = f.at(u + back, n + w / 2)
     placeSpan(blx, gy + 0.08, blz, brx, gy + 0.08, brz, 0.05, 0.05, 0xd8dcd8, 'whiteSpan', solidMat)
   }
+  // Full-size goals (7.32 m x 2.44 m) on the track's grass pitch; 5 x 2 m ones on Lapinniemi's turf, a spare
+  // standing mid-pitch; two full-size goals stored on the gravel facing the turf fence; 3 x 2 m futsal goals.
+  for (const side of [-1, 1]) {
+    goal(track, side * 51, 0, side * 1.8, 7.32, 2.44)
+    goal(field, side * 35, 27.3, side * 1.5, 5, 2)
+    goal(futsal, side * 10, 0, side * 0.9, 3, 2)
+  }
+  goal(field, -13.5, 27.3, -1.5, 5, 2)
+  const store = frame(...field.at(-24, -2.4), 0.6862, 0.7276)
+  for (const n of [-3.9, 3.9]) goal(store, 0, n, 1.8, 7.32, 2.44)
 
   // 9. Gravel parking lot lamps (3 steel poles along east edge of parking[11] facing Kurkiareena) + yard lamps.
   for (const [lx, lz] of [[1371.0, 145.0], [1365.5, 175.0], [1360.5, 205.0]] as const) {
@@ -662,6 +747,49 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   }
   // Yard light at Kurkiareena south entrance / service building forecourt.
   lamps.push(new THREE.Vector3(1399, altitude(1399, 212) + 4.0, 212))
+
+  // 10. The futsal pitch's 1 m dark green boards.
+  for (let i = 0; i < 4; i++) {
+    const [ax, az] = FUTSAL_BOARDS[i], [bx, bz] = FUTSAL_BOARDS[i + 1]
+    placeSpan(ax, altitude(ax, az) - 0.28, az, bx, altitude(bx, bz) - 0.28, bz, 0.07, 1, 0x2f4d3b, 'board', solidMat)
+  }
+
+  // 11. Lapinniemi playground: two timber play towers with pale pyramid roofs, a bridge and a red slide, a gazebo
+  // with a dark roof, and a yellow swing frame.
+  const pyramid = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4)
+  const roof = (x: number, y: number, z: number, w: number, h: number, hex: number) => {
+    dummy.position.set(x, y + h / 2, z)
+    dummy.rotation.set(0, 0, 0)
+    dummy.scale.set(w, h, w)
+    dummy.updateMatrix()
+    push('roof', pyramid, solidMat, dummy.matrix, hex)
+  }
+  const corners = (x: number, z: number, r: number, gy: number, h: number, hex: number) => {
+    for (const [dx, dz] of [[-r, -r], [r, -r], [r, r], [-r, r]]) placeBox(x + dx, gy + h / 2, z + dz, 0.12, h, 0.12, 0, hex)
+  }
+  const deck = TOWERS.map(([x, z]) => altitude(x, z) - 0.7 + 1.4)
+  TOWERS.forEach(([x, z], i) => {
+    corners(x, z, 0.85, deck[i] - 1.4, 3, 0x7a5a3c)
+    placeBox(x, deck[i], z, 1.9, 0.1, 1.9, 0, 0x8b6b48)
+    roof(x, deck[i] + 1.6, z, 2.4, 1.1, 0xd9d5ca)
+  })
+  const [[ax, az], [bx, bz]] = TOWERS
+  placeSpan(ax, deck[0], az, bx, deck[1], bz, 0.9, 0.08, 0x8b6b48, 'solid', solidMat)
+  placeSpan(ax - 0.95, deck[0] - 0.1, az, ax - 3.4, deck[0] - 1.3, az, 0.55, 0.06, 0xb03a2e, 'solid', solidMat)
+  const gy = altitude(...GAZEBO) - 0.7
+  corners(GAZEBO[0], GAZEBO[1], 1.35, gy, 2.3, 0x6b5038)
+  roof(GAZEBO[0], gy + 2.3, GAZEBO[1], 3.4, 1.3, 0x4a4d50)
+  for (const u of [-2, 2]) for (const n of [-0.8, 0.8]) {
+    const [tx, tz] = swing.at(u, 0), [fx, fz] = swing.at(u, n), sy = altitude(tx, tz) - 0.7
+    placeSpan(tx, sy + 2.4, tz, fx, sy, fz, 0.09, 0.09, 0xd9a521, 'solid', solidMat)
+  }
+  const [s0x, s0z] = swing.at(-2, 0), [s1x, s1z] = swing.at(2, 0), sy = altitude(s0x, s0z) - 0.7
+  placeSpan(s0x, sy + 2.4, s0z, s1x, sy + 2.4, s1z, 0.1, 0.1, 0xd9a521, 'solid', solidMat)
+  for (const u of [-0.9, 0.9]) {
+    const [x, z] = swing.at(u, 0)
+    placeSpan(x, sy + 2.4, z, x, sy + 0.45, z, 0.02, 0.02, 0x3a3c3e, 'span', metalMat)
+    placeBox(x, sy + 0.42, z, 0.45, 0.05, 0.2, swing.yaw, 0x2b2b2b)
+  }
 
   // Emit all instanced batches.
   for (const { geo, mat, items, shadow } of batches.values()) {

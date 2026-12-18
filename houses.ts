@@ -176,4 +176,19 @@ export const houses:Record<number,Look>={
   86:['home','siding',0xe6e6e2,0x2e3440,0xf2f2f0,2.7,.3],
   87:['home','siding',0xdcd3b8,0x2f3236,0xf2f2f0,3.6,.75],
   37:['home','plaster',0xe6d9aa,0x6e6a66,0xf0eee8,2.8,.1], // roof guessed
+  // Kolhikontie and Kympintie
+  76:['home','siding',0xe8dba8,0x45474b,0xf2f0ea,3.6,.75],
+  246:['shed','siding',0xeceae2,0x6a6c6e,0xf2f0ea,2.6,.35],
+  77:['home','siding',0xe4e4de,0x4a4d52,0x5a3e30,2.7,.22],
+  78:['home','siding',0xe4e4de,0x4a4d52,0x5a3e30,2.7,.22],
+  63:['home','siding',0xe4e4de,0x4a4d52,0x5a3e30,2.7,.22],
+  79:['home','siding',0xe4e2da,0x4a3c36,0x5a3e30,2.7,.25],
+  270:['home','siding',0xeeeeea,0x3c3f44,0xf2f2f0,5.4,.35],
+  82:['shed','siding',0xe8e8e4,0x3c3f44,0xf2f2f0,2.6,.25],
+  271:['home','siding',0xeeeeea,0x3c3f44,0xf2f2f0,2.7,.2],
+  269:['shed','siding',0x8a6446,0x3a3a3e,0xe8e2d6,2.3,.45],
+  245:['shed','siding',0xeceae2,0x3c3f44,0xf2f0ea,2.8,.25],
+  75:['home','siding',0xe9dfb8,0x5d6064,0xf2f0ea,2.7,.3],
+  74:['home','siding',0xd8bf96,0x5a3e34,0xf0ece4,2.7,.2],
+  247:['shed','brick',0xd8cbb4,0x4a4040,0x8a3a2c,2.6,.2],
 }

@@ -90,7 +90,8 @@ a{color:inherit}
  #touch #foot{position:absolute;bottom:65px;right:0;font-size:15px;height:40px;border-color:#56fff088;color:var(--accent)}
  #touch #handbrake{font-size:18px}
  #touch button:active{color:var(--accent)}
- #gps,#dial{bottom:calc(80px + env(safe-area-inset-bottom));width:105px}#dial{font-size:11px}#street{font-size:14px}
+ /* Above the Horn and Out buttons, which sit 65 px over the 57 px touch row. */
+ #gps,#dial{bottom:calc(128px + env(safe-area-inset-bottom));width:105px}#dial{font-size:11px}#street{font-size:14px}
  header{transform:scale(.7);transform-origin:left top}
  nav{gap:5px}nav button{min-width:33px;height:35px}nav span{display:none}#tune{padding:0}
 }

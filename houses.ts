@@ -213,4 +213,7 @@ export const houses:Record<number,Look>={
   362:['home','siding',0xeeeeea,0x3a3c40,0xf2f2f0,2.7,.2],
   73:['home','siding',0x7a4e36,0x3a3a3a,0xe8dcc0,2.6,.12],
   213:['shed','siding',0x9a4a32,0x3a3c40,0xf0ece4,2.3,.45],
+  // M.A. Castrénintie
+  48:['home','siding',0xeeeeea,0xb8533c,0xf2f2f0,3.8,.6],
+  123:['home','brick',0xa84a38,0x8e8a84,0xf2f2f0,2.8,.3],
 }

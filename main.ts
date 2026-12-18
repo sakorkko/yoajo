@@ -9,6 +9,7 @@ import {ground,landCover,bounds} from './stage.js'
 import {streets} from './streets.js'
 import {sideRoads} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
+import {createHeli} from './heli.js'
 import {traffic} from './traffic.js'
 import {scenery} from './scenery.js'
 import {lighting} from './lights.js'
@@ -54,25 +55,28 @@ const coupe=createCar('r32'),w124=createCar('w124'),trike=createTrike()
 const {brakes}=coupe
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
-const rides={coupe,w124,trike,bus}
-car.add(coupe.group,w124.group,trike.group,bus.group)
+const heli=createHeli()
+const rides={coupe,w124,trike,bus,heli}
+car.add(...Object.values(rides).map(ride=>ride.group))
 let ride:(typeof rides)[keyof typeof rides],wheels:T.Object3D[]
 function selectRide(name:string){
-  const active=name==='trike'
+  const active=name==='trike',leavingHeli=ride===heli&&name!=='heli'
   v.bus=name==='bus'
   for(const [id,ride] of Object.entries(rides)){
     ride.group.visible=id===name
     el(id).setAttribute('aria-pressed',String(id===name))
   }
-  el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=v.bus
+  el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=v.bus||heli.group.visible
   el('livery').hidden=!v.bus
   drivers.reset()
   v.cycling=active
-  el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.bus
+  el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.bus||heli.group.visible
   v.speed=v.slip=v.steer=v.lift=0
-  ride=rides[name as keyof typeof rides];wheels=ride.wheels
+  ride=rides[name as keyof typeof rides];wheels='wheels' in ride?ride.wheels:[]
   localStorage.setItem('yoajo.ride',name)
-  if(v.bus&&v.road&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v))){
+  if(leavingHeli)heli.reset()
+  if(v.road&&(leavingHeli||v.bus&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v)))){
+    lastMap=-1
     place(v.pos.x,v.pos.z,Math.cos(v.angle-v.road.street.angle)<0)
   }
   updateHints()
@@ -115,6 +119,13 @@ function updateHints(){
     el('horn').hidden=true
     shiftBtn.textContent='Run'
     el('handbrake').textContent='Jump'
+  }else if(ride===heli){
+    el('dial').hidden=el('prompt').hidden=el('horn').hidden=false
+    el('resume').textContent='Resume flight'
+    el('prompt').innerHTML='<kbd>Space</kbd> Climb <kbd>Shift</kbd> Descend <kbd>W</kbd><kbd>S</kbd> Fly <kbd>A</kbd><kbd>D</kbd> Turn <kbd>C</kbd> View <kbd>M</kbd> Map'
+    el('controls').textContent='Space to climb • Shift to descend • W/S to fly forward/back • A/D to turn • Release to hover • F to exit after landing • R to recover'
+    shiftBtn.textContent='Down'
+    el('handbrake').textContent='Up'
   }else{
     el('dial').hidden=false
     el('resume').textContent=v.cycling?'Resume ride':'Resume drive'
@@ -126,8 +137,11 @@ function updateHints(){
     el('handbrake').textContent='HB'
   }
 }
+function canLeave(){
+  return canExitCar(v)&&(ride!==heli||!heli.height&&Math.abs(v.steer)<.05)
+}
 function updateActionHint(){
-  const ready=walker.active?canEnterCar(walker,v):canExitCar(v)
+  const ready=walker.active?canEnterCar(walker,v):canLeave()
   const hint=el('hint'),footBtn=el('foot')
   const show=ready&&garage.hidden&&!dialog.open
   hint.hidden=!show
@@ -151,7 +165,7 @@ function toggleFoot(){
     if(enterCar(walker,v)){
       exitPointerLock();keys.clear();orbit=0;lastMap=-1;updateHints()
     }
-  }else if(exitCar(walker,v)){
+  }else if(canLeave()&&exitCar(walker,v)){
     keys.clear();audio?.silence();audio?.stopHorn();started=true;lastMap=-1;updateHints()
   }
 }
@@ -308,6 +322,7 @@ function move(x:number,z:number,reverse=false){
   forceEnterCar()
   drivers.reset()
   place(x,z,reverse)
+  heli.reset()
   lastMap=-1;orbit=0;keys.clear();audio?.stopHorn()
   if(dialog.open)pause()
 }
@@ -348,7 +363,7 @@ dialog.oncancel=e=>{e.preventDefault();pause()}
 function press(code:string){
   keys.add(code)
   if(!walker.active){
-    if(!muted&&(!v.cycling||code==='KeyH'))audio??=createAudio()
+    if(!muted&&(!v.cycling&&ride!==heli||code==='KeyH'))audio??=createAudio()
     if(!muted&&code==='KeyH')audio!.horn(v.cycling,true)
     started=true;el('prompt').hidden=true
   }
@@ -410,20 +425,20 @@ document.addEventListener('visibilitychange',()=>{
 })
 
 function hud(gas:boolean,slide:boolean){
-  if(lastMap<0||Math.abs(lastMap-v.km)>.00025){drawMap(el<HTMLCanvasElement>('radar'));lastMap=v.km}
-  el('street').textContent=v.road!.distance>9?'Off road':v.road!.street.name
+  if(lastMap<0||Math.abs(lastMap-v.km)>.00025||ride===heli&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'));lastMap=v.km}
+  el('street').textContent=ride===heli&&heli.height?'Airborne':v.road!.distance>9?'Off road':v.road!.street.name
   el('odo').textContent=v.km.toFixed(2)+' KM'
   const km=Math.round(Math.abs(v.speed)*3.6),gear=Math.min(6,1+Math.floor(km/33))
-  const rpm=v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
+  const rpm=ride===heli?km/152:v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
-  el('gear').textContent=v.cycling?'P':v.speed<0?'R':km?String(gear):'N'
+  el('gear').textContent=ride===heli?Math.round(heli.height)+' M':v.cycling?'P':v.speed<0?'R':km?String(gear):'N'
   el('speed').textContent=String(km).padStart(3,'0')
-  if(!v.cycling)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted})
+  if(!v.cycling&&ride!==heli)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted})
 }
 function render(dt:number){
   const gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=keys.has('Space')
   const input=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft'))
-  const tuning=!garage.hidden
+  const tuning=!garage.hidden,flying=ride===heli
   if(!tuning){
     const shift=held('ShiftLeft','ShiftRight')
     if(walker.active){
@@ -441,9 +456,11 @@ function render(dt:number){
       let travelled=0
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
-        travelled+=drive(step,gas,brake,slide,input,shift)
+        if(flying)heli.fly(v,step,Number(gas)-Number(brake),input,Number(slide)-Number(shift))
+        else travelled+=drive(step,gas,brake,slide,input,shift)
         drivers.step(step,v,nearest)
       }
+      if(flying)v.road=nearest(v.pos.x,v.pos.z)
       for(const wheel of wheels)wheel.rotation.x-=travelled/(v.bus?.52:.34)
       if(v.cycling&&gas&&!brake&&(!slide||shift))trike.pedal(travelled)
       hud(gas,slide)
@@ -456,14 +473,19 @@ function render(dt:number){
   const pitch=(grade(p.x+dx*2,p.z+dz*2,p.y)-grade(p.x-dx*2,p.z-dz*2,p.y))*.25
   const bank=(grade(p.x-dz,p.z+dx,p.y)-grade(p.x+dz,p.z-dx,p.y))*.5
   car.position.copy(p);car.position.y+=.028
-  car.rotation.set(pitch,-angle,bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003),'YXZ')
-  wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.38
-  const braking=!walker.active&&(brake||slide)
+  if(flying){
+    car.rotation.set(0,-angle,0)
+    heli.animate(v,walker.active?0:dt)
+  }else{
+    car.rotation.set(pitch,-angle,bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003),'YXZ')
+    wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.38
+  }
+  const braking=!flying&&!walker.active&&(brake||slide)
   brakes.color.set(braking?'#ff6655':'#ff0625')
   // Pitch about the rear axle, preserving its position on the road.
   const lift=T.MathUtils.smoothstep(v.lift,0,1)
   if(v.bus)bus.wheelie(lift)
-  else{
+  else if(!flying){
     const axle=wheels[2].position
     const body=ride.group
     body.rotation.x=lift*(v.cycling?.83:.215)
@@ -477,6 +499,8 @@ function render(dt:number){
   if(walker.active&&!tuning){
     updateFootCamera(walker,camera,dt)
     camera.clearViewOffset()
+  }else if(flying){
+    heli.camera(camera,v,orbit,view,tuning)
   }else{
     const swing=1-T.MathUtils.smoothstep(Math.abs(v.slip),.04,.46)
     const follow=angle+orbit+(view===2?0:lift*swing*(v.cycling?.41:v.bus?-.74:.66)-v.slip*.85)
@@ -487,6 +511,8 @@ function render(dt:number){
     const look=tuning?0:v.bus&&hood?17:5.5
     const aim=v.bus?(hood?1.7+lift*7:1.75+lift*2.35):tuning?.78:hood?1.08+lift*1.35:v.cycling?.94+lift*.24:1.28
     camera.lookAt(p.x+Math.sin(follow)*look,p.y+aim+pitch*look*.5,p.z-Math.cos(follow)*look)
+  }
+  if(!walker.active||tuning){
     camera.fov=(tuning?48:54)+Math.abs(v.speed)*.18
     if(tuning)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:-innerWidth*.15,innerWidth<551?innerHeight*.15:0,innerWidth,innerHeight)
     else camera.clearViewOffset()
@@ -496,7 +522,7 @@ function render(dt:number){
   softbox.intensity=tuning?135:42
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sky.offset)
-  sky.update(camera,dt);light.update(braking,!walker.active&&!tuning&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2].position,focus)
+  sky.update(camera,dt);light.update(braking,!flying&&!walker.active&&!tuning&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2]?.position??p,focus)
   drivers.draw(v,camera,focus)
   renderer.render(scene,camera)
 }

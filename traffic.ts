@@ -166,11 +166,12 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
       for(const car of cars){
         const {dir,start,end,cruise,mesh}=car
         const gap=T.MathUtils.euclideanModulo((car.ahead!.s-car.s)*dir,end-start)
+        const above=p.y-mesh.position.y>(car.bus?3.5:1.55)
         if(car.wait>0){
           const dx=p.x-mesh.position.x,dz=p.z-mesh.position.z
           const inFront=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
           const across=Math.abs(dx*Math.cos(car.angle)+dz*Math.sin(car.angle))
-          if(inFront<=0||inFront>car.half+(v.bus?8:4)||across>car.width+(v.bus?1.4:1.1))car.wait=Math.max(0,car.wait-dt)
+          if(above||inFront<=0||inFront>car.half+(v.bus?8:4)||across>car.width+(v.bus?1.4:1.1))car.wait=Math.max(0,car.wait-dt)
         }
         // Leave braking room behind the player coach, the parked car while on foot, and a walking player.
         let clearance=gap-car.half-car.ahead!.half-1.68
@@ -193,6 +194,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         const previous=car.s
         car.s=start+T.MathUtils.euclideanModulo(car.s+car.speed*dt*dir-start,end-start)
         locate(car)
+        if(above)continue
         const hit=contact(v,car)
         if(!hit)continue
         const {nx,nz,depth}=hit

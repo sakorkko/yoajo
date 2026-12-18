@@ -537,6 +537,8 @@ window.addEventListener('keydown',e=>{
   }
 })
 window.addEventListener('keyup',e=>release(e.code))
+// A clicked button would keep focus, and Space (the handbrake) would press it again.
+document.addEventListener('mousedown',e=>{if(e.target instanceof Element&&e.target.closest('button'))e.preventDefault()})
 for(const b of document.querySelectorAll<HTMLElement>('[data-key]')){
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.key!)}
   b.onlostpointercapture=()=>release(b.dataset.key!)

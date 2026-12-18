@@ -7,6 +7,7 @@ import {bridgeHeight,rails} from './bridge.js'
 import {crossingBlocked,streamWater} from './crossings.js'
 import {pierHeight,pierWalkable} from './pier.js'
 import {sportsFence,sportsGrass,sportsPaving,sportsSolids} from './sports.js'
+import {sawmillSolids,sawmillYards} from './sawmill.js'
 
 export const region={x:-88,z:-1140,w:2520,h:1680}
 const grass=0,pavement=64,street=128,kerb=192,solid=255
@@ -29,7 +30,7 @@ function mark(coords:number[][],value:number,width=0){
 // Roads and bridges take precedence over the water polygon.
 mark(town.river,solid)
 mark(streamWater,solid)
-for(const lot of town.parking)mark(lot,pavement)
+for(const lot of [...town.parking,...sawmillYards.map(y=>y.coords)])mark(lot,pavement)
 // A raised path lies under the carriageways, so that the mouths crossing it stay level.
 for(const {line:{profile:{walk}},rows} of outlines)if(walk)mark([...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()],kerb)
 // The outline can fold over itself in a sharp bend, so the centreline is stroked too.
@@ -72,7 +73,7 @@ mark(town.bridge,pavement,8)
 for(const rail of rails)mark(rail,solid,.7)
 for(const deck of pierWalkable)mark(deck,pavement)
 for(const seg of sportsFence)mark(seg,solid,.6)
-for(const poly of sportsSolids)mark(poly,solid)
+for(const poly of [...sportsSolids,...sawmillSolids])mark(poly,solid)
 
 // The raster's pixels, read back on the first query after it was last drawn on.
 let pixels:Uint8ClampedArray|undefined

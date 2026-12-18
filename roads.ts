@@ -1,4 +1,5 @@
 import town,{type Way} from './town.js'
+import {sawmillYards} from './sawmill.js'
 
 // Every road's real cross-section, surveyed from Street View and the NLS orthophoto, in metres and
 // daylight albedo. This is the one place widths live: the road mesh, the collision raster, the terrain
@@ -74,8 +75,9 @@ export function profile(way:Way):Profile{
   if(surface==='gravel'&&named[name]?.surface!=='gravel')return lane
   return named[name]??kinds[kind]
 }
-// Car parks: the K-Market's is fresh black asphalt, those by Urheilukuja and Viiantie are gravel.
-export const lots=town.parking.map((coords,i)=>({coords,profile:i===4?make(yard,{tint:[.5,.5,.52]}):i===11||i===12?make(yard,{surface:'gravel',tint:lane.tint}):yard}))
+// Car parks: the K-Market's is fresh black asphalt, those by Urheilukuja and Viiantie are gravel, and so are the sawmill's outer yards.
+export const lots=[...town.parking.map((coords,i)=>({coords,profile:i===4?make(yard,{tint:[.5,.5,.52]}):i===11||i===12?make(yard,{surface:'gravel',tint:lane.tint}):yard})),
+  ...sawmillYards.map(({surface,coords})=>({coords,profile:surface==='gravel'?make(yard,{surface,tint:lane.tint}):yard}))]
 export const roads=town.roads.map(way=>({kind:way[0],name:way[1],coords:way[2],profile:profile(way)}))
 // How far from the centreline a vehicle `width` metres wide to each side drives on a carriageway of `half` width.
 // A car keeps .85 m off the edge; a coach needs the whole lane.

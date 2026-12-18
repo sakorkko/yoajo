@@ -62,3 +62,12 @@ test('the fire station hose tower stops the car',()=>{
   expect(vehicle.speed).toBe(0)
   expect(vehicle.pos.x).toBeGreaterThan(1571)
 })
+
+test('the sawmill gate opens onto a paved yard that ends at the halls',()=>{
+  place(1990,-338.5)
+  run(10,{gas:true})
+  expect(vehicle.pos.x).toBeGreaterThan(2030)
+  expect(vehicle.pos.x).toBeLessThan(2140)
+  expect(vehicle.speed).toBe(0)
+  expect(onGrass(vehicle.pos.x,vehicle.pos.z)).toBe(false)
+})

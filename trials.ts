@@ -81,27 +81,22 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
       el('countdown').hidden=time>.8
       el('countdown').textContent=time<0?String(Math.ceil(-time)):'GO'
       if(done)return
+      const gates=courses[route]
       // Hold the vehicle on the start line through the countdown; it may still rev.
       if(time<0){
         home??={pos:v.pos.clone(),angle:v.angle}
         v.pos.copy(home.pos);v.angle=home.angle;v.speed=0
-        return
+      }else if(advance(gates,next,v.pos)>next&&++next<gates.length)show()
+      curtain.opacity=.6+.25*Math.sin(time*5)
+      if(next===gates.length){
+        done=true;gate.visible=false
+        const old=best(route),record=!old||time<old
+        if(record)localStorage.setItem(key(route),String(time))
+        el('trialName').textContent='Finish • '+routes[route].name
+        el('trialBest').textContent=record?(old?`New best! ${(time-old).toFixed(2)} s`:'New best!'):`Best ${clock(old)} • +${(time-old).toFixed(2)} s`
+        el('trial').classList.add('done');menu()
       }
-      curtain.opacity=.45+.2*Math.sin(time*5)
-      const gates=courses[route],passed=advance(gates,next,v.pos)
-      if(passed>next){
-        next=passed
-        if(next<gates.length)show()
-        else{
-          done=true;gate.visible=false
-          const old=best(route),record=!old||time<old
-          if(record)localStorage.setItem(key(route),String(time))
-          el('trialBest').textContent=record?(old?`New best! ${(time-old).toFixed(2)} s`:'New best!'):`Best ${clock(old)} • +${(time-old).toFixed(2)} s`
-          el('trial').classList.add('done');menu()
-        }
-      }
-      el('trialName').textContent=done?'Finish • '+routes[route].name:routes[route].name
-      el('trialTime').textContent=clock(time)
+      el('trialTime').textContent=clock(Math.max(0,time))
       el('trialGates').textContent=`${Math.min(next+1,gates.length)}/${gates.length}`
     },
   }

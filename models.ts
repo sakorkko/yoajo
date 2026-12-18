@@ -1,7 +1,7 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type Material,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
+import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
 import {attribute} from 'three/tsl'
 import {download} from './loading.js'
 
@@ -23,7 +23,7 @@ const keepNames=new Set(['paint','crane','onion'])
 const noKeep=new Set<string>()
 function canBake(m:Material,keep:Set<string>):m is MeshStandardMaterial{
   const s=m as MeshStandardMaterial
-  return s.isMeshStandardMaterial&&!keep.has(s.name)&&!s.transparent&&s.opacity===1&&s.side===FrontSide&&!s.map&&!s.normalMap&&!s.emissiveMap&&!s.roughnessMap&&!s.metalnessMap
+  return s.isMeshStandardMaterial&&!(s as MeshPhysicalMaterial).isMeshPhysicalMaterial&&!keep.has(s.name)&&!s.transparent&&s.opacity===1&&s.side===FrontSide&&!s.map&&!s.normalMap&&!s.emissiveMap&&!s.roughnessMap&&!s.metalnessMap
 }
 
 function unpack(src:BufferGeometry,matrix:Matrix4,pbr?:MeshStandardMaterial){

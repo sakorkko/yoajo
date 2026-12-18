@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {diffuseColor,instancedBufferAttribute,positionLocal,texture,vec2} from 'three/tsl'
+import {diffuseColor,float,instancedBufferAttribute,positionLocal,texture,vec2} from 'three/tsl'
 import {paint} from './stage.js'
 
 // Right-hand headlamp and tail-lamp centres of each player car, in glb space.
@@ -29,8 +29,9 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   })
   const lampHalo=new T.SpriteNodeMaterial({map:glow,color:0xffc777,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.75})
   lampHalo.positionNode=instancedBufferAttribute(new T.InstancedBufferAttribute(haloPos,3))
+  lampHalo.scaleNode=float(6)
   const halos=new T.Sprite(lampHalo)
-  halos.count=lamps.length;halos.scale.set(6,6,1);halos.frustumCulled=false
+  halos.count=lamps.length;halos.frustumCulled=false
   halos.matrixAutoUpdate=false;halos.updateMatrix()
   scene.add(halos)
   canvas.wrapS=canvas.wrapT=T.ClampToEdgeWrapping

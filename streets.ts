@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {addIceTrack} from './iceTrack.js'
 import {addBridge} from './bridge.js'
 import {addCrossings} from './crossings.js'
 import {addBuildings} from './buildings.js'
@@ -164,6 +165,7 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAs
     plate.rotation.y=-heading(s-7);scene.add(plate)
   }
   addBridge(scene,lamps,asphalt)
+  addIceTrack(scene)
   addCrossings(scene,lamps,sideAsphalt,grass)
   return lamps
 }

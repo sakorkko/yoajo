@@ -5,7 +5,8 @@ import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,island,
 
 import {bridgeHeight,piers,rails} from './bridge.js'
 import {crossingBlocked,streamRails,streamY} from './crossings.js'
-import {ICE_LEVEL,WATER_Y,pierHeight,pierWalkable} from './pier.js'
+import {iceHeight} from './iceTrack.js'
+import {ICE_LEVEL,pierHeight,pierWalkable} from './pier.js'
 import {sportsFence,sportsGrass,sportsPaving,sportsSolids} from './sports.js'
 import {sawmillFences,sawmillSolids,sawmillYards} from './sawmill.js'
 import {barrier,contact,type Hit} from './collide.js'
@@ -139,7 +140,7 @@ export function cover(x:number,z:number,y?:number){
 export function groundHeight(x:number,z:number,y?:number){
   const type=surface(x,z,y)
   if(type===streamIce)return streamY
-  return bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?WATER_Y+.06:altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78))
+  return bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?iceHeight(x,z):altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78))
 }
 
 export function pointBlocked(x:number,z:number,y?:number){

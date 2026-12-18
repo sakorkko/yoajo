@@ -68,6 +68,25 @@ test('speed carries a jump farther off the winter bank south of Siltatie',()=>{
   expect(fast.distance).toBeGreaterThan(slow.distance+5)
 })
 
+test('the town hall kicker launches uphill and lands back on winter ice',()=>{
+  vehicle.pos.set(800,groundHeight(800,-400),-400)
+  vehicle.angle=-Math.PI/2
+  vehicle.speed=32
+  const ice=vehicle.pos.y
+  let peak=ice
+  for(let i=0;i<480;i++){
+    drive(1/120,true,false,false,0)
+    if(vehicle.airborne)peak=Math.max(peak,vehicle.pos.y)
+  }
+  expect(peak).toBeGreaterThan(ice+5)
+  expect(vehicle.pos.y).toBeCloseTo(ice)
+  expect(vehicle.airborne).toBe(false)
+  expect(groundHeight(765,-400)).toBeCloseTo(ice+3.6)
+  setWinter(false)
+  expect(blocked(765,-400,vehicle.angle,vehicle)).toBe(true)
+  expect(groundHeight(765,-400)).toBeLessThan(ice)
+})
+
 test('Siltatie holds the car across the full span',()=>{
   const [[x,z],[u,w]]=town.bridge
   vehicle.angle=Math.atan2(u-x,z-w)

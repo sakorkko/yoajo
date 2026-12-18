@@ -204,6 +204,6 @@ export const houses:Record<number,Look>={
   182:['home','siding',0x8e3430,0xa8aaa8,0xf0ece4,3.4,.75],
   185:['home','siding',0xeeeeea,0x3a3c40,0xf0f0ee,5.4,.2],
   186:['home','siding',0xeeeeea,0x3a3c40,0xf0f0ee,5.4,.2],
-  190:['shed','siding',0x9a8f80,0xb0b0ac,0xb0a898,2.6,.35],
+  340:['shed','siding',0x9a8f80,0xb0b0ac,0xb0a898,2.6,.35],
   191:['shed','siding',0xe6e6e2,0x9a9a98,0xf0f0ee,2.5,.3],
 }

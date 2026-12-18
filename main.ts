@@ -130,11 +130,11 @@ function selectRide(name:string){
   trial.ride(name)
   v.cycling=active
   el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.sled||v.bus||heli.group.visible
-  v.speed=v.slip=v.steer=v.lift=0
+  v.speed=v.slip=v.steer=v.lift=v.vy=v.dip=0
   ride=rides[name as keyof typeof rides];wheels='wheels' in ride?ride.wheels:[]
   localStorage.setItem('yoajo.ride',name)
   if(leavingHeli)heli.reset()
-  if(v.road&&(leavingHeli||v.bus&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v)))){
+  if(v.road&&(leavingHeli||v.airborne||v.bus&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v)))){
     lastMap=-1
     place(v.pos.x,v.pos.z,Math.cos(v.angle-v.road.street.angle)<0)
   }
@@ -252,7 +252,7 @@ function updateHints(){
   }
 }
 function canLeave(){
-  return canExitCar(v)&&(ride!==heli||!heli.height&&Math.abs(v.steer)<.05)
+  return !v.airborne&&canExitCar(v)&&(ride!==heli||!heli.height&&Math.abs(v.steer)<.05)
 }
 function updateActionHint(){
   const ready=walker.active?canEnterCar(walker,v):canLeave()
@@ -590,6 +590,7 @@ function render(dt:number){
   const gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=keys.has('Space')
   const input=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft'))
   const tuning=!garage.hidden,flying=ride===heli
+  const wasAirborne=v.airborne
   let travelled=0
   if(!tuning){
     const shift=held('ShiftLeft','ShiftRight')
@@ -612,6 +613,7 @@ function render(dt:number){
         else travelled+=drive(step,gas,brake,slide,input,shift)
         drivers.step(step,v,nearest)
       }
+      if(wasAirborne&&!v.airborne&&!muted)audio?.thump(.65)
       if(flying)v.road=nearest(v.pos.x,v.pos.z)
       for(const wheel of wheels)wheel.rotation.x-=travelled/(v.bus?.52:.34)
       if(v.cycling&&gas&&!brake&&(!slide||shift))trike.pedal(travelled)
@@ -623,14 +625,17 @@ function render(dt:number){
   updateActionHint()
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
-  const pitch=(grade(p.x+dx*2,p.z+dz*2,p.y)-grade(p.x-dx*2,p.z-dz*2,p.y))*.25
-  const bank=(grade(p.x-dz,p.z+dx,p.y)-grade(p.x+dz,p.z-dx,p.y))*.5
-  car.position.copy(p);car.position.y+=.028
+  const slope=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24)
+    :(grade(p.x+dx*2,p.z+dz*2,p.y)-grade(p.x-dx*2,p.z-dz*2,p.y))*.25
+  const pitch=T.MathUtils.damp(car.rotation.x,slope,13,dt)
+  const bank=v.airborne?0:(grade(p.x-dz,p.z+dx,p.y)-grade(p.x+dz,p.z-dx,p.y))*.5
+  car.position.copy(p);car.position.y+=.028-v.dip
   if(flying){
     car.rotation.set(0,-angle,0)
     heli.animate(v,walker.active?0:dt)
   }else{
-    car.rotation.set(pitch,-angle,bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003),'YXZ')
+    const roll=bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003)
+    car.rotation.set(pitch,-angle,T.MathUtils.damp(car.rotation.z,roll,14,dt),'YXZ')
     if(!v.sled)wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.38
   }
   const braking=!flying&&!walker.active&&(brake||slide)
@@ -650,6 +655,7 @@ function render(dt:number){
     trike.cat.rotation.set(-.35*lift,.34*Math.sin(performance.now()*.0016),-.16*v.steer)
   }
   person.update(walker,dt)
+  const cameraY=camera.position.y
   if(walker.active&&!tuning){
     updateFootCamera(walker,camera,dt)
     camera.clearViewOffset()
@@ -668,6 +674,10 @@ function render(dt:number){
     const aim=v.bus?(hood?1.7+lift*7:1.75+lift*2.35):tuning?.78:hood?1.08+lift*1.35:v.cycling?.94+lift*.24:1.28
     camera.lookAt(p.x+Math.sin(follow)*look,p.y+aim+pitch*look*.5,p.z-Math.cos(follow)*look)
   }
+  if(!walker.active&&!flying&&!tuning){
+    const y=camera.position.y
+    camera.position.y=T.MathUtils.damp(T.MathUtils.clamp(cameraY,y-.5,y+.5),y,18,dt)
+  }
   if(!walker.active||tuning){
     camera.fov=(tuning?48:54)+Math.abs(v.speed)*.18
     if(tuning)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:-innerWidth*.15,innerWidth<551?innerHeight*.15:0,innerWidth,innerHeight)
@@ -683,7 +693,7 @@ function render(dt:number){
   softbox.intensity=tuning?135:42
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sky.offset)
-  sky.update(camera,dt);light.update(braking,!flying&&!walker.active&&!tuning&&!v.sled&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2]?.position??p,focus)
+  sky.update(camera,dt);light.update(braking,v.airborne,!flying&&!walker.active&&!tuning&&!v.sled&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2]?.position??p,focus)
   drivers.draw(v,camera,focus)
   syncLamps()
   renderer.render(scene,camera)

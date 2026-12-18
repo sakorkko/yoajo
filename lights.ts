@@ -93,9 +93,9 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
       for(const {under} of rigs)under.color.set(color)
       neon.material.color.set(color)
     },
-    update(braking:boolean,drifting:boolean,dt:number,axle:T.Vector3,focus:T.Vector3=car.position){
-      neon.visible=Object.values(coupes).some(coupe=>coupe.visible)
-      contact.visible=neon.visible||sled.visible
+    update(braking:boolean,airborne:boolean,drifting:boolean,dt:number,axle:T.Vector3,focus:T.Vector3=car.position){
+      neon.visible=!airborne&&Object.values(coupes).some(coupe=>coupe.visible)
+      contact.visible=neon.visible||!airborne&&sled.visible
       contact.scale.set(sled.visible?.34:1,sled.visible?.66:1,1)
       for(const sprite of smoke)if(sprite.visible){
         sprite.scale.addScalar(dt*2.7)
@@ -104,7 +104,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
         if(sprite.material.opacity<=0)sprite.visible=false
       }
       interval+=dt
-      if(drifting&&interval>.046){
+      if(!airborne&&drifting&&interval>.046){
         interval=0
         for(const side of [-1,1]){
           const sprite=smoke[puff++%smoke.length]

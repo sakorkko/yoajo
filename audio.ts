@@ -42,7 +42,7 @@ function soundBuffer(audio: BaseAudioContext, duration: number, sample: (t: numb
 // Starts the continuous audio graph from a browser gesture.
 export function createAudio() {
   const AudioContext = globalThis.AudioContext ?? (globalThis as Webkit).webkitAudioContext
-  if (!AudioContext) return { update() {}, silence() {}, horn() {}, stopHorn() {} }
+  if (!AudioContext) return { update() {}, thump() {}, silence() {}, horn() {}, stopHorn() {} }
   const audio = new AudioContext()
   if (audio.state === 'suspended') audio.resume().catch(() => {})
 
@@ -150,6 +150,13 @@ export function createAudio() {
     return (0.53 * thump + 0.17 * metal + 0.31 * click) * Math.min(1, t * 850)
   })
   const transmission = gain(audio, 0.12, filter(audio, 'lowpass', 1750, 0.68, lowCut))
+  function thump(rate: number) {
+    const source = audio.createBufferSource()
+    source.buffer = shiftBuffer
+    source.playbackRate.value = rate
+    source.connect(transmission)
+    source.start()
+  }
   let previousGear: number | undefined
   let shiftUntil = 0
   let shiftPitch = 0
@@ -186,12 +193,7 @@ export function createAudio() {
     if (shifting) {
       shiftPitch = gear > previousGear! ? 0.039 : -0.032
       shiftUntil = now + 0.154
-      if (!muted) {
-        const shift = audio.createBufferSource()
-        shift.buffer = shiftBuffer
-        shift.connect(transmission)
-        shift.start()
-      }
+      if (!muted) thump(1)
     }
     previousGear = gear
     const shiftCut = sled ? 0 : clamp01((shiftUntil - now) / 0.154)
@@ -243,5 +245,5 @@ export function createAudio() {
     master.gain.setTargetAtTime(0, audio.currentTime, 0.024)
   }
 
-  return { update, silence, horn, stopHorn }
+  return { update, thump, silence, horn, stopHorn }
 }

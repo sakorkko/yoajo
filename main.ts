@@ -1,4 +1,6 @@
 import {finish,loaded} from './loading.js'
+// Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
+import './models.js'
 import {region,blocked,groundHeight} from './surfaces.js'
 import * as T from 'three/webgpu'
 import {createAudio} from './audio.js'
@@ -46,6 +48,7 @@ window.addEventListener('resize',resize)
 const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo),addNature(scene,landCover(photo))])
 await loaded(.88,'Paving roads')
 const paving=sideRoads(scene,floor)
+await loaded(.9,'Placing buildings')
 const lamps=streets(scene,floor.asphalt,floor.lawn,paving[0])
 scenery(scene,nearest)
 // Freeze static world matrices once so the renderer skips traversing them each frame.
@@ -551,9 +554,15 @@ function render(dt:number){
   drivers.draw(v,camera,focus)
   renderer.render(scene,camera)
 }
-// Precompile pipelines for all visible scene materials, including those outside the starting frustum.
-const culled:T.Object3D[]=[]
-scene.traverseVisible(o=>{if(o.frustumCulled){o.frustumCulled=false;culled.push(o)}})
+// Precompile one representative per unique material/instancing/shadow layout so every pipeline is ready without walking all 1,800 meshes.
+const culled:T.Object3D[]=[],seen=new Set<string>()
+scene.traverseVisible(o=>{
+  const m=(o as T.Mesh).material as T.Material|undefined
+  if(!m||!o.frustumCulled)return
+  const key=`${m.id}:${+('isInstancedMesh' in o)}:${+o.receiveShadow}`
+  if(seen.has(key))return
+  seen.add(key);o.frustumCulled=false;culled.push(o)
+})
 await renderer.compileAsync(scene,camera)
 for(const o of culled)o.frustumCulled=true
 let last=performance.now()

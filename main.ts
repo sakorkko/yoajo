@@ -155,6 +155,14 @@ function setTraffic(on:boolean){
 }
 el('traffic').onclick=()=>setTraffic(el('traffic').getAttribute('aria-pressed')!=='true')
 setTraffic(localStorage.getItem('yoajo.traffic')!=='false')
+// Hides everything but the touch controls, for screenshots and night cruising. On touch screens a tap on the view brings it back.
+function setHud(on:boolean){
+  el('hud').classList.toggle('off',!on)
+  el('hudToggle').setAttribute('aria-pressed',String(on))
+  el('hudToggle').textContent=on?'HUD on':'HUD off'
+}
+el('hudToggle').onclick=()=>setHud(el('hud').classList.contains('off'))
+world.addEventListener('click',()=>{if(el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)setHud(true)})
 function setPaint(color:string){coupe.setPaint(color);trike.setPaint(color)}
 scene.add(car)
 const walker=createWalker(),person=createPerson()
@@ -508,7 +516,7 @@ function release(code:string){
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
 })
-const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyT:'retry',KeyX:'quit'}
+const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle'}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
   if(dialog.open){if(e.code==='KeyM')pause();return}

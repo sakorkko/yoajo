@@ -1,7 +1,7 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import type {BufferGeometry,Material,Mesh} from 'three/webgpu'
+import {Float32BufferAttribute,type BufferGeometry,type Material,type Mesh} from 'three/webgpu'
 import {download} from './loading.js'
 
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -20,8 +20,16 @@ async function load(name:string){
     const mesh=object as Mesh<BufferGeometry,Material>
     if(!mesh.isMesh)return
     if(!parts.has(mesh.material))parts.set(mesh.material,[])
-    // Sculta can reuse one geometry for differently placed and scaled parts.
-    parts.get(mesh.material)!.push(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld))
+    // Sculta can reuse one geometry for differently placed and scaled parts; dequantise before world transforms.
+    const g=mesh.geometry.clone()
+    for(const key of ['position','normal'] as const){
+      const a=g.getAttribute(key)
+      if(!a||!a.normalized)continue
+      const f=new Float32Array(a.count*3)
+      for(let i=0;i<a.count;i++){f[i*3]=a.getX(i);f[i*3+1]=a.getY(i);f[i*3+2]=a.getZ(i)}
+      g.setAttribute(key,new Float32BufferAttribute(f,3))
+    }
+    parts.get(mesh.material)!.push(g.applyMatrix4(mesh.matrixWorld))
   })
   return [...parts].map(([material,geometries])=>({material,geometry:geometries.length===1?geometries[0]:mergeGeometries(geometries)}))
 }

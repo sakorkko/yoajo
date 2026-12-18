@@ -141,16 +141,25 @@ function trackTexture() {
     c.closePath()
     c.fill()
 
-    // 2. ENE D-zone: dark asphalt high-jump / shot-put / javelin apron inside the east curve.
+    // 2. Main terracotta-red Novotan M running track: 4-lane oval + 6-lane NW home straight + sprint chutes.
+    c.fillStyle = '#9e3b2b'
+    ovalPath(R_OUT4)
+    c.fill()
+    // Home straight + sprint chutes (u = -58 .. +65, n = R_IN .. 46.8) + timing pad at ENE dugout.
+    c.fillRect(px(-58), py(46.8), 123 * sx, (46.8 - R_IN) * sy)
+    c.fillRect(px(26), py(49.0), 22 * sx, 3.0 * sy)
+
+    // 3. Inside the inner oval: ENE dark asphalt D-zone & WSW red long-jump D-zone.
     c.save()
     ovalPath(R_IN + 0.1)
     c.clip()
+    // ENE D-zone: dark asphalt high-jump / shot-put / javelin apron inside the east curve.
     c.fillStyle = '#3c4044'
     c.fillRect(px(51.4), py(R_IN + 1), (R_IN + HALF_S - 51.4 + 2) * sx, (2 * R_IN + 2) * sy)
     // Concrete inner curb strip along the ENE asphalt edge next to the grass pitch.
     c.fillStyle = '#9b9d99'
     c.fillRect(px(51.4), py(34.5), 0.35 * sx, 69 * sy)
-    // White shot-put throwing circle + sector lines at the NW corner of the ENE D-zone.
+    // White shot-put throwing circle at the NW corner of the ENE D-zone.
     c.fillStyle = '#d4d6d2'
     c.beginPath()
     c.ellipse(px(56.5), py(27.5), 1.15 * sx, 1.15 * sy, 0, 0, Math.PI * 2)
@@ -173,7 +182,7 @@ function trackTexture() {
     c.lineWidth = 1.4
     c.strokeRect(px(66.5), py(-6.0), 6.2 * sx, 4.4 * sy)
 
-    // 3. WSW D-zone: red Novotan long-jump / triple-jump area inside the west curve.
+    // WSW D-zone: red Novotan long-jump / triple-jump area inside the west curve.
     c.fillStyle = '#9c3a2b'
     c.fillRect(px(-R_IN - HALF_S - 2), py(R_IN + 1), (R_IN + HALF_S - 51.4 + 2) * sx, (2 * R_IN + 2) * sy)
     // Long-jump runways & bright warm sand landing pit.
@@ -189,15 +198,7 @@ function trackTexture() {
     c.strokeRect(px(-62.5), py(0.5), 8.5 * sx, 3.2 * sy)
     c.restore()
 
-    // 4. Main terracotta-red Novotan M running track: 4-lane oval + 6-lane NW home straight + sprint chutes.
-    c.fillStyle = '#9e3b2b'
-    ovalPath(R_OUT4)
-    c.fill()
-    // Home straight + sprint chutes (u = -58 .. +65, n = R_IN .. 46.8) + timing pad at ENE dugout.
-    c.fillRect(px(-58), py(46.8), 123 * sx, (46.8 - R_IN) * sy)
-    c.fillRect(px(26), py(49.0), 22 * sx, 3.0 * sy)
-
-    // Punch out the inner grass area (soccer pitch + 2 m grass apron on NW/SE, leaving both D-zones).
+    // 4. Punch out the inner grass area (soccer pitch + 2 m grass apron on NW/SE, leaving both D-zones).
     c.save()
     c.globalCompositeOperation = 'destination-out'
     c.fillStyle = '#000'
@@ -441,7 +442,7 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   const yardMat = new THREE.MeshStandardMaterial({
     map: yardTexture(), roughness: 0.88, side: THREE.DoubleSide,
   })
-  scene.add(polySurfaceMesh([YARD_POLY, MAIN_YARD_POLY], -0.692, yardMat))
+  scene.add(polySurfaceMesh([YARD_POLY, MAIN_YARD_POLY], -0.674, yardMat))
 
   // 2. Instanced geometry helper for all posts, rails, masts, stands, dugouts and goals.
   const boxGeo = new THREE.BoxGeometry()
@@ -530,7 +531,7 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   linkGeo.setIndex(meshIdx)
   linkGeo.computeVertexNormals()
   const linkMat = new THREE.MeshStandardMaterial({
-    map: chainLinkTexture(), alphaTest: 0.35, roughness: 0.55, metalness: 0.4, side: THREE.DoubleSide,
+    map: chainLinkTexture(), transparent: true, opacity: 0.88, depthWrite: false, roughness: 0.55, metalness: 0.4, side: THREE.DoubleSide,
   })
   const linkMesh = new THREE.Mesh(linkGeo, linkMat)
   linkMesh.receiveShadow = true

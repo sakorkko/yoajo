@@ -11,6 +11,7 @@ import {ground,landCover,westBounds,eastBounds} from './stage.js'
 import {streets} from './streets.js'
 import {sideRoads} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
+import {createSkidoo} from './skidoo.js'
 import {createHeli} from './heli.js'
 import {traffic} from './traffic.js'
 import {trials} from './trials.js'
@@ -109,22 +110,24 @@ const {brakes}=coupe
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
 const heli=createHeli()
-const rides={coupe,w124,trike,bus,heli}
+const skidoo=createSkidoo(brakes)
+const rides={coupe,w124,trike,bus,heli,skidoo}
 car.add(...Object.values(rides).map(ride=>ride.group))
 let ride:(typeof rides)[keyof typeof rides],wheels:T.Object3D[]
 function selectRide(name:string){
   const active=name==='trike',leavingHeli=ride===heli&&name!=='heli'
+  v.sled=name==='skidoo'
   v.bus=name==='bus'
   for(const [id,ride] of Object.entries(rides)){
     ride.group.visible=id===name
     el(id).setAttribute('aria-pressed',String(id===name))
   }
-  el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=v.bus||heli.group.visible
+  el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=v.sled||v.bus||heli.group.visible
   el('livery').hidden=!v.bus
   drivers.reset()
   trial.ride(name)
   v.cycling=active
-  el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.bus||heli.group.visible
+  el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.sled||v.bus||heli.group.visible
   v.speed=v.slip=v.steer=v.lift=0
   ride=rides[name as keyof typeof rides];wheels='wheels' in ride?ride.wheels:[]
   localStorage.setItem('yoajo.ride',name)
@@ -221,13 +224,13 @@ function updateHints(){
     el('handbrake').textContent='Up'
   }else{
     el('dial').hidden=false
-    el('resume').textContent=v.cycling?'Resume ride':'Resume drive'
-    el('prompt').innerHTML='<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span id="action">'+(v.cycling?'Pedal':'Drive')+' • Shift to wheelie</span> <kbd>Space</kbd> Brake <kbd>F</kbd> Exit <kbd>H</kbd> Horn <kbd>R</kbd> Recover <kbd>M</kbd> Map'
+    el('resume').textContent=v.cycling||v.sled?'Resume ride':'Resume drive'
+    el('prompt').innerHTML='<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span id="action">'+(v.sled?'Carve':v.cycling?'Pedal':'Drive')+' • Shift to wheelie</span> <kbd>Space</kbd> Brake <kbd>F</kbd> Exit <kbd>H</kbd> Horn <kbd>R</kbd> Recover <kbd>M</kbd> Map'
     el('prompt').hidden=started
-    el('controls').textContent=(v.cycling?'W to pedal • A/D to steer • S or Space to brake • Hold Shift to wheelie':'WASD or arrows to drive • Hold brake to reverse • Space to drift • Hold Shift to wheelie')+' • Shift + Space to drift on a wheelie • F to get out'
+    el('controls').textContent=v.sled?'W or ↑ to accelerate • A/D to carve • Space to brake • Hold S to reverse • Shift to lift skis • F to get off':(v.cycling?'W to pedal • A/D to steer • S or Space to brake • Hold Shift to wheelie':'WASD or arrows to drive • Hold brake to reverse • Space to drift • Hold Shift to wheelie')+' • Shift + Space to drift on a wheelie • F to get out'
     el('horn').hidden=false
     shiftBtn.textContent='Lift'
-    el('handbrake').textContent='HB'
+    el('handbrake').textContent=v.sled?'Brake':'HB'
   }
 }
 function canLeave(){
@@ -239,7 +242,7 @@ function updateActionHint(){
   const show=ready&&garage.hidden&&!dialog.open
   hint.hidden=!show
   if(show){
-    const label=walker.active?(v.cycling?'Get on':'Get in'):(v.cycling?'Get off':'Get out')
+    const label=walker.active?(v.cycling||v.sled?'Get on':'Get in'):(v.cycling||v.sled?'Get off':'Get out')
     if(hint.dataset.label!==label){
       hint.dataset.label=label
       hint.innerHTML='<kbd>F</kbd> '+label
@@ -549,16 +552,17 @@ function hud(gas:boolean,slide:boolean){
   el('street').textContent=ride===heli&&heli.height?'Airborne':v.road!.distance>9?'Off road':v.road!.street.name
   el('odo').textContent=v.km.toFixed(2)+' KM'
   const km=Math.round(Math.abs(v.speed)*3.6),gear=Math.min(6,1+Math.floor(km/33))
-  const rpm=ride===heli?km/152:v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
+  const rpm=v.sled?skidoo.rpm:ride===heli?km/152:v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
-  el('gear').textContent=ride===heli?Math.round(heli.height)+' M':v.cycling?'P':v.speed<0?'R':km?String(gear):'N'
+  el('gear').textContent=ride===heli?Math.round(heli.height)+' M':v.cycling?'P':v.speed<0?'R':v.sled?'D':km?String(gear):'N'
   el('speed').textContent=String(km).padStart(3,'0')
-  if(!v.cycling&&ride!==heli)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted})
+  if(!v.sled&&!v.cycling&&ride!==heli)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted})
 }
 function render(dt:number){
   const gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=keys.has('Space')
   const input=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft'))
   const tuning=!garage.hidden,flying=ride===heli
+  let travelled=0
   if(!tuning){
     const shift=held('ShiftLeft','ShiftRight')
     if(walker.active){
@@ -573,10 +577,10 @@ function render(dt:number){
       const mapKey=walker.distance+walker.yaw*4
       if(lastMap<0||Math.abs(lastMap-mapKey)>.12){drawMap(el<HTMLCanvasElement>('radar'));lastMap=mapKey}
     }else{
-      let travelled=0
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         if(flying)heli.fly(v,step,Number(gas)-Number(brake),input,Number(slide)-Number(shift))
+        else if(v.sled)travelled+=skidoo.ride(v,step,gas,brake,slide,input,shift)
         else travelled+=drive(step,gas,brake,slide,input,shift)
         drivers.step(step,v,nearest)
       }
@@ -599,13 +603,14 @@ function render(dt:number){
     heli.animate(v,walker.active?0:dt)
   }else{
     car.rotation.set(pitch,-angle,bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003),'YXZ')
-    wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.38
+    if(!v.sled)wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.38
   }
   const braking=!flying&&!walker.active&&(brake||slide)
   brakes.color.set(braking?'#ff6655':'#ff0625')
   // Pitch about the rear axle, preserving its position on the road.
   const lift=T.MathUtils.smoothstep(v.lift,0,1)
   if(v.bus)bus.wheelie(lift)
+  else if(v.sled)skidoo.animate(v,travelled,braking)
   else if(!flying){
     const axle=wheels[2].position
     const body=ride.group
@@ -622,6 +627,8 @@ function render(dt:number){
     camera.clearViewOffset()
   }else if(flying){
     heli.camera(camera,v,orbit,view,tuning)
+  }else if(v.sled){
+    skidoo.camera(camera,v,orbit,view,tuning,pitch)
   }else{
     const swing=1-T.MathUtils.smoothstep(Math.abs(v.slip),.04,.46)
     const follow=angle+orbit+(view===2?0:lift*swing*(v.cycling?.41:v.bus?-.74:.66)-v.slip*.85)
@@ -638,12 +645,17 @@ function render(dt:number){
     if(tuning)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:-innerWidth*.15,innerWidth<551?innerHeight*.15:0,innerWidth,innerHeight)
     else camera.clearViewOffset()
   }
+  if(v.sled&&!tuning){
+    const volume=(walker.active?.34:1)*Math.min(1,4.7/camera.position.distanceTo(p))
+    const throttle=!walker.active&&!slide&&(brake?v.speed<0:gas)
+    audio?.update({rpm:walker.active?.15:skidoo.rpm,speed:v.speed,throttle,slide,slip:v.slip,gear:1,muted,sled:{soft:skidoo.soft,volume}})
+  }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
   softbox.intensity=tuning?135:42
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sky.offset)
-  sky.update(camera,dt);light.update(braking,!flying&&!walker.active&&!tuning&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2]?.position??p,focus)
+  sky.update(camera,dt);light.update(braking,!flying&&!walker.active&&!tuning&&!v.sled&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2]?.position??p,focus)
   drivers.draw(v,camera,focus)
   syncLamps()
   renderer.render(scene,camera)

@@ -1,3 +1,4 @@
+import {finish,loaded} from './loading.js'
 import {region,blocked,groundHeight} from './surfaces.js'
 import * as T from 'three/webgpu'
 import {createAudio} from './audio.js'
@@ -26,8 +27,10 @@ const photo=new Image(),logo=new Image()
 logo.src='./salmela.webp'
 photo.src='./paakontie.jpg'
 await Promise.all([photo.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),document.fonts.ready])
+await loaded(.78,'Starting up')
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true})
 await renderer.init()
+await loaded(.8,'Planting trees')
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,430)
@@ -40,9 +43,11 @@ function resize(){
 resize()
 window.addEventListener('resize',resize)
 const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo),addNature(scene,landCover(photo))])
+await loaded(.88,'Paving roads')
 const paving=sideRoads(scene,floor)
 const lamps=streets(scene,floor.asphalt,floor.lawn,paving[0])
 scenery(scene,nearest)
+await loaded(.92,'Adding traffic')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
 const coupe=createCar('r32'),w124=createCar('w124'),trike=createTrike()
@@ -89,6 +94,7 @@ const softbox=new T.PointLight(0xb9cfff,24,8)
 scene.add(softbox)
 // Start at the foot of the big bridge's west ramp, facing across the river towards town.
 place(...town.bridge[0] as [number,number])
+await loaded(.95,'Warming up')
 
 const keys=new Set()
 const held=(a:string,b:string)=>keys.has(a)||keys.has(b)
@@ -494,6 +500,7 @@ function render(dt:number){
   drivers.draw(v,camera,focus)
   renderer.render(scene,camera)
 }
+await renderer.compileAsync(scene,camera)
 let last=performance.now()
 function frame(now:number){
   const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now
@@ -501,4 +508,4 @@ function frame(now:number){
   requestAnimationFrame(frame)
 }
 frame(last)
-el('loading').remove()
+finish()

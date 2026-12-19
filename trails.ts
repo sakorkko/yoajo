@@ -12,12 +12,14 @@ import type {Walker} from './walking.js'
 const N=16384,STEP=.5,LIFT=.03,PITCH=.0762
 const TYRE=0,TRACK=1,SKI=2,FOOT=3
 type Contact=[x:number,z:number,width:number,kind:number]
-// The Ski-Doo's 16" track behind the rear axle of its suspension, and its skis.
-const sled:Contact[]=[[0,cars.skidoo.getObjectByName('wheel_idler')!.position.z-.2,.42,TRACK],
-  ...['ski_L','ski_R'].map((name):Contact=>{
-    const {x,z}=cars.skidoo.getObjectByName(name)!.position
-    return [x,z,.07,SKI]
-  })]
+function sledContacts(group:T.Group,width:number):Contact[]{
+  return [[0,group.getObjectByName('wheel_idler')!.position.z-.2,width,TRACK],
+    ...['ski_L','ski_R'].map((name):Contact=>{
+      const {x,z}=group.getObjectByName(name)!.position
+      return [x,z,.07,SKI]
+    })]
+}
+const skidoo=sledContacts(cars.skidoo,.42),lynx=sledContacts(cars.lynx,.381)
 
 export function trails(scene:T.Scene){
   const plane=new T.PlaneGeometry().rotateX(-Math.PI/2)
@@ -79,7 +81,7 @@ export function trails(scene:T.Scene){
         }
         return
       }
-      const contacts=v.sled?sled:wheels.map((o):Contact=>[o.position.x,o.position.z,v.bus?.3:v.cycling?.05:.21,TYRE])
+      const contacts=v.sled?(cars.lynx.visible?lynx:skidoo):wheels.map((o):Contact=>[o.position.x,o.position.z,v.bus?.3:v.cycling?.05:.21,TYRE])
       // main.ts hands over a new array on every ride switch.
       if(source!==wheels){source=wheels;last.length=0}
       const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos

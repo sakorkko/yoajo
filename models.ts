@@ -131,7 +131,8 @@ async function load(name:string){
 
 // The player cars keep their node trees so car.ts can find and turn the wheel groups. They are the
 // largest files, so their downloads start first rather than after every prop has loaded.
-const playerCars=Promise.all(['r32','w124','skidoo'].map(async name=>(await glb(name)).scene))
+const playerCars=Promise.all(['r32','w124','skidoo','lynx'].map(async name=>(await glb(name)).scene))
 export const [parkedCar,bench,litterBin,kmarket,sale,bank,pharmacy,townhall,liikekeskus,tervolansahko,pikkupeikko,healthcentre,toimintakeskus,ornament,metsatalo,seurantalo,kirppis,jokikullero,school,rivitalot,rivitaloEtela,rivitaloKeski,rivitaloPiha,lukio,paloasema,rivitalotLukiontie,rivitaloHakalantie,rivitaloHakalantieLansi,punamokki,valkotalo,rivitaloAhontieKeltainen,rivitaloAhontieTiili,paivakodintie6,paivakodintie4a,paivakodintie4b,paivakodintieEast,rivitaloAhontieValkoinen,rivitaloKolhikontie,vanhaKauppa,lampolaitos,venesatama,seo,kurkiareena,paivakotiShed,kmarketLot,radiomasto,venesatamaBoats]=await Promise.all(['parked-car','bench','litter-bin','kmarket','sale','bank','pharmacy','townhall','liikekeskus','tervolansahko','pikkupeikko','healthcentre','toimintakeskus','ornament','metsatalo','seurantalo','kirppis','jokikullero','school','rivitalot','rivitalo-etela','rivitalo-keski','rivitalo-piha','lukio','paloasema','rivitalot-lukiontie','rivitalo-hakalantie','rivitalo-hakalantie-lansi','punamokki','valkotalo','rivitalo-ahontie-keltainen','rivitalo-ahontie-tiili','paivakodintie6','paivakodintie4a','paivakodintie4b','paivakodintie-east','rivitalo-ahontie-valkoinen','rivitalo-kolhikontie','vanha-kauppa','lampolaitos','venesatama','seo','kurkiareena','paivakoti-shed','kmarket-lot','radiomasto','venesatama-boats'].map(load))
-const [r32,w124,skidoo]=await playerCars
-export const cars={r32,w124,skidoo}
+const [r32,w124,skidoo,lynx]=await playerCars
+lynx.add(skidoo.getObjectByName('rider')!.clone())
+export const cars={r32,w124,skidoo,lynx}

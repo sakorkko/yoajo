@@ -1,6 +1,6 @@
 import {finish,loaded} from './loading.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
-import './models.js'
+import {cars} from './models.js'
 import {region,blocked,cover,groundHeight} from './surfaces.js'
 import {setWinter,winter} from './season.js'
 import * as T from 'three/webgpu'
@@ -13,7 +13,7 @@ import {ground,landCover,westBounds,eastBounds} from './stage.js'
 import {streets} from './streets.js'
 import {sideRoads} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
-import {createSkidoo} from './skidoo.js'
+import {createSled} from './skidoo.js'
 import {createHeli} from './heli.js'
 import {traffic} from './traffic.js'
 import {trials} from './trials.js'
@@ -113,13 +113,15 @@ const {brakes}=coupe
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
 const heli=createHeli()
-const skidoo=createSkidoo(brakes)
-const rides={coupe,w124,trike,bus,heli,skidoo}
+const skidoo=createSled(cars.skidoo,brakes),lynx=createSled(cars.lynx,brakes)
+let sled=skidoo
+const rides={coupe,w124,trike,bus,heli,skidoo,lynx}
 car.add(...Object.values(rides).map(ride=>ride.group))
 let ride:(typeof rides)[keyof typeof rides],wheels:T.Object3D[]
 function selectRide(name:string){
   const active=name==='trike',leavingHeli=ride===heli&&name!=='heli'
-  v.sled=name==='skidoo'
+  v.sled=name==='skidoo'||name==='lynx'
+  sled=name==='lynx'?lynx:skidoo
   v.bus=name==='bus'
   for(const [id,ride] of Object.entries(rides)){
     ride.group.visible=id===name
@@ -172,7 +174,7 @@ function setPaint(color:string){coupe.setPaint(color);trike.setPaint(color)}
 scene.add(car)
 const walker=createWalker(),person=createPerson(),tracks=trails(scene)
 scene.add(person.group)
-const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving],{r32:coupe.group,w124:w124.group},skidoo.group)
+const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving],{r32:coupe.group,w124:w124.group})
 // three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
 // disappear recompiled every material in town on a ride switch (seconds). The ride lamps stay hidden as
 // templates; this fixed pool copies the active ride's lamps every frame.
@@ -572,7 +574,7 @@ function hud(gas:boolean,slide:boolean){
   el('street').textContent=ride===heli&&heli.height?'Airborne':v.road!.distance>9?'Off road':v.road!.street.name
   el('odo').textContent=v.km.toFixed(2)+' KM'
   const km=Math.round(Math.abs(v.speed)*3.6),gear=Math.min(6,1+Math.floor(km/33))
-  const rpm=v.sled?skidoo.rpm:ride===heli?km/152:v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
+  const rpm=v.sled?sled.rpm:ride===heli?km/152:v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
   el('gear').textContent=ride===heli?Math.round(heli.height)+' M':v.cycling?'P':v.speed<0?'R':v.sled?'D':km?String(gear):'N'
   el('speed').textContent=String(km).padStart(3,'0')
@@ -601,7 +603,7 @@ function render(dt:number){
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         if(flying)heli.fly(v,step,Number(gas)-Number(brake),input,Number(slide)-Number(shift))
-        else if(v.sled)travelled+=skidoo.ride(v,step,gas,brake,slide,input,shift)
+        else if(v.sled)travelled+=sled.ride(v,step,gas,brake,slide,input,shift)
         else travelled+=drive(step,gas,brake,slide,input,shift)
         drivers.step(step,v,nearest)
       }
@@ -638,7 +640,7 @@ function render(dt:number){
   // Pitch about the rear axle, preserving its position on the road.
   const lift=T.MathUtils.smoothstep(v.lift,0,1)
   if(v.bus)bus.wheelie(lift)
-  else if(v.sled)skidoo.animate(v,travelled,braking,!walker.active&&!tuning&&view!==2)
+  else if(v.sled)sled.animate(v,travelled,braking,!walker.active&&!tuning&&view!==2)
   else if(!flying){
     const axle=wheels[2].position
     const body=ride.group
@@ -657,7 +659,7 @@ function render(dt:number){
   }else if(flying){
     heli.camera(camera,v,orbit,view,tuning)
   }else if(v.sled){
-    skidoo.camera(camera,v,orbit,view,tuning,pitch)
+    sled.camera(camera,v,orbit,view,tuning,pitch)
   }else{
     const swing=1-T.MathUtils.smoothstep(Math.abs(v.slip),.04,.46)
     const follow=angle+orbit+(view===2?0:lift*swing*(v.cycling?.41:v.bus?-.74:.66)-v.slip*.85)
@@ -681,14 +683,14 @@ function render(dt:number){
   if(v.sled&&!tuning){
     const volume=(walker.active?.34:1)*Math.min(1,4.7/camera.position.distanceTo(p))
     const throttle=!walker.active&&!slide&&(brake?v.speed<0:gas)
-    audio?.update({rpm:walker.active?.15:skidoo.rpm,speed:v.speed,throttle,slide,slip:v.slip,gear:1,muted,sled:{soft:skidoo.soft,volume}})
+    audio?.update({rpm:walker.active?.15:sled.rpm,speed:v.speed,throttle,slide,slip:v.slip,gear:1,muted,sled:{soft:sled.soft,volume}})
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
   softbox.intensity=tuning?135:42
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sky.offset)
-  sky.update(camera,dt);light.update(braking,v.airborne,!flying&&!walker.active&&!tuning&&!v.sled&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2]?.position??p,focus)
+  sky.update(camera,dt);light.update(braking,v.airborne,v.sled,!flying&&!walker.active&&!tuning&&!v.sled&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2]?.position??p,focus)
   drivers.draw(v,camera,focus)
   tracks.update(v,wheels,walker)
   syncLamps()

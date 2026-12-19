@@ -2,6 +2,9 @@ Yöajo – Tervola
 
 Finnish speech generated with eSpeak NG.
 
+Lynx Shredder RE model based on BRP’s 2024 photos and specifications.
+https://www.brplynx.com/fi/fi/mallit/aiemmat-mallit/2024/shredder.html
+
 Roads and buildings derived from OpenStreetMap contributors (ODbL 1.0).
 https://www.openstreetmap.org/copyright
 Derived map data: https://github.com/sakorkko/yoajo/blob/main/town.json

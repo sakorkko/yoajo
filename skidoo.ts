@@ -1,13 +1,12 @@
 import * as T from 'three/webgpu'
-import {batchTree,cars} from './models.js'
+import {batchTree} from './models.js'
 import {advance,type Vehicle} from './driving.js'
 import {cover} from './surfaces.js'
 import {winter} from './season.js'
 
 const {damp,clamp,smoothstep}=T.MathUtils
 
-export function createSkidoo(brakes:T.Material){
-  const group=cars.skidoo
+export function createSled(group:T.Group,brakes:T.Material){
   const [left,right,bars,idler,paddle,rider]=['ski_L','ski_R','bars','wheel_idler','paddle','rider'].map(name=>group.getObjectByName(name)!)
   const moving=new Set([left,right,bars,idler,paddle,rider])
   batchTree(group,{taillight:brakes,headlight:new T.MeshBasicMaterial({color:0xe9faff,toneMapped:false})},moving)
@@ -78,7 +77,7 @@ export function createSkidoo(brakes:T.Material){
     camera(camera:T.PerspectiveCamera,v:Vehicle,orbit:number,view:number,tuning:boolean,pitch:number){
       const first=!tuning&&view===2
       const a=v.angle+orbit-(first?0:v.slip*.82)
-      const garage=Math.max(3.1,(innerWidth<551?4.1:5.25)/camera.aspect)
+      const garage=Math.max(3.1,(innerWidth<551?4.1:6.35)/camera.aspect)
       const back=first?.47:tuning?garage:(view?7:4.75)+Math.max(0,1-camera.aspect)*3
       const height=first?1.54+v.lift*.4:tuning?.62+.16*garage:view?3.4:2.17
       const look=tuning?0:5

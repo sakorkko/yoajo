@@ -1,0 +1,121 @@
+# Red timber barn (navetta) on Paloasemantie, 158 m². Origin at NW corner (1470.1, -996.3), +X ENE along the 18.78 m ridge, +Y NNW across the 8.41 m gable.
+# East gable (x=18.78) faces Paloasemantie. Ground rises from z -0.19 at the west end to z +0.36 at the east end; boarding runs to z -0.7.
+# West gable is unphotographed and left plain.
+def red(m) = m | mat("boards", color=(0.56,0.175,0.15), roughness=0.92)
+def batten(m) = m | mat("battens", color=(0.45,0.135,0.115), roughness=0.94)
+def white(m) = m | mat("white", color=(0.90,0.89,0.84), roughness=0.76)
+def door_wood(m) = m | mat("door_wood", color=(0.44,0.50,0.53), roughness=0.88)
+def door_gap(m) = m | mat("door_gap", color=(0.24,0.28,0.30), roughness=0.92)
+def tin(m) = m | mat("roof", color=(0.24,0.225,0.22), roughness=0.70, metallic=0.15)
+def seam(m) = m | mat("roof_seams", color=(0.15,0.14,0.14), roughness=0.72, metallic=0.20)
+def glass(m) = m | mat("glass", color=(0.18,0.22,0.25), emissive=(0.02,0.03,0.035), roughness=0.14)
+def dark(m) = m | mat("dark", color=(0.16,0.155,0.15), roughness=0.80)
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# Solid with the (y,z) section p extruded along X between x0 and x1.
+def along(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+
+L = 18.78
+B = 8.40
+E = 3.55
+R = 5.70
+SL = (R-E)/(B/2)
+_wall = [(0,-0.7),(B,-0.7),(B,E),(B/2,R),(0,E)]
+def roof_sheet(o,h,t) = [(-o,E-o*SL+h),(B/2,R+h),(B+o,E-o*SL+h),(B+o,E-o*SL+h+t),(B/2,R+h+t),(-o,E-o*SL+h+t)]
+
+# Main timber volume and vertical board-and-batten relief on gables and long walls.
+walls = red(along(_wall,0,L))
+_battens_e = box(0.04,0.04,7.0,at=[(L+0.015,0.22+i*0.32,2.8) for i in range(26)]) | intersect(along(_wall,L-0.05,L+0.08)) | cut(union([block(L-0.1,L+0.2,2.50,5.90,0.20,2.42), block(L-0.1,L+0.2,3.18,5.22,2.96,4.96)]))
+_battens_w = box(0.04,0.04,7.0,at=[(-0.015,0.22+i*0.32,2.8) for i in range(26)]) | intersect(along(_wall,-0.08,0.05))
+_battens_s = box(0.04,0.04,E+0.7,at=[(0.25+i*0.38,-0.015,(E-0.7)/2) for i in range(49)])
+_battens_n = box(0.04,0.04,E+0.7,at=[(0.25+i*0.38,B+0.015,(E-0.7)/2) for i in range(49)])
+battens = batten(union([_battens_e,_battens_w,_battens_s,_battens_n]))
+
+# Standing-seam dark grey-brown metal roof with generous overhanging eaves and white fascia/bargeboards.
+roof = tin(along(roof_sheet(0.48,0.02,0.08),-0.42,L+0.42))
+roof_seams = seam(union([along(roof_sheet(0.48,0.02,0.12),-0.18+i*0.60,-0.145+i*0.60) for i in range(32)]))
+ridge_cap = seam(block(-0.44,L+0.44,B/2-0.14,B/2+0.14,R+0.06,R+0.17))
+barges = white(union([
+  along(roof_sheet(0.46,-0.13,0.16),-0.44,-0.38),
+  along(roof_sheet(0.46,-0.13,0.16),L+0.38,L+0.44),
+  block(-0.42,L+0.42,-0.51,-0.46,E-0.48*SL-0.10,E-0.48*SL+0.04),
+  block(-0.42,L+0.42,B+0.46,B+0.51,E-0.48*SL-0.10,E-0.48*SL+0.04)
+]))
+# Crisp white corner boards on all four corners.
+corners = white(union([
+  block(-0.04,0.14,-0.04,0.14,-0.7,E+0.02),
+  block(-0.04,0.14,B-0.14,B+0.04,-0.7,E+0.02),
+  block(L-0.14,L+0.04,-0.04,0.14,-0.7,E+0.02),
+  block(L-0.14,L+0.04,B-0.14,B+0.04,-0.7,E+0.02)
+]))
+
+# East gable doors (x=L): wide lower double door and square upper hayloft door, weathered blue-grey planks with white surround trim.
+def e_door(y0,y1,z0,z1) = block(L,L+0.065,y0,y1,z0,z1)
+def e_trim(y0,y1,z0,z1,t) = union([
+  block(L,L+0.095,y0-t,y0,z0,z1),
+  block(L,L+0.095,y1,y1+t,z0,z1),
+  block(L,L+0.115,y0-t-0.08,y1+t+0.08,z1,z1+t+0.02)
+])
+def e_sill(y0,y1,z0,t) = block(L,L+0.095,y0-t,y1+t,z0-t,z0)
+east_doors = door_wood(union([
+  e_door(2.62,5.78,0.28,2.28),
+  e_door(3.30,5.10,3.08,4.82)
+]))
+east_door_lines = door_gap(union([
+  block(L+0.055,L+0.075,B/2-0.025,B/2+0.025,0.28,2.28)
+] + [
+  block(L+0.058,L+0.078,2.82+i*0.27,2.845+i*0.27,0.28,2.28) for i in range(11)
+] + [
+  block(L+0.058,L+0.078,3.48+i*0.24,3.505+i*0.24,3.08,4.82) for i in range(6)
+]))
+east_trim = white(union([
+  e_trim(2.62,5.78,0.28,2.28,0.14),
+  e_trim(3.30,5.10,3.08,4.82,0.13),
+  e_sill(3.30,5.10,3.08,0.13)
+]))
+
+# South (y=0) and north (y=B) side windows seen obliquely in 195-ne and 195-s, plus the west-end north door.
+def side_win(y,s,x0,x1,z0,z1) = union([
+  block(x0-0.10,x1+0.10,y+min(s*0.02,s*0.075),y+max(s*0.02,s*0.075),z0-0.09,z1+0.09) | cut(block(x0,x1,y-0.1,y+0.1,z0,z1)),
+  block((x0+x1)/2-0.03,(x0+x1)/2+0.03,y+min(s*0.04,s*0.08),y+max(s*0.04,s*0.08),z0,z1),
+  block(x0-0.14,x1+0.14,y+min(s*0.02,s*0.09),y+max(s*0.02,s*0.09),z1+0.06,z1+0.14)
+])
+def side_pane(y,s,x0,x1,z0,z1) = block(x0,x1,y+min(s*0.015,s*0.055),y+max(s*0.015,s*0.055),z0,z1)
+_s_wins = [(10.2,12.2,1.25,2.15),(14.2,16.8,1.25,2.15)]
+_n_wins = [(10.8,12.6,1.25,2.15),(14.4,16.2,1.25,2.15)]
+_n_high = [(10.8,12.3,2.75,3.30),(14.4,15.9,2.75,3.30)]
+side_frames = white(union(
+  [side_win(0,-1,a,b,l,t) for (a,b,l,t) in _s_wins] +
+  [side_win(B,1,a,b,l,t) for (a,b,l,t) in _n_wins+_n_high] +
+  [block(1.15-0.12,2.45+0.12,B,B+0.075,-0.2,2.22) | cut(block(1.15,2.45,B-0.1,B+0.1,-0.3,2.10))]
+))
+side_panes = glass(union(
+  [side_pane(0,-1,a,b,l,t) for (a,b,l,t) in _s_wins] +
+  [side_pane(B,1,a,b,l,t) for (a,b,l,t) in _n_wins+_n_high]
+))
+north_door = door_wood(block(1.15,2.45,B,B+0.06,-0.2,2.10))
+
+# Louvered ridge cupola/roof vent (visible in 195-close), centered on the ridge.
+_cx = 12.2
+vent_body = red(block(_cx-0.48,_cx+0.48,B/2-0.48,B/2+0.48,R-0.25,R+0.42))
+vent_louvers = dark(union([
+  block(_cx-0.36,_cx+0.36,B/2-0.50,B/2+0.50,R+0.20,R+0.56),
+  block(_cx-0.50,_cx+0.50,B/2-0.36,B/2+0.36,R+0.20,R+0.56)
+]))
+vent_posts = white(union([
+  block(_cx-0.49,_cx-0.41,B/2-0.49,B/2-0.41,R+0.12,R+0.64),
+  block(_cx+0.41,_cx+0.49,B/2-0.49,B/2-0.41,R+0.12,R+0.64),
+  block(_cx-0.49,_cx-0.41,B/2+0.41,B/2+0.49,R+0.12,R+0.64),
+  block(_cx+0.41,_cx+0.49,B/2+0.41,B/2+0.49,R+0.12,R+0.64)
+]))
+_cap = [(B/2-0.72,R+0.62),(B/2,R+1.06),(B/2+0.72,R+0.62),(B/2+0.72,R+0.68),(B/2,R+1.12),(B/2-0.72,R+0.68)]
+vent_cap = tin(along(_cap,_cx-0.72,_cx+0.72))
+vent_trim = white(union([
+  along([(B/2-0.70,R+0.56),(B/2,R+1.00),(B/2+0.70,R+0.56),(B/2+0.70,R+0.63),(B/2,R+1.07),(B/2-0.70,R+0.63)],_cx-0.74,_cx-0.68),
+  along([(B/2-0.70,R+0.56),(B/2,R+1.00),(B/2+0.70,R+0.56),(B/2+0.70,R+0.63),(B/2,R+1.07),(B/2-0.70,R+0.63)],_cx+0.68,_cx+0.74)
+]))
+# Small dark metal rain gutter & downpipe on the north side (seen in 195-s).
+gutter = dark(union([
+  block(-0.42,L+0.42,B+0.48,B+0.60,E-0.48*SL-0.08,E-0.48*SL+0.02),
+  block(-0.42,L+0.42,-0.60,-0.48,E-0.48*SL-0.08,E-0.48*SL+0.02),
+  tube([(5.8,B+0.54,E-0.25),(5.8,B+0.10,E-0.55),(5.8,B+0.10,-0.05)],r=0.045,segs=6)
+]))

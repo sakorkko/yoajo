@@ -530,7 +530,7 @@ type Placement = { x: number; y: number; z: number; sx: number; sy: number; h: n
 // Build real trees from Forest Centre CHM + surveys, with a random woodland rim beyond data bounds.
 export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: number }) => boolean) {
   const [fir, leaf, pineBark, birchBark] = await Promise.all(['pine', 'aspen', 'pine-bark', 'birch-bark'].map(async name => {
-    const map = await new THREE.TextureLoader().loadAsync('./' + name + '.webp')
+    const map = await new THREE.TextureLoader().loadAsync('./' + name + '.avif')
     map.colorSpace = THREE.SRGBColorSpace
     map.wrapT = THREE.RepeatWrapping
     return map

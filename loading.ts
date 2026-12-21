@@ -22,10 +22,10 @@ const creep=setInterval(()=>{
 // Called from models.ts once the main bundle has finished downloading so textures overlap with
 // model downloads instead of starving the JS bundle over HTTP/2.
 export function preloadTextures(){
-  for(const file of ['paakontie.jpg','saha-east.jpg','salmela.webp','asphalt.webp','asphalt-n.webp','grass_ground.webp','asphalt-worn.webp','gravel.webp','gravel-packed.webp','gravel-n.webp','woodchips.webp','pine.webp','aspen.webp','pine-bark.webp','birch-bark.webp']){
+  for(const file of ['paakontie.avif','saha-east.avif','salmela.webp','asphalt.avif','asphalt-n.avif','grass_ground.avif','asphalt-worn.avif','gravel.avif','gravel-packed.avif','gravel-n.avif','woodchips.avif','pine.avif','aspen.avif','pine-bark.avif','birch-bark.avif']){
     const link=Object.assign(document.createElement('link'),{rel:'preload',as:'image',href:'./'+file})
     // TextureLoader requests in CORS mode; the preload has to match it to be reused.
-    if(file.endsWith('.webp')&&file!=='salmela.webp')link.crossOrigin='anonymous'
+    if(file.endsWith('.avif')&&file!=='paakontie.avif'&&file!=='saha-east.avif')link.crossOrigin='anonymous'
     document.head.append(link)
   }
 }
@@ -59,6 +59,7 @@ export function done(url:string){
 // Marks a town-building step done, names the next one and waits for the next paint, so the bar
 // moves before main.ts starts the next blocking step.
 export function loaded(share:number,next:string){
+  performance.mark('yoajo:'+next)
   advance(share)
   step.textContent=next
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve)))
@@ -66,6 +67,7 @@ export function loaded(share:number,next:string){
 
 // Fills the bar and fades the loading screen out over the first frames of the game.
 export function finish(){
+  performance.mark('yoajo:ready')
   clearInterval(creep)
   bar.style.setProperty('--p','100%')
   bar.classList.remove('slow')

@@ -247,7 +247,7 @@ export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:numbe
 export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTMLImageElement){
   const names=['asphalt','asphalt-n','grass_ground','asphalt-worn','gravel','gravel-packed','gravel-n','woodchips'] as const
   const maps=Object.fromEntries(await Promise.all(names.map(async name=>{
-      const tex=await new T.TextureLoader().loadAsync('./'+name+'.webp')
+      const tex=await new T.TextureLoader().loadAsync('./'+name+'.avif')
       if(!name.endsWith('-n'))tex.colorSpace=T.SRGBColorSpace
       tex.wrapS=tex.wrapT=T.RepeatWrapping
       tex.anisotropy=8

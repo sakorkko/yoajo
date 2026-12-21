@@ -251,4 +251,6 @@ export const houses:Record<number,Look>={
   // Hannulantie (sheds)
   111:['shed','siding',0xb8c8b6,0x3a3e44,0xf1f1ec,2.5,.28],
   261:['shed','siding',0x9b866e,0x3a3c40,0xf0efe8,2.6,.28],
+  // Vuolukantie (shed)
+  219:['shed','siding',0xebeae4,0x34363a,0xf2f2f0,2.2,.25],
 }

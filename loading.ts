@@ -4,14 +4,6 @@
 // through `loaded`. The bar never moves backwards, and while no real progress arrives it creeps
 // up to 8 points ahead, so a slow file never looks like a hang.
 
-// Preload the starting vehicle alongside the main JS chunk (textures are preloaded in index.html).
-const savedRide=localStorage.getItem('yoajo.ride')||'coupe'
-const startModels=savedRide==='coupe'?['r32']:savedRide==='w124'?['w124']:savedRide==='skidoo'?['skidoo']:savedRide==='lynx'?['lynx','skidoo']:[]
-for(const name of startModels){
-  const link=Object.assign(document.createElement('link'),{rel:'preload',as:'fetch',crossOrigin:'anonymous',href:`./models/${name}.glb`})
-  document.head.append(link)
-}
-
 const bar=document.getElementById('bar')!,[step,percent]=document.getElementById('status')!.children
 let real=0,shown=0,since=performance.now()
 step.textContent='Downloading'
@@ -26,6 +18,17 @@ const creep=setInterval(()=>{
   bar.classList.toggle('slow',performance.now()>4000)
   percent.textContent=Math.round(shown*100)+'%'
 },100)
+
+// Called from models.ts once the main bundle has finished downloading so textures overlap with
+// model downloads instead of starving the JS bundle over HTTP/2.
+export function preloadTextures(){
+  for(const file of ['paakontie.jpg','saha-east.jpg','salmela.webp','asphalt.webp','asphalt-n.webp','grass_ground.webp','asphalt-worn.webp','gravel.webp','gravel-packed.webp','gravel-n.webp','woodchips.webp','pine.webp','aspen.webp','pine-bark.webp','birch-bark.webp']){
+    const link=Object.assign(document.createElement('link'),{rel:'preload',as:'image',href:'./'+file})
+    // TextureLoader requests in CORS mode; the preload has to match it to be reused.
+    if(file.endsWith('.webp')&&file!=='salmela.webp')link.crossOrigin='anonymous'
+    document.head.append(link)
+  }
+}
 
 // Model downloads fill the first three quarters of the bar, by bytes. GitHub Pages gzips glb files,
 // so the unpacked bytes three.js reports outgrow the packed Content-Length; finished files give the

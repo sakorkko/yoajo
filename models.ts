@@ -3,9 +3,10 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
 import {attribute} from 'three/tsl'
-import {done,download} from './loading.js'
+import {done,download,preloadTextures} from './loading.js'
 import {frost} from './season.js'
 
+preloadTextures()
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 function glb(name:string){
   const url=`./models/${name}.glb`

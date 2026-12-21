@@ -1,0 +1,89 @@
+# Generic estate / station wagon. Z-up metres, origin at ground mid-wheelbase, front towards +Y (game -Z).
+def paint(m) = m | mat("paint", color=(1, 1, 1), metallic=0.42, roughness=0.32)
+def trim(m) = m | mat("trim", color=(0.07, 0.08, 0.095), roughness=0.62)
+def dark(m) = m | mat("cavity", color=(0.025, 0.028, 0.035), roughness=0.92)
+def glass(m) = m | mat("glass", color=(0.075, 0.105, 0.145), metallic=0.22, roughness=0.1)
+def sideView(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
+def frontView(poly, y0, y1) = extrude2d(poly, -y1, -y0) | rot(90, 0, 0)
+def rrect(y0, y1, w, r) = [
+  (w - r, y1), (w, y1 - r), (w, y0 + r), (w - r, y0),
+  (-w + r, y0), (-w, y0 + r), (-w, y1 - r), (-w + r, y1)
+]
+
+ax = 1.39
+wr = 0.315
+wheels = [(-0.765, -ax, wr), (0.765, -ax, wr), (-0.765, ax, wr), (0.765, ax, wr)]
+_arches = cyl(0.365, 0.40, segs=12, axis=x, at=[(-0.80, -ax, wr), (0.80, -ax, wr), (-0.80, ax, wr), (0.80, ax, wr)])
+
+_lowerSide = sideView([
+  (-2.14, 0.22), (2.10, 0.21), (2.28, 0.30), (2.31, 0.48), (2.26, 0.67),
+  (2.04, 0.76), (1.36, 0.84), (0.94, 0.87), (-2.04, 0.94), (-2.24, 0.90),
+  (-2.31, 0.60), (-2.31, 0.37), (-2.23, 0.26)
+], -0.94, 0.94)
+_planPts = [
+  (0.40, 2.31), (0.70, 2.25), (0.85, 2.06), (0.89, 1.70),
+  (0.89, -1.78), (0.85, -2.10), (0.71, -2.25), (0.42, -2.31),
+  (-0.42, -2.31), (-0.71, -2.25), (-0.85, -2.10), (-0.89, -1.78),
+  (-0.89, 1.70), (-0.85, 2.06), (-0.70, 2.25), (-0.40, 2.31)
+]
+_plan = extrude2d(_planPts, 0.14, 1.05)
+_xsec = frontView([
+  (-0.79, 0.20), (-0.89, 0.36), (-0.90, 0.70), (-0.81, 0.96),
+  (0.81, 0.96), (0.90, 0.70), (0.89, 0.36), (0.79, 0.20)
+], -2.42, 2.42)
+body = paint(_lowerSide | intersect(_plan) | intersect(_xsec) | cut(_arches) | smooth(42))
+
+chassis = dark(box(1.22, 4.10, 0.26, at=(0, 0, 0.36))
+  | add(cyl(0.355, 0.32, segs=12, axis=x, at=[(-0.64, -ax, wr), (0.64, -ax, wr), (-0.64, ax, wr), (0.64, ax, wr)])
+    | cut(box(2.3, 4.8, 0.5, at=(0, 0, -0.02)))))
+
+# Long estate greenhouse with near-vertical tailgate.
+_glass = loft([
+  (0.84, rrect(-2.19, 0.94, 0.81, 0.15)),
+  (1.41, rrect(-1.90, 0.22, 0.66, 0.12))
+])
+cabin = glass(_glass | smooth(30))
+
+_roofSide = sideView([(-1.94, 1.40), (0.24, 1.39), (0.18, 1.455), (-0.90, 1.475), (-1.94, 1.45), (-2.04, 1.425)], -0.69, 0.69)
+_roofPlan = extrude2d(rrect(-2.06, 0.28, 0.68, 0.11), 1.33, 1.53)
+roof = paint(_roofSide | intersect(_roofPlan) | smooth(42))
+
+# A-pillar, B-pillar, C-pillar, D-pillar for unmistakable wagon silhouette.
+_aPillar = loft([
+  (0.85, [(0.71, 0.92), (0.82, 0.80), (0.82, 0.70), (0.71, 0.82)]),
+  (1.42, [(0.57, 0.21), (0.67, 0.12), (0.67, 0.02), (0.57, 0.12)])
+])
+_dPillar = loft([
+  (0.91, [(0.74, -2.16), (0.82, -2.07), (0.82, -1.86), (0.74, -1.94)]),
+  (1.42, [(0.60, -1.89), (0.67, -1.82), (0.67, -1.64), (0.59, -1.72)])
+])
+pillars = paint(_aPillar | add(_dPillar) | mirror(x) | smooth(42))
+
+_bPillar = loft([
+  (0.88, [(0.77, -0.34), (0.815, -0.34), (0.815, -0.22), (0.77, -0.22)]),
+  (1.42, [(0.63, -0.34), (0.67, -0.34), (0.67, -0.23), (0.63, -0.23)])
+])
+_cPillar = loft([
+  (0.90, [(0.77, -1.24), (0.815, -1.24), (0.815, -1.12), (0.77, -1.12)]),
+  (1.42, [(0.63, -1.24), (0.67, -1.24), (0.67, -1.13), (0.63, -1.13)])
+])
+bPillars = trim(_bPillar | add(_cPillar) | mirror(x))
+
+# Roof rails — classic estate cue.
+rails = trim(box(0.045, 1.92, 0.04, at=[(-0.56, -0.92, 1.50), (0.56, -0.92, 1.50)])
+  | add(box(0.045, 0.10, 0.06, at=[(-0.56, -1.78, 1.46), (0.56, -1.78, 1.46), (-0.56, -0.08, 1.46), (0.56, -0.08, 1.46)])))
+
+mirrors = paint(box(0.15, 0.10, 0.09, at=[(-0.90, 0.72, 0.94), (0.90, 0.72, 0.94)]) | bevel(all, 0.02, segs=1))
+
+grille = trim(box(0.82, 0.06, 0.12, at=(0, 2.27, 0.61))
+  | add(box(1.12, 0.06, 0.10, at=(0, 2.28, 0.35)))
+  | add(box(1.22, 0.06, 0.09, at=(0, -2.28, 0.34)))
+  | add(box(1.70, 2.26, 0.06, at=(0, 0, 0.235))))
+
+_frontLamp = box(0.38, 0.18, 0.12, at=[(-0.58, 2.21, 0.63), (0.58, 2.21, 0.63)]) | intersect(extrude2d(_planPts, 0.4, 0.85) | scale(1.01, 1.008, 1))
+headlights = _frontLamp | mat("headlight", color=(0.92, 0.93, 0.88), roughness=0.18)
+_rearLamp = box(0.38, 0.18, 0.14, at=[(-0.59, -2.21, 0.78), (0.59, -2.21, 0.78)]) | intersect(extrude2d(_planPts, 0.5, 0.95) | scale(1.01, 1.008, 1))
+taillights = _rearLamp | mat("taillight", color=(0.72, 0.07, 0.07), roughness=0.25)
+
+tyres = cyl(wr, 0.205, segs=16, axis=x, at=wheels) | mat("rubber", color=(0.055, 0.058, 0.065), roughness=0.88) | smooth(45)
+hubs = cyl(0.19, 0.218, segs=12, axis=x, at=wheels) | mat("chrome", color=(0.66, 0.68, 0.72), metallic=0.85, roughness=0.28)

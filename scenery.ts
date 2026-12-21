@@ -2,7 +2,7 @@ import {obstacle} from './surfaces.js'
 import {altitude} from './elevation.js'
 import * as T from 'three/webgpu'
 import {paint,point,heading} from './stage.js'
-import {parkedCar} from './models.js'
+import {carEstate,carPickup,carSaloon,carSuv,carVan,parkedCar} from './models.js'
 import type * as driving from './driving.js'
 
 export function scenery(scene:T.Scene,nearest:typeof driving.nearest){
@@ -34,8 +34,17 @@ export function scenery(scene:T.Scene,nearest:typeof driving.nearest){
     m.position.set(x,y,z).applyAxisAngle(up,-angle).add(origin)
     m.rotation.y=rot-angle;scene.add(m)
   }
-  const paints=[0x903231,0xcacdd0,0x354759,0xf0f0ee,0x27323a,0x62768a]
-  const modelMaterial=new Map(parkedCar.map(p=>[p.geometry,p.material]))
+  const paints=[0xe6e8ea,0xc1c6cb,0x858d95,0x22262c,0x263c57,0x8e2b2b,0x384b40,0x495562,0xd3d7db,0x5a3032]
+  const vanPaints=[0xe8eaec,0xd0d4d8,0x8c939a,0x2b3644,0x23272d]
+  const fleet=[
+    {parts:parkedCar,w:1.74,l:4.08},
+    {parts:carEstate,w:1.78,l:4.62},
+    {parts:carSaloon,w:1.78,l:4.56},
+    {parts:carSuv,w:1.88,l:4.46},
+    {parts:carVan,w:1.92,l:4.82},
+    {parts:carPickup,w:1.88,l:5.06},
+  ]
+  const modelMaterial=new Map(fleet.flatMap(f=>f.parts.map(p=>[p.geometry,p.material])))
   // Parking rows at the markets, pharmacy, municipal hall and parish centre.
   for(const [x,z,bearing,count,distance] of [
     [1220,-812,-.12,12,140],[1226,-836,-.12,10,140],
@@ -51,10 +60,12 @@ export function scenery(scene:T.Scene,nearest:typeof driving.nearest){
       block(-1.39,.012,0,.074,.016,4.92,0xbdbcb6)
       if(random()<.36||nearest(a,b).distance<5.4)continue
       angle+=random()>.5?Math.PI:0
-      scale=.92+random()*.15
-      obstacle(a,b,1.8*scale,4.24*scale,angle,true)
-      const body=paints[Math.floor(random()*paints.length)]
-      for(const {geometry,material} of parkedCar)part(geometry,0,0,0,1,1,1,material.name==='paint'?body:0xffffff)
+      const pick=fleet[Math.floor(random()*fleet.length)]
+      scale=.97+random()*.06
+      obstacle(a,b,pick.w*scale,pick.l*scale,angle,true)
+      const palette=pick.parts===carVan?vanPaints:paints
+      const body=palette[Math.floor(random()*palette.length)]
+      for(const {geometry,material} of pick.parts)part(geometry,0,0,0,1,1,1,material.name==='paint'?body:0xffffff)
     }
   }
   // The pharmacy pylon stands behind Keskustie's east footway.

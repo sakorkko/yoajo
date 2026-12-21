@@ -1,0 +1,64 @@
+# Generic utility panel van. Z-up metres, origin at ground mid-wheelbase, front towards +Y (game -Z).
+def paint(m) = m | mat("paint", color=(1, 1, 1), metallic=0.35, roughness=0.36)
+def trim(m) = m | mat("trim", color=(0.07, 0.08, 0.095), roughness=0.68)
+def dark(m) = m | mat("cavity", color=(0.025, 0.028, 0.035), roughness=0.92)
+def glass(m) = m | mat("glass", color=(0.075, 0.105, 0.145), metallic=0.22, roughness=0.1)
+def sideView(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
+def frontView(poly, y0, y1) = extrude2d(poly, -y1, -y0) | rot(90, 0, 0)
+
+ax = 1.52
+wr = 0.34
+wheels = [(-0.825, -ax, wr), (0.825, -ax, wr), (-0.825, ax, wr), (0.825, ax, wr)]
+_arches = cyl(0.40, 0.44, segs=12, axis=x, at=[(-0.86, -ax, wr), (0.86, -ax, wr), (-0.86, ax, wr), (0.86, ax, wr)])
+
+# One-box van silhouette: short sloped nose, steep windscreen, tall long cargo box.
+_vanSide = sideView([
+  (-2.34, 0.27), (2.22, 0.26), (2.39, 0.35), (2.41, 0.56), (2.37, 0.90),
+  (2.14, 1.04), (1.76, 1.13), (1.20, 1.88), (0.85, 1.97), (-2.26, 1.97),
+  (-2.38, 1.88), (-2.41, 0.62), (-2.41, 0.38), (-2.36, 0.30)
+], -1.0, 1.0)
+_planPts = [
+  (0.54, 2.41), (0.82, 2.34), (0.93, 2.16), (0.96, 1.84),
+  (0.96, -2.14), (0.93, -2.32), (0.82, -2.39), (0.56, -2.41),
+  (-0.56, -2.41), (-0.82, -2.39), (-0.93, -2.32), (-0.96, -2.14),
+  (-0.96, 1.84), (-0.93, 2.16), (-0.82, 2.34), (-0.54, 2.41)
+]
+_plan = extrude2d(_planPts, 0.18, 2.10)
+_xsec = frontView([
+  (-0.88, 0.25), (-0.96, 0.42), (-0.96, 1.48), (-0.86, 1.98),
+  (0.86, 1.98), (0.96, 1.48), (0.96, 0.42), (0.88, 0.25)
+], -2.50, 2.50)
+body = paint(_vanSide | intersect(_plan) | intersect(_xsec) | cut(_arches) | smooth(40))
+
+chassis = dark(box(1.32, 4.30, 0.28, at=(0, 0, 0.41))
+  | add(cyl(0.39, 0.34, segs=12, axis=x, at=[(-0.69, -ax, wr), (0.69, -ax, wr), (-0.69, ax, wr), (0.69, ax, wr)])
+    | cut(box(2.5, 5.0, 0.52, at=(0, 0, 0.0)))))
+
+# Front windscreen and front door side windows (panel cargo rear stays painted).
+_windscreen = loft([
+  (1.12, [(-0.82, 1.78), (0.82, 1.78), (0.82, 1.70), (-0.82, 1.70)]),
+  (1.80, [(-0.76, 1.29), (0.76, 1.29), (0.76, 1.21), (-0.76, 1.21)])
+])
+_sideWin = sideView([(0.68, 1.13), (1.71, 1.13), (1.27, 1.78), (0.68, 1.78)], -0.97, 0.97)
+  | intersect(extrude2d(_planPts, 1.0, 1.9) | scale(1.008, 1.0, 1))
+cabin = glass(_windscreen | add(_sideWin))
+
+# Subtle recessed rear door seam.
+seam = trim(box(0.03, 0.04, 1.38, at=(0, -2.405, 1.18))
+  | add(box(0.96, 0.08, 0.28, at=(0, 2.365, 0.72)))
+  | add(box(1.42, 0.08, 0.16, at=(0, 2.375, 0.39)))
+  | add(box(1.62, 0.08, 0.16, at=(0, -2.375, 0.39)))
+  | add(box(1.94, 2.26, 0.12, at=(0, 0, 0.34)))
+  | add(box(1.935, 3.30, 0.07, at=(0, -0.45, 0.88))))
+
+mirrors = paint(box(0.18, 0.12, 0.22, at=[(-1.02, 1.56, 1.24), (1.02, 1.56, 1.24)]) | bevel(all, 0.02, segs=1))
+
+_frontLamp = box(0.36, 0.18, 0.18, at=[(-0.68, 2.30, 0.78), (0.68, 2.30, 0.78)]) | intersect(extrude2d(_planPts, 0.55, 1.05) | scale(1.01, 1.008, 1))
+headlights = _frontLamp | mat("headlight", color=(0.92, 0.93, 0.88), roughness=0.18)
+
+# Signature tall vertical panel-van taillights.
+_rearLamp = box(0.18, 0.16, 0.46, at=[(-0.80, -2.33, 0.98), (0.80, -2.33, 0.98)]) | intersect(extrude2d(_planPts, 0.65, 1.35) | scale(1.01, 1.008, 1))
+taillights = _rearLamp | mat("taillight", color=(0.72, 0.07, 0.07), roughness=0.25)
+
+tyres = cyl(wr, 0.22, segs=16, axis=x, at=wheels) | mat("rubber", color=(0.055, 0.058, 0.065), roughness=0.88) | smooth(45)
+hubs = cyl(0.20, 0.234, segs=12, axis=x, at=wheels) | mat("chrome", color=(0.58, 0.60, 0.64), metallic=0.80, roughness=0.35)

@@ -1,7 +1,7 @@
 # The yellow house at the end of Riiheläntie. Origin at the NE corner, +Y south along the east wall that faces the field, +X west into the yard. Dark sheet roof over a storey and a half, a lower strip of roof along the west side and a gabled porch in the middle of it.
 # Seen only from Itäpuolentie: the east wall and the south gable. The rest is guessed under the roofs of the orthophoto: the north gable copies the south one, and the west side keeps a blank wall for the firewood by the hot tub (palju.ts).
-def board(m) = m | mat("boards", color=(0.8,0.62,0.29), roughness=0.88)
-def groove(m) = m | mat("grooves", color=(0.6,0.45,0.2), roughness=0.92)
+def board(m) = m | mat("boards", color=(0.82,0.67,0.37), roughness=0.88)
+def groove(m) = m | mat("grooves", color=(0.62,0.49,0.26), roughness=0.92)
 def white(m) = m | mat("white", color=(0.88,0.87,0.83), roughness=0.7)
 def glass(m) = m | mat("glass", color=(0.05,0.065,0.085), emissive=(0.012,0.016,0.024), roughness=0.12)
 def lit(m) = m | mat("lit", color=(0.9,0.75,0.5), emissive=(0.62,0.42,0.19), roughness=0.4)

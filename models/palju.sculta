@@ -11,12 +11,13 @@ def red(m) = m | mat("lever", color=(0.55,0.05,0.04), roughness=0.4)
 def wood(m) = m | mat("wood", color=(0.36,0.235,0.14), roughness=0.8)
 def wood_side(m) = m | mat("wood_sides", color=(0.27,0.17,0.1), roughness=0.85)
 def soot(m) = m | mat("soot", color=(0.02,0.015,0.012), emissive=(0.16,0.03,0.004), roughness=0.4)
-def fire(m) = m | mat("embers", color=(0.3,0.08,0.01), emissive=(1,0.25,0.02), roughness=0.8)
+def fire(m) = m | mat("embers", color=(0.3,0.08,0.01), emissive=(0.62,0.11,0.006), roughness=0.8)
 def flame(m) = m | mat("flames", color=(0.4,0.2,0.03), emissive=(1,0.62,0.16), roughness=0.8)
 def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
 
 # Half-metre slabs with open joints, each a hair off level.
 slabs = slab(union([box(0.49,0.49,0.3,at=(-2.05+(k//9)*0.5,-1.15+k%9*0.5,-0.15-(k*7%4)*0.003)) for k in range(72)]))
+bed = shade(box(3.98,4.48,0.24,at=(-0.3,0.85,-0.15)))
 
 # Tub: rolled rim, three beads pressed into the shell, a recessed foot and an inner wall down past the waterline.
 def bead(z) = [(0.95,z-0.03),(0.957,z-0.02),(0.966,z-0.008),(0.966,z+0.008),(0.957,z+0.02),(0.95,z+0.03)]
@@ -88,6 +89,6 @@ treads = wood(union([tread(0.27,-1.62),tread(0.53,-1.39),tread(0.79,-1.16)]))
 sides = wood_side(union([extrude2d([(-1.68,0),(-1.58,0),(-0.97,0.7),(-0.97,0.775),(-1.2,0.775),(-1.2,0.515),(-1.43,0.515),(-1.43,0.255),(-1.68,0.255)],0,0.035) | rot(90,0,0) | move(0,y,0) for y in [-0.21,0.445]] + [box(0.05,0.66,0.05,at=(-1.0,0.1,0.35)),box(0.06,0.035,0.76,at=[(-1.0,-0.22,0.38),(-1.0,0.42,0.38)])]))
 
 # A zinc ash bucket with its bail down, and three split logs ready by the door.
-bucket = clip(revolve([(0,0.01),(0.09,0.01),(0.093,0),(0.095,0.01),(0.125,0.24),(0.131,0.246),(0.128,0.252),(0.12,0.246),(0.092,0.03),(0,0.03)],segs=24) | smooth(40) | move(0.55,1.75,0))
+bucket = steel(revolve([(0,0.01),(0.09,0.01),(0.093,0),(0.095,0.01),(0.125,0.24),(0.131,0.246),(0.128,0.252),(0.12,0.246),(0.092,0.03),(0,0.03)],segs=24) | smooth(40) | move(0.55,1.75,0))
 bail = shade(tube([(0.42,1.75,0.235),(0.44,1.83,0.225),(0.55,1.885,0.215),(0.66,1.83,0.225),(0.68,1.75,0.235)],r=0.004,segs=6))
 split = wood(union([cyl(0.055,0.33,segs=5,axis="x",rot=(0,0,r),at=(u,v,w)) for (u,v,w,r) in [(-0.5,1.75,0.05,12),(-0.48,1.87,0.05,-6),(-0.5,1.8,0.13,4)]]))

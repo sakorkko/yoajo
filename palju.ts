@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {float,fract,instancedBufferAttribute,mix,mx_noise_float,positionLocal,positionWorld,sin,smoothstep,time,transformNormalToView,uv,vec2,vec3,vec4} from 'three/tsl'
+import {exp,float,fract,instancedBufferAttribute,mix,mx_noise_float,positionLocal,positionWorld,reflectVector,sin,smoothstep,time,transformNormalToView,uv,vec2,vec3,vec4} from 'three/tsl'
 import {windSpeed} from './atmosphere.js'
 import type {Solid} from './collide.js'
 import {altitude} from './elevation.js'
@@ -19,7 +19,7 @@ export const paljuSolids:Solid[]=[
   // The round tub as three boxes, then its steps and stove.
   ...([[0,0,1.9,.8],[0,0,.8,1.9],[0,0,1.4,1.4],[-1.33,.1,.7,.75],[0,1.55,.42,.7]] as const).map(([a,b,w,d]):Solid=>[...at(a,b),w,d,-YAW,true]),
   [rack[0],rack[1],2.1,.78,-rack[2],true],
-  [sled[0],sled[1],1.1,2.65,-sled[2],true],
+  [sled[0],sled[1],1.1,3.2,-sled[2],true],
 ]
 /** Where the stove's smoke leaves its flue. */
 export const paljuFlue:[number,number,number]=[at(0,1.7)[0],TUB_Y+2.86,at(0,1.7)[1]]
@@ -27,18 +27,25 @@ export const paljuFlue:[number,number,number]=[at(0,1.7)[0],TUB_Y+2.86,at(0,1.7)
 export function addPalju(scene:T.Scene,models:typeof loaded){
   // In the glTF frame the stove's door is at z -1.9 and the fire behind its glass at y .43 to .57.
   const p=positionLocal,flicker=sin(time.mul(9)).mul(.5).add(sin(time.mul(13.7))).mul(.09).add(1)
+  // The sky is all there is in the scene's reflections, which paints steel blue. This one mirrors what stands round
+  // the tub: snow or grass, slabs underfoot, a dark tree line, a faint sky and the lit wall. Fine scratches along the
+  // sheet smear it, and heat has tinted the stove straw and blue at the flue.
+  const scratch=mx_noise_float(vec3(p.x.mul(5),p.y.mul(210),p.z.mul(5))),r=reflectVector,up=r.y.add(scratch.mul(.09)).add(mx_noise_float(p.mul(3)).mul(.05))
+  const ground=mix(vec3(.05,.052,.055),mix(vec3(.05,.058,.045),vec3(.19,.22,.27),snow),smoothstep(-.85,-.25,up))
+  const mirror=mix(ground,mix(vec3(.1,.12,.155),vec3(.025,.032,.05),smoothstep(0,.75,up)),smoothstep(-.1,.12,up)).mul(float(1).sub(exp(up.mul(9).pow2().negate()).mul(.8)))
+    .add(vec3(.5,.31,.14).mul(smoothstep(.45,1,r.dot(vec3(.72,.25,.64)))))
+  const heat=smoothstep(.26,.04,p.sub(vec3(0,.8,-1.7)).mul(vec3(1,.6,1)).length())
+  const sheet=mix(vec3(.65,.65,.65),mix(vec3(.66,.5,.3),vec3(.4,.4,.52),smoothstep(.55,1,heat)),heat.mul(.6))
   const look=(settings:T.MeshStandardNodeMaterialParameters)=>new T.MeshStandardNodeMaterial(settings)
   const looks:Record<string,T.Material>={
     paint:look({color:0x8d2424,metalness:.3,roughness:.36}),
-    // Fine scratches along the sheet, stretched round the tub and across the flue.
-    // It mirrors the night sky brighter than the sky is, or steel would read as black.
-    inox:look({color:0xd2d3d3,metalness:1,envMap:scene.environment,envMapIntensity:1.7,roughnessNode:mx_noise_float(vec3(p.x.mul(5),p.y.mul(210),p.z.mul(5))).mul(.13).add(mx_noise_float(p.mul(4)).mul(.05)).add(.3)}),
+    inox:look({colorNode:sheet,metalness:1,envMap:scene.environment,envMapIntensity:.25,roughnessNode:scratch.mul(.12).add(.32),emissiveNode:mirror.mul(sheet).mul(1.15)}),
     bathwater:look({
       color:0x01050a,roughness:.05,
       normalNode:transformNormalToView(vec3(sin(p.x.mul(19).add(time.mul(1.7))).add(sin(p.z.mul(31).sub(time.mul(2.3)))).mul(.022),1,sin(p.z.mul(17).sub(time.mul(1.3))).add(sin(p.x.mul(27).add(time.mul(2)))).mul(.022)).normalize()),
       emissiveNode:vec3(.022,.012,.005).mul(smoothstep(1,.1,p.xz.length())),
     }),
-    slabs:look({color:0x7f7f7d,roughness:.92,emissiveNode:vec3(.24,.066,.011).mul(smoothstep(1.5,0,vec2(p.x,p.z.add(2.15)).length()).pow(2)).mul(smoothstep(-1.75,-2,p.z)).mul(flicker)}),
+    slabs:look({color:0x7f7f7d,roughness:.92,emissiveNode:vec3(.3,.085,.006).mul(smoothstep(1.5,0,vec2(p.x,p.z.add(2.15)).length()).pow(2)).mul(smoothstep(-1.75,-2,p.z)).mul(flicker)}),
     flames:look({
       color:0,
       positionNode:p.add(vec3(sin(time.mul(7).add(p.x.mul(60)).sub(p.y.mul(40))).mul(p.y.sub(.43)).mul(.12),0,0)),

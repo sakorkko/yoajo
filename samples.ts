@@ -1,5 +1,5 @@
 // The default sound: the vehicles stay synthesised (audio.ts), and ElevenLabs recordings from public/sounds add the
-// world around them: wind, the snowplough, reindeer and knocks. The classic style is audio.ts alone, behind the same
+// world around them (wind, the snowplough, reindeer, knocks) and the snowmobiles' idle. The classic style is audio.ts alone, behind the same
 // interface. Each file is fetched and decoded the first time its layer is heard; until then the layer is silent.
 import { createAudio, type EngineState } from './audio.js'
 import { output } from './volume.js'
@@ -97,21 +97,23 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   }
 
   // A loop's gain node exists from its first audible request, so levels set while it loads still apply.
-  const loops = new Map<string, GainNode>()
-  function loop(name: string, level: number, to: AudioNode = mix, tc = .3) {
-    let g = loops.get(name)
-    if (!g) {
+  type Loop = { gain: GainNode, source?: AudioBufferSourceNode }
+  const loops = new Map<string, Loop>()
+  function loop(name: string, level: number, to: AudioNode = mix, tc = .3, rate = 1) {
+    let l = loops.get(name)
+    if (!l) {
       if (level <= 0) return
-      const made = g = gain(to)
+      const made: Loop = l = { gain: gain(to) }
       loops.set(name, made)
       load(name).then(buffer => {
-        const source = node(audio.createBufferSource(), made)
+        const source = made.source = node(audio.createBufferSource(), made.gain)
         source.buffer = buffer
         source.loop = true
         source.start(audio.currentTime, Math.random() * buffer.duration)
       }, () => {})
     }
-    g.gain.setTargetAtTime(level, audio.currentTime, tc)
+    l.gain.gain.setTargetAtTime(level, audio.currentTime, tc)
+    l.source?.playbackRate.setTargetAtTime(rate, audio.currentTime, .06)
   }
   function shot(name: string, level: number, to: AudioNode = mix) {
     const buffer = ready.get(name)
@@ -126,9 +128,17 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   let prefetched = false, bank = 0, bankAt = -9, crashAt = -9, deerAt = -9
 
   function update(state: SampleState) {
-    const { speed, muted, weather, cues } = state
+    const { rpm, speed, muted, vehicle, weather, sled, cues } = state
     const wind = clamp(weather?.wind ?? 0), haze = clamp(weather?.fog ?? 0)
-    vehicles.update({ ...state, weather: { wind: 0, fog: haze } })
+    // A sled idles on its recording and hands over to the synthesised engine before the clutch bites at .43 rpm.
+    const volume = clamp(sled?.volume ?? 1), rev = clamp((rpm - .17) / .2) * Math.PI / 2
+    let engine = volume
+    for (const name of ['skidoo', 'lynx']) {
+      const on = name === vehicle
+      loop(name + '-idle', on ? .55 * volume * Math.cos(rev) : 0, mix, on ? .06 : .015, clamp(rpm / .15, 1, 1.6))
+      if (on && ready.has(name + '-idle')) engine *= Math.sin(rev)
+    }
+    vehicles.update({ ...state, sled: sled && { ...sled, volume: engine }, weather: { wind: 0, fog: haze } })
     const now = audio.currentTime
     if (!prefetched) {
       prefetched = true

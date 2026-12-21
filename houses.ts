@@ -1,7 +1,7 @@
 /** What to build: use, wall material, wall colour, roof colour, trim colour, eaves height in metres (over 4.7 gives two storeys), roof rise per metre. */
 export type Look=[string,'brick'|'siding'|'plaster',number,number,number,number,number]
 
-/** Real looks of houses seen in Street View, by index in town.json `buildings`. Every other building gets an invented one. */
+/** Real looks of houses seen in Street View, by building id in town.json. Every other building gets an invented one. */
 export const houses:Record<number,Look>={
   // Jurvantie
   137:['home','brick',0x8c4a3c,0x3c3e42,0xe6e4de,2.8,.35],

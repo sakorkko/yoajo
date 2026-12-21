@@ -3,7 +3,7 @@ import {float,mix,sin,smoothstep,time,vec3} from 'three/tsl'
 import {causeway,laneOffset} from './roads.js'
 import {point,heading,island,kerbOffset,polar,routeStart,section,paint} from './stage.js'
 import {blocked,groundHeight} from './surfaces.js'
-import {carEstate,carPickup,carSaloon,carSuv,carVan,parkedCar,snowplough} from './models.js'
+import {models} from './models.js'
 import {winter} from './season.js'
 import town from './town.js'
 import {level} from './volume.js'
@@ -17,16 +17,16 @@ export function trafficRoster(cold=winter):VehicleKind[]{
 
 interface Car{mesh:T.Object3D,bus:boolean,plough:boolean,half:number,width:number,rear:T.MeshBasicMaterial,u:number,cruise:number,speed:number,wait:number,angle:number,ahead?:Car}
 type Lamp=[x:number,y:number,z:number,w:number,h:number,yaw:number]
-const fleet:{parts:typeof parkedCar,half:number,width:number,head:Lamp,tail:Lamp}[]=[
-  {parts:parkedCar,half:2.04,width:.87,head:[.56,.61,-2.012,.33,.11,-.2],tail:[.56,.76,2.014,.33,.12,.2]},
-  {parts:carEstate,half:2.31,width:.89,head:[.58,.63,-2.282,.35,.11,-.2],tail:[.59,.78,2.282,.35,.13,.2]},
-  {parts:carSaloon,half:2.28,width:.89,head:[.58,.62,-2.252,.35,.11,-.2],tail:[.57,.76,2.256,.38,.12,.2]},
-  {parts:carSuv,half:2.23,width:.94,head:[.63,.82,-2.204,.35,.14,-.2],tail:[.64,.94,2.204,.35,.16,.2]},
-  {parts:carVan,half:2.41,width:.96,head:[.68,.78,-2.383,.32,.16,-.24],tail:[.80,.98,2.40,.15,.43,.08]},
-  {parts:carPickup,half:2.53,width:.94,head:[.65,.86,-2.498,.32,.15,-.23],tail:[.81,.90,2.516,.15,.33,.08]},
+const fleet:{parts:typeof models['parked-car'],half:number,width:number,head:Lamp,tail:Lamp}[]=[
+  {parts:models['parked-car'],half:2.04,width:.87,head:[.56,.61,-2.012,.33,.11,-.2],tail:[.56,.76,2.014,.33,.12,.2]},
+  {parts:models['car-estate'],half:2.31,width:.89,head:[.58,.63,-2.282,.35,.11,-.2],tail:[.59,.78,2.282,.35,.13,.2]},
+  {parts:models['car-saloon'],half:2.28,width:.89,head:[.58,.62,-2.252,.35,.11,-.2],tail:[.57,.76,2.256,.38,.12,.2]},
+  {parts:models['car-suv'],half:2.23,width:.94,head:[.63,.82,-2.204,.35,.14,-.2],tail:[.64,.94,2.204,.35,.16,.2]},
+  {parts:models['car-van'],half:2.41,width:.96,head:[.68,.78,-2.383,.32,.16,-.24],tail:[.80,.98,2.40,.15,.43,.08]},
+  {parts:models['car-pickup'],half:2.53,width:.94,head:[.65,.86,-2.498,.32,.15,-.23],tail:[.81,.90,2.516,.15,.33,.08]},
 ]
-const ploughSpec:{parts:typeof snowplough,half:number,width:number,head:Lamp,tail:Lamp}={
-  parts:snowplough,half:3.55,width:1.25,head:[.82,.90,-2.665,.32,.16,0],tail:[.88,.88,2.995,.28,.14,0],
+const ploughSpec:{parts:typeof models.snowplough,half:number,width:number,head:Lamp,tail:Lamp}={
+  parts:models.snowplough,half:3.55,width:1.25,head:[.82,.90,-2.665,.32,.16,0],tail:[.88,.88,2.995,.28,.14,0],
 }
 const paints=[0x8e2b2b,0xd3d7db,0x263c57,0x384b40,0xc1c6cb,0x22262c,0xe6e8ea,0x495562,0x5a3032,0x858d95,0xd8dce0]
 const vanPaints=[0xe8eaec,0xc8cdd2]
@@ -159,7 +159,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   for(let i=0;i<count;i++){
     const bus=i===2,isPloughSlot=i===8
     const spec=bus?undefined:fleet[carIndex%fleet.length]
-    const color=spec?.parts===carVan?vanPaints[Math.floor(carIndex/fleet.length)%vanPaints.length]:paints[carIndex%paints.length]
+    const color=spec?.parts===models['car-van']?vanPaints[Math.floor(carIndex/fleet.length)%vanPaints.length]:paints[carIndex%paints.length]
     if(!bus)carIndex++
     const rear=new T.MeshBasicMaterial({color:0xff1225})
     let mesh:T.Object3D,half=spec?.half??6,width=spec?.width??1.31,activeRear=rear,plough=false

@@ -5,7 +5,7 @@ import { altitude } from './elevation.js'
 import { groundHeight, obstacle, onGrass } from './surfaces.js'
 import { bridgeHeight } from './bridge.js'
 import { causeway, roads, type Profile } from './roads.js'
-import { bench, kmarketLot, litterBin, ornament, radiomasto, venesatama, venesatamaBoats } from './models.js'
+import { models } from './models.js'
 import { only } from './season.js'
 import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
 import { KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_YAW, KMARKET_LOT_Z, kmarketBackLamps, kmarketBackObstacles } from './kmarketBack.js'
@@ -255,7 +255,7 @@ export function townProps(scene: THREE.Scene) {
   const crossTexture = new THREE.MeshStandardMaterial({ map: crossingSign(), roughness: 0.68 })
   const keepTexture = new THREE.MeshStandardMaterial({ map: keepRight(), alphaTest: 0.5, roughness: 0.68 })
   const zebra = new THREE.MeshStandardMaterial({ map: stripePaint(), alphaTest: 0.41, roughness: 0.94 })
-  const solid = new Set([structure, ...[...bench, ...kmarketLot, ...litterBin, ...ornament, ...radiomasto, ...venesatama].map(p => p.material)])
+  const solid = new Set([structure, ...[...models.bench, ...models['kmarket-lot'], ...models['litter-bin'], ...models.ornament, ...models.radiomasto, ...models.venesatama].map(p => p.material)])
   const white = new THREE.Color()
   const dummy = new THREE.Object3D()
   const yAxis = new THREE.Vector3(0, 1, 0)
@@ -395,7 +395,7 @@ export function townProps(scene: THREE.Scene) {
     }
   }
 
-  function model(parts: typeof bench, x: number, z: number) {
+  function model(parts: typeof models.bench, x: number, z: number) {
     for (const { geometry, material } of parts) part(geometry, 0xffffff, x, 0, z, 1, 1, 1, material)
   }
 
@@ -536,28 +536,28 @@ export function townProps(scene: THREE.Scene) {
   // The crane with an onion on the island's crown walks west-south-west, side-on to Keskustie and three-quarters
   // to the bridge road. Its ground spots wash only its own materials, strongest low down and on undersides.
   const wash = diffuseColor.rgb.mul(vec3(1.5, 1.2, 0.85)).mul(normalGeometry.y.mul(-0.6).add(0.65)).mul(positionGeometry.y.mul(-0.16).add(0.9))
-  for (const { material } of ornament) if (['crane', 'onion'].includes(material.name)) Object.assign(material, { emissiveNode: wash })
+  for (const { material } of models.ornament) if (['crane', 'onion'].includes(material.name)) Object.assign(material, { emissiveNode: wash })
   origin = new THREE.Vector3(ring.x, ground(ring.x, ring.z) + 0.5, ring.z)
   yaw = -165 * Math.PI / 180
-  model(ornament, 0, 0)
+  model(models.ornament, 0, 0)
   chunk = 'pier'
   origin = new THREE.Vector3(PIER_X, WATER_Y, PIER_Z)
   yaw = PIER_YAW
-  model(venesatama, 0, 0)
+  model(models.venesatama, 0, 0)
   // The boats are hauled out for the winter.
   chunk = 'boats'
-  model(venesatamaBoats, 0, 0)
+  model(models['venesatama-boats'], 0, 0)
   for (const [x, y, z] of pierLamps) lamps.push(new THREE.Vector3(x, y, z))
   chunk = 'kmarket-back'
   origin = new THREE.Vector3(KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_Z)
   yaw = KMARKET_LOT_YAW
-  model(kmarketLot, 0, 0)
+  model(models['kmarket-lot'], 0, 0)
   for (const [x, y, z] of kmarketBackLamps) lamps.push(new THREE.Vector3(x, y, z))
   for (const [x, z, w, d, a] of kmarketBackObstacles) obstacle(x, z, w, d, a)
   chunk = 'mast'
   origin = new THREE.Vector3(MAST_X, MAST_Y, MAST_Z)
   yaw = MAST_YAW
-  model(radiomasto, 0, 0)
+  model(models.radiomasto, 0, 0)
   obstacle(...mastObstacle, -MAST_YAW)
   beacons(scene)
   addSports(scene, lamps)
@@ -567,8 +567,8 @@ export function townProps(scene: THREE.Scene) {
   planter(840, -6.74)
   for (const [s, side] of [[865, -1], [1052, 1]]) {
     at(s, side * (outer(s, side) + 0.6), side < 0 ? Math.PI : 0)
-    model(bench, 0, 0)
-    model(litterBin, 0.04, -1.34)
+    model(models.bench, 0, 0)
+    model(models['litter-bin'], 0.04, -1.34)
   }
   decal(ringEnd - 27, ringEnd - 23.5, 0.9, 3.3, new THREE.MeshStandardMaterial({ map: giveWay(), alphaTest: 0.5, roughness: 0.9 }))
 

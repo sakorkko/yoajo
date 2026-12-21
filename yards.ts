@@ -5,7 +5,7 @@ import {houses} from './houses.js'
 import {altitude} from './elevation.js'
 import {cover,groundHeight,obstacle,onGrass,winterObstacle} from './surfaces.js'
 import {contact} from './collide.js'
-import {firewoodRack,kickSled,parkedSnowmobile,snowPile,snowShovel,trailer,wheelieBin} from './models.js'
+import {models} from './models.js'
 import {only} from './season.js'
 
 type Pt=[number,number]
@@ -54,13 +54,13 @@ export function addYards(scene:T.Scene){
   const rng=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
   const dummy=new T.Object3D(),tint=new T.Color()
   const batches:Record<'snowmobile'|'trailer'|'sled'|'shovel'|'firewood'|'bin'|'pile',Batch>={
-    snowmobile:{parts:parkedSnowmobile,winter:true,items:[]},
-    trailer:{parts:trailer,winter:false,items:[]},
-    sled:{parts:kickSled,winter:true,items:[]},
-    shovel:{parts:snowShovel,winter:true,items:[]},
-    firewood:{parts:firewoodRack,winter:false,items:[]},
-    bin:{parts:wheelieBin,winter:false,items:[]},
-    pile:{parts:snowPile,winter:true,items:[]},
+    snowmobile:{parts:models['parked-snowmobile'],winter:true,items:[]},
+    trailer:{parts:models.trailer,winter:false,items:[]},
+    sled:{parts:models['kick-sled'],winter:true,items:[]},
+    shovel:{parts:models['snow-shovel'],winter:true,items:[]},
+    firewood:{parts:models['firewood-rack'],winter:false,items:[]},
+    bin:{parts:models['wheelie-bin'],winter:false,items:[]},
+    pile:{parts:models['snow-pile'],winter:true,items:[]},
   }
   const taken:[x:number,z:number,r:number][]=[],allYearSolids:[number,number,number,number,number][]=[],winterSolids:[number,number,number,number,number][]=[]
   const free=(x:number,z:number,r:number)=>taken.every(([tx,tz,tr])=>(tx-x)**2+(tz-z)**2>(tr+r)**2)
@@ -104,10 +104,9 @@ export function addYards(scene:T.Scene){
   }
 
   // Residential houses: roughly one in three gets one or two props along its walls or yard edge.
-  for(let i=0;i<town.buildings.length;i++){
-    const [kind,name,raw]=town.buildings[i]
+  for(const [kind,name,raw,id] of town.buildings){
     if(name)continue
-    const look=houses[i]
+    const look=houses[id]
     const pts=raw.filter(([x,z],k)=>k===0||x!==raw[k-1][0]||z!==raw[k-1][1])
     if(pts.length<3)continue
     const a=area(pts),size=Math.abs(a)

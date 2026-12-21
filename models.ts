@@ -3,6 +3,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
 import {attribute} from 'three/tsl'
+import {landmarkModels} from './landmarks.js'
 import {done,download,preloadTextures} from './loading.js'
 import {frost} from './season.js'
 
@@ -186,5 +187,31 @@ export function loadCar(name:CarName):Promise<Object3D>{
 const savedRide=localStorage.getItem('yoajo.ride')||'coupe'
 const startCar:CarName|undefined=savedRide==='coupe'?'r32':savedRide==='w124'?'w124':savedRide==='skidoo'?'skidoo':savedRide==='lynx'?'lynx':undefined
 if(startCar)void loadCar(startCar)
-export const [parkedCar,carEstate,carSaloon,carSuv,carVan,carPickup,bench,litterBin,kmarket,sale,bank,pharmacy,townhall,liikekeskus,tervolansahko,pikkupeikko,healthcentre,toimintakeskus,ornament,metsatalo,seurantalo,seurantaloSeurantie,kirppis,jokikullero,school,rivitalot,rivitaloEtela,rivitaloKeski,rivitaloPiha,lukio,paloasema,rivitalotLukiontie,rivitaloHakalantie,rivitaloHakalantieLansi,punamokki,valkotalo,rivitaloAhontieKeltainen,rivitaloAhontieTiili,paivakodintie6,paivakodintie4a,paivakodintie4b,paivakodintieEast,rivitaloAhontieValkoinen,rivitaloKolhikontie,vanhaKauppa,lampolaitos,venesatama,seo,kurkiareena,paivakotiShed,kmarketLot,radiomasto,venesatamaBoats,parkedSnowmobile,trailer,kickSled,snowShovel,firewoodRack,wheelieBin,snowPile,busShelter,navettaPaloasemantie,paivakodintieAnnex,grillikota,kasvihuone,snowplough,reindeer]=await Promise.all(['parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup','bench','litter-bin','kmarket','sale','bank','pharmacy','townhall','liikekeskus','tervolansahko','pikkupeikko','healthcentre','toimintakeskus','ornament','metsatalo','seurantalo','seurantalo-seurantie','kirppis','jokikullero','school','rivitalot','rivitalo-etela','rivitalo-keski','rivitalo-piha','lukio','paloasema','rivitalot-lukiontie','rivitalo-hakalantie','rivitalo-hakalantie-lansi','punamokki','valkotalo','rivitalo-ahontie-keltainen','rivitalo-ahontie-tiili','paivakodintie6','paivakodintie4a','paivakodintie4b','paivakodintie-east','rivitalo-ahontie-valkoinen','rivitalo-kolhikontie','vanha-kauppa','lampolaitos','venesatama','seo','kurkiareena','paivakoti-shed','kmarket-lot','radiomasto','venesatama-boats','parked-snowmobile','trailer','kick-sled','snow-shovel','firewood-rack','wheelie-bin','snow-pile','bus-shelter','navetta-paloasemantie','paivakodintie-annex','grillikota','kasvihuone','snowplough','reindeer'].map(load))
+const props=[
+  'parked-car',
+  'car-estate',
+  'car-saloon',
+  'car-suv',
+  'car-van',
+  'car-pickup',
+  'snowplough',
+  'bench',
+  'litter-bin',
+  'ornament',
+  'kmarket-lot',
+  'radiomasto',
+  'venesatama',
+  'venesatama-boats',
+  'parked-snowmobile',
+  'trailer',
+  'kick-sled',
+  'snow-shovel',
+  'firewood-rack',
+  'wheelie-bin',
+  'snow-pile',
+  'reindeer',
+] as const
+const names=[...props,...landmarkModels]
+/** Every model but the player's rides, by the name of its models/*.sculta. */
+export const models=Object.fromEntries(await Promise.all(names.map(async name=>[name,await load(name)]))) as Record<typeof names[number],Awaited<ReturnType<typeof load>>>
 if(startCar)await loadCar(startCar)

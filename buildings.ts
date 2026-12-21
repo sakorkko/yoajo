@@ -5,41 +5,10 @@ import town from './town.js'
 import {altitude} from './elevation.js'
 import {frost,snow} from './season.js'
 import {houses,type Look} from './houses.js'
-import {obstacle} from './surfaces.js'
-import {bank,busShelter,grillikota,healthcentre,kasvihuone,jokikullero,kirppis,kmarket,kurkiareena,lampolaitos,liikekeskus,lukio,metsatalo,navettaPaloasemantie,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieAnnex,paivakodintieEast,paivakotiShed,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloAhontieValkoinen,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloKolhikontie,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seo,seurantalo,seurantaloSeurantie,tervolansahko,toimintakeskus,townhall,valkotalo,vanhaKauppa} from './models.js'
+import {landmarks,modelAt} from './landmarks.js'
+import {models} from './models.js'
 
 const {buildings,route}=town
-// Modelled stores replace the generic box. Each model's origin is its footprint's first vertex, with Sculta +Y along the first edge.
-const stores=new Map([['K-Market Tervola',kmarket],['Sale',sale],['Tervolan Osuuspankki',bank],['Tervolan Apteekki',pharmacy],['Tervolan kunnantalo',townhall],['Liikekeskus',liikekeskus],['Tervolan Sähkö',tervolansahko],['Pikku-Peikon Pesä',pikkupeikko],['Tervolan terveyskeskus',healthcentre],['Toimintakeskus',toimintakeskus],['Metsätalo',metsatalo],['Seurantalo Museotie',seurantalo],['Seurakunnan Kirppis',kirppis],['Jokikullero',jokikullero],['Lapinniemen koulu',school],['Rivitalo Keskustie, pohjoinen',rivitalot],['Punainen rivitalo, eteläinen',rivitaloEtela],['Punainen rivitalo, keskimmäinen',rivitaloKeski],['Punainen rivitalo, pihapiiri',rivitaloPiha],['Tervolan lukio',lukio],['Tervolan paloasema',paloasema],['Rivitalo Lukiontie, pohjoinen',rivitalotLukiontie],['Rivitalo Päiväkodintie 6, eteläinen',paivakodintie6],['Rivitalo Päiväkodintie 4 A',paivakodintie4a],['Rivitalo Päiväkodintie 4 B',paivakodintie4b],['Rivitalo Päiväkodintie, itäpää',paivakodintieEast]])
-// The school's model on its main block includes these parts; their footprints stay in the map only to collide with.
-for(const part of ['länsisiipi','eteläsiipi','katos','lämpökeskus'])stores.set(`Lapinniemen koulu, ${part}`,[])
-// The court's model draws its outbuildings the same way.
-for(const part of ['varastorivi','varasto','grillikatos'])stores.set(`Punainen rivitalo, ${part}`,[])
-// Both brown row houses are one model too, placed by the north one's footprint.
-stores.set('Rivitalo Keskustie, eteläinen',[])
-// So are the two yellow terraces by Lukiontie.
-stores.set('Rivitalo Lukiontie, eteläinen',[])
-// Hakalantie's long terrace is two models end to end; the shorter one behind it repeats the eastern half. The cabin's model includes its shed.
-for(const [name,model] of [['Rivitalo Hakalantie, länsiosa',rivitaloHakalantieLansi],['Rivitalo Hakalantie, itäosa',rivitaloHakalantie],['Rivitalo Hakalantie, takatalo',rivitaloHakalantie],['Punamökki Asevelitie',punamokki],['Punamökki Asevelitie, vaja',[]],['Valkoinen talo Hakalantie',valkotalo]] as const)stores.set(name,[...model])
-stores.set('Rivitalo Ahontie, keltainen',rivitaloAhontieKeltainen).set('Rivitalo Ahontie, punatiili',rivitaloAhontieTiili).set('Rivitalo Ahontie, valkoinen',rivitaloAhontieValkoinen)
-for(const house of ['etelätalo','pohjoistalo'])stores.set(`Rivitalo Kolhikontie, ${house}`,rivitaloKolhikontie)
-// The two houses of Päiväkodintie 6 share one model, placed by the south one.
-stores.set('Rivitalo Päiväkodintie 6, pohjoinen',[])
-stores.set('Vanha kauppa, Saareksentie',vanhaKauppa)
-stores.set('Viiantien lämpölaitos',lampolaitos)
-stores.set('SEO Tervola',seo)
-for(const part of ['mittarikenttä pohjoinen','mittarikenttä eteläinen','hintatolppa'])stores.set(`SEO Tervola, ${part}`,[])
-stores.set('Kurkiareena',kurkiareena)
-stores.set('Kurkiareena, huoltorakennus',[])
-// The fire station's model includes its hose tower, which stands outside the mapped footprint.
-stores.set('Tervolan paloasema, letkutorni',[])
-stores.set('Lapinniemen päiväkoti, jätekatos',paivakotiShed)
-stores.set('Bussipysäkki Kirkkokuja',busShelter).set('Bussipysäkki Hakalantie',busShelter)
-stores.set('Navetta Paloasemantie',navettaPaloasemantie)
-stores.set('Päiväkodintie, lisärakennus',paivakodintieAnnex)
-stores.set('Grillikota Kolhikontie',grillikota)
-stores.set('Kasvihuone Vuolukantie',kasvihuone)
-stores.set('Seurantalo',seurantaloSeurantie)
 const housing=[
   [0x9b4332,0x44484c,0xf2e5d0], [0xc6aa73,0x693e35,0xf4ead8],
   [0xbfc6bf,0x414951,0xf2efe2], [0xd6c6b3,0x555351,0xe6e1d4],
@@ -182,7 +151,7 @@ function textures(){
     // Reserve a white texel cluster for the light strips and porch fixtures.
     c.fillStyle='#fff';c.fillRect(0,0,12,12)
   })
-  const signs=[...new Set(buildings.map(([,name])=>name).filter(name=>name&&!stores.has(name)))]
+  const signs=[...new Set(buildings.map(([,name])=>name).filter(name=>name&&!modelAt.has(name)))]
   const signMap=paint(1024,128*signs.length,(c,w)=>{
     for(let i=0;i<signs.length;i++){
       const name=signs[i],y=i*128
@@ -363,38 +332,25 @@ export function addBuildings(scene:T.Scene){
     dummy.scale.set(w,h,d);dummy.updateMatrix()
     chunk.trim.push([dummy.matrix.clone(),color])
   }
-  for(const [index,[kind,name,raw]] of buildings.entries()){
-    const model=stores.get(name)
+  for(const [kind,name,raw,id] of buildings){
+    const model=modelAt.get(name)
     if(model){
       const [[x,z],[u,v]]=raw
       const yaw=Math.atan2(x-u,z-v),y0=altitude(x,z)-.66
-      for(const {geometry,material} of model){
+      for(const {geometry,material} of models[model]){
         const mesh=new T.Mesh(geometry,material)
         mesh.position.set(x,y0,z)
         mesh.rotation.y=yaw
         mesh.castShadow=mesh.receiveShadow=true
         scene.add(mesh)
       }
-      if(name==='Vanha kauppa, Saareksentie'){
-        const porchLight=new T.PointLight(0xffa84c,7.5,11,1.7)
-        porchLight.position.set(10.35,2.45,-5.65).applyAxisAngle(new T.Vector3(0,1,0),yaw).add(new T.Vector3(x,y0,z))
-        scene.add(porchLight)
+      for(const {at:[a,b,c],color,intensity,distance,decay} of landmarks[model].lights??[]){
+        const light=new T.PointLight(color,intensity,distance,decay)
+        light.position.set(a,c,-b).applyAxisAngle(new T.Vector3(0,1,0),yaw).add(new T.Vector3(x,y0,z))
+        scene.add(light)
       }
-      if(name==='SEO Tervola'){
-        for(const cx of [28.0,37.2]){
-          const canopyLight=new T.PointLight(0xf2f7ff,125,34,1.6)
-          canopyLight.position.set(cx,4.25,1.6).applyAxisAngle(new T.Vector3(0,1,0),yaw).add(new T.Vector3(x,y0,z))
-          scene.add(canopyLight)
-        }
-      }
-      if(name==='Seurantalo'||name==='Seurantalo Museotie'){
-        const cy=Math.cos(yaw),sy=Math.sin(yaw)
-        const boxObs=(sx:number,sy0:number,w:number,d:number)=>obstacle(x+sx*cy-sy0*sy,z-sx*sy-sy0*cy,w,d,-yaw)
-        if(name==='Seurantalo'){boxObs(-1.3,6.1,2.7,11.1);boxObs(9.6,19.6,1.8,1.9)}
-        else boxObs(1.6,10.5,1.8,2.4)
-      }
-      continue
     }
+    if(modelAt.has(name))continue
     const points=raw.filter(([x,z],i)=>i===0||x!==raw[i-1][0]||z!==raw[i-1][1])
     if(kind==='church'||points.length<3||Math.abs(area(points))<1)continue
     if(area(points)<0)points.reverse()
@@ -402,7 +358,7 @@ export function addBuildings(scene:T.Scene){
     const cx=points.reduce((sum,p)=>sum+p[0],0)/points.length
     const cz=points.reduce((sum,p)=>sum+p[1],0)/points.length
     const variation=Math.abs(Math.floor(cx*37+cz*123))
-    const [use,wallMat,wall,roof,trim,height,pitch]=houses[index]??style(kind,name,size,variation)
+    const [use,wallMat,wall,roof,trim,height,pitch]=houses[id]??style(kind,name,size,variation)
     const road=nearest(cx,cz)
     const [rx,rz]=road.position!
     const close=road.distance<150

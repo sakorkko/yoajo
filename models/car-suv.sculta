@@ -1,90 +1,54 @@
-# Generic SUV / crossover. Z-up metres, origin at ground mid-wheelbase, front towards +Y (game -Z).
-def paint(m) = m | mat("paint", color=(1, 1, 1), metallic=0.40, roughness=0.33)
-def trim(m) = m | mat("trim", color=(0.07, 0.08, 0.095), roughness=0.66)
-def dark(m) = m | mat("cavity", color=(0.025, 0.028, 0.035), roughness=0.92)
-def glass(m) = m | mat("glass", color=(0.075, 0.105, 0.145), metallic=0.22, roughness=0.1)
-def sideView(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
-def frontView(poly, y0, y1) = extrude2d(poly, -y1, -y0) | rot(90, 0, 0)
-def rrect(y0, y1, w, r) = [
-  (w - r, y1), (w, y1 - r), (w, y0 + r), (w - r, y0),
-  (-w + r, y0), (-w, y0 + r), (-w, y1 - r), (-w + r, y1)
-]
+# uses parts/car.sculta
+# Toyota RAV4 (XA40, 2013): 4570 x 1845 x 1660 mm, wheelbase 2660.
+_skin = skin([
+  st(2285, 345, 570, 420, 520, 10, 640, 10), st(2270, 305, 720, 480, 620, 12, 770, 15), st(2215, 275, 806, 560, 750, 15, 872, 20), st(2130, 262, 862, 640, 835, 20, 948, 28),
+  st(2020, 256, 892, 690, 905, 28, 1006, 34), st(1800, 252, 908, 740, 965, 40, 1058, 38), st(1500, 250, 916, 790, 1010, 45, 1088, 40), 
+  st(850, 250, 921, 850, 1100, 50, 1150, 25), st(0, 250, 922, 880, 1150, 50, 1185, 15), st(-1500, 256, 919, 928, 1255, 60, 1295, 15),
+  st(-1900, 270, 905, 940, 1265, 62, 1305, 20), st(-2090, 292, 872, 935, 1220, 52, 1265, 25), st(-2180, 310, 842, 900, 1110, 40, 1165, 25), st(-2222, 325, 815, 800, 960, 25, 1020, 20),
+  st(-2262, 335, 795, 600, 680, 15, 730, 15), st(-2285, 360, 750, 480, 560, 10, 620, 10)])
+axles = [1395, -1265]
+_wells = wells(402, axles)
+body = paint(_skin | cut(_wells))
+underbody = under(885, -1740, 1850, 310, 800, 402, axles)
+_canopy = canopy([level(1040, 872, 1080, -2140), level(1150, 866, 960, -2100), level(1300, 826, 720, -2030), level(1450, 774, 490, -1965), level(1560, 722, 320, -1930), level(1632, 630, 150, -1880), level(1660, 440, -80, -1660)])
+_side = sideView([(800, 1120), (290, 1500), (60, 1570), (-280, 1590), (-1000, 1575), (-1080, 1225), (-280, 1165)], -1200, 1200)
+_quarter = sideView([(-1130, 1230), (-1050, 1570), (-1690, 1500), (-1400, 1260)], -1200, 1200)
+_screen = frontView([(-790, 1120), (790, 1120), (650, 1560), (-650, 1560)], 0, 1300)
+_back = frontView([(-690, 1215), (690, 1215), (610, 1520), (-610, 1520)], -2400, -1500)
+roof = paint(_canopy | cut(_side | add(_quarter)) | cut(_screen) | cut(_back))
+windows = glazing(_canopy, 1590)
+posts = posts(_canopy, _side, [-280])
+rails = alloy(proud(_canopy, 26) | intersect(both(box(34, 1500, 400, at=(585, -780, 1700)))))
+spoiler = paint(box(1230, 230, 34, at=(0, -1900, 1580)) | bevel(all, 12, 1))
+wipers = wiper(_canopy, -330, 1190, 680, 5, 500, 1100) | add(wiper(_canopy, 330, 1190, 560, 5, 500, 1100)) | add(wiper(_canopy, 60, 1260, 420, 6, -2300, -1900))
+mirrors = mirrors(785, 700, 1165)
+stalks = stalks(785, 700, 1165)
+handles = paint(handles(_skin, [(-10, 1035), (-1085, 1075)]))
 
-ax = 1.35
-wr = 0.365
-wheels = [(-0.80, -ax, wr), (0.80, -ax, wr), (-0.80, ax, wr), (0.80, ax, wr)]
-_arches = cyl(0.425, 0.44, segs=12, axis=x, at=[(-0.84, -ax, wr), (0.84, -ax, wr), (-0.84, ax, wr), (0.84, ax, wr)])
+# Unpainted cladding round the arches and along the sills, joined to the lower bumpers.
+_low = frontView([(-480, 690), (480, 690), (610, 570), (960, 540), (960, 200), (-960, 200), (-960, 540), (-610, 570)], 1700, 2400)
+  | add(frontView([(-960, 650), (960, 650), (960, 200), (-960, 200)], -2400, -1600))
+  | add(both(cyl(462, 400, axis=x, segs=22, at=[(1050, 1395, 362), (850, -1265, 362)]))) | add(box(2000, 2600, 130, at=(0, 60, 300)))
+cladding = trim(decal(_skin, _low, 9) | cut(_wells))
+gaps = dark(decal(_skin, slits([905, -190, -1010], 370, 1300) | add(rails(770, 1080, 2010, 1050)) | add(frontView([(-745, 1000), (-738, 1000), (-690, 668), (690, 668), (738, 1000), (745, 1000), (696, 661), (-696, 661)], -2400, -2100)), 3))
 
-# High upright SUV body with chunky stance.
-_lowerSide = sideView([
-  (-2.06, 0.29), (2.02, 0.28), (2.20, 0.38), (2.23, 0.58), (2.19, 0.86),
-  (1.98, 0.96), (1.36, 1.02), (0.90, 1.05), (-1.96, 1.10), (-2.18, 1.06),
-  (-2.23, 0.72), (-2.23, 0.44), (-2.15, 0.33)
-], -0.99, 0.99)
-_planPts = [
-  (0.46, 2.23), (0.76, 2.17), (0.90, 1.98), (0.94, 1.62),
-  (0.94, -1.68), (0.90, -2.02), (0.76, -2.17), (0.48, -2.23),
-  (-0.48, -2.23), (-0.76, -2.17), (-0.90, -2.02), (-0.94, -1.68),
-  (-0.94, 1.62), (-0.90, 1.98), (-0.76, 2.17), (-0.46, 2.23)
-]
-_plan = extrude2d(_planPts, 0.20, 1.25)
-_xsec = frontView([
-  (-0.84, 0.27), (-0.94, 0.44), (-0.95, 0.82), (-0.86, 1.12),
-  (0.86, 1.12), (0.95, 0.82), (0.94, 0.44), (0.84, 0.27)
-], -2.35, 2.35)
-body = paint(_lowerSide | intersect(_plan) | intersect(_xsec) | cut(_arches) | smooth(42))
+_lamp = both(frontView([(395, 905), (560, 935), (800, 985), (840, 930), (815, 850), (700, 785), (425, 800)], 1850, 2400))
+headlamps = reflector(decal(_skin, _lamp, 4))
+lampRings = chrome(decal(_skin, disc(82, 735, 885, 1800, 2400), 6))
+headglow = headglow(decal(_skin, disc(62, 735, 885, 1800, 2400), 9) | add(decal(_skin, disc(40, 590, 868, 1800, 2400, 14), 9)))
+grille = trim(decal(_skin, frontView([(-395, 895), (0, 868), (395, 895), (425, 800), (210, 755), (90, 700), (-90, 700), (-210, 755), (-425, 800)], 1900, 2400), 4))
+wings = chrome(decal(_skin, both(frontView([(90, 800), (400, 862), (404, 840), (90, 772)], 1900, 2400)), 9) | add(decal(_skin, frontView([(-640, 318), (640, 318), (620, 298), (-620, 298)], 1900, 2400), 13)))
+intakes = dark(decal(_skin, frontView([(-450, 665), (450, 665), (400, 580), (-400, 580)], 2000, 2400) | add(frontView([(-620, 425), (620, 425), (580, 330), (-580, 330)], 2000, 2400)), 11))
+fogLamps = chrome(decal(_skin, disc(56, 770, 486, 1800, 2400, 16), 14))
 
-# Dark lower cladding and wheel-well liners.
-chassis = dark(box(1.26, 3.86, 0.30, at=(0, 0, 0.44))
-  | add(cyl(0.41, 0.34, segs=12, axis=x, at=[(-0.67, -ax, wr), (0.67, -ax, wr), (-0.67, ax, wr), (0.67, ax, wr)])
-    | cut(box(2.4, 4.6, 0.55, at=(0, 0, 0.02)))))
+_tail = frontView([(330, 1185), (960, 1200), (960, 1010), (560, 1010), (400, 1105)], -2400, -1700) | intersect(sideView([(-2400, 1300), (-1780, 1200), (-1930, 1080), (-2000, 990), (-2400, 990)], 0, 1000))
+taillights = red(decal(_skin, both(_tail), 6))
+tailglow = tailglow(decal(_skin, both(frontView([(600, 1165), (850, 1170), (845, 1045), (600, 1040)], -2400, -2000)), 9))
+reverse = reflector(decal(_skin, both(frontView([(345, 1175), (560, 1180), (545, 1035), (410, 1105)], -2400, -2000)), 9))
+reflectors = red(decal(_skin, both(box(130, 600, 45, at=(730, -2100, 560))), 13))
+plates = plate(2292, 505) | add(plate(-2226, 990))
 
-# Tall upright SUV greenhouse.
-_glass = loft([
-  (1.01, rrect(-2.08, 0.90, 0.85, 0.16)),
-  (1.63, rrect(-1.84, 0.24, 0.72, 0.12))
-])
-cabin = glass(_glass | smooth(30))
-
-_roofSide = sideView([(-1.88, 1.62), (0.26, 1.61), (0.20, 1.685), (-0.82, 1.705), (-1.88, 1.68), (-1.96, 1.65)], -0.75, 0.75)
-_roofPlan = extrude2d(rrect(-1.98, 0.30, 0.74, 0.11), 1.55, 1.75)
-roof = paint(_roofSide | intersect(_roofPlan) | smooth(42))
-
-_aPillar = loft([
-  (1.02, [(0.75, 0.88), (0.86, 0.76), (0.86, 0.66), (0.75, 0.78)]),
-  (1.64, [(0.62, 0.23), (0.73, 0.14), (0.73, 0.04), (0.62, 0.14)])
-])
-_dPillar = loft([
-  (1.07, [(0.77, -2.06), (0.86, -1.97), (0.86, -1.72), (0.77, -1.80)]),
-  (1.64, [(0.64, -1.83), (0.73, -1.76), (0.73, -1.56), (0.63, -1.64)])
-])
-pillars = paint(_aPillar | add(_dPillar) | mirror(x) | smooth(42))
-
-_bPillar = loft([
-  (1.05, [(0.81, -0.34), (0.855, -0.34), (0.855, -0.22), (0.81, -0.22)]),
-  (1.64, [(0.68, -0.34), (0.725, -0.34), (0.725, -0.23), (0.68, -0.23)])
-])
-_cPillar = loft([
-  (1.06, [(0.81, -1.20), (0.855, -1.20), (0.855, -1.08), (0.81, -1.08)]),
-  (1.64, [(0.68, -1.20), (0.725, -1.20), (0.725, -1.09), (0.68, -1.09)])
-])
-bPillars = trim(_bPillar | add(_cPillar) | mirror(x))
-
-# Roof rails + dark lower rocker cladding + bold SUV grille.
-rails = trim(box(0.05, 1.88, 0.045, at=[(-0.62, -0.84, 1.73), (0.62, -0.84, 1.73)])
-  | add(box(0.05, 0.11, 0.07, at=[(-0.62, -1.68, 1.69), (0.62, -1.68, 1.69), (-0.62, 0.00, 1.69), (0.62, 0.00, 1.69)])))
-
-grille = trim(box(0.92, 0.08, 0.24, at=(0, 2.185, 0.78))
-  | add(box(1.16, 0.08, 0.13, at=(0, 2.195, 0.44)))
-  | add(box(1.28, 0.08, 0.12, at=(0, -2.195, 0.42)))
-  | add(box(1.86, 1.94, 0.14, at=(0, 0, 0.345))))
-
-mirrors = paint(box(0.17, 0.11, 0.11, at=[(-0.95, 0.70, 1.12), (0.95, 0.70, 1.12)]) | bevel(all, 0.02, segs=1))
-
-_frontLamp = box(0.38, 0.18, 0.15, at=[(-0.63, 2.12, 0.82), (0.63, 2.12, 0.82)]) | intersect(extrude2d(_planPts, 0.6, 1.05) | scale(1.01, 1.008, 1))
-headlights = _frontLamp | mat("headlight", color=(0.92, 0.93, 0.88), roughness=0.18)
-_rearLamp = box(0.38, 0.18, 0.18, at=[(-0.64, -2.12, 0.94), (0.64, -2.12, 0.94)]) | intersect(extrude2d(_planPts, 0.7, 1.15) | scale(1.01, 1.008, 1))
-taillights = _rearLamp | mat("taillight", color=(0.72, 0.07, 0.07), roughness=0.25)
-
-tyres = cyl(wr, 0.235, segs=16, axis=x, at=wheels) | mat("rubber", color=(0.055, 0.058, 0.065), roughness=0.88) | smooth(45)
-hubs = cyl(0.215, 0.25, segs=12, axis=x, at=wheels) | mat("chrome", color=(0.66, 0.68, 0.72), metallic=0.85, roughness=0.28)
+wheels = corners(tyre(362, 218, 225), 780, axles, 362)
+rims = alloy(corners(lip(218, 225), 780, axles, 362))
+spokes = alloy(corners(star(5, 218, 225, 24, 46), 780, axles, 362))
+flaps = flaps(790, axles, 362)

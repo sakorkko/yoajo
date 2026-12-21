@@ -17,9 +17,11 @@ export function only(object:T.Object3D,cold:boolean){
 }
 
 export const white=vec3(.8,.84,.9)
+/** Faces turned up, where snow settles. */
+export const upturned=smoothstep(.45,.8,normalWorldGeometry.y.mul(faceDirection))
 // Covers a material in snow by `cover` (by default on faces turned up), after its vertex and instance colours so
 // tinted parts take clean snow. The node sits in an own property, where it keys the shader cache.
-export function frost(material:T.Material,cover:T.Node<'float'>=smoothstep(.45,.8,normalWorldGeometry.y.mul(faceDirection)),to:T.Node<'vec3'>=white){
+export function frost(material:T.Material,cover:T.Node<'float'>=upturned,to:T.Node<'vec3'>=white){
   Object.assign(material,{
     frostNode:mix(diffuseColor.rgb,to,cover.mul(snow)),
     setupDiffuseColor(this:T.NodeMaterial&{frostNode:T.Node<'vec3'>},builder:T.NodeBuilder){

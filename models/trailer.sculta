@@ -1,36 +1,34 @@
-# Light galvanized Finnish car trailer (kevytperavaunu). Z-up metres, ground at Z=0, drawbar towards +Y. No plate or logo.
-def galv(m) = m | mat("galv", color=(0.55, 0.58, 0.60), metallic=0.62, roughness=0.44)
-def steel(m) = m | mat("steel", color=(0.30, 0.32, 0.34), metallic=0.55, roughness=0.52)
-def ply(m) = m | mat("plywood", color=(0.24, 0.19, 0.14), roughness=0.88)
-def tyreMat(m) = m | mat("rubber", color=(0.06, 0.065, 0.072), roughness=0.88)
-def both(m) = m | mirror(x)
+# uses parts/car.sculta
+# Muuli-type single-axle car trailer (peräkärry) in galvanised steel: bed 2500 x 1250 mm with 350 mm sides, 3.8 m over the drawbar, parked on its jockey wheel.
+def galv(m) = m | mat("galv", color=(.5, .53, .55), metallic=.65, roughness=.42) | smooth(30)
+def ply(m) = m | mat("plywood", color=(.13, .085, .055), roughness=.85)
+wheelY = -330
 
-# Main bed floor and chassis rails (2.40 m x 1.26 m inner box, floor top at Z=0.46 m).
-floor = ply(box(1.26, 2.40, 0.03, at=(0, -0.22, 0.445)))
-chassis = steel(box(1.30, 2.46, 0.06, at=(0, -0.22, 0.40)))
-axle = steel(box(1.52, 0.055, 0.055, at=(0, -0.28, 0.27)))
+# Pressed sides: a folded top rail and two swages along the length.
+def wall(len) = extrude2d([(0, 0), (22, 0), (22, 70), (34, 85), (34, 125), (22, 140), (22, 205), (34, 220), (34, 260), (22, 275), (22, 322), (40, 326), (40, 352), (-8, 352), (-8, 340), (0, 336)], -len / 2, len / 2) | rot(90, 0, 0)
+sides = galv(both(wall(2520) | move(630, -230, 440)))
+ends = galv(wall(1300) | rot(0, 0, -90) | move(0, -1480, 440) | add(wall(1300) | rot(0, 0, 90) | move(0, 1020, 440)))
+posts = galv(both(box(58, 50, 356, at=[(652, 1035, 616), (652, -1495, 616)]) | add(box(20, 60, 330, at=[(672, 330, 605), (672, -960, 605)]))))
+latches = chrome(both(box(16, 40, 90, at=[(640, 1068, 700), (640, -1528, 700)])))
+hooks = trim(both(box(24, 36, 26, at=[(674, 720, 470), (674, 120, 470), (674, -760, 470), (674, -1300, 470)])))
+floor = ply(box(1258, 2500, 16, at=(0, -230, 448)))
+chassis = galv(both(box(50, 2480, 80, at=(520, -230, 400))) | add(box(1250, 60, 60, at=[(0, 960, 400), (0, -240, 390), (0, -1430, 400)])))
+axle = trim(box(1400, 80, 80, at=(0, wheelY, 330)) | add(both(box(60, 300, 60, at=(560, wheelY + 110, 350)))))
 
-# Corrugated galvanized side panels (0.38 m high) with corner posts and top lip rails.
-sideWalls = both(galv(box(0.03, 2.44, 0.38, at=(0.645, -0.22, 0.65))))
-endWalls = galv(box(1.32, 0.03, 0.38, at=[(0, -1.435, 0.65), (0, 0.995, 0.65)]))
-sideLips = both(galv(box(0.055, 2.48, 0.03, at=(0.645, -0.22, 0.845))))
-endLips = galv(box(1.36, 0.055, 0.03, at=[(0, -1.435, 0.845), (0, 0.995, 0.845)]))
-ribs = both(galv(box(0.045, 0.045, 0.36, at=[(0.66, -1.42, 0.64), (0.66, -0.62, 0.64), (0.66, 0.18, 0.64), (0.66, 0.98, 0.64)])))
+# V drawbar, coupling with its handle, safety cable, plug lead and jockey wheel.
+drawbar = galv(both(tube([(500, 420, 398), (60, 1900, 398)], r=34)) | add(box(130, 420, 70, at=(0, 1980, 405))))
+coupling = trim(box(84, 210, 70, at=(0, 2230, 420)) | bevel(all, 22, 1) | add(sphere(48, segs=12, rings=8, at=(0, 2330, 412)))) | add(chrome(tube([(0, 2200, 455), (0, 2150, 520), (0, 2060, 530)], r=11)))
+cable = rubber(tube([(40, 2120, 445), (110, 2220, 380), (60, 2300, 260), (-40, 2180, 300), (-30, 1900, 370)], r=8))
+jockey = chrome(cyl(24, 520, segs=10, at=(110, 1890, 420)) | add(tube([(110, 1890, 690), (110, 1960, 690)], r=8))) | add(trim(box(20, 40, 130, at=(80, 1890, 150))))
+jockeyWheel = rubber(cyl(90, 50, axis=x, segs=14, at=(110, 1890, 90)))
 
-# A-frame V drawbar, coupler head and parked jockey wheel reaching the ground.
-drawbar = both(steel(box(0.05, 1.18, 0.065, at=(0.24, 1.48, 0.40), rot=(0, 0, 23))))
-crossTie = steel(box(0.56, 0.05, 0.05, at=(0, 1.18, 0.40)))
-coupler = steel(box(0.09, 0.24, 0.08, at=(0, 2.02, 0.42)))
-jockeyStem = steel(cyl(0.024, 0.42, segs=8, at=(0, 1.72, 0.30)))
-jockeyWheel = tyreMat(cyl(0.09, 0.055, segs=10, axis=x, at=(0, 1.72, 0.09)))
-
-# Wheels and mudguards.
-tyres = both(tyreMat(cyl(0.27, 0.16, segs=12, axis=x, at=(0.75, -0.28, 0.27))))
-rims = both(galv(cyl(0.15, 0.175, segs=10, axis=x, at=(0.75, -0.28, 0.27))))
-fenders = both(galv(box(0.20, 0.62, 0.03, at=(0.75, -0.28, 0.61))
-  | add(box(0.20, 0.24, 0.03, at=(0.75, -0.66, 0.51), rot=(-46, 0, 0)))
-  | add(box(0.20, 0.24, 0.03, at=(0.75, 0.10, 0.51), rot=(46, 0, 0)))))
-
-# Subtle unlit rear tail lamps and front white markers.
-tailLamps = both(box(0.14, 0.04, 0.06, at=(0.48, -1.46, 0.40)) | mat("tail", color=(0.56, 0.07, 0.06), roughness=0.3))
-frontMarkers = both(box(0.08, 0.03, 0.05, at=(0.66, 1.02, 0.42)) | mat("marker", color=(0.78, 0.79, 0.76), roughness=0.3))
+_guard = pipe(322, 312, 190, segs=20) | rot(0, 90, 0) | intersect(box(400, 660, 320, at=(0, 0, 200)))
+guards = trim(both(_guard | move(765, wheelY, 292)))
+wheels = corners(tyre(290, 170, 160), 765, [wheelY], 290)
+rims = alloy(corners(lip(170, 160), 765, [wheelY], 290))
+discs = alloy(corners(star(10, 170, 160, 13, 40, 72, 22), 765, [wheelY], 290))
+lampBar = galv(box(1340, 30, 110, at=(0, -1515, 385)))
+tailLamps = red(both(box(200, 36, 90, at=(550, -1545, 385))))
+tailTurn = amber(both(box(60, 8, 80, at=(610, -1566, 385))))
+plates = white(box(430, 8, 100, at=(0, -1534, 385)))
+markers = amber(both(box(10, 70, 32, at=[(664, -60, 485), (664, 640, 485)]))) | add(white(both(box(60, 12, 34, at=(560, 1062, 485)))))

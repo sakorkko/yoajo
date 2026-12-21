@@ -6,7 +6,7 @@ import type {models as loaded} from './models.js'
 import type * as driving from './driving.js'
 
 // The parked cars' models, with their widths and lengths.
-const fleet=[['parked-car',1.74,4.08],['car-estate',1.78,4.62],['car-saloon',1.78,4.56],['car-suv',1.88,4.46],['car-van',1.92,4.82],['car-pickup',1.88,5.06]] as const
+const fleet=[['parked-car',1.74,4.16],['car-estate',1.86,4.82],['car-saloon',1.76,4.64],['car-suv',1.84,4.58],['car-van',1.9,4.9],['car-pickup',1.86,5.4]] as const
 const paints=[0xe6e8ea,0xc1c6cb,0x858d95,0x22262c,0x263c57,0x8e2b2b,0x384b40,0x495562,0xd3d7db,0x5a3032]
 const vanPaints=[0xe8eaec,0xd0d4d8,0x8c939a,0x2b3644,0x23272d]
 type Car={model:typeof fleet[number][0],angle:number,scale:number,paint:number,solid:Solid}
@@ -73,7 +73,8 @@ export function scenery(scene:T.Scene,models:typeof loaded,bays:Bay[]){
     block(-1.39,.012,0,.074,.016,4.92,0xbdbcb6)
     if(!bay.car)continue
     ;({angle,scale}=bay.car)
-    for(const {geometry,material} of models[bay.car.model])part(geometry,0,0,0,1,1,1,material.name==='paint'?bay.car.paint:0xffffff)
+    // Parked, the lamps are off: only traffic draws the lit lenses.
+    for(const {geometry,material} of models[bay.car.model])if(!material.name.endsWith('glow'))part(geometry,0,0,0,1,1,1,material.name==='paint'?bay.car.paint:0xffffff)
   }
   // The pharmacy pylon stands behind Keskustie's east footway.
   at(315,-11)

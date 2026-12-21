@@ -1,122 +1,101 @@
-# Winter road snowplough truck. Z-up metres, origin at ground mid-wheelbase, front towards +Y (game -Z).
-def orange(m) = m | mat("plough_orange", color=(0.88, 0.34, 0.04), metallic=0.18, roughness=0.40)
-def cab(m) = m | mat("paint", color=(1, 1, 1), metallic=0.22, roughness=0.36)
-def trim(m) = m | mat("trim", color=(0.075, 0.08, 0.095), roughness=0.72)
-def steel(m) = m | mat("steel", color=(0.24, 0.26, 0.29), metallic=0.65, roughness=0.48)
-def glass(m) = m | mat("glass", color=(0.075, 0.105, 0.145), metallic=0.22, roughness=0.10)
-def white(m) = m | mat("stripe", color=(0.90, 0.90, 0.90), roughness=0.45)
-def beacon(m) = m | mat("beacon", color=(1.0, 0.52, 0.04), emissive=(1.0, 0.46, 0.02), roughness=0.18)
-def sideView(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
+# uses parts/car.sculta
+# Scania P-series day cab, 4x2, on winter road duty: front plough, side wing folded on the right, scraper between the axles and a grit
+# spreader. Truck 6950 x 2480 x 3150 mm on a 3900 mm wheelbase, 8900 mm long with plough and spinner.
+def orange(m) = m | mat("plough_orange", color=(.86, .3, .015), metallic=.1, roughness=.42) | smooth(35)
+def steel(m) = m | mat("steel", color=(.2, .215, .235), metallic=.6, roughness=.5) | smooth(35)
+def hazard(m) = m | mat("hazard", color=(.62, .02, .02), roughness=.4)
+def beacon(m) = m | mat("beacon", color=(1, .52, .04), emissive=(1, .46, .02), roughness=.18) | smooth(40)
+def ring(z, w, f, b) = level(z, w, f, b, 130, 40)
+front = 1370
+rear = -2530
+axles = [front]
+_arch = both(cyl(610, 700, axis=x, segs=28, at=(1050, front, 540)))
 
-wr = 0.50
-frontY = 1.52
-rearY = -1.62
-frontWheels = [(-0.98, frontY, wr), (0.98, frontY, wr)]
-rearWheels = [(-0.96, rearY, wr), (0.96, rearY, wr)]
+# Cab: a tall box with a leaning screen that wraps to narrow pillars, over a dark bumper and step panel.
+_cab = canopy([ring(1010, 1215, 2700, 990), ring(1090, 1220, 2722, 990), ring(1400, 1222, 2728, 990), ring(1880, 1222, 2715, 990), ring(2330, 1204, 2620, 1000), ring(2700, 1170, 2510, 1020), ring(2880, 1090, 2400, 1080), ring(2960, 800, 2150, 1300)])
+_side = sideView([(2470, 1900), (2370, 2560), (2280, 2620), (1500, 2620), (1400, 2540), (1400, 1900), (1950, 1840), (2120, 1800), (2400, 1800)], -1400, 1400)
+_screen = frontView([(-1120, 1870), (1120, 1870), (1075, 2590), (-1075, 2590)], 1500, 3000)
+# The cab's underside, cut level so no curl of it shows over the bumper.
+_under = box(3000, 3000, 400, at=(0, 1900, 910))
+cab = paint(_cab | cut(_under) | cut(_side) | cut(_screen) | cut(_arch))
+windows = glazing(_cab | move(0, -1850, 0), 2660) | move(0, 1850, 0)
+visor = trim(box(2150, 300, 26) | bevel(all, 8, 1) | rot(-18, 0, 0) | move(0, 2660, 2640) | add(box(60, 200, 50, at=[(-900, 2560, 2640), (900, 2560, 2640)])))
+wipers = wiper(_cab, -520, 1960, 900, 5, 2000, 3000) | add(wiper(_cab, 520, 1960, 900, 5, 2000, 3000))
+grille = trim(decal(_cab, frontView([(-760, 1780), (760, 1780), (700, 1080), (-700, 1080)], 2300, 3000), 6) | cut(_under))
+slats = alloy(proud(_cab, 16, 1500) | intersect(frontView([(-745, 1790), (745, 1790), (690, 1070), (-690, 1070)], 2300, 3000)) | intersect(union([box(1600, 1000, 22, at=(0, 2700, z)) for z in [1140, 1255, 1370, 1485, 1600, 1715]])))
+gaps = dark(proud(_cab, 4, 1700) | intersect(both(box(300, 9, 1400, at=[(1200, 2290, 1750), (1200, 1260, 2050)])) | add(both(box(300, 1030, 9, at=(1200, 1775, 1160))))) | cut(_arch) | cut(_under))
+handles = trim(proud(_cab, 26, 1700) | intersect(both(box(300, 190, 40, at=(1220, 1420, 1720)))))
+_bumper = canopy([ring(430, 1140, 2660, 1960), ring(500, 1225, 2740, 1960), ring(780, 1238, 2775, 1960), ring(1000, 1230, 2760, 1960), ring(1040, 1190, 2720, 1960)])
+bumper = trim(_bumper | cut(_arch))
+bumperBand = paint(proud(_bumper, 10) | intersect(box(3000, 900, 210, at=(0, 2500, 905))) | cut(_arch))
+_lamp = both(frontView([(760, 960), (1300, 990), (1300, 810), (780, 790)], 2420, 3000))
+headlamps = reflector(decal(_bumper, _lamp, 16))
+steps = steel(both(box(160, 420, 24, at=[(1160, 2180, 480), (1175, 2180, 760)])))
+_fender = both(pipe(650, 612, 330, segs=28) | rot(0, 90, 0) | move(1065, front, 540)) | intersect(box(3000, 1400, 800, at=(0, front, 940)))
+fenders = trim(_fender)
+mirrors = trim(both(box(210, 130, 430) | bevel(all, 40, 1) | move(1370, 2520, 2230) | add(box(200, 120, 200) | bevel(all, 36, 1) | move(1370, 2520, 1860)))) | smooth(70)
+mirrorArms = trim(both(box(220, 40, 40, at=[(1250, 2480, 2380), (1250, 2480, 1960)])))
 
-# Heavy chassis rails, underbody, mudguards, fuel tank and rear bumper.
-chassis = trim(
-  box(0.14, 5.45, 0.28, at=[(-0.46, -0.10, 0.72), (0.46, -0.10, 0.72)])
-  | add(box(0.96, 5.20, 0.18, at=(0, -0.10, 0.68)))
-  | add(cyl(0.08, 2.02, segs=10, axis=x, at=[(0, frontY, wr), (0, rearY, wr)]))
-  | add(box(2.24, 0.24, 0.34, at=(0, 2.58, 0.68)))
-  | add(box(2.22, 0.16, 0.26, at=(0, -2.92, 0.68)))
-  | add(box(0.42, 1.24, 0.42, at=[(-0.82, 0.05, 0.70), (0.82, 0.05, 0.70)]))
-  # Wheel arch fenders around front and rear axles.
-  | add(box(0.46, 1.32, 0.14, at=[(-0.98, frontY, 1.07), (0.98, frontY, 1.07)]))
-  | add(box(0.56, 1.38, 0.14, at=[(-0.94, rearY, 1.07), (0.94, rearY, 1.07)]))
-  # Boarding steps under cab doors.
-  | add(box(0.14, 0.56, 0.05, at=[(-1.08, 1.12, 0.52), (1.08, 1.12, 0.52)]))
-  | add(box(0.14, 0.56, 0.05, at=[(-1.08, 1.12, 0.74), (1.08, 1.12, 0.74)]))
-)
+# Chassis with fuel tank, battery box, side guards and rear mudguards.
+chassis = dark(both(box(90, 6500, 270, at=(430, -780, 800))) | add(box(2000, 130, 130, at=[(0, front, 520), (0, rear, 520)])) | add(cyl(230, 420, axis=y, segs=14, at=(0, rear, 520))) | add(box(1500, 1750, 500, at=(0, 1900, 900))))
+tank = alloy(box(560, 1150, 560, at=(-900, -400, 760)) | bevel(all, 90, 2)) | add(steel(box(620, 40, 600, at=[(-890, -700, 760), (-890, -100, 760)])))
+lockers = steel(box(520, 1150, 500, at=(890, -400, 780)) | bevel(all, 25, 1))
+_guard = both(pipe(600, 580, 640, segs=24) | rot(0, 90, 0) | move(910, rear, 540)) | intersect(box(3000, 1250, 800, at=(0, rear, 1000)))
+mudguards = trim(_guard)
+flaps = rubber(box(620, 14, 560, at=[(-910, rear - 640, 640), (910, rear - 640, 640)])) | add(rubber(box(330, 14, 400, at=[(-1060, front - 660, 480), (1060, front - 660, 480)])))
+scraper = steel(box(2350, 40, 420) | rot(-14, 0, 0) | rot(0, 0, -16) | move(0, 420, 330))
 
-# Forward-control lorry cab (tinted via "paint" in traffic.ts).
-_cabSide = sideView([
-  (0.68, 0.88), (2.52, 0.88), (2.60, 1.10), (2.58, 1.88), (2.40, 2.74),
-  (2.22, 2.86), (0.82, 2.86), (0.68, 2.72)
-], -1.10, 1.10)
-cabBody = cab(_cabSide | bevel(all, 0.05, segs=1) | smooth(32))
+# Grit spreader: a hopper with sloping sides and pressed ribs, a tarpaulin, and the chute and spinner behind.
+def hull(o, y0, y1) = frontView([(-560 - o, 1150 - o), (560 + o, 1150 - o), (1185 + o, 1780), (1185 + o, 2330), (-1185 - o, 2330), (-1185 - o, 1780)], y0, y1)
+hopper = orange(hull(0, -3950, 760))
+hopperRibs = orange(union([hull(42, y, y + 60) for y in [-3950, -3180, -2410, -1640, -870, -100, 670]]))
+hopperRim = orange(box(2450, 4750, 70, at=(0, -1595, 2340)))
+tarp = frontView([(-1200, 2360), (1200, 2360), (900, 2480), (400, 2540), (-400, 2540), (-900, 2480)], -3930, 740) | mat("tarp", color=(.03, .055, .11), roughness=.8) | smooth(40)
+deck = steel(box(1900, 4700, 110, at=(0, -1595, 1010)))
+spreader = steel(box(720, 420, 760, at=(0, -4000, 1080)) | bevel(vertical, 60, 1) | add(cyl(330, 26, segs=20, at=(0, -4020, 480))) | add(cyl(50, 260, segs=10, at=(0, -4020, 620))))
+ladder = steel(tube([(420, -3990, 1100), (420, -4020, 2400)], r=18) | add(tube([(690, -3990, 1100), (690, -4020, 2400)], r=18)) | add(box(270, 24, 24, at=[(555, -3998, 1350), (555, -4004, 1650), (555, -4010, 1950), (555, -4016, 2250)])))
+rearBar = trim(box(2380, 90, 190, at=(0, -4110, 830)))
+_boards = box(420, 20, 420, at=[(-930, -3975, 1330), (930, -3975, 1330)])
+boards = white(_boards)
+boardStripes = hazard(_boards | scale(1, 1.0025, 1) | intersect(union([box(90, 200, 900) | rot(0, 45, 0) | move(u, -3980, 1330) for u in [-1170, -930, -690, 690, 930, 1170]])))
+taillights = red(both(box(400, 24, 130, at=(900, -4160, 830))))
+tailglow = tailglow(both(box(170, 10, 100, at=(1000, -4176, 830))))
+tailTurn = amber(both(box(100, 10, 100, at=(840, -4176, 830))))
+plates = white(box(520, 12, 110, at=(0, -4162, 830)))
+sideMarkers = amber(both(box(16, 90, 40, at=[(1232, -300, 2340), (1232, -1700, 2340), (1232, -3100, 2340)])))
 
-# Dark recessed windshield, side windows, grille, sun visor and wing mirrors.
-cabTrim = trim(
-  box(1.48, 0.08, 0.44, at=(0, 2.58, 1.24))
-  | add(box(1.90, 0.06, 0.12, at=(0, 2.59, 0.96)))
-  | add(box(2.14, 0.24, 0.14, at=(0, 2.52, 2.68)))
-  | add(box(0.24, 0.08, 0.46, at=[(-1.21, 2.28, 2.08), (1.21, 2.28, 2.08)]))
-  | add(box(0.24, 0.06, 0.06, at=[(-1.12, 2.28, 2.28), (1.12, 2.28, 2.28)]))
-  | add(box(0.24, 0.06, 0.06, at=[(-1.12, 2.28, 1.88), (1.12, 2.28, 1.88)]))
-)
+# The front plough throws to the right: its blade rises and curls towards the trailing end.
+def yaw(m) = m | rot(0, 0, -24) | move(0, 3480, 0)
+def sq(v) = v * v
+def rise(u) = 940 + 420 * sq((u + 1450) / 2900)
+def curl(u, a) = (u, (420 + 260 * (u + 1450) / 2900) * sq(a - .38) * 1.6, 170 + rise(u) * a)
+def mould(a0, a1, t) = sheet([[curl(-1450 + 290 * i, a0 + (a1 - a0) * k / 6) for i in range(11)] for k in range(7)], t=t)
+blade = orange(yaw(mould(0, 1, 26)))
+_band = mould(.8, .97, 46)
+bladeStripes = white(yaw(_band | intersect(union([box(130, 900, 700) | rot(0, 32, 0) | move(-1300 + 290 * i, 200, 1150) for i in range(10)]))))
+# A rubber flap folds the snow back down over the top edge.
+deflector = rubber(yaw(sheet([[(-1450 + 290 * i, (420 + 26 * i) * .615 + 95 * k - 14, 160 + rise(-1450 + 290 * i) + (62 - 9 * k) * k) for i in range(11)] for k in range(4)], t=22)))
+cuttingEdge = steel(yaw(mould(-.14, .05, 56)))
+bladeRibs = orange(yaw(union([extrude2d([(-20, 150), (-330, 420), (-330, 620), (20, 1000), (-20, 700)], -14, 14) | rot(90, 0, 90) | move(u, 0, 0) for u in [-1200, -600, 0, 600, 1200]]) | add(box(2700, 110, 110, at=(0, -290, 520)))))
+pushFrame = steel(both(box(120, 560, 150, at=(420, 2900, 560))) | add(box(1300, 90, 620, at=(0, 2800, 700))) | add(tube([(-330, 2820, 960), (-420, 3280, 640)], r=45)) | add(tube([(330, 2820, 960), (420, 3060, 640)], r=45)))
+markers = hazard(yaw(cyl(20, 520, segs=8, at=[(-1420, 60, 1330), (1420, 180, 1730)])))
+ploughLampArms = steel(both(tube([(700, 2790, 1000), (860, 2900, 1300), (900, 2900, 1520)], r=24)))
+ploughLamps = trim(both(box(330, 170, 210) | bevel(all, 40, 1) | move(930, 2900, 1620)))
+ploughLenses = reflector(both(box(280, 12, 160, at=(930, 2990, 1620))))
+headglow = headglow(both(cyl(66, 10, axis=y, segs=16, at=[(860, 2999, 1620), (1000, 2999, 1620)])) | add(decal(_bumper, both(disc(66, 900, 890, 2500, 3000) | add(disc(66, 1055, 890, 2500, 3000))), 24)))
+turnLamps = amber(decal(_bumper, both(box(60, 700, 150, at=(1185, 2500, 890))), 22))
 
-cabGlass = glass(
-  (box(1.88, 0.10, 0.68) | rot(-11, 0, 0) | move(0, 2.48, 2.18))
-  | add(box(2.22, 0.98, 0.68, at=(0, 1.78, 2.16)))
-)
+# The side wing hangs folded against the right side, striped along its top.
+_wing = sheet([[(1262 + 450 * sq(k / 4 - .45), 640 - 270 * i, 620 + (640 + 26 * i) * k / 4) for i in range(11)] for k in range(5)], t=24)
+wing = orange(_wing)
+wingStripes = hazard(_wing | scale(1.012, 1, 1) | intersect(union([box(400, 120, 420) | rot(28, 0, 0) | move(1330, 500 - 290 * i, 1190 + 20 * i) for i in range(9)])))
+wingEdge = steel(box(50, 2720, 130, at=(1290, -710, 600)))
+wingArms = steel(tube([(700, 300, 980), (1270, 300, 900)], r=50) | add(tube([(700, -1500, 980), (1270, -1500, 900)], r=50)))
 
-# Rear salt/sand spreader hopper and flatbed deck.
-deck = steel(box(2.22, 3.45, 0.12, at=(0, -1.20, 0.94)))
-_hopperSide = sideView([
-  (-2.78, 1.00), (0.36, 1.00), (0.36, 2.20), (-2.62, 2.20)
-], -1.04, 1.04)
-# rot(90,0,0) sends local +Z to world -Y, so extruding [-0.45, 2.85] yields world y in [-2.85, 0.45].
-_hopperX = extrude2d([
-  (-0.56, 0.96), (-1.04, 1.62), (-1.04, 2.22), (1.04, 2.22), (1.04, 1.62), (0.56, 0.96)
-], -0.45, 2.85) | rot(90, 0, 0)
-hopper = orange(_hopperSide | intersect(_hopperX) | bevel(all, 0.03, segs=1) | smooth(30))
+lightBase = trim(box(1500, 260, 40, at=(0, 1900, 2985)))
+beacons = beacon(both(cyl(95, 190, segs=16, at=(640, 1900, 3100)) | bevel(top_rim, 30, 1)) | add(box(620, 200, 110, at=(0, 1900, 3060)) | bevel(all, 30, 1)) | add(both(cyl(80, 160, segs=14, at=(1050, -3900, 2455)))))
+workLamps = lens(both(box(170, 60, 120, at=(360, 2080, 3040))))
 
-# Covered tarp cap on hopper + rear spreader chute and spinner plate.
-hopperParts = steel(
-  box(2.12, 3.04, 0.09, at=(0, -1.14, 2.24))
-  | add(box(0.46, 0.44, 0.62, at=(0, -2.84, 0.88)))
-  | add(cyl(0.28, 0.06, segs=12, at=(0, -2.92, 0.54)))
-  # Side tool lockers under the deck.
-  | add(box(0.40, 1.15, 0.34, at=[(-0.84, -2.35, 0.72), (0.84, -2.35, 0.72)]))
-)
-
-# Reflective white hazard chevrons on rear bumper and front mounting plate.
-stripes = white(
-  box(0.32, 0.05, 0.18, at=[(-0.88, -3.00, 0.70), (-0.28, -3.00, 0.70), (0.28, -3.00, 0.70), (0.88, -3.00, 0.70)])
-  | add(box(0.26, 0.04, 0.16, at=[(-0.78, 2.68, 0.70), (0.78, 2.68, 0.70)]))
-)
-
-# Heavy angled front snowplough blade (21 deg yaw to cast snow off to the right side).
-_bladeProfile = sideView([
-  (0.00, 0.14), (0.14, 0.24), (0.22, 0.54), (0.16, 0.90), (0.04, 1.16),
-  (-0.08, 1.14), (0.02, 0.88), (0.07, 0.54), (-0.01, 0.28), (-0.09, 0.14)
-], -1.32, 1.32)
-_bladeRaw = _bladeProfile | add(box(2.64, 0.10, 0.14, at=(0, 0.00, 0.14)))
-blade = orange(_bladeRaw | rot(0, 0, -21) | move(0, 3.24, 0) | smooth(30))
-
-# Dark rubber scraper edge, rear stiffener ribs, push frame, lift cylinder and corner marker wands.
-_bladeSteel = (
-  box(2.66, 0.08, 0.16, at=(0, 0.04, 0.08))
-  | add(cyl(0.022, 0.62, segs=8, at=[(-1.26, 0.02, 1.40), (1.26, 0.02, 1.40)]))
-) | rot(0, 0, -21) | move(0, 3.24, 0)
-_lift = box(0.10, 0.56, 0.10) | rot(26, 0, 0) | move(0, 2.94, 0.92)
-bladeFrame = steel(
-  _bladeSteel
-  | add(box(1.12, 0.18, 0.52, at=(0, 2.70, 0.68)))
-  | add(box(0.11, 0.72, 0.12, at=[(-0.42, 2.94, 0.56), (0.42, 2.94, 0.56)]))
-  | add(_lift)
-)
-
-# Roof orange beacon lightbar (swapped for blinking TSL shader in traffic.ts).
-roofBeacon = beacon(
-  box(1.24, 0.24, 0.15, at=(0, 1.72, 2.98))
-  | bevel(all, 0.04, segs=1)
-  | smooth(28)
-)
-beaconBase = trim(box(1.30, 0.28, 0.06, at=(0, 1.72, 2.88)))
-
-# Headlights and taillights (augmented with glowing lenses + light pool in traffic.ts).
-headlights = box(0.32, 0.08, 0.18, at=[(-0.82, 2.66, 0.90), (0.82, 2.66, 0.90)]) | mat("headlight", color=(0.94, 0.95, 0.90), roughness=0.18)
-taillights = box(0.28, 0.08, 0.16, at=[(-0.88, -2.99, 0.88), (0.88, -2.99, 0.88)]) | mat("taillight", color=(0.76, 0.08, 0.08), roughness=0.25)
-
-# Single front tyres and wider dual rear tyres.
-tyres = (
-  cyl(wr, 0.31, segs=16, axis=x, at=frontWheels)
-  | add(cyl(wr, 0.52, segs=16, axis=x, at=rearWheels))
-) | mat("rubber", color=(0.055, 0.058, 0.065), roughness=0.88) | smooth(45)
-hubs = (
-  cyl(0.26, 0.33, segs=12, axis=x, at=frontWheels)
-  | add(cyl(0.26, 0.54, segs=12, axis=x, at=rearWheels))
-) | mat("chrome", color=(0.62, 0.65, 0.68), metallic=0.82, roughness=0.30)
+wheels = corners(tyre(522, 288, 310), 1062, axles, 522) | add(corners(tyre(522, 288, 300) | add(rubber(cyl(515, 280, axis=x, segs=24, at=(-335, 0, 0)))), 1075, [rear], 522))
+rims = alloy(corners(revolve([(70, 176), (110, 170), (125, 120), (225, 112), (262, 140), (290, 150), (290, 100)], segs=24) | rot(0, 90, 0), 1062, axles, 522) | add(corners(revolve([(110, 120), (125, 20), (225, 30), (268, 140), (290, 146), (290, 0)], segs=24) | rot(0, 90, 0), 1075, [rear], 522)))
+nuts = steel(corners(union([cyl(14, 30, axis=x, segs=6, at=(122, 168 * cos(pi * i / 5), 168 * sin(pi * i / 5))) for i in range(10)]), 1062, axles, 522))

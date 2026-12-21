@@ -2,10 +2,10 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
-import {attribute} from 'three/tsl'
+import {attribute,step} from 'three/tsl'
 import {landmarkModels} from './landmarks.js'
 import {done,download,preloadTextures} from './loading.js'
-import {frost} from './season.js'
+import {frost,upturned} from './season.js'
 
 preloadTextures()
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -23,9 +23,10 @@ scultaMaterial.metalnessNode=pbrAttr.y
 scultaMaterial.emissiveNode=attribute<'vec3'>('glow','vec3')
 // Snow settles on everything but the player's rides, which take a copy made before it does.
 const rideMaterial=scultaMaterial.clone()
-frost(scultaMaterial)
+// Nor on the vehicles' windows, the only parts this smooth.
+frost(scultaMaterial,upturned.mul(step(.1,pbrAttr.x)))
 
-const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames'])
+const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow'])
 const noKeep=new Set<string>()
 function canBake(m:Material,keep:Set<string>):m is MeshStandardMaterial{
   const s=m as MeshStandardMaterial

@@ -15,18 +15,16 @@ export function trafficRoster(cold=winter):VehicleKind[]{
 }
 
 interface Car{mesh:T.Object3D,bus:boolean,plough:boolean,half:number,width:number,rear:T.MeshBasicMaterial,u:number,cruise:number,speed:number,wait:number,angle:number,ahead?:Car}
-type Lamp=[x:number,y:number,z:number,w:number,h:number,yaw:number]
-const fleet:{parts:typeof models['parked-car'],half:number,width:number,head:Lamp,tail:Lamp}[]=[
-  {parts:models['parked-car'],half:2.04,width:.87,head:[.56,.61,-2.012,.33,.11,-.2],tail:[.56,.76,2.014,.33,.12,.2]},
-  {parts:models['car-estate'],half:2.31,width:.89,head:[.58,.63,-2.282,.35,.11,-.2],tail:[.59,.78,2.282,.35,.13,.2]},
-  {parts:models['car-saloon'],half:2.28,width:.89,head:[.58,.62,-2.252,.35,.11,-.2],tail:[.57,.76,2.256,.38,.12,.2]},
-  {parts:models['car-suv'],half:2.23,width:.94,head:[.63,.82,-2.204,.35,.14,-.2],tail:[.64,.94,2.204,.35,.16,.2]},
-  {parts:models['car-van'],half:2.41,width:.96,head:[.68,.78,-2.383,.32,.16,-.24],tail:[.80,.98,2.40,.15,.43,.08]},
-  {parts:models['car-pickup'],half:2.53,width:.94,head:[.65,.86,-2.498,.32,.15,-.23],tail:[.81,.90,2.516,.15,.33,.08]},
+type Spec={parts:typeof models['parked-car'],half:number,width:number}
+const fleet:Spec[]=[
+  {parts:models['parked-car'],half:2.08,width:.87},
+  {parts:models['car-estate'],half:2.42,width:.93},
+  {parts:models['car-saloon'],half:2.32,width:.88},
+  {parts:models['car-suv'],half:2.29,width:.92},
+  {parts:models['car-van'],half:2.45,width:.95},
+  {parts:models['car-pickup'],half:2.7,width:.93},
 ]
-const ploughSpec:{parts:typeof models.snowplough,half:number,width:number,head:Lamp,tail:Lamp}={
-  parts:models.snowplough,half:3.55,width:1.25,head:[.82,.90,-2.665,.32,.16,0],tail:[.88,.88,2.995,.28,.14,0],
-}
+const ploughSpec:Spec={parts:models.snowplough,half:4.45,width:1.3}
 const paints=[0x8e2b2b,0xd3d7db,0x263c57,0x384b40,0xc1c6cb,0x22262c,0xe6e8ea,0x495562,0x5a3032,0x858d95,0xd8dce0]
 const vanPaints=[0xe8eaec,0xc8cdd2]
 
@@ -39,12 +37,11 @@ function beaconMaterial(){
   return m
 }
 
-function assemble(spec:(typeof fleet)[number],color:number,beacon?:T.Material){
+// `swaps` replaces the materials that move or light up, by name.
+function assemble(spec:Spec,color:number,swaps:Record<string,T.Material>){
   const group=new T.Group()
-  for(const {geometry,material} of spec.parts){
-    const mat=material.name==='beacon'&&beacon?beacon:material.name==='paint'?Object.assign(material.clone(),{color:new T.Color(color)}):material
-    group.add(new T.Mesh(geometry,mat))
-  }
+  for(const {geometry,material} of spec.parts)
+    group.add(new T.Mesh(geometry,swaps[material.name]??(material.name==='paint'?Object.assign(material.clone(),{color:new T.Color(color)}):material)))
   return group
 }
 
@@ -137,23 +134,18 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   const cars:Car[]=[]
   const count=12
   const beaconMat=beaconMaterial()
-  let ploughSlot:{car:Car,ploughBody:T.Group,carBody:T.Group,ploughRear:T.MeshBasicMaterial,carRear:T.MeshBasicMaterial,carSpec:(typeof fleet)[number]}|undefined
-  function addLamps(target:T.Object3D,spec:(typeof fleet)[number]|undefined,bus:boolean,rear:T.MeshBasicMaterial,half:number){
-    for(const side of [-1,1])for(const front of [true,false]){
-      const lamp=new T.Mesh(bus&&front?roundLamp:lens,front?head:rear)
-      if(spec){
-        const [x,y,z,w,h,yaw]=front?spec.head:spec.tail
-        lamp.scale.set(w,h,1)
-        lamp.position.set(side*x,y,z)
-        lamp.rotation.y=side*yaw
-      }else{
-        if(!front)lamp.scale.set(.24,.208,1.1)
-        lamp.position.set(side*.88,.94,(front?-1:1)*6.01)
-      }
-      target.add(lamp)
-    }
+  let ploughSlot:{car:Car,ploughBody:T.Group,carBody:T.Group,ploughRear:T.MeshBasicMaterial,carRear:T.MeshBasicMaterial,carSpec:Spec}|undefined
+  function addBeam(target:T.Object3D,half:number){
     const glow=new T.Mesh(beam,pool)
     glow.rotation.x=-Math.PI/2;glow.position.set(0,.075,-half-4.54);target.add(glow)
+  }
+  function busLamps(target:T.Object3D,rear:T.Material){
+    for(const side of [-1,1])for(const front of [true,false]){
+      const lamp=new T.Mesh(front?roundLamp:lens,front?head:rear)
+      if(!front)lamp.scale.set(.24,.208,1.1)
+      lamp.position.set(side*.88,.94,(front?-1:1)*6.01)
+      target.add(lamp)
+    }
   }
   let carIndex=0
   for(let i=0;i<count;i++){
@@ -165,11 +157,11 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     let mesh:T.Object3D,half=spec?.half??6,width=spec?.width??1.31,activeRear=rear,plough=false
     if(isPloughSlot&&spec){
       mesh=new T.Group()
-      const carBody=assemble(spec,color)
-      addLamps(carBody,spec,false,rear,spec.half)
+      const carBody=assemble(spec,color,{headglow:head,tailglow:rear})
+      addBeam(carBody,spec.half)
       const ploughRear=new T.MeshBasicMaterial({color:0xff1225})
-      const ploughBody=assemble(ploughSpec,0xdce0e4,beaconMat)
-      addLamps(ploughBody,ploughSpec,false,ploughRear,ploughSpec.half)
+      const ploughBody=assemble(ploughSpec,0xdce0e4,{beacon:beaconMat,headglow:head,tailglow:ploughRear})
+      addBeam(ploughBody,ploughSpec.half)
       plough=winter
       ploughBody.visible=plough
       carBody.visible=!plough
@@ -180,8 +172,9 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
       locate(car);car.speed=car.cruise;scene.add(mesh);cars.push(car)
       continue
     }
-    mesh=spec?assemble(spec,color):coaches[0].clone()
-    addLamps(mesh,spec,bus,rear,half)
+    mesh=spec?assemble(spec,color,{headglow:head,tailglow:rear}):coaches[0].clone()
+    if(bus)busLamps(mesh,rear)
+    addBeam(mesh,half)
     const car:Car={mesh,bus,plough:false,half,width,rear,u:i*loop/count,cruise:0,speed:0,wait:0,angle:0}
     locate(car);car.speed=car.cruise;scene.add(mesh);cars.push(car)
   }

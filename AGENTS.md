@@ -15,6 +15,8 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - Sculta is Z-up and the `.glb` is Y-up: Sculta +Y becomes game −Z. Model vehicles with the front towards +Y.
 - To add a modelled building, add `models/<name>.sculta` and one record keyed `<name>` in `landmarks.ts`: the footprint names it is placed by, the other footprints it draws, its lights, and `solids` for anything a car should hit outside those footprints. Origin is the footprint's first vertex, Sculta +Y along its first edge. Other props go in the `props` list in `models.ts`. Read either as `models.<name>`.
 - `models.ts` merges each model into one geometry per material, so scenery can instance it. A material named `paint` is white in the model and tinted per instance (see `scenery.ts`).
+- A first line `# uses parts/<name>.sculta` puts that file of shared definitions before the model; preview such a model with `cat models/parts/car.sculta models/car-suv.sculta | pnpm exec sculta eval --scene --render preview.png --view quad -`.
+- Traffic lights the lenses named `headglow` and `tailglow` (`traffic.ts`); parked vehicles leave them out.
 - The player cars, `models/r32.sculta` and `models/w124.sculta`, keep their node trees instead: `car.ts` swaps their materials by name (`paint`, `glass`, lamp materials) and spins and steers the `wheel_*` groups, which are pivoted at the hubs.
 
 ## Player rides

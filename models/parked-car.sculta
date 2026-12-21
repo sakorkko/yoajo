@@ -1,88 +1,48 @@
-# Generic 5-door hatchback. Z-up metres, origin at ground mid-wheelbase, front towards +Y (game -Z).
-# scenery.ts and traffic.ts tint "paint" per car.
-def paint(m) = m | mat("paint", color=(1, 1, 1), metallic=0.42, roughness=0.32)
-def trim(m) = m | mat("trim", color=(0.07, 0.08, 0.095), roughness=0.62)
-def dark(m) = m | mat("cavity", color=(0.025, 0.028, 0.035), roughness=0.92)
-def glass(m) = m | mat("glass", color=(0.075, 0.105, 0.145), metallic=0.22, roughness=0.1)
-def sideView(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
-def frontView(poly, y0, y1) = extrude2d(poly, -y1, -y0) | rot(90, 0, 0)
-def rrect(y0, y1, w, r) = [
-  (w - r, y1), (w, y1 - r), (w, y0 + r), (w - r, y0),
-  (-w + r, y0), (-w, y0 + r), (-w, y1 - r), (-w + r, y1)
-]
+# uses parts/car.sculta
+# Volkswagen Golf (fourth generation, 1997-2003), five doors: 4149 x 1735 x 1444 mm, wheelbase 2511.
+_skin = skin([
+  st(2074, 300, 580, 390, 490, 8, 610, 10), st(2062, 250, 715, 430, 590, 12, 705, 14), st(2010, 222, 790, 520, 690, 14, 758, 18), st(1900, 205, 832, 590, 740, 20, 805, 24),
+  st(1700, 195, 850, 640, 785, 30, 850, 30), st(1300, 190, 862, 690, 835, 42, 904, 32), st(950, 190, 866, 730, 870, 48, 942, 22), st(600, 190, 867, 760, 885, 50, 935, 12),
+  st(-300, 190, 867, 785, 910, 52, 952, 10), st(-1100, 192, 866, 800, 930, 54, 972, 10), st(-1600, 205, 855, 810, 945, 48, 985, 14), st(-1880, 235, 828, 800, 930, 36, 975, 20),
+  st(-1980, 260, 800, 720, 830, 24, 890, 20), st(-2050, 280, 770, 520, 590, 14, 640, 14), st(-2074, 310, 700, 420, 520, 10, 560, 10)])
+axles = [1198, -1313]
+_wells = wells(352, axles)
+body = paint(_skin | cut(_wells))
+underbody = under(826, -1720, 1610, 255, 680, 352, axles)
+_canopy = canopy([level(850, 808, 1000, -1990), level(940, 802, 880, -1960), level(1080, 766, 650, -1890), level(1230, 718, 400, -1825), level(1350, 668, 200, -1755), level(1412, 596, 50, -1700), level(1440, 410, -160, -1500)])
+_side = sideView([(650, 930), (190, 1270), (-20, 1340), (-280, 1356), (-1130, 1340), (-1230, 1270), (-1330, 975), (-280, 940)], -1200, 1200)
+_screen = frontView([(-735, 925), (735, 925), (600, 1345), (-600, 1345)], 0, 1200)
+_back = frontView([(-650, 985), (650, 985), (545, 1330), (-545, 1330)], -2200, -1300)
+roof = paint(_canopy | cut(_side) | cut(_screen) | cut(_back))
+windows = glazing(_canopy, 1365)
+posts = posts(_canopy, _side, [-250, -1140], 60)
+wipers = wiper(_canopy, -300, 975, 600, 4, 400, 1000) | add(wiper(_canopy, 330, 975, 520, 4, 400, 1000)) | add(wiper(_canopy, -120, 1010, 400, 5, -2200, -1700))
+aerial = rubber(cyl(5, 200, segs=6) | rot(35, 0, 0) | move(0, -1560, 1490))
+mirrors = mirrors(745, 560, 985, 170, 125)
+stalks = stalks(745, 560, 985)
+handles = trim(handles(_skin, [(-60, 830), (-1010, 850)]))
+gaps = dark(decal(_skin, slits([800, -240, -1120], 260, 1000) | add(rails(690, 880, 1960, 820)) | add(frontView([(-640, 560), (640, 560), (640, 553), (-640, 553)], -2100, -1900)), 3))
+# Black rubbing strips run round the bumpers and along the doors.
+strips = trim(decal(_skin, box(3000, 760, 62, at=[(0, 2060, 500), (0, -2060, 510)]) | add(both(box(400, 2000, 44, at=(900, 20, 500)))), 11) | cut(_wells) | cut(box(600, 300, 200, at=(0, -2060, 510))))
 
-ax = 1.27
-wr = 0.305
-wheels = [(-0.745, -ax, wr), (0.745, -ax, wr), (-0.745, ax, wr), (0.745, ax, wr)]
-_arches = cyl(0.355, 0.40, segs=12, axis=x, at=[(-0.78, -ax, wr), (0.78, -ax, wr), (-0.78, ax, wr), (0.78, ax, wr)])
+_lamp = both(frontView([(390, 722), (560, 745), (720, 752), (815, 742), (822, 680), (790, 612), (700, 586), (430, 592), (392, 620)], 1850, 2200))
+headlamps = reflector(decal(_skin, _lamp, 4))
+lampRings = chrome(decal(_skin, disc(68, 680, 668, 1850, 2200) | add(disc(58, 510, 662, 1850, 2200)), 6))
+headglow = headglow(decal(_skin, disc(54, 680, 668, 1850, 2200) | add(disc(44, 510, 662, 1850, 2200)), 9))
+grille = trim(decal(_skin, frontView([(-378, 716), (378, 716), (378, 616), (-378, 616)], 1900, 2200), 4))
+slats = paint(decal(_skin, box(740, 400, 13, at=[(0, 2000, 690), (0, 2000, 655)]), 9))
+intakes = dark(decal(_skin, frontView([(-330, 390), (330, 390), (310, 290), (-310, 290)], 1900, 2200) | add(both(frontView([(400, 385), (690, 385), (680, 300), (400, 300)], 1700, 2200))), 5))
+fogLamps = reflector(decal(_skin, both(frontView([(540, 375), (665, 375), (658, 312), (540, 312)], 1700, 2200)), 9))
+turnLamps = amber(decal(_skin, both(frontView([(420, 372), (525, 372), (525, 315), (420, 315)], 1700, 2200)), 9))
 
-# Lower body: side silhouette intersected with tapered plan and sculpted cross-section.
-_lowerSide = sideView([
-  (-1.88, 0.21), (1.84, 0.20), (2.01, 0.29), (2.04, 0.47), (1.99, 0.65),
-  (1.80, 0.74), (1.28, 0.81), (0.86, 0.85), (-1.78, 0.92), (-1.98, 0.86),
-  (-2.04, 0.56), (-2.04, 0.36), (-1.96, 0.25)
-], -0.92, 0.92)
-_planPts = [
-  (0.38, 2.04), (0.68, 1.98), (0.83, 1.80), (0.87, 1.48),
-  (0.87, -1.52), (0.83, -1.84), (0.69, -1.98), (0.40, -2.04),
-  (-0.40, -2.04), (-0.69, -1.98), (-0.83, -1.84), (-0.87, -1.52),
-  (-0.87, 1.48), (-0.83, 1.80), (-0.68, 1.98), (-0.38, 2.04)
-]
-_plan = extrude2d(_planPts, 0.14, 1.0)
-_xsec = frontView([
-  (-0.77, 0.19), (-0.87, 0.35), (-0.88, 0.68), (-0.79, 0.94),
-  (0.79, 0.94), (0.88, 0.68), (0.87, 0.35), (0.77, 0.19)
-], -2.15, 2.15)
-body = paint(_lowerSide | intersect(_plan) | intersect(_xsec) | cut(_arches) | smooth(42))
+_tail = both(frontView([(545, 905), (850, 905), (880, 680), (560, 680), (530, 720)], -2200, -1770))
+taillights = red(decal(_skin, _tail, 6))
+tailglow = tailglow(decal(_skin, both(frontView([(560, 895), (850, 895), (850, 815), (560, 815)], -2200, -1840)), 9))
+reverse = reflector(decal(_skin, both(frontView([(560, 740), (690, 740), (690, 690), (560, 690)], -2200, -1840)), 9))
+tailTurn = amber(decal(_skin, both(frontView([(700, 740), (850, 740), (850, 690), (700, 690)], -2200, -1840)), 9))
+plates = plate(2086, 440) | add(plate(-2074, 490))
 
-# Dark undertray and upper wheel-well liners trimmed cleanly above the road.
-chassis = dark(box(1.18, 3.60, 0.26, at=(0, 0, 0.35))
-  | add(cyl(0.345, 0.32, segs=12, axis=x, at=[(-0.62, -ax, wr), (0.62, -ax, wr), (-0.62, ax, wr), (0.62, ax, wr)])
-    | cut(box(2.2, 4.4, 0.5, at=(0, 0, -0.03)))))
-
-# Cabin greenhouse with tumblehome, sloped windscreen and hatch glass.
-_glass = loft([
-  (0.82, rrect(-1.89, 0.87, 0.79, 0.16)),
-  (1.38, rrect(-1.42, 0.18, 0.64, 0.12))
-])
-cabin = glass(_glass | smooth(30))
-
-# Paint roof cap with subtle rear hatch spoiler lip.
-_roofSide = sideView([(-1.48, 1.37), (0.20, 1.36), (0.14, 1.425), (-0.60, 1.445), (-1.45, 1.425), (-1.56, 1.40)], -0.68, 0.68)
-_roofPlan = extrude2d(rrect(-1.58, 0.24, 0.66, 0.11), 1.30, 1.50)
-roof = paint(_roofSide | intersect(_roofPlan) | smooth(42))
-
-# Body-coloured A-pillars, C-pillars and dark B-pillars proud of the glass surface.
-_aPillar = loft([
-  (0.83, [(0.69, 0.85), (0.80, 0.73), (0.80, 0.63), (0.69, 0.75)]),
-  (1.39, [(0.55, 0.17), (0.65, 0.08), (0.65, -0.02), (0.55, 0.08)])
-])
-_cPillar = loft([
-  (0.88, [(0.72, -1.87), (0.80, -1.78), (0.80, -1.48), (0.71, -1.58)]),
-  (1.39, [(0.58, -1.42), (0.65, -1.35), (0.65, -1.16), (0.57, -1.24)])
-])
-pillars = paint(_aPillar | add(_cPillar) | mirror(x) | smooth(42))
-_bPillar = loft([
-  (0.86, [(0.75, -0.58), (0.795, -0.58), (0.795, -0.45), (0.75, -0.45)]),
-  (1.39, [(0.61, -0.58), (0.65, -0.58), (0.65, -0.47), (0.61, -0.47)])
-])
-bPillars = trim(_bPillar | mirror(x))
-
-# Wing mirrors at the base of the A-pillars.
-mirrors = paint(box(0.15, 0.10, 0.09, at=[(-0.88, 0.64, 0.91), (0.88, 0.64, 0.91)]) | bevel(all, 0.02, segs=1))
-
-# Trim: lower sills, grille, lower air dam, rear diffuser strip, bumpers.
-grille = trim(box(0.76, 0.06, 0.11, at=(0, 2.00, 0.58))
-  | add(box(1.06, 0.06, 0.10, at=(0, 2.01, 0.34)))
-  | add(box(1.16, 0.06, 0.08, at=(0, -2.01, 0.33)))
-  | add(box(1.66, 2.04, 0.06, at=(0, 0, 0.225))))
-
-# Headlights and taillights clipped cleanly to the rounded body plan + 1.5cm proud.
-_frontLamp = box(0.36, 0.18, 0.12, at=[(-0.56, 1.94, 0.61), (0.56, 1.94, 0.61)]) | intersect(extrude2d(_planPts, 0.4, 0.8) | scale(1.01, 1.008, 1))
-headlights = _frontLamp | mat("headlight", color=(0.92, 0.93, 0.88), roughness=0.18)
-_rearLamp = box(0.36, 0.18, 0.13, at=[(-0.56, -1.94, 0.76), (0.56, -1.94, 0.76)]) | intersect(extrude2d(_planPts, 0.5, 0.95) | scale(1.01, 1.008, 1))
-taillights = _rearLamp | mat("taillight", color=(0.72, 0.07, 0.07), roughness=0.25)
-
-# Low-poly wheels: flush tyres and simple silver alloy rims.
-tyres = cyl(wr, 0.20, segs=16, axis=x, at=wheels) | mat("rubber", color=(0.055, 0.058, 0.065), roughness=0.88) | smooth(45)
-hubs = cyl(0.185, 0.214, segs=12, axis=x, at=wheels) | mat("chrome", color=(0.66, 0.68, 0.72), metallic=0.85, roughness=0.28)
+wheels = corners(tyre(317, 192, 195), 745, axles, 317)
+rims = alloy(corners(lip(192, 195), 745, axles, 317))
+spokes = alloy(corners(star(5, 192, 195, 26, 44), 745, axles, 317))
+flaps = flaps(745, axles, 317, 180)

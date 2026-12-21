@@ -3,7 +3,7 @@ import {nearest,type Vehicle} from './driving.js'
 import {GHOST_STEP,createGhostMesh,createRecorder,decodeGhost,encodeGhost,formatSplit,sampleGhost,type Pose} from './ghost.js'
 import {roads} from './roads.js'
 import {paint} from './stage.js'
-import {groundHeight} from './surfaces.js'
+import {groundHeight,cover} from './surfaces.js'
 
 // Closed clockwise village loop (~3.58 km, ~44% small streets and lanes) starting and finishing on Keskustie
 // north of Välikuja, passing Sale, Lapinniemen koulu, Kurkiareena, the roundabout, the churches, town hall and päiväkoti.
@@ -79,24 +79,94 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   const curtain=new T.MeshBasicMaterial({color:0x56fff0,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,side:T.DoubleSide,
     map:paint(4,64,(c,w,h)=>{
       const g=c.createLinearGradient(0,0,0,h)
-      g.addColorStop(0,'#0000');g.addColorStop(1,'#fffc')
+      g.addColorStop(0,'#0000');g.addColorStop(.35,'#fff5');g.addColorStop(1,'#ffff')
       c.fillStyle=g;c.fillRect(0,0,w,h)
     })})
-  const pillar=new T.BoxGeometry(.3,7,.3).translate(0,3.5,0),topBar=new T.BoxGeometry(1,.3,.3).translate(0,7,0),panel=new T.PlaneGeometry(1,1).translate(0,.5,0)
-  const makeGate=(frame:T.MeshBasicMaterial,sheet:T.MeshBasicMaterial)=>{
+  // Overhead chevron strip pointing down/into the gate so driving direction reads from far away at night.
+  const chevTex=paint(256,64,(c,w,h)=>{
+    c.clearRect(0,0,w,h);c.fillStyle='#ffffff'
+    for(const ox of [32,96,160,224]){
+      c.beginPath();c.moveTo(ox-22,8);c.lineTo(ox,40);c.lineTo(ox+22,8);c.lineTo(ox+22,26);c.lineTo(ox,58);c.lineTo(ox-22,26);c.closePath();c.fill()
+    }
+  })
+  const headerMat=new T.MeshBasicMaterial({color:0x56fff0,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,side:T.DoubleSide,map:chevTex})
+  const beamMat=new T.MeshBasicMaterial({color:0x56fff0,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,side:T.DoubleSide,
+    map:paint(32,128,(c,w,h)=>{
+      const g=c.createLinearGradient(0,0,0,h)
+      g.addColorStop(0,'#fff0');g.addColorStop(.4,'#fff4');g.addColorStop(.82,'#fffb');g.addColorStop(1,'#fff0')
+      const x=c.createLinearGradient(0,0,w,0)
+      x.addColorStop(0,'#fff0');x.addColorStop(.5,'#ffff');x.addColorStop(1,'#fff0')
+      c.fillStyle=g;c.fillRect(0,0,w,h);c.globalCompositeOperation='destination-in';c.fillStyle=x;c.fillRect(0,0,w,h)
+    })})
+  const pillar=new T.BoxGeometry(.48,8.5,.48).translate(0,4.25,0),topBar=new T.BoxGeometry(1,.46,.46).translate(0,8.5,0),panel=new T.PlaneGeometry(1,1).translate(0,.5,0)
+  const headerGeo=new T.PlaneGeometry(1,1.15).translate(0,7.5,0),beamGeo=new T.PlaneGeometry(2.6,42).translate(0,21,0)
+  const makeGate=(frame:T.MeshBasicMaterial,sheet:T.MeshBasicMaterial,full:boolean)=>{
     const group=new T.Group(),left=new T.Mesh(pillar,frame),right=new T.Mesh(pillar,frame)
     const bar=new T.Mesh(topBar,frame),wall=new T.Mesh(panel,sheet)
-    group.add(left,right,bar,wall);group.visible=false;scene.add(group)
-    return {group,left,right,bar,wall,frame,sheet}
+    group.add(left,right,bar,wall)
+    let banner:T.Mesh|undefined,beamA:T.Mesh|undefined,beamB:T.Mesh|undefined
+    if(full){
+      banner=new T.Mesh(headerGeo,headerMat)
+      beamA=new T.Mesh(beamGeo,beamMat);beamB=new T.Mesh(beamGeo,beamMat);beamB.rotation.y=Math.PI/2
+      group.add(banner,beamA,beamB)
+    }
+    group.visible=false;scene.add(group)
+    return {group,left,right,bar,wall,banner,beamA,beamB,frame,sheet}
   }
-  const activeGate=makeGate(glow,curtain)
+  const activeGate=makeGate(glow,curtain,true)
   const nextGlow=glow.clone(),nextCurtain=curtain.clone()
-  nextGlow.opacity=.28;nextCurtain.opacity=.18
-  const previewGate=makeGate(nextGlow,nextCurtain)
+  nextGlow.opacity=.24;nextCurtain.opacity=.14
+  const previewGate=makeGate(nextGlow,nextCurtain,false)
   const look=new T.Vector3()
   const gates=checkpoints(route.gates)
+  const nUnique=gates.length-1
+  const turnAngles=gates.map((_,i)=>{
+    if(i===nUnique)return 0
+    const p=gates[(i+nUnique-1)%nUnique],c=gates[i],q=gates[i+1]
+    const u1x=c.x-p.x,u1z=c.z-p.z,u2x=q.x-c.x,u2z=q.z-c.z
+    const l1=Math.hypot(u1x,u1z),l2=Math.hypot(u2x,u2z)
+    if(!l1||!l2)return 0
+    return Math.acos(Math.max(-1,Math.min(1,(u1x*u2x+u1z*u2z)/(l1*l2))))*180/Math.PI
+  })
+  // One static instanced draw call for road-surface turn chevrons before corners (no per-frame uploads).
+  const roadChevTex=paint(128,128,(c,w,h)=>{
+    c.clearRect(0,0,w,h);c.fillStyle='#ffffff'
+    for(const oy of [18,62]){
+      c.beginPath();c.moveTo(14,oy+40);c.lineTo(w/2,oy);c.lineTo(w-14,oy+40);c.lineTo(w-14,oy+58);c.lineTo(w/2,oy+18);c.lineTo(14,oy+58);c.closePath();c.fill()
+    }
+  })
+  const chevSpots:{x:number,y:number,z:number,angle:number,color:number}[]=[]
+  for(let i=1;i<nUnique;i++){
+    const deg=turnAngles[i]
+    if(deg<28)continue
+    const p=gates[i-1],c=gates[i],q=gates[i+1]
+    const inDx=c.x-p.x,inDz=c.z-p.z,len=Math.hypot(inDx,inDz)
+    if(len<20)continue
+    const inAng=Math.atan2(inDx,-inDz),outAng=Math.atan2(q.x-c.x,-(q.z-c.z))
+    const color=deg>=70?0xff6b35:deg>=50?0xffd166:0x56fff0
+    for(const back of [14,26,38]){
+      if(back>=len-6)continue
+      const x=c.x-inDx/len*back,z=c.z-inDz/len*back
+      if(cover(x,z)!=='road')continue
+      const mix=back===14?.28:back===26?.14:0
+      const delta=Math.atan2(Math.sin(outAng-inAng),Math.cos(outAng-inAng))
+      chevSpots.push({x,y:groundHeight(x,z)+.05,z,angle:inAng+delta*mix,color})
+    }
+  }
+  const chevGeo=new T.PlaneGeometry(2.6,3.2).rotateX(-Math.PI/2)
+  const chevMat=new T.MeshBasicMaterial({map:roadChevTex,transparent:true,opacity:.68,blending:T.AdditiveBlending,depthWrite:false,fog:true})
+  const turnChevrons=new T.InstancedMesh(chevGeo,chevMat,Math.max(1,chevSpots.length))
+  turnChevrons.visible=false;turnChevrons.count=chevSpots.length
+  const dummy=new T.Object3D(),col=new T.Color()
+  chevSpots.forEach((s,i)=>{
+    dummy.position.set(s.x,s.y,s.z);dummy.rotation.set(0,-s.angle,0);dummy.updateMatrix()
+    turnChevrons.setMatrixAt(i,dummy.matrix);turnChevrons.setColorAt(i,col.set(s.color))
+  })
+  turnChevrons.instanceMatrix.needsUpdate=true
+  if(turnChevrons.instanceColor)turnChevrons.instanceColor.needsUpdate=true
+  scene.add(turnChevrons)
   const ghost=createGhostMesh(scene),recorder=createRecorder(),ghostPose:Pose={x:0,y:0,z:0,angle:0}
-  const splitEl=el('trialSplit'),ghostBtn=el('ghostToggle')
+  const splitEl=el('trialSplit'),ghostBtn=el('ghostToggle'),navEl=el('trialNav')
   let ride='',active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
   let runSplits:number[]=[],savedSplits:number[]|undefined,savedSamples:number[]|undefined
   let showGhost=localStorage.getItem('yoajo.ghost')!=='false'
@@ -112,8 +182,12 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     const finish=i===gates.length-1
     m.group.position.set(g.x,g.y,g.z);m.group.rotation.y=-g.angle
     m.left.position.x=-g.half;m.right.position.x=g.half
-    m.bar.scale.x=m.wall.scale.x=g.half*2;m.wall.scale.y=7
+    m.bar.scale.x=m.wall.scale.x=g.half*2;m.wall.scale.y=8.5
     m.frame.color.set(finish?0xff438e:0x56fff0);m.sheet.color.copy(m.frame.color)
+    if(m.banner){
+      m.banner.scale.x=g.half*2
+      headerMat.color.copy(m.frame.color);beamMat.color.copy(m.frame.color)
+    }
     m.group.visible=true
   }
   function show(){
@@ -130,7 +204,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     const old=best(),saved=old?decodeGhost(localStorage.getItem(ghostKey()),gates.length,old):{}
     savedSplits=saved.splits;savedSamples=saved.samples
     runSplits=[];recorder.reset();splitUntil=-1;splitEl.hidden=true;ghost.mesh.visible=false
-    active=true;next=0;time=-3;done=false;home=undefined
+    active=true;next=0;time=-3;done=false;home=undefined;turnChevrons.visible=true
     show()
     el('trial').hidden=false;el('trial').classList.remove('done')
     el('countdown').hidden=true
@@ -138,9 +212,10 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     el('trialBest').textContent=old?'Best '+clock(old):'No best yet'
   }
   function quit(){
-    active=false;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=false
+    active=false;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false
     el('trial').hidden=el('countdown').hidden=splitEl.hidden=true
     el('trial').classList.remove('finish')
+    navEl.classList.remove('turn','sharp','near')
   }
   el('trialStart').onclick=start
   el('retry').onclick=()=>{if(active)start()}
@@ -182,9 +257,11 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
         }
         if(time>splitUntil)splitEl.hidden=true
       }
-      curtain.opacity=.6+.25*Math.sin(time*5)
+      curtain.opacity=.55+.25*Math.sin(time*5)
+      beamMat.opacity=.48+.2*Math.sin(time*4)
+      headerMat.opacity=.78+.22*Math.sin(time*7)
       if(next===gates.length){
-        done=true;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=false;splitEl.hidden=true
+        done=true;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false;splitEl.hidden=true
         const old=best(),record=!old||time<old
         if(record){
           localStorage.setItem(key(),String(time))
@@ -196,7 +273,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
           el('trialBest').innerHTML=record?`New best! ${diff}`:`Best ${clock(old)} • ${diff}`
         }else el('trialBest').textContent='New best!'
         el('trial').classList.remove('finish')
-        el('trial').classList.add('done');menu()
+        el('trial').classList.add('done');navEl.classList.remove('turn','sharp','near');menu()
       }else{
         let fx=Math.sin(v.angle),fz=-Math.cos(v.angle)
         if(cam){
@@ -205,13 +282,16 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
           if(len>.05){fx=look.x/len;fz=look.z/len}
         }
         const bear=(g:Gate)=>Math.atan2(-fz*(g.x-v.pos.x)+fx*(g.z-v.pos.z),fx*(g.x-v.pos.x)+fz*(g.z-v.pos.z))*180/Math.PI
-        const g=gates[next],after=gates[next+1]
-        el('trialArrow').setAttribute('transform',`rotate(${bear(g).toFixed(1)} 12 12)`)
-        el('trialDist').textContent=Math.round(Math.hypot(g.x-v.pos.x,g.z-v.pos.z))+' m'
+        const g=gates[next],after=gates[next+1],dist=Math.hypot(g.x-v.pos.x,g.z-v.pos.z),deg=turnAngles[next]
+        el('trialArrow').setAttribute('transform',`rotate(${bear(g).toFixed(1)} 24 24)`)
+        el('trialDist').textContent=Math.round(dist)+' m'
+        navEl.classList.toggle('turn',deg>=30&&deg<70&&next!==gates.length-1)
+        navEl.classList.toggle('sharp',deg>=70&&next!==gates.length-1)
+        navEl.classList.toggle('near',deg>=30&&dist<95&&next!==gates.length-1)
         const tick=el('trialAfter')
         tick.style.display=after?'':'none'
         if(after){
-          tick.setAttribute('transform',`rotate(${bear(after).toFixed(1)} 12 12)`)
+          tick.setAttribute('transform',`rotate(${bear(after).toFixed(1)} 24 24)`)
           tick.setAttribute('fill',next+1===gates.length-1?'#ff438e':'#56fff0')
         }
       }

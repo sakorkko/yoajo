@@ -3,15 +3,16 @@ import { diffuseColor, dot, exp, float, max, positionLocal, step, vec3 } from 't
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { altitude } from './elevation.js'
 import { frost } from './season.js'
+import { obstacle } from './surfaces.js'
 
 const palette = {
-  salmon: 0xb4503f, salmonLine: 0x9a4334, oldRed: 0x7d3f2d, oldLine: 0x6d3728,
-  cream: 0xe9e5d7, trim: 0xf0f0ec, window: 0x655244, darkWindow: 0x262a2b, door: 0xc6d0d3, oldDoor: 0x42534a,
-  tin: 0x93785f, tinSeam: 0x7c644e, shingle: 0x504b4b, shingleSeam: 0x5d5653,
-  granite: 0x777b76, plinth: 0xcfcec6, stone: 0x6d6a62, timber: 0x84503c, spike: 0x4a443e, stoneCap: 0xa6a499, gold: 0xb08a50, iron: 0x47483d,
+  salmon: 0xb4503f, salmonLine: 0x9a4334, oldRed: 0x762f23, oldLine: 0x5f2419,
+  cream: 0xe9e5d7, trim: 0xf0f0ec, window: 0x7d5d3f, darkWindow: 0x262d36, door: 0xcfd6d7, oldDoor: 0x627372,
+  tin: 0x9a7f64, tinSeam: 0x7e664f, shingle: 0x685f56, shingleSeam: 0x564e46, shingleCourse: 0x4b443d,
+  granite: 0x777b76, plinth: 0xcfcec6, stone: 0x6d6a62, fieldstone: 0x66645e, timber: 0x84503c, spike: 0x4a443e, stoneCap: 0xa6a499, gold: 0xb8924e, iron: 0x3b3d38,
   marble: 0xb7b6ac, marbleJoint: 0x8e8d83, flatRoof: 0x5a605b, frame: 0x594e40,
   slate: 0x464747, bronze: 0x84725a,
-  lamp: 0xffd0a0
+  lamp: 0xffd098
 }
 type Material = keyof typeof palette
 
@@ -22,6 +23,7 @@ interface Parts {
   frustum(x: number, y: number, z: number, w: number, h: number, d: number, topW: number, topD: number, material: Material, lean?: number): void
   uplight(u: number, v: number, y?: number): void
   lantern(u: number, v: number): void
+  sconce(u: number, y: number, v: number): void
   ground(u: number, v: number): number
 }
 
@@ -49,6 +51,12 @@ function building(scene: T.Scene, x: number, z: number, angle: number, decorate:
     for (const a of [-.15, .15]) for (const b of [-.15, .15]) {
       box(u + a, y + 1.12, v + b, .035, .42, .035, 'iron')
     }
+  }
+  function sconce(u: number, y: number, v: number) {
+    box(u, y, v, .18, .26, .18, 'lamp')
+    box(u, y + .16, v, .26, .06, .26, 'iron')
+    box(u, y - .15, v, .22, .05, .22, 'iron')
+    box(u, y + .21, v, .12, .06, .12, 'iron')
   }
   let transform = new T.Matrix4()
 
@@ -93,7 +101,7 @@ function building(scene: T.Scene, x: number, z: number, angle: number, decorate:
     transform = parent
   }
 
-  decorate({ box, frustum, outline, face, uplight, lantern, ground })
+  decorate({ box, frustum, outline, face, uplight, lantern, sconce, ground })
   const group = new T.Group()
   group.position.set(x, base - .78, z)
   group.rotation.y = angle
@@ -102,9 +110,9 @@ function building(scene: T.Scene, x: number, z: number, angle: number, decorate:
     const wall = material === 'wall'
     const finish = new T.MeshStandardNodeMaterial({
       color: wall ? 0xffffff : palette[material], vertexColors: wall,
-      roughness: glass ? .34 : .88, metalness: material === 'gold' ? .32 : 0,
-      emissive: wall ? 0 : material === 'gold' ? 0xa47634 : 0xffb66e,
-      emissiveIntensity: glass ? .96 : 1.65
+      roughness: glass ? .32 : material === 'gold' ? .35 : .88, metalness: material === 'gold' ? .55 : 0,
+      emissive: wall ? 0 : material === 'gold' ? 0x8e662b : glass ? 0xffb360 : 0xffbe76,
+      emissiveIntensity: glass ? .84 : material === 'gold' ? .28 : 1.38
     })
     if (!glass) frost(finish)
     // Evaluate the fixtures only on this building, without adding scene-wide lights.
@@ -136,8 +144,15 @@ function roof(parts: Parts, x: number, eave: number, z: number, w: number, l: nu
     const rotation = -side * pitch
     box(x + side * run / 2, eave + rise / 2, z, panel, .16, l, surface, rotation)
     box(x + side * run, eave, z, .17, .27, l + .07, edge)
-    for (let a = -l / 2 + .28; a < l / 2; a += seams === 'tinSeam' ? .8 : .51) {
+    for (let a = -l / 2 + .28; a < l / 2; a += seams === 'tinSeam' ? .8 : .58) {
       box(x + side * run / 2, eave + rise / 2 + .10, z + a, panel, .042, .032, seams, rotation)
+    }
+    if (seams === 'shingleSeam') {
+      // Layered horizontal shingle courses catch low moonlight and snow edges.
+      for (let t = .14; t < .96; t += .135) {
+        const rx = x + side * run * t, ry = eave + rise * (1 - t) + .105
+        box(rx, ry, z, .09, .032, l - .04, 'shingleCourse', rotation)
+      }
     }
     face(x, eave, z + side * l / 2, side < 0 ? Math.PI : 0, () => {
       outline([[-run, 0], [run, 0], [0, rise]], -.24, wall)
@@ -146,6 +161,7 @@ function roof(parts: Parts, x: number, eave: number, z: number, w: number, l: nu
       }
     })
   }
+  box(x, eave + rise + .07, z, .28, .12, l + .06, edge)
 }
 
 // Place a timber window face-on in the local frame.
@@ -299,6 +315,7 @@ function bigChurch(scene: T.Scene) {
       face(0, 0, 1.6, 0, () => {
         doors(1.8, .65, 2.65)
         for (let i = -3; i <= 3; i++) box(i * .24, 3.52, .18, .1, .26, .06, 'salmon')
+        for (const side of [-1, 1]) parts.sconce(side * 1.4, 2.55, .24)
         steps(0, 3, .6, -.1, .5)
       })
     })
@@ -326,6 +343,7 @@ function bigChurch(scene: T.Scene) {
             if (bearing > 0) {
               doors(1.2, .65, 2.25)
               for (let i = -2; i <= 2; i++) box(i * .22, 3.12, .14, .1, .2, .06, 'salmon')
+              parts.sconce(1.05, 2.35, .18)
               steps(0, 2.2, .6, -.45, .1)
             } else casement(0, 1.9, 1.3, 1.9)
           })
@@ -360,6 +378,7 @@ function bigChurch(scene: T.Scene) {
             doors(2.3, .65, 3.1)
             pointed(0, 4.35, 2.35, 2.4, .16, 'window')
             bars(0, 4.35, 2.35, 1.75, 7, 5, .17)
+            for (const side of [-1, 1]) parts.sconce(side * 1.75, 2.9, .24)
             steps(0, 4, .6, -.6, .4)
           }
         })
@@ -413,14 +432,18 @@ function bigChurch(scene: T.Scene) {
       frustum(0, 22.35, 0, 4.3, 2.85, 4.3, 1.86, 1.86, 'tin')
       frustum(0, 25.15, 0, 2.05, 2.35, 2.05, .2, .2, 'tin')
       for (const [y, w] of [[22.36, 4.42], [25.16, 2.17]]) box(0, y, 0, w, .1, w, 'tinSeam')
-      // Gilded cross on its scrolled foot, with trefoil ends.
+      // Gilded cross on its scrolled foot, with trefoil ends and orbs.
       box(0, 29.2, 0, .24, 3.6, .24, 'gold')
+      box(0, 27.55, 0, .62, .42, .62, 'gold')
       box(0, 27.95, 0, .72, .5, .3, 'gold')
       box(0, 28.35, 0, .46, .4, .3, 'gold')
-      box(0, 30, 0, 1.5, .24, .24, 'gold')
-      for (const [x, y] of [[-.64, 30], [.64, 30], [0, 30.8]]) box(x, y, 0, .4, .4, .3, 'gold', Math.PI / 4)
+      box(0, 30, 0, 1.56, .24, .24, 'gold')
+      box(0, 30, 0, .42, .42, .42, 'gold', Math.PI / 4)
+      for (const [x, y] of [[-.72, 30], [.72, 30], [0, 30.88]]) box(x, y, 0, .4, .4, .3, 'gold', Math.PI / 4)
     })
   })
+  // Close the north porch projection (just north of town.json churches[0]) against driving.
+  obstacle(738.7, 110.2, 4.3, 1.9, -.012)
 }
 
 function oldChurch(scene: T.Scene) {
@@ -431,7 +454,7 @@ function oldChurch(scene: T.Scene) {
       parts.uplight(side * 5.4, 7.05)
       parts.lantern(4.44 + side * 1.79, -10.6)
     }
-    // Memorial stones follow the slope between the old and new churches.
+    // Memorial stones follow the slope between the old and new churches, and east/south of the tower.
     for (let row = 0; row < 2; row++) {
       for (let i = 0; i < 7; i++) {
         const u = -6.9 + i * 2.3, v = 11 + row * 3.6
@@ -446,11 +469,35 @@ function oldChurch(scene: T.Scene) {
     box(0, -.22, 0, 17.9, 1.1, 12.35, 'granite')
     box(0, 2.54, 0, 17.65, 4.55, 12.1, 'oldRed')
     face(0, 0, 0, Math.PI / 2, () => roof(parts, 0, 4.87, 0, 12.72, 18.48, 7.78, 'shingle', 'oldRed', 'shingle', 'shingleSeam'))
+    // Wrought-iron ridge cross finials at both gable peaks.
+    for (const end of [-8.95, 8.95]) {
+      box(end, 13.05, 0, .06, .95, .06, 'iron')
+      box(end, 13.28, 0, .06, .06, .48, 'iron')
+    }
     for (const side of [-1, 1]) {
       face(0, 0, side * 6.055, side < 0 ? Math.PI : 0, () => {
         for (let x = -8.65; x <= 8.65; x += .31) box(x, 2.5, .012, .04, 4.5, .041, 'oldLine')
-        for (const x of side < 0 ? [1.1, 5.9] : [-5.5, -.8, 4.0]) {
+        // Corner boards tie the vertical siding into the steep shingle eaves.
+        for (const u of [-8.72, 8.72]) box(u, 2.54, .06, .24, 4.55, .12, 'oldRed')
+        for (const x of side < 0 ? [1.1, 5.9] : [1.3, 5.9]) {
           archedWindow(parts, x, 1.25, .024, 0, 1.39, 2.52)
+        }
+        // Small gabled south entrance with semicircular radial fanlight, matching vanha-from-sw.png.
+        if (side > 0) {
+          face(-1.85, 0, .05, 0, () => {
+            box(0, 1.65, .36, 2.25, 2.95, .74, 'oldRed')
+            roof(parts, 0, 3.12, .45, 2.65, 1.05, 1.42, 'shingle', 'oldRed', 'cream', 'shingleSeam')
+            box(0, 1.56, .74, 1.68, 2.52, .12, 'cream')
+            box(0, 1.55, .82, 1.48, 2.38, .08, 'oldDoor')
+            box(0, 1.55, .87, .05, 2.38, .05, 'cream')
+            outline([[-.78, 2.86], [.78, 2.86], [.68, 3.26], [.4, 3.52], [0, 3.64], [-.4, 3.52], [-.68, 3.26]], .82, 'cream')
+            outline([[-.66, 2.94], [.66, 2.94], [.52, 3.24], [.26, 3.44], [-.26, 3.44], [-.52, 3.24]], .85, 'oldRed')
+            for (const u of [-.38, 0, .38]) box(u, 3.16, .89, .06, .5, .04, 'cream', -u)
+            box(.52, 1.52, .88, .1, .06, .08, 'iron')
+            parts.sconce(1.22, 2.48, .22)
+            box(0, .24, 1.02, 2.05, .26, .62, 'granite')
+            box(0, .08, 1.38, 2.25, .18, .54, 'granite')
+          })
         }
       })
       face(side * 8.82, 0, 0, side * Math.PI / 2, () => {
@@ -459,18 +506,81 @@ function oldChurch(scene: T.Scene) {
       })
     }
     face(4.44, 0, -6.60, Math.PI, () => {
+      box(0, -.22, 1.01, 5.15, 1.1, 3.1, 'granite')
       box(0, 1.85, 1.01, 4.95, 3.45, 2.90, 'oldRed')
+      for (let x = -2.35; x <= 2.35; x += .31) box(x, 1.85, 2.47, .04, 3.42, .04, 'oldLine')
+      for (const side of [-1, 1]) {
+        for (let z = -.35; z <= 2.35; z += .31) box(side * 2.48, 1.85, z, .04, 3.42, .04, 'oldLine')
+        box(side * 2.46, 1.85, 2.46, .18, 3.48, .18, 'cream')
+      }
+      box(0, 3.55, 2.47, 5.12, .16, .12, 'cream')
       roof(parts, 0, 3.62, 1.12, 5.52, 3.47, 2.66, 'shingle', 'oldRed', 'cream', 'shingleSeam')
+      for (let x = -2.2; x <= 2.2; x += .31) {
+        const h = Math.max(0, 2.55 * (1 - Math.abs(x) / 2.65))
+        if (h > .2) box(x, 3.62 + h / 2, 2.47, .04, h, .04, 'oldLine')
+      }
       box(0, 1.65, 2.50, 1.83, 2.7, .14, 'cream')
       box(0, 1.63, 2.60, 1.64, 2.55, .10, 'oldDoor')
+      box(0, 1.63, 2.66, .045, 2.55, .04, 'cream')
       outline([[-.89, 3.04], [.89, 3.04], [.76, 3.49], [.45, 3.77], [0, 3.88], [-.45, 3.77], [-.76, 3.49]], 2.59, 'cream')
       outline([[-.77, 3.14], [.77, 3.14], [.60, 3.48], [.30, 3.70], [-.30, 3.70], [-.60, 3.48]], 2.62, 'oldRed')
       for (const x of [-.43, 0, .43]) box(x, 3.38, 2.67, .065, .57, .045, 'cream', -x)
       box(.59, 1.62, 2.68, .10, .069, .08, 'iron')
+      parts.sconce(-1.32, 2.45, 2.64)
       box(0, .25, 2.80, 2.18, .25, .58, 'granite')
       box(0, .11, 3.10, 2.35, .18, .48, 'granite')
     })
   })
+  // Solid collision for the south gabled entrance hood and steps.
+  obstacle(714.0, 91.9, 2.7, 1.6, -.077)
+}
+
+// Granite gate pillars, open wrought-iron leaves and low fieldstone churchyard wall wings flanking road[52] (x ≈ 770.5).
+// Additional un-inscribed granite memorial stones occupy the south-east lawn near the tower (matching south-front.png).
+function churchyard(scene: T.Scene) {
+  building(scene, 770.5, 68.8, .08, parts => {
+    const { box, ground } = parts
+    // Gate pillars leaving a clear 7.2 m driveway opening centred on road[52].
+    for (const side of [-1, 1]) {
+      const px = side * 4.2, y = ground(px, 0)
+      box(px, y + .25, 0, .92, 1.85, .92, 'granite')
+      box(px, y + 1.24, 0, 1.08, .16, 1.08, 'stoneCap')
+      box(px, y + 1.54, 0, .36, .42, .36, 'lamp')
+      box(px, y + 1.82, 0, .54, .1, .54, 'iron')
+      for (const a of [-.18, .18]) for (const b of [-.18, .18]) box(px + a, y + 1.54, b, .04, .44, .04, 'iron')
+      // Open wrought-iron gate leaf swung inward along the churchyard side.
+      const gx = side * 3.85, gy = ground(gx, 1.2)
+      box(gx, gy + .65, 1.25, .06, 1.15, 2.1, 'iron')
+      for (const ry of [.18, .66, 1.12]) box(gx, gy + ry, 1.25, .1, .06, 2.2, 'iron')
+      // Low stacked fieldstone wall wing extending outward from the pillar.
+      const len = side < 0 ? 13 : 11
+      for (let i = 0; i < len; i++) {
+        const wx = side * (5.1 + i), wy = ground(wx, 0)
+        box(wx, wy + .05, 0, 1.04, 1.15, .64, 'fieldstone')
+        box(wx, wy + .68, 0, 1.08, .14, .74, 'stoneCap')
+        // Occasional boulder variation along the wall face.
+        if (i % 3 === 0) box(wx + .12, wy + .28, .08, .48, .36, .66, 'granite')
+      }
+      const endX = side * (4.6 + len + .4), endY = ground(endX, 0)
+      box(endX, endY + .15, 0, .82, 1.38, .82, 'granite')
+      box(endX, endY + .9, 0, .96, .14, .96, 'stoneCap')
+    }
+    // Un-inscribed granite memorial stones on the south-east lawn by the tower.
+    for (let row = 0; row < 3; row++) {
+      for (let i = 0; i < 6; i++) {
+        const u = -22 + i * 3.8 + (row % 2) * 1.1, v = 88 + row * 5.2
+        const y = ground(u, v)
+        box(u, y, v, .92, .32, .42, 'granite')
+        box(u, y + .48, v, .72, .74, .2, i % 2 ? 'slate' : 'fieldstone')
+        box(u, y + .56, v + .11, .03, .3, .02, 'bronze')
+        box(u, y + .62, v + .11, .19, .03, .02, 'bronze')
+      }
+    }
+  })
+  // Solid collision matching the pillars and low stone walls (7.2 m opening stays open for driving).
+  for (const [px, w] of [[759.3, 13.4], [766.3, 1.1], [774.7, 1.1], [780.7, 11.4]]) {
+    obstacle(px, 68.8 + (px - 770.5) * -.08, w, .9, -.08)
+  }
 }
 
 function parishChurch(scene: T.Scene) {
@@ -522,4 +632,5 @@ export function addChurches(scene: T.Scene) {
   bigChurch(scene)
   oldChurch(scene)
   parishChurch(scene)
+  churchyard(scene)
 }

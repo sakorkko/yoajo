@@ -266,3 +266,15 @@ test('the roundabout island is drivable over its mound and only the statue plint
   expect(dist).toBeLessThan(3.6)
   expect(vehicle.pos.y).toBeCloseTo(groundHeight(vehicle.pos.x,vehicle.pos.z),4)
 })
+
+test('winter snowbanks raise ground height on verges without affecting carriageways',()=>{
+  const main=point(240,5.2),mid=point(432,0)
+  setWinter(true)
+  const sideWinter=groundHeight(995.6,257.43)
+  const mainWinter=groundHeight(main.x,main.z)
+  const midWinter=groundHeight(mid.x,mid.z)
+  setWinter(false)
+  expect(sideWinter).toBeGreaterThan(groundHeight(995.6,257.43)+.4)
+  expect(mainWinter).toBeGreaterThan(groundHeight(main.x,main.z)+.15)
+  expect(midWinter).toBe(groundHeight(mid.x,mid.z))
+})

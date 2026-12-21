@@ -193,6 +193,46 @@ export function bankGrid(){
   }
 }
 
+// Ploughed snow height on a main-route grass verge at station `s`, tapering to 0 across paved spots and openings.
+export function mainVergeBank(s:number,side:number){
+  if(!kerbed(s)||paved(s,side))return 0
+  const open=kerbOffset(s,side)
+  if(!Number.isFinite(open))return 0
+  const next=Math.min(...[-1,1].flatMap(d=>!Number.isFinite(kerbOffset(s+d*2,side))||paved(s+d*2,side)?[1]:[]))
+  return .25*widening(s)*(next===1?.4:1)
+}
+export const mainBanks=bankGrid()
+let mainBanksBuilt=false
+export function setMainBanksBuilt(on:boolean){mainBanksBuilt=on}
+function buildMainBanks(){
+  mainBanksBuilt=true;mainBanks.clear()
+  const addQuad=(pts:[number,number,number][])=>{mainBanks.add(...pts[0],...pts[1],...pts[2]);mainBanks.add(...pts[2],...pts[1],...pts[3])}
+  for(let s=routeStart;s<centreSpan[1];s++)for(const side of [-1,1]){
+    if(paved(s,side))continue
+    const b0=mainVergeBank(s,side),b1=mainVergeBank(s+1,side)
+    if(b0<=.001&&b1<=.001)continue
+    const pts=([[s,b0],[s+1,b1]] as const).flatMap(([d,b])=>{
+      const k=Math.min(99,kerbOffset(d,side)),out=outer(d,side),l=Math.min(k+.15,out),r=Math.min(Math.max(k+.15,T.MathUtils.lerp(k+.15,side>0?7.6:7.25,widening(d))),out)
+      return [l,r].map(o=>{const p=point(d,side*o);return [p.x,p.y+b,p.z] as [number,number,number]})
+    })
+    addQuad(pts)
+  }
+  arms.forEach(([,,mouth,half],i)=>{
+    const [,,next,gap]=arms[(i+1)%arms.length],from=mouth+half,to=next-gap+(i+1<arms.length?0:360),n=Math.ceil((to-from)/3)
+    for(let j=0;j<n;j++){
+      const pts=[from+(to-from)*j/n,from+(to-from)*(j+1)/n].flatMap(deg=>[19.3,23].map(r=>{
+        const [x,z]=polar(deg,r),b=.22*T.MathUtils.smoothstep(r,19.3,20.5)*T.MathUtils.smoothstep(Math.min(deg-from,to-deg),0,8)
+        return [x,altitude(x,z)-.62+.13-.26*(r-19.3)/3.7+b,z] as [number,number,number]
+      }))
+      addQuad(pts)
+    }
+  })
+}
+export function mainBankHeight(x:number,z:number){
+  if(!mainBanksBuilt)buildMainBanks()
+  return mainBanks.height(x,z)
+}
+
 export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:number,h:number)=>void){
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h

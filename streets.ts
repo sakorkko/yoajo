@@ -6,18 +6,22 @@ import {addBuildings} from './buildings.js'
 import {addChurches} from './churches.js'
 import {townProps} from './townProps.js'
 import {altitude} from './elevation.js'
-import {arms,bankGrid,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,kerbed,outer,paint,paved,point,polar,ringEnd,routeStart,rural,splitterOutline,widening} from './stage.js'
+import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,kerbed,mainBankHeight,mainBanks,mainVergeBank,outer,paint,paved,point,polar,ringEnd,routeStart,rural,setMainBanksBuilt,splitterOutline,widening} from './stage.js'
+import {enableBanks} from './surfaces.js'
 
-const lawnBanks=bankGrid()
-export const mainBankHeight=(x:number,z:number)=>lawnBanks.height(x,z)
+export {mainBankHeight}
 
 // The main route and the roundabout, sampled densely enough to follow the graded ground, with the buildings,
 // street furniture and bridge along them. Returns the street lamps' positions.
 export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAsphalt:T.Material){
-  lawnBanks.clear()
-  addBuildings(scene)
-  addChurches(scene)
-  const lamps=townProps(scene)
+  setMainBanksBuilt(true);mainBanks.clear()
+  let lamps:T.Vector3[]
+  enableBanks(false)
+  try{
+    addBuildings(scene)
+    addChurches(scene)
+    lamps=townProps(scene)
+  }finally{enableBanks(true)}
   type Shade=number|number[]
   const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],bank:[] as number[],indices:[] as number[]})
   const road=buffer(),lawn=buffer(),apron=buffer()
@@ -27,16 +31,6 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAs
   function quad(to=road){
     const i=to.pos.length/3
     to.indices.push(i-4,i-3,i-2,i-2,i-3,i-1)
-  }
-  // Ploughed snow height on a main-route grass verge at station `s`, tapering to 0 across paved spots and openings.
-  const vergeBank=(s:number,side:number)=>{
-    if(!kerbed(s)||paved(s,side))return 0
-    const open=kerbOffset(s,side)
-    if(!Number.isFinite(open))return 0
-    const next=Math.min(
-      ...[-1,1].flatMap(d=>!Number.isFinite(kerbOffset(s+d*2,side))||paved(s+d*2,side)?[1]:[])
-    )
-    return .25*widening(s)*(next===1?.4:1)
   }
   // The texture's long crack falls along the kerbs, but not on their granite.
   function strip(s:number,left:number,right:number,color:Shade,rise=0,end=s+1,l1=left,r1=right,to=road,b0=0,b1=b0){
@@ -72,7 +66,7 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAs
       const a=bands(s,side),b=bands(s+1,side,s)
       for(let i=1;i<a.length;i++){
         const isLawn=!a[i-1][1],innerVerge=isLawn&&i<a.length-1
-        if(a[i][0]>a[i-1][0]||b[i][0]>b[i-1][0])strip(s,side*a[i-1][0],side*a[i][0],a[i-1][1]||1,0,s+1,side*b[i-1][0],side*b[i][0],isLawn?lawn:road,innerVerge?vergeBank(s,side):0,innerVerge?vergeBank(s+1,side):0)
+        if(a[i][0]>a[i-1][0]||b[i][0]>b[i-1][0])strip(s,side*a[i-1][0],side*a[i][0],a[i-1][1]||1,0,s+1,side*b[i-1][0],side*b[i][0],isLawn?lawn:road,innerVerge?mainVergeBank(s,side):0,innerVerge?mainVergeBank(s+1,side):0)
       }
     }
     if(kerbed(s))continue
@@ -132,7 +126,7 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAs
       geo.setAttribute('bank',new T.Float32BufferAttribute(b.bank,1))
       for(let i=0;i<b.indices.length;i+=3){
         const a=b.indices[i],c=b.indices[i+1],d=b.indices[i+2]
-        if(Math.max(b.bank[a],b.bank[c],b.bank[d])>.001)lawnBanks.add(
+        if(Math.max(b.bank[a],b.bank[c],b.bank[d])>.001)mainBanks.add(
           b.pos[a*3],b.pos[a*3+1]+b.bank[a],b.pos[a*3+2],
           b.pos[c*3],b.pos[c*3+1]+b.bank[c],b.pos[c*3+2],
           b.pos[d*3],b.pos[d*3+1]+b.bank[d],b.pos[d*3+2])

@@ -189,65 +189,99 @@ function ringDistance(x:number,z:number){
 }
 
 const vergeBanks=bankGrid()
-export const bankHeight=(x:number,z:number)=>vergeBanks.height(x,z)
+let vergeBanksBuilt=false
+// Spatial index of flared road edges (carriageway + shoulder + path) for tapering verge snowbanks clear of junctions.
+type Flare={line:number,w:number,x:number,z:number,dx:number,dz:number,d:number}
+const flareCells=new Map<number,Flare[]>()
+function addFlare(line:number,w:number,[x,z]:number[],[u,v]:number[]){
+  const seg={line,w,x,z,dx:u-x,dz:v-z,d:(u-x)**2+(v-z)**2},r=w+3
+  for(let i=Math.floor((Math.min(x,u)-r)/size);i<=(Math.max(x,u)+r)/size;i++)for(let j=Math.floor((Math.min(z,v)-r)/size);j<=(Math.max(z,v)+r)/size;j++){
+    const key=i*4096+j
+    if(!flareCells.has(key))flareCells.set(key,[])
+    flareCells.get(key)!.push(seg)
+  }
+}
+for(const {line:{id,profile:{rank,shoulder,walk=0}},rows} of outlines){
+  if(rank<1)continue
+  for(let i=1;i<rows.length;i++){
+    const a=rows[i-1],b=rows[i],w=Math.max(a.w,b.w)+shoulder+(walk?.2+walk:0)
+    addFlare(id,w,[a.x,a.z],[b.x,b.z])
+  }
+}
+for(let s=routeStart;s<ringEnd;s+=3){
+  const r=outer(s,1),l=outer(s,-1),mid=(r-l)/2,a=point(s,mid),b=point(s+3,mid)
+  addFlare(-1,(r+l)/2,[a.x,a.z],[b.x,b.z])
+}
+function bankClearance(x:number,z:number,self:number){
+  if(bridgeHeight(x,z)!==undefined)return -1
+  let clear=Math.min(ringDistance(x,z),lotDistance(x,z))
+  const list=flareCells.get(Math.floor(x/size)*4096+Math.floor(z/size))
+  if(list)for(let i=0;i<list.length;i++){
+    const seg=list[i]
+    if(seg.line===self)continue
+    const d=segDistance(seg,x,z)-seg.w
+    if(d<clear)clear=d
+  }
+  return clear
+}
+// How far inside something higher that hides it the point is: the main route, the bridge, a lot or another road.
+function depthUnder(x:number,z:number,self:number,level:number,rank:number){
+  if(bridgeHeight(x,z,rank<2?29:undefined)!==undefined)return 9
+  let depth=19-Math.hypot(x-ring.x,z-ring.z)
+  if(level<2.99&&inLot(x,z))depth=Math.max(depth,.6)
+  const list=cellAt(x,z)
+  if(list)for(let i=0;i<list.length;i++){
+    const seg=list[i]
+    if(seg.line===self||seg.level<=level)continue
+    const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
+    if(seg.line<0&&Math.abs(l-.5)>.7)continue
+    const distance=segDistance(seg,x,z)
+    const d=(seg.line<0||level<-.15?seg.hard:seg.half)-distance
+    if(d>depth)depth=d
+  }
+  return depth
+}
+function vergeBankAt(x:number,z:number,id:number,t:number,verge:number){
+  const clear=t>0&&t<1?bankClearance(x,z,id):0
+  return clear>.25?Math.min(t*2.5,(1-t)*1.67)*T.MathUtils.smoothstep(clear,.25,2)*Math.min(1,verge/1.5)*(.45+.12*bankNoise(x*.7,z*.7)):0
+}
+function buildVergeBanks(){
+  vergeBanksBuilt=true;vergeBanks.clear()
+  for(const {line:{id,profile:{shoulder,verge,walk=0,rank}},rows} of outlines){
+    if(!verge||rank<2)continue
+    for(const side of [-1,1]){
+      const rim=(w:number)=>w+(side>0&&walk?.2+walk:0)
+      let last:[number,number,number][]|undefined,hid:boolean[]=[]
+      for(const row of rows){
+        const offs=[-.4,shoulder+.35,shoulder+.3+verge*.55,shoulder+.3+verge],lifts=[-.73,-.73,-.75,-.83],ts=[0,0,.4,1]
+        const depths=offs.map(o=>row.double?9:depthUnder(...at(row,side*(rim(row.w)+o)),id,-.2,rank))
+        const hidden=depths.map(d=>d>.6)
+        const now=offs.map((o,j):[number,number,number]=>{
+          const [x,z]=at(row,side*(rim(row.w)+o))
+          return [x,altitude(x,z)+lifts[j]-Math.min(.04,Math.max(0,depths[j])*.08)+vergeBankAt(x,z,id,ts[j],verge),z]
+        })
+        if(last)for(let j=1;j<4;j++)if(!(hidden[j]&&hidden[j-1]&&hid[j]&&hid[j-1])){
+          const tri=(a:[number,number,number],b:[number,number,number],c:[number,number,number])=>{
+            if(Math.max(a[1]-altitude(a[0],a[2]),b[1]-altitude(b[0],b[2]),c[1]-altitude(c[0],c[2]))>-.729)vergeBanks.add(...a,...b,...c)
+          }
+          tri(last[j-1],last[j],now[j-1]);tri(now[j-1],last[j],now[j])
+        }
+        last=now;hid=hidden
+      }
+    }
+  }
+}
+export function bankHeight(x:number,z:number){
+  if(!vergeBanksBuilt)buildVergeBanks()
+  return vergeBanks.height(x,z)
+}
 
 export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,grass_ground:turf,'asphalt-worn':worn,gravel:loose,'gravel-packed':packed,woodchips:chips,'gravel-n':grit},cover}:Awaited<ReturnType<typeof ground>>){
-  vergeBanks.clear()
+  vergeBanksBuilt=true;vergeBanks.clear()
   const layers={asphalt:buffer(),gravel:buffer(),chips:buffer(),verge:buffer()}
-  // Spatial index of flared road edges (carriageway + shoulder + path) for tapering verge snowbanks clear of junctions.
-  type Flare={line:number,w:number,x:number,z:number,dx:number,dz:number,d:number}
-  const flareCells=new Map<number,Flare[]>()
-  function addFlare(line:number,w:number,[x,z]:number[],[u,v]:number[]){
-    const seg={line,w,x,z,dx:u-x,dz:v-z,d:(u-x)**2+(v-z)**2},r=w+3
-    for(let i=Math.floor((Math.min(x,u)-r)/size);i<=(Math.max(x,u)+r)/size;i++)for(let j=Math.floor((Math.min(z,v)-r)/size);j<=(Math.max(z,v)+r)/size;j++){
-      const key=i*4096+j
-      if(!flareCells.has(key))flareCells.set(key,[])
-      flareCells.get(key)!.push(seg)
-    }
-  }
-  for(const {line:{id,profile:{rank,shoulder,walk=0}},rows} of outlines){
-    if(rank<1)continue
-    for(let i=1;i<rows.length;i++){
-      const a=rows[i-1],b=rows[i],w=Math.max(a.w,b.w)+shoulder+(walk?.2+walk:0)
-      addFlare(id,w,[a.x,a.z],[b.x,b.z])
-    }
-  }
-  for(let s=routeStart;s<ringEnd;s+=3){
-    const r=outer(s,1),l=outer(s,-1),mid=(r-l)/2,a=point(s,mid),b=point(s+3,mid)
-    addFlare(-1,(r+l)/2,[a.x,a.z],[b.x,b.z])
-  }
-  function bankClearance(x:number,z:number,self:number){
-    if(bridgeHeight(x,z)!==undefined)return -1
-    let clear=Math.min(ringDistance(x,z),lotDistance(x,z))
-    const list=flareCells.get(Math.floor(x/size)*4096+Math.floor(z/size))
-    if(list)for(let i=0;i<list.length;i++){
-      const seg=list[i]
-      if(seg.line===self)continue
-      const d=segDistance(seg,x,z)-seg.w
-      if(d<clear)clear=d
-    }
-    return clear
-  }
   function vertex(to:Buffer,x:number,z:number,lift:number,color:Rgb,lane:number[],marks=none,bank=0){
     to.pos.push(x,altitude(x,z)+lift,z);to.uv.push(x/8,z/8);to.colors.push(...color);to.lane.push(...lane);to.marks.push(...marks);to.bank.push(bank)
     return to.pos.length/3-1
-  }
-  // How far inside something higher that hides it the point is: the main route, the bridge, a lot or another road.
-  function depthUnder(x:number,z:number,self:number,level:number,rank:number){
-    if(bridgeHeight(x,z,rank<2?29:undefined)!==undefined)return 9
-    let depth=19-Math.hypot(x-ring.x,z-ring.z)
-    if(level<2.99&&inLot(x,z))depth=Math.max(depth,.6)
-    const list=cellAt(x,z)
-    if(list)for(let i=0;i<list.length;i++){
-      const seg=list[i]
-      if(seg.line===self||seg.level<=level)continue
-      const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
-      if(seg.line<0&&Math.abs(l-.5)>.7)continue
-      const distance=segDistance(seg,x,z)
-      const d=(seg.line<0||level<-.15?seg.hard:seg.half)-distance
-      if(d>depth)depth=d
-    }
-    return depth
   }
   for(const {line,rows} of outlines){
     const {id,profile,level}=line,{shoulder,verge,tint,edge,ragged,dashes,lines:edges,paint,walk=0,rank}=profile
@@ -286,8 +320,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
         [side*(rim(row.w)+o),-.715,edge,[rim(row.w)+o,rim(row.w)+shoulder+.16,row.along,.22],none]))
       strip(layers.verge,-.2,.6,row=>[-.4,shoulder+.35,shoulder+.3+verge*.55,shoulder+.3+verge].map((o,j):Column=>{
         const t=[0,0,.4,1][j],p=at(row,side*(rim(row.w)+o))
-        const clear=rank>=2&&t>0&&t<1?bankClearance(p[0],p[1],id):0
-        const bank=clear>.25?Math.min(t*2.5,(1-t)*1.67)*T.MathUtils.smoothstep(clear,.25,2)*Math.min(1,verge/1.5)*(.45+.12*bankNoise(p[0]*.7,p[1]*.7)):0
+        const bank=rank>=2?vergeBankAt(p[0],p[1],id,t,verge):0
         return [side*(rim(row.w)+o),[-.73,-.73,-.75,-.83][j],[1,1,1],[t,0,row.along,0],none,bank]
       }))
     }

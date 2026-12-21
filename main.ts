@@ -2,16 +2,16 @@ import {finish,loaded} from './loading.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {loadCar,reindeer} from './models.js'
-import {region,blocked,cover,groundHeight,onStream} from './surfaces.js'
+import {region,blocked,cover,groundHeight,onStream,piled} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,setPaint as setCarPaint} from './car.js'
 import {addNature} from './nature.js'
-import {ground,landCover,westBounds,eastBounds,mainBankHeight} from './stage.js'
+import {ground,landCover,westBounds,eastBounds} from './stage.js'
 import {streets} from './streets.js'
-import {sideRoads,bankHeight} from './sideroads.js'
+import {sideRoads} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
 import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
@@ -38,9 +38,7 @@ const grade=(x:number,z:number,y:number)=>{
   const bridge=bridgeHeight(x,z,y)
   if(bridge!==undefined)return bridge
   const base=altitude(x,z)-.686
-  if(!winter||!v.sled)return base
-  const pile=Math.max(bankHeight(x,z),mainBankHeight(x,z))
-  return pile>base&&pile-base<1.5?pile:base
+  return v.sled?piled(x,z,base):base
 }
 // Winter banks have steep edges; average across the wheel/ski footprint so the body tilts smoothly without snapping.
 function attitude(p:T.Vector3,dx:number,dz:number,banked:boolean){

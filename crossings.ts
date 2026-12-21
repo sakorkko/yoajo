@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {altitude} from './elevation.js'
+import {drop} from './levels.js'
 import {obstacle} from './surfaces.js'
 import {waterMaterial} from './bridge.js'
 import {ICE_LEVEL} from './pier.js'
@@ -34,7 +35,7 @@ export const streamRails=[-1,1].flatMap(side=>[
 ])
 
 function deckLine(f:Frame,half:number){
-  const a=altitude(...toWorld(f,-half,0))-.69,b=altitude(...toWorld(f,half,0))-.69
+  const a=altitude(...toWorld(f,-half,0))-drop.paving,b=altitude(...toWorld(f,half,0))-drop.paving
   return (s:number)=>a+(b-a)*(s+half)/(2*half)
 }
 const roadDeck=deckLine(stream,blendSpan)

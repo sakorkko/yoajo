@@ -1,7 +1,6 @@
 import * as T from 'three/webgpu'
 import {abs,attribute,fract,fwidth,instanceIndex,length,max,mix,positionView,smoothstep,uniform,uv,vec2,vec3} from 'three/tsl'
-import {cover,groundHeight} from './surfaces.js'
-import {mainBankHeight} from './streets.js'
+import {cover,groundHeight,ploughed} from './surfaces.js'
 import {only} from './season.js'
 import type {Vehicle} from './driving.js'
 import type {Walker} from './walking.js'
@@ -64,7 +63,7 @@ export function trails(scene:T.Scene){
   }
   const press=(x:number,z:number,y:number)=>{
     const ground=cover(x,z,y)
-    return ground==='snow'||Number.isFinite(mainBankHeight(x,z))?1:ground==='ice'?.55:0
+    return ground==='snow'||ploughed(x,z)==='main'?1:ground==='ice'?.55:0
   }
 
   // Where each contact last left a mark, and how far along its trail that was.

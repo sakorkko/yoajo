@@ -2,7 +2,7 @@ import {beforeEach,expect,test} from 'vitest'
 import {advance,bankClip,drive,place,vehicle} from './driving.js'
 import {heading,kerbOffset,point,ring} from './stage.js'
 import {at,outlines} from './sideroads.js'
-import {blocked,cover,groundHeight,obstacle,onGrass,onStream,pointBlocked,region} from './surfaces.js'
+import {blocked,cover,groundHeight,obstacle,onGrass,onStream,ploughed,pointBlocked,region} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter} from './season.js'
 import town from './town.js'
@@ -273,10 +273,13 @@ test('winter snowbanks raise ground height on verges without affecting carriagew
   const sideWinter=groundHeight(995.6,257.43)
   const mainWinter=groundHeight(main.x,main.z)
   const midWinter=groundHeight(mid.x,mid.z)
+  const bare=groundHeight(995.6,257.43,undefined,false)
   setWinter(false)
+  expect(bare).toBe(groundHeight(995.6,257.43))
   expect(sideWinter).toBeGreaterThan(groundHeight(995.6,257.43)+.4)
   expect(mainWinter).toBeGreaterThan(groundHeight(main.x,main.z)+.15)
   expect(midWinter).toBe(groundHeight(mid.x,mid.z))
+  expect([ploughed(995.6,257.43),ploughed(main.x,main.z),ploughed(mid.x,mid.z)]).toEqual(['side','main',undefined])
 })
 
 test('clipping a winter snowbank slows the car and nudges yaw toward the bank',()=>{

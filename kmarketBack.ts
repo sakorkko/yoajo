@@ -1,4 +1,5 @@
 import { altitude } from './elevation.js'
+import { drop } from './levels.js'
 
 // Placement for models/kmarket-lot.sculta (matching K-Market's SW corner and heading so parking furniture stays square to the store).
 export const KMARKET_LOT_X = 1164.4
@@ -11,8 +12,8 @@ export const kmarketBackLamps: [x: number, y: number, z: number][] = [
   [1162.5, altitude(1162.5, -455.0) - 0.70 + 6.5, -455.0],
   [1161.2, altitude(1161.2, -445.0) - 0.70 + 6.5, -445.0],
   [1184.0, altitude(1184.0, -444.2) - 0.70 + 6.5, -444.2],
-  [1206.5, altitude(1206.5, -455.5) - 0.78 + 6.5, -455.5],
-  [1211.0, altitude(1211.0, -490.5) - 0.78 + 6.5, -490.5],
+  [1206.5, altitude(1206.5, -455.5) - drop.land + 6.5, -455.5],
+  [1211.0, altitude(1211.0, -490.5) - drop.land + 6.5, -490.5],
   [1188.23, 35.66, -506.37],
   [1190.14, 35.76, -515.99],
   [1199.03, 35.86, -517.51],

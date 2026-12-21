@@ -1,5 +1,6 @@
 import {obstacle, region} from './surfaces.js'
 import {altitude} from './elevation.js'
+import {drop} from './levels.js'
 import {centreSpan, kerbOffset, outer, paint, point} from './stage.js'
 import {hedges, inTreeData, loadTrees, type TreeKind} from './trees.js'
 import * as THREE from 'three/webgpu'
@@ -121,7 +122,7 @@ function makeHedgeGround() {
       const o = (x - best.x) * best.rx + (z - best.z) * best.rz, r = Math.abs(o), side = Math.sign(o) || 1
       if (r >= kerbOffset(best.s, side) - .25 && r <= outer(best.s, side) + .25) return point(best.s, o).y
     }
-    return altitude(x, z) - .78
+    return altitude(x, z) - drop.land
   }
 }
 

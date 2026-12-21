@@ -3,6 +3,7 @@ import * as T from 'three/webgpu'
 import {abs,attribute,cameraPosition,clamp,dot,exp,float,fract,length,max,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,sin,smoothstep,texture,time,uv,vec2,vec3} from 'three/tsl'
 import town from './town.js'
 import {altitude} from './elevation.js'
+import {drop} from './levels.js'
 import {frost,snow} from './season.js'
 import {houses,type Look} from './houses.js'
 import {obstacle} from './surfaces.js'
@@ -409,7 +410,7 @@ export function addBuildings(scene:T.Scene){
     const key=`${Math.floor(cx/150)}:${Math.floor(cz/150)}`
     if(!chunks.has(key))chunks.set(key,{surfaces:new Map(),trim:[]})
     chunk=chunks.get(key)!
-    const groundMin=Math.min(...points.map(([x,z])=>altitude(x,z)-.78))
+    const groundMin=Math.min(...points.map(([x,z])=>altitude(x,z)-drop.land))
     const edges=points.map((a,i)=>{
       const b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1]
       const w=Math.hypot(dx,dz)

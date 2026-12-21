@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {altitude} from './elevation.js'
+import {drop} from './levels.js'
 import {frost} from './season.js'
 
 // Veljekset Vaara Oy's sawmill and Vaaran Palkki's log plant, Viiantie 70b/72, at the east end of the map.
@@ -152,7 +153,7 @@ const cross=(a:V,b:V):V=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]
 const dot=(a:V,b:V)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 const along=(o:V,u:V,s:number):V=>[o[0]+u[0]*s,o[1]+u[1]*s,o[2]+u[2]*s]
 const unit=(a:V):V=>along([0,0,0],a,1/Math.hypot(...a))
-const ground=(x:number,z:number)=>altitude(x,z)-.78
+const ground=(x:number,z:number)=>altitude(x,z)-drop.land
 
 export function addSawmill(scene:T.Scene,lamps:T.Vector3[]){
   // Log ends on a 2.4 m tile, with a white corner that plain faces sample so their vertex colour shows as is.

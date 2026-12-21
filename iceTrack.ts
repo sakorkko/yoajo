@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {altitude} from './elevation.js'
+import {drop} from './levels.js'
 import {WATER_Y} from './pier.js'
 import {only} from './season.js'
 
@@ -60,7 +61,7 @@ export function addIceTrack(scene:T.Scene){
     // Continue the entrance gates up the open bank to the town hall car park.
     for(let u=east+10;u<1100;u+=10){
       const z=centre-radius+side*7
-      markers.push([u,Math.max(ice,altitude(u,z)-.78),z])
+      markers.push([u,Math.max(ice,altitude(u,z)-drop.land),z])
     }
   }
   for(const {x,z,dir,run,h} of jumps){

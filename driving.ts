@@ -1,10 +1,8 @@
-import {cover,groundHeight,blocked,vehicleHit} from './surfaces.js'
+import {bankDepth,cover,groundHeight,blocked,vehicleHit} from './surfaces.js'
 import {move,recover} from './collide.js'
 import {Vector3, MathUtils} from 'three/webgpu'
-import {altitude} from './elevation.js'
-import {bankHeight} from './sideroads.js'
 import {winter} from './season.js'
-import {point,routeStart,section,length,mainBankHeight} from './stage.js'
+import {point,routeStart,section,length} from './stage.js'
 import town from './town.js'
 import {causeway,laneOffset,roads,type Profile} from './roads.js'
 
@@ -46,14 +44,6 @@ export const vehicle:Vehicle={pos:new Vector3(),speed:0,vy:0,airborne:false,dip:
 export const bankClip={left:0,right:0}
 // Most speed a hit against something solid took off since main.ts last cleared it, for the bump sound.
 export const impact={speed:0}
-function bankDepth(x:number,z:number){
-  const sb=bankHeight(x,z),mb=mainBankHeight(x,z)
-  if(!Number.isFinite(sb)&&!Number.isFinite(mb))return 0
-  const base=altitude(x,z)
-  const sRise=Number.isFinite(sb)?sb-(base-.78):0
-  const mRise=Number.isFinite(mb)?mb-(base-.52):0
-  return Math.max(0,Math.min(1,Math.max(sRise,mRise)))
-}
 export function place(x:number,z:number,reverse=false){
   const v=vehicle
   v.road=nearest(x,z)

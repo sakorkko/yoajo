@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { diffuseColor, normalGeometry, positionGeometry, vec3 } from 'three/tsl'
 import { paint, heading, junctions, point, centre, centreSpan, crossings, island, kerbOffset, outer, rural, ringEnd, ring, arms, polar, splitterWidth } from './stage.js'
 import { altitude } from './elevation.js'
+import { drop } from './levels.js'
 import { groundHeight, obstacle, onGrass } from './surfaces.js'
 import { bridgeHeight } from './bridge.js'
 import { causeway, roads, type Profile } from './roads.js'
@@ -271,7 +272,7 @@ export function townProps(scene: THREE.Scene) {
   }
   // Stand on the ground beside a side road, local -x towards (x, z) turned a quarter left of the direction (u, w).
   function stand({ x, z, u, w }: ReturnType<typeof along>, turn: number) {
-    origin = new THREE.Vector3(x, groundHeight(x, z), z)
+    origin = new THREE.Vector3(x, groundHeight(x, z, undefined, false), z)
     yaw = Math.atan2(-u * turn, -w * turn)
     chunk = `${Math.floor(x / 250)},${Math.floor(z / 250)}`
   }
@@ -435,7 +436,7 @@ export function townProps(scene: THREE.Scene) {
   // the arms, a keep-right sign at each side arm's nose and a zebra across each side arm 6 m out.
   at(ringEnd - 17, 0)
   light(styles.yellow, true)
-  const ground = (x: number, z: number) => altitude(x, z) - 0.62
+  const ground = (x: number, z: number) => altitude(x, z) - drop.street
   for (const bearing of [45, 80, 158, 243, 258, 338]) {
     const [x, z] = polar(bearing, 20.4), a = bearing * Math.PI / 180
     origin = new THREE.Vector3(x, ground(x, z) + 0.13, z)
@@ -452,7 +453,7 @@ export function townProps(scene: THREE.Scene) {
       const [cx, cz] = polar(bearing, 25, across)
       if (onGrass(cx, cz)) continue
       const geometry = new THREE.BufferGeometry()
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(([u, v]) => [u, groundHeight(u, v) + 0.03, v]), 3))
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(([u, v]) => [u, groundHeight(u, v, undefined, false) + 0.03, v]), 3))
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2))
       geometry.setIndex([0, 1, 2, 1, 3, 2])
       geometry.computeVertexNormals()
@@ -496,7 +497,7 @@ export function townProps(scene: THREE.Scene) {
       const posts: (THREE.Vector3 | undefined)[] = []
       for (let d = start; d <= end; d += 4) {
         const foot = [0.5, 1, 1.5, 2, 2.5].map(out => along(line, d, side * (edge(line, side) + out))).find(({ x, z }) => bridgeHeight(x, z) === undefined && onGrass(x, z))
-        posts.push(foot && new THREE.Vector3(foot.x, groundHeight(foot.x, foot.z), foot.z))
+        posts.push(foot && new THREE.Vector3(foot.x, groundHeight(foot.x, foot.z, undefined, false), foot.z))
       }
       posts.forEach((foot, i) => {
         const next = posts[i + 1]

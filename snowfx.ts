@@ -1,8 +1,6 @@
 import * as T from 'three/webgpu'
 import { cos, dot, exp, float, instancedBufferAttribute, length, mix, sin, smoothstep, uniform, uv, vec3 } from 'three/tsl'
-import { cover, groundHeight } from './surfaces.js'
-import { bankHeight } from './sideroads.js'
-import { mainBankHeight } from './stage.js'
+import { cover, groundHeight, ploughed } from './surfaces.js'
 import { only, winter } from './season.js'
 import type { Vehicle } from './driving.js'
 
@@ -89,8 +87,7 @@ export function createSnowFx(scene: T.Scene) {
   const snowAt = (x: number, z: number, y: number, ox = 0, oz = 0) => {
     const ground = cover(x, z, y)
     if (ground === 'solid') return 0
-    const bank = Math.max(bankHeight(x, z), mainBankHeight(x, z), ox || oz ? mainBankHeight(x + ox, z + oz) : -Infinity)
-    if (Number.isFinite(bank)) return 1.45
+    if (ploughed(x, z) || ploughed(x + ox, z + oz) === 'main') return 1.45
     if (ground === 'snow') return 1.25
     if (ground === 'ice') return .55
     return .38

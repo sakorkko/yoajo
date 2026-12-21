@@ -1,4 +1,5 @@
 import {altitude,shore} from './elevation.js'
+import {drop} from './levels.js'
 import * as T from 'three/webgpu'
 import {abs,attribute,float,min,mix,positionLocal,positionWorld,smoothstep,texture,uv,vec2,vec3} from 'three/tsl'
 import {frost,snow,white} from './season.js'
@@ -222,7 +223,7 @@ function buildMainBanks(){
     for(let j=0;j<n;j++){
       const pts=[from+(to-from)*j/n,from+(to-from)*(j+1)/n].flatMap(deg=>[19.3,23].map(r=>{
         const [x,z]=polar(deg,r),b=.22*T.MathUtils.smoothstep(r,19.3,20.5)*T.MathUtils.smoothstep(Math.min(deg-from,to-deg),0,8)
-        return [x,altitude(x,z)-.62+.13-.26*(r-19.3)/3.7+b,z] as [number,number,number]
+        return [x,altitude(x,z)-drop.street+.13-.26*(r-19.3)/3.7+b,z] as [number,number,number]
       }))
       addQuad(pts)
     }
@@ -266,7 +267,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
   const sx=596,sz=602,plane=new T.PlaneGeometry(w,h,sx,sz)
   plane.rotateX(-Math.PI/2);plane.translate(x+w/2,0,z+h/2)
   const pos=plane.attributes.position
-  for(let i=0;i<pos.count;i++)pos.setY(i,altitude(pos.getX(i),pos.getZ(i))-.78)
+  for(let i=0;i<pos.count;i++)pos.setY(i,altitude(pos.getX(i),pos.getZ(i))-drop.land)
   plane.computeVertexNormals()
   const landMaterial=new T.MeshStandardNodeMaterial({roughness:1})
   // Placed by world position, so that the road verges can fade into the same ground.
@@ -298,7 +299,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
     const ix=Math.floor(fx/n),iz=Math.floor(fz/n),u=fx%n/n,v=fz%n/n,px=x+fx*cw/n,pz=z+fz*ch/n
     const y=!u&&v&&!(isFine(ix-1,iz)&&isFine(ix,iz))?coarseY(ix,iz)+(coarseY(ix,iz+1)-coarseY(ix,iz))*v
       :!v&&u&&!(isFine(ix,iz-1)&&isFine(ix,iz))?coarseY(ix,iz)+(coarseY(ix+1,iz)-coarseY(ix,iz))*u
-      :altitude(px,pz)-.78
+      :altitude(px,pz)-drop.land
     ids.set(key,id=finePos.length/3);finePos.push(px,y,pz)
     return id
   }

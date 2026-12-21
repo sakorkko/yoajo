@@ -1,11 +1,12 @@
 import * as T from 'three/webgpu'
 import { cameraPosition, distance, fract, instancedBufferAttribute, max, mix, smoothstep, step, time, uv, vec4 } from 'three/tsl'
 import { altitude } from './elevation.js'
+import { drop } from './levels.js'
 
 // Placement for models/radiomasto.sculta: the telecom mast at the town hall's SW corner, turned square to the hall's west wall.
 export const MAST_X = 1098.4
 export const MAST_Z = -329.0
-export const MAST_Y = altitude(MAST_X, MAST_Z) - 0.78
+export const MAST_Y = altitude(MAST_X, MAST_Z) - drop.land
 export const MAST_YAW = Math.atan2(1099.6 - 1096.6, -330.5 - -388.1)
 // The fenced base [x, z, width, depth], in the mast's frame; the hall's own footprint closes its NE corner.
 export const mastObstacle = [1098.78, -329.87, 4.35, 5.5] as const

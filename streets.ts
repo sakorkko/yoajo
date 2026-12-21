@@ -6,22 +6,16 @@ import {addBuildings} from './buildings.js'
 import {addChurches} from './churches.js'
 import {townProps} from './townProps.js'
 import {altitude} from './elevation.js'
-import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,kerbed,mainBankHeight,mainBanks,mainVergeBank,outer,paint,paved,point,polar,ringEnd,routeStart,rural,setMainBanksBuilt,splitterOutline,widening} from './stage.js'
-import {enableBanks} from './surfaces.js'
-
-export {mainBankHeight}
+import {drop} from './levels.js'
+import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,kerbed,mainBanks,mainVergeBank,outer,paint,paved,point,polar,ringEnd,routeStart,rural,setMainBanksBuilt,splitterOutline,widening} from './stage.js'
 
 // The main route and the roundabout, sampled densely enough to follow the graded ground, with the buildings,
 // street furniture and bridge along them. Returns the street lamps' positions.
 export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAsphalt:T.Material){
   setMainBanksBuilt(true);mainBanks.clear()
-  let lamps:T.Vector3[]
-  enableBanks(false)
-  try{
-    addBuildings(scene)
-    addChurches(scene)
-    lamps=townProps(scene)
-  }finally{enableBanks(true)}
+  addBuildings(scene)
+  addChurches(scene)
+  const lamps=townProps(scene)
   type Shade=number|number[]
   const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],bank:[] as number[],indices:[] as number[]})
   const road=buffer(),lawn=buffer(),apron=buffer()
@@ -82,7 +76,7 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAs
   // The roundabout in rings about its centre: a mounded lawn island in a granite kerb, a red-brick band, the
   // sett apron 7 cm proud of the carriageway, the carriageway (out past the kerb line in the arms' mouths),
   // and between the mouths the outer kerb with a verge sloping down behind it.
-  const level=(x:number,z:number)=>altitude(x,z)-.62
+  const level=(x:number,z:number)=>altitude(x,z)-drop.street
   function annulus(r0:number,r1:number,shade:Shade,rise:(r:number)=>number,from=0,to=360,b=road,bank?:(bearing:number,r:number)=>number){
     const n=Math.ceil((to-from)/3)
     for(let i=0;i<n;i++){

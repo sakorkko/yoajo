@@ -1,5 +1,6 @@
 import town from './town.js'
 import {altitude,culvert} from './elevation.js'
+import {drop} from './levels.js'
 import {at,bankHeight,outlines} from './sideroads.js'
 import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,island,islands,ring,arms,polar,splitterOutline,mainBankHeight} from './stage.js'
 
@@ -140,7 +141,7 @@ function surface(x:number,z:number,y?:number){
       if(y!==undefined&&y<=ICE_LEVEL)return solid
     }else if(y!==undefined&&y<=ICE_LEVEL||pixels[i]>224&&bridgeHeight(x,z,y)===undefined){
       if(blue>208)return solid
-      if(blue>96)return altitude(x,z)-.78>streamY?grass:streamIce
+      if(blue>96)return altitude(x,z)-drop.land>streamY?grass:streamIce
       return ice
     }
   }
@@ -155,18 +156,30 @@ export function cover(x:number,z:number,y?:number){
   const type=surface(x,z,y)
   return frozen(type)?'ice':type===grass?winter?'snow':'grass':type>kerb?'solid':'road'
 }
-let banksOn=true
-export function enableBanks(on=true){banksOn=on}
+// Which snowbank a point lies on, in either season: the main route's verge, a side road's or none.
+export function ploughed(x:number,z:number){
+  return mainBankHeight(x,z)>-Infinity?'main':bankHeight(x,z)>-Infinity?'side':undefined
+}
+// How deep a car wades there, at most 1 m, measured from the kerb on the main route and from the land beside a side road.
+export function bankDepth(x:number,z:number){
+  const base=altitude(x,z)
+  return Math.max(0,Math.min(1,Math.max(bankHeight(x,z)-(base-drop.land),mainBankHeight(x,z)-(base-drop.kerb))))
+}
+// The top of the winter snowbank on ground at height `base`, or `base` where none lies. A bank 1.5 m or more above belongs to another level.
+export function piled(x:number,z:number,base:number){
+  if(!winter)return base
+  const bank=Math.max(bankHeight(x,z),mainBankHeight(x,z))
+  return bank>base&&bank-base<1.5?bank:base
+}
 // Cars plough through the winter snowbanks; only snowmobiles and walkers ride up them (banks=true).
+// Street furniture passes banks=false, because it stays when the banks melt.
 export function groundHeight(x:number,z:number,y?:number,banks=true){
   const type=surface(x,z,y)
   if(type===streamIce)return streamY
   const r=Math.hypot(x-ring.x,z-ring.z)
-  if(r<12.1)return altitude(x,z)-.62+(r>7.8?.07:r>7.6?.15:.15+.35*(1-(r/7.6)**2)+(winter?.3:0))
-  const base=bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?iceHeight(x,z):altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78))
-  if(!winter||!banksOn||!banks)return base
-  const bank=Math.max(bankHeight(x,z),mainBankHeight(x,z))
-  return bank>base&&bank-base<1.5?bank:base
+  if(r<12.1)return altitude(x,z)-drop.street+(r>7.8?.07:r>7.6?.15:.15+.35*(1-(r/7.6)**2)+(winter?.3:0))
+  const base=bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?iceHeight(x,z):altitude(x,z)-(type===street?drop.street:type===kerb?drop.kerb:type===pavement?drop.paving:drop.land))
+  return banks?piled(x,z,base):base
 }
 
 export function pointBlocked(x:number,z:number,y?:number){

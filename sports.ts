@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { diffuseColor, texture, uv } from 'three/tsl'
 import { altitude } from './elevation.js'
+import { drop } from './levels.js'
 import { frost } from './season.js'
 import { paint } from './stage.js'
 
@@ -579,7 +580,7 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
         const f0 = s / steps, f1 = (s + 1) / steps
         const ax = x0 + (x1 - x0) * f0, az = z0 + (z1 - z0) * f0
         const bx = x0 + (x1 - x0) * f1, bz = z0 + (z1 - z0) * f1
-        const ay = altitude(ax, az) - 0.78, by = altitude(bx, bz) - 0.78
+        const ay = altitude(ax, az) - drop.land, by = altitude(bx, bz) - drop.land
         const segLen = Math.hypot(bx - ax, bz - az)
         // Posts at segment start (and end of whole polyline); heavier posts at gate ends.
         const gateEnd = isGateLeaf || (i === 0 && s === 0) || (i === pts.length - 2 && s === steps - 1)
@@ -624,7 +625,7 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   // 4. Floodlight mast at (x, z), h m tall on a concrete plinth: cap, crossbar and twin dark housings with bright lenses
   // tilted down towards the unit direction (fx, fz).
   const floodMast = (x: number, z: number, h: number, fx: number, fz: number, d: number, hex: number) => {
-    const gy = altitude(x, z) - 0.78, yaw = Math.atan2(fx, fz)
+    const gy = altitude(x, z) - drop.land, yaw = Math.atan2(fx, fz)
     placeCyl(x, gy + 0.25, z, d + 0.26, 0.7, 0x8a8c88, 'plinth', solidMat)
     placeCyl(x, gy + h / 2, z, d, h, hex)
     placeCyl(x, gy + h + 0.06, z, 1.05, 0.12, 0x5c6368)
@@ -710,7 +711,7 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
       const ua = u0 + (u1 - u0) * i / segs, ub = u0 + (u1 - u0) * (i + 1) / segs
       const um = (ua + ub) / 2, segL = ub - ua
       const [sx, sz] = trackWorld(um, tn)
-      const gy = altitude(sx, sz) - 0.78
+      const gy = altitude(sx, sz) - drop.land
       // Low concrete curb riser + weathered pale timber bench top
       placeBox(sx, gy + 0.18, sz, segL + 0.04, 0.46, 0.56, TRACK_YAW, 0x9a9c96, solidMat, 'solid', false)
       placeBox(sx, gy + 0.44, sz, segL + 0.04, 0.07, 0.44, TRACK_YAW, 0xb8a88c, solidMat, 'solid', false)

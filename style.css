@@ -32,9 +32,8 @@ body{margin:0;overflow:hidden;user-select:none}
 button{cursor:pointer;pointer-events:auto;font:inherit;color:inherit;border:0;background:#0b1124c9;padding:0;touch-action:none;-webkit-tap-highlight-color:transparent}
 button:hover,#radio[aria-pressed=true]{color:var(--accent)}
 svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
-header,nav,#gps,#dial,#hint,#prompt,#touch,#fs-hint{position:absolute}
-header,nav{top:calc(var(--pad) + env(safe-area-inset-top))}
-header{left:calc(var(--pad) + env(safe-area-inset-left))}
+nav,#gps,#dial,#hint,#prompt,#touch,#fs-hint{position:absolute}
+nav{top:calc(var(--pad) + env(safe-area-inset-top))}
 nav{display:flex;right:calc(var(--pad) + env(safe-area-inset-right));gap:7px}
 nav button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:43px;height:43px;border:1px solid #c9eeff38;border-radius:9px;backdrop-filter:blur(10px)}
 nav span{font-size:14px;padding-right:2px}
@@ -141,9 +140,6 @@ a{color:inherit}
  #trialNav{top:calc(100% + 8px);gap:3px}
  #trialNav svg{width:56px;height:56px}
  #trialSplit{top:calc(100% + 96px);font-size:19px}
- header .logo{font-size:30px;letter-spacing:-.7px}
- header .logo i{height:21px;width:5px;box-shadow:-7px 0 #34cfea,-14px 0 var(--pink);margin:0 6px 3px 18px}
- header .town{font-size:11px;letter-spacing:1px;margin:3px 0 0 2px}
  #trial{top:calc(var(--pad) + env(safe-area-inset-top) + 48px)}#trial.done{top:40%}
  #trial.done kbd{display:none}#trial.done button span{margin-left:6px}
  nav{gap:4px}nav button{min-width:40px;height:40px}nav span{display:none}#tune{padding:0}
@@ -163,9 +159,6 @@ a{color:inherit}
  #trialSplit{top:calc(100% + 104px)}
 }
 @media(max-height:460px){
- header .logo{font-size:28px;letter-spacing:-.6px}
- header .logo i{height:19px;width:5px;box-shadow:-7px 0 #34cfea,-14px 0 var(--pink);margin:0 6px 2px 16px}
- header .town{display:none}
  nav{gap:3px}
  nav button{min-width:34px;height:34px;border-radius:7px}
  nav svg{width:18px}
@@ -183,16 +176,10 @@ a{color:inherit}
  footer a{display:inline-block;line-height:1.2;padding:13px 0;margin:-13px 0}
 }
 @media(max-width:420px){
- header{left:calc(10px + env(safe-area-inset-left));top:calc(var(--pad) + env(safe-area-inset-top) + 8px)}
- header .logo{font-size:24px;letter-spacing:-.5px}
- header .logo i{height:17px;width:4px;box-shadow:-6px 0 #34cfea,-12px 0 var(--pink);margin:0 5px 2px 14px}
- header .town{display:none}
  nav{right:calc(10px + env(safe-area-inset-right));gap:2px}
  nav button{min-width:38px}
 }
 @media(max-width:375px){
- header{top:calc(var(--pad) + env(safe-area-inset-top) + 8px)}
- header .town{display:none}
 }
 @media(max-width:550px){
  .sheet{flex-direction:column;gap:4px}section{width:100%}#atlas{width:min(100%,32vh)}

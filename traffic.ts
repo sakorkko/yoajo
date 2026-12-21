@@ -132,11 +132,11 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   const lens=new T.BoxGeometry(.4,.13,.05),beam=new T.PlaneGeometry(5,10)
   const roundLamp=new T.CircleGeometry(.117,24).rotateY(Math.PI)
   const cars:Car[]=[]
-  const count=18
+  const count=12
   for(let i=0;i<count;i++){
-    const bus=i%4===2
+    const bus=i===2
     const half=bus?6:2.16,width=bus?1.31:.9
-    const mesh=(bus?coaches[(i>>2)%2]:models[cars.length%models.length]).clone()
+    const mesh=(bus?coaches[0]:models[cars.length%models.length]).clone()
     const rear=new T.MeshBasicMaterial({color:0xff1225})
     for(const side of [-1,1])for(const front of [true,false]){
       const lamp=new T.Mesh(bus&&front?roundLamp:lens,front?head:rear)

@@ -90,8 +90,8 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
   group.add(plate)
   return {
     group, setPaint, contacts: tyres(wheels, .21),
-    animate(v, { travelled }) {
-      turnWheels(wheels, v, travelled, .34)
+    animate(v, frame) {
+      turnWheels(wheels, v, frame, .34)
       wheelie(group, wheels[2].position, liftOf(v) * .215)
     },
     camera(camera, v, view) {
@@ -266,9 +266,10 @@ export function createTrike():RideModel{
   pedal(0)
   return {
     group,contacts:tyres(wheels,.05),setPaint:color=>frame.color.set(color),
-    animate(v,{travelled,input:{gas,brake,hand,shift},honking,dt}){
+    animate(v,frame){
+      const {travelled,input:{gas,brake,hand,shift},honking,dt}=frame
       const lift=liftOf(v)
-      turnWheels(wheels,v,travelled,.34)
+      turnWheels(wheels,v,frame,.34)
       if(gas&&!brake&&(!hand||shift))pedal(travelled)
       wheelie(group,wheels[2].position,lift*.83)
       bulb.scale.y=THREE.MathUtils.damp(bulb.scale.y,honking?.024:.049,24,dt)

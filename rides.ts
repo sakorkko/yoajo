@@ -2,6 +2,7 @@ import {MathUtils} from 'three/webgpu'
 import {move,recover} from './collide.js'
 import type {Vehicle} from './driving.js'
 import type {Key} from './i18n.js'
+import {body as felt,grounds,ride as proStep,specs,wheelspin,type Spec} from './pro.js'
 import {winter} from './season.js'
 import {bounds} from './stage.js'
 import {bankDepth,blocked,cover,groundHeight,region,vehicleHit} from './surfaces.js'
@@ -39,6 +40,8 @@ export type Ride={
   squash:number
   options:readonly ('paint'|'neon'|'livery')[]
   bulbHorn?:boolean
+  // The pro handling, for rides that have it.
+  pro?:Spec
   // Volume of the engine left idling for a walker; without it a parked ride is silent.
   idle?:number
   words:Record<'resume'|'prompt'|'controls'|'shift'|'hand'|'on'|'off',Key>
@@ -94,6 +97,12 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
   return step
 }
 
+// Rears up while Shift is held.
+function rear(v:Vehicle,dt:number,{shift,brake}:Input){
+  const raised=shift&&!brake&&v.speed>1
+  v.lift=damp(v.lift,raised?1:0,raised?4:6,dt)
+}
+
 // Handling shared by everything on wheels. `roll` updates the speed and returns the yaw rate and the slip of rolling tyres.
 type Roll=(v:Vehicle,dt:number,i:Input,s:{speed:number,grass:boolean,ice:boolean,slide:number,combo:boolean,steering:number})=>readonly [yaw:number,slip:number]
 const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=>(v:Vehicle,dt:number,i:Input)=>{
@@ -102,8 +111,7 @@ const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=
   const speed=Math.abs(v.speed),oldAngle=v.angle
   v.steer=damp(v.steer,i.steer,10,dt)
   const ground=cover(p.x,p.z,p.y),grass=ground==='grass'||ground==='snow',ice=ground==='ice'
-  const raised=i.shift&&!i.brake&&v.speed>1
-  v.lift=damp(v.lift,raised?1:0,raised?4:6,dt)
+  rear(v,dt,i)
   const combo=i.shift&&i.hand&&!i.brake
   const momentum=smoothstep(v.speed,from,to)
   const slide=combo||handSlides&&i.hand?momentum:0
@@ -119,27 +127,28 @@ const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=
   return advance(v,dt,oldAngle)
 }
 
-// `hw` and `front` place the front corners that clip snowbanks.
-const motor=({push:power,turn:rate,drift,hw,front}:{push:number,turn:number,drift:number,hw:number,front:number}):Roll=>(v,dt,{gas,brake,hand},{speed,grass,ice,slide,combo,steering})=>{
-  const p=v.pos
-  let clipL=0,clipR=0
-  if(winter&&speed>4){
-    const c=Math.cos(v.angle),s=Math.sin(v.angle)
-    clipL=bankDepth(p.x-hw*c+front*s,p.z-hw*s-front*c)
-    clipR=bankDepth(p.x+hw*c+front*s,p.z+hw*s-front*c)
-    if(clipL<.05)clipL=0
-    if(clipR<.05)clipR=0
+// How deep each front corner, `hw` to the side and `front` ahead, is in a winter snowbank, and how hard that holds the
+// ride back, in m/s².
+type Motor={push:number,turn:number,drift:number,hw:number,front:number}
+function clip(v:Vehicle,speed:number,soft:boolean,{hw,front}:Motor){
+  const {x,z}=v.pos,c=Math.cos(v.angle),s=Math.sin(v.angle)
+  const depth=(side:number)=>{
+    const d=winter&&speed>4?bankDepth(x+side*c+front*s,z+side*s-front*c):0
+    return d<.05?0:d
   }
-  v.clip.left=clipL;v.clip.right=clipR
-  const bankMax=Math.max(clipL,clipR)
-  const bankDrag=bankMax*(1.35+speed*.18)*(grass?.4:1)
-  const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:power-speed*.1):0
+  const left=v.clip.left=depth(-hw),right=v.clip.right=depth(hw)
+  return Math.max(left,right)*(1.35+speed*.18)*(soft?.4:1)
+}
+
+const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand},{speed,grass,ice,slide,combo,steering})=>{
+  const bankDrag=clip(v,speed,grass,m)
+  const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:m.push-speed*.1):0
   const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
   const drag=(hand?handDrag:.84)+speed*speed*.0027+(grass?1.2+speed*.19:0)+bankDrag
   v.speed=clamp(v.speed+push*(ice?.45:1)*dt,-9,50)
   v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
-  const turn=steering*Math.sign(v.speed)*Math.min(speed*rate,v.ride.pivot,22/Math.max(1,speed))
-  return [turn*(grass?.78:1)*(1+slide*drift)+(clipR-clipL)*Math.sign(v.speed)*Math.min(1,speed/12)*.48,
+  const turn=steering*Math.sign(v.speed)*Math.min(speed*m.turn,v.ride.pivot,22/Math.max(1,speed))
+  return [turn*(grass?.78:1)*(1+slide*m.drift)+(v.clip.right-v.clip.left)*Math.sign(v.speed)*Math.min(1,speed/12)*.48,
     steering*Math.min(ice?.4:.2,speed*(grass?.012:ice?.02:.004))]
 }
 
@@ -149,6 +158,29 @@ const pedals:Roll=(v,dt,{gas,brake,hand},{speed,grass,slide,combo,steering})=>{
   v.speed=Math.max(-2,v.speed+effort*dt)
   v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),dt*(hand&&!combo?5:resistance+slide*.6))
   return [steering*Math.sign(v.speed)*Math.min(speed*.39,1.52),0]
+}
+
+// The easy handling, or pro.ts's while the vehicle carries a spec.
+function motorised(m:Motor,limit:number):Ride['step']{
+  const easy=wheeled(motor(m),limit,3,12,true)
+  return (v,dt,i)=>v.pro?pro(v,v.pro,dt,i,m):easy(v,dt,i)
+}
+function pro(v:Vehicle,spec:Spec,dt:number,i:Input,m:Motor){
+  const p=v.pos,angle=v.angle
+  if(v.airborne){
+    v.clip.left=v.clip.right=0
+    // A pro car keeps turning in the air, on an unchanged course.
+    v.angle+=felt.yaw*dt;v.slip+=felt.yaw*dt
+    return advance(v,dt,angle)
+  }
+  const speed=Math.abs(v.speed),ground=cover(p.x,p.z,p.y)
+  rear(v,dt,i)
+  const drag=clip(v,speed,ground==='grass'||ground==='snow',m),nudge=(v.clip.right-v.clip.left)*Math.min(1,speed/12)*1.4
+  proStep(v,spec,grounds[ground==='road'||ground==='solid'?winter?'winter':'summer':ground],{...i,input:i.steer,lift:v.lift,drag,nudge},dt)
+  const before=v.speed,step=advance(v,dt,angle)
+  // advance changes the speed only on a hit, which also knocks the spin out of the car.
+  if(v.speed!==before){felt.yaw*=.3;felt.wheel=v.speed}
+  return step
 }
 
 function carve(v:Vehicle,dt:number,{gas,brake,hand,steer,shift}:Input){
@@ -197,7 +229,7 @@ function fly(v:Vehicle,dt:number,{gas,brake,hand,steer,shift}:Input){
 const kmh=(v:Vehicle)=>Math.round(Math.abs(v.speed)*3.6)
 const geared:Ride['engine']=(v,{gas})=>{
   const km=kmh(v),gear=Math.min(6,1+Math.floor(km/33))
-  return {rpm:Math.min(1,(km+6)/(gear*33+5)),gear,label:v.speed<0?'R':km?String(gear):'N',throttle:gas}
+  return {rpm:Math.min(1,(km+wheelspin(v)*3.6+6)/(gear*33+5)),gear,label:(v.pro?felt.wheel:v.speed)<0?'R':km?String(gear):'N',throttle:gas}
 }
 
 // Overlapping discs give rounded bumpers and a narrow front wheel on the trike.
@@ -209,7 +241,7 @@ const car:Ride={
   pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
   spray,shadow:[1,1],smokes:true,squash:.6,options:['paint','neon'],
   words:{resume:'resumeDrive',prompt:'promptCar',controls:'controlsCar',shift:'lift',hand:'hb',on:'getIn',off:'getOut'},
-  step:wheeled(motor({push:9.3,turn:.217,drift:.33,hw:.82,front:1.35}),.76,3,12,true),engine:geared,
+  step:motorised({push:9.3,turn:.217,drift:.33,hw:.82,front:1.35},.76),engine:geared,
 }
 const sled:Ride={
   discs:body(1.55,.59,5),height:1.9,box:{w:.59,nose:1.6,tail:1.6},door:.1,skis:[1,.52],
@@ -222,8 +254,8 @@ const sled:Ride={
 }
 export type RideName='coupe'|'w124'|'trike'|'bus'|'heli'|'skidoo'|'lynx'
 export const rides:Record<RideName,Ride>={
-  coupe:car,
-  w124:{...car},
+  coupe:{...car,pro:specs.coupe},
+  w124:{...car,pro:specs.w124},
   trike:{
     discs:[[-.41,.56],[.1,.26],[.4,.2],[.76,.2]],height:1.9,box:{w:.56,nose:.97,tail:.97},door:.1,
     pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:7,spin:.92},
@@ -236,7 +268,7 @@ export const rides:Record<RideName,Ride>={
     ...car,discs:body(6,1.3,16),height:3.5,box:{w:1.31,nose:6,tail:6},door:4.2,wide:true,
     pivot:.92,room:{gap:7.5,hold:8,side:1.4},
     spray:{...spray,rate:30,wide:.32,size:.58,tail:[.94,6.05]},shadow:undefined,squash:.25,options:['livery'],
-    step:wheeled(motor({push:5.8,turn:.098,drift:.86,hw:1.17,front:3.65}),.88,3,12,true),
+    step:motorised({push:5.8,turn:.098,drift:.86,hw:1.17,front:3.65},.88),pro:specs.bus,
   },
   heli:{
     // A round cabin with a thin tail boom.

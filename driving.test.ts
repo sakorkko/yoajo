@@ -1,6 +1,7 @@
 import {beforeEach,expect,test} from 'vitest'
 import {coast,drive,mount,place,rides,vehicle} from './driving.js'
 import {advance,type Input} from './rides.js'
+import {body} from './pro.js'
 import {heading,kerbOffset,point,ring} from './stage.js'
 import {at,outlines} from './sideroads.js'
 import {blocked,cover,groundHeight,obstacle,onGrass,onStream,ploughed,pointBlocked,region} from './surfaces.js'
@@ -330,4 +331,28 @@ test('a snowmobile accelerates off the road, carves both ways and revs with the 
   run(1.5,{gas:true,steer:-1})
   expect(right).toBeGreaterThan(.5)
   expect(vehicle.angle).toBeCloseTo(-right)
+})
+
+test('a pro car drives the same map and stops, spin and all, at the hose tower',()=>{
+  vehicle.pro=rides.coupe.pro
+  expect(run(3,{gas:true})).toBeGreaterThan(8)
+  place(1584,-1119.8)
+  vehicle.pos.set(1584,groundHeight(1584,-1119.8),-1119.8);vehicle.angle=-Math.PI/2
+  run(6,{gas:true})
+  expect(Math.abs(vehicle.speed)).toBeLessThan(.5)
+  expect(Math.abs(body.yaw)).toBeLessThan(.2)
+  expect(vehicle.pos.x).toBeGreaterThan(1571)
+  run(2,{brake:true})
+  expect(vehicle.speed).toBeLessThan(-1)
+})
+
+test('a pro drift on the river ice is held by the countersteer and straightens on release',()=>{
+  vehicle.pro=rides.coupe.pro
+  vehicle.pos.set(620,groundHeight(620,-300),-300);vehicle.angle=0
+  run(3.5,{gas:true})
+  run(2.4,{gas:true,steer:1})
+  expect(vehicle.slip).toBeGreaterThan(.5)
+  expect(vehicle.slip).toBeLessThan(.85)
+  run(2.5,{gas:true})
+  expect(Math.abs(vehicle.slip)).toBeLessThan(.1)
 })

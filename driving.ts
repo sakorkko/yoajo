@@ -4,6 +4,7 @@ import {point,routeStart,section,length} from './stage.js'
 import town from './town.js'
 import {causeway,laneOffset,roads,type Profile} from './roads.js'
 import {coast,rides,type Input,type Ride} from './rides.js'
+import type {Spec} from './pro.js'
 // main.ts takes these from here, so that an edit to rides.ts swaps in live with this module.
 export {coast,rides}
 
@@ -50,6 +51,8 @@ export type Vehicle={
   impact:number
   // The snowmobiles' engine speed, and whether they run on snow or grass.
   rpm:number,soft:boolean
+  // Set while the ride is driven the pro way.
+  pro?:Spec
 }
 export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},impact:0,rpm:.15,soft:false}
 function rest(v:Vehicle){
@@ -58,7 +61,7 @@ function rest(v:Vehicle){
 // Swaps the ride at a standstill, wherever the vehicle is.
 export function mount(ride:Ride){
   rest(vehicle)
-  vehicle.ride=ride;vehicle.rpm=.15;vehicle.soft=false
+  vehicle.ride=ride;vehicle.rpm=.15;vehicle.soft=false;vehicle.pro=undefined
 }
 export function place(x:number,z:number,reverse=false){
   const v=vehicle

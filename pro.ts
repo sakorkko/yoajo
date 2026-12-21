@@ -1,0 +1,97 @@
+import {MathUtils} from 'three/webgpu'
+
+// The pro handling: a two-axle rear-drive car with momentum of its own. Each axle can push only as hard as the weight
+// on it times the grip of the ground, shared between driving, braking and cornering, so the tail steps out under
+// power, on a lifted throttle or with the handbrake, and has to be caught with the steering.
+// Lengths in metres from the centre of mass, force in N, power in W, inertia in kg m².
+export type Spec={mass:number,inertia:number,front:number,rear:number,height:number,power:number,force:number,lock:number}
+export const specs:Record<string,Spec>={
+  coupe:{mass:1400,inertia:2300,front:1.24,rear:1.38,height:.5,power:215e3,force:10500,lock:1.05},
+  w124:{mass:1500,inertia:2700,front:1.34,rear:1.46,height:.54,power:105e3,force:8200,lock:1},
+  bus:{mass:12500,inertia:13e4,front:3.6,rear:2.5,height:1.1,power:235e3,force:42e3,lock:.9},
+}
+export type Ground={grip:number,bite:number,drag:number}
+export const grounds={
+  summer:{grip:1.02,bite:12,drag:.15},
+  winter:{grip:.62,bite:9,drag:.2},
+  snow:{grip:.5,bite:7,drag:.6},
+  grass:{grip:.6,bite:7,drag:.7},
+  ice:{grip:.36,bite:9,drag:.05},
+}
+type Motion={speed:number,slip:number,angle:number,steer:number}
+type Controls={gas:boolean,brake:boolean,hand:boolean,input:number,lift?:number,drag?:number,nudge?:number}
+
+// What the car carries over between steps besides its velocity: turning rate, rear wheel surface speed, felt
+// acceleration along and across the car, and the driver's hands and foot.
+export const body={yaw:0,wheel:0,ax:0,ay:0,hands:0,foot:0}
+// How much faster than the car the driven wheels turn, in m/s; it revs the engine past the road speed.
+export const wheelspin=(v:{speed:number,pro?:Spec})=>v.pro?Math.max(0,Math.abs(body.wheel)-Math.abs(v.speed)):0
+const {damp,clamp,smoothstep}=MathUtils
+// Grip builds with slip, peaks and falls away to three quarters once the tyre slides.
+const curve=(s:number,bite:number)=>Math.sin(1.45*Math.atan(bite*s))
+
+export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas,brake,hand,input,lift=0,drag:extra=0,nudge=0}:Controls,dt:number){
+  const s=body
+  // Anything that parks the car (a teleport, a crash) also stops its spin.
+  if(!v.speed&&!v.slip){s.yaw=s.ax=s.ay=0;if(!gas)s.wheel=s.foot=0}
+  let x=v.speed*Math.cos(v.slip),y=-v.speed*Math.sin(v.slip)
+  s.hands=damp(s.hands,input,7,dt)
+
+  const base=c.front+c.rear,shift=c.mass*s.ax*c.height/base
+  const nf=clamp(c.mass*9.81*c.rear/base-shift,0,c.mass*9.81)*(1-.85*lift),nr=c.mass*9.81-nf
+  const ref=Math.max(Math.abs(x),3),fy=y+c.front*s.yaw,ry=y-c.rear*s.yaw
+
+  // Keys are all or nothing, so the driver balances the slide: past about 25° the foot eases off and the hands stop
+  // winding on more lock. A pulled handbrake overrides that and can spin the car.
+  const drift=x>1?Math.abs(v.slip):0,wide=hand?0:smoothstep(drift,.38,.8)
+  // With the wheel left alone the driver wants to go straight, and lets a fishtail die out.
+  const calm=hand?0:1-Math.min(1,Math.abs(s.hands)*2.5)
+  s.foot=damp(s.foot,gas?1-Math.max(.6*wide,.92*calm*smoothstep(drift,.03,.2)):0,gas?5:11,dt)
+  // Caster: once the tail slides the front wheels swing towards where the car is going; the hands steer from there.
+  const sliding=x>1?smoothstep(Math.abs(Math.atan2(ry,ref)),.04,.28):0
+  const reach=Math.max(.17,.66/(1+Math.abs(x)*.11))
+  const steer=clamp(s.hands*reach*(s.hands*v.slip>0?1-.8*wide:1)+1.04*sliding*Math.atan2(fy,ref),-c.lock,c.lock)
+  const turn=damp(v.steer*.38,steer,16,dt)
+  v.steer=turn/.38
+
+  const cos=Math.cos(turn),sin=Math.sin(turn),stopping=brake&&x>.4||gas&&x<-.4
+  const capF=grip*.97*nf,capR=grip*nr
+  const press=stopping?Math.sign(x)*Math.min(1,Math.abs(x)):0
+  const fl=-press*.9*capF
+  const ft=-capF*curve((fy*cos-x*sin)/ref,bite)*(stopping?.62:1)
+  const fx=fl*cos-ft*sin,fs=fl*sin+ft*cos
+
+  let push=0
+  if(gas&&x>=-.4)push=s.foot*Math.min(c.force,c.power/Math.max(1,Math.abs(s.wheel)))
+  else if(brake&&x<=.4&&x>-8)push=-.45*c.force
+  if(stopping)push-=press*.7*capR
+  // The wheel answers implicitly: its grip is far stiffer than a step is long.
+  const inertia=c.mass*.09
+  const pull=()=>{
+    const sx=(s.wheel-x)/ref,sy=ry/ref,m=Math.hypot(sx,sy)||1e-9,f=capR*curve(m,bite)/m
+    return [1.25*f*sx,-f*sy] as const // treads bite harder along than across
+  }
+  if(hand)s.wheel=damp(s.wheel,0,30,dt)
+  else s.wheel+=dt*(push-pull()[0])/(inertia+dt*1.25*capR*bite*1.45/ref)
+  // The rev limiter. Going straight at speed the driver feathers the throttle to just short of wheelspin.
+  const revs=Math.max(10,Math.abs(x)*(1.25+.75*(1-calm)*Math.min(1,drift*2.5))+4)
+  const top=MathUtils.lerp(revs,Math.abs(x)*1.06+1,calm*smoothstep(x,5,12))
+  s.wheel=clamp(s.wheel,-top,top)
+  const [rx,rs]=pull()
+
+  const ax=(fx+rx)/c.mass,ay=(fs+rs)/c.mass
+  s.ax=damp(s.ax,ax,9,dt);s.ay=damp(s.ay,ay,9,dt)
+  x+=ax*dt;y+=ay*dt
+  s.yaw+=((c.front*fs-c.rear*rs)/c.inertia+nudge)*dt
+  // What the tyres cannot catch in time: bleed off turning that only widens the slide, or that nobody asks for.
+  const settle=Math.max(s.yaw*v.slip>0?6*wide:0,x>4?2.2*calm:0)
+  s.yaw-=(s.yaw-ay/Math.max(4,Math.abs(x)))*Math.min(1,settle*dt)
+  const speed=Math.hypot(x,y),slow=(drag+extra+speed*speed*.0018)*dt
+  const keep=speed>slow?1-slow/speed:0
+  x*=keep;y*=keep
+  if(!gas&&!brake&&speed<.15){v.speed=v.slip=0;return}
+  const way=x<0?-1:1
+  v.speed=way*Math.hypot(x,y)
+  v.slip=Math.atan2(-way*y,way*x+1e-9)+s.yaw*dt
+  v.angle+=s.yaw*dt
+}

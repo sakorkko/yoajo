@@ -154,8 +154,8 @@ export function playableBus(coaches:T.Group[],brakes:T.Material):RideModel&{live
   }
   return {
     group,livery,contacts:tyres(wheels,.3),
-    animate(v,{travelled}){
-      turnWheels(wheels,v,travelled,.52)
+    animate(v,frame){
+      turnWheels(wheels,v,frame,.52)
       wheelie(liftOf(v))
     },
     camera(camera,v,view){

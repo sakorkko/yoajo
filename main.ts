@@ -31,6 +31,7 @@ import {atmosphere,windSpeed} from './atmosphere.js'
 import {trails} from './trails.js'
 import {createSnowFx} from './snowfx.js'
 import * as driving from './driving.js'
+import {body as felt,wheelspin} from './pro.js'
 import {canEnterCar,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest}=driving
 import {altitude} from './elevation.js'
@@ -235,6 +236,19 @@ function ensureRide(name:RideName,warm=true){
   }
   return p
 }
+// Pro handling exists for the cars and the bus; the other rides always handle the easy way.
+let pro=localStorage.getItem('yoajo.handling')==='pro'
+function setHandling(on:boolean){
+  pro=on
+  localStorage.setItem('yoajo.handling',on?'pro':'easy')
+  v.pro=on?v.ride.pro:undefined
+  felt.yaw=felt.ax=felt.ay=0;felt.wheel=v.speed
+  put(el('handling'),on?'handlingPro':'handlingEasy')
+  el('handling').setAttribute('aria-pressed',String(on))
+  el('handling').hidden=!v.ride.pro
+  trial.ride(rideName+(v.pro?'.pro':''),model.group)
+}
+el('handling').onclick=()=>setHandling(!pro)
 function applyRide(name:RideName){
   audio?.silence()
   const landing=v.ride.flies&&!rides[name].flies
@@ -249,7 +263,7 @@ function applyRide(name:RideName){
   for(const id of ['paint','neon'] as const)el(id).hidden=(el(id).previousElementSibling as HTMLElement).hidden=!options.includes(id)
   el('livery').hidden=!options.includes('livery')
   drivers.reset()
-  trial.ride(name,model.group)
+  setHandling(pro)
   localStorage.setItem('yoajo.ride',name)
   if(v.road&&(landing||v.airborne||wide&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v)))){
     lastMap=-1
@@ -376,7 +390,7 @@ function setSounds(old:boolean){
 }
 el('sounds').onclick=()=>setSounds(!classic)
 setSounds(classic)
-let lastMap=-1,lockReleasedAt=0
+let lastMap=-1,lockReleasedAt=0,squat=0
 
 function exitPointerLock(){
   if(document.pointerLockElement===world)document.exitPointerLock()
@@ -727,7 +741,7 @@ function render(dt:number){
   const input:Input=walker.active?coast:{gas,brake,hand:slide,steer,shift}
   const tuning=mode.open==='garage',mounted=!walker.active
   const wasAirborne=v.airborne
-  let travelled=0,engine=v.ride.engine(v,input)
+  let travelled=0,driven=0,engine=v.ride.engine(v,input)
   if(!tuning){
     if(walker.active){
       const forward=Number(gas)-Number(brake)
@@ -749,6 +763,7 @@ function render(dt:number){
         herd.step(step,v,nearest)
       }
       if(wasAirborne&&!v.airborne&&!muted)audio?.thump(.65)
+      driven=v.pro?felt.wheel*dt:travelled
       engine=v.ride.engine(v,input)
       hud(engine)
       if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
@@ -765,18 +780,19 @@ function render(dt:number){
   const path=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24):slope
   // Level the axles with the landing surface before the nose digs in.
   const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y,!!skis):2
-  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x,path,banked?10:13,dt),T.MathUtils.smoothstep(clearance,0,2))
+  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x-squat,path,banked?10:13,dt),T.MathUtils.smoothstep(clearance,0,2))
   const bank=v.airborne?0:rawBank
   car.position.copy(p);car.position.y+=.028
   car.scale.y=1-v.dip*v.ride.squash
   if(flies)car.rotation.set(0,-angle,0)
   else{
-    const roll=bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003)
-    car.rotation.set(pitch,-angle,T.MathUtils.damp(car.rotation.z,roll,banked?10:14,dt),'YXZ')
+    const roll=bank-(v.pro?felt.ay*.006:v.steer*Math.min(.047,Math.abs(v.speed)*.003))
+    squat=v.pro&&!v.airborne?felt.ax*.0025:0
+    car.rotation.set(pitch+squat,-angle,T.MathUtils.damp(car.rotation.z,roll,banked?10:14,dt),'YXZ')
   }
   const braking=!flies&&mounted&&(brake||slide)
   brakes.color.set(braking?'#ff6655':'#ff0625')
-  model.animate(v,{dt,travelled,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&view!==2})
+  model.animate(v,{dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&view!==2})
   person.update(walker,dt)
   if(walker.active&&!tuning){
     updateFootCamera(walker,camera,dt)
@@ -790,7 +806,7 @@ function render(dt:number){
   const {idle}=v.ride
   if(!tuning&&(mounted||idle)){
     const volume=(mounted?1:idle!)*Math.min(1,4.7/camera.position.distanceTo(p))
-    audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slide,slip:v.slip,gear:engine.gear,muted,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
+    audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slide,slip:Math.max(Math.abs(v.slip),Math.min(.3,wheelspin(v)*.03)),gear:engine.gear,muted,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2

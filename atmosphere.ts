@@ -104,6 +104,9 @@ function auroraEnvelope(t: number) {
   return T.MathUtils.smoothstep(wave, -.18, .72)
 }
 
+// Shared weather wind speed uniform (bleeds along +X) for chimney smoke drift.
+export const windSpeed = uniform(.4)
+
 // The same sky supplies the distant background and the car's reflection probe.
 export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const offset = new T.Vector3(-82, 29, 50)
@@ -278,12 +281,14 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
       swayT += dt * cur.sway
       snowDrop.value = drop
       snowWind.value = wind
+      windSpeed.value = cur.wind
       snowSway.value = swayT
       snowDensity.value = cur.snow
       snowSize.value = cur.snowSize
       snowAlpha.value = T.MathUtils.smoothstep(cur.snow, 0, .08)
       snowfall.visible = cur.snow > .003
     } else {
+      windSpeed.value = .4
       auroraLevel.value = 0
       cloudFloor.value = .45
       cloudAlpha.value = .78

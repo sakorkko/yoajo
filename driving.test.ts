@@ -353,6 +353,6 @@ test('a pro drift on the river ice is held by the countersteer and straightens o
   run(2.4,{gas:true,steer:1})
   expect(vehicle.slip).toBeGreaterThan(.5)
   expect(vehicle.slip).toBeLessThan(.85)
-  run(2.5,{gas:true})
+  run(2.5)
   expect(Math.abs(vehicle.slip)).toBeLessThan(.1)
 })

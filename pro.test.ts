@@ -72,3 +72,26 @@ test('throttle and steering from a standstill pull away into a drift that gains 
     expect(v.slip,car+' on '+on).toBeGreaterThan(.4)
   }
 })
+test('in a drift the throttle alone holds the angle and the opposite key trims it',()=>{
+  roll(14)
+  run(2,'winter',{gas:true,input:1})
+  const full=v.slip
+  run(1,'winter',{gas:true})
+  expect(v.slip).toBeGreaterThan(full-.12)
+  run(.3,'winter',{gas:true,input:-1})
+  run(.7,'winter',{gas:true})
+  expect(v.slip).toBeLessThan(full-.25)
+  expect(v.slip).toBeGreaterThan(.2)
+})
+test('letting go of everything closes a drift evenly, without a whip or an overshoot',()=>{
+  roll(14)
+  run(2,'winter',{gas:true,input:1})
+  let last=v.slip,fastest=0
+  for(let i=0;i<120;i++){
+    run(1/60,'winter',{})
+    fastest=Math.max(fastest,(last-v.slip)*60);last=v.slip
+  }
+  expect(fastest).toBeLessThan(1)
+  expect(v.slip).toBeGreaterThan(-.02)
+  expect(v.slip).toBeLessThan(.06)
+})

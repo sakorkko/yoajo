@@ -1,19 +1,22 @@
 # Seurantalo, the dark-red timber hall on Museotie. Drawn from the hall's NW corner, +X south along the hall, +Y east; Museotie is to +Y.
 # at() moves it so the model's origin is the north porch's NW corner, the first vertex of the town.json outline.
 def at(m) = m | move(2.5,2.2,0)
-def red(m) = at(m) | mat("boards", color=(0.42,0.165,0.165), roughness=0.9)
-def seam(m) = at(m) | mat("board_gaps", color=(0.27,0.1,0.105), roughness=0.95)
+def red(m) = at(m) | mat("boards", color=(0.38,0.14,0.14), roughness=0.9)
+def seam(m) = at(m) | mat("board_gaps", color=(0.24,0.085,0.09), roughness=0.95)
 def white(m) = at(m) | mat("white", color=(0.902,0.902,0.886), roughness=0.65)
-def felt(m) = at(m) | mat("felt", color=(0.486,0.486,0.494), roughness=0.95)
+def felt(m) = at(m) | mat("felt", color=(0.43,0.43,0.445), roughness=0.95)
+def felt_seam(m) = at(m) | mat("felt_seam", color=(0.31,0.31,0.325), roughness=0.96)
 def edge(m) = at(m) | mat("weathered", color=(0.6,0.55,0.51), roughness=0.95)
 def concrete(m) = at(m) | mat("concrete", color=(0.55,0.54,0.52), roughness=0.9)
 def wood(m) = at(m) | mat("deck", color=(0.47,0.45,0.42), roughness=0.95)
 def black(m) = at(m) | mat("black", color=(0.17,0.173,0.188), roughness=0.6)
 def metal(m) = at(m) | mat("galvanized", color=(0.62,0.64,0.66), metallic=0.32, roughness=0.5)
-def glass(m) = at(m) | mat("glass", color=(0.184,0.227,0.267), emissive=(0.04,0.06,0.07), roughness=0.15)
-def lit(m) = at(m) | mat("lit", color=(0.93,0.84,0.66), emissive=(0.62,0.48,0.28), roughness=0.3)
-def curtain(m) = at(m) | mat("curtain", color=(0.95,0.9,0.8), emissive=(0.36,0.29,0.19), roughness=0.9)
-def lamp(m) = at(m) | mat("light", color=(1,0.97,0.88), emissive=(1,0.86,0.62))
+def glass(m) = at(m) | mat("glass", color=(0.11,0.15,0.19), emissive=(0.02,0.035,0.05), roughness=0.14, metallic=0.15)
+def lit(m) = at(m) | mat("lit", color=(0.9,0.77,0.54), emissive=(0.36,0.25,0.13), roughness=0.3)
+def lit_dim(m) = at(m) | mat("lit_dim", color=(0.82,0.70,0.50), emissive=(0.18,0.12,0.07), roughness=0.3)
+def curtain(m) = at(m) | mat("curtain", color=(0.88,0.81,0.68), emissive=(0.19,0.14,0.08), roughness=0.9)
+def lamp(m) = at(m) | mat("light", color=(1,0.92,0.78), emissive=(0.9,0.74,0.48))
+def sign_red(m) = at(m) | mat("sign_red", color=(0.48,0.12,0.12), roughness=0.55)
 # Faces: m is drawn facing -Y with u along +X; these turn it onto walls facing north (-X), east (+Y) and south (+X).
 def north(m,x,y) = m | rot(0,0,-90) | move(x,y,0)
 def east(m,x,y) = m | rot(0,0,180) | move(x,y,0)
@@ -47,6 +50,8 @@ corners = white(union([box(0.31,0.31,5.1,at=[(0.1,9.6,2.65),(33.4,9.6,2.65),(33.
 
 # Felt roofs with weathered eaves and rake boards; the porch roof is a shallow hip against the gable with a white fascia.
 roofs = felt(union([alongx([(-0.45,5.22),(4.85,8.94),(10.15,5.22),(10.15,5.08),(4.85,8.8),(-0.45,5.08)],-0.35,33.85), alongy([(3.05,5.22),(7.6,8.41),(12.15,5.22),(12.15,5.08),(7.6,8.27),(3.05,5.08)],-2.75,4.3)]))
+# Felt roll overlap strips running down the main slopes catch low moonlight and snow texture.
+roof_seams = felt_seam(union([alongx([(y,5.22+0.701*min(y+0.45,10.15-y)),(y+0.04,5.22+0.701*min(y+0.49,10.15-y-0.04)),(y+0.04,5.14+0.701*min(y+0.49,10.15-y-0.04)),(y,5.14+0.701*min(y+0.45,10.15-y))],-0.35,33.85) for y in [0.6,1.8,3.0,4.2,5.5,6.7,7.9,9.1]]))
 _rake = [(-0.47,5.2),(4.85,8.93),(10.17,5.2),(10.17,5),(4.85,8.73),(-0.47,5)]
 eaves = edge(union([alongx(_rake,-0.39,-0.34), alongx(_rake,33.84,33.89), alongy([(3.03,5.2),(7.6,8.4),(12.17,5.2),(12.17,5),(7.6,8.2),(3.03,5)],-2.79,-2.74), box(34.2,0.05,0.2,at=(16.75,10.16,5.11)), box(21.7,0.05,0.2,at=(23,-0.46,5.11))]))
 porch_roof = at(loft([(3.94,[(-2.97,-2.67),(3.4,-2.67),(3.4,7.57),(-2.97,7.57)]),(4.48,[(-0.1,-0.2),(3.4,-0.2),(3.4,5),(-0.1,5)])])) | mat("porch_felt", color=(0.24,0.24,0.25), roughness=0.95)
@@ -64,13 +69,17 @@ _small = [1.25,4,7.4,28.15,31.1]
 _tall = [14.85,18.05,21.35,24.35]
 def ground(m) = union([east(m,x,9.7) for x in _small] + [north(m,0,8.1), north(m,-2.5,5.1), north(m,-2.5,2.1)])
 small_frames = white(ground(sash(0.85,1.36,3.0)))
-small_panes = glass(ground(pane(0.85,1.36,3.0)))
+small_panes = glass(union([east(pane(0.85,1.36,3.0),x,9.7) for x in [1.25,7.4,28.15,31.1]] + [north(pane(0.85,1.36,3.0),-2.5,5.1), north(pane(0.85,1.36,3.0),-2.5,2.1)]))
+small_lit = lit_dim(union([east(pane(0.85,1.36,3.0),4,9.7), north(pane(0.85,1.36,3.0),0,8.1)]))
 tall_frames = white(union([east(grid(1.16,1.4,4.3,4,6),x,9.7) for x in _tall]))
-tall_panes = lit(union([east(pane(1.16,1.4,4.3),x,9.7) for x in _tall]))
+tall_panes = lit(union([east(pane(1.16,1.4,4.3),x,9.7) for x in [14.85,21.35,24.35]]))
+tall_panes_dim = lit_dim(east(pane(1.16,1.4,4.3),18.05,9.7))
 tall_drapes = curtain(union([east(drapes(1.16,1.4,4.3),x,9.7) for x in _tall]))
 attic_frames = white(union([north(grid(0.8,4.85,6.1,3,4),0,5.75), north(casing(0.8,4.85,6.1),0,4), north(rim(0.8,4.85,6.1),0,4), south(grid(0.9,5.6,6.85,2,3),33.5,4.95)]))
-attic_panes = glass(union([north(pane(0.8,4.85,6.1),0,y) for y in [5.75,4]] + [south(pane(0.9,5.6,6.85),33.5,4.95)]))
+attic_panes = glass(union([north(pane(0.8,4.85,6.1),0,4), south(pane(0.9,5.6,6.85),33.5,4.95)]))
+attic_lit = lit_dim(north(pane(0.8,4.85,6.1),0,5.75))
 gable_vent = white(north(cyl(0.13,0.08,segs=20,axis=y,at=(0,-0.04,7.15)),0,4.85))
+gable_lamp = lamp(north(box(0.12,0.09,0.16,at=(0,-0.09,6.65)),0,4.85))
 
 # Porch door facing the road in the corner, its lantern, the wooden deck with steps down to the north.
 door = white(east(union([box(0.88,0.06,2.06,at=(0,-0.04,1.67)), box(0.17,0.13,2.2,at=[(-0.565,-0.065,1.72),(0.565,-0.065,1.72)]), box(1.3,0.15,0.2,at=(0,-0.075,2.86)), box(1.42,0.22,0.06,at=(0,-0.11,2.99))] + [box(0.62,0.02,h,at=(0,-0.075,z)) for (z,h) in [(1.1,0.6),(2.1,0.9)]]),-0.85,7.1))
@@ -81,8 +90,9 @@ deck_gaps = black(box(1.76,0.015,0.02,at=[(-0.875,7.25+i*0.15,0.613) for i in ra
 lantern = lamp(box(0.13,0.13,0.24,at=(-1.87,7.28,2.5)))
 lantern_frame = white(union([cone(0.14,0.03,0.14,segs=6,at=(-1.87,7.28,2.69)), box(0.17,0.17,0.04,at=(-1.87,7.28,2.37)), box(0.04,0.2,0.04,at=(-1.87,7.18,2.28)), box(0.08,0.03,0.2,at=(-1.87,7.11,2.28)), box(0.025,0.025,0.26,at=[(-1.87+i*0.07,7.28+j*0.07,2.5) for (i,j) in [(-1,-1),(-1,1),(1,-1),(1,1)]])]))
 sticker = at(box(0.18,0.02,0.26,at=(-2.39,7.16,2.4))) | mat("sticker", color=(0.1,0.3,0.6), roughness=0.5)
-# Both name plates stay blank: no photo is sharp enough to read them.
-plates = white(union([north(box(0.5,0.03,0.22,at=(0,-0.035,2.75)),0,9.1), east(box(0.5,0.03,0.2,at=(0,-0.035,2.75)),32.75,9.7)]))
+# North gable plate reads "TERVOLTALO" (verified from seurantalo/sign.png); the south-end east plate stays blank.
+plates = white(union([north(box(0.68,0.04,0.20,at=(0,-0.055,2.75)),0,9.10), east(box(0.5,0.04,0.2,at=(0,-0.045,2.75)),32.75,9.7)]))
+plate_text = sign_red(north(text3d("TERVOLTALO",height=0.062,depth=0.015) | rot(90,0,0) | move(0,-0.082,2.75),0,9.10))
 
 # Ridge: slab chimney, the square chimney with its steel stack, a vent pipe, and the walkway from the slab chimney to the north gable.
 chimneys = black(union([box(0.55,1.1,1.9,at=(11.4,4.75,9)), box(0.63,1.18,0.06,at=(11.4,4.75,9.97)), box(0.95,0.95,1.5,at=(5.9,4.8,8.9)), cyl(0.09,1,segs=12,at=(8.1,5.1,9.1)), cyl(0.14,0.22,segs=12,at=(8.1,5.1,9.65)), box(0.36,0.36,3.4,at=(-0.62,1.1,5.7))]))

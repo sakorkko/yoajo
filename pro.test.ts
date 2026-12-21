@@ -1,0 +1,63 @@
+import {beforeEach,expect,test} from 'vitest'
+import {body,grounds,ride,specs} from './pro.js'
+
+const v={speed:0,slip:0,angle:0,steer:0}
+beforeEach(()=>{
+  Object.assign(v,{speed:0,slip:0,angle:0,steer:0})
+  Object.assign(body,{yaw:0,wheel:0,ax:0,ay:0,hands:0,foot:0})
+})
+function run(seconds:number,on:keyof typeof grounds,{gas=false,brake=false,hand=false,input=0},car='coupe'){
+  let widest=0
+  for(let t=0;t<seconds;t+=1/120){
+    ride(v,specs[car]!,grounds[on],{gas,brake,hand,input},1/120)
+    widest=Math.max(widest,Math.abs(v.slip))
+  }
+  return widest
+}
+const roll=(speed:number)=>{v.speed=body.wheel=speed}
+
+test('throttle and steering hold a drift in winter, and letting go straightens it',()=>{
+  roll(15)
+  expect(run(6,'winter',{gas:true,input:1})).toBeLessThan(1)
+  expect(v.slip).toBeGreaterThan(.45)
+  expect(v.speed).toBeGreaterThan(10)
+  run(2.5,'winter',{})
+  expect(Math.abs(v.slip)).toBeLessThan(.06)
+})
+test('steering the other way flicks the car into the opposite drift',()=>{
+  roll(15)
+  run(4,'ice',{gas:true,input:1})
+  run(4,'ice',{gas:true,input:-1})
+  expect(v.slip).toBeLessThan(-.35)
+  expect(v.speed).toBeGreaterThan(8)
+})
+test('the handbrake throws the tail out',()=>{
+  roll(17)
+  expect(run(.8,'summer',{hand:true,input:1})).toBeGreaterThan(.35)
+})
+test('a gentle correction does not start a slide',()=>{
+  roll(22)
+  expect(run(.25,'winter',{gas:true,input:1})).toBeLessThan(.1)
+  expect(run(3,'winter',{gas:true})).toBeLessThan(.17)
+  expect(Math.abs(v.slip)).toBeLessThan(.03)
+})
+test('the slicker the ground, the longer the stop and the slower the start',()=>{
+  const stop=(['summer','winter','ice'] as const).map(on=>{
+    roll(20);v.slip=0
+    let d=0
+    while(v.speed>.5){ride(v,specs.coupe!,grounds[on],{gas:false,brake:true,hand:false,input:0},1/120);d+=v.speed/120}
+    return d
+  })
+  expect(stop[1]).toBeGreaterThan(stop[0]!*1.3)
+  expect(stop[2]).toBeGreaterThan(stop[1]!*1.3)
+})
+test('every pro vehicle pulls away on every ground and backs up from a standstill',()=>{
+  for(const car of Object.keys(specs))for(const on of Object.keys(grounds) as (keyof typeof grounds)[]){
+    v.speed=v.slip=0
+    run(4,on,{gas:true},car)
+    expect(v.speed,car+' on '+on).toBeGreaterThan(2)
+    v.speed=v.slip=0
+    run(3,on,{brake:true},car)
+    expect(v.speed,car+' backing on '+on).toBeLessThan(-1)
+  }
+})

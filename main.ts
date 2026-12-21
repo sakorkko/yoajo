@@ -29,6 +29,7 @@ import {atmosphere,windSpeed} from './atmosphere.js'
 import {trails} from './trails.js'
 import {createSnowFx} from './snowfx.js'
 import * as driving from './driving.js'
+import {body as felt,specs} from './pro.js'
 import {canEnterCar,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,network,mainRoad,place,drive,nearest}=driving
 import {altitude} from './elevation.js'
@@ -240,6 +241,19 @@ function ensureRide(name:RideName,warm=true){
   if(!p){p=buildRide(name,warm);rideLoads.set(name,p)}
   return p
 }
+// Pro handling exists for the cars and the bus; the other rides always handle the easy way.
+let pro=localStorage.getItem('yoajo.handling')==='pro'
+function setHandling(on:boolean){
+  pro=on
+  localStorage.setItem('yoajo.handling',on?'pro':'easy')
+  v.pro=on?specs[rideName]:undefined
+  felt.yaw=felt.ax=felt.ay=0;felt.wheel=v.speed
+  put(el('handling'),on?'handlingPro':'handlingEasy')
+  el('handling').setAttribute('aria-pressed',String(on))
+  el('handling').hidden=!specs[rideName]
+  trial.ride(rideName+(v.pro?'.pro':''),rides[rideName]!.group)
+}
+el('handling').onclick=()=>setHandling(!pro)
 function applyRide(name:RideName){
   audio?.silence()
   const active=name==='trike',leavingHeli=ride===heli&&name!=='heli'
@@ -255,7 +269,7 @@ function applyRide(name:RideName){
   el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=v.sled||v.bus||Boolean(heli?.group.visible)
   el('livery').hidden=!v.bus
   drivers.reset()
-  trial.ride(name,rides[name]!.group)
+  setHandling(pro)
   v.cycling=active
   el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.sled||v.bus||Boolean(heli?.group.visible)
   v.speed=v.slip=v.steer=v.lift=v.vy=v.dip=0
@@ -367,7 +381,7 @@ function setSounds(old:boolean){
 }
 el('sounds').onclick=()=>setSounds(!classic)
 setSounds(classic)
-let lastMap=-1,lockReleasedAt=0
+let lastMap=-1,lockReleasedAt=0,squat=0,swing=0
 
 function exitPointerLock(){
   if(document.pointerLockElement===world)document.exitPointerLock()
@@ -744,11 +758,13 @@ function hud(gas:boolean,slide:boolean){
   el('street').textContent=ride===heli&&heli?.height?t('airborne'):streetName(v.pos,v.road!)
   el('odo').textContent=decimal(v.km,2)+' KM'
   const km=Math.round(Math.abs(v.speed)*3.6),gear=Math.min(6,1+Math.floor(km/33))
-  const rpm=v.sled?sled!.rpm:ride===heli?km/152:v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
+  // A spinning rear wheel revs the engine past the road speed.
+  const spin=v.pro?Math.max(0,Math.abs(felt.wheel)-Math.abs(v.speed)):0
+  const rpm=v.sled?sled!.rpm:ride===heli?km/152:v.cycling?km/36:Math.min(1,(km+spin*3.6+6)/(gear*33+5))
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
-  el('gear').textContent=ride===heli?Math.round(heli!.height)+' M':v.cycling?'P':v.speed<0?'R':v.sled?'D':km?String(gear):'N'
+  el('gear').textContent=ride===heli?Math.round(heli!.height)+' M':v.cycling?'P':(v.pro?felt.wheel:v.speed)<0?'R':v.sled?'D':km?String(gear):'N'
   el('speed').textContent=String(km).padStart(3,'0')
-  if(!v.sled)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted,vehicle:rideName,surface:cover(v.pos.x,v.pos.z,v.pos.y),winter,weather:worldWeather(),cues:cues()})
+  if(!v.sled)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:Math.max(Math.abs(v.slip),Math.min(.3,spin*.03)),gear,muted,vehicle:rideName,surface:cover(v.pos.x,v.pos.z,v.pos.y),winter,weather:worldWeather(),cues:cues()})
 }
 function render(dt:number){
   if(photoMode?.active){photoMode.update(dt);renderer.render(scene,camera);return}
@@ -782,7 +798,7 @@ function render(dt:number){
       }
       if(wasAirborne&&!v.airborne&&!muted)audio?.thump(.65)
       if(flying)v.road=nearest(v.pos.x,v.pos.z)
-      for(const wheel of wheels)wheel.rotation.x-=travelled/(v.bus?.52:.34)
+      wheels.forEach((wheel,i)=>wheel.rotation.x-=(v.pro&&i>1?felt.wheel*dt:travelled)/(v.bus?.52:.34))
       if(v.cycling&&gas&&!brake&&(!slide||shift))trike!.pedal(travelled)
       hud(gas,slide)
       if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
@@ -799,7 +815,7 @@ function render(dt:number){
   const path=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24):slope
   // Level the axles with the landing surface before the nose digs in.
   const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y,v.sled):2
-  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x,path,banked?10:13,dt),T.MathUtils.smoothstep(clearance,0,2))
+  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x-squat,path,banked?10:13,dt),T.MathUtils.smoothstep(clearance,0,2))
   const bank=v.airborne?0:rawBank
   car.position.copy(p);car.position.y+=.028
   car.scale.y=1-v.dip*(v.bus?.25:.6)
@@ -807,8 +823,9 @@ function render(dt:number){
     car.rotation.set(0,-angle,0)
     heli!.animate(v,walker.active?0:dt)
   }else{
-    const roll=bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003)
-    car.rotation.set(pitch,-angle,T.MathUtils.damp(car.rotation.z,roll,banked?10:14,dt),'YXZ')
+    const roll=bank-(v.pro?felt.ay*.006:v.steer*Math.min(.047,Math.abs(v.speed)*.003))
+    squat=v.pro&&!v.airborne?felt.ax*.0025:0
+    car.rotation.set(pitch+squat,-angle,T.MathUtils.damp(car.rotation.z,roll,banked?10:14,dt),'YXZ')
     if(!v.sled)wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.38
   }
   const braking=!flying&&!walker.active&&(brake||slide)
@@ -837,7 +854,9 @@ function render(dt:number){
   }else if(v.sled){
     sled!.camera(camera,v,orbit,view,tuning,pitch)
   }else{
-    const follow=angle+orbit+(view===2?0:-v.slip*.85)
+    // In a pro spin the slip flips sign as the car passes sideways; its double-angle sine does not jump there.
+    swing=v.pro?T.MathUtils.damp(swing,.45*Math.sin(2*v.slip),8,dt):v.slip*.85
+    const follow=angle+orbit-(view===2?0:swing)
     const hood=!tuning&&view===2
     const back=v.bus?(hood?-6.24:(tuning?15:view?20:14)+Math.max(0,1-camera.aspect)*10):v.cycling?(hood?-.27:tuning?3.2:view?6:4.45):hood?-1.35:(tuning?6.7:view?10:6.85)+Math.max(0,1-camera.aspect)*4.5
     const height=v.bus?(hood?2.54+lift*6:tuning?3.5:view?8:4.85):v.cycling?(hood?1.64+lift*.28:tuning?1.22:view?3.1:1.98):hood?1.39+lift*.54:tuning?1.62:view?4.6:2.48

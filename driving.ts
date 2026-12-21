@@ -7,6 +7,7 @@ import {winter} from './season.js'
 import {point,routeStart,section,length,mainBankHeight} from './stage.js'
 import town from './town.js'
 import {causeway,laneOffset,roads,type Profile} from './roads.js'
+import {body,grounds,ride,type Spec} from './pro.js'
 
 export const network=new Path2D()
 export const mainRoad=new Path2D()
@@ -41,7 +42,7 @@ export function nearest(x:number,z:number){
   return {x:x0,z:z0,street,distance:Math.sqrt(best)}
 }
 
-export type Vehicle={pos:Vector3,speed:number,vy:number,airborne:boolean,dip:number,angle:number,steer:number,slip:number,lift:number,km:number,road?:ReturnType<typeof nearest>,bus:boolean,cycling:boolean,sled:boolean}
+export type Vehicle={pos:Vector3,speed:number,vy:number,airborne:boolean,dip:number,angle:number,steer:number,slip:number,lift:number,km:number,road?:ReturnType<typeof nearest>,bus:boolean,cycling:boolean,sled:boolean,pro?:Spec}
 export const vehicle:Vehicle={pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,bus:false,cycling:false,sled:false}
 export const bankClip={left:0,right:0}
 // Most speed a hit against something solid took off since main.ts last cleared it, for the bump sound.
@@ -53,6 +54,20 @@ function bankDepth(x:number,z:number){
   const sRise=Number.isFinite(sb)?sb-(base-.78):0
   const mRise=Number.isFinite(mb)?mb-(base-.52):0
   return Math.max(0,Math.min(1,Math.max(sRise,mRise)))
+}
+// How deep each front corner is in a winter snowbank, and how hard that holds the car back, in m/s².
+function clip(v:Vehicle,speed:number,soft:boolean){
+  let left=0,right=0
+  if(winter&&!v.sled&&speed>4){
+    const {x,z}=v.pos,c=Math.cos(v.angle),s=Math.sin(v.angle)
+    const hw=v.bus?1.17:.82,fz=v.bus?-3.65:-1.35
+    left=bankDepth(x-hw*c-fz*s,z-hw*s+fz*c)
+    right=bankDepth(x+hw*c-fz*s,z+hw*s+fz*c)
+    if(left<.05)left=0
+    if(right<.05)right=0
+  }
+  bankClip.left=left;bankClip.right=right
+  return Math.max(left,right)*(1.35+speed*.18)*(soft?.4:1)
 }
 export function place(x:number,z:number,reverse=false){
   const v=vehicle
@@ -73,13 +88,27 @@ export function place(x:number,z:number,reverse=false){
 
 export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:number,wheelie=false){
   const v=vehicle,p=v.pos
-  if(v.airborne){bankClip.left=bankClip.right=0;return advance(v,dt,v.angle)}
+  if(v.airborne){
+    bankClip.left=bankClip.right=0
+    const angle=v.angle
+    // A pro car keeps turning in the air, on an unchanged course.
+    if(v.pro){v.angle+=body.yaw*dt;v.slip+=body.yaw*dt}
+    return advance(v,dt,angle)
+  }
   const speed=Math.abs(v.speed)
-  v.steer=MathUtils.damp(v.steer,input,10,dt)
   const oldAngle=v.angle
   const ground=cover(p.x,p.z,p.y),grass=ground==='grass'||ground==='snow',ice=ground==='ice'
   const raised=wheelie&&!brake&&v.speed>1
   v.lift=MathUtils.damp(v.lift,raised?1:0,raised?4:6,dt)
+  if(v.pro){
+    const drag=clip(v,speed,grass),nudge=(bankClip.right-bankClip.left)*Math.min(1,speed/12)*1.4
+    ride(v,v.pro,grounds[ground==='road'||ground==='solid'?winter?'winter':'summer':ground],{gas,brake,hand,input,lift:v.lift,drag,nudge},dt)
+    const before=v.speed,step=advance(v,dt,oldAngle)
+    // advance changes the speed only on a hit, which also knocks the spin out of the car.
+    if(v.speed!==before){body.yaw*=.3;body.wheel=v.speed}
+    return step
+  }
+  v.steer=MathUtils.damp(v.steer,input,10,dt)
   const combo=wheelie&&hand&&!brake
   const momentum=v.cycling?MathUtils.smoothstep(v.speed,1,5):MathUtils.smoothstep(v.speed,3,12)
   const slide=combo||(!v.cycling&&hand)?momentum:0
@@ -93,18 +122,7 @@ export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:num
     v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),dt*(hand&&!combo?5:resistance+slide*.6))
     yaw=steering*Math.sign(v.speed)*Math.min(speed*.39,1.52)
   }else{
-    let clipL=0,clipR=0
-    if(winter&&!v.sled&&speed>4){
-      const c=Math.cos(oldAngle),s=Math.sin(oldAngle)
-      const hw=v.bus?1.17:.82,fz=v.bus?-3.65:-1.35
-      clipL=bankDepth(p.x-hw*c-fz*s,p.z-hw*s+fz*c)
-      clipR=bankDepth(p.x+hw*c-fz*s,p.z+hw*s+fz*c)
-      if(clipL<.05)clipL=0
-      if(clipR<.05)clipR=0
-    }
-    bankClip.left=clipL;bankClip.right=clipR
-    const bankMax=Math.max(clipL,clipR)
-    const bankDrag=bankMax*(1.35+speed*.18)*(grass?.4:1)
+    const bankDrag=clip(v,speed,grass)
     const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:(v.bus?5.8:9.3)-speed*.1):0
     const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
     const drag=(hand?handDrag:.84)+speed*speed*.0027+(grass?1.2+speed*.19:0)+bankDrag
@@ -112,7 +130,7 @@ export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:num
     v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
 
     const turn=steering*Math.sign(v.speed)*Math.min(speed*(v.bus?.098:.217),v.bus?.92:1.9,22/Math.max(1,speed))
-    yaw=turn*(grass?.78:1)*(1+slide*(v.bus?.86:.33))+(clipR-clipL)*Math.sign(v.speed)*Math.min(1,speed/12)*.48
+    yaw=turn*(grass?.78:1)*(1+slide*(v.bus?.86:.33))+(bankClip.right-bankClip.left)*Math.sign(v.speed)*Math.min(1,speed/12)*.48
     rollingSlip=steering*Math.min(ice?.4:.2,speed*(grass?.012:ice?.02:.004))
   }
   // With the rear tyres sliding, the body rotates faster than the direction of travel.

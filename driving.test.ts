@@ -1,5 +1,6 @@
 import {beforeEach,expect,test} from 'vitest'
 import {advance,bankClip,drive,place,vehicle} from './driving.js'
+import {body,specs} from './pro.js'
 import {heading,kerbOffset,point,ring} from './stage.js'
 import {at,outlines} from './sideroads.js'
 import {blocked,cover,groundHeight,obstacle,onGrass,onStream,pointBlocked,region} from './surfaces.js'
@@ -16,6 +17,7 @@ function run(seconds:number,{gas=false,brake=false,hand=false,input=0}={}){
 beforeEach(()=>{
   setWinter(true)
   vehicle.bus=vehicle.cycling=false
+  vehicle.pro=undefined
   const start=point(432)
   place(start.x,start.z)
 })
@@ -295,4 +297,28 @@ test('clipping a winter snowbank slows the car and nudges yaw toward the bank',(
   expect(cold.peakRight).toBeGreaterThan(.05)
   expect(cold.speed).toBeLessThan(warm.speed-.05)
   expect(cold.dAngle).toBeGreaterThan(warm.dAngle+.005)
+})
+
+test('a pro car drives the same map and stops, spin and all, at the hose tower',()=>{
+  vehicle.pro=specs.coupe
+  expect(run(3,{gas:true})).toBeGreaterThan(8)
+  place(1584,-1119.8)
+  vehicle.pos.set(1584,groundHeight(1584,-1119.8),-1119.8);vehicle.angle=-Math.PI/2
+  run(6,{gas:true})
+  expect(Math.abs(vehicle.speed)).toBeLessThan(.5)
+  expect(Math.abs(body.yaw)).toBeLessThan(.2)
+  expect(vehicle.pos.x).toBeGreaterThan(1571)
+  run(2,{brake:true})
+  expect(vehicle.speed).toBeLessThan(-1)
+})
+
+test('a pro drift on the river ice is held by the countersteer and straightens on release',()=>{
+  vehicle.pro=specs.coupe
+  vehicle.pos.set(620,groundHeight(620,-300),-300);vehicle.angle=0
+  run(3.5,{gas:true})
+  run(2.4,{gas:true,input:1})
+  expect(vehicle.slip).toBeGreaterThan(.5)
+  expect(vehicle.slip).toBeLessThan(.85)
+  run(2.5,{gas:true})
+  expect(Math.abs(vehicle.slip)).toBeLessThan(.1)
 })

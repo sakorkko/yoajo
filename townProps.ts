@@ -348,6 +348,7 @@ export function townProps(scene: THREE.Scene) {
     geometry.computeVertexNormals()
     const mesh = new THREE.Mesh(geometry, material)
     mesh.receiveShadow = true
+    only(mesh, false)
     scene.add(mesh)
   }
 
@@ -455,7 +456,9 @@ export function townProps(scene: THREE.Scene) {
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2))
       geometry.setIndex([0, 1, 2, 1, 3, 2])
       geometry.computeVertexNormals()
-      scene.add(new THREE.Mesh(geometry, zebra))
+      const mesh = new THREE.Mesh(geometry, zebra)
+      only(mesh, false)
+      scene.add(mesh)
     }
   }
 

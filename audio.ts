@@ -8,6 +8,7 @@ const clamp01 = (value: number) => clamp(value, 0, 1)
 
 export type VehicleKind = 'coupe' | 'w124' | 'trike' | 'bus' | 'heli' | 'skidoo' | 'lynx'
 export type SurfaceKind = 'road' | 'snow' | 'grass' | 'ice' | 'solid'
+export type WeatherSample = { wind: number, fog: number }
 export type EngineState = {
   rpm: number
   speed: number
@@ -19,6 +20,7 @@ export type EngineState = {
   vehicle?: VehicleKind
   surface?: SurfaceKind
   winter?: boolean
+  weather?: WeatherSample
   sled?: { soft: boolean, volume: number }
 }
 
@@ -197,6 +199,15 @@ export function surfaceMix(surface: SurfaceKind, winter: boolean, speed: number,
   return { rumbleHz, roadBody, asphaltHz, roadHiss, studHz, stud, studGritHz, studGrit, crunchHz, crunchRate, crunch, scrubHz, scrub, tireHz, squeal }
 }
 
+// Converts atmosphere windSpeed and fog density into normalized wind and fog mix levels.
+export function weatherMix(windSpeed: number, fogDensity: number, winter: boolean): WeatherSample {
+  if (!winter) return { wind: 0, fog: 0 }
+  const wind = clamp01((finite(windSpeed, .4) - .5) / 3.7)
+  // Blizzard has heavy blowing snow too, so only pure freezing fog gets the full muffled low-pass.
+  const fog = clamp01((finite(fogDensity, .0046) - .0085) / .005) * (1 - .75 * wind)
+  return { wind, fog }
+}
+
 // Starts the continuous audio graph from a browser gesture (or accepts a context for offline measurement).
 export function createAudio(context?: BaseAudioContext) {
   const AudioCtor = globalThis.AudioContext ?? (globalThis as Webkit).webkitAudioContext
@@ -247,13 +258,15 @@ export function createAudio(context?: BaseAudioContext) {
   }
 
   const master = gain(audio, 0, out)
+  // Fog muffles the world mix gently; radio has its own AudioContext so it stays clear.
+  const fogFilter = filter(audio, 'lowpass', 18000, .55, master)
   const mix = audio.createDynamicsCompressor()
   mix.threshold.value = -18
   mix.knee.value = 20
   mix.ratio.value = 2.8
   mix.attack.value = 0.008
   mix.release.value = 0.16
-  mix.connect(master)
+  mix.connect(fogFilter)
   const lowCut = filter(audio, 'highpass', 29, 0.62, mix)
   const drivetrain = filter(audio, 'peaking', 118, 1.15, lowCut)
   drivetrain.gain.value = 1.2
@@ -303,7 +316,19 @@ export function createAudio(context?: BaseAudioContext) {
   const crunchBand = filter(audio, 'bandpass', 1200, 1.15, crunchGate)
   const crunchDepth = gain(audio, 12, crunchGate.gain)
   const crunchMod = filter(audio, 'lowpass', 20, .7, crunchDepth)
-  for (const layer of [rumble, asphalt, scrub, boost, release, tire, studBand, studGrit, crunchBand, crunchMod]) noise.connect(layer)
+  // Blizzard wind with two slow incommensurable sine gusts modulating level and pitch.
+  const wind = gain(audio, 0, mix)
+  const windGust = gain(audio, .72, wind)
+  const windBand = filter(audio, 'bandpass', 280, 1.45, windGust)
+  for (const [hz, pitchDepth, ampDepth] of [[.11, 220, .24], [.29, 140, .18]] as const) {
+    const lfo = audio.createOscillator()
+    lfo.type = 'sine'
+    lfo.frequency.value = hz
+    lfo.connect(gain(audio, pitchDepth, windBand.detune))
+    lfo.connect(gain(audio, ampDepth, windGust.gain))
+    lfo.start()
+  }
+  for (const layer of [rumble, asphalt, scrub, boost, release, tire, studBand, studGrit, crunchBand, crunchMod, windBand]) noise.connect(layer)
   // Slow, shared combustion fluctuations keep the crank, exhaust and knock in phase.
   const flutterDepth = gain(audio, 110, fire.detune)
   flutterDepth.connect(crank.detune)
@@ -344,7 +369,7 @@ export function createAudio(context?: BaseAudioContext) {
   let pressure = 0
   let previousTime = audio.currentTime
 
-  function update({ rpm, speed, throttle, slide, slip, gear, muted, vehicle, surface, winter, sled }: EngineState) {
+  function update({ rpm, speed, throttle, slide, slip, gear, muted, vehicle, surface, winter, weather, sled }: EngineState) {
     const now = audio.currentTime
     const to = (param: AudioParam, value: number, rate: number) => param.setTargetAtTime(finite(value), now, rate)
     const kind: VehicleKind = vehicle ?? (sled ? 'skidoo' : 'coupe')
@@ -456,6 +481,11 @@ export function createAudio(context?: BaseAudioContext) {
     to(brakeScrub.gain, wheeled ? sm.scrub : 0, .06)
     to(tire.frequency, sm.tireHz, .038)
     to(squeal.gain, wheeled ? sm.squeal : 0, .042)
+    const windLevel = clamp01(weather?.wind ?? 0)
+    const fogLevel = clamp01(weather?.fog ?? 0)
+    to(windBand.frequency, 260 + 250 * windLevel, .25)
+    to(wind.gain, windLevel * .26, .28)
+    to(fogFilter.frequency, 18000 * (1350 / 18000) ** fogLevel, .22)
     const vol = isSled ? clamp01(sled?.volume ?? 1) : 1
     to(master.gain, muted ? 0 : .34 * ep.trim * vol, .03)
   }

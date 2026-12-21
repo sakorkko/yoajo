@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { engineParams, surfaceMix, type VehicleKind } from './audio.js'
+import { engineParams, surfaceMix, weatherMix, type VehicleKind } from './audio.js'
 
 const vehicles: VehicleKind[] = ['coupe', 'w124', 'trike', 'bus', 'heli', 'skidoo', 'lynx']
 
@@ -63,4 +63,15 @@ test('surfaceMix separates studded winter tyres, snow crunch and summer tyre roa
   expect(snow.crunch).toBeGreaterThan(0)
   expect(snow.stud).toBe(0)
   expect(snow.squeal).toBe(0)
+})
+
+test('weatherMix drives blizzard wind and fog low-pass without affecting summer', () => {
+  expect(weatherMix(.4, .0046, true)).toEqual({ wind: 0, fog: 0 })
+  expect(weatherMix(4.2, .0115, false)).toEqual({ wind: 0, fog: 0 })
+  const blizzard = weatherMix(4.2, .0115, true)
+  const fog = weatherMix(.4, .0135, true)
+  expect(blizzard.wind).toBeCloseTo(1, 5)
+  expect(fog.wind).toBe(0)
+  expect(fog.fog).toBeCloseTo(1, 5)
+  expect(fog.fog).toBeGreaterThan(blizzard.fog)
 })

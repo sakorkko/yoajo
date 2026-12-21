@@ -9,8 +9,8 @@ export type PhotoDeps = {
   groundHeight: (x: number, z: number, y?: number) => number
   anchor: () => T.Vector3
   render: () => void
-  onEnter: () => void
-  onExit: () => void
+  // Asks the owner to leave photo mode; it calls exit().
+  close: () => void
 }
 
 const MAX_RADIUS = 150, GROUND_PAD = .35, MOVE_SPEED = 14
@@ -115,7 +115,7 @@ export function createPhoto(deps: PhotoDeps) {
   function onKeyDown(e: KeyboardEvent) {
     if (!active) return
     if (hudHidden) { if (!e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); setHudHidden(false) } return }
-    if (e.code === 'Escape' || e.code === 'KeyO') { e.preventDefault(); e.stopImmediatePropagation(); exit(); return }
+    if (e.code === 'Escape' || e.code === 'KeyO') { e.preventDefault(); e.stopImmediatePropagation(); deps.close(); return }
     if (e.code === 'KeyU' || e.code === 'KeyH') { e.preventDefault(); e.stopImmediatePropagation(); setHudHidden(true); return }
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Space'].includes(e.code) || e.code.startsWith('Arrow') || e.code.startsWith('Shift')) {
       e.preventDefault(); e.stopImmediatePropagation(); keys.add(e.code)
@@ -179,7 +179,7 @@ export function createPhoto(deps: PhotoDeps) {
   hideBtn.onclick = () => setHudHidden(true)
   resetBtn.onclick = () => { fov = baseFov; roll = 0; exposure = baseExp; syncSliders() }
   saveBtn.onclick = save
-  closeBtn.onclick = exit
+  closeBtn.onclick = deps.close
 
   let ac: AbortController | undefined
   function listen(on: boolean) {
@@ -200,7 +200,6 @@ export function createPhoto(deps: PhotoDeps) {
   function enter() {
     if (active) return
     active = true
-    deps.onEnter()
     savedPos.copy(deps.camera.position)
     savedQuat.copy(deps.camera.quaternion)
     savedFov = deps.camera.fov
@@ -246,7 +245,6 @@ export function createPhoto(deps: PhotoDeps) {
 
     panel.hidden = true
     deps.hud.hidden = savedHudHidden
-    deps.onExit()
   }
 
   function update(dt: number) {
@@ -265,11 +263,5 @@ export function createPhoto(deps: PhotoDeps) {
     applyCamera()
   }
 
-  return {
-    get active() { return active },
-    enter,
-    exit,
-    toggle() { if (active) exit(); else enter() },
-    update,
-  }
+  return {enter, exit, update}
 }

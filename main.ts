@@ -17,6 +17,7 @@ import {coach,playableBus} from './bus.js'
 import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
+import {createMode} from './mode.js'
 import type {Input,Ride,RideName} from './rides.js'
 import type {RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
@@ -291,7 +292,7 @@ el('hudToggle').onclick=()=>setHud(el('hud').classList.contains('off'))
 const volumeSlider=el('volume') as HTMLInputElement
 volumeSlider.value=String(getVolume())
 volumeSlider.oninput=()=>setVolume(Number(volumeSlider.value))
-world.addEventListener('click',()=>{if(!photoMode?.active&&el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)setHud(true)})
+world.addEventListener('click',()=>{if(mode.open!=='photo'&&el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)setHud(true)})
 function copyLamp(from:T.PointLight|T.SpotLight|undefined,to:T.PointLight|T.SpotLight){
   to.intensity=from?.intensity??0
   if(!from)return
@@ -313,8 +314,6 @@ scene.add(softbox)
 place(...town.bridge[0] as [number,number])
 await loaded(.95,'warming')
 
-const keys=new Set()
-const held=(a:string,b:string)=>keys.has(a)||keys.has(b)
 let audio:Sound|undefined,radio:ReturnType<typeof createRadio>|undefined,radioLoad:Promise<ReturnType<typeof createRadio>>|undefined,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
 let photoMode:ReturnType<typeof createPhoto>|undefined,photoLoad:Promise<ReturnType<typeof createPhoto>>|undefined,trialLocked=false
 const photoBtn=el<HTMLButtonElement>('photo')
@@ -324,15 +323,38 @@ function ensurePhoto(){
     canvas:world,camera,renderer,hud:el('hud'),groundHeight,
     anchor:()=>walker.active?walker.pos:v.pos,
     render:()=>renderer.render(scene,camera),
-    onEnter:()=>{exitPointerLock();keys.clear();audio?.silence();audio?.stopHorn()},
-    onExit:()=>{keys.clear();lastMap=-1},
+    close:()=>mode.show(),
   })))
 }
-function openPhoto(){
-  if(photoMode?.active||!garage.hidden||dialog.open||trial.target())return
-  ensurePhoto().then(p=>{if(!p.active&&garage.hidden&&!dialog.open&&!trial.target())p.enter()})
-}
-photoBtn.onclick=openPhoto
+const mode=createMode({
+  screens:{
+    garage:{
+      enter(){board(true);garage.hidden=false;el('hud').hidden=true;v.lift=0;orbit=.93},
+      exit(){garage.hidden=true;el('hud').hidden=false;v.lift=orbit=0},
+    },
+    map:{
+      enter(){
+        Object.assign(area,region)
+        put(help,'mapHint')
+        drawMap(atlas,true)
+        dialog.showModal()
+        radioState()
+      },
+      exit(){dialog.close();radioState()},
+    },
+    photo:{enter:()=>photoMode?.enter(),exit:()=>photoMode?.exit()},
+  },
+  loadPhoto:ensurePhoto,
+  photoBlocked:()=>!!trial.target(),
+  horn(down){
+    if(walker.active||muted)return
+    if(down)ensureAudio().then(a=>{if(!muted&&mode.held('KeyH'))a.horn(!!v.ride.bulbHorn,true)})
+    else audio?.horn(!!v.ride.bulbHorn,false)
+  },
+  stopHorn:()=>audio?.stopHorn(),
+  leave(){exitPointerLock();audio?.silence();lastMap=-1},
+})
+photoBtn.onclick=mode.photo
 // The default sound adds recorded surroundings to the synthesised vehicles; the map panel switches to the classic,
 // all-synthesised one. Each style is created on first use, and switching silences the one left behind.
 type Sound=ReturnType<typeof createSamples>
@@ -387,7 +409,7 @@ function canLeave(){
 function updateActionHint(){
   const ready=walker.active?canEnterCar(walker,v):canLeave()
   const hint=el('hint'),footBtn=el('foot')
-  const show=ready&&garage.hidden&&!dialog.open
+  const show=ready&&!mode.open
   hint.hidden=!show
   if(show){
     const label=v.ride.words[walker.active?'on':'off']
@@ -397,18 +419,14 @@ function updateActionHint(){
   const foot=walker.active?'in':'out'
   if(footBtn.dataset.i18n!==foot)put(footBtn,foot)
 }
-function forceEnterCar(){
-  if(!walker.active)return
-  enterCar(walker,v,true)
-  exitPointerLock();orbit=0;lastMap=-1;updateHints()
+function board(force=false){
+  if(!enterCar(walker,v,force))return
+  mode.clean();orbit=0;updateHints()
 }
 function toggleFoot(){
-  if(walker.active){
-    if(enterCar(walker,v)){
-      exitPointerLock();keys.clear();orbit=0;lastMap=-1;updateHints()
-    }
-  }else if(canLeave()&&exitCar(walker,v)){
-    keys.clear();audio?.silence();audio?.stopHorn();started=true;lastMap=-1;updateHints()
+  if(walker.active)board()
+  else if(canLeave()&&exitCar(walker,v)){
+    mode.clean();started=true;updateHints()
   }
 }
 el('foot').onclick=toggleFoot
@@ -444,7 +462,7 @@ if(import.meta.hot){
   })
 }
 function radioState(){
-  radio?.setPlaying(music&&!muted&&!dialog.open)
+  radio?.setPlaying(music&&!muted&&mode.open!=='map')
   el('radio').setAttribute('aria-pressed',String(music&&!muted))
   el('air').hidden=!music||muted
 }
@@ -492,14 +510,7 @@ function palette(id:string,colors:[Key,string][],pick:(color:string)=>void){
 }
 palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#e21041'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738']],setPaint)
 palette('neon',[['Ice','#00f5ff'],['Pink','#ff128d'],['Violet','#8722ff'],['Lime','#78ff1f'],['Ember','#ff4016'],['White','#edf4ff'],['Off','#000000']],light.tint)
-function tune(){
-  if(garage.hidden)forceEnterCar()
-  garage.hidden=!garage.hidden
-  el('hud').hidden=!garage.hidden
-  keys.clear();audio?.silence();v.lift=0
-  orbit=garage.hidden?0:.93
-}
-el('tune').onclick=el('done').onclick=tune
+el('tune').onclick=el('done').onclick=()=>mode.toggle('garage')
 
 const area={...region}
 const atlas=el<HTMLCanvasElement>('atlas')
@@ -577,25 +588,12 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
   c.lineWidth=6;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ff418b';c.fill()
   c.restore()
 }
-function pause(){
-  keys.clear()
-  if(dialog.open)dialog.close()
-  else{
-    exitPointerLock()
-    audio?.silence()
-    Object.assign(area,region)
-    put(help,'mapHint')
-    drawMap(atlas,true)
-    dialog.showModal()
-  }
-  radioState()
-}
 function move(x:number,z:number,reverse=false){
-  forceEnterCar()
+  board(true)
   drivers.reset()
   place(x,z,reverse)
-  lastMap=-1;orbit=0;keys.clear();audio?.stopHorn()
-  if(dialog.open)pause()
+  orbit=0
+  mode.show()
 }
 function mapPointer(e:MouseEvent){
   const r=atlas.getBoundingClientRect()
@@ -634,21 +632,17 @@ el('season').onclick=()=>setSeason(!winter)
 el('lang').onclick=()=>{setLang(lang==='fi'?'en':'fi');drawMap(atlas,true)}
 setSeason(winter)
 el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
-el('reverse').onclick=()=>{forceEnterCar();v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;lastMap=-1;pause()}
-el('resume').onclick=el('pause').onclick=el('gps').onclick=pause
-dialog.oncancel=e=>{e.preventDefault();pause()}
+el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
+el('resume').onclick=el('pause').onclick=el('gps').onclick=()=>mode.toggle('map')
+// Escape closes the dialog natively, and not always with a cancel event first.
+dialog.onclose=()=>{if(mode.open==='map'&&!dialog.open)mode.show()}
 
 function press(code:string){
-  keys.add(code)
+  mode.press(code)
   if(!walker.active){
-    if(!muted&&(!v.ride.flies||code==='KeyH')){
-      ensureAudio().then(a=>{if(!muted&&code==='KeyH'&&keys.has(code))a.horn(!!v.ride.bulbHorn,true)})
-    }
+    if(!muted&&!v.ride.flies)ensureAudio()
     started=true;el('prompt').hidden=true
   }
-}
-function release(code:string){
-  if(keys.delete(code)&&!walker.active&&code==='KeyH'&&!muted)audio?.horn(!!v.ride.bulbHorn,false)
 }
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
@@ -656,9 +650,9 @@ document.addEventListener('pointerlockchange',()=>{
 const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle'}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
-  if(dialog.open){if(e.code==='KeyM')pause();return}
-  if(!garage.hidden){
-    if(e.code==='Escape'||e.code==='KeyG')tune()
+  if(mode.open==='map'){if(e.code==='KeyM')mode.show();return}
+  if(mode.open==='garage'){
+    if(e.code==='Escape'||e.code==='KeyG')mode.show()
     return
   }
   if(e.code==='Escape'){
@@ -674,12 +668,12 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();press(e.code)
   }
 })
-window.addEventListener('keyup',e=>release(e.code))
+window.addEventListener('keyup',e=>mode.release(e.code))
 // A clicked button would keep focus, and Space (the handbrake) would press it again.
 document.addEventListener('mousedown',e=>{if(e.target instanceof Element&&e.target.closest('button'))e.preventDefault()})
 for(const b of document.querySelectorAll<HTMLElement>('[data-key]')){
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.key!)}
-  b.onlostpointercapture=()=>release(b.dataset.key!)
+  b.onlostpointercapture=()=>mode.release(b.dataset.key!)
 }
 function turnCamera(dx:number,dy:number,sens:number){
   if(walker.active){
@@ -688,24 +682,23 @@ function turnCamera(dx:number,dy:number,sens:number){
   }else orbit+=dx*.008
 }
 world.onpointerdown=e=>{
-  if(photoMode?.active)return
+  if(mode.open==='photo')return
   world.setPointerCapture(e.pointerId);dragging=true
-  if(walker.active&&garage.hidden&&!dialog.open&&e.pointerType==='mouse'&&document.pointerLockElement!==world){
+  if(walker.active&&!mode.open&&e.pointerType==='mouse'&&document.pointerLockElement!==world){
     try{Promise.resolve(world.requestPointerLock()).catch(()=>{})}catch{}
   }
 }
-world.onpointermove=e=>{if(!photoMode?.active&&dragging&&document.pointerLockElement!==world)turnCamera(e.movementX,e.movementY,.005)}
+world.onpointermove=e=>{if(mode.open!=='photo'&&dragging&&document.pointerLockElement!==world)turnCamera(e.movementX,e.movementY,.005)}
 window.addEventListener('mousemove',e=>{
-  if(document.pointerLockElement===world&&walker.active&&garage.hidden&&!dialog.open)turnCamera(e.movementX,e.movementY,.003)
+  if(document.pointerLockElement===world&&walker.active&&!mode.open)turnCamera(e.movementX,e.movementY,.003)
 })
 world.onlostpointercapture=()=>dragging=false
-// Losing focus drops held keys so the car can't drive on by itself. Only a hidden tab opens the menu:
-// embedded browsers (like an editor's preview panel) blur the page whenever the host app takes focus.
-window.addEventListener('blur',()=>keys.clear())
+// Only a hidden tab opens the menu, not lost focus: embedded browsers (like an editor's preview panel) blur the
+// page whenever the host app takes focus.
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     audio?.silence()
-    if(!dialog.open&&garage.hidden&&!photoMode?.active&&(started||music))pause()
+    if(!mode.open&&(started||music))mode.show('map')
   }
 })
 
@@ -728,11 +721,11 @@ function hud({rpm,label}:ReturnType<Ride['engine']>){
   el('speed').textContent=String(Math.round(Math.abs(v.speed)*3.6)).padStart(3,'0')
 }
 function render(dt:number){
-  if(photoMode?.active){photoMode.update(dt);renderer.render(scene,camera);return}
-  const gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=keys.has('Space')
+  if(mode.open==='photo'){photoMode?.update(dt);renderer.render(scene,camera);return}
+  const {held}=mode,gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=held('Space')
   const steer=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),shift=held('ShiftLeft','ShiftRight')
   const input:Input=walker.active?coast:{gas,brake,hand:slide,steer,shift}
-  const tuning=!garage.hidden,mounted=!walker.active
+  const tuning=mode.open==='garage',mounted=!walker.active
   const wasAirborne=v.airborne
   let travelled=0,engine=v.ride.engine(v,input)
   if(!tuning){
@@ -783,7 +776,7 @@ function render(dt:number){
   }
   const braking=!flies&&mounted&&(brake||slide)
   brakes.color.set(braking?'#ff6655':'#ff0625')
-  model.animate(v,{dt,travelled,input,braking,mounted,honking:mounted&&keys.has('KeyH'),rider:mounted&&!tuning&&view!==2})
+  model.animate(v,{dt,travelled,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&view!==2})
   person.update(walker,dt)
   if(walker.active&&!tuning){
     updateFootCamera(walker,camera,dt)
@@ -830,7 +823,7 @@ for(const o of hidden)o.visible=false
 let last=performance.now()
 function frame(now:number){
   const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now
-  if(!dialog.open)render(dt)
+  if(mode.open!=='map')render(dt)
   requestAnimationFrame(frame)
 }
 frame(last)

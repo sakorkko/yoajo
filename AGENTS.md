@@ -22,6 +22,10 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `rides.ts` describes every ride without models or the page: footprint, handling, engine, snow spray and hint wording. The vehicle carries it as `v.ride`; read a fact from there instead of asking which ride it is.
 - The visible half is a `RideModel` (`rideModel.ts`), built in `car.ts` (cars and trike), `bus.ts`, `heli.ts` and `skidoo.ts`. `main.ts` picks the builder; its comment lists what a new ride needs.
 
+## Player mode
+
+- `mode.ts` owns which overlay is open (garage, map or photo), the held keys and the horn. Ask `mode.open` and `mode.held()`, never the DOM, and open or close through it, so every transition cleans up alike.
+
 ## World data
 
 - Roads, buildings, river and parking come from OpenStreetMap through `town.json`; terrain is the NLS 10 m elevation model embedded in `elevation.ts`. Both carry attribution in `public/credits.txt`, so keep it current when adding data or assets.

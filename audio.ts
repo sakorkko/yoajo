@@ -484,7 +484,7 @@ export function createAudio(context?: BaseAudioContext) {
     const windLevel = clamp01(weather?.wind ?? 0)
     const fogLevel = clamp01(weather?.fog ?? 0)
     to(windBand.frequency, 260 + 250 * windLevel, .25)
-    to(wind.gain, windLevel * .26, .28)
+    to(wind.gain, windLevel * .62, .28)
     to(fogFilter.frequency, 18000 * (1350 / 18000) ** fogLevel, .22)
     const vol = isSled ? clamp01(sled?.volume ?? 1) : 1
     to(master.gain, muted ? 0 : .14 * ep.trim * vol, .03)

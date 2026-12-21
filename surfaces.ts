@@ -157,13 +157,14 @@ export function cover(x:number,z:number,y?:number){
 }
 let banksOn=true
 export function enableBanks(on=true){banksOn=on}
-export function groundHeight(x:number,z:number,y?:number){
+// Cars plough through the winter snowbanks; only snowmobiles and walkers ride up them (banks=true).
+export function groundHeight(x:number,z:number,y?:number,banks=true){
   const type=surface(x,z,y)
   if(type===streamIce)return streamY
   const r=Math.hypot(x-ring.x,z-ring.z)
   if(r<12.1)return altitude(x,z)-.62+(r>7.8?.07:r>7.6?.15:.15+.35*(1-(r/7.6)**2)+(winter?.3:0))
   const base=bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?iceHeight(x,z):altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78))
-  if(!winter||!banksOn)return base
+  if(!winter||!banksOn||!banks)return base
   const bank=Math.max(bankHeight(x,z),mainBankHeight(x,z))
   return bank>base&&bank-base<1.5?bank:base
 }

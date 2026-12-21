@@ -150,7 +150,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
   v.road=nearest(p.x,p.z)
   v.km+=Math.abs(step)*.001
 
-  const floor=groundHeight(p.x,p.z,p.y)
+  const floor=groundHeight(p.x,p.z,p.y,v.sled)
   const gravity=9.81
   const y=p.y+(v.vy-gravity*dt/2)*dt
   v.vy-=gravity*dt

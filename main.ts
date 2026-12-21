@@ -37,7 +37,7 @@ const grade=(x:number,z:number,y:number)=>{
   const bridge=bridgeHeight(x,z,y)
   if(bridge!==undefined)return bridge
   const base=altitude(x,z)-.686
-  if(!winter)return base
+  if(!winter||!v.sled)return base
   const pile=Math.max(bankHeight(x,z),mainBankHeight(x,z))
   return pile>base&&pile-base<1.5?pile:base
 }
@@ -776,11 +776,11 @@ function render(dt:number){
   updateActionHint()
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
-  const banked=winter&&cover(p.x,p.z,p.y)!=='ice'
+  const banked=winter&&v.sled&&cover(p.x,p.z,p.y)!=='ice'
   const [slope,rawBank]=attitude(p,dx,dz,banked)
   const path=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24):slope
   // Level the axles with the landing surface before the nose digs in.
-  const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y):2
+  const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y,v.sled):2
   const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x,path,banked?10:13,dt),T.MathUtils.smoothstep(clearance,0,2))
   const bank=v.airborne?0:rawBank
   car.position.copy(p);car.position.y+=.028

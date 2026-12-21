@@ -233,4 +233,8 @@ export const houses:Record<number,Look>={
   163:['shed','siding',0xeeeeea,0x6e4a3c,0xf4f4f0,2.5,.35],
   164:['shed','siding',0xeeeeea,0x6e4a3c,0xf4f4f0,2.5,.35],
   293:['shed','siding',0x8a322e,0x8e9296,0xf0eee8,2.6,.35],
+  // Vuolukantie, red-roofed house beside 60
+  386:['home','siding',0xeae9e3,0xa83e36,0xf2f2ee,2.8,.3],
+  // Kirkkokuja (bus shelter)
+  193:['shed','siding',0x7a8070,0x5a3e38,0xf0efe8,2.2,.3],
 }

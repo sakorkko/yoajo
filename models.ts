@@ -212,6 +212,9 @@ const props=[
   'wheelie-bin',
   'snow-pile',
   'reindeer',
+  'tractor',
+  'bale-stack',
+  'maitolaituri',
 ] as const
 const names=[...props,...landmarkModels]
 /** Every model but the player's rides, by the name of its models/*.sculta. */

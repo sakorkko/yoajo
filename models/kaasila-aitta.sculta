@@ -1,0 +1,23 @@
+# uses parts/farm.sculta
+# Old low outbuilding by the lane at Kaasilantie, faded red with a corrugated roof. Origin at the footprint's corner by the lane; +Y along the ridge, the seen front at X 7.3.
+def faded(m) = m | mat("faded", color=(0.42,0.22,0.23), roughness=0.95)
+def fadeddark(m) = m | mat("faded_gaps", color=(0.30,0.15,0.16), roughness=0.95)
+def sheet_roof(m) = m | mat("roof", color=(0.47,0.44,0.42), roughness=0.85)
+def sheet_ribs(m) = m | mat("roof_ribs", color=(0.36,0.33,0.32), roughness=0.85)
+def plank(m) = m | mat("planks", color=(0.34,0.35,0.33), roughness=0.95)
+A = 0.5
+B = 7.3
+S = 0.4
+N = 15.2
+E = 2.65
+R = 3.95
+walls = faded(alongy(gable(A,B,E,R,-0.5),S,N))
+# Horizontal boards along the sides, upright ones in the gables.
+gaps = fadeddark(union([block(A-0.012,B+0.012,S+0.02,N-0.02,0.3+i*0.2,0.325+i*0.2) for i in range(12)] + [block(A+0.2+i*0.3,A+0.23+i*0.3,S-0.02,N+0.02,0,rise(A,B,E,R,A+0.2+i*0.3)-0.02) for i in range(22)]))
+roof = sheet_roof(alongy(sheeting(A,B,E,R,0.5,0.02,0.06),0,15.6))
+roof_ribs = sheet_ribs(union([alongy(sheeting(A,B,E,R,0.5,0.06,0.045),0.15+i*0.36,0.2+i*0.36) for i in range(43)] + [block((A+B)/2-0.15,(A+B)/2+0.15,0,15.6,R+0.05,R+0.12)]))
+_s = slope(A,B,E,R)
+trims = white(union([frame(1.15,0.95,2,0.1) | rot(0,0,90) | move(B+0.02,y,0.95) for y in [1.5,12.2]] + [block(B+0.44,B+0.52,0,15.6,E-0.5*_s-0.1,E-0.5*_s+0.03), block(A-0.52,A-0.44,0,15.6,E-0.5*_s-0.1,E-0.5*_s+0.03), block(B-0.1,B+0.03,S-0.03,S+0.1,0,E), block(B-0.1,B+0.03,N-0.1,N+0.03,0,E)]))
+panes = glass(union([pane(1.15,0.95) | rot(0,0,90) | move(B+0.02,y,0.95) for y in [1.5,12.2]]))
+doors = plank(union([block(B,B+0.06,10.7,11.7,0,2.05), block(A-0.06,A,3,5.6,0,2.2), block(A-0.06,A,8.5,11.1,0,2.2)]))
+door_bars = dark(union([block(B+0.05,B+0.09,10.7,11.7,z,z+0.12) for z in [0.35,1.6]] + [block(A-0.09,A-0.05,y,y+2.6,0.35,0.47) for y in [3,8.5]] + [block(A-0.09,A-0.05,y,y+2.6,1.7,1.82) for y in [3,8.5]] + [block(A-0.08,A-0.05,y,y+0.03,0,2.2) for y in [4.28,9.78]]))

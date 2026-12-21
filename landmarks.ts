@@ -192,6 +192,25 @@ const records={
   },
   paivakodintie4b:{at:['Rivitalo Päiväkodintie 4 B']},
   'paivakodintie-east':{at:['Rivitalo Päiväkodintie, itäpää']},
+  // The farm on Kaasilantie; what stands loose there is in farm.ts.
+  'kaasila-navetta':{
+    at:['Kaasilantie, navetta'],
+    solids:[
+      [42.9,3.6,6.4,6.4], // tower silo
+      [14,4.7,2.3,2.3],[17.9,4.7,2.3,2.3], // feed silos
+      [18.6,31.3,13.8,.3],[17.1,44,7.6,7.6], // dung yard's wall and slurry tank
+    ],
+  },
+  'kaasila-talo':{at:['Kaasilantie, talo'],solids:[[-2.3,-3,1.9,1.75,true]]}, // steps
+  'kaasila-konehalli':{
+    at:['Kaasilantie, konehalli'],
+    solids:[
+      [15.4,20.4,2.4,1.1], // diesel tank
+      [12.6,21.3,.24,.24], // lamp pole
+    ],
+  },
+  'kaasila-aitta':{at:['Kaasilantie, aitta']},
+  'kaasila-lato':{at:['Kaasilantie, lato']},
 } satisfies Record<string,Landmark>
 
 export type LandmarkModel=keyof typeof records

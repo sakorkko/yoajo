@@ -1,0 +1,104 @@
+# uses parts/farm.sculta
+# Dairy barn on Kaasilantie. Origin at the footprint's south corner; +Y runs WNW along the front wing, +X NNE along the byre.
+# Seen from Itäpuolentie: the front wing's yard gable, the byre's long SE wall, its NE gable, the tower silo and the feed silos. The NW side is known from above only.
+def roofing(m) = m | mat("roof", color=(0.27,0.26,0.26), roughness=0.75, metallic=0.1)
+def ribs(m) = m | mat("roof_ribs", color=(0.19,0.18,0.18), roughness=0.75, metallic=0.1)
+def panel(m) = m | mat("panels", color=(0.74,0.76,0.75), roughness=0.92)
+def joint(m) = m | mat("joints", color=(0.50,0.52,0.52), roughness=0.95)
+def ply(m) = m | mat("ply", color=(0.74,0.56,0.26), roughness=0.85)
+def green(m) = m | mat("green", color=(0.26,0.50,0.29), roughness=0.7)
+def brown(m) = m | mat("cap", color=(0.36,0.25,0.22), roughness=0.75, metallic=0.1)
+def copper(m) = m | mat("vents", color=(0.55,0.27,0.13), roughness=0.7)
+
+E = 3.45
+R = 6.45
+# Front wing: X 0.7..9.5; its far part, past Y 20.3, stands lower. Byre: Y 7.7..20.
+A = 0.7
+B = 9.5
+S = 20.3
+C = 7.7
+D = 20
+walls = panel(union([block(A,B,0.7,S,-0.7,3.25), block(A,B,S,29.7,-0.7,2.75), block(B,40.6,C,D,-0.7,3.25)]))
+# Red boarding: the gables above the panels and the byre's timber end.
+boards = red(union([
+  alongy(gable(A,B,E,R,3.25),0.66,S), alongy(gable(A,B,E-0.6,R-0.6,2.75),S,29.74),
+  alongx(gable(C,D,E,R,3.2),B-4,40.6), alongx(gable(C,D,E,R,-0.7),40.6,46.4)]))
+_g = [A+0.2+i*0.3 for i in range(29)]
+_n = [C+0.2+i*0.3 for i in range(41)]
+battens = reddark(union(
+  [block(x-0.025,x+0.025,0.62,0.70,3.25,rise(A,B,E,R,x)) for x in _g] +
+  [block(46.36,46.44,y-0.025,y+0.025,0,rise(C,D,E,R,y)) for y in _n] +
+  [block(40.8+i*0.3,40.85+i*0.3,C-0.04,C+0.04,0,E) for i in range(19)]))
+joints = joint(union(
+  [block(B+3.4+i*4.6,B+3.46+i*4.6,C-0.012,C+0.02,-0.1,3.25) for i in range(7)] +
+  [block(A-0.012,A+0.02,2.4+i*4.4,2.46+i*4.4,-0.1,3.25) for i in range(5)] +
+  [block(3.6,3.66,0.688,0.72,-0.1,3.25), block(6.55,6.61,0.688,0.72,-0.1,3.25)]))
+plinth = concrete(union([block(A-0.05,B+0.05,0.65,29.75,-0.7,0.12), block(B,46.45,C-0.05,D+0.05,-0.7,0.12)]))
+
+roof = roofing(union([
+  alongy(sheeting(A,B,E,R,0.7,0.02,0.09),0.1,S+0.25), alongy(sheeting(A,B,E-0.6,R-0.6,0.7,0.02,0.09),S,30.3),
+  alongx(sheeting(C,D,E,R,0.65,0.03,0.09),(A+B)/2+0.6,47)]))
+# The byre's ribs start past the valleys, where its roof has come out of the front wing's.
+_rib = sheeting(C,D,E,R,0.65,0.09,0.06)
+roof_ribs = ribs(union(
+  [alongy(sheeting(A,B,E,R,0.7,0.08,0.06),0.3+i*0.6,0.36+i*0.6) for i in range(12)] +
+  [alongy(sheeting(A,B,E,R,0.7,0.08,0.06),7.5+i*0.6,7.56+i*0.6) | intersect(block(-1,(A+B)/2,0,40,0,9)) for i in range(22)] +
+  [alongy(sheeting(A,B,E-0.6,R-0.6,0.7,0.08,0.06),20.8+i*0.6,20.86+i*0.6) for i in range(16)] +
+  [alongx(_rib,10.4+i*0.6,10.46+i*0.6) for i in range(61)] +
+  [block((A+B)/2-0.14,(A+B)/2+0.14,0.1,S+0.25,R+0.08,R+0.17), block((A+B)/2-0.14,(A+B)/2+0.14,S,30.3,R-0.52,R-0.43), block((A+B)/2,47,(C+D)/2-0.14,(C+D)/2+0.14,R+0.09,R+0.18)]))
+_se = slope(A,B,E,R)
+_sl = slope(C,D,E,R)
+trims = white(union([
+  alongy(sheeting(A,B,E,R,0.72,-0.14,0.17),0.04,0.1), alongy(sheeting(A,B,E-0.6,R-0.6,0.72,-0.14,0.17),30.3,30.36), alongy(sheeting(A,B,E,R,0.72,-0.14,0.17),S+0.25,S+0.3),
+  alongx(sheeting(C,D,E,R,0.67,-0.14,0.17),47,47.06),
+  block(-0.10,-0.0,0.04,S+0.3,E-0.7*_se-0.10,E-0.7*_se+0.05), block(-0.10,0,S,30.36,E-0.6-0.7*_se-0.10,E-0.6-0.7*_se+0.05),
+  block(B+0.7,B+0.8,0.04,C-0.6,E-0.7*_se-0.10,E-0.7*_se+0.05), block(B+0.8,47.06,C-0.75,C-0.65,E-0.65*_sl-0.10,E-0.65*_sl+0.05), block(B+0.8,47.06,D+0.65,D+0.75,E-0.65*_sl-0.10,E-0.65*_sl+0.05),
+  block(40.52,40.68,C-0.05,C+0.05,0,E), block(46.28,46.46,C-0.06,C+0.12,0,E), block(46.28,46.46,D-0.12,D+0.06,0,E),
+  tube([(-0.05,0.3,E-0.45),(A-0.06,0.6,E-0.8),(A-0.06,0.6,0.1)],r=0.05,segs=6), tube([(B+0.75,0.3,E-0.45),(B+0.06,0.6,E-0.8),(B+0.06,0.6,0.1)],r=0.05,segs=6)]))
+
+# Windows and doors. The byre is lit for the evening milking.
+_w = [16.0+i*2.32 for i in range(9)] + [11.4]
+_front = [(12.6,1.4),(19.1,1.4),(23.0,1.3)]
+frames = dark(union(
+  [frame(1.15,1.05,2,0.05) | move(x,C,1.42) for x in _w] +
+  [frame(w,1.15,1,0.05) | rot(0,0,-90) | move(A,y+w/2,1.35) for (y,w) in _front] +
+  [frame(1.5,1.0,2,0.05) | move(1.6,0.7,1.45)] +
+  [frame(1.0,1.0,2,0.05) | rot(0,0,180) | move(14+i*4.6,D,1.42) for i in range(7)]))
+panes = lit(union([pane(1.15,1.05) | move(x,C,1.42) for x in _w] + [pane(1.0,1.0) | rot(0,0,180) | move(14+i*4.6,D,1.42) for i in range(7)]))
+panes_dark = glass(union([pane(w,1.15) | rot(0,0,-90) | move(A,y+w/2,1.35) for (y,w) in _front] + [pane(1.5,1.0) | move(1.6,0.7,1.45)]))
+doors = ply(union([block(7.0,9.1,0.64,0.72,0.1,2.35), block(A-0.06,A+0.02,15.4,17.5,0.1,2.25), block(39.0,39.08,C-1.05,C,0.1,2.2)]))
+door_trim = dark(union([block(8.02,8.06,0.62,0.7,0.1,2.35), block(6.94,9.16,0.62,0.7,2.35,2.42), block(A-0.08,A,16.43,16.47,0.1,2.25), block(36.9,39.0,C-0.02,C+0.02,0.1,2.2), block(46.38,46.45,12.95,14.85,0.1,2.9), block(A-0.05,A,24.6,26.4,0.1,2.2)]))
+end_frame = white(union([block(46.38,46.48,12.8,12.95,0.1,3.05), block(46.38,46.48,14.85,15.0,0.1,3.05), block(46.38,46.48,12.95,14.85,2.9,3.05)]))
+vents = copper(union([cyl(0.32,1.15,segs=14,at=[(13.5,(C+D)/2,R+0.6),(29.6,(C+D)/2,R+0.6)]), cyl(0.46,0.09,segs=14,at=[(13.5,(C+D)/2,R+1.2),(29.6,(C+D)/2,R+1.2)]), cyl(0.40,0.12,segs=14,at=[(13.5,(C+D)/2,R+0.95),(29.6,(C+D)/2,R+0.95)])]) | smooth(40))
+
+# Concrete tower silo, painted green, with an eight-sided roof, a boarded chute to the byre and a caged ladder.
+tower = green(cyl(3.1,10.6,segs=40,at=(42.9,3.6,4.8)) | smooth(30))
+tower_foot = concrete(cyl(3.45,1.2,segs=24,at=(42.9,3.6,-0.1)) | smooth(30))
+_ring = [(3.62*cos((22.5+i*45)*pi/180),3.62*sin((22.5+i*45)*pi/180)) for i in range(8)]
+_tip = [(x*0.03,y*0.03) for (x,y) in _ring]
+tower_roof = brown(loft([(10.12,_ring),(11.75,_tip)]) | move(42.9,3.6,0) | add(cyl(0.16,0.4,segs=8,at=(42.9,3.6,11.8))))
+_hip = tube([(0.05,0,11.78),(3.66*cos(22.5*pi/180),3.66*sin(22.5*pi/180),10.16)],r=0.05,segs=4)
+tower_hips = ribs(union([_hip | rot(0,0,i*45) | move(42.9,3.6,0) for i in range(8)]))
+tower_fascia = white(extrude2d(_ring,9.9,10.12) | scale(1.01,1.01,1) | move(42.9,3.6,0))
+chute = red(block(42.2,43.6,6.5,7.8,-0.5,9.3))
+_lx = 42.9-3.1-0.35
+ladder = steel(union(
+  [block(_lx-0.02,_lx+0.02,3.33,3.37,0.8,10), block(_lx-0.02,_lx+0.02,3.83,3.87,0.8,10), block(_lx-0.75,_lx+0.45,3.0,4.2,8.3,8.36)] +
+  [block(_lx-0.012,_lx+0.012,3.35,3.85,1.0+i*0.35,1.025+i*0.35) for i in range(26)] +
+  [block(_lx-0.75,_lx-0.71,y,y+0.04,8.36,9.7) for y in [3.0,3.6,4.16]] + [block(_lx-0.75,_lx-0.71,3.0,4.2,z,z+0.04) for z in [8.95,9.65]] +
+  [block(_lx-0.62,_lx+0.1,3.05,3.5,8.36,9.4)]))
+
+# Two galvanised feed silos on legs, the far one taller, each with a filling pipe and an auger into the byre.
+def feeder(x,h) = union([
+  revolve([(0,h),(0.35,h-0.05),(1.15,h-0.5),(1.15,2.5),(0.2,0.9),(0,0.9)],segs=20) | smooth(30), torus(1.16,0.03,segs=20,rings=4,at=[(0,0,2.5),(0,0,h-0.5),(0,0,(h+2)/2)]),
+  cyl(0.18,0.35,segs=8,at=(0,0,h+0.05)), cyl(0.05,h-0.6,segs=6,at=(1.27,0,h/2)),
+  box(0.09,0.09,3.4,at=[(0.86,0.86,0.9),(-0.86,0.86,0.9),(0.86,-0.86,0.9),(-0.86,-0.86,0.9)]),
+  tube([(0,0,0.95),(0,1.6,1.7),(0,3.2,2.9)],r=0.08,segs=6)]) | move(x,4.7,0)
+feed_silos = steel(union([feeder(14.0,6.5),feeder(17.9,8.0)]))
+feed_slab = concrete(block(12.3,19.6,3.2,6.2,-0.6,-0.02))
+
+# From above only: the walled dung yard behind and the round slurry tank with its pale cover.
+yard_wall = concrete(union([block(11.7,25.5,31.2,31.45,-0.8,1.2), block(11.7,11.95,29.7,31.4,-0.8,1.2)]))
+tank = concrete(cyl(4.25,1.7,segs=36,at=(17.1,44.0,0.15)) | smooth(30))
+tank_cover = steel(cone(4.3,0.4,0.5,segs=36,at=(17.1,44.0,1.0)) | smooth(20) | add(cyl(0.4,0.3,segs=12,at=(17.1,44.0,1.6))))
+yard_light = lamp(union([box(0.3,0.12,0.2,at=(8.05,0.52,3.05)), box(0.12,0.3,0.2,at=(A-0.18,14.6,2.75))]))

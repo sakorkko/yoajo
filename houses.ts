@@ -258,4 +258,7 @@ export const houses:Record<number,Look>={
   243:['shed','siding',0xede5c6,0x524e4b,0xf2f2ee,2.7,.28],
   // Vuolukantie (timber shed)
   221:['shed','siding',0x6b5d4e,0x3c4044,0x4e463e,2.1,.45],
+  // Kaasilantie (grey board sheds with tin roofs)
+  452:['shed','siding',0x7a3a34,0xb4bdc2,0xe8e6e0,2.5,.5],
+  457:['shed','siding',0x67655f,0x9aa5b2,0x7b7972,2.3,.55],
 }

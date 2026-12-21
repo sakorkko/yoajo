@@ -1,0 +1,25 @@
+# Grey log barn in the pasture by Kaasilantie, seen from Itäpuolentie: bare logs with gaps, crossed corners and a patched board roof. Origin at the footprint's corner, +X towards the road, ridge along X.
+def log(m) = m | mat("logs", color=(0.36,0.35,0.33), roughness=0.96)
+def log2(m) = m | mat("logs_pale", color=(0.46,0.45,0.42), roughness=0.96)
+def gap(m) = m | mat("inside", color=(0.05,0.05,0.05), roughness=1)
+def shingle(m) = m | mat("roof", color=(0.24,0.24,0.25), roughness=0.92)
+def shingle2(m) = m | mat("roof_patches", color=(0.40,0.40,0.41), roughness=0.9)
+def stone(m) = m | mat("stones", color=(0.42,0.42,0.41), roughness=0.95)
+def alongx(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,90)
+
+# Walls X 0.6..5.7, Y 0.55..5.5, eaves 2.35, ridge 3.75 at Y 3.02.
+H = 0.17
+def y0(k) = max(0.55, 3.02-(3.60-k*H)/0.553)
+def lx(k,y,o) = box(5.7+o,0.13,H-0.025,at=(3.15,y,0.12+k*H),rot=(0,(k%3-1)*0.25,0))
+def ly(k,x,o) = box(0.13,(3.02-y0(k))*2+o,H-0.025,at=(x,3.02+(k%2)*0.03,0.12+k*H+H/2),rot=((k*5%3-1)*0.35,0,0))
+def courses(ks) = union([lx(k,0.6,(k*7%4)*0.09) for k in ks] + [lx(k,5.45,(k*5%4)*0.09) for k in ks] + [ly(k,0.65,0.62+(k*5%4)*0.09) for k in ks] + [ly(k,5.65,0.62+(k*3%4)*0.09) for k in ks])
+logs = log(union([courses([0,1,3,4,6,7,9,10,12,13])] + [ly(k,x,0) for (k,x) in [(14,0.65),(15,0.65),(17,0.65),(18,0.65),(20,0.65),(14,5.65),(16,5.65),(17,5.65),(19,5.65),(20,5.65)]]))
+logs_pale = log2(union([courses([2,5,8,11])] + [ly(k,x,0) for (k,x) in [(16,0.65),(19,0.65),(15,5.65),(18,5.65)]]))
+inside = gap(alongx([(0.62,0),(5.42,0),(5.42,2.4),(3.02,3.68),(0.62,2.4)],0.68,5.62))
+doorway = gap(box(0.06,1.3,1.75,at=(0.56,3.0,1.1)))
+sills = stone(box(0.55,0.5,0.7,at=[(0.7,0.6,-0.25),(5.6,0.6,-0.25),(0.7,5.4,-0.25),(5.6,5.4,-0.25),(3.1,0.6,-0.25),(3.1,5.4,-0.25)]))
+
+# Roof boards side by side down each slope, some paler and some slipped.
+def board(i,s) = box(0.29,3.45,0.035,at=(0.15+i*0.3,s*1.66,-0.83-(i*7%5)*0.012),rot=(-s*28.2-(i*3%4-1)*0.3,0,0)) | move(0,3.02,3.86)
+roof = shingle(union([board(i,-1) for i in [0,1,3,4,5,7,8,9,10,12,13,15,16,17,19,20,21]] + [board(i,1) for i in [0,2,3,4,6,7,8,9,11,12,14,15,16,18,19,20]] + [alongx([(-0.15,2.2),(3.02,3.84),(6.2,2.2),(6.2,2.14),(3.02,3.78),(-0.15,2.14)],0.02,6.5)]))
+roof_pale = shingle2(union([board(i,-1) for i in [2,6,11,14,18]] + [board(i,1) for i in [1,5,10,13,17,21]] + [box(6.6,0.2,0.04,at=(3.27,2.94,3.9),rot=(28,0,0)), box(6.6,0.2,0.04,at=(3.27,3.1,3.9),rot=(-28,0,0))]))

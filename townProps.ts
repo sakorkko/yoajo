@@ -11,6 +11,7 @@ import type { models as loaded } from './models.js'
 import { only } from './season.js'
 import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
 import { KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_YAW, KMARKET_LOT_Z, kmarketBackLamps } from './kmarketBack.js'
+import { farmLamp, farmProps } from './farm.js'
 import { addSports } from './sports.js'
 import { addSawmill } from './sawmill.js'
 import { MAST_X, MAST_Y, MAST_YAW, MAST_Z, beacons } from './mast.js'
@@ -579,6 +580,13 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, streetLamps
   yaw = MAST_YAW
   model(models.radiomasto, 0, 0)
   beacons(scene)
+  chunk = 'farm'
+  for (const prop of farmProps) {
+    origin = new THREE.Vector3(prop.x, groundHeight(prop.x, prop.z, undefined, false), prop.z)
+    yaw = prop.yaw
+    model(models[prop.prop], 0, 0)
+  }
+  lamps.push(new THREE.Vector3(...farmLamp))
   addSports(scene, lamps)
   addSawmill(scene, lamps)
   for (const s of crossings) crosswalk(s)

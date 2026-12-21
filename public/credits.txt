@@ -41,6 +41,7 @@ Päiväkodintie modular annex model estimated from Google Street View, August 20
 Kolhikontie grill hut (grillikota) model estimated from Google Street View, August 2023.
 Vuolukantie greenhouse (kasvihuone) model estimated from Google Street View, August 2023.
 Museotie 21 house look and missing north wing estimated from Google Street View, July 2022, and NLS Finland maps.
+The farm on Kaasilantie (barn, silos, farmhouse, machine hall, outbuildings and milk platform) estimated from Google Street View, August 2023, and the NLS orthophoto; its Valtra N101 tractor from published dimensions and Wikimedia Commons photographs.
 Road widths, surfaces and markings estimated from Google Street View, 2011–2023, and the NLS orthophoto.
 Worn asphalt, gravel and woodchip textures from Poly Haven (CC0): asphalt_04, gravel_floor_02, sandy_gravel, wood_chips.
 https://polyhaven.com/textures

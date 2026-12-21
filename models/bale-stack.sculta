@@ -1,0 +1,9 @@
+# Silage bales in white wrap, 1.25 m across: five on their sides in a row with four more on top. Z-up metres, origin on the ground in the middle, the row along X.
+def wrap(m) = m | mat("wrap", color=(0.86,0.88,0.88), roughness=0.38)
+def seam(m) = m | mat("wrap_seams", color=(0.70,0.74,0.75), roughness=0.45)
+# A round bale lying along Y with the wrap's puckered ends and overlapping turns, turned a little about its own axis.
+def bale(x,y,z,a) = revolve([(0,-0.57),(0.30,-0.60),(0.52,-0.59),(0.60,-0.50),(0.63,-0.25),(0.62,0.05),(0.635,0.3),(0.60,0.50),(0.52,0.59),(0.30,0.60),(0,0.57)],segs=22) | rot(90,0,0) | rot(0,0,a) | move(x,y,z) | smooth(50)
+def turns(x,y,z,a) = union([torus(0.622,0.012,segs=22,rings=4) | rot(90+k*3,0,k*2) | move(0,k*0.17,0) for k in [-2,-1,0,1,2]]) | rot(0,0,a) | move(x,y,z)
+_at = [(-2.56,0.04,0.58,2),(-1.28,-0.05,0.58,-3),(0,0.02,0.58,1),(1.28,-0.03,0.58,4),(2.57,0.06,0.58,-2),(-1.92,0,1.66,-2),(-0.64,0.05,1.66,3),(0.65,-0.04,1.66,-1),(1.93,0.03,1.66,2)]
+bales = wrap(union([bale(x,y,z,a) for (x,y,z,a) in _at]))
+seams = seam(union([turns(x,y,z,a) for (x,y,z,a) in _at]))

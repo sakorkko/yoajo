@@ -8,6 +8,7 @@
 import {churchSolids} from './churches.js'
 import {crossingSolids} from './crossings.js'
 import {nearest} from './driving.js'
+import {farmSolids} from './farm.js'
 import {kmarketBackSolids} from './kmarketBack.js'
 import {mastSolid} from './mast.js'
 import {hedgeSolids} from './nature.js'
@@ -29,7 +30,7 @@ export const guardRails=placeRails()
 export const bays=parkCars(nearest)
 
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
-for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids])obstacle(...solid)
+for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...farmSolids])obstacle(...solid)
 for(const {car} of bays)if(car)obstacle(...car.solid)
 for(const solid of parkingLampSolids)obstacle(...solid)
 

@@ -84,7 +84,7 @@ export const houses:Record<number,Look>={
   99:['shed','siding',0x742a2b,0x55585c,0xefece5,3.1,.32],
   // Hannulantie
   107:['home','siding',0xc3d0c0,0x3d4247,0xf1f1ec,2.7,.25],
-  108:['home','siding',0xa97965,0x4e4a4b,0xf0ede6,2.7,.28],
+  108:['home','siding',0x9b866e,0x3a3c40,0xf0efe8,2.7,.28],
   // Lehmikummuntie
   274:['home','plaster',0xdcc99f,0xb04a52,0x8c3034,2.8,.3],
   // The riverside shed below the big church
@@ -248,4 +248,7 @@ export const houses:Record<number,Look>={
   // Paloasemantie
   195:['shed','siding',0x8a2f2a,0x46423e,0xeae8e0,3.8,.55],
   335:['shed','siding',0x8a2f2a,0x443e38,0xeae8e0,2.2,.6],
+  // Hannulantie (sheds)
+  111:['shed','siding',0xb8c8b6,0x3a3e44,0xf1f1ec,2.5,.28],
+  261:['shed','siding',0x9b866e,0x3a3c40,0xf0efe8,2.6,.28],
 }

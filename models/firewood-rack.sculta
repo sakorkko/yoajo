@@ -1,25 +1,25 @@
 # Compact firewood rack under a corrugated lean-to roof (halonkatos). Z-up metres, ground at Z=0, open front faces +Y.
-def timber(m) = m | mat("timber", color=(0.40, 0.31, 0.22), roughness=0.88)
-def roofMat(m) = m | mat("roof", color=(0.22, 0.24, 0.26), metallic=0.45, roughness=0.52)
-def logEnd(m) = m | mat("log", color=(0.68, 0.56, 0.39), roughness=0.90)
-def logBark(m) = m | mat("bark", color=(0.30, 0.24, 0.18), roughness=0.92)
-def stone(m) = m | mat("stone", color=(0.40, 0.41, 0.42), roughness=0.92)
+def timber(m) = m | mat("timber", color=(0.34, 0.25, 0.17), roughness=0.88)
+def roofMat(m) = m | mat("roof", color=(0.20, 0.22, 0.24), metallic=0.45, roughness=0.52)
+def logEnd(m) = m | mat("log", color=(0.48, 0.38, 0.25), roughness=0.90)
+def logBark(m) = m | mat("bark", color=(0.20, 0.15, 0.11), roughness=0.92)
+def stone(m) = m | mat("stone", color=(0.38, 0.39, 0.40), roughness=0.92)
 def both(m) = m | mirror(x)
 
 # Base skids and concrete footing blocks.
 blocks = stone(box(0.16, 0.72, 0.09, at=[(-0.92, 0, 0.045), (0, 0, 0.045), (0.92, 0, 0.045)]))
 deck = timber(box(2.00, 0.66, 0.05, at=(0, 0, 0.115)))
 
-# Corner posts, side rails and back slats (taller at front +Y, lower at rear -Y).
-frontPosts = both(timber(box(0.085, 0.085, 1.62, at=(0.96, 0.30, 0.92))))
-backPosts = both(timber(box(0.085, 0.085, 1.38, at=(0.96, -0.30, 0.80))))
+# Corner posts, side rails and back slats (taller against the wall at -Y so snow sheds outward towards +Y).
+frontPosts = both(timber(box(0.085, 0.085, 1.38, at=(0.96, 0.30, 0.80))))
+backPosts = both(timber(box(0.085, 0.085, 1.62, at=(0.96, -0.30, 0.92))))
 sideRails = both(timber(box(0.04, 0.66, 0.08, at=[(0.99, 0, 0.58), (0.99, 0, 1.04)])))
 backRails = timber(box(1.98, 0.03, 0.10, at=[(0, -0.35, 0.36), (0, -0.35, 0.74), (0, -0.35, 1.12)]))
-topBeams = timber(box(2.06, 0.075, 0.08, at=[(0, 0.30, 1.72), (0, -0.30, 1.48)]))
+topBeams = timber(box(2.06, 0.075, 0.08, at=[(0, 0.30, 1.48), (0, -0.30, 1.72)]))
 
-# Overhanging corrugated lean-to roof sloping down towards -Y.
-roof = roofMat(box(2.34, 1.04, 0.045, at=(0, 0.02, 1.685), rot=(21, 0, 0)))
-roofTrim = roofMat(box(2.36, 0.03, 0.07, at=[(0, 0.50, 1.865), (0, -0.46, 1.495)]))
+# Overhanging corrugated lean-to roof sloping outward away from the wall (-Y high, +Y low).
+roof = roofMat(box(2.34, 1.04, 0.045, at=(0, 0.02, 1.685), rot=(-21, 0, 0)))
+roofTrim = roofMat(box(2.36, 0.03, 0.07, at=[(0, 0.50, 1.495), (0, -0.46, 1.865)]))
 
 # Stacked birch firewood rows (bark body slightly recessed, lighter split ends showing).
 stackCore = logBark(box(1.80, 0.54, 1.14, at=(0, -0.02, 0.71)))

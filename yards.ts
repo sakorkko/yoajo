@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import town from './town.js'
 import {houses} from './houses.js'
 import {altitude} from './elevation.js'
@@ -35,9 +36,19 @@ function insidePoly(x:number,z:number,poly:Pt[]){
   return hit
 }
 
+// Precompute building bboxes for fast exact footprint checks (finer than the 0.5 m collision raster).
+const bldBoxes=[...town.buildings.map(b=>b[2]),...town.churches].map(raw=>{
+  const poly=raw.map(([x,z])=>[x,z] as Pt)
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity
+  for(const [x,z] of poly){if(x<minX)minX=x;if(x>maxX)maxX=x;if(z<minZ)minZ=z;if(z>maxZ)maxZ=z}
+  return {poly,minX,maxX,minZ,maxZ}
+})
+const inBuilding=(x:number,z:number)=>bldBoxes.some(b=>x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ&&insidePoly(x,z,b.poly))
+
 const sledPaints=[0x8d2424,0x1f3654,0x274734,0x2c3035,0xb88b1e,0xd6dbe0,0x4f2c38]
 
-// Dress residential yards and car park corners with small-town clutter. Static instanced meshes merged per material.
+// Dress residential yards and car park corners with small-town clutter.
+// Static baked geometry is merged per season (+1 summer / +3 winter meshes, <= +6 draw calls incl. shadows).
 export function addYards(scene:T.Scene){
   let seed=4091
   const rng=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
@@ -54,12 +65,26 @@ export function addYards(scene:T.Scene){
   const taken:[x:number,z:number,r:number][]=[],allYearSolids:[number,number,number,number,number][]=[],winterSolids:[number,number,number,number,number][]=[]
   const free=(x:number,z:number,r:number)=>taken.every(([tx,tz,tr])=>(tx-x)**2+(tz-z)**2>(tr+r)**2)
 
-  // Check an oriented footprint against grass (off roads/footways/lots/buildings/trees/lamps) and other props.
-  function grassFootprint(x:number,z:number,w:number,d:number,yaw:number){
-    if(!free(x,z,Math.hypot(w,d)/2))return false
+  // Check an oriented footprint against unpaved ground (off roads/footways/lots/buildings/trees/lamps) and other props.
+  // Wall-hugging props sample outward from the wall so the 0.5 m raster quantization along a facade doesn't reject them.
+  function grassFootprint(x:number,z:number,w:number,d:number,yaw:number,wallHug=false){
+    if(!free(x,z,Math.hypot(w,d)/2*.85))return false
     const s=Math.sin(yaw),c=Math.cos(yaw),hw=w/2,hd=d/2
+    if(wallHug){
+      // Local -Z faces outward away from the wall; verify rear isn't inside the building polygon and front sits on clear ground.
+      const pts:[number,number][]=[[0,0],[-hw,0],[hw,0],[0,-hd],[-hw,-hd],[hw,-hd]]
+      for(const [u,v] of pts){
+        const px=x+u*c+v*s,pz=z-u*s+v*c
+        if(inBuilding(px,pz))return false
+        if(v<0&&!onGrass(px,pz))return false
+        if(v===0&&cover(px,pz)==='road')return false
+      }
+      const fx=x-hd*s,fz=z-hd*c
+      return !contact(fx,fz,.22,false)&&!inBuilding(x+hd*s*.65,z+hd*c*.65)
+    }
     for(const [u,v] of [[0,0],[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd],[0,-hd],[0,hd]]){
-      if(!onGrass(x+u*c+v*s,z-u*s+v*c))return false
+      const px=x+u*c+v*s,pz=z-u*s+v*c
+      if(!onGrass(px,pz)||inBuilding(px,pz))return false
     }
     return true
   }
@@ -87,7 +112,7 @@ export function addYards(scene:T.Scene){
     if(pts.length<3)continue
     const a=area(pts),size=Math.abs(a)
     const isHouse=look?look[0]==='home':kind==='house'||kind==='residential'||(kind==='yes'&&size>=60&&size<=260)
-    if(!isHouse||rng()>.35)continue
+    if(!isHouse||rng()>.38)continue
     if(a<0)pts.reverse()
     const edges=pts.map((p,k)=>{
       const q=pts[(k+1)%pts.length],dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)
@@ -95,53 +120,57 @@ export function addYards(scene:T.Scene){
     }).filter(e=>e.len>=4.5)
     if(!edges.length)continue
 
-    // Pick a long wall for placing clutter; local -Z faces outward away from the wall.
     const ordered=edges.slice().sort((u,v)=>v.len-u.len)
-    const wall=ordered[Math.floor(rng()*Math.min(ordered.length,3))]
-    const wallYaw=Math.atan2(-wall.nx,-wall.nz)
-    const tryWall=(offset:number,alongFrac:number,w:number,d:number,yaw=wallYaw)=>{
-      const px=wall.p[0]+wall.dx*wall.len*alongFrac+wall.nx*offset
-      const pz=wall.p[1]+wall.dz*wall.len*alongFrac+wall.nz*offset
-      return grassFootprint(px,pz,w,d,yaw)?{x:px,z:pz,yaw}:undefined
+    const walls=ordered.slice(0,Math.min(ordered.length,3))
+    const tryWalls=(offset:number,w:number,d:number,yawFn:(wallYaw:number)=>number,wallHug=false)=>{
+      const start=Math.floor(rng()*walls.length)
+      for(let wi=0;wi<walls.length;wi++){
+        const wall=walls[(start+wi)%walls.length]
+        const wallYaw=Math.atan2(-wall.nx,-wall.nz),yaw=yawFn(wallYaw)
+        for(const frac of [.22+rng()*.56,.35,.65,.5]){
+          const px=wall.p[0]+wall.dx*wall.len*frac+wall.nx*offset
+          const pz=wall.p[1]+wall.dz*wall.len*frac+wall.nz*offset
+          if(grassFootprint(px,pz,w,d,yaw,wallHug))return {x:px,z:pz,yaw}
+        }
+      }
     }
 
     const roll=rng()
-    // Primary prop (one per chosen house).
-    if(roll<.24){
-      const spot=tryWall(.66,.22+rng()*.56,2.25,.85)
-      if(spot)push('firewood',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.25,undefined,[2.1,.78])
-    }else if(roll<.48){
-      const spot=tryWall(.60,.18+rng()*.64,.66,.78)
+    if(roll<.22){
+      const spot=tryWalls(.68,2.2,.85,y=>y,true)
+      if(spot)push('firewood',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.2,undefined,[2.1,.78])
+    }else if(roll<.42){
+      const spot=tryWalls(.60,.66,.78,y=>y,true)
       if(spot)push('bin',spot.x,spot.z,spot.yaw,1,.45)
-    }else if(roll<.68){
-      const spot=tryWall(.48,.22+rng()*.56,1.35,.70)
-      if(spot)push('shovel',spot.x,spot.z,spot.yaw,1,.75)
-    }else if(roll<.84){
-      const yaw=wallYaw+(rng()-.5)*.5
-      const spot=tryWall(1.45,.20+rng()*.60,.55,1.85,yaw)
+    }else if(roll<.60){
+      const spot=tryWalls(.52,1.3,.70,y=>y,true)
+      if(spot)push('shovel',spot.x,spot.z,spot.yaw,1,.70)
+    }else if(roll<.74){
+      const spot=tryWalls(1.55,.55,1.85,y=>y+(rng()-.5)*.45)
       if(spot)push('sled',spot.x,spot.z,spot.yaw,1,.95)
+    }else if(roll<.88){
+      const spot=tryWalls(2.7+rng()*1.2,1.15,2.75,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.3)
+      if(spot)push('snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,2.65])
     }else{
-      const yaw=wallYaw+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.28
-      const spot=tryWall(2.6+rng()*1.4,.2+rng()*.6,1.65,3.5,yaw)
-      if(spot)push('trailer',spot.x,spot.z,spot.yaw,.97+rng()*.06,1.85,undefined,[1.65,2.75])
+      const spot=tryWalls(2.8+rng()*1.2,1.65,3.4,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.25)
+      if(spot)push('trailer',spot.x,spot.z,spot.yaw,.97+rng()*.06,1.8,undefined,[1.65,2.75])
     }
 
-    // Secondary winter/yard accent on ~45% of chosen houses.
+    // Secondary accent on ~45% of chosen houses.
     if(rng()<.45){
       const r2=rng()
-      if(r2<.42){
-        const yaw=wallYaw+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.35
-        const spot=tryWall(2.8+rng()*1.8,.2+rng()*.6,1.15,2.8,yaw)
-        if(spot)push('snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.55,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,2.65])
-      }else if(r2<.70){
-        const spot=tryWall(.58,.15+rng()*.70,.66,.78)
+      if(r2<.30){
+        const spot=tryWalls(.52,1.3,.70,y=>y,true)
+        if(spot)push('shovel',spot.x,spot.z,spot.yaw,1,.70)
+      }else if(r2<.58){
+        const spot=tryWalls(.60,.66,.78,y=>y,true)
         if(spot)push('bin',spot.x,spot.z,spot.yaw,1,.45)
-      }else if(r2<.88){
-        const spot=tryWall(.48,.18+rng()*.64,1.35,.70)
-        if(spot)push('shovel',spot.x,spot.z,spot.yaw,1,.75)
-      }else{
-        const spot=tryWall(1.35,.2+rng()*.6,.55,1.85,wallYaw+(rng()-.5)*.45)
+      }else if(r2<.80){
+        const spot=tryWalls(1.45,.55,1.85,y=>y+(rng()-.5)*.45)
         if(spot)push('sled',spot.x,spot.z,spot.yaw,1,.95)
+      }else{
+        const spot=tryWalls(2.8+rng()*1.4,1.15,2.75,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.35)
+        if(spot)push('snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,2.65])
       }
     }
   }
@@ -162,7 +191,6 @@ export function addYards(scene:T.Scene){
       let bx=next[0]-curr[0],bz=next[1]-curr[1],bl=Math.hypot(bx,bz)
       if(al<2||bl<2)continue
       ax/=al;az/=al;bx/=bl;bz/=bl
-      // Skip straight-ish edges; target true corners.
       if(ax*bx+az*bz>.75)continue
       const mx=ax+bx,mz=az+bz,ml=Math.hypot(mx,mz)
       if(ml<.1)continue
@@ -173,7 +201,6 @@ export function addYards(scene:T.Scene){
       if(!clear)continue
       const yaw=Math.atan2(mx,mz)+rng()*.7-.35
       const scale=.82+rng()*.38
-      // Snow pile sinks slightly so edges meet any gentle lot slope cleanly.
       const y=groundHeight(px,pz)-.04
       dummy.position.set(px,y,pz)
       dummy.rotation.set(0,yaw,0)
@@ -185,7 +212,6 @@ export function addYards(scene:T.Scene){
       placedPiles++
     }
 
-    // Occasional car trailer tucked along a parking corner (roughly one lot in three of >=450 m²).
     if(Math.abs(signed)>=450&&rng()<.36){
       for(let k=0;k<poly.length;k++){
         const prev=poly[(k+poly.length-1)%poly.length],curr=poly[k],next=poly[(k+1)%poly.length]
@@ -215,22 +241,44 @@ export function addYards(scene:T.Scene){
   for(const box of allYearSolids)obstacle(...box,true)
   for(const box of winterSolids)winterObstacle(...box)
 
-  // Emit one static InstancedMesh per geometry+material (at most 8 draw calls in winter, 3 in summer).
+  // Merge non-painted scultaMaterial geometry per season so all 7 props cost only 3 meshes in winter
+  // (1 all-year, 1 winter, 1 painted snowmobile InstancedMesh) and 1 in summer: <= +6 draw calls incl. shadows.
+  const seasonGeos:[T.BufferGeometry[],T.BufferGeometry[]]=[[],[]]
+  let sharedMat:T.Material|undefined
   for(const batch of Object.values(batches)){
     if(!batch.items.length)continue
     for(const {geometry,material} of batch.parts){
-      const mesh=new T.InstancedMesh(geometry,material,batch.items.length)
-      const painted=material.name==='paint'
-      for(let i=0;i<batch.items.length;i++){
-        mesh.setMatrixAt(i,batch.items[i].matrix)
-        if(painted)mesh.setColorAt(i,tint.setHex(batch.items[i].paint??0xffffff))
+      if(material.name==='paint'){
+        const mesh=new T.InstancedMesh(geometry,material,batch.items.length)
+        for(let i=0;i<batch.items.length;i++){
+          mesh.setMatrixAt(i,batch.items[i].matrix)
+          mesh.setColorAt(i,tint.setHex(batch.items[i].paint??0xffffff))
+        }
+        mesh.computeBoundingSphere()
+        mesh.castShadow=mesh.receiveShadow=true
+        mesh.matrixAutoUpdate=false
+        if(batch.winter)only(mesh,true)
+        scene.add(mesh)
+        continue
       }
-      mesh.computeBoundingSphere()
-      mesh.castShadow=batch!==batches.shovel&&batch!==batches.sled
-      mesh.receiveShadow=true
-      mesh.matrixAutoUpdate=false
-      if(batch.winter)only(mesh,true)
-      scene.add(mesh)
+      sharedMat??=material
+      const dst=seasonGeos[batch.winter?1:0]
+      for(const {matrix} of batch.items){
+        const g=geometry.index?geometry.toNonIndexed():geometry.clone()
+        g.applyMatrix4(matrix)
+        dst.push(g)
+      }
     }
+  }
+  for(const [isWinter,list] of [[false,seasonGeos[0]],[true,seasonGeos[1]]] as const){
+    if(!list.length||!sharedMat)continue
+    const merged=mergeGeometries(list)
+    for(const g of list)g.dispose()
+    merged.computeBoundingSphere()
+    const mesh=new T.Mesh(merged,sharedMat)
+    mesh.castShadow=mesh.receiveShadow=true
+    mesh.matrixAutoUpdate=false
+    if(isWinter)only(mesh,true)
+    scene.add(mesh)
   }
 }

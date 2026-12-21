@@ -224,4 +224,6 @@ export const houses:Record<number,Look>={
   330:['home','siding',0x5c585a,0x8e3a36,0xf2f0ea,2.7,.3],
   // Kolhikontie
   84:['shed','siding',0xeceae2,0x7c7a74,0xf2f0ea,2.7,.28],
+  // Kympintie
+  332:['shed','siding',0xf2e6bc,0x6d5244,0xf2f0ea,2.6,.35],
 }

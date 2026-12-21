@@ -241,13 +241,13 @@ function windowMaterial(interiors:T.Texture){
   const N=normalize(normalWorldGeometry)
   const fres=pow(clamp(float(1).sub(max(0,dot(N,V))),0,1),float(3))
   const R=reflect(V.negate(),N)
-  const skyHoriz=mix(vec3(.042,.078,.155),vec3(.062,.112,.215),snow)
-  const skyTop=mix(vec3(.008,.020,.058),vec3(.016,.036,.095),snow)
+  const skyHoriz=mix(vec3(.024,.048,.102),vec3(.038,.072,.148),snow)
+  const skyTop=mix(vec3(.006,.014,.040),vec3(.010,.024,.064),snow)
   const skyRefl=mix(skyHoriz,skyTop,clamp(R.y.mul(1.8).add(.18),0,1))
-  const glint=smoothstep(float(.16),float(0),abs(lu.mul(.7).add(lv.mul(.6)).sub(.72))).mul(.055)
-  const topSheen=smoothstep(float(0),float(.95),lv).mul(.045)
+  const glint=smoothstep(float(.16),float(0),abs(lu.mul(.7).add(lv.mul(.6)).sub(.72))).mul(.038)
+  const topSheen=smoothstep(float(0),float(.95),lv).mul(.028)
   const darkBlind=smoothstep(float(.62),float(.65),h2).mul(smoothstep(lv.sub(.02),lv,mix(.44,.80,h1)))
-  const darkEm=vec3(.012,.018,.030).add(skyRefl.mul(mix(.46,1.45,fres))).add(vec3(.065,.095,.145).mul(glint.add(topSheen))).mul(darkBlind.mul(-.32).add(1))
+  const darkEm=vec3(.008,.012,.022).add(skyRefl.mul(mix(.42,1.25,fres))).add(vec3(.055,.082,.130).mul(glint.add(topSheen))).mul(darkBlind.mul(-.32).add(1))
 
   // Lit interiors tinted by vertex colour with brightness variance and procedural curtains/blinds.
   const tex=texture(interiors,uv()).rgb
@@ -270,10 +270,10 @@ function windowMaterial(interiors:T.Texture){
 
   // Slow irregular bluish TV flicker driven solely by the `time` uniform.
   const t=time.add(h4.mul(62.83))
-  const raw=sin(t.mul(1.73)).mul(.35).add(sin(t.mul(2.87).add(1.3)).mul(.28)).add(sin(t.mul(4.19).add(2.7)).mul(.22)).add(sin(t.mul(.89).add(4.1)).mul(.15))
-  const tvPulse=smoothstep(float(-.42),float(.52),raw)
-  const tvCol=mix(vec3(.26,.52,1),vec3(.56,.78,1),sin(t.mul(1.27).add(.9)).mul(.5).add(.5))
-  const tvEm=tex.mul(vec3(.16,.15,.18).add(tvCol.mul(mix(.34,1.02,tvPulse)))).mul(mask).mul(vign).mul(.92)
+  const raw=sin(t.mul(1.91)).mul(.36).add(sin(t.mul(3.17).add(1.3)).mul(.30)).add(sin(t.mul(4.73).add(2.7)).mul(.20)).add(sin(t.mul(1.07).add(4.1)).mul(.14))
+  const tvPulse=smoothstep(float(-.32),float(.38),raw)
+  const tvCol=mix(vec3(.18,.46,1),vec3(.56,.82,1),sin(t.mul(1.37).add(.9)).mul(.5).add(.5))
+  const tvEm=tex.mul(vec3(.11,.11,.15).add(tvCol.mul(mix(.18,1.16,tvPulse)))).mul(mask).mul(vign).mul(.95)
 
   // Winter-only Finnish 7-arm candle arch (kynttelikkö), placed in one half-pane clear of the centre mullion.
   const ax=h3.lessThan(.5).select(float(.26),float(.74))
@@ -302,8 +302,8 @@ function windowMaterial(interiors:T.Texture){
   const xmasEm=hasArch.select(archEm,hasFairy.select(fairyEm,vec3(0))).mul(snow)
   const baseEm=isDark.select(darkEm,isTv.select(tvEm,litEm))
 
-  m.colorNode=isDark.select(vec3(.04,.06,.09),vec3(.02))
-  m.roughnessNode=isDark.select(float(.14),float(.78))
+  m.colorNode=isDark.select(vec3(.014,.022,.038),vec3(.015))
+  m.roughnessNode=isDark.select(float(.16),float(.78))
   m.metalnessNode=isDark.select(float(.16),float(0))
   m.emissiveNode=baseEm.add(xmasEm)
   return m

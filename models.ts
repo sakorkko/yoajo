@@ -162,10 +162,29 @@ async function load(name:string){
   return [...parts].map(([material,geometries])=>({material,geometry:mergeList(geometries)}))
 }
 
-// The player cars keep their node trees so car.ts can find and turn the wheel groups. They are the
-// largest files, so their downloads start first rather than after every prop has loaded.
-const playerCars=Promise.all(['r32','w124','skidoo','lynx'].map(async name=>(await glb(name)).scene))
+// Player vehicles keep their node trees so car.ts/skidoo.ts can pivot and steer their parts.
+// Only the starting vehicle is fetched at startup; the rest load lazily on first switch.
+export type CarName='r32'|'w124'|'skidoo'|'lynx'
+const carCache=new Map<CarName,Promise<Object3D>>()
+let riderTemplate:Object3D|undefined
+export function loadCar(name:CarName):Promise<Object3D>{
+  let p=carCache.get(name)
+  if(!p){
+    p=(async()=>{
+      const scene=(await glb(name)).scene
+      if(name==='skidoo')riderTemplate=scene.getObjectByName('rider')!.clone()
+      if(name==='lynx'){
+        await loadCar('skidoo')
+        scene.add(riderTemplate!.clone())
+      }
+      return scene
+    })()
+    carCache.set(name,p)
+  }
+  return p
+}
+const savedRide=localStorage.getItem('yoajo.ride')||'coupe'
+const startCar:CarName|undefined=savedRide==='coupe'?'r32':savedRide==='w124'?'w124':savedRide==='skidoo'?'skidoo':savedRide==='lynx'?'lynx':undefined
+if(startCar)void loadCar(startCar)
 export const [parkedCar,carEstate,carSaloon,carSuv,carVan,carPickup,bench,litterBin,kmarket,sale,bank,pharmacy,townhall,liikekeskus,tervolansahko,pikkupeikko,healthcentre,toimintakeskus,ornament,metsatalo,seurantalo,kirppis,jokikullero,school,rivitalot,rivitaloEtela,rivitaloKeski,rivitaloPiha,lukio,paloasema,rivitalotLukiontie,rivitaloHakalantie,rivitaloHakalantieLansi,punamokki,valkotalo,rivitaloAhontieKeltainen,rivitaloAhontieTiili,paivakodintie6,paivakodintie4a,paivakodintie4b,paivakodintieEast,rivitaloAhontieValkoinen,rivitaloKolhikontie,vanhaKauppa,lampolaitos,venesatama,seo,kurkiareena,paivakotiShed,kmarketLot,radiomasto,venesatamaBoats,parkedSnowmobile,trailer,kickSled,snowShovel,firewoodRack,wheelieBin,snowPile,busShelter,navettaPaloasemantie,paivakodintieAnnex]=await Promise.all(['parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup','bench','litter-bin','kmarket','sale','bank','pharmacy','townhall','liikekeskus','tervolansahko','pikkupeikko','healthcentre','toimintakeskus','ornament','metsatalo','seurantalo','kirppis','jokikullero','school','rivitalot','rivitalo-etela','rivitalo-keski','rivitalo-piha','lukio','paloasema','rivitalot-lukiontie','rivitalo-hakalantie','rivitalo-hakalantie-lansi','punamokki','valkotalo','rivitalo-ahontie-keltainen','rivitalo-ahontie-tiili','paivakodintie6','paivakodintie4a','paivakodintie4b','paivakodintie-east','rivitalo-ahontie-valkoinen','rivitalo-kolhikontie','vanha-kauppa','lampolaitos','venesatama','seo','kurkiareena','paivakoti-shed','kmarket-lot','radiomasto','venesatama-boats','parked-snowmobile','trailer','kick-sled','snow-shovel','firewood-rack','wheelie-bin','snow-pile','bus-shelter','navetta-paloasemantie','paivakodintie-annex'].map(load))
-const [r32,w124,skidoo,lynx]=await playerCars
-lynx.add(skidoo.getObjectByName('rider')!.clone())
-export const cars={r32,w124,skidoo,lynx}
+if(startCar)await loadCar(startCar)

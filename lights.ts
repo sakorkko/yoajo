@@ -8,7 +8,7 @@ const lampsAt={
   w124:{head:[.47,.62,-2.03],tail:[.58,.75,2.6]},
 }
 
-export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T.MeshStandardNodeMaterial[],coupes:Record<keyof typeof lampsAt,T.Object3D>){
+export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T.MeshStandardNodeMaterial[],coupes:Partial<Record<keyof typeof lampsAt,T.Object3D>>={}){
   const glow=paint(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64)
     for(const [r,a] of [[0,1],[.08,.68],[.28,.25],[.6,.07],[1,0]])radial.addColorStop(r,'rgba(255,255,255,'+a+')')
@@ -62,9 +62,12 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   const red=halo.clone();red.color.set(0xff0320)
   const front=halo.clone();front.color.set(0xbdeaff)
   // Each car carries its own lamps; the renderer skips those of the hidden cars.
-  const rigs=Object.entries(coupes).map(([model,coupe])=>{
-    const {head:[hx,hy,hz],tail:[tx,ty,tz]}=lampsAt[model as keyof typeof lampsAt]
-    const under=new T.PointLight(0x10efff,6,3.8,1.8)
+  let neonColor:T.ColorRepresentation=0x10efff
+  const rigs:{under:T.PointLight,tail:T.PointLight}[]=[]
+  const rigged:T.Object3D[]=[]
+  function rig(model:keyof typeof lampsAt,coupe:T.Object3D){
+    const {head:[hx,hy,hz],tail:[tx,ty,tz]}=lampsAt[model]
+    const under=new T.PointLight(neonColor,6,3.8,1.8)
     under.position.y=.24
     const tail=new T.PointLight(0xff0729,2,4,1.65)
     tail.position.set(0,.52,tz+.11)
@@ -78,8 +81,10 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
       head.position.copy(lamp.position);head.scale.set(2.2,1.2,1)
       coupe.add(lamp,lamp.target,rear,head)
     }
-    return {under,tail}
-  })
+    rigged.push(coupe)
+    rigs.push({under,tail})
+  }
+  for(const [model,coupe] of Object.entries(coupes))if(coupe)rig(model as keyof typeof lampsAt,coupe)
   const smoke=Array.from({length:32},()=>{
     const sprite=new T.Sprite(new T.SpriteMaterial({map:glow,transparent:true,depthWrite:false,color:0xb0c3dc}))
     sprite.visible=false
@@ -89,12 +94,14 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   let puff=0,interval=0
   const top=[0,0,0]
   return {
+    rig,
     tint(color:T.ColorRepresentation){
+      neonColor=color
       for(const {under} of rigs)under.color.set(color)
       neon.material.color.set(color)
     },
     update(braking:boolean,airborne:boolean,sled:boolean,drifting:boolean,dt:number,axle:T.Vector3,focus:T.Vector3=car.position){
-      neon.visible=!airborne&&Object.values(coupes).some(coupe=>coupe.visible)
+      neon.visible=!airborne&&rigged.some(coupe=>coupe.visible)
       contact.visible=neon.visible||!airborne&&sled
       contact.scale.set(sled?.34:1,sled?.66:1,1)
       for(const sprite of smoke)if(sprite.visible){

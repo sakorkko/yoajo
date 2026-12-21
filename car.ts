@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { batchTree, cars } from './models.js'
+import { batchTree } from './models.js'
 
 function paintTexture(width: number, height: number, paint: (c: CanvasRenderingContext2D, w: number, h: number) => void) {
   const canvas = document.createElement('canvas')
@@ -45,7 +45,7 @@ const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ 
 const paint = new THREE.MeshPhysicalMaterial({
   roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .105, envMapIntensity: 1.45,
 })
-function setPaint(hexString: THREE.ColorRepresentation) {
+export function setPaint(hexString: THREE.ColorRepresentation) {
   paint.color.set(hexString)
   paint.emissive.copy(paint.color).multiplyScalar(.115)
 }
@@ -54,11 +54,10 @@ const glass = new THREE.MeshPhysicalMaterial({
   color: '#0c182b', roughness: .11, metalness: .52, clearcoat: 1, clearcoatRoughness: .09,
   emissive: '#081126',
 })
-const brakes = lit('#ff0827')
+export const brakes = lit('#ff0827')
 const swaps: Record<string, THREE.Material> = { paint, glass, taillight: brakes, headlight: lit('#ecfbff'), indicator: lit('#ff9a2e'), tailcore: lit('#c8101e') }
 
-export function createCar(model: keyof typeof plates) {
-  const group = cars[model]
+export function createCar(model: keyof typeof plates, group: THREE.Group) {
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)
   batchTree(group, swaps, new Set(wheels))

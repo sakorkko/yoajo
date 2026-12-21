@@ -1,21 +1,21 @@
 import {finish,loaded} from './loading.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
-import {cars} from './models.js'
+import {loadCar} from './models.js'
 import {region,blocked,cover,groundHeight,onStream} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
 import * as T from 'three/webgpu'
-import {createAudio} from './audio.js'
 import {getVolume,setVolume} from './volume.js'
-import {createRadio} from './radio.js'
-import {createCar,createTrike} from './car.js'
+import {brakes,createCar,createTrike,setPaint as setCarPaint} from './car.js'
 import {addNature} from './nature.js'
 import {ground,landCover,westBounds,eastBounds} from './stage.js'
 import {streets} from './streets.js'
 import {sideRoads} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
-import {createSled} from './skidoo.js'
-import {createHeli} from './heli.js'
+import type {createAudio} from './audio.js'
+import type {createRadio} from './radio.js'
+import type {createSled} from './skidoo.js'
+import type {createHeli} from './heli.js'
 import {traffic} from './traffic.js'
 import {trials} from './trials.js'
 import {scenery} from './scenery.js'
@@ -81,10 +81,9 @@ const photo=new Image(),eastPhoto=new Image(),logo=new Image()
 logo.src='./salmela.webp'
 photo.src='./paakontie.jpg'
 eastPhoto.src='./saha-east.jpg'
-await Promise.all([photo.decode(),eastPhoto.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),document.fonts.ready])
-await loaded(.78,'Starting up')
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true})
-await renderer.init()
+const initRenderer=renderer.init()
+await Promise.all([photo.decode(),eastPhoto.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),initRenderer])
 await loaded(.8,'Planting trees')
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
@@ -111,42 +110,136 @@ await loaded(.92,'Adding traffic')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
 const trial=trials(scene,move)
-const coupe=createCar('r32'),w124=createCar('w124'),trike=createTrike()
-const {brakes}=coupe
+type RideName='coupe'|'w124'|'trike'|'bus'|'heli'|'skidoo'|'lynx'
+type RideMap={
+  coupe:ReturnType<typeof createCar>
+  w124:ReturnType<typeof createCar>
+  trike:ReturnType<typeof createTrike>
+  bus:ReturnType<typeof playableBus>
+  heli:ReturnType<typeof createHeli>
+  skidoo:ReturnType<typeof createSled>
+  lynx:ReturnType<typeof createSled>
+}
+const rideNames:RideName[]=['coupe','w124','trike','bus','heli','skidoo','lynx']
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
-const heli=createHeli()
-const skidoo=createSled(cars.skidoo,brakes),lynx=createSled(cars.lynx,brakes)
-let sled=skidoo
-const rides={coupe,w124,trike,bus,heli,skidoo,lynx}
-car.add(...Object.values(rides).map(ride=>ride.group))
-let ride:(typeof rides)[keyof typeof rides],wheels:T.Object3D[]
-function selectRide(name:string){
+car.add(bus.group)
+const rides:Partial<RideMap>={bus}
+let trike:RideMap['trike']|undefined,heli:RideMap['heli']|undefined,sled:RideMap['skidoo']|undefined
+let paintColor='#4a4e53',ride:RideMap[RideName]=bus,rideName:RideName='bus',wheels:T.Object3D[]=[],pendingRide:RideName='coupe'
+function setPaint(color:string){paintColor=color;setCarPaint(color);trike?.setPaint(color)}
+scene.add(car)
+const walker=createWalker(),person=createPerson(),tracks=trails(scene)
+scene.add(person.group)
+const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving])
+// three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
+// disappear recompiled every material in town on a ride switch (seconds). The ride lamps stay hidden as
+// templates; this fixed pool copies the active ride's lamps every frame.
+const pool={spots:[new T.SpotLight(),new T.SpotLight()],points:[new T.PointLight(),new T.PointLight()]}
+for(const l of pool.spots)scene.add(l,l.target)
+scene.add(...pool.points)
+const rideLamps=new Map<T.Object3D,{spots:T.SpotLight[],points:T.PointLight[]}>()
+function registerLamps(group:T.Object3D){
+  const spots:T.SpotLight[]=[],points:T.PointLight[]=[]
+  group.traverse(o=>{
+    if(o instanceof T.SpotLight)spots.push(o)
+    else if(o instanceof T.PointLight)points.push(o)
+    else return
+    o.visible=false
+  })
+  rideLamps.set(group,{spots,points})
+}
+registerLamps(bus.group)
+const rideLoads=new Map<RideName,Promise<RideMap[RideName]>>()
+async function buildRide(name:RideName,warm:boolean):Promise<RideMap[RideName]>{
+  let created:RideMap[RideName]
+  if(name==='coupe'||name==='w124'){
+    const model=name==='coupe'?'r32':'w124'
+    const c=createCar(model,await loadCar(model) as T.Group)
+    light.rig(model,c.group)
+    created=c
+  }else if(name==='trike'){
+    trike=createTrike();trike.setPaint(paintColor)
+    created=trike
+  }else if(name==='heli'){
+    const {createHeli}=await import('./heli.js')
+    heli=createHeli()
+    created=heli
+  }else if(name==='skidoo'||name==='lynx'){
+    const [{createSled},group]=await Promise.all([import('./skidoo.js'),loadCar(name)])
+    created=createSled(group as T.Group,brakes)
+    tracks.setSled(name,group as T.Group)
+  }else{
+    created=bus
+  }
+  registerLamps(created.group)
+  created.group.visible=false
+  car.add(created.group)
+  ;(rides as Record<RideName,RideMap[RideName]>)[name]=created
+  if(warm){
+    // Precompile any new pipelines asynchronously while parked underground so the switch never stalls.
+    const prevY=created.group.position.y,culled:T.Object3D[]=[],shown:T.Object3D[]=[],seen=new Set<string>()
+    created.group.position.y=-1000;created.group.visible=true
+    created.group.traverse(o=>{
+      if(o instanceof T.Light)return
+      if(!o.visible){shown.push(o);o.visible=true}
+      const m=(o as T.Mesh).material as T.Material|undefined
+      if(!m||!o.frustumCulled)return
+      const key=`${m.id}:${+('isInstancedMesh' in o)}:${+o.receiveShadow}`
+      if(seen.has(key))return
+      seen.add(key);o.frustumCulled=false;culled.push(o)
+    })
+    await renderer.compileAsync(scene,camera)
+    for(const o of culled)o.frustumCulled=true
+    for(const o of shown)o.visible=false
+    created.group.visible=false;created.group.position.y=prevY
+  }
+  return created
+}
+function ensureRide(name:RideName,warm=true){
+  if(rides[name])return Promise.resolve(rides[name]!)
+  let p=rideLoads.get(name)
+  if(!p){p=buildRide(name,warm);rideLoads.set(name,p)}
+  return p
+}
+function applyRide(name:RideName){
   const active=name==='trike',leavingHeli=ride===heli&&name!=='heli'
   v.sled=name==='skidoo'||name==='lynx'
-  sled=name==='lynx'?lynx:skidoo
+  sled=v.sled?rides[name as 'skidoo'|'lynx']:undefined
   v.bus=name==='bus'
-  for(const [id,ride] of Object.entries(rides)){
-    ride.group.visible=id===name
+  rideName=name
+  for(const id of rideNames){
+    const r=rides[id]
+    if(r)r.group.visible=id===name
     el(id).setAttribute('aria-pressed',String(id===name))
   }
-  el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=v.sled||v.bus||heli.group.visible
+  el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=v.sled||v.bus||Boolean(heli?.group.visible)
   el('livery').hidden=!v.bus
   drivers.reset()
   trial.ride(name)
   v.cycling=active
-  el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.sled||v.bus||heli.group.visible
+  el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.sled||v.bus||Boolean(heli?.group.visible)
   v.speed=v.slip=v.steer=v.lift=v.vy=v.dip=0
-  ride=rides[name as keyof typeof rides];wheels='wheels' in ride?ride.wheels:[]
+  ride=rides[name]!;wheels='wheels' in ride?ride.wheels:[]
   localStorage.setItem('yoajo.ride',name)
-  if(leavingHeli)heli.reset()
+  if(leavingHeli)heli?.reset()
   if(v.road&&(leavingHeli||v.airborne||v.bus&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v)))){
     lastMap=-1
     place(v.pos.x,v.pos.z,Math.cos(v.angle-v.road.street.angle)<0)
   }
   updateHints()
 }
-for(const name of Object.keys(rides))el(name).onclick=()=>selectRide(name)
+function selectRide(name:string){
+  const id=(rideNames.includes(name as RideName)?name:'coupe') as RideName
+  pendingRide=id
+  if(rides[id]){applyRide(id);return}
+  el(id).setAttribute('aria-busy','true')
+  ensureRide(id).then(()=>{
+    el(id).removeAttribute('aria-busy')
+    if(pendingRide===id)applyRide(id)
+  })
+}
+for(const name of rideNames)el(name).onclick=()=>selectRide(name)
 function selectLivery(green:boolean){
   bus.livery(green)
   el('livery').textContent=green?'Salmela • Green ⇄':'Salmela • Cream ⇄'
@@ -173,27 +266,6 @@ const volumeSlider=el('volume') as HTMLInputElement
 volumeSlider.value=String(getVolume())
 volumeSlider.oninput=()=>setVolume(Number(volumeSlider.value))
 world.addEventListener('click',()=>{if(el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)setHud(true)})
-function setPaint(color:string){coupe.setPaint(color);trike.setPaint(color)}
-scene.add(car)
-const walker=createWalker(),person=createPerson(),tracks=trails(scene)
-scene.add(person.group)
-const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving],{r32:coupe.group,w124:w124.group})
-// three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
-// disappear recompiled every material in town on a ride switch (seconds). The ride lamps stay hidden as
-// templates; this fixed pool copies the active ride's lamps every frame.
-const pool={spots:[new T.SpotLight(),new T.SpotLight()],points:[new T.PointLight(),new T.PointLight()]}
-for(const l of pool.spots)scene.add(l,l.target)
-scene.add(...pool.points)
-const rideLamps=new Map(Object.values(rides).map(r=>{
-  const spots:T.SpotLight[]=[],points:T.PointLight[]=[]
-  r.group.traverse(o=>{
-    if(o instanceof T.SpotLight)spots.push(o)
-    else if(o instanceof T.PointLight)points.push(o)
-    else return
-    o.visible=false
-  })
-  return [r.group,{spots,points}]
-}))
 function copyLamp(from:T.PointLight|T.SpotLight|undefined,to:T.PointLight|T.SpotLight){
   to.intensity=from?.intensity??0
   if(!from)return
@@ -217,7 +289,11 @@ await loaded(.95,'Warming up')
 
 const keys=new Set()
 const held=(a:string,b:string)=>keys.has(a)||keys.has(b)
-let audio:ReturnType<typeof createAudio>|undefined,radio:ReturnType<typeof createRadio>|undefined,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
+let audio:ReturnType<typeof createAudio>|undefined,audioLoad:Promise<ReturnType<typeof createAudio>>|undefined,radio:ReturnType<typeof createRadio>|undefined,radioLoad:Promise<ReturnType<typeof createRadio>>|undefined,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
+function ensureAudio(){
+  if(audio)return Promise.resolve(audio)
+  return audioLoad??=import('./audio.js').then(m=>(audio=m.createAudio()))
+}
 let lastMap=-1,lockReleasedAt=0
 
 function exitPointerLock(){
@@ -253,7 +329,7 @@ function updateHints(){
   }
 }
 function canLeave(){
-  return !v.airborne&&canExitCar(v)&&(ride!==heli||!heli.height&&Math.abs(v.steer)<.05)
+  return !v.airborne&&canExitCar(v)&&(ride!==heli||!heli?.height&&Math.abs(v.steer)<.05)
 }
 function updateActionHint(){
   const ready=walker.active?canEnterCar(walker,v):canLeave()
@@ -285,7 +361,11 @@ function toggleFoot(){
   }
 }
 el('foot').onclick=toggleFoot
-selectRide(localStorage.getItem('yoajo.ride')||'coupe')
+const initialRide=(localStorage.getItem('yoajo.ride')||'coupe') as RideName
+const startName:RideName=rideNames.includes(initialRide)?initialRide:'coupe'
+pendingRide=startName
+await ensureRide(startName,false)
+applyRide(startName)
 
 // Vite can swap handling code live. Preserve the parked location on a full scene rebuild.
 if(import.meta.hot){
@@ -325,8 +405,10 @@ function sound(){
   radioState()
 }
 el('radio').onclick=()=>{
-  radio??=createRadio()
   music=!music
+  if(!radio){
+    radioLoad??=import('./radio.js').then(m=>{radio=m.createRadio();radioState();return radio})
+  }
   if(muted&&music)sound()
   else radioState()
 }
@@ -462,7 +544,7 @@ function move(x:number,z:number,reverse=false){
   forceEnterCar()
   drivers.reset()
   place(x,z,reverse)
-  heli.reset()
+  heli?.reset()
   lastMap=-1;orbit=0;keys.clear();audio?.stopHorn()
   if(dialog.open)pause()
 }
@@ -509,8 +591,9 @@ dialog.oncancel=e=>{e.preventDefault();pause()}
 function press(code:string){
   keys.add(code)
   if(!walker.active){
-    if(!muted&&(!v.cycling&&ride!==heli||code==='KeyH'))audio??=createAudio()
-    if(!muted&&code==='KeyH')audio!.horn(v.cycling,true)
+    if(!muted&&(!v.cycling&&ride!==heli||code==='KeyH')){
+      ensureAudio().then(a=>{if(!muted&&code==='KeyH'&&keys.has(code))a.horn(v.cycling,true)})
+    }
     started=true;el('prompt').hidden=true
   }
 }
@@ -576,12 +659,12 @@ const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
   cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?'Ice track':onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?'Off road':road.street.name
 function hud(gas:boolean,slide:boolean){
   if(lastMap<0||Math.abs(lastMap-v.km)>.00025||ride===heli&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target());lastMap=v.km}
-  el('street').textContent=ride===heli&&heli.height?'Airborne':streetName(v.pos,v.road!)
+  el('street').textContent=ride===heli&&heli?.height?'Airborne':streetName(v.pos,v.road!)
   el('odo').textContent=v.km.toFixed(2)+' KM'
   const km=Math.round(Math.abs(v.speed)*3.6),gear=Math.min(6,1+Math.floor(km/33))
-  const rpm=v.sled?sled.rpm:ride===heli?km/152:v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
+  const rpm=v.sled?sled!.rpm:ride===heli?km/152:v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
-  el('gear').textContent=ride===heli?Math.round(heli.height)+' M':v.cycling?'P':v.speed<0?'R':v.sled?'D':km?String(gear):'N'
+  el('gear').textContent=ride===heli?Math.round(heli!.height)+' M':v.cycling?'P':v.speed<0?'R':v.sled?'D':km?String(gear):'N'
   el('speed').textContent=String(km).padStart(3,'0')
   if(!v.sled&&!v.cycling&&ride!==heli)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted})
 }
@@ -607,15 +690,15 @@ function render(dt:number){
     }else{
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
-        if(flying)heli.fly(v,step,Number(gas)-Number(brake),input,Number(slide)-Number(shift))
-        else if(v.sled)travelled+=sled.ride(v,step,gas,brake,slide,input,shift)
+        if(flying)heli!.fly(v,step,Number(gas)-Number(brake),input,Number(slide)-Number(shift))
+        else if(v.sled)travelled+=sled!.ride(v,step,gas,brake,slide,input,shift)
         else travelled+=drive(step,gas,brake,slide,input,shift)
         drivers.step(step,v,nearest)
       }
       if(wasAirborne&&!v.airborne&&!muted)audio?.thump(.65)
       if(flying)v.road=nearest(v.pos.x,v.pos.z)
       for(const wheel of wheels)wheel.rotation.x-=travelled/(v.bus?.52:.34)
-      if(v.cycling&&gas&&!brake&&(!slide||shift))trike.pedal(travelled)
+      if(v.cycling&&gas&&!brake&&(!slide||shift))trike!.pedal(travelled)
       hud(gas,slide)
       if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
     }
@@ -634,7 +717,7 @@ function render(dt:number){
   car.scale.y=1-v.dip*(v.bus?.25:.6)
   if(flying){
     car.rotation.set(0,-angle,0)
-    heli.animate(v,walker.active?0:dt)
+    heli!.animate(v,walker.active?0:dt)
   }else{
     const roll=bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003)
     car.rotation.set(pitch,-angle,T.MathUtils.damp(car.rotation.z,roll,14,dt),'YXZ')
@@ -645,15 +728,15 @@ function render(dt:number){
   // Pitch about the rear axle, preserving its position on the road.
   const lift=T.MathUtils.smoothstep(v.lift,0,1)
   if(v.bus)bus.wheelie(lift)
-  else if(v.sled)sled.animate(v,travelled,braking,!walker.active&&!tuning&&view!==2)
+  else if(v.sled)sled!.animate(v,travelled,braking,!walker.active&&!tuning&&view!==2)
   else if(!flying){
     const axle=wheels[2].position
     const body=ride.group
     body.rotation.x=lift*(v.cycling?.83:.215)
     body.position.copy(axle).applyQuaternion(body.quaternion).negate().add(axle)
   }
-  trike.bulb.scale.y=T.MathUtils.damp(trike.bulb.scale.y,!walker.active&&keys.has('KeyH')?.024:.049,24,dt)
-  if(v.cycling){
+  if(trike)trike.bulb.scale.y=T.MathUtils.damp(trike.bulb.scale.y,!walker.active&&keys.has('KeyH')?.024:.049,24,dt)
+  if(v.cycling&&trike){
     trike.cat.rotation.set(-.35*lift,.34*Math.sin(performance.now()*.0016),-.16*v.steer)
   }
   person.update(walker,dt)
@@ -662,9 +745,9 @@ function render(dt:number){
     updateFootCamera(walker,camera,dt)
     camera.clearViewOffset()
   }else if(flying){
-    heli.camera(camera,v,orbit,view,tuning)
+    heli!.camera(camera,v,orbit,view,tuning)
   }else if(v.sled){
-    sled.camera(camera,v,orbit,view,tuning,pitch)
+    sled!.camera(camera,v,orbit,view,tuning,pitch)
   }else{
     const swing=1-T.MathUtils.smoothstep(Math.abs(v.slip),.04,.46)
     const follow=angle+orbit+(view===2?0:lift*swing*(v.cycling?.41:v.bus?-.74:.66)-v.slip*.85)
@@ -688,7 +771,7 @@ function render(dt:number){
   if(v.sled&&!tuning){
     const volume=(walker.active?.34:1)*Math.min(1,4.7/camera.position.distanceTo(p))
     const throttle=!walker.active&&!slide&&(brake?v.speed<0:gas)
-    audio?.update({rpm:walker.active?.15:sled.rpm,speed:v.speed,throttle,slide,slip:v.slip,gear:1,muted,sled:{soft:sled.soft,volume}})
+    audio?.update({rpm:walker.active?.15:sled!.rpm,speed:v.speed,throttle,slide,slip:v.slip,gear:1,muted,sled:{soft:sled!.soft,volume}})
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
@@ -697,7 +780,7 @@ function render(dt:number){
   sky.sun.position.copy(focus).add(sky.offset)
   sky.update(camera,dt);light.update(braking,v.airborne,v.sled,!flying&&!walker.active&&!tuning&&!v.sled&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2]?.position??p,focus)
   drivers.draw(v,camera,focus)
-  tracks.update(v,wheels,walker)
+  tracks.update(v,wheels,walker,v.sled?rideName as 'skidoo'|'lynx':undefined)
   syncLamps()
   renderer.render(scene,camera)
 }

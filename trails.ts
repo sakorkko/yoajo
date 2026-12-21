@@ -3,7 +3,6 @@ import {abs,attribute,fract,fwidth,instanceIndex,length,max,mix,positionView,smo
 import {cover,groundHeight} from './surfaces.js'
 import {mainBankHeight} from './streets.js'
 import {only} from './season.js'
-import {cars} from './models.js'
 import type {Vehicle} from './driving.js'
 import type {Walker} from './walking.js'
 
@@ -20,9 +19,9 @@ function sledContacts(group:T.Group,width:number):Contact[]{
       return [x,z,.07,SKI]
     })]
 }
-const skidoo=sledContacts(cars.skidoo,.42),lynx=sledContacts(cars.lynx,.381)
 
 export function trails(scene:T.Scene){
+  const sleds:Partial<Record<'skidoo'|'lynx',Contact[]>>={}
   const plane=new T.PlaneGeometry().rotateX(-Math.PI/2)
   const data=new T.InstancedBufferAttribute(new Float32Array(N*4),4)
   plane.setAttribute('trail',data)
@@ -72,7 +71,10 @@ export function trails(scene:T.Scene){
   const last:({x:number,z:number,d:number}|undefined)[]=[]
   let source:T.Object3D[]|undefined,stride=0,side=1
   return {
-    update(v:Vehicle,wheels:T.Object3D[],w:Walker){
+    setSled(name:'skidoo'|'lynx',group:T.Group){
+      sleds[name]=sledContacts(group,name==='lynx'?.381:.42)
+    },
+    update(v:Vehicle,wheels:T.Object3D[],w:Walker,sledName?:'skidoo'|'lynx'){
       if(w.active){
         const strength=w.grounded?press(w.pos.x,w.pos.z,w.pos.y):0
         if(!strength||w.distance<stride)stride=Math.max(stride,w.distance)
@@ -83,7 +85,7 @@ export function trails(scene:T.Scene){
         }
         return
       }
-      const contacts=v.sled?(cars.lynx.visible?lynx:skidoo):wheels.map((o):Contact=>[o.position.x,o.position.z,v.bus?.3:v.cycling?.05:.21,TYRE])
+      const contacts=v.sled?(sleds[sledName??'skidoo']??[]):wheels.map((o):Contact=>[o.position.x,o.position.z,v.bus?.3:v.cycling?.05:.21,TYRE])
       // main.ts hands over a new array on every ride switch.
       if(source!==wheels){source=wheels;last.length=0}
       const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos

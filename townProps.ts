@@ -671,6 +671,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, streetLamps
   origin = new THREE.Vector3(KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_Z)
   yaw = KMARKET_LOT_YAW
   model(models['kmarket-lot'], 0, 0)
+  lamps.push(new THREE.Vector3(-654.8, 44.4, -186.1)) // Tervakuksa's floodlight mast, modelled in kuksa.sculta
   for (const [x, y, z] of kmarketBackLamps) lamps.push(new THREE.Vector3(x, y, z))
   chunk = 'mast'
   origin = new THREE.Vector3(MAST_X, MAST_Y, MAST_Z)

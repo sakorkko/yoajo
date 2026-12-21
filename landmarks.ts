@@ -130,6 +130,32 @@ const records={
       [26,-15.75,13,.7,true], // pipe railing, vent pipes and water box
     ],
   },
+  kuksa:{
+    at:['Neste Tervakuksa'],
+    covers:['Neste Tervakuksa, mittarikatos','Neste Tervakuksa, varasto'],
+    lights:[
+      {at:[-11.65,5.1,3.7],color:0xf4ffc4,intensity:105,distance:36,decay:1.6}, // pump canopy
+      {at:[-4,22,2.9],color:0xffb45e,intensity:42,distance:24,decay:1.6}, // patio and entrance
+    ],
+    solids:[
+      [-2.7,29.1,5.5,6.8], // patio
+      [-.6,17.3,1.8,3.6,true],[-.9,21.7,1.4,5.4,true], // entrance steps and ramp
+      [8.8,-.4,3.4,1.8],[15,2.9,5,1.8,true], // porch and garage dock
+      [-15,1.65,1.3,4.1],[-15,8.45,1.3,5.3],[-8.05,.8,1.3,2.4],[-8.05,10.3,1.3,1.6], // pump islands and canopy pillars
+      [-35.5,-28,3.9,1.1], // pylon
+      [-36.1,-17,.16,1.7],[-22.33,-32.7,.16,1.5], // price board and yard sign
+      [-32.4,45,5.2,.3], // motel sign
+      [-28,42.2,.3,.3], // floodlight mast
+      [-26.4,34.5,1.2,1.2],[-26.8,28.95,.6,1.5,true], // car charger and its posts
+      [-30.45,7.5,.7,8,true], // tank vents, air and water
+      [20.3,6.5,2.8,4], // waste skips
+      [24.8,37.8,1.2,1.6],[26.5,30.3,1.8,1.4],[30,54,4,3.2], // cabinets and rear shed
+    ],
+  },
+  'kuksa-motelli':{
+    at:['Motelli Tervakuksa'],
+    solids:[[-.9,14.6,2.2,5.4]], // porch
+  },
   lampolaitos:{
     at:['Viiantien lämpölaitos'],
     solids:[
@@ -192,6 +218,11 @@ const records={
   },
   paivakodintie4b:{at:['Rivitalo Päiväkodintie 4 B']},
   'paivakodintie-east':{at:['Rivitalo Päiväkodintie, itäpää']},
+  'riihela-talo':{
+    at:['Riiheläntie, keltainen talo'],
+    lights:[{at:[9.5,3.55,2.45],color:0xffcf96,intensity:12,distance:13,decay:1.6}], // over the hot tub
+    solids:[[11.1,5.7,1.35,1.6,true]], // porch steps
+  },
   // The farm on Kaasilantie; what stands loose there is in farm.ts.
   'kaasila-navetta':{
     at:['Kaasilantie, navetta'],
@@ -218,11 +249,6 @@ export const landmarks:Record<LandmarkModel,Landmark>=records
 export const landmarkModels=Object.keys(records) as LandmarkModel[]
 
 /** The model placed by each named footprint, or undefined for a footprint that another one's model covers. */
-  'riihela-talo':{
-    at:['Riiheläntie, keltainen talo'],
-    lights:[{at:[9.5,3.55,2.45],color:0xffcf96,intensity:12,distance:13,decay:1.6}], // over the hot tub
-    solids:[[11.1,5.7,1.35,1.6,true]], // porch steps
-  },
 export const modelAt=new Map<string,LandmarkModel|undefined>()
 for(const model of landmarkModels){
   const {at,covers=[]}=landmarks[model]

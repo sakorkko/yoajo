@@ -22,6 +22,7 @@ Tervolan Sähkö model and its 2023 footprint estimated from Google Street View,
 Tervolan terveyskeskus model estimated from Google Street View, August 2023, and the NLS orthophoto.
 Jokikullero model estimated from Google Street View, August 2023, and the NLS orthophoto.
 Toimintakeskus and its telecom mast estimated from Google Street View, August 2023, and the NLS orthophoto.
+Neste Tervakuksa and Motelli Tervakuksa models estimated from Google Street View, July 2021, August 2023 and July 2025, photographs on tervakuksa.fi, and the NLS orthophoto.
 Metsätalo model estimated from Google Street View, August 2023, and the NLS orthophoto.
 Seurantalo Museotie model and its porch footprint estimated from Google Street View, July 2022, and the NLS orthophoto.
 Seurakunnan Kirppis model and its annex estimated from Google Street View, August 2023, and the NLS orthophoto.

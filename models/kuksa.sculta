@@ -1,0 +1,300 @@
+# Neste Tervakuksa, Siltatie 1 (2026). Origin at the SW corner of the long gable's footprint, +Y NE along the shop front, +X SE to the rear.
+# The front faces -X (Nelostie), the south gable -Y (Siltatie). Ground: -0.1 at the walls, -0.3 at the patio, -0.5 along the west edge of the yard, -0.7 at the motel sign.
+def wall(m) = m | mat("log_blue", color=(0.16,0.31,0.43), roughness=0.85)
+def seam(m) = m | mat("log_seam", color=(0.10,0.21,0.31), roughness=0.95)
+def white(m) = m | mat("white", color=(0.93,0.94,0.94), roughness=0.6)
+def roof(m) = m | mat("roof_black", color=(0.17,0.175,0.19), metallic=0.2, roughness=0.55)
+def rib(m) = m | mat("roof_rib", color=(0.25,0.26,0.28), metallic=0.2, roughness=0.5)
+def concrete(m) = m | mat("concrete", color=(0.66,0.66,0.64), roughness=0.95)
+def steel(m) = m | mat("steel", color=(0.68,0.70,0.71), metallic=0.4, roughness=0.5)
+def dark(m) = m | mat("dark", color=(0.13,0.14,0.16), roughness=0.6)
+def lit(m) = m | mat("warm_window", color=(1,0.86,0.6), emissive=(0.98,0.68,0.28), roughness=0.3)
+def cosy(m) = m | mat("patio_boards", color=(0.82,0.66,0.44), emissive=(0.72,0.48,0.18), roughness=0.8)
+def teal(m) = m | mat("curtain", color=(0.24,0.42,0.45), emissive=(0.20,0.28,0.26), roughness=0.9)
+def bright(m) = m | mat("light", color=(1,1,1), emissive=(1,1,0.95))
+def navy(m) = m | mat("neste_blue", color=(0.08,0.17,0.60), emissive=(0.05,0.12,0.44), roughness=0.4)
+def lime(m) = m | mat("neste_green", color=(0.44,0.80,0.12), emissive=(0.30,0.58,0.06), roughness=0.45)
+def glow(m) = m | mat("green_glow", color=(0.80,1,0.35), emissive=(0.76,1,0.32))
+def soffit(m) = m | mat("soffit", color=(0.88,0.87,0.80), emissive=(0.46,0.46,0.34), roughness=0.7)
+def rust(m) = m | mat("spike_pane", color=(0.52,0.32,0.25), roughness=0.75)
+def orange(m) = m | mat("orange", color=(1,0.55,0.12), emissive=(0.62,0.30,0.04), roughness=0.5)
+def red(m) = m | mat("red_led", color=(1,0.16,0.12), emissive=(0.95,0.12,0.09))
+def bin_blue(m) = m | mat("bin_blue", color=(0.10,0.30,0.58), roughness=0.5)
+
+def blk(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+def pos(v) = (v+abs(v))/2
+def alongy(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+def alongx(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,90)
+# Signs and windows are drawn facing -Y; face() turns them: 0 south (-Y), -90 front (-X), 90 rear (+X), 180 north (+Y).
+def face(m,a,x,y,z) = m | rot(0,0,a) | move(x,y,z)
+def txt(s,h) = text3d(s,height=h,depth=0.03) | rot(90,0,0)
+# The brand's square letters from strokes: (letter's place, left, right, bottom, top) in letter heights, centred on n letters
+def strokes(rects,n,h) = union([blk((i*1.04+a-n*0.51)*h,(i*1.04+b-n*0.51)*h,-0.03,0.01,(c-0.5)*h,(d-0.5)*h) for (i,a,b,c,d) in rects])
+def neste(h) = strokes([
+  (0,0,0.2,0,1),(0,0.2,0.7,0.8,1),(0,0.7,0.9,0,1), (1,0,0.2,0,1),(1,0.2,0.9,0.8,1),(1,0.2,0.8,0.4,0.6),(1,0.2,0.9,0,0.2),
+  (2,0,0.9,0.8,1),(2,0,0.2,0.6,0.8),(2,0,0.9,0.4,0.6),(2,0.7,0.9,0.2,0.4),(2,0,0.9,0,0.2), (3,0,0.95,0.8,1),(3,0.37,0.58,0,0.8),
+  (4,0,0.2,0,1),(4,0.2,0.9,0.8,1),(4,0.2,0.8,0.4,0.6),(4,0.2,0.9,0,0.2)],5,h)
+def futura(h) = strokes([
+  (0,0,0.2,0,1),(0,0.2,0.85,0.8,1),(0,0.2,0.75,0.4,0.6), (1,0,0.2,0,1),(1,0.7,0.9,0,1),(1,0.2,0.7,0,0.2), (2,0,0.9,0.8,1),(2,0.35,0.55,0,0.8),
+  (3,0,0.2,0,1),(3,0.7,0.9,0,1),(3,0.2,0.7,0,0.2), (4,0,0.2,0,1),(4,0.2,0.9,0.8,1),(4,0.7,0.9,0.4,0.8),(4,0.2,0.7,0.35,0.55),(4,0.6,0.8,0,0.35),
+  (5,0,0.2,0,1),(5,0.7,0.9,0,1),(5,0.2,0.7,0.8,1),(5,0.2,0.7,0.3,0.5)],6,h)
+
+# 1. Buildings: the long shop, the kitchen wing across it, the garage lean-to between them, and the new porch on the gable.
+shop = wall(union([
+  alongy([(0.3,0.3),(10.7,0.3),(10.7,3.62),(5.3,5.36),(0.3,3.6)],0.4,33.2),
+  blk(10.6,13.1,25.75,33.2,0.3,2.86)
+]))
+wing = wall(alongx([(9.5,0.3),(25.75,0.3),(25.75,3.1),(17.6,5.3),(9.5,3.1)],10.8,22.5))
+garage = wall(alongy([(10.8,0.3),(18.2,0.3),(18.2,3.62),(10.8,4.4)],3.75,13))
+porch = wall(alongy([(7.2,0.0),(10.4,0.0),(10.4,2.42),(7.2,3.35)],-1.2,0.5))
+plinth = concrete(union([
+  blk(0.36,10.64,0.46,33.14,-0.8,0.3), blk(10.6,13.04,25.8,33.14,-0.8,0.3), blk(10.6,22.44,9.56,25.7,-0.8,0.3), blk(10.7,18.14,3.8,9.6,-0.8,0.3),
+  blk(7.15,10.45,-1.25,0.5,-0.6,0.02),
+  # Garage dock, its ramp, and the step at the porch door
+  blk(12.6,17.4,2.0,3.8,-0.6,0.32), blk(7.5,9.4,-2.0,-1.2,-0.6,0.0)
+]))
+# Log courses: shadow lines standing just off each wall, shortened under the gables' slopes
+def course(i) = 0.52+i*0.21
+courses = seam(union([
+  union([blk(0.275,0.32,0.4,25.8,z,z+0.03) for z in [course(i) for i in range(15)]]),
+  union([blk(0.4+pos(z-3.55)*2.95,10.6-pos(z-3.55)*3.1,0.375,0.42,z,z+0.03) for z in [course(i) for i in range(23)]]),
+  union([blk(0.4+pos(z-3.55)*2.95,10.6-pos(z-3.55)*3.1,33.18,33.225,z,z+0.03) for z in [course(i) for i in range(23)]]),
+  union([blk(22.48,22.525,9.6+pos(z-3)*3.7,25.65-pos(z-3)*3.7,z,z+0.03) for z in [course(i) for i in range(22)]]),
+  union([blk(18.3,22.4,9.475,9.52,z,z+0.03) for z in [course(i) for i in range(12)]]),
+  union([blk(13.1,22.4,25.73,25.775,z,z+0.03) for z in [course(i) for i in range(12)]]),
+  union([blk(10.9,18.1,3.725,3.77,z,z+0.03) for z in [course(i) for i in range(15)]])
+]))
+# Log ends where the cross walls meet the outside
+pilasters = wall(union([
+  box(0.24,0.2,3.2,at=[(0.2,y,2.0) for y in [0.5,7.4,12.5,15.3,20.9]]), box(0.2,0.24,4.6,at=(5.0,0.3,2.6)), box(0.2,0.24,4.3,at=(6.9,0.3,2.45)), box(0.95,0.1,0.8,at=[(2.9,0.36,2.1),(4.2,0.36,2.1)])
+]))
+
+# Black sheet roofs with ribs. The front eave steps out over the entrance.
+roofs = roof(union([
+  alongy([(-0.5,3.36),(5.3,5.36),(5.3,5.5),(-0.5,3.5)],-0.35,33.9),
+  alongy([(5.3,5.36),(11.3,3.5),(11.3,3.64),(5.3,5.5)],-0.35,33.9),
+  alongy([(11.2,3.53),(13.6,2.79),(13.6,2.93),(11.2,3.67)],25.2,33.9),
+  alongy([(-1.15,3.13),(0.3,3.63),(0.3,3.77),(-1.15,3.27)],14.9,19.6),
+  alongx([(8.9,2.95),(17.6,5.3),(17.6,5.44),(8.9,3.09)],5.3,23),
+  alongx([(17.6,5.3),(26.3,2.95),(26.3,3.09),(17.6,5.44)],5.3,23),
+  alongy([(10.4,4.44),(18.8,3.55),(18.8,3.68),(10.4,4.57)],3.1,14.2),
+  alongy([(6.9,3.43),(10.8,2.3),(10.8,2.4),(6.9,3.53)],-1.6,0.3),
+  # Patio
+  alongx([(25.1,3.72),(33.7,2.45),(33.7,2.57),(25.1,3.84)],-6.1,1.2)
+]))
+ribs = rib(union([
+  alongy([(-0.5,3.5),(5.3,5.5),(5.3,5.53),(-0.5,3.53)],0,0.06) | array(85,(0,0.4,0)) | move(0,-0.1,0),
+  alongy([(5.3,5.5),(11.3,3.64),(11.3,3.67),(5.3,5.53)],0,0.06) | array(22,(0,0.4,0)) | move(0,-0.1,0),
+  alongy([(5.3,5.5),(13.6,2.93),(13.6,2.96),(5.3,5.53)],0,0.06) | array(21,(0,0.4,0)) | move(0,25.6,0),
+  alongx([(8.9,3.09),(17.6,5.44),(17.6,5.47),(8.9,3.12)],0,0.06) | array(26,(0.4,0,0)) | move(12.7,0,0),
+  alongx([(17.6,5.44),(26.3,3.09),(26.3,3.12),(17.6,5.47)],0,0.06) | array(24,(0.4,0,0)) | move(13.6,0,0),
+  alongx([(25.1,3.84),(33.7,2.57),(33.7,2.6),(25.1,3.87)],0,0.06) | array(13,(0.4,0,0)) | move(-5.9,0,0),
+  box(0.12,34.1,0.1,at=(5.3,16.8,5.5)), box(12,0.12,0.1,at=(17,17.6,5.44)),
+  # Snow guards along the front
+  blk(0.08,0.12,0,14.6,3.85,3.89), blk(0.08,0.12,19.8,25,3.85,3.89)
+]))
+# White barge boards, eaves boards, gutters' downpipes, door and window surrounds
+def barge(p) = alongy(p,0,0.06)
+trim = white(union([
+  barge([(-0.55,3.22),(5.3,5.24),(5.3,5.47),(-0.55,3.45)]) | move(0,-0.41,0), barge([(5.3,5.24),(11.35,3.36),(11.35,3.59),(5.3,5.47)]) | move(0,-0.41,0),
+  barge([(-0.55,3.22),(5.3,5.24),(5.3,5.47),(-0.55,3.45)]) | move(0,33.9,0), barge([(5.3,5.24),(13.65,2.65),(13.65,2.88),(5.3,5.47)]) | move(0,33.9,0),
+  alongx([(8.85,2.8),(17.6,5.17),(17.6,5.4),(8.85,3.03)],23,23.06), alongx([(17.6,5.17),(26.35,2.8),(26.35,3.03),(17.6,5.4)],23,23.06),
+  barge([(10.4,4.3),(18.85,3.42),(18.85,3.63),(10.4,4.52)]) | move(0,3.04,0), barge([(6.9,3.3),(10.85,2.16),(10.85,2.36),(6.9,3.5)]) | move(0,-1.66,0),
+  blk(-0.56,-0.5,-0.4,14.9,3.24,3.47), blk(-0.56,-0.5,19.6,25.2,3.24,3.47), blk(-1.21,-1.15,14.9,19.6,3.0,3.24), blk(18.8,18.86,3.1,9,3.42,3.64),
+  blk(-1.21,-0.5,14.86,14.92,3.0,3.47), blk(-1.21,-0.5,19.58,19.64,3.0,3.47),
+  blk(13,22.9,26.3,26.36,2.82,3.05), blk(18.8,22.9,8.84,8.9,2.82,3.05), blk(13.6,13.66,26,33.9,2.66,2.88),
+  # Patio: roof edge, and the frames round its openings
+  alongx([(25.05,3.6),(33.75,2.33),(33.75,2.54),(25.05,3.81)],-6.16,-6.1), blk(-6.1,-0.6,25.04,25.1,3.6,3.82), blk(-6.1,0,33.7,33.76,2.33,2.55),
+  blk(-5.48,-5.36,25.74,32.5,1.1,1.24), blk(-5.4,0.3,25.74,25.86,1.1,1.24), blk(-5.48,-5.36,25.74,32.5,2.34,2.44), blk(-5.4,0.3,25.74,25.86,2.34,2.44),
+  blk(-5.5,-5.34,25.72,25.88,-0.4,2.4),
+  cyl(0.05,3.7,segs=8,at=[(22.7,9.2,1.2),(22.7,26,1.2),(11.0,0.2,1.6),(-5.9,33.3,0.9)])
+]))
+downpipes = white(union([tube([(x,y,3.2),(0.2,y,2.7),(0.2,y,-0.1)],r=0.05,segs=8) for (x,y) in [(-0.42,0.55),(-1.05,15.2),(-0.42,25.5)]]))
+patio_walls = wall(union([
+  blk(-5.42,-5.32,25.8,32.4,0.2,1.12), blk(-5.4,0.3,25.8,25.9,0.2,1.12), blk(-5.42,0.3,32.4,32.5,0.2,2.6),
+  alongx([(25.8,2.42),(32.5,2.42),(32.5,2.6),(25.8,3.65)],-5.42,-5.32), blk(-5.4,0.3,25.8,25.9,2.42,3.65)
+]))
+patio_base = concrete(union([blk(-5.4,0.3,25.82,32.45,-0.9,0.2)]))
+patio_floor = cosy(union([blk(-5.3,0.27,25.92,32.38,0.2,0.24), blk(-5.3,0.27,32.34,32.39,0.24,2.42), blk(-5.3,0.27,25.92,32.38,2.42,2.46)]))
+patio_dark = dark(union([
+  box(0.1,0.1,1.2,at=[(-5.38,29.1,1.8),(-2.6,25.84,1.8)]),
+  box(0.8,1.7,0.05,at=[(-4.3,27.4,0.95),(-4.3,30.4,0.95)]), box(0.08,1.4,0.7,at=[(-4.3,27.4,0.6),(-4.3,30.4,0.6)]),
+  box(0.3,1.7,0.05,at=[(-4.95,27.4,0.68),(-3.65,27.4,0.68),(-4.95,30.4,0.68),(-3.65,30.4,0.68)])
+]))
+
+# Windows, each (turn, x, y, middle z, width, height, panes across, panes up): log-house grids in the restaurant, plain panes in the shop
+_wins = [
+  (-90,0.3,24.65,2.2,1.6,1.3,4,3), (-90,0.3,22.45,2.2,1.7,1.3,4,3), (-90,0.3,27.2,2.0,1.2,1.2,3,3), (-90,0.3,29.3,2.0,1.7,1.2,4,3), (-90,0.3,31.4,2.0,1.2,1.2,3,3),
+  (-90,0.3,11.25,2.15,1.6,1.3,1,1), (-90,0.3,8.9,2.15,1.6,1.3,1,1), (-90,0.3,5.2,2.15,1.8,1.25,3,2),
+  (90,22.5,13.6,2.0,0.65,0.65,2,2), (90,22.5,17.2,2.0,0.65,0.65,2,2), (90,22.5,20.6,2.0,0.65,0.65,2,2),
+  (180,14.6,25.75,2.0,0.6,0.7,2,2), (180,18.0,25.75,2.0,0.6,0.7,2,2)
+]
+def frame(w,h,n,k) = union([
+  blk(-w/2-0.13,w/2+0.13,-0.07,0.02,h/2,h/2+0.13), blk(-w/2-0.13,w/2+0.13,-0.09,0.02,-h/2-0.13,-h/2),
+  blk(-w/2-0.13,-w/2,-0.07,0.02,-h/2,h/2), blk(w/2,w/2+0.13,-0.07,0.02,-h/2,h/2),
+  union([blk(-w/2+i*w/n-0.02,-w/2+i*w/n+0.02,-0.055,0.0,-h/2,h/2) for i in range(n)]), union([blk(-w/2,w/2,-0.055,0.0,-h/2+i*h/k-0.02,-h/2+i*h/k+0.02) for i in range(k)])
+])
+frames = white(union([face(frame(w,h,n,k),a,x,y,z) for (a,x,y,z,w,h,n,k) in _wins]))
+panes = lit(union([face(blk(-w/2,w/2,-0.035,0.01,-h/2,h/2),a,x,y,z) for (a,x,y,z,w,h,n,k) in _wins] + [
+  # Entrance doors and the porch door
+  blk(0.2,0.31,16.45,18.15,0.95,2.65), blk(7.95,8.95,-1.26,-1.18,0.95,1.95)
+]))
+curtains = teal(union([face(blk(v-0.11,v+0.11,-0.045,0,-0.65,0.65),-90,0.3,y,2.2) for (y,v) in [(24.65,-0.69),(24.65,0.69),(22.45,-0.74),(22.45,0.74)]]))
+# What shows through the glass: chair backs and lamps in the restaurant, shelves in the shop
+_tables = [(24.65,1.6),(22.45,1.7),(29.3,1.7)]
+interiors = mat(union([union([face(blk(-w/2+i*w/5+0.05,-w/2+i*w/5+0.26,-0.04,0,-0.6,-0.32+0.05*(i%2)),-90,0.3,y,2.15) for i in range(5)]) for (y,w) in _tables]+[
+  union([face(blk(-0.72,0.72,-0.04,0,z,z+0.05),-90,0.3,y,2.15) for z in [-0.6,-0.3,0.0]]) for y in [11.25,8.9]]+[
+  union([face(blk(-0.68+i*0.2,-0.54+i*0.2,-0.04,0,z,z+0.12+0.05*(i%3)),-90,0.3,y,2.15) for i in range(7)]) for (y,z) in [(11.25,-0.55),(11.25,-0.25),(8.9,-0.55),(8.9,-0.25)]]),
+  "interior", color=(0.62,0.42,0.22), emissive=(0.60,0.36,0.14), roughness=0.8)
+doors = white(union([
+  # Double door up the steps: frame, middle stiles, kick panels
+  blk(0.12,0.31,16.2,16.45,0.6,2.85), blk(0.12,0.31,18.15,18.4,0.6,2.85), blk(0.12,0.31,16.2,18.4,2.65,2.85), blk(0.14,0.31,17.2,17.4,0.6,2.7), blk(0.14,0.31,16.4,18.2,0.6,0.98),
+  # Notice board
+  blk(0.22,0.31,15.5,16.0,1.5,2.4),
+  # Porch door on the gable
+  blk(7.8,7.95,-1.28,-1.15,0,2.15), blk(8.95,9.1,-1.28,-1.15,0,2.15), blk(7.8,9.1,-1.28,-1.15,1.95,2.15), blk(7.9,9.0,-1.27,-1.15,0.05,0.95),
+  # Garage door with its seams
+  blk(13.1,16.2,3.62,3.8,0.32,3.2),
+  # Back door
+  blk(16.0,16.9,25.74,25.82,0.3,2.3)
+]))
+door_seams = steel(union([blk(13.15,16.15,3.6,3.64,z,z+0.03) for z in [0.85,1.4,1.95,2.5]] + [
+  blk(0.08,0.14,17.16,17.2,1.3,1.8), blk(0.08,0.14,17.4,17.44,1.3,1.8),
+  # Roof plant: grille of the shop, kitchen extractor, aerial
+  box(0.7,1.4,0.7,at=(5.6,17.8,5.75)), box(0.8,0.8,1.2,at=(14.2,20,5.4)), box(1.0,1.0,0.1,at=(14.2,20,6.05)), cyl(0.18,1.0,segs=10,at=(8.2,15.8,5.2)),
+  cyl(0.03,3.2,segs=6,at=(5.5,16.2,6.9)), box(1.7,0.03,0.03,at=(5.5,16.2,8.4)), box(0.03,0.9,0.03,at=[(4.9,16.2,8.4),(5.5,16.2,8.2),(6.1,16.2,8.4)]),
+  # Ramp railing, stair rail
+  tube([(-1.5,19.3,-0.3),(-1.5,19.3,1.55),(-1.5,24.2,0.8),(-1.5,24.2,-0.4)],r=0.03,segs=6), tube([(-1.5,19.3,1.1),(-1.5,24.2,0.4)],r=0.02,segs=6), tube([(-1.5,21.7,-0.4),(-1.5,21.7,1.17)],r=0.025,segs=6)
+]))
+steps = concrete(union([blk(-0.45-i*0.32,0.3,15.6-i*0.05,19.0,-0.5,0.62-i*0.17) for i in range(4)] + [
+  alongx([(19.0,-0.6),(24.4,-0.6),(24.4,-0.2),(19.0,0.62)],-1.55,-0.2) ]))
+
+# Shop signs: white letters on dark boards, Kotipizza's green one, the round red one on the corner
+boards = dark(union([blk(0.2,0.31,18.55,20.65,2.72,3.12), blk(0.2,0.31,12.65,14.85,2.72,3.12), blk(-0.05,0.1,1.35,2.35,1.3,2.6)]))
+letters = bright(union([
+  face(txt("RAVINTOLA",0.26),-90,0.19,19.6,2.92), face(txt("KAHVILA",0.26),-90,0.19,13.75,2.92),
+  # Lamps under the porch eave, over the garage and on the gable
+  box(0.5,0.12,0.06,at=[(5.6,0.2,4.6),(14.6,3.55,3.45)]), box(0.12,0.5,0.05,at=[(-0.3,17.3,3.1),(-0.2,10,3.2),(-0.2,3.4,3.2)]),
+  face(neste(0.09),-90,-15.42,2.75,1.0), face(neste(0.09),-90,-15.42,8.65,1.0)
+]))
+kotipizza = lime(union([blk(0.18,0.31,13.3,14.3,2.05,2.6)]))
+kotipizza_text = bright(union([face(txt("KOTI",0.17),-90,0.17,13.8,2.43), face(txt("PIZZA",0.14),-90,0.17,13.8,2.2)]))
+reds = red(union([
+  cyl(0.42,0.12,segs=24,axis="y",at=(-0.35,0.25,2.6)), face(txt("VESI ILMA",0.2),0,5.9,0.26,2.75), face(txt("ROLLS",0.22),-90,-0.06,1.85,2.0)
+]))
+postbox = orange(union([blk(-0.05,0.3,19.0,19.45,1.35,1.95)]))
+veikkaus = bright(face(txt("VEIKKAUS",0.1) | rot(0,-14,0),0,-0.35,0.17,2.6))
+
+# 2. Pump canopy, 13.1 m square on four pillars, under a hipped black roof with a spike in the middle of each side
+_cx = -11.65
+_cy = 5.1
+def quarter(m) = union([m | rot(0,0,k*90) | move(_cx,_cy,0) for k in range(4)])
+def spun(m,a) = union([m | rot(0,0,k) | move(_cx,_cy,0) for k in [a,a+180]])
+canopy_soffit = soffit(blk(-18.05,-5.25,-1.3,11.5,4.2,4.32))
+canopy_roof = roof(union([
+  loft([(4.86,[(-18.0,-1.25),(-5.3,-1.25),(-5.3,11.45),(-18.0,11.45)]),(5.85,[(-14.75,2.0),(-8.55,2.0),(-8.55,8.2),(-14.75,8.2)])]) ,
+  quarter(loft([(0.85,[(-0.06,6.5),(0.06,6.5),(0,6.64)]),(2.35,[(-1.17,5.47),(1.17,5.47),(0,6.33)]),(4.0,[(-0.08,5.7),(0.08,5.7),(0,5.9)])]) | rot(90,0,0) | move(0,6.55,0))
+]))
+canopy_seams = rib(quarter(union([
+  tube([(v,6.3-pos(abs(v)-3.1),4.9+0.3*pos(abs(v)-3.1)),(v,3.1+pos(abs(v)-3.1)*0.02,5.87)],r=0.03,segs=6) for v in [-2.7,-1.8,1.8,2.7]
+]+[ tube([(v,6.3,4.9),(v,abs(v)+0.05,4.9+0.3*(6.25-abs(v)))],r=0.03,segs=6) for v in [-5.4,-4.5,-3.6,3.6,4.5,5.4] ])))
+spike_panes = rust(quarter(loft([(4.9,[(0,5.67),(-1.77,3.59),(1.77,3.59)]),(6.52,[(0,5.68),(-0.02,5.66),(0.02,5.66)])])))
+canopy_whites = white(union([
+  # Snow brackets round the eaves, spike corner boards, beams between the pillars
+  quarter(union([box(0.05,0.5,0.05,at=[(-5.6+i*1.02,6.25,4.98) for i in range(12)]), box(0.05,0.05,1.65,at=(0,5.68,5.75))])),
+  blk(-15.1,-14.9,1.2,10.3,2.95,3.15), blk(-8.15,-7.95,1.2,10.3,2.95,3.15)
+]))
+canopy_blue = navy(union([
+  blk(-18.2,-18.0,-1.45,11.65,4.18,4.92), blk(-5.3,-5.1,-1.45,11.65,4.18,4.92),
+  # Pillar fronts
+  blk(-15.40,-14.60,1.0,1.42,0.05,4.2), blk(-15.40,-14.60,10.08,10.5,0.05,4.2), blk(-8.45,-7.65,1.0,1.42,0.05,4.2), blk(-8.45,-7.65,10.08,10.5,0.05,4.2),
+  # Card terminal, pump skirts, pump signs and the fuel plates on the pillars
+  blk(-15.22,-14.78,6.3,6.74,0.1,0.55), blk(-15.4,-14.6,2.25,3.35,0.1,0.55), blk(-15.4,-14.6,8.0,9.1,0.1,0.55),
+  blk(-15.25,-14.75,0.8,0.84,1.0,1.4), blk(-8.3,-7.8,0.8,0.84,1.0,1.4)
+]))
+# The sides towards Siltatie and the motel are green, lit along the lower edge
+canopy_green = lime(union([
+  blk(-18.0,-5.3,-1.46,-1.26,4.2,4.93), blk(-18.0,-5.3,11.46,11.66,4.2,4.93),
+  box(0.7,0.7,4.2,at=[(-15,1.2,2.1),(-15,10.3,2.1),(-8.05,1.2,2.1),(-8.05,10.3,2.1)])
+]))
+canopy_glow = glow(union([blk(-17.95,-5.35,-1.5,-1.45,4.24,4.62), blk(-17.95,-5.35,11.65,11.7,4.24,4.62)]))
+canopy_light = bright(union([
+  blk(-18.25,-18.19,-0.8,8.0,4.5,4.64), face(neste(0.42),-90,-18.21,9.65,4.57),
+  box(0.7,0.7,0.04,at=[(x,y,4.19) for (x,y) in [(-16.6,1.9),(-16.6,8.3),(-11.65,1.9),(-11.65,8.3),(-6.7,1.9),(-6.7,8.3)]]),
+  union([face(futura(0.34) | rot(0,-90,0),-90,x,y,3.05) for (x,y) in [(-15.41,1.21),(-15.41,10.29),(-8.46,1.21),(-8.46,10.29)]])
+]))
+height_signs = orange(union([box(0.42,0.04,0.42,at=[(-15,0.83,3.2),(-8.05,0.83,3.2)])]))
+height_text = dark(union([face(txt("4.1M",0.105),0,x,0.8,3.2) for x in [-15,-8.05]]))
+plate_text = bright(union([face(txt("95 98",0.09),0,-8.05,0.79,1.3), face(txt("DIESEL",0.08),0,-8.05,0.79,1.17), face(txt("MPO",0.08),0,-8.05,0.79,1.06), blk(-15.15,-14.9,0.77,0.8,1.08,1.3)]))
+islands = concrete(union([blk(-15.65,-14.35,-0.4,3.7,-0.6,0.1), blk(-15.65,-14.35,5.8,11.1,-0.6,0.1), blk(-8.7,-7.4,-0.4,2.0,-0.6,0.1), blk(-8.7,-7.4,9.5,11.1,-0.6,0.1)]))
+# Two pumps: the hose tower stands against the pillar, the white cabinet beside it carries the display
+_pumps = [(1.55,1),(9.95,-1)]
+def pump(m) = union([m | scale(1,d,1) | move(-15,y,0) for (y,d) in _pumps])
+pump_white = white(union([pump(union([blk(-0.4,0.4,0.72,1.8,0.55,1.05), blk(-0.3,0.3,0.6,0.85,0.1,2.05), blk(-0.36,0.36,0.72,1.35,1.4,1.98), blk(-0.34,0.34,0.08,0.6,2.0,2.1)]))]+[blk(-15.22,-14.78,6.3,6.74,0.55,1.6)]))
+pump_dark = dark(union([
+  pump(union([blk(-0.3,0.3,0.12,0.6,0.1,2.0), blk(-0.38,0.38,0.8,1.27,1.5,1.9)])), blk(-15.24,-14.76,6.38,6.66,1.05,1.45),
+  pump(union([tube([(x*0.33,v,1.75),(x*0.46,v,1.2),(x*0.42,v+0.03,0.35),(x*0.33,v+0.05,0.75),(x*0.33,v+0.05,1.05)],r=0.022,segs=6) for (x,v) in [(-1,0.2),(-1,0.33),(-1,0.46),(1,0.2),(1,0.33),(1,0.46)]]))
+]))
+pump_screens = bright(pump(union([blk(-0.39,0.39,0.87,1.2,1.62,1.84)])))
+nozzles = lime(pump(union([box(0.12,0.07,0.28,at=[(-0.36,0.2,1.2),(-0.36,0.33,1.2),(0.36,0.2,1.2),(0.36,0.33,1.2)])])))
+nozzles_red = red(pump(union([box(0.12,0.07,0.28,at=[(-0.36,0.46,1.2),(0.36,0.46,1.2)])])))
+bins = bin_blue(union([
+  cyl(0.26,0.95,segs=14,at=[(-15,7.45,0.55),(-8.05,2.6,0.4),(-8.05,8.9,0.4),(-1.9,19.0,0.4),(3.9,-0.4,0.4)]),
+  # Waste skips behind the garage
+  blk(19.0,21.6,4.6,6.4,-0.4,1.6), blk(19.2,21.4,6.6,8.4,-0.4,1.9), blk(18.9,21.7,4.5,4.6,0.9,1.1), blk(18.9,21.7,6.4,6.6,0.9,1.1)
+]))
+
+# 3. Pylon at the junction: faces both ways along Siltatie, the drop above NESTE, restaurant and services
+_px = -35.5
+_py = -28
+def both(m) = union([m | move(_px,_py-0.27,0), m | rot(0,0,180) | move(_px,_py+0.27,0)])
+# The drop is cut through: the face towards the station shows it mirrored
+def through(m) = union([m | move(_px,_py-0.27,0), m | move(_px,_py+0.27,0)])
+pylon = navy(union([alongy([(-1.07,0.5),(1.07,0.5),(1.07,7.9),(-0.1,7.9)] + [(-0.1-0.97*sin(i*pi/12),6.93+0.97*cos(i*pi/12)) for i in range(1,7)],-0.25,0.25) | move(_px,_py,0)]))
+pylon_base = concrete(union([blk(_px-1.95,_px+1.95,_py-0.55,_py+0.55,0.05,0.5), blk(_px-1.8,_px-1.0,_py-0.5,_py+0.5,-0.8,0.1), blk(_px+1.0,_px+1.8,_py-0.5,_py+0.5,-0.8,0.1)]))
+pylon_drop = glow(through(union([cyl(0.86,0.05,segs=32,axis="y",at=(-0.08,0,6.92)), blk(-0.08,0.78,-0.025,0.025,6.92,7.78)])))
+pylon_moon = bright(through(union([cyl(0.44,0.11,segs=24,axis="y",at=(0.42,0,6.72)), blk(-1.05,-0.99,-0.03,0.03,0.55,6.85), blk(0.99,1.05,-0.03,0.03,0.55,7.8)])))
+pylon_white = bright(both(union([
+  neste(0.3) | move(0,0,5.65),
+  # Fork and knife
+  blk(-0.28,-0.22,-0.03,0.01,4.6,4.85), blk(-0.18,-0.12,-0.03,0.01,4.6,4.85), blk(-0.08,-0.02,-0.03,0.01,4.6,4.85), blk(-0.28,-0.02,-0.03,0.01,4.5,4.6), blk(-0.19,-0.11,-0.03,0.01,4.2,4.5),
+  blk(0.12,0.26,-0.03,0.01,4.45,4.85), blk(0.18,0.26,-0.03,0.01,4.2,4.45)
+])))
+pylon_leaf = bin_blue(through(union([blk(0.78,0.98,-0.03,0.01,6.6,7.5)])))
+pylon_dots = orange(both(union([cyl(0.09,0.04,segs=12,axis="y",at=[(-0.6+i*0.24,0,3.1) for i in range(6)])])))
+pylon_seams = dark(both(union([blk(-0.95,0.95,-0.01,0.01,z,z+0.03) for z in [5.2,4.0,3.5,2.7,1.9,1.2]])))
+
+# Price board on the verge of Nelostie, readable both ways
+def priced(m) = union([m | rot(0,0,-90) | move(-36.18,-17,0), m | rot(0,0,90) | move(-36.02,-17,0)])
+price_board = navy(union([blk(-36.17,-36.03,-17.7,-16.3,0.15,1.75), blk(-22.38,-22.28,-33.3,-32.1,0.6,1.05)]))
+price_posts = lime(union([blk(-36.18,-36.02,-17.82,-17.7,-0.8,1.8), blk(-36.18,-36.02,-16.3,-16.18,-0.8,1.8), blk(-22.41,-22.25,-33.42,-33.3,-0.7,1.12), blk(-22.41,-22.25,-32.1,-31.98,-0.7,1.12)]))
+price_labels = bright(union([priced(union([txt(s,0.13) | move(-0.5,0,z) for (s,z) in [("95",1.53),("98",1.15),("D",0.77),("MPO",0.39)]])), face(neste(0.15),-90,-22.4,-32.6,0.83), face(neste(0.15),90,-22.26,-32.8,0.83)]))
+price_digits = red(priced(union([txt(s,0.24) | move(0.18,0,z) for (s,z) in [("1.899",1.53),("1.999",1.15),("1.799",0.77),("1.499",0.39)]])))
+
+# Motel sign by the highway under its own little roof
+_bx = -32.4
+_by = 45
+sign_board = mat(blk(_bx-2.6,_bx+2.6,_by-0.1,_by+0.1,0.15,1.65), "sign_pale", color=(0.90,0.94,0.96), emissive=(0.42,0.45,0.46), roughness=0.5)
+sign_roof = roof(union([alongx([(_by-0.65,1.72),(_by,2.0),(_by+0.65,1.72),(_by+0.65,1.8),(_by,2.09),(_by-0.65,1.8)],_bx-2.85,_bx+2.85)]))
+sign_posts = steel(union([box(0.16,0.16,2.6,at=[(_bx+x,_by,-0.15) for x in [-1.95,-0.65,0.65,1.95]])]))
+def signed(m) = union([m | move(_bx,_by-0.11,0), m | rot(0,0,180) | move(_bx,_by+0.11,0)])
+sign_text = dark(signed(txt("MOTEL TERVAKUKSA",0.36) | move(0,0,1.2)))
+sign_green = lime(signed(blk(-2.0,-1.4,-0.02,0.01,0.3,0.75)))
+sign_red = mat(signed(cyl(0.24,0.03,segs=18,axis="y",at=[(-0.75,0,0.52),(0.25,0,0.52)])), "sign_red", color=(0.78,0.14,0.18), roughness=0.5)
+sign_neste = navy(signed(neste(0.2) | move(1.45,0,0.52)))
+
+# Yard furniture: floodlight mast, fast charger with its orange posts, tank vents with the air and water box, sheds behind the shop
+mast = steel(union([cone(0.13,0.08,12.8,segs=10,at=(-28,42.2,5.4)), box(1.3,0.1,0.1,at=(-28,42.2,11.8))]+[cyl(0.055,h,segs=8,at=(-30.5,y,h/2-0.8)) for (y,h) in [(8.4,3.9),(8.65,3.9),(8.95,5.1),(9.2,5.1)]]+[
+  box(0.12,0.9,0.06,at=(-30.5,8.8,1.6)), tube([(-30.2,3.6,-0.9),(-30.2,3.6,0.1),(-30.2,10.2,0.1),(-30.2,10.2,-0.9)],r=0.05,segs=6)]))
+floods = bright(union([box(0.42,0.3,0.34,at=[(-28.4,42.05,12.0),(-27.6,42.05,12.0)])]))
+charger = dark(union([blk(-26.75,-26.05,34.1,34.9,-0.7,1.55), blk(-30.75,-30.15,7.1,8.0,-0.9,0.3)]))
+charger_lit = orange(union([alongx([(34.3,0.15),(34.62,0.15),(34.8,0.75),(34.62,0.75),(34.72,1.1),(34.45,0.6),(34.58,0.6)],-26.8,-26.0), cyl(0.07,1.25,segs=10,at=[(-26.8,28.55,0.05),(-26.8,29.35,0.05)])]))
+charger_screen = bright(union([blk(-26.78,-26.02,34.3,34.7,1.15,1.35)]))
+charger_foot = concrete(union([blk(-27.1,-26.5,28.2,29.7,-0.9,-0.4), blk(-27,-25.8,33.9,35.1,-0.9,-0.45)]))
+air_box = bin_blue(union([blk(-30.8,-30.2,10.4,11.3,-0.9,0.75)]))
+sheds = wall(union([blk(24.6,28.8,31.9,35.6,-0.7,2.1), blk(28.2,31.8,52.6,55.4,-0.9,1.7)]))
+shed_roofs = roof(union([blk(24.3,29.1,31.6,35.9,2.12,2.26), blk(28,32,52.4,55.6,1.7,1.8)]))
+shed_trim = white(union([blk(24.25,29.15,31.55,35.95,1.98,2.13), blk(24.5,24.62,33,34.8,-0.4,1.7), blk(24.55,24.68,31.85,32.0,-0.6,2), blk(24.55,24.68,35.5,35.65,-0.6,2),
+  # Gas bottle and ice cabinets beside it
+  blk(24.2,25.4,37.0,38.6,-0.6,1.3), blk(25.6,27.4,29.6,31,-0.6,1.1)]))
+shed_band = red(union([blk(24.18,25.42,36.98,38.62,1.0,1.2)]) )

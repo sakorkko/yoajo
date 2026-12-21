@@ -4,10 +4,11 @@ import type {Vehicle} from './driving.js'
 import {paint} from './stage.js'
 import type {Contact} from './trails.js'
 
-// Right-hand headlamp and tail-lamp centres of each player car, in glb space.
+// Right-hand headlamp and tail-lamp centres of each player car, in glb space, just clear of the bodywork that
+// would otherwise cut into their glows.
 const lampsAt={
   r32:{head:[.522,.609,-2.16],tail:[.536,.703,2.29]},
-  w124:{head:[.47,.62,-2.03],tail:[.58,.75,2.6]},
+  w124:{head:[.58,.69,-2.2],tail:[.62,.68,2.62]},
 }
 
 export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T.MeshStandardNodeMaterial[],coupes:Partial<Record<keyof typeof lampsAt,T.Object3D>>={}){

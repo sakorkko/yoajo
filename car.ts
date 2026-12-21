@@ -41,7 +41,7 @@ function batchMeshes(group: THREE.Group) {
 // The player's cars, models/r32.sculta and models/w124.sculta, share one set of materials: their paint,
 // glass and lamp materials become the game's clearcoat, night glass and lit lamps. The wheel_* groups
 // pivot at the hubs. Plates sit on each model's rear recess, in glb space.
-const plates = { r32: [0, .47, 2.301], w124: [0, .64, 2.598] } as const
+const plates = { r32: [0, .47, 2.301], w124: [0, .728, 2.482] } as const
 const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
 const paint = new THREE.MeshPhysicalMaterial({
   roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .105, envMapIntensity: 1.45,
@@ -88,6 +88,12 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(.5, .11), new THREE.MeshBasicMaterial({ map: plateMap, toneMapped: false }))
   plate.position.fromArray(plates[model])
   group.add(plate)
+  if (model === 'w124') {
+    const front = plate.clone()
+    front.position.set(0, .428, -2.17)
+    front.rotation.y = Math.PI
+    group.add(front)
+  }
   return {
     group, setPaint, contacts: tyres(wheels, .21),
     animate(v, frame) {

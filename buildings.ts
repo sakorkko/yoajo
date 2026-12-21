@@ -6,7 +6,7 @@ import {altitude} from './elevation.js'
 import {frost,snow} from './season.js'
 import {houses,type Look} from './houses.js'
 import {obstacle} from './surfaces.js'
-import {bank,busShelter,grillikota,healthcentre,jokikullero,kirppis,kmarket,kurkiareena,lampolaitos,liikekeskus,lukio,metsatalo,navettaPaloasemantie,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieAnnex,paivakodintieEast,paivakotiShed,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloAhontieValkoinen,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloKolhikontie,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seo,seurantalo,seurantaloSeurantie,tervolansahko,toimintakeskus,townhall,valkotalo,vanhaKauppa} from './models.js'
+import {bank,busShelter,grillikota,healthcentre,kasvihuone,jokikullero,kirppis,kmarket,kurkiareena,lampolaitos,liikekeskus,lukio,metsatalo,navettaPaloasemantie,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieAnnex,paivakodintieEast,paivakotiShed,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloAhontieValkoinen,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloKolhikontie,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seo,seurantalo,seurantaloSeurantie,tervolansahko,toimintakeskus,townhall,valkotalo,vanhaKauppa} from './models.js'
 
 const {buildings,route}=town
 // Modelled stores replace the generic box. Each model's origin is its footprint's first vertex, with Sculta +Y along the first edge.
@@ -38,6 +38,7 @@ stores.set('Bussipysäkki Kirkkokuja',busShelter).set('Bussipysäkki Hakalantie'
 stores.set('Navetta Paloasemantie',navettaPaloasemantie)
 stores.set('Päiväkodintie, lisärakennus',paivakodintieAnnex)
 stores.set('Grillikota Kolhikontie',grillikota)
+stores.set('Kasvihuone Vuolukantie',kasvihuone)
 stores.set('Seurantalo',seurantaloSeurantie)
 const housing=[
   [0x9b4332,0x44484c,0xf2e5d0], [0xc6aa73,0x693e35,0xf4ead8],

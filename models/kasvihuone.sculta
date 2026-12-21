@@ -1,0 +1,97 @@
+# Framed glass/polycarbonate greenhouse (kasvihuone) on Vuolukantie (building 215).
+# Origin at footprint v0 (1036.6, -1076.3), +X along 3.77 m ridge, +Y across 3.14 m gable width.
+# South wall (y=0) catches the street view; east gable (x=L) carries the sliding door.
+def frame_mat(m) = m | mat("frame", color=(0.14,0.20,0.18), metallic=0.35, roughness=0.42)
+def pane_mat(m) = m | mat("pane", color=(0.56,0.66,0.68), emissive=(0.022,0.034,0.038), metallic=0.08, roughness=0.14)
+def plinth_mat(m) = m | mat("plinth", color=(0.24,0.25,0.24), roughness=0.92)
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+def along(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+
+L = 3.77
+B = 3.14
+Z0 = 0.14
+E = 1.60
+R = 2.68
+HW = B / 2
+SL = (R - E) / HW
+ANG = 34.52
+RLEN = 1.91
+T = 0.048
+
+# Foundation plinth extending below terrain so the greenhouse sits cleanly on sloped ground.
+plinth = plinth_mat(block(-0.02, L + 0.02, -0.02, B + 0.02, -0.60, Z0))
+
+# Opaque frosted polycarbonate/glass shell recessed slightly behind the dark metal frame.
+# Opaque so it shares scultaMaterial and catches winter snow across the 34.5 deg roof.
+_shell = [(0.025, Z0), (B - 0.025, Z0), (B - 0.025, E), (HW, R - 0.02), (0.025, E)]
+panes = pane_mat(along(_shell, 0.025, L - 0.025))
+
+# Frame: corner posts, sill/eaves/waist horizontal rails, vertical mullions, ridge beam & rafters.
+def rafter(x) = union([
+  box(T, RLEN + 0.08, T, at=(0,0,0)) | rot(ANG, 0, 0) | move(x, HW / 2, (E + R) / 2 + 0.005),
+  box(T, RLEN + 0.08, T, at=(0,0,0)) | rot(-ANG, 0, 0) | move(x, B - HW / 2, (E + R) / 2 + 0.005)
+])
+def gable_mullion(x, y) = block(x - T/2, x + T/2, y - T/2, y + T/2, Z0, E + min(y, B - y) * SL)
+
+# 6 bays along length L (spacing 0.628 m), 4 bays across width B (spacing 0.785 m).
+_xs = [i * L / 6 for i in range(7)]
+_ys = [i * B / 4 for i in range(5)]
+
+# Two slightly propped-open roof vent skylights on the south slope (y = 0..HW), matching Street View.
+def roof_vent(xc, yc) = (
+  box(0.58, 0.66, 0.032, at=(0,0,0))
+  | rot(ANG - 14.0, 0, 0)
+  | move(xc, yc, E + yc * SL + 0.095)
+)
+def vent_pane(xc, yc) = (
+  box(0.50, 0.58, 0.038, at=(0,0,0))
+  | rot(ANG - 14.0, 0, 0)
+  | move(xc, yc, E + yc * SL + 0.095)
+)
+
+frame = frame_mat(union([
+  # Bottom sill rails and eaves rails
+  block(-0.02, L + 0.02, -0.02, 0.04, Z0, Z0 + T),
+  block(-0.02, L + 0.02, B - 0.04, B + 0.02, Z0, Z0 + T),
+  block(-0.02, 0.04, -0.02, B + 0.02, Z0, Z0 + T),
+  block(L - 0.04, L + 0.02, -0.02, B + 0.02, Z0, Z0 + T),
+  block(-0.03, L + 0.03, -0.035, 0.04, E - 0.02, E + 0.04),
+  block(-0.03, L + 0.03, B - 0.04, B + 0.035, E - 0.02, E + 0.04),
+  # Waist rails on long walls and gable ends
+  block(-0.02, L + 0.02, -0.025, 0.03, 0.90, 0.90 + 0.036),
+  block(-0.02, L + 0.02, B - 0.03, B + 0.025, 0.90, 0.90 + 0.036),
+  block(-0.025, 0.03, -0.02, B + 0.02, 0.90, 0.90 + 0.036),
+  block(L - 0.03, L + 0.025, -0.02, HW - 0.36, 0.90, 0.90 + 0.036),
+  block(L - 0.03, L + 0.025, HW + 0.36, B + 0.02, 0.90, 0.90 + 0.036),
+  # Gable tie beams at eaves height
+  block(-0.03, 0.035, -0.02, B + 0.02, E - 0.02, E + 0.035),
+  block(L - 0.035, L + 0.03, -0.02, B + 0.02, E - 0.02, E + 0.035),
+  # Ridge bar
+  block(-0.04, L + 0.04, HW - 0.032, HW + 0.032, R - 0.03, R + 0.045),
+  # East gable sliding door frame
+  block(L - 0.03, L + 0.032, HW - 0.40, HW - 0.35, Z0, 1.76),
+  block(L - 0.03, L + 0.032, HW + 0.35, HW + 0.40, Z0, 1.76),
+  block(L - 0.03, L + 0.035, HW - 0.40, HW + 0.40, 1.72, 1.77),
+  block(L + 0.02, L + 0.048, HW - 0.30, HW - 0.27, 0.88, 1.06),
+  # Two roof vent skylight frames on south slope
+  roof_vent(1.57, 1.12),
+  roof_vent(2.20, 1.12)
+] + [
+  # Vertical wall mullions (both long walls)
+  block(x - T/2, x + T/2, -0.028, 0.032, Z0, E + 0.02) for x in _xs
+] + [
+  block(x - T/2, x + T/2, B - 0.032, B + 0.028, Z0, E + 0.02) for x in _xs
+] + [
+  # Roof rafters across length
+  rafter(x) for x in _xs
+] + [
+  # Gable end vertical mullions
+  gable_mullion(0.0, y) for y in [B/4, HW, 3*B/4]
+] + [
+  gable_mullion(L, y) for y in [B/4, HW, 3*B/4]
+]))
+
+vent_panes = pane_mat(union([
+  vent_pane(1.57, 1.12),
+  vent_pane(2.20, 1.12)
+]))

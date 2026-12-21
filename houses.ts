@@ -266,4 +266,38 @@ export const houses:Record<number,Look>={
   397:['home','siding',0x7e2c28,0x43322d,0xf0ece4,3.2,.6],
   446:['home','siding',0xe6dcbc,0x2b2a30,0xf2f0ea,3.5,.58], // white in 2011, behind trees since
   447:['shed','siding',0xdcb868,0x35373d,0xf2f0ea,2.6,.5],
+  // Tervola's railway station
+  407:['home','siding',0xb9813f,0x3d3a3b,0xf0ece2,4.2,.62],
+  // Konepajantie, Siltatie's west end and Asemantie: roofs from the aerial photo, walls guessed but for the two blue halls
+  562:['shed','siding',0x3f6c99,0x7f95a6,0xe9ecee,4.6,.12],
+  567:['shed','siding',0x3f6c99,0x8d979c,0xe9ecee,4.6,.12],
+  552:['shed','siding',0xc9ccca,0x7d898f,0x5d6a72,4.4,.08],
+  544:['shop','brick',0xb98a66,0x757e82,0xe6e2d9,3.3,.08],
+  530:['home','brick',0xb9805e,0x7b858a,0xeeeae2,2.9,.1],
+  570:['home','plaster',0xe2ddd0,0x7b858a,0x5d4a3f,2.9,.14],
+  523:['home','siding',0xe3d2a4,0x8d6f6c,0xf0ece2,3,.4],
+  557:['home','siding',0xe8e4da,0x8a5a57,0xf0ece2,3,.3],
+  563:['shed','siding',0x8a342e,0xa9adad,0xeeeae2,3.6,.3],
+  586:['shed','siding',0x8a342e,0xa7a49e,0xeeeae2,3.4,.35],
+  // Beside Nelostie, Tuunivaarantie and south Paakkolantie: walls guessed
+  644:['shed','siding',0xd6d3c8,0xb4babd,0x6b7176,4.4,.2],
+  688:['shed','siding',0xc9c3ad,0xb3aa94,0xeeeae2,4,.2],
+  739:['shed','siding',0xb9bfc2,0x476a8b,0xe9ecee,4.6,.15],
+  740:['shed','siding',0x7b6f60,0x3f5f80,0xd9d5ca,2.9,.15],
+  742:['shed','siding',0xc4d2dc,0x4c83b8,0xf0f2f2,4.4,.3],
+  749:['shed','siding',0x8a342e,0xb9bdbd,0xeeeae2,4.2,.3],
+  753:['home','siding',0xd9d2bd,0x3d5673,0xf0ece2,3,.3],
+  // Farm halls and barns along Itäpuolentie: the red one with a blue roof as in Street View, other walls guessed
+  426:['shed','siding',0x9a3b31,0xa8634f,0xeeeae2,4.2,.35],
+  427:['shed','siding',0xa8352c,0x2f5f95,0xf0ece6,4.6,.35],
+  432:['shed','siding',0x8a342e,0x51555b,0xeeeae2,3.2,.35],
+  435:['shed','siding',0xcfcabb,0x9a9d9c,0xeeeae2,4.2,.28],
+  450:['shed','siding',0x7a4238,0x5d5557,0xd9d5ca,3.6,.25],
+  451:['shed','siding',0x9a3b31,0xb9bebf,0xeeeae2,4.4,.3],
+  458:['shed','siding',0x8a342e,0x86a0b2,0xeeeae2,3.8,.35],
+  484:['shed','siding',0x8a6a58,0x77797c,0xd9d5ca,3.6,.3],
+  486:['shed','siding',0x8a342e,0x7a8085,0xeeeae2,3.4,.35],
+  499:['shed','siding',0xa79a86,0x5b5a5c,0xd9d5ca,3.6,.3],
+  512:['shed','siding',0x9a3b31,0x5f6a72,0xeeeae2,4,.3],
+  522:['shed','siding',0x8a342e,0xa3b2ba,0xeeeae2,3.2,.35],
 }

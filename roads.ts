@@ -29,7 +29,8 @@ export const keskustieNorth=make(keskustie,{half:3.88,dashes:[3,9]})
 // B: regional road, gravel shoulders and mown grass.
 const regional:Profile={half:3.6,shoulder:.5,verge:2,surface:'asphalt',tint:[.9,.92,.95],edge:gritted,ragged:.03,rank:5,paint:.75}
 // Nelostie: a trunk road whose asphalt runs on past its edge lines, with one-way carriageways either side of the medians at Kuksa.
-const trunk=make(regional,{half:4.4,shoulder:.6,verge:2.5,tint:[.92,.94,.97],rank:5.5,dashes:[3,12],lines:[3.6,3.6],paint:.9}),carriageway=make(trunk,{half:3.1,shoulder:.3,dashes:undefined,lines:[2.6,2.6]})
+const trunk=make(regional,{half:4.4,shoulder:.6,verge:2.5,tint:[.92,.94,.97],rank:5.5,dashes:[3,12],lines:[3.6,3.6],paint:.9})
+export const carriageway=make(trunk,{half:3.1,shoulder:.3,dashes:undefined,lines:[2.6,2.6]})
 // D: residential street: no kerb, shoulder or markings, only a worn edge the grass grows over.
 const residential:Profile={half:2.4,shoulder:.2,verge:1.5,surface:'asphalt',tint:[1.6,1.53,1.36],edge:worn,ragged:.12,rank:4,paint:0}
 const street=(width:number,change:Partial<Profile>={})=>make(residential,{half:width/2,...change})

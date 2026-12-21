@@ -15,6 +15,7 @@ import {hedgeSolids} from './nature.js'
 import {paljuSolids} from './palju.js'
 import {parkCars} from './scenery.js'
 import {parkingLampSolids} from './sports.js'
+import {railwaySolids} from './railway.js'
 import {obstacle,region,winterObstacle} from './surfaces.js'
 import {placeLamps,placeRails} from './townProps.js'
 import {loadTrees} from './trees.js'
@@ -31,7 +32,7 @@ export const guardRails=placeRails()
 export const bays=parkCars(nearest)
 
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
-for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...farmSolids])obstacle(...solid)
+for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...farmSolids])obstacle(...solid)
 for(const {car} of bays)if(car)obstacle(...car.solid)
 for(const solid of [...parkingLampSolids,...paljuSolids])obstacle(...solid)
 

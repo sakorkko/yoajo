@@ -5,6 +5,7 @@ import {waterMaterial} from './water.js'
 import {boxAlong,type Solid} from './collide.js'
 import {ICE_LEVEL} from './pier.js'
 import town from './town.js'
+import {railwayHeight} from './railway.js'
 
 // Local 2D frame along a straight road/path crossing: `s` runs northbound along (ux, uz), `o` runs east along (ex, ez).
 type Frame={cx:number,cz:number,ux:number,uz:number,ex:number,ez:number}
@@ -72,6 +73,7 @@ export const crossingSolids:Solid[]=[-1,1].flatMap(side=>[
 ])
 
 // Deck height for the stream road bridge, west footbridge, and the upper road deck over the Hakkauksentie underpass.
+// The railway's bridge and platforms answer here too.
 // When `y` is below `underSplitY`, the underpass returns undefined so vehicles on the lower cycleway follow the tunnel floor.
 export function crossingHeight(x:number,z:number,y?:number){
   if(y!==undefined&&y<=ICE_LEVEL)return
@@ -83,6 +85,7 @@ export function crossingHeight(x:number,z:number,y?:number){
     const [us,uo]=toLocal(under,x,z)
     if(Math.abs(us)<=underBlend&&Math.abs(uo)<=5.0)return underDeck(us)
   }
+  return railwayHeight(x,z,y)
 }
 
 // Two-level collision at the Hakkauksentie underpass: upper road railings stop traffic above, while lower tunnel

@@ -2,9 +2,10 @@ import * as T from 'three/webgpu'
 import {addIceTrack} from './iceTrack.js'
 import {addBridge} from './bridge.js'
 import {addCrossings} from './crossings.js'
+import {addRailway} from './railway.js'
 import {addBuildings} from './buildings.js'
 import {addChurches} from './churches.js'
-import {townProps,type GuardRail,type StreetLamp} from './townProps.js'
+import {streetPlate,townProps,type GuardRail,type StreetLamp} from './townProps.js'
 import type {models as loaded} from './models.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
@@ -168,18 +169,13 @@ export function streets(scene:T.Scene,models:typeof loaded,streetLamps:StreetLam
     const post=new T.Mesh(pole,steel)
     post.position.copy(p);post.position.y+=1.26
     post.castShadow=true;scene.add(post)
-    const label=paint(640,110,(c,w,h)=>{
-      c.fillStyle='#153969';c.fillRect(0,0,w,h)
-      c.strokeStyle='white';c.lineWidth=5;c.strokeRect(5,5,w-10,h-10)
-      c.fillStyle='white';c.font='600 74px Barlow';c.textAlign='center'
-      c.fillText(name,w/2,80,w-46)
-    })
-    const plate=new T.Mesh(new T.PlaneGeometry(2.15,.37),new T.MeshStandardMaterial({map:label,side:T.DoubleSide}))
+    const plate=new T.Mesh(new T.PlaneGeometry(2.15,.37),new T.MeshStandardMaterial({map:streetPlate(name),side:T.DoubleSide}))
     plate.position.copy(p);plate.position.y+=2.45
     plate.rotation.y=-heading(s-7);scene.add(plate)
   }
   addBridge(scene,lamps,asphalt)
   addIceTrack(scene)
   addCrossings(scene,lamps,sideAsphalt,grass)
+  addRailway(scene)
   return lamps
 }

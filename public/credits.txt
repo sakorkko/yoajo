@@ -9,6 +9,7 @@ https://www.brplynx.com/fi/fi/mallit/aiemmat-mallit/2024/shredder.html
 
 Roads and buildings derived from OpenStreetMap contributors (ODbL 1.0).
 https://www.openstreetmap.org/copyright
+Kaasilantie and Riiheläntie follow Digiroad, Finnish Transport Infrastructure Agency (Väylävirasto), CC BY 4.0.
 Derived map data: https://github.com/sakorkko/yoajo/blob/main/town.json
 K-Market Tervola model and footprint estimated from Google Street View, August 2023.
 Sale Tervola model estimated from Google Street View, August 2023, and the NLS orthophoto.
@@ -49,7 +50,7 @@ https://polyhaven.com/textures
 Roundabout crane sculpture designed after the Tervola coat of arms (Ahti Hammar, 1957).
 Tervola boat harbour pier, ramp and moored boats estimated from Google Street View, September 2011 and August 2023, and the NLS orthophoto.
 Kurkiareena sports hall, service building and Tervolan keskusurheilukenttä track, fence, stands and floodlights estimated from OpenStreetMap, the NLS orthophoto and municipal reference photographs.
-Tree canopy heights and forest species shares derived from the Finnish Forest Centre (Suomen metsäkeskus) canopy height model (Latvusmalli 1 m) and 16 m forest resource grid (Hila), CC BY 4.0, refined with the NLS orthophoto and Google Street View.
+Tree canopy heights and forest species shares derived from the Finnish Forest Centre (Suomen metsäkeskus) canopy height model (Latvusmalli 1 m, sheets S4244G and S4244H, for the town and along every road) and 16 m forest resource grid (Hila), CC BY 4.0, refined with the NLS orthophoto and Google Street View.
 https://www.metsakeskus.fi/fi/avoin-metsa-ja-luontotieto/aineistot-paikkatieto-ohjelmille/latvusmalli
 https://creativecommons.org/licenses/by/4.0/
 Ground from Nelostie and Kaisajoki in the west to Viiantie, Romsinvaara and Riiheläntie in the east (4.3 km by 4.3 km): NLS Finland orthophoto via Kapsi (maa.avif, and paakontie.avif around the centre), NLS 10 m elevation model (sheet S4244, via CSC/Funet open mirror, CC BY 4.0), and OpenStreetMap river, road and building outlines (ODbL 1.0).

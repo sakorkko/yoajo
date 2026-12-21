@@ -140,17 +140,19 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     const deg=turnAngles[i]
     if(deg<28)continue
     const p=gates[i-1],c=gates[i],q=gates[i+1]
-    const inDx=c.x-p.x,inDz=c.z-p.z,len=Math.hypot(inDx,inDz)
+    const len=Math.hypot(c.x-p.x,c.z-p.z)
     if(len<20)continue
-    const inAng=Math.atan2(inDx,-inDz),outAng=Math.atan2(q.x-c.x,-(q.z-c.z))
     const color=deg>=70?0xff6b35:deg>=50?0xffd166:0x56fff0
-    for(const back of [14,26,38]){
+    const fx=Math.sin(c.angle),fz=-Math.cos(c.angle)
+    for(const back of [10,22,34]){
       if(back>=len-6)continue
-      const x=c.x-inDx/len*back,z=c.z-inDz/len*back
-      if(cover(x,z)!=='road')continue
-      const mix=back===14?.28:back===26?.14:0
-      const delta=Math.atan2(Math.sin(outAng-inAng),Math.cos(outAng-inAng))
-      chevSpots.push({x,y:groundHeight(x,z)+.05,z,angle:inAng+delta*mix,color})
+      const s=snapRoad(c.x-fx*back,c.z-fz*back)
+      if(Math.hypot(s.x-(c.x-fx*back),s.z-(c.z-fz*back))>3.5||cover(s.x,s.z)!=='road')continue
+      const ang=Math.cos(s.angle-c.angle)<0?s.angle+Math.PI:s.angle
+      const outAng=Math.atan2(q.x-c.x,-(q.z-c.z))
+      const delta=Math.atan2(Math.sin(outAng-ang),Math.cos(outAng-ang))
+      const mix=back===10?.24:back===22?.1:0
+      chevSpots.push({x:s.x,y:groundHeight(s.x,s.z)+.05,z:s.z,angle:ang+delta*mix,color})
     }
   }
   const chevGeo=new T.PlaneGeometry(2.6,3.2).rotateX(-Math.PI/2)

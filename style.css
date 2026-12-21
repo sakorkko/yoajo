@@ -160,13 +160,19 @@ a{color:inherit}
  #trialSplit{top:calc(100% + 104px)}
 }
 @media(max-height:460px){
- #trial:not(.done){top:calc(var(--pad) + env(safe-area-inset-top));padding:5px 5px 5px 10px;gap:0 7px}
- #trial:not(.done) #trialTime{font-size:24px}
- #trial:not(.done) button{min-width:36px;height:36px}
+ header .logo{font-size:28px;letter-spacing:-.6px}
+ header .logo i{height:19px;width:5px;box-shadow:-7px 0 #34cfea,-14px 0 var(--pink);margin:0 6px 2px 16px}
+ header .town{display:none}
+ nav{gap:3px}
+ nav button{min-width:34px;height:34px;border-radius:7px}
+ nav svg{width:18px}
+ #trial:not(.done){top:calc(var(--pad) + env(safe-area-inset-top));padding:4px 4px 4px 9px;gap:0 6px;font-size:10px;letter-spacing:.7px}
+ #trial:not(.done) #trialTime{font-size:22px}
+ #trial:not(.done) button{min-width:32px;height:32px;border-radius:7px}
  #trialNav{top:calc(100% + 6px);gap:2px}
- #trialNav svg{width:52px;height:52px}
+ #trialNav svg{width:50px;height:50px}
  #trialDist{font-size:16px;padding:1px 8px 2px}
- #trialSplit{top:calc(100% + 86px);font-size:18px}
+ #trialSplit{top:calc(100% + 84px);font-size:18px}
  #countdown{top:42%}
 }
 @media(pointer:coarse){

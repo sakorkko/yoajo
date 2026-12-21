@@ -15,20 +15,30 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAs
   addChurches(scene)
   const lamps=townProps(scene)
   type Shade=number|number[]
-  const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],indices:[] as number[]})
+  const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],bank:[] as number[],indices:[] as number[]})
   const road=buffer(),lawn=buffer(),apron=buffer()
-  function vertex(x:number,y:number,z:number,u:number,v:number,shade:Shade,to=road){
-    to.pos.push(x,y,z);to.uv.push(u,v);to.colors.push(...typeof shade==='number'?[shade,shade,shade]:shade)
+  function vertex(x:number,y:number,z:number,u:number,v:number,shade:Shade,to=road,bank=0){
+    to.pos.push(x,y,z);to.uv.push(u,v);to.colors.push(...typeof shade==='number'?[shade,shade,shade]:shade);to.bank.push(bank)
   }
   function quad(to=road){
     const i=to.pos.length/3
     to.indices.push(i-4,i-3,i-2,i-2,i-3,i-1)
   }
+  // Ploughed snow height on a main-route grass verge at station `s`, tapering to 0 across paved spots and openings.
+  const vergeBank=(s:number,side:number)=>{
+    if(!kerbed(s)||paved(s,side))return 0
+    const open=kerbOffset(s,side)
+    if(!Number.isFinite(open))return 0
+    const next=Math.min(
+      ...[-1,1].flatMap(d=>!Number.isFinite(kerbOffset(s+d*2,side))||paved(s+d*2,side)?[1]:[])
+    )
+    return .25*widening(s)*(next===1?.4:1)
+  }
   // The texture's long crack falls along the kerbs, but not on their granite.
-  function strip(s:number,left:number,right:number,color:Shade,rise=0,end=s+1,l1=left,r1=right,to=road){
-    for(const [d,l,r] of [[s,left,right],[end,l1,r1]])for(const offset of [l,r]){
+  function strip(s:number,left:number,right:number,color:Shade,rise=0,end=s+1,l1=left,r1=right,to=road,b0=0,b1=b0){
+    for(const [d,l,r,b] of [[s,left,right,b0],[end,l1,r1,b1]])for(const offset of [l,r]){
       const p=point(d,offset)
-      vertex(p.x,p.y+rise,p.z,offset/7.4+(color===granite?.9:.6),d/7.4,color,to)
+      vertex(p.x,p.y+rise,p.z,offset/7.4+(color===granite?.9:.6),d/7.4,color,to,b)
     }
     quad(to)
   }
@@ -57,7 +67,8 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAs
     for(const side of [-1,1]){
       const a=bands(s,side),b=bands(s+1,side,s)
       for(let i=1;i<a.length;i++){
-        if(a[i][0]>a[i-1][0]||b[i][0]>b[i-1][0])strip(s,side*a[i-1][0],side*a[i][0],a[i-1][1]||1,0,s+1,side*b[i-1][0],side*b[i][0],a[i-1][1]?road:lawn)
+        const isLawn=!a[i-1][1],innerVerge=isLawn&&i<a.length-1
+        if(a[i][0]>a[i-1][0]||b[i][0]>b[i-1][0])strip(s,side*a[i-1][0],side*a[i][0],a[i-1][1]||1,0,s+1,side*b[i-1][0],side*b[i][0],isLawn?lawn:road,innerVerge?vergeBank(s,side):0,innerVerge?vergeBank(s+1,side):0)
       }
     }
     if(kerbed(s))continue
@@ -74,17 +85,17 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAs
   // sett apron 7 cm proud of the carriageway, the carriageway (out past the kerb line in the arms' mouths),
   // and between the mouths the outer kerb with a verge sloping down behind it.
   const level=(x:number,z:number)=>altitude(x,z)-.62
-  function annulus(r0:number,r1:number,shade:Shade,rise:(r:number)=>number,from=0,to=360,b=road){
+  function annulus(r0:number,r1:number,shade:Shade,rise:(r:number)=>number,from=0,to=360,b=road,bank?:(bearing:number,r:number)=>number){
     const n=Math.ceil((to-from)/3)
     for(let i=0;i<n;i++){
       for(const bearing of [from+(to-from)*i/n,from+(to-from)*(i+1)/n])for(const r of [r0,r1]){
         const [x,z]=polar(bearing,r)
-        vertex(x,level(x,z)+rise(r),z,x/8,z/8,shade,b)
+        vertex(x,level(x,z)+rise(r),z,x/8,z/8,shade,b,bank?bank(bearing,r):0)
       }
       quad(b)
     }
   }
-  for(let r=0;r<7.6;r+=1.9)annulus(r,r+1.9,1,r=>.15+.35*(1-(r/7.6)**2),0,360,lawn)
+  for(let r=0;r<7.6;r+=1.9)annulus(r,r+1.9,1,r=>.15+.35*(1-(r/7.6)**2),0,360,lawn,(_,r)=>.15*(1-(r/7.6)**2))
   annulus(7.6,7.8,granite,()=>.15)
   annulus(7.8,7.82,granite,r=>r<7.81?.15:.07)
   annulus(7.82,8.3,brick,()=>.07)
@@ -96,7 +107,7 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAs
     const [,,next,gap]=arms[(i+1)%arms.length],from=mouth+half,to=next-gap+(i+1<arms.length?0:360)
     annulus(19,19.06,1.9,r=>r<19.03?0:.13,from,to)
     annulus(19.06,19.3,2.55,()=>.13,from,to)
-    annulus(19.3,23,1,r=>.13-.26*(r-19.3)/3.7,from,to,lawn)
+    annulus(19.3,23,1,r=>.13-.26*(r-19.3)/3.7,from,to,lawn,(deg,r)=>.22*T.MathUtils.smoothstep(r,19.3,20.5)*T.MathUtils.smoothstep(Math.min(deg-from,to-deg),0,8))
   })
   // The side arms' splitters: pavers on top of a granite kerb face.
   for(const [bearing,nose] of arms.slice(1)){
@@ -108,17 +119,18 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAs
       quad()
     })
   }
-  function mesh(b:typeof road,material:T.Material){
+  function mesh(b:typeof road,material:T.Material,banked=false){
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(b.pos,3))
     geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2))
     geo.setAttribute('color',new T.Float32BufferAttribute(b.colors,3))
+    if(banked)geo.setAttribute('bank',new T.Float32BufferAttribute(b.bank,1))
     geo.setIndex(b.indices);geo.computeVertexNormals()
     const m=new T.Mesh(geo,material)
     m.receiveShadow=true;scene.add(m)
   }
   mesh(road,asphalt)
-  mesh(lawn,grass)
+  mesh(lawn,grass,true)
   // Grey granite setts, 20 cm on the apron's 8 m texture repeat.
   let seed=7
   const random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296

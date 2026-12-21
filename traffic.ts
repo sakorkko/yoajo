@@ -1,48 +1,33 @@
 import * as T from 'three/webgpu'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {causeway,laneOffset} from './roads.js'
 import {point,heading,island,kerbOffset,polar,routeStart,section,paint} from './stage.js'
 import {blocked,groundHeight} from './surfaces.js'
+import {carEstate,carPickup,carSaloon,carSuv,carVan,parkedCar} from './models.js'
 import town from './town.js'
 import {level} from './volume.js'
 import {carDims} from './walking.js'
 import type * as driving from './driving.js'
 
 interface Car{mesh:T.Object3D,bus:boolean,half:number,width:number,rear:T.MeshBasicMaterial,u:number,cruise:number,speed:number,wait:number,angle:number,ahead?:Car}
+type Lamp=[x:number,y:number,z:number,w:number,h:number,yaw:number]
+const fleet:{parts:typeof parkedCar,half:number,width:number,head:Lamp,tail:Lamp}[]=[
+  {parts:parkedCar,half:2.04,width:.87,head:[.56,.61,-2.012,.33,.11,-.2],tail:[.56,.76,2.014,.33,.12,.2]},
+  {parts:carEstate,half:2.31,width:.89,head:[.58,.63,-2.282,.35,.11,-.2],tail:[.59,.78,2.282,.35,.13,.2]},
+  {parts:carSaloon,half:2.28,width:.89,head:[.58,.62,-2.252,.35,.11,-.2],tail:[.57,.76,2.256,.38,.12,.2]},
+  {parts:carSuv,half:2.23,width:.94,head:[.63,.82,-2.204,.35,.14,-.2],tail:[.64,.94,2.204,.35,.16,.2]},
+  {parts:carVan,half:2.41,width:.96,head:[.68,.78,-2.383,.32,.16,-.24],tail:[.80,.98,2.40,.15,.43,.08]},
+  {parts:carPickup,half:2.53,width:.94,head:[.65,.86,-2.498,.32,.15,-.23],tail:[.81,.90,2.516,.15,.33,.08]},
+]
+const paints=[0x8e2b2b,0xd3d7db,0x263c57,0x384b40,0xc1c6cb,0x22262c,0xe6e8ea,0x495562,0x5a3032,0x858d95,0xd8dce0]
+const vanPaints=[0xe8eaec,0xc8cdd2]
 
-// Build a single coloured mesh per body style, shared by every matching car.
-function body(color:number,wagon:number){
-  const pieces:T.BufferGeometry[]=[]
-  function part(geometry:T.BufferGeometry,x:number,y:number,z:number,tint:number,angle=0){
-    geometry.rotateX(angle).translate(x,y,z)
-    const rgb=new T.Color(tint)
-    const colors=new T.BufferAttribute(new Float32Array(geometry.attributes.position.count*3),3)
-    for(let i=0;i<colors.count;i++)colors.setXYZ(i,rgb.r,rgb.g,rgb.b)
-    geometry.setAttribute('color',colors)
-    pieces.push(geometry)
+function assemble(spec:(typeof fleet)[number],color:number){
+  const group=new T.Group()
+  for(const {geometry,material} of spec.parts){
+    const mat=material.name==='paint'?Object.assign(material.clone(),{color:new T.Color(color)}):material
+    group.add(new T.Mesh(geometry,mat))
   }
-  const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,a?:number)=>part(new T.BoxGeometry(w,h,d),x,y,z,c,a)
-  const black=0x141820,glass=0x203345,chrome=0xadb5bd
-  box(0,.35,0,1.72,.23,4.23,black)
-  box(0,.62,0,1.78,.49,4.25,color)
-  box(0,.84,.12,1.72,.15,3.8,color)
-  box(0,.59,-2.14,.91,.26,.04,black)
-  box(0,1.16,wagon?.54:.27,1.58,.54,wagon?2.59:2.05,glass)
-  box(0,1.16,-.95,1.56,.075,.88,glass,-.76)
-  box(0,1.16,wagon?1.87:1.51,1.56,.08,.8,glass,wagon?1.27:.83)
-  box(0,1.46,wagon?.54:.26,1.62,.092,wagon?2.66:2.14,color)
-  for(const s of [-1,1]){
-    box(0,.49,s*2.15,.48,.12,.02,0xf5f6ef)
-    box(.8*s,1.16,.22,.055,.56,.11,black)
-    box(.8*s,1.16,-.97,.065,.09,.85,color,-.76)
-    box(.8*s,1.16,wagon?1.87:1.51,.07,.14,.83,color,wagon?1.27:.83)
-    box(.94*s,1,-.77,.21,.115,.16,color)
-    for(const z of [-1.34,1.34]){
-      part(new T.CylinderGeometry(.325,.325,.21,24).rotateZ(Math.PI/2),s*.83,.325,z,black)
-      part(new T.CylinderGeometry(.205,.205,.218,16).rotateZ(Math.PI/2),s*.83,.325,z,chrome)
-    }
-  }
-  return new T.Mesh(mergeGeometries(pieces),new T.MeshStandardMaterial({vertexColors:true,metalness:.31,roughness:.36}))
+  return group
 }
 
 const [[x0,z0],[x1,z1]]=town.bridge
@@ -121,7 +106,6 @@ function contact(v:driving.Vehicle,car:Car){
 }
 
 export function traffic(scene:T.Scene,coaches:T.Group[]){
-  const models=[0x9e252b,0xd5dee6,0x34659a,0x526159,0xc28835,0x555869].map((c,i)=>body(c,i%2))
   const beams=paint(128,256,c=>{
     const g=c.createRadialGradient(64,185,0,64,185,66)
     g.addColorStop(0,'#c7e4ff');g.addColorStop(1,'#789bff00')
@@ -129,19 +113,30 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   })
   const pool=new T.MeshBasicMaterial({map:beams,transparent:true,opacity:.38,depthWrite:false,blending:T.AdditiveBlending})
   const head=new T.MeshBasicMaterial({color:0xe6faff})
-  const lens=new T.BoxGeometry(.4,.13,.05),beam=new T.PlaneGeometry(5,10)
+  const lens=new T.BoxGeometry(1,1,.045),beam=new T.PlaneGeometry(5,10)
   const roundLamp=new T.CircleGeometry(.117,24).rotateY(Math.PI)
   const cars:Car[]=[]
   const count=12
+  let carIndex=0
   for(let i=0;i<count;i++){
     const bus=i===2
-    const half=bus?6:2.16,width=bus?1.31:.9
-    const mesh=(bus?coaches[0]:models[cars.length%models.length]).clone()
+    const spec=bus?undefined:fleet[carIndex%fleet.length]
+    const color=spec?.parts===carVan?vanPaints[Math.floor(carIndex/fleet.length)%vanPaints.length]:paints[carIndex%paints.length]
+    if(!bus)carIndex++
+    const half=spec?.half??6,width=spec?.width??1.31
+    const mesh=spec?assemble(spec,color):coaches[0].clone()
     const rear=new T.MeshBasicMaterial({color:0xff1225})
     for(const side of [-1,1])for(const front of [true,false]){
       const lamp=new T.Mesh(bus&&front?roundLamp:lens,front?head:rear)
-      if(bus&&!front)lamp.scale.set(.6,1.6,1)
-      lamp.position.set(side*(bus?.88:.64),bus?.94:.7,(front?-1:1)*(bus?6.01:2.137))
+      if(spec){
+        const [x,y,z,w,h,yaw]=front?spec.head:spec.tail
+        lamp.scale.set(w,h,1)
+        lamp.position.set(side*x,y,z)
+        lamp.rotation.y=side*yaw
+      }else{
+        if(!front)lamp.scale.set(.24,.208,1.1)
+        lamp.position.set(side*.88,.94,(front?-1:1)*6.01)
+      }
       mesh.add(lamp)
     }
     const glow=new T.Mesh(beam,pool)

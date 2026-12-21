@@ -44,6 +44,8 @@ export function nearest(x:number,z:number){
 export type Vehicle={pos:Vector3,speed:number,vy:number,airborne:boolean,dip:number,angle:number,steer:number,slip:number,lift:number,km:number,road?:ReturnType<typeof nearest>,bus:boolean,cycling:boolean,sled:boolean}
 export const vehicle:Vehicle={pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,bus:false,cycling:false,sled:false}
 export const bankClip={left:0,right:0}
+// Most speed a hit against something solid took off since main.ts last cleared it, for the bump sound.
+export const impact={speed:0}
 function bankDepth(x:number,z:number){
   const sb=bankHeight(x,z),mb=mainBankHeight(x,z)
   if(!Number.isFinite(sb)&&!Number.isFinite(mb))return 0
@@ -129,7 +131,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
   recover(p,(x,z)=>blocked(x,z,oldAngle,v,p.y))
   const x=p.x,z=p.z,d=v.speed*dt,dir=v.angle-v.slip
   const hit=move(p,d*Math.sin(dir),-d*Math.cos(dir),(x,z)=>vehicleHit(x,z,v.angle,v,p.y),true)
-  const step=Math.sign(d)*Math.hypot(p.x-x,p.z-z)
+  const step=Math.sign(d)*Math.hypot(p.x-x,p.z-z),was=Math.abs(v.speed)
   if(hit){
     if(hit.dx||hit.dz){
       v.speed=Math.sign(d)*Math.hypot(hit.dx,hit.dz)/dt
@@ -146,6 +148,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
       v.slip=v.lift=0
       v.speed=Math.abs(v.speed)>4?-Math.sign(v.speed)*Math.min(1.6,Math.abs(v.speed)*.09):0
     }
+    impact.speed=Math.max(impact.speed,was-Math.abs(v.speed))
   }
   v.road=nearest(p.x,p.z)
   v.km+=Math.abs(step)*.001

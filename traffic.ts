@@ -237,7 +237,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     shout,
     reset,
     roster():VehicleKind[]{syncSeason();return cars.map(c=>c.bus?'bus':c.plough?'plough':'car')},
-    plough(){syncSeason();const c=ploughSlot?.car;return c?{x:c.mesh.position.x,y:c.mesh.position.y,z:c.mesh.position.z,angle:c.angle,half:c.half,width:c.width,active:c.plough}:undefined},
+    plough(){syncSeason();const c=ploughSlot?.car;return c?{x:c.mesh.position.x,y:c.mesh.position.y,z:c.mesh.position.z,angle:c.angle,half:c.half,width:c.width,active:on&&c.plough}:undefined},
     // Switched off, the cars are hidden and neither move nor collide.
     toggle(value:boolean){
       on=value;reset()

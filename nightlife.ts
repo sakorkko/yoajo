@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { abs, attribute, cameraPosition, clamp, dot, float, fract, hash as scatter, instanceIndex, mix, normalWorldGeometry, normalize, positionLocal, positionWorld, pow, sin, smoothstep, time, varying, vec3 } from 'three/tsl'
+import { abs, attribute, cameraPosition, clamp, dot, float, fract, instancedBufferAttribute, mix, normalWorldGeometry, normalize, positionGeometry, positionLocal, positionWorld, sin, smoothstep, time, uv, vec3 } from 'three/tsl'
 import { windSpeed } from './atmosphere.js'
 import { only } from './season.js'
 import { blocked, groundHeight } from './surfaces.js'
@@ -10,43 +10,47 @@ import type * as driving from './driving.js'
 // and drifting along +X to match the weather wind direction in atmosphere.ts.
 export function addSmoke(scene: T.Scene, chimneys: [number, number, number][]) {
   if (!chimneys.length) return
-  const geo = new T.CylinderGeometry(.92, .14, 1, 6, 12, true)
+  const geo = new T.CylinderGeometry(.92, .16, 1, 8, 12, true)
   geo.translate(0, .5, 0)
-  const mat = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide })
+  // Pass chimney world xyz + seed via an instanced attribute because three r187's `positionNode`
+  // overwrites `positionLocal` after `instanceMatrix` is applied.
+  const data = new Float32Array(chimneys.length * 4)
+  for (let i = 0; i < chimneys.length; i++) {
+    const [x, y, z] = chimneys[i]
+    data[i * 4] = x
+    data[i * 4 + 1] = y
+    data[i * 4 + 2] = z
+    data[i * 4 + 3] = ((Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1 + 1) % 1
+  }
+  const attr = instancedBufferAttribute<'vec4'>(new T.InstancedBufferAttribute(data, 4), 'vec4')
+  const mat = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.FrontSide })
 
-  const h = clamp(positionLocal.y, 0, 1)
-  const seed = scatter(instanceIndex)
-  const plumeH = mix(float(5.5), float(8.8), fract(seed.mul(7.13)))
+  const h = clamp(positionGeometry.y, 0, 1)
+  const seed = attr.w
+  const plumeH = mix(float(5.5), float(8.5), fract(seed.mul(7.13)))
   const rise = h.mul(plumeH).div(windSpeed.mul(.12).add(1))
   const speed = mix(float(.65), float(1.05), fract(seed.mul(3.71)))
   const phase = time.mul(speed).add(seed.mul(6.283))
 
-  const driftX = windSpeed.mul(pow(h, float(1.4))).mul(2.15)
-  const curlX = sin(h.mul(4.5).sub(phase)).mul(.22).mul(h)
-  const curlZ = sin(h.mul(5.8).sub(phase.mul(1.15)).add(seed.mul(9.1))).mul(.30).mul(h)
-    .add(sin(h.mul(10.3).sub(phase.mul(1.6))).mul(.12).mul(h))
+  const driftX = windSpeed.mul(h.mul(h.mul(.6).add(.4))).mul(2.4)
+  const curlX = sin(h.mul(4.5).sub(phase)).mul(.25).mul(h)
+  const curlZ = sin(h.mul(5.8).sub(phase.mul(1.15)).add(seed.mul(9.1))).mul(.32).mul(h)
+    .add(sin(h.mul(10.3).sub(phase.mul(1.6))).mul(.14).mul(h))
   const puff = sin(h.mul(7.2).sub(phase.mul(1.3)).add(seed.mul(4.7))).mul(.14).add(1)
-  mat.positionNode = vec3(positionLocal.x.mul(puff).add(driftX).add(curlX), rise, positionLocal.z.mul(puff).add(curlZ))
+  const spread = puff.mul(windSpeed.mul(h).mul(.18).add(1))
+  mat.positionNode = attr.xyz.add(vec3(positionGeometry.x.mul(spread).add(driftX).add(curlX), rise, positionGeometry.z.mul(spread).add(curlZ)))
 
-  const hv = varying(h, 'vSmokeH')
-  const pv = varying(phase, 'vSmokeP')
-  const sv = varying(seed, 'vSmokeS')
+  const hv = uv().y
   const view = normalize(cameraPosition.sub(positionWorld))
-  const edge = pow(abs(dot(normalize(normalWorldGeometry), view)), float(1.15))
-  const wisp = sin(hv.mul(8.5).sub(pv.mul(1.3)).add(sv.mul(5.2))).mul(.22).add(.78)
-  mat.colorNode = vec3(.68, .73, .82)
-  mat.opacityNode = smoothstep(0, .06, hv).mul(smoothstep(1, .20, hv)).mul(edge).mul(wisp).mul(.30)
+  const ndotv = abs(dot(normalize(normalWorldGeometry), view))
+  const edge = smoothstep(0, .55, ndotv)
+  const wisp = sin(hv.mul(7.5).sub(time.mul(1.1)).add(attr.x.mul(.3))).mul(.18).add(.82)
+  const fade = smoothstep(0, .06, hv).mul(float(1).sub(smoothstep(.28, 1, hv)))
+  mat.colorNode = vec3(.78, .83, .92)
+  mat.opacityNode = fade.mul(edge).mul(wisp).mul(.38)
 
   const mesh = new T.InstancedMesh(geo, mat, chimneys.length)
   mesh.name = 'Chimney smoke'
-  const dummy = new T.Object3D()
-  for (let i = 0; i < chimneys.length; i++) {
-    const [x, y, z] = chimneys[i]
-    dummy.position.set(x, y, z)
-    dummy.updateMatrix()
-    mesh.setMatrixAt(i, dummy.matrix)
-  }
-  mesh.instanceMatrix.needsUpdate = true
   mesh.frustumCulled = false
   mesh.castShadow = mesh.receiveShadow = false
   only(mesh, true)
@@ -143,30 +147,35 @@ export function addReindeer(scene: T.Scene, parts: { geometry: T.BufferGeometry;
     }
   }
 
-  const animData = new Float32Array(deer.length * 2)
-  for (let i = 0; i < deer.length; i++) {
-    animData[i * 2] = deer[i].m.phase
-    animData[i * 2 + 1] = deer[i].m.speed > 0 ? 1 : 0
+  const animData = new Float32Array(deer.length * 4)
+  const writeAnim = (i: number) => {
+    const d = deer[i]
+    animData[i * 4] = d.m.phase
+    animData[i * 4 + 1] = d.m.speed > 0 ? 1 : 0
+    animData[i * 4 + 2] = -Math.sin(d.yaw)
+    animData[i * 4 + 3] = -Math.cos(d.yaw)
   }
-  baseGeo.setAttribute('anim', new T.InstancedBufferAttribute(animData, 2))
+  for (let i = 0; i < deer.length; i++) writeAnim(i)
+  const animAttr = new T.InstancedBufferAttribute(animData, 4)
 
-  // Dedicated node material for instanced reindeer: vertex-shader walk bob & leg stride driven purely by `time`.
+  // Dedicated node material for instanced reindeer: apply walk bob & stride onto `positionLocal`
+  // (after `instanceMatrix`) using each animal's world forward vector.
   const mat = new T.MeshStandardNodeMaterial({ vertexColors: true })
   const pbr = attribute<'vec2'>('pbr', 'vec2')
-  const anim = attribute<'vec2'>('anim', 'vec2')
+  const anim = instancedBufferAttribute<'vec4'>(animAttr, 'vec4')
   mat.roughnessNode = pbr.x
   mat.metalnessNode = pbr.y
   const t = time.mul(5.2).add(anim.x)
   const walk = anim.y
-  const bodyMask = smoothstep(.38, .65, positionLocal.y)
-  const legMask = smoothstep(.66, .36, positionLocal.y)
-  const headMask = smoothstep(.8, -.3, positionLocal.z).mul(smoothstep(1.05, 1.35, positionLocal.y))
+  const bodyMask = smoothstep(.38, .65, positionGeometry.y)
+  const legMask = float(1).sub(smoothstep(.36, .66, positionGeometry.y))
+  const headMask = float(1).sub(smoothstep(-.3, .8, positionGeometry.z)).mul(smoothstep(1.05, 1.35, positionGeometry.y))
   const bobY = abs(sin(t)).mul(.055).mul(bodyMask).mul(walk)
     .add(sin(time.mul(1.3).add(anim.x)).mul(.014).mul(bodyMask).mul(float(1).sub(walk)))
   const nodY = sin(time.mul(1.7).add(anim.x)).mul(.04).mul(headMask)
-  const diag = positionLocal.x.mul(positionLocal.z).greaterThan(0).select(float(0), float(3.14159))
-  const strideZ = sin(t.add(diag)).mul(.15).mul(legMask).mul(walk)
-  mat.positionNode = positionLocal.add(vec3(0, bobY.add(nodY), strideZ))
+  const diag = positionGeometry.x.mul(positionGeometry.z).greaterThan(0).select(float(0), float(3.14159))
+  const stride = sin(t.add(diag)).mul(.13).mul(legMask).mul(walk)
+  mat.positionNode = positionLocal.add(vec3(anim.z.mul(stride), bobY.add(nodY), anim.w.mul(stride)))
 
   const mesh = new T.InstancedMesh(baseGeo, mat, deer.length)
   mesh.name = 'Reindeer'
@@ -188,7 +197,7 @@ export function addReindeer(scene: T.Scene, parts: { geometry: T.BufferGeometry;
   return {
     deer,
     step(dt: number, v: driving.Vehicle, nearest: typeof driving.nearest) {
-      let dirty = false
+      let dirty = false, animDirty = false
       const p = v.pos
       for (let i = 0; i < deer.length; i++) {
         const d = deer[i]
@@ -206,10 +215,12 @@ export function addReindeer(scene: T.Scene, parts: { geometry: T.BufferGeometry;
               d.cross = Math.sign(d.cross) * m.range
               d.dir = -d.dir
               d.wait = 1.4
+              d.yaw = Math.atan2(-(nx * d.dir), -(nz * d.dir))
+              writeAnim(i)
+              animDirty = true
             }
             d.x = herd.x + herd.dx * m.along + nx * d.cross
             d.z = herd.z + herd.dz * m.along + nz * d.cross
-            d.yaw = Math.atan2(-(nx * d.dir), -(nz * d.dir))
             writeMatrix(i)
             dirty = true
           }
@@ -224,6 +235,7 @@ export function addReindeer(scene: T.Scene, parts: { geometry: T.BufferGeometry;
         d.wait = 2.5
       }
       if (dirty) mesh.instanceMatrix.needsUpdate = true
+      if (animDirty) animAttr.needsUpdate = true
     },
   }
 }

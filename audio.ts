@@ -129,7 +129,7 @@ export function engineParams(vehicle: VehicleKind, rpm: number, throttle: boolea
       intakeHz: 320 + 520 * rev + 420 * load, mufflerHz: 420 + 460 * rev + 320 * load,
       combustion: 0, exhaust: 0,
       clatterHz: 1200, clatterQ: 2, clatter: 0,
-      flutterDepth: 160, turboPitch: 1, turboScale: 0, blowoff: false, trim: lynx ? .88 : 1.06, sledChar: lynx ? 1 : 0,
+      flutterDepth: 160, turboPitch: 1, turboScale: 0, blowoff: false, trim: lynx ? 1.04 : 1.06, sledChar: lynx ? 1 : 0,
     }
   }
   if (vehicle === 'heli') {
@@ -487,7 +487,7 @@ export function createAudio(context?: BaseAudioContext) {
     to(wind.gain, windLevel * .26, .28)
     to(fogFilter.frequency, 18000 * (1350 / 18000) ** fogLevel, .22)
     const vol = isSled ? clamp01(sled?.volume ?? 1) : 1
-    to(master.gain, muted ? 0 : .34 * ep.trim * vol, .03)
+    to(master.gain, muted ? 0 : .14 * ep.trim * vol, .03)
   }
 
   function silence() {

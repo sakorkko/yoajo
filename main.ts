@@ -1,6 +1,6 @@
 import {finish,loaded} from './loading.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
-import {loadCar} from './models.js'
+import {loadCar,reindeer} from './models.js'
 import {region,blocked,cover,groundHeight,onStream} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
@@ -20,9 +20,12 @@ import {traffic} from './traffic.js'
 import {trials} from './trials.js'
 import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
+import {chimneys} from './buildings.js'
+import {addReindeer,addSmoke} from './nightlife.js'
 import {lighting} from './lights.js'
-import {atmosphere} from './atmosphere.js'
+import {atmosphere,windSpeed} from './atmosphere.js'
 import {trails} from './trails.js'
+import {createSnowFx} from './snowfx.js'
 import * as driving from './driving.js'
 import {canEnterCar,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,network,mainRoad,place,drive,nearest}=driving
@@ -109,8 +112,8 @@ fsHint.onclick=()=>fsHint.hidden=true
 const world=el<HTMLCanvasElement>('world'),dialog=el<HTMLDialogElement>('map'),garage=el('garage')
 const photo=new Image(),eastPhoto=new Image(),logo=new Image()
 logo.src='./salmela.webp'
-photo.src='./paakontie.jpg'
-eastPhoto.src='./saha-east.jpg'
+photo.src='./paakontie.avif'
+eastPhoto.src='./saha-east.avif'
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true})
 const initRenderer=renderer.init()
 await Promise.all([photo.decode(),eastPhoto.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),initRenderer])
@@ -133,12 +136,14 @@ await loaded(.9,'Placing buildings')
 const lamps=streets(scene,floor.asphalt,floor.lawn,paving[0])
 scenery(scene,nearest)
 addYards(scene)
+addSmoke(scene,chimneys)
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
 await loaded(.92,'Adding traffic')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
+const herd=addReindeer(scene,reindeer)
 const trial=trials(scene,move)
 type RideName='coupe'|'w124'|'trike'|'bus'|'heli'|'skidoo'|'lynx'
 type RideMap={
@@ -159,7 +164,7 @@ let trike:RideMap['trike']|undefined,heli:RideMap['heli']|undefined,sled:RideMap
 let paintColor='#4a4e53',ride:RideMap[RideName]=bus,rideName:RideName='bus',wheels:T.Object3D[]=[],pendingRide:RideName='coupe'
 function setPaint(color:string){paintColor=color;setCarPaint(color);trike?.setPaint(color)}
 scene.add(car)
-const walker=createWalker(),person=createPerson(),tracks=trails(scene)
+const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene)
 scene.add(person.group)
 const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving])
 // three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
@@ -199,6 +204,7 @@ async function buildRide(name:RideName,warm:boolean):Promise<RideMap[RideName]>{
     const [{createSled},group]=await Promise.all([import('./skidoo.js'),loadCar(name)])
     created=createSled(group as T.Group,brakes)
     tracks.setSled(name,group as T.Group)
+    snowfx.setSled(name,group as T.Group)
   }else{
     created=bus
   }
@@ -233,6 +239,7 @@ function ensureRide(name:RideName,warm=true){
   return p
 }
 function applyRide(name:RideName){
+  audio?.silence()
   const active=name==='trike',leavingHeli=ride===heli&&name!=='heli'
   v.sled=name==='skidoo'||name==='lynx'
   sled=v.sled?rides[name as 'skidoo'|'lynx']:undefined
@@ -246,7 +253,7 @@ function applyRide(name:RideName){
   el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=v.sled||v.bus||Boolean(heli?.group.visible)
   el('livery').hidden=!v.bus
   drivers.reset()
-  trial.ride(name)
+  trial.ride(name,rides[name]!.group)
   v.cycling=active
   el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.sled||v.bus||Boolean(heli?.group.visible)
   v.speed=v.slip=v.steer=v.lift=v.vy=v.dip=0
@@ -621,7 +628,7 @@ dialog.oncancel=e=>{e.preventDefault();pause()}
 function press(code:string){
   keys.add(code)
   if(!walker.active){
-    if(!muted&&(!v.cycling&&ride!==heli||code==='KeyH')){
+    if(!muted&&(ride!==heli||code==='KeyH')){
       ensureAudio().then(a=>{if(!muted&&code==='KeyH'&&keys.has(code))a.horn(v.cycling,true)})
     }
     started=true;el('prompt').hidden=true
@@ -682,8 +689,17 @@ world.onlostpointercapture=()=>dragging=false
 // embedded browsers (like an editor's preview panel) blur the page whenever the host app takes focus.
 window.addEventListener('blur',()=>keys.clear())
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&!dialog.open&&garage.hidden&&(started||music))pause()
+  if(document.hidden){
+    audio?.silence()
+    if(!dialog.open&&garage.hidden&&(started||music))pause()
+  }
 })
+
+const worldWeather=()=>{
+  const fog=(scene.fog as T.FogExp2|null)?.density??.0046
+  const wind=winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0
+  return {wind,fog:winter?Math.min(1,Math.max(0,(fog-.0085)/.005))*(1-.75*wind):0}
+}
 
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
   cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?'Ice track':onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?'Off road':road.street.name
@@ -696,7 +712,7 @@ function hud(gas:boolean,slide:boolean){
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
   el('gear').textContent=ride===heli?Math.round(heli!.height)+' M':v.cycling?'P':v.speed<0?'R':v.sled?'D':km?String(gear):'N'
   el('speed').textContent=String(km).padStart(3,'0')
-  if(!v.sled&&!v.cycling&&ride!==heli)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted})
+  if(!v.sled&&ride!==heli)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted,vehicle:rideName,surface:cover(v.pos.x,v.pos.z,v.pos.y),winter,weather:worldWeather()})
 }
 function render(dt:number){
   const gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=keys.has('Space')
@@ -724,6 +740,7 @@ function render(dt:number){
         else if(v.sled)travelled+=sled!.ride(v,step,gas,brake,slide,input,shift)
         else travelled+=drive(step,gas,brake,slide,input,shift)
         drivers.step(step,v,nearest)
+        herd.step(step,v,nearest)
       }
       if(wasAirborne&&!v.airborne&&!muted)audio?.thump(.65)
       if(flying)v.road=nearest(v.pos.x,v.pos.z)
@@ -802,7 +819,7 @@ function render(dt:number){
   if(v.sled&&!tuning){
     const volume=(walker.active?.34:1)*Math.min(1,4.7/camera.position.distanceTo(p))
     const throttle=!walker.active&&!slide&&(brake?v.speed<0:gas)
-    audio?.update({rpm:walker.active?.15:sled!.rpm,speed:v.speed,throttle,slide,slip:v.slip,gear:1,muted,sled:{soft:sled!.soft,volume}})
+    audio?.update({rpm:walker.active?.15:sled!.rpm,speed:v.speed,throttle,slide,slip:v.slip,gear:1,muted,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:sled!.soft,volume}})
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
@@ -812,6 +829,7 @@ function render(dt:number){
   sky.update(camera,dt);light.update(braking,v.airborne,v.sled,!flying&&!walker.active&&!tuning&&!v.sled&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2]?.position??p,focus)
   drivers.draw(v,camera,focus)
   tracks.update(v,wheels,walker,v.sled?rideName as 'skidoo'|'lynx':undefined)
+  snowfx.update(v,wheels,dt,braking,gas,flying||tuning||walker.active,driving.bankClip.left,driving.bankClip.right,v.sled?rideName as 'skidoo'|'lynx':undefined)
   syncLamps()
   renderer.render(scene,camera)
 }

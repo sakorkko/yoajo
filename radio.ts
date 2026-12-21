@@ -123,7 +123,7 @@ export function createRadio() {
 
   function setPlaying(on: boolean) {
     if (on === (timer !== undefined)) return
-    master.gain.setTargetAtTime(on ? 0.15 : 0, audio.currentTime, 0.045)
+    master.gain.setTargetAtTime(on ? 0.28 : 0, audio.currentTime, 0.045)
     if (on) {
       audio.resume().catch(() => {})
       schedule()

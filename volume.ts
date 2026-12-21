@@ -1,6 +1,7 @@
 // Master volume from the pause menu slider, kept in localStorage. Every AudioContext sends its sound through
 // output(audio), and plain <audio> elements multiply their own level by level().
-let volume = Number(localStorage.getItem('yoajo.volume') ?? 1)
+const clamp = (value: number) => Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1
+let volume = clamp(Number(localStorage.getItem('yoajo.volume') ?? 1))
 const outputs: GainNode[] = []
 // Squared so the slider feels even to the ear.
 export const level = () => volume * volume
@@ -14,8 +15,8 @@ export function output(audio: AudioContext) {
 }
 
 export function setVolume(value: number) {
-  volume = value
-  localStorage.setItem('yoajo.volume', String(value))
+  volume = clamp(value)
+  localStorage.setItem('yoajo.volume', String(volume))
   for (const node of outputs) node.gain.setTargetAtTime(level(), node.context.currentTime, .02)
 }
 

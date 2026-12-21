@@ -14,6 +14,7 @@ import {sideRoads,bankHeight} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
 import type {createAudio} from './audio.js'
 import type {createRadio} from './radio.js'
+import type {createPhoto} from './photo.js'
 import type {createSled} from './skidoo.js'
 import type {createHeli} from './heli.js'
 import {traffic} from './traffic.js'
@@ -302,7 +303,7 @@ el('hudToggle').onclick=()=>setHud(el('hud').classList.contains('off'))
 const volumeSlider=el('volume') as HTMLInputElement
 volumeSlider.value=String(getVolume())
 volumeSlider.oninput=()=>setVolume(Number(volumeSlider.value))
-world.addEventListener('click',()=>{if(el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)setHud(true)})
+world.addEventListener('click',()=>{if(!photoMode?.active&&el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)setHud(true)})
 function copyLamp(from:T.PointLight|T.SpotLight|undefined,to:T.PointLight|T.SpotLight){
   to.intensity=from?.intensity??0
   if(!from)return
@@ -327,6 +328,23 @@ await loaded(.95,'Warming up')
 const keys=new Set()
 const held=(a:string,b:string)=>keys.has(a)||keys.has(b)
 let audio:ReturnType<typeof createAudio>|undefined,audioLoad:Promise<ReturnType<typeof createAudio>>|undefined,radio:ReturnType<typeof createRadio>|undefined,radioLoad:Promise<ReturnType<typeof createRadio>>|undefined,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
+let photoMode:ReturnType<typeof createPhoto>|undefined,photoLoad:Promise<ReturnType<typeof createPhoto>>|undefined,trialLocked=false
+const photoBtn=el<HTMLButtonElement>('photo')
+function ensurePhoto(){
+  if(photoMode)return Promise.resolve(photoMode)
+  return photoLoad??=import('./photo.js').then(m=>(photoMode=m.createPhoto({
+    canvas:world,camera,renderer,hud:el('hud'),groundHeight,
+    anchor:()=>walker.active?walker.pos:v.pos,
+    render:()=>renderer.render(scene,camera),
+    onEnter:()=>{exitPointerLock();keys.clear();audio?.silence();audio?.stopHorn()},
+    onExit:()=>{keys.clear();lastMap=-1},
+  })))
+}
+function openPhoto(){
+  if(photoMode?.active||!garage.hidden||dialog.open||trial.target())return
+  ensurePhoto().then(p=>{if(!p.active&&garage.hidden&&!dialog.open&&!trial.target())p.enter()})
+}
+photoBtn.onclick=openPhoto
 function ensureAudio(){
   if(audio)return Promise.resolve(audio)
   return audioLoad??=import('./audio.js').then(m=>(audio=m.createAudio()))
@@ -640,7 +658,7 @@ function release(code:string){
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
 })
-const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle'}
+const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle'}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
   if(dialog.open){if(e.code==='KeyM')pause();return}
@@ -675,12 +693,13 @@ function turnCamera(dx:number,dy:number,sens:number){
   }else orbit+=dx*.008
 }
 world.onpointerdown=e=>{
+  if(photoMode?.active)return
   world.setPointerCapture(e.pointerId);dragging=true
   if(walker.active&&garage.hidden&&!dialog.open&&e.pointerType==='mouse'&&document.pointerLockElement!==world){
     try{Promise.resolve(world.requestPointerLock()).catch(()=>{})}catch{}
   }
 }
-world.onpointermove=e=>{if(dragging&&document.pointerLockElement!==world)turnCamera(e.movementX,e.movementY,.005)}
+world.onpointermove=e=>{if(!photoMode?.active&&dragging&&document.pointerLockElement!==world)turnCamera(e.movementX,e.movementY,.005)}
 window.addEventListener('mousemove',e=>{
   if(document.pointerLockElement===world&&walker.active&&garage.hidden&&!dialog.open)turnCamera(e.movementX,e.movementY,.003)
 })
@@ -691,7 +710,7 @@ window.addEventListener('blur',()=>keys.clear())
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     audio?.silence()
-    if(!dialog.open&&garage.hidden&&(started||music))pause()
+    if(!dialog.open&&garage.hidden&&!photoMode?.active&&(started||music))pause()
   }
 })
 
@@ -715,6 +734,7 @@ function hud(gas:boolean,slide:boolean){
   if(!v.sled&&ride!==heli)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted,vehicle:rideName,surface:cover(v.pos.x,v.pos.z,v.pos.y),winter,weather:worldWeather()})
 }
 function render(dt:number){
+  if(photoMode?.active){photoMode.update(dt);renderer.render(scene,camera);return}
   const gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=keys.has('Space')
   const input=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft'))
   const tuning=!garage.hidden,flying=ride===heli
@@ -751,6 +771,8 @@ function render(dt:number){
     }
   }else if(!dragging)orbit+=dt*.23
   trial.update(dt,v,camera)
+  const locked=Boolean(trial.target())
+  if(locked!==trialLocked){trialLocked=locked;photoBtn.disabled=locked}
   updateActionHint()
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)

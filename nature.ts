@@ -1,5 +1,6 @@
 import {obstacle, region} from './surfaces.js'
 import {altitude} from './elevation.js'
+import {centreSpan, kerbOffset, outer, paint, point} from './stage.js'
 import {hedges, inTreeData, loadTrees, type TreeKind} from './trees.js'
 import * as THREE from 'three/webgpu'
 import {abs,float,mix,mx_noise_float,normalWorldGeometry,positionWorld,smoothstep,vec3} from 'three/tsl'
@@ -90,10 +91,81 @@ function crown(random: () => number, kind: TreeKind, distant: boolean) {
   return geo
 }
 
-// Build shingled foliage cards along surveyed hedge centrelines, reusing the tree foliage materials.
-function addHedges(woodland: THREE.Group, foliage: THREE.MeshLambertNodeMaterial[], random: () => number) {
+function nearSpruceHedge(x: number, z: number, pad: number) {
+  for (const [kind, , , coords] of hedges) {
+    if (kind !== 0) continue
+    for (let k = 2; k < coords.length; k += 2) {
+      const ax = coords[k - 2], az = coords[k - 1], dx = coords[k] - ax, dz = coords[k + 1] - az
+      const len2 = dx * dx + dz * dz
+      const t = len2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2)) : 0
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < pad) return true
+    }
+  }
+  return false
+}
+
+// Match hedge base height to Keskustie's raised kerbed verge (altitude - .53) instead of burying it in the bank.
+function makeHedgeGround() {
+  const stations: { s: number; x: number; z: number; rx: number; rz: number }[] = []
+  for (let s = centreSpan[0]; s <= centreSpan[1]; s += 2) {
+    const c = point(s, 0), r = point(s, 1)
+    stations.push({ s, x: c.x, z: c.z, rx: r.x - c.x, rz: r.z - c.z })
+  }
+  return (x: number, z: number) => {
+    let best: (typeof stations)[number] | undefined, bestD = 12
+    for (const st of stations) {
+      const d = Math.hypot(x - st.x, z - st.z)
+      if (d < bestD) { bestD = d; best = st }
+    }
+    if (best) {
+      const o = (x - best.x) * best.rx + (z - best.z) * best.rz, r = Math.abs(o), side = Math.sign(o) || 1
+      if (r >= kerbOffset(best.s, side) - .25 && r <= outer(best.s, side) + .25) return point(best.s, o).y
+    }
+    return altitude(x, z) - .78
+  }
+}
+
+// Build an opaque Norway spruce needle texture from pine.webp for clipped kuusiaita cores.
+function spruceWallTexture(fir: THREE.Texture) {
+  const img = fir.image as HTMLImageElement | HTMLCanvasElement | ImageBitmap
+  const sw = img.width || 256, sh = img.height || 256
+  return paint(512, 512, (c, w, h) => {
+    c.fillStyle = '#091509'
+    c.fillRect(0, 0, w, h)
+    const rand = randomSource(3197)
+    for (let i = 0; i < 650; i++) {
+      const x = rand() * w, y = rand() * h
+      const sz = 54 + rand() * 58, rot = rand() * tau
+      const shade = .42 + rand() * .56
+      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
+        if (x + ox < -sz || x + ox > w + sz || y + oy < -sz || y + oy > h + sz) continue
+        c.save()
+        c.translate(x + ox, y + oy)
+        c.rotate(rot)
+        c.globalAlpha = .82 + rand() * .18
+        c.filter = `brightness(${shade.toFixed(2)}) contrast(1.18) saturate(0.88)`
+        c.drawImage(img, sw * .16, sh * .10, sw * .68, sh * .72, -sz * .5, -sz * .5, sz, sz)
+        c.restore()
+      }
+    }
+    c.filter = 'none'
+    c.globalAlpha = 1
+  })
+}
+
+// Build clipped spruce hedges (opaque tapered core + fine needle relief cards + solid obstacle) and leafy hedges.
+function addHedges(
+  woodland: THREE.Group,
+  foliage: THREE.MeshLambertNodeMaterial[],
+  spruceWall: THREE.MeshLambertNodeMaterial,
+  spruceCard: THREE.MeshLambertNodeMaterial,
+  random: () => number,
+  inRegion: (x: number, z: number) => boolean,
+) {
   if (!hedges.length) return
+  const hedgeY = makeHedgeGround()
   const buckets = [0, 1].map(() => ({ pos: [] as number[], uv: [] as number[], col: [] as number[], idx: [] as number[] }))
+  const core = { pos: [] as number[], uv: [] as number[], col: [] as number[], idx: [] as number[] }
   const pushCard = (
     b: { pos: number[], uv: number[], col: number[], idx: number[] },
     cx: number, cy: number, cz: number,
@@ -111,10 +183,180 @@ function addHedges(woodland: THREE.Group, foliage: THREE.MeshLambertNodeMaterial
     b.idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2)
   }
 
+  // 6-point cross-section (outward factor of half-width, height fraction, brightness) for clipped kuusiaita.
+  const profile: readonly [number, number, number][] = [
+    [-1.00, -.12, .52],
+    [-.86, .80, .86],
+    [-.50, .98, 1.06],
+    [.50, .98, 1.06],
+    [.86, .80, .86],
+    [1.00, -.12, .52],
+  ]
+
   for (const [kind, height, width, coords] of hedges) {
     const b = buckets[kind]
-    const [tr, tg, tb] = kind === 0 ? [.68, .94, 1.04] : [.92, 1.04, .74]
     const hw = width * .5
+    if (kind === 0) {
+      // Deep Norway spruce tint for kuusiaita core and outer needle cards.
+      const tr = .50, tg = .78, tb = .72
+      const pts: [number, number][] = []
+      for (let k = 0; k < coords.length; k += 2) pts.push([coords[k], coords[k + 1]])
+      if (pts.length < 2) continue
+
+      // Stamp solid obstacles per segment so the player cannot drive through a 2 m spruce hedge.
+      for (let k = 1; k < pts.length; k++) {
+        const [x0, z0] = pts[k - 1], [x1, z1] = pts[k]
+        const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz)
+        if (len < .2) continue
+        if (inRegion((x0 + x1) * .5, (z0 + z1) * .5)) {
+          obstacle((x0 + x1) * .5, (z0 + z1) * .5, width, len, -Math.atan2(dx, dz))
+        }
+      }
+
+      // Compute mitered right normals at each polyline vertex.
+      const segN: [number, number][] = []
+      for (let k = 1; k < pts.length; k++) {
+        const dx = pts[k][0] - pts[k - 1][0], dz = pts[k][1] - pts[k - 1][1], l = Math.hypot(dx, dz) || 1
+        segN.push([-dz / l, dx / l])
+      }
+      const vertN: [number, number][] = pts.map((_, k) => {
+        if (k === 0) return segN[0]
+        if (k === pts.length - 1) return segN[segN.length - 1]
+        const [ax, az] = segN[k - 1], [bx, bz] = segN[k]
+        const mx = ax + bx, mz = az + bz, ml = Math.hypot(mx, mz)
+        if (ml < 1e-3) return segN[k]
+        const ux = mx / ml, uz = mz / ml
+        const scale = Math.min(1.6, 1 / Math.max(.5, ux * bx + uz * bz))
+        return [ux * scale, uz * scale]
+      })
+
+      // Sample slices every ~1 m along each segment for smooth terrain following and subtle hand-clipped wobble.
+      const slices: { x: number; z: number; nx: number; nz: number; gy: number; along: number }[] = []
+      let along = 0
+      for (let k = 1; k < pts.length; k++) {
+        const [x0, z0] = pts[k - 1], [x1, z1] = pts[k]
+        const len = Math.hypot(x1 - x0, z1 - z0)
+        if (len < .2) continue
+        const steps = Math.max(1, Math.ceil(len / 1.0))
+        for (let s = k === 1 ? 0 : 1; s <= steps; s++) {
+          const f = s / steps
+          const sx = x0 + (x1 - x0) * f, sz = z0 + (z1 - z0) * f
+          const nx = vertN[k - 1][0] * (1 - f) + vertN[k][0] * f
+          const nz = vertN[k - 1][1] * (1 - f) + vertN[k][1] * f
+          slices.push({ x: sx, z: sz, nx, nz, gy: hedgeY(sx, sz), along: along + len * f })
+        }
+        along += len
+      }
+
+      // Emit solid opaque tapered prism with outward-facing normals.
+      const base = core.pos.length / 3
+      const vDist = [0, height * .82, height * 1.12, height * 1.62, height * 1.92, height * 2.74]
+      for (let i = 0; i < slices.length; i++) {
+        const sl = slices[i]
+        const wobH = (hash01(sl.x * 1.7, sl.z * 2.3) - .5) * .09
+        for (let j = 0; j < profile.length; j++) {
+          const [of, yf, br] = profile[j]
+          const wobW = j === 0 || j === 5 ? 0 : (hash01(sl.x * 2.9 + j, sl.z * 3.1 - j) - .5) * .07
+          const off = hw * of + wobW * Math.sign(of)
+          const py = sl.gy + (yf < 0 ? yf : height * yf + wobH)
+          core.pos.push(sl.x + sl.nx * off, py, sl.z + sl.nz * off)
+          core.uv.push(sl.along / 1.6, vDist[j] / 1.6)
+          core.col.push(br * tr, br * tg, br * tb)
+        }
+        if (i > 0) {
+          const a = base + (i - 1) * 6, c = base + i * 6
+          for (let j = 0; j < 5; j++) {
+            core.idx.push(a + j, a + j + 1, c + j, a + j + 1, c + j + 1, c + j)
+          }
+        }
+      }
+      // Solid end caps with planar UVs so needles never smear at driveway gaps and ends.
+      for (const [endIdx, rev] of [[0, true], [slices.length - 1, false]] as const) {
+        const sl = slices[endIdx]
+        const wobH = (hash01(sl.x * 1.7, sl.z * 2.3) - .5) * .09
+        const capBase = core.pos.length / 3
+        for (let j = 0; j < profile.length; j++) {
+          const [of, yf, br] = profile[j]
+          const wobW = j === 0 || j === 5 ? 0 : (hash01(sl.x * 2.9 + j, sl.z * 3.1 - j) - .5) * .07
+          const off = hw * of + wobW * Math.sign(of)
+          const py = yf < 0 ? yf : height * yf + wobH
+          core.pos.push(sl.x + sl.nx * off, sl.gy + py, sl.z + sl.nz * off)
+          core.uv.push(off / 1.6 + .5, py / 1.6)
+          core.col.push(br * tr, br * tg, br * tb)
+        }
+        for (let j = 1; j < 5; j++) {
+          if (rev) core.idx.push(capBase, capBase + j + 1, capBase + j)
+          else core.idx.push(capBase, capBase + j, capBase + j + 1)
+        }
+      }
+
+      // Staggered fine relief needle cards hugging the solid core so headlights catch spruce tips without gaps.
+      const layers = Math.max(2, Math.round(height / .60))
+      for (let k = 1; k < pts.length; k++) {
+        const [x0, z0] = pts[k - 1], [x1, z1] = pts[k]
+        const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz)
+        if (len < .2) continue
+        const tx = dx / len, tz = dz / len, nx = -tz, nz = tx
+        const steps = Math.max(1, Math.ceil(len / .60))
+        const stepLen = len / steps
+        for (let s = 0; s <= steps; s++) {
+          for (const side of [-1, 1]) {
+            for (let ly = 0; ly < layers; ly++) {
+              const frac = (ly + .28 + random() * .42) / layers
+              if (frac > .90) continue
+              const stagger = (ly % 2 ? .5 : 0) + (random() - .5) * .65
+              const f = Math.max(0, Math.min(1, (s + stagger) / steps))
+              const sx = x0 + dx * f, sz = z0 + dz * f
+              const gy = hedgeY(sx, sz)
+              const taper = 1 - Math.max(0, frac - .25) * .18
+              const out = hw * taper * (.96 + random() * .10) * side
+              const py = gy + height * frac
+              const cw = stepLen * (.48 + random() * .24)
+              const ch = (height / layers) * (.66 + random() * .26)
+              const l = (.56 + .44 * frac) * (.76 + .32 * random())
+              pushCard(
+                b,
+                sx + nx * out, py - ch * .46, sz + nz * out,
+                tx * cw + nx * side * .04, (random() - .5) * .10, tz * cw + nz * side * .04,
+                nx * side * .06, ch, nz * side * .06,
+                [l * .60 * tr, l * .60 * tg, l * .60 * tb], [l * 1.05 * tr, l * 1.05 * tg, l * 1.05 * tb],
+              )
+            }
+          }
+          // Flush top needle feathering tucked into the rounded crown (never floating above it).
+          const f = s / steps, sx = x0 + dx * f, sz = z0 + dz * f, gy = hedgeY(sx, sz)
+          const l = (.84 + .22 * random())
+          pushCard(
+            b,
+            sx - nx * hw * .50, gy + height * (.88 + random() * .05), sz - nz * hw * .50,
+            tx * stepLen * .58, (random() - .5) * .06, tz * stepLen * .58,
+            nx * width * .50, .04 + random() * .05, nz * width * .50,
+            [l * .74 * tr, l * .74 * tg, l * .74 * tb], [l * 1.08 * tr, l * 1.08 * tg, l * 1.08 * tb],
+          )
+        }
+        // End-cap needle cards.
+        for (const end of [0, 1]) {
+          if ((end === 0 && k > 1) || (end === 1 && k + 1 < pts.length)) continue
+          const ex = end ? x1 : x0, ez = end ? z1 : z0, dir = end ? 1 : -1
+          const gy = hedgeY(ex, ez)
+          for (let ly = 0; ly < layers; ly++) {
+            const frac = (ly + .32) / layers
+            const ch = (height / layers) * .78
+            const l = (.58 + .38 * frac) * (.84 + .24 * random())
+            pushCard(
+              b, ex + tx * dir * .03, gy + height * Math.min(.86, frac) - ch * .44, ez + tz * dir * .03,
+              nx * hw * (.86 - frac * .12), (random() - .5) * .08, nz * hw * (.86 - frac * .12),
+              tx * dir * .08, ch, tz * dir * .08,
+              [l * .60 * tr, l * .60 * tg, l * .60 * tb], [l * 1.05 * tr, l * 1.05 * tg, l * 1.05 * tb],
+            )
+          }
+        }
+      }
+      continue
+    }
+
+    // Deciduous hedge: shingled foliage cards with inner dark spine (loses leaves in winter via foliage[1]).
+    const [tr, tg, tb] = [.92, 1.04, .74]
     const layers = Math.max(2, Math.round(height / .55))
     for (let k = 2; k < coords.length; k += 2) {
       const x0 = coords[k - 2], z0 = coords[k - 1], x1 = coords[k], z1 = coords[k + 1]
@@ -123,16 +365,19 @@ function addHedges(woodland: THREE.Group, foliage: THREE.MeshLambertNodeMaterial
       const tx = dx / len, tz = dz / len, nx = -tz, nz = tx
       const steps = Math.max(1, Math.ceil(len / .55))
       const stepLen = len / steps
-      // Inner dark spine so headlights cannot see empty air straight through the hedge.
-      const yA = altitude(x0, z0) - .84, yB = altitude(x1, z1) - .84
-      const midY = (yA + yB) * .5
       const dark: [number, number, number] = [.34 * tr, .34 * tg, .34 * tb]
       const spineTop: [number, number, number] = [.62 * tr, .62 * tg, .62 * tb]
-      pushCard(b, (x0 + x1) * .5, midY, (z0 + z1) * .5, tx * len * .5, (yB - yA) * .5, tz * len * .5, 0, height * .92, 0, dark, spineTop)
+      const spineSteps = Math.max(1, Math.ceil(len / 1.4))
+      for (let s = 0; s < spineSteps; s++) {
+        const f0 = s / spineSteps, f1 = (s + 1) / spineSteps
+        const sx0 = x0 + dx * f0, sz0 = z0 + dz * f0, sx1 = x0 + dx * f1, sz1 = z0 + dz * f1
+        const sy0 = hedgeY(sx0, sz0), sy1 = hedgeY(sx1, sz1)
+        pushCard(b, (sx0 + sx1) * .5, (sy0 + sy1) * .5, (sz0 + sz1) * .5, (sx1 - sx0) * .5, (sy1 - sy0) * .5, (sz1 - sz0) * .5, 0, height * .92, 0, dark, spineTop)
+      }
       for (let s = 0; s <= steps; s++) {
         const f = s / steps
         const sx = x0 + dx * f, sz = z0 + dz * f
-        const gy = altitude(sx, sz) - .84
+        const gy = hedgeY(sx, sz)
         for (const side of [-1, 1]) {
           for (let ly = 0; ly < layers; ly++) {
             const frac = (ly + .3 + random() * .4) / layers
@@ -153,7 +398,6 @@ function addHedges(woodland: THREE.Group, foliage: THREE.MeshLambertNodeMaterial
             )
           }
         }
-        // Top foliage cards bridging the hedge crown.
         const l = (.88 + .32 * random())
         const c0: [number, number, number] = [l * .85 * tr, l * .85 * tg, l * .85 * tb]
         const c1: [number, number, number] = [l * 1.30 * tr, l * 1.30 * tg, l * 1.30 * tb]
@@ -166,11 +410,10 @@ function addHedges(woodland: THREE.Group, foliage: THREE.MeshLambertNodeMaterial
           c0, c1,
         )
       }
-      // End clusters at start and end of polyline.
       for (const end of [0, 1]) {
         if ((end === 0 && k > 2) || (end === 1 && k + 2 < coords.length)) continue
         const ex = end ? x1 : x0, ez = end ? z1 : z0, dir = end ? 1 : -1
-        const gy = altitude(ex, ez) - .84
+        const gy = hedgeY(ex, ez)
         for (let ly = 0; ly < layers; ly++) {
           const frac = (ly + .35) / layers
           const ch = (height / layers) * 1.05
@@ -186,6 +429,20 @@ function addHedges(woodland: THREE.Group, foliage: THREE.MeshLambertNodeMaterial
     }
   }
 
+  if (core.pos.length) {
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(core.pos, 3))
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(core.uv, 2))
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(core.col, 3))
+    geo.setIndex(core.idx)
+    geo.computeVertexNormals()
+    const mesh = new THREE.Mesh(geo, spruceWall)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    mesh.matrixAutoUpdate = false
+    woodland.add(mesh)
+  }
+
   for (const kind of [0, 1] as const) {
     const b = buckets[kind]
     if (!b.pos.length) continue
@@ -195,7 +452,7 @@ function addHedges(woodland: THREE.Group, foliage: THREE.MeshLambertNodeMaterial
     geo.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3))
     geo.setIndex(b.idx)
     geo.computeVertexNormals()
-    const mesh = new THREE.Mesh(geo, foliage[kind])
+    const mesh = new THREE.Mesh(geo, kind === 0 ? spruceCard : foliage[kind])
     mesh.castShadow = true
     mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
@@ -222,6 +479,17 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
   frost(foliage[0], flat.mul(.6).add(clumps.mul(.35)).add(.1).clamp(), white.mul(.9))
   foliage[1].opacityNode = mix(float(1), smoothstep(-.05, .2, mx_noise_float(positionWorld.mul(2.3))), snow)
   frost(foliage[1], float(.92), mix(vec3(.17, .15, .14), white, flat.mul(.5).add(.25)))
+  const spruceWall = new THREE.MeshLambertNodeMaterial({
+    map: spruceWallTexture(fir), vertexColors: true,
+  })
+  const wallTop = smoothstep(.30, .70, normalWorldGeometry.y.add(clumps.mul(.18)))
+  frost(spruceWall, wallTop.mul(.92).add(clumps.mul(.24).add(.06).clamp().mul(wallTop.oneMinus()).mul(.35)).clamp(), white.mul(.94))
+  // Dedicated relief-card material so vertical kuusiaita faces stay dark green instead of polka-dotted snow.
+  const spruceCard = new THREE.MeshLambertNodeMaterial({
+    map: fir, side: THREE.DoubleSide, vertexColors: true, alphaTest: .44, alphaToCoverage: true,
+  })
+  const cardTop = smoothstep(.45, .82, normalWorldGeometry.y)
+  frost(spruceCard, cardTop.mul(.88).add(clumps.mul(.18).add(.02).clamp().mul(cardTop.oneMinus()).mul(.26)).clamp(), white.mul(.92))
   pineBark.repeat.y = 5
   birchBark.repeat.y = 5
   const bark = [
@@ -257,12 +525,14 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
 
   // 1. Place all real trees from compiled Forest Centre + survey data.
   for (const { x, z, h, r, kind, near } of loadTrees()) {
+    // Low lidar detections along a surveyed kuusiaita are the hedge itself.
+    if (h < 4.5 && nearSpruceHedge(x, z, 2.0)) continue
     const spec = specs[kind]
     const sy = h / spec.h
     const sx = THREE.MathUtils.clamp(r / spec.r, sy * .65, sy * 1.65)
     const u = hash01(x, z)
     const y = altitude(x, z) - (kind === 'bush' ? .82 : .86)
-    // Bushes and hedges stay drivable; only tree trunks block.
+    // Bushes and leafy hedges stay drivable; tree trunks and spruce hedges block.
     if (kind !== 'bush' && inRegion(x, z)) obstacle(x, z, .46, .46)
     addToSection({ x, y, z, sx, sy, h, yaw: u * tau, shade: .78 + ((u * 7) % 1) * .28, kind, near })
   }
@@ -344,7 +614,7 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
   }
 
   // 4. Add surveyed spruce and leafy hedges.
-  addHedges(woodland, foliage, random)
+  addHedges(woodland, foliage, spruceWall, spruceCard, random, inRegion)
 }
 
 /* Adapted foliage and bark textures from EZ Tree

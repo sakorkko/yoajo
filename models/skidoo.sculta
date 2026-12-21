@@ -104,11 +104,11 @@ boltsL = left(_bolts)
 
 # Steering.
 tube_bar = bar(black(tube([(-352,262,1138),(-200,312,1166),(-120,326,1166),(-70,334,1150),(70,334,1150),(120,326,1166),(200,312,1166),(352,262,1138)],r=11)))
-def shield(ps,a,b) = front(ps,a,b) | rot(0,0,-20) | move(0,86,0)
+def shield(ps,a,b) = front(ps,a,b) | move(-200,0,-1160) | rot(0,11,0) | move(200,0,1148) | rot(0,0,-20) | move(0,56,0)
 guards = bar(both(black(shield([(150,1138),(190,1116),(330,1100),(382,1140),(378,1172),(280,1208),(196,1204),(152,1180)],432,446))))
 guard_flash = bar(both(orange(shield([(164,1144),(226,1132),(336,1128),(368,1154),(290,1190),(204,1186)],444,450))))
 guard_side = bar(both(black(shield([(368,1130),(382,1140),(378,1172),(366,1176)],340,446))))
-guard_arm = bar(both(black(tube([(190,318,1160),(196,378,1152)],r=8))))
+guard_arm = bar(both(black(tube([(190,318,1160),(196,396,1150)],r=8))))
 
 # Rider: seated and leaning into the bars, elbows out, boots on the boards. The grips and boards of both sleds are in the
 # same place, so the lynx borrows this group. `limb` stacks ovals (z,x,y,a,b) upwards, `reach` runs them (y,x,z,a,b) backwards.

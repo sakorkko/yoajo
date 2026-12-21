@@ -3,7 +3,15 @@ import { diffuseColor, dot, exp, float, max, positionLocal, step, vec3 } from 't
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { altitude } from './elevation.js'
 import { frost } from './season.js'
-import { obstacle } from './surfaces.js'
+import type { Solid } from './collide.js'
+
+// What a car hits outside the churches' footprints in town.json.
+export const churchSolids: Solid[] = [
+  [738.7, 110.2, 4.3, 1.9, -.012], // the big church's north porch
+  [714.0, 91.9, 2.7, 1.6, -.077], // the old church's south entrance hood and steps
+  // The churchyard's gate pillars and low stone walls (the 7.2 m opening stays open for driving).
+  ...[[759.3, 13.4], [766.3, 1.1], [774.7, 1.1], [780.7, 11.4]].map(([px, w]): Solid => [px, 68.8 + (px - 770.5) * -.08, w, .9, -.08]),
+]
 
 const palette = {
   salmon: 0xb4503f, salmonLine: 0x9a4334, oldRed: 0x762f23, oldLine: 0x5f2419,
@@ -442,8 +450,6 @@ function bigChurch(scene: T.Scene) {
       for (const [x, y] of [[-.72, 30], [.72, 30], [0, 30.88]]) box(x, y, 0, .4, .4, .3, 'gold', Math.PI / 4)
     })
   })
-  // Close the north porch projection (just north of town.json churches[0]) against driving.
-  obstacle(738.7, 110.2, 4.3, 1.9, -.012)
 }
 
 function oldChurch(scene: T.Scene) {
@@ -531,8 +537,6 @@ function oldChurch(scene: T.Scene) {
       box(0, .11, 3.10, 2.35, .18, .48, 'granite')
     })
   })
-  // Solid collision for the south gabled entrance hood and steps.
-  obstacle(714.0, 91.9, 2.7, 1.6, -.077)
 }
 
 // Granite gate pillars, open wrought-iron leaves and low fieldstone churchyard wall wings flanking road[52] (x ≈ 770.5).
@@ -577,10 +581,6 @@ function churchyard(scene: T.Scene) {
       }
     }
   })
-  // Solid collision matching the pillars and low stone walls (7.2 m opening stays open for driving).
-  for (const [px, w] of [[759.3, 13.4], [766.3, 1.1], [774.7, 1.1], [780.7, 11.4]]) {
-    obstacle(px, 68.8 + (px - 770.5) * -.08, w, .9, -.08)
-  }
 }
 
 function parishChurch(scene: T.Scene) {

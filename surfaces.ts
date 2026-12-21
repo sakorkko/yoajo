@@ -10,7 +10,8 @@ import {crossingBlocked,streamRails,streamY} from './crossings.js'
 import {iceHeight} from './iceTrack.js'
 import {ICE_LEVEL,pierHeight,pierWalkable} from './pier.js'
 import {sportsFence,sportsGrass,sportsPaving,sportsSolids} from './sports.js'
-import {sawmillFences,sawmillSolids,sawmillYards} from './sawmill.js'
+import {sawmillFences,sawmillSolids} from './sawmill.js'
+import {lots} from './roads.js'
 import {barrier,contact,type Hit} from './collide.js'
 import {winter} from './season.js'
 import type {Ride} from './rides.js'
@@ -44,7 +45,7 @@ function mark(coords:number[][],value:number|string,width=0){
 // Roads and bridges take precedence over the water polygon.
 mark(town.river,solid)
 mark(town.stream,solid)
-for(const lot of [...town.parking,...sawmillYards.map(y=>y.coords)])mark(lot,pavement)
+for(const {coords} of lots)mark(coords,pavement)
 // A raised path lies under the carriageways, so that the mouths crossing it stay level.
 for(const {line:{profile:{walk}},rows} of outlines)if(walk)mark([...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()],kerb)
 // The outline can fold over itself in a sharp bend, so the centreline is stroked too.
@@ -100,7 +101,8 @@ mark(town.stream,'#00ff80')
 for(const pier of piers)mark(pier,'#0000ff')
 c.globalCompositeOperation='source-over'
 
-// The raster's pixels, read back on the first query after it was last drawn on.
+// The raster's pixels, read back on the first query after it was last drawn on. A read back takes tens of
+// milliseconds, so stamp obstacles in batches. Only placement.ts and tests call the two functions below.
 let pixels:Uint8ClampedArray|undefined
 export function obstacle(x:number,z:number,width:number,depth:number,angle=0,short=false){
   if(width===depth&&width<=.5){

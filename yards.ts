@@ -3,14 +3,12 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import town from './town.js'
 import {houses} from './houses.js'
 import {altitude} from './elevation.js'
-import {cover,groundHeight,obstacle,onGrass,winterObstacle} from './surfaces.js'
+import {cover,groundHeight,onGrass} from './surfaces.js'
 import {contact} from './collide.js'
-import {models} from './models.js'
+import type {models as loaded} from './models.js'
 import {only} from './season.js'
 
 type Pt=[number,number]
-type Part={geometry:T.BufferGeometry,material:T.Material}
-type Batch={parts:Part[],winter:boolean,items:{matrix:T.Matrix4,paint?:number}[]}
 
 const area=(p:Pt[])=>p.reduce((sum,[x,z],i)=>{const [u,v]=p[(i+1)%p.length];return sum+x*v-u*z},0)/2
 
@@ -47,22 +45,18 @@ const inBuilding=(x:number,z:number)=>bldBoxes.some(b=>x>=b.minX&&x<=b.maxX&&z>=
 
 const sledPaints=[0x8d2424,0x1f3654,0x274734,0x2c3035,0xb88b1e,0xd6dbe0,0x4f2c38]
 
-// Dress residential yards and car park corners with small-town clutter.
-// Static baked geometry is merged per season (+1 summer / +3 winter meshes, <= +6 draw calls incl. shadows).
-export function addYards(scene:T.Scene){
+// The clutter by model, and whether it is out only in winter.
+const clutter={'parked-snowmobile':true,trailer:false,'kick-sled':true,'snow-shovel':true,'firewood-rack':false,'wheelie-bin':false,'snow-pile':true}
+type Clutter=keyof typeof clutter
+type Box=[x:number,z:number,width:number,depth:number,angle:number]
+export type YardProp={model:Clutter,winter:boolean,matrix:T.Matrix4,paint?:number,solid?:Box}
+
+/** Place small-town clutter in residential yards and car park corners. It keeps clear of everything solid, so it goes last. */
+export function placeYardProps(){
   let seed=4091
   const rng=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  const dummy=new T.Object3D(),tint=new T.Color()
-  const batches:Record<'snowmobile'|'trailer'|'sled'|'shovel'|'firewood'|'bin'|'pile',Batch>={
-    snowmobile:{parts:models['parked-snowmobile'],winter:true,items:[]},
-    trailer:{parts:models.trailer,winter:false,items:[]},
-    sled:{parts:models['kick-sled'],winter:true,items:[]},
-    shovel:{parts:models['snow-shovel'],winter:true,items:[]},
-    firewood:{parts:models['firewood-rack'],winter:false,items:[]},
-    bin:{parts:models['wheelie-bin'],winter:false,items:[]},
-    pile:{parts:models['snow-pile'],winter:true,items:[]},
-  }
-  const taken:[x:number,z:number,r:number][]=[],allYearSolids:[number,number,number,number,number][]=[],winterSolids:[number,number,number,number,number][]=[]
+  const dummy=new T.Object3D(),props:YardProp[]=[]
+  const taken:[x:number,z:number,r:number][]=[]
   const free=(x:number,z:number,r:number)=>taken.every(([tx,tz,tr])=>(tx-x)**2+(tz-z)**2>(tr+r)**2)
 
   // Check an oriented footprint against unpaved ground (off roads/footways/lots/buildings/trees/lamps) and other props.
@@ -89,18 +83,18 @@ export function addYards(scene:T.Scene){
     return true
   }
 
-  function push(kind:keyof typeof batches,x:number,z:number,yaw:number,scale:number,r:number,paint?:number,solid?:[number,number],sink=0){
-    const y=Math.min(groundHeight(x,z),altitude(x,z)-.72)-sink
-    dummy.position.set(x,y,z)
+  // Stand a prop at the dummy's pose, keeping others `r` away.
+  function add(model:Clutter,r:number,solid?:[width:number,depth:number],paint?:number){
+    dummy.updateMatrix()
+    const {position:{x,z},rotation:{y:yaw}}=dummy
+    props.push({model,winter:clutter[model],matrix:dummy.matrix.clone(),paint,solid:solid&&[x,z,...solid,-yaw]})
+    taken.push([x,z,r])
+  }
+  function push(model:Clutter,x:number,z:number,yaw:number,scale:number,r:number,paint?:number,solid?:[number,number]){
+    dummy.position.set(x,Math.min(groundHeight(x,z,undefined,false),altitude(x,z)-.72),z)
     dummy.rotation.set(0,yaw,0)
     dummy.scale.setScalar(scale)
-    dummy.updateMatrix()
-    batches[kind].items.push({matrix:dummy.matrix.clone(),paint})
-    taken.push([x,z,r*scale])
-    if(solid){
-      const box:[number,number,number,number,number]=[x,z,solid[0]*scale,solid[1]*scale,-yaw]
-      ;(batches[kind].winter?winterSolids:allYearSolids).push(box)
-    }
+    add(model,r*scale,solid&&[solid[0]*scale,solid[1]*scale],paint)
   }
 
   // Residential houses: roughly one in three gets one or two props along its walls or yard edge.
@@ -137,19 +131,19 @@ export function addYards(scene:T.Scene){
     const roll=rng()
     if(roll<.22){
       const spot=tryWalls(.68,2.2,.85,y=>y,true)
-      if(spot)push('firewood',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.2,undefined,[2.1,.78])
+      if(spot)push('firewood-rack',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.2,undefined,[2.1,.78])
     }else if(roll<.42){
       const spot=tryWalls(.60,.66,.78,y=>y,true)
-      if(spot)push('bin',spot.x,spot.z,spot.yaw,1,.45)
+      if(spot)push('wheelie-bin',spot.x,spot.z,spot.yaw,1,.45)
     }else if(roll<.60){
       const spot=tryWalls(.52,1.3,.70,y=>y,true)
-      if(spot)push('shovel',spot.x,spot.z,spot.yaw,1,.70)
+      if(spot)push('snow-shovel',spot.x,spot.z,spot.yaw,1,.70)
     }else if(roll<.74){
       const spot=tryWalls(1.55,.55,1.85,y=>y+(rng()-.5)*.45)
-      if(spot)push('sled',spot.x,spot.z,spot.yaw,1,.95)
+      if(spot)push('kick-sled',spot.x,spot.z,spot.yaw,1,.95)
     }else if(roll<.88){
       const spot=tryWalls(2.7+rng()*1.2,1.15,2.75,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.3)
-      if(spot)push('snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,2.65])
+      if(spot)push('parked-snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,2.65])
     }else{
       const spot=tryWalls(2.8+rng()*1.2,1.65,3.4,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.25)
       if(spot)push('trailer',spot.x,spot.z,spot.yaw,.97+rng()*.06,1.8,undefined,[1.65,2.75])
@@ -160,16 +154,16 @@ export function addYards(scene:T.Scene){
       const r2=rng()
       if(r2<.30){
         const spot=tryWalls(.52,1.3,.70,y=>y,true)
-        if(spot)push('shovel',spot.x,spot.z,spot.yaw,1,.70)
+        if(spot)push('snow-shovel',spot.x,spot.z,spot.yaw,1,.70)
       }else if(r2<.58){
         const spot=tryWalls(.60,.66,.78,y=>y,true)
-        if(spot)push('bin',spot.x,spot.z,spot.yaw,1,.45)
+        if(spot)push('wheelie-bin',spot.x,spot.z,spot.yaw,1,.45)
       }else if(r2<.80){
         const spot=tryWalls(1.45,.55,1.85,y=>y+(rng()-.5)*.45)
-        if(spot)push('sled',spot.x,spot.z,spot.yaw,1,.95)
+        if(spot)push('kick-sled',spot.x,spot.z,spot.yaw,1,.95)
       }else{
         const spot=tryWalls(2.8+rng()*1.4,1.15,2.75,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.35)
-        if(spot)push('snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,2.65])
+        if(spot)push('parked-snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,2.65])
       }
     }
   }
@@ -200,14 +194,10 @@ export function addYards(scene:T.Scene){
       if(!clear)continue
       const yaw=Math.atan2(mx,mz)+rng()*.7-.35
       const scale=.82+rng()*.38
-      const y=groundHeight(px,pz)-.04
-      dummy.position.set(px,y,pz)
+      dummy.position.set(px,groundHeight(px,pz,undefined,false)-.04,pz)
       dummy.rotation.set(0,yaw,0)
       dummy.scale.set(scale,scale*.9+rng()*.18,scale)
-      dummy.updateMatrix()
-      batches.pile.items.push({matrix:dummy.matrix.clone()})
-      taken.push([px,pz,2.4*scale])
-      winterSolids.push([px,pz,3.2*scale,2.3*scale,-yaw])
+      add('snow-pile',2.4*scale,[3.2*scale,2.3*scale])
       placedPiles++
     }
 
@@ -223,46 +213,44 @@ export function addYards(scene:T.Scene){
         if(!insidePoly(px,pz,poly)||!free(px,pz,2.5))continue
         if(cover(px,pz)!=='road'||roadDist(px,pz)<6.5||contact(px,pz,1.9,false))continue
         const yaw=Math.atan2(bx,bz)
-        const y=groundHeight(px,pz)
-        dummy.position.set(px,y,pz)
+        dummy.position.set(px,groundHeight(px,pz,undefined,false),pz)
         dummy.rotation.set(0,yaw,0)
         dummy.scale.setScalar(1)
-        dummy.updateMatrix()
-        batches.trailer.items.push({matrix:dummy.matrix.clone()})
-        taken.push([px,pz,2.2])
-        allYearSolids.push([px,pz,1.65,2.75,-yaw])
+        add('trailer',2.2,[1.65,2.75])
         break
       }
     }
   }
+  return props
+}
 
-  // Register obstacles once at the end so surfaces.ts does not re-read the raster mid-loop.
-  for(const box of allYearSolids)obstacle(...box,true)
-  for(const box of winterSolids)winterObstacle(...box)
-
+// Draw the clutter. Static baked geometry is merged per season (+1 summer / +3 winter meshes, <= +6 draw calls incl. shadows).
+export function addYards(scene:T.Scene,models:typeof loaded,props:YardProp[]){
+  const tint=new T.Color()
   // Merge non-painted scultaMaterial geometry per season so all 7 props cost only 3 meshes in winter
   // (1 all-year, 1 winter, 1 painted snowmobile InstancedMesh) and 1 in summer: <= +6 draw calls incl. shadows.
   const seasonGeos:[T.BufferGeometry[],T.BufferGeometry[]]=[[],[]]
   let sharedMat:T.Material|undefined
-  for(const batch of Object.values(batches)){
-    if(!batch.items.length)continue
-    for(const {geometry,material} of batch.parts){
+  for(const [name,winter] of Object.entries(clutter)){
+    const items=props.filter(p=>p.model===name)
+    if(!items.length)continue
+    for(const {geometry,material} of models[name as Clutter]){
       if(material.name==='paint'){
-        const mesh=new T.InstancedMesh(geometry,material,batch.items.length)
-        for(let i=0;i<batch.items.length;i++){
-          mesh.setMatrixAt(i,batch.items[i].matrix)
-          mesh.setColorAt(i,tint.setHex(batch.items[i].paint??0xffffff))
+        const mesh=new T.InstancedMesh(geometry,material,items.length)
+        for(let i=0;i<items.length;i++){
+          mesh.setMatrixAt(i,items[i].matrix)
+          mesh.setColorAt(i,tint.setHex(items[i].paint??0xffffff))
         }
         mesh.computeBoundingSphere()
         mesh.castShadow=mesh.receiveShadow=true
         mesh.matrixAutoUpdate=false
-        if(batch.winter)only(mesh,true)
+        if(winter)only(mesh,true)
         scene.add(mesh)
         continue
       }
       sharedMat??=material
-      const dst=seasonGeos[batch.winter?1:0]
-      for(const {matrix} of batch.items){
+      const dst=seasonGeos[+winter]
+      for(const {matrix} of items){
         const g=geometry.index?geometry.toNonIndexed():geometry.clone()
         g.applyMatrix4(matrix)
         dst.push(g)

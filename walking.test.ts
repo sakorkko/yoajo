@@ -1,5 +1,6 @@
 import {beforeEach,expect,test} from 'vitest'
 import {coast,drive,mount,place,rides,vehicle} from './driving.js'
+import './placement.js'
 import {point} from './stage.js'
 import {groundHeight,obstacle} from './surfaces.js'
 import {canEnterCar,createWalker,enterCar,exitCar,footBlocked,stepWalk} from './walking.js'

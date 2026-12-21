@@ -1,6 +1,11 @@
 type Position={x:number,z:number}
 type Edge=Position & {dx:number,dz:number,length2:number,radius:number,low:boolean}
 export type Hit={nx:number,nz:number,depth:number,wall?:boolean}
+/** A box to collide with, as surfaces.ts' `obstacle` takes it. A car can jump over a low one, and a square under half a metre is a round pole. */
+export type Solid=[x:number,z:number,width:number,depth:number,angle?:number,low?:boolean]
+/** A box centred between two points and turned along them. */
+export const boxAlong=(a:Position,b:Position,width:number,length:number,low=false):Solid=>[(a.x+b.x)/2,(a.z+b.z)/2,width,length,-Math.atan2(b.x-a.x,b.z-a.z),low]
+
 const cells=new Map<number,Edge[]>()
 const cell=(x:number)=>Math.floor(x/6)
 

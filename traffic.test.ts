@@ -19,6 +19,7 @@ vi.mock('./models.js', () => {
 })
 
 import { mount, nearest, place, rides, vehicle } from './driving.js'
+import './placement.js'
 import { setWinter } from './season.js'
 import { traffic, trafficRoster } from './traffic.js'
 import { deerContact, reindeerHerds } from './nightlife.js'

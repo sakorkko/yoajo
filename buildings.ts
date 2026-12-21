@@ -273,7 +273,7 @@ function windowMaterial(interiors:T.Texture){
   const raw=sin(t.mul(1.91)).mul(.36).add(sin(t.mul(3.17).add(1.3)).mul(.30)).add(sin(t.mul(4.73).add(2.7)).mul(.20)).add(sin(t.mul(1.07).add(4.1)).mul(.14))
   const tvPulse=smoothstep(float(-.32),float(.38),raw)
   const tvCol=mix(vec3(.18,.46,1),vec3(.56,.82,1),sin(t.mul(1.37).add(.9)).mul(.5).add(.5))
-  const tvEm=tex.mul(vec3(.11,.11,.15).add(tvCol.mul(mix(.18,1.16,tvPulse)))).mul(mask).mul(vign).mul(.95)
+  const tvEm=tex.mul(vec3(.09,.10,.15).add(tvCol.mul(mix(.12,1.32,tvPulse)))).mul(mask).mul(vign).mul(.98)
 
   // Winter-only Finnish 7-arm candle arch (kynttelikkö), placed in one half-pane clear of the centre mullion.
   const ax=h3.lessThan(.5).select(float(.26),float(.74))
@@ -299,12 +299,20 @@ function windowMaterial(interiors:T.Texture){
   }
   const fairyEm=vec3(1,.82,.48).mul(fairyGlow)
 
-  const xmasEm=hasArch.select(archEm,hasFairy.select(fairyEm,vec3(0))).mul(snow)
-  const baseEm=isDark.select(darkEm,isTv.select(tvEm,litEm))
+  // A small share of residential rooms slowly switch on or off independently over 60-120 s cycles.
+  const swFreq=mix(float(.052),float(.105),h1)
+  const swWave=sin(time.mul(swFreq).add(h2.mul(6.2831853)).add(h3.mul(3.1415926)))
+  const swOn=smoothstep(float(-.05),float(.05),swWave)
+  const canSwitchLit=isDark.not().and(isTv.not()).and(isShop.not()).and(h4.lessThan(.26))
+  const canSwitchDark=isDark.and(h4.lessThan(.14))
+  const litFactor=isDark.select(canSwitchDark.select(swOn,float(0)),canSwitchLit.select(swOn,float(1)))
 
-  m.colorNode=isDark.select(vec3(.014,.022,.038),vec3(.015))
-  m.roughnessNode=isDark.select(float(.16),float(.78))
-  m.metalnessNode=isDark.select(float(.16),float(0))
+  const xmasEm=hasArch.select(archEm,hasFairy.select(fairyEm,vec3(0))).mul(snow)
+  const baseEm=mix(darkEm,isTv.select(tvEm,litEm),litFactor)
+
+  m.colorNode=mix(vec3(.014,.022,.038),vec3(.015),litFactor)
+  m.roughnessNode=mix(float(.16),float(.78),litFactor)
+  m.metalnessNode=mix(float(.16),float(0),litFactor)
   m.emissiveNode=baseEm.add(xmasEm)
   return m
 }

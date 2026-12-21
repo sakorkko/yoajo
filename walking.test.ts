@@ -1,5 +1,5 @@
 import {beforeEach,expect,test} from 'vitest'
-import {drive,place,vehicle} from './driving.js'
+import {coast,drive,mount,place,rides,vehicle} from './driving.js'
 import {point} from './stage.js'
 import {groundHeight,obstacle} from './surfaces.js'
 import {canEnterCar,createWalker,enterCar,exitCar,footBlocked,stepWalk} from './walking.js'
@@ -11,7 +11,7 @@ function walk(w:ReturnType<typeof createWalker>,seconds:number,{forward=0,right=
 }
 
 beforeEach(()=>{
-  vehicle.bus=vehicle.cycling=false
+  mount(rides.coupe)
   const start=point(432)
   place(start.x,start.z)
 })
@@ -79,6 +79,23 @@ test('getting out then back in restores the parked car',()=>{
   expect(vehicle.angle).toBe(parkedAngle)
 
   let travelled=0
-  for(let t=0;t<2;t+=1/120)travelled+=drive(1/120,true,false,false,0)
+  for(let t=0;t<2;t+=1/120)travelled+=drive(1/120,{...coast,gas:true})
   expect(travelled).toBeGreaterThan(5)
+})
+
+test('the parked helicopter is solid along its tail boom and lets the pilot out clear of it',()=>{
+  mount(rides.heli)
+  const {pos,angle}=vehicle,behind=(d:number)=>footBlocked(pos.x-Math.sin(angle)*d,pos.z+Math.cos(angle)*d,pos.y,vehicle)
+  expect(behind(5.5)).toBe(true)
+  expect(behind(7)).toBe(false)
+  expect(behind(-3)).toBe(false)
+  const w=createWalker()
+  expect(exitCar(w,vehicle)).toBe(true)
+  expect(footBlocked(w.pos.x,w.pos.z,w.pos.y,vehicle)).toBe(false)
+  // Walking back from the door and in towards the boom ends beside it.
+  w.yaw=angle+Math.PI
+  walk(w,2,{forward:1},vehicle)
+  w.yaw=angle+Math.PI/2
+  walk(w,3,{forward:1},vehicle)
+  expect((w.pos.x-pos.x)*Math.cos(angle)+(w.pos.z-pos.z)*Math.sin(angle)).toBeLessThan(-1)
 })

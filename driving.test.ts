@@ -1,5 +1,6 @@
 import {beforeEach,expect,test} from 'vitest'
-import {advance,bankClip,drive,place,vehicle} from './driving.js'
+import {coast,drive,mount,place,rides,vehicle} from './driving.js'
+import {advance,type Input} from './rides.js'
 import {heading,kerbOffset,point,ring} from './stage.js'
 import {at,outlines} from './sideroads.js'
 import {blocked,cover,groundHeight,obstacle,onGrass,onStream,pointBlocked,region} from './surfaces.js'
@@ -7,15 +8,15 @@ import {onIceTrack} from './iceTrack.js'
 import {setWinter} from './season.js'
 import town from './town.js'
 
-function run(seconds:number,{gas=false,brake=false,hand=false,input=0}={}){
+function run(seconds:number,input:Partial<Input>={}){
   let travelled=0
-  for(let t=0;t<seconds;t+=1/120)travelled+=drive(1/120,gas,brake,hand,input)
+  for(let t=0;t<seconds;t+=1/120)travelled+=drive(1/120,{...coast,...input})
   return travelled
 }
 
 beforeEach(()=>{
   setWinter(true)
-  vehicle.bus=vehicle.cycling=false
+  mount(rides.coupe)
   const start=point(432)
   place(start.x,start.z)
 })
@@ -33,7 +34,7 @@ test('normal driving stays grounded along Keskustie',()=>{
     const p=point(200+i/5,2)
     vehicle.angle=Math.atan2(p.x-vehicle.pos.x,vehicle.pos.z-p.z)
     vehicle.speed=24
-    drive(1/120,false,false,false,0)
+    drive(1/120,coast)
     if(vehicle.airborne)throw Error('Airborne at '+p.x+', '+p.z)
   }
   expect(vehicle.pos.distanceTo(point(1200,2))).toBeLessThan(2)
@@ -48,7 +49,7 @@ test('speed carries a jump farther off the winter bank south of Siltatie',()=>{
     let peak=0
     for(let i=0;i<600;i++){
       const flying=vehicle.airborne,before=vehicle.speed
-      drive(1/120,true,false,flying,flying?1:0)
+      drive(1/120,{...coast,gas:true,hand:flying,steer:flying?1:0})
       const {x,y,z}=vehicle.pos
       if(flying){
         expect(vehicle.speed).toBe(before)
@@ -76,7 +77,7 @@ test('the town hall kicker launches uphill and lands back on winter ice',()=>{
   const ice=vehicle.pos.y
   let peak=ice
   for(let i=0;i<480;i++){
-    drive(1/120,true,false,false,0)
+    drive(1/120,{...coast,gas:true})
     if(vehicle.airborne)peak=Math.max(peak,vehicle.pos.y)
   }
   expect(peak).toBeGreaterThan(ice+5)
@@ -95,7 +96,7 @@ test('Siltatie holds the car across the full span',()=>{
   vehicle.pos.set(start,groundHeight(start,north),north)
   for(let i=0;i<3000;i++){
     vehicle.speed=22
-    drive(1/120,false,false,false,0)
+    drive(1/120,coast)
     if(vehicle.airborne||vehicle.pos.y<30)throw Error('Lost the deck at '+vehicle.pos.x)
   }
   expect(vehicle.pos.x).toBeGreaterThan(u+26)
@@ -108,7 +109,7 @@ test('holding the brake at a standstill reverses',()=>{
 
 test('a handbrake turn at speed slides the rear',()=>{
   run(3,{gas:true})
-  run(.4,{gas:true,hand:true,input:1})
+  run(.4,{gas:true,hand:true,steer:1})
   expect(Math.abs(vehicle.slip)).toBeGreaterThan(.05)
 })
 
@@ -143,7 +144,7 @@ test('the stream passes below both open decks but not through the culvert or bri
   expect(vehicle.pos.x).toBeGreaterThan(1292)
   expect(vehicle.pos.y).toBeCloseTo(27.3)
   expect(groundHeight(1286.5,-50,30)).toBeGreaterThan(30)
-  expect(blocked(1286.5,-50,a,{bus:true},27.3)).toBe(true)
+  expect(blocked(1286.5,-50,a,{ride:rides.bus},27.3)).toBe(true)
   expect(blocked(1289.4,-59,a,vehicle,27.3)).toBe(true)
   expect(blocked(1077.6,-130.2,a,vehicle,27.3)).toBe(true)
   expect(groundHeight(1077.6,-130.2)).toBeGreaterThan(31)
@@ -157,7 +158,7 @@ test('a trunk between raster pixels stops a car but lets it reverse and turn awa
   const stop=vehicle.pos.z
   expect(stop).toBeGreaterThan(402)
   expect(vehicle.speed).toBe(0)
-  run(1.5,{brake:true,input:1})
+  run(1.5,{brake:true,steer:1})
   expect(vehicle.pos.z).toBeGreaterThan(stop+1)
   expect(vehicle.angle).toBeLessThan(0)
 })
@@ -177,7 +178,7 @@ test('turning with the throttle held frees a stopped bumper from a trunk',()=>{
   vehicle.pos.set(150,groundHeight(150,406),406)
   vehicle.angle=0;vehicle.speed=10
   run(1,{gas:true})
-  run(2,{gas:true,input:-1})
+  run(2,{gas:true,steer:-1})
   expect(vehicle.pos.x).toBeLessThan(149)
   expect(vehicle.speed).toBeGreaterThan(1)
 })
@@ -286,8 +287,8 @@ test('clipping a winter snowbank slows the car and nudges yaw toward the bank',(
     vehicle.pos.set(p.x,groundHeight(p.x,p.z),p.z)
     vehicle.angle=a;vehicle.speed=18;vehicle.steer=vehicle.slip=vehicle.vy=0;vehicle.airborne=false
     let peakRight=0
-    for(let i=0;i<30;i++){drive(1/120,false,false,false,0);peakRight=Math.max(peakRight,bankClip.right)}
-    return {speed:vehicle.speed,dAngle:vehicle.angle-a,peakRight,left:bankClip.left}
+    for(let i=0;i<30;i++){drive(1/120,coast);peakRight=Math.max(peakRight,vehicle.clip.right)}
+    return {speed:vehicle.speed,dAngle:vehicle.angle-a,peakRight,left:vehicle.clip.left}
   }
   const cold=sample(true),warm=sample(false)
   expect(warm.peakRight).toBe(0)
@@ -295,4 +296,34 @@ test('clipping a winter snowbank slows the car and nudges yaw toward the bank',(
   expect(cold.peakRight).toBeGreaterThan(.05)
   expect(cold.speed).toBeLessThan(warm.speed-.05)
   expect(cold.dAngle).toBeGreaterThan(warm.dAngle+.005)
+})
+
+test('switching to a snowmobile or the helicopter off a snowbank forgets the clip and the hit',()=>{
+  const p=point(230,kerbOffset(230,1)-.25)
+  for(const ride of [rides.skidoo,rides.heli]){
+    mount(rides.coupe)
+    vehicle.pos.set(p.x,groundHeight(p.x,p.z),p.z)
+    vehicle.angle=heading(230);vehicle.speed=18;vehicle.impact=5
+    run(.1)
+    expect(vehicle.clip.right).toBeGreaterThan(.05)
+    mount(ride)
+    run(.1,{gas:true})
+    expect(vehicle.clip).toEqual({left:0,right:0})
+    expect(vehicle.impact).toBe(0)
+  }
+})
+
+test('a snowmobile accelerates off the road, carves both ways and revs with the throttle',()=>{
+  mount(rides.skidoo)
+  const start=()=>{vehicle.pos.set(820,groundHeight(820,-330),-330);vehicle.angle=vehicle.speed=vehicle.steer=vehicle.slip=0}
+  start()
+  expect(run(2,{gas:true})).toBeGreaterThan(15)
+  expect(vehicle.rpm).toBeGreaterThan(.8)
+  start()
+  run(1.5,{gas:true,steer:1})
+  const right=vehicle.angle
+  start()
+  run(1.5,{gas:true,steer:-1})
+  expect(right).toBeGreaterThan(.5)
+  expect(vehicle.angle).toBeCloseTo(-right)
 })

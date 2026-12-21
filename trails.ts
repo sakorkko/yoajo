@@ -4,24 +4,18 @@ import {cover,groundHeight} from './surfaces.js'
 import {mainBankHeight} from './streets.js'
 import {only} from './season.js'
 import type {Vehicle} from './driving.js'
+import type {Ride} from './rides.js'
 import type {Walker} from './walking.js'
 
 // Tracks pressed into snow and scuffed on the river ice, in winter only. main.ts calls `update` once a frame
 // after moving the player. Every mark is a ground-hugging quad in one ring buffer, so the oldest go first;
 // they fade with age, unlit and multiplied over whatever lights the snow, so they add no light to the scene.
 const N=16384,STEP=.5,LIFT=.03,PITCH=.0762
-const TYRE=0,TRACK=1,SKI=2,FOOT=3
-type Contact=[x:number,z:number,width:number,kind:number]
-function sledContacts(group:T.Group,width:number):Contact[]{
-  return [[0,group.getObjectByName('wheel_idler')!.position.z-.2,width,TRACK],
-    ...['ski_L','ski_R'].map((name):Contact=>{
-      const {x,z}=group.getObjectByName(name)!.position
-      return [x,z,.07,SKI]
-    })]
-}
+export const TYRE=0,TRACK=1,SKI=2
+const FOOT=3
+export type Contact=[x:number,z:number,width:number,kind:number]
 
 export function trails(scene:T.Scene){
-  const sleds:Partial<Record<'skidoo'|'lynx',Contact[]>>={}
   const plane=new T.PlaneGeometry().rotateX(-Math.PI/2)
   const data=new T.InstancedBufferAttribute(new Float32Array(N*4),4)
   plane.setAttribute('trail',data)
@@ -69,12 +63,9 @@ export function trails(scene:T.Scene){
 
   // Where each contact last left a mark, and how far along its trail that was.
   const last:({x:number,z:number,d:number}|undefined)[]=[]
-  let source:T.Object3D[]|undefined,stride=0,side=1
+  let ride:Ride|undefined,stride=0,side=1
   return {
-    setSled(name:'skidoo'|'lynx',group:T.Group){
-      sleds[name]=sledContacts(group,name==='lynx'?.381:.42)
-    },
-    update(v:Vehicle,wheels:T.Object3D[],w:Walker,sledName?:'skidoo'|'lynx'){
+    update(v:Vehicle,contacts:Contact[],w:Walker){
       if(w.active){
         const strength=w.grounded?press(w.pos.x,w.pos.z,w.pos.y):0
         if(!strength||w.distance<stride)stride=Math.max(stride,w.distance)
@@ -85,9 +76,7 @@ export function trails(scene:T.Scene){
         }
         return
       }
-      const contacts=v.sled?(sleds[sledName??'skidoo']??[]):wheels.map((o):Contact=>[o.position.x,o.position.z,v.bus?.3:v.cycling?.05:.21,TYRE])
-      // main.ts hands over a new array on every ride switch.
-      if(source!==wheels){source=wheels;last.length=0}
+      if(ride!==v.ride){ride=v.ride;last.length=0}
       const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos
       contacts.forEach(([lx,lz,width,type],i)=>{
         const x=p.x+lx*c-lz*s,z=p.z+lx*s+lz*c

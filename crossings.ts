@@ -57,20 +57,20 @@ export function crossingHeight(x:number,z:number,y?:number){
 }
 
 // Two-level collision at the Hakkauksentie underpass: upper road railings stop traffic above, while lower tunnel
-// concrete walls and flared wing walls guide path users underneath (and reject tall coaches).
-export function crossingBlocked(x:number,z:number,y?:number,bus=false,r=0){
+// concrete walls and flared wing walls guide path users underneath (and reject anything over 3 m tall).
+export function crossingBlocked(x:number,z:number,y?:number,height=1.9,r=0){
   // The concrete ends are solid down to the bed. The two open spans
   // have just over two metres under their beams at ice level.
   if(y!==undefined&&y<=ICE_LEVEL){
     const [ss,so]=toLocal(stream,x,z),[fs,fo]=toLocal(foot,x,z)
-    const top=y+(bus?3.5:1.9)
+    const top=y+height
     if(Math.abs(so)<4.9+r&&Math.abs(ss)<10.65+r&&(Math.abs(ss)+r>8.25||top>roadDeck(ss)-.67))return true
     if(Math.abs(fo)<2.25+r&&Math.abs(fs)<10.44+r&&(Math.abs(fs)+r>8.24||top>footDeck(fs)-.45))return true
   }
   const [s,o]=toLocal(under,x,z)
   if(Math.abs(s)>underBlend||Math.abs(o)>9.5)return false
   if(y===undefined||y>=underSplitY)return Math.abs(o)>3.92-r&&Math.abs(o)<4.58+r
-  if(Math.abs(o)<5.3)return bus||Math.abs(s)>1.86-r
+  if(Math.abs(o)<5.3)return height>3||Math.abs(s)>1.86-r
   const t=(Math.abs(o)-5.3)/3.7
   const wall=1.95+t*2.4
   return Math.abs(s)>wall-.15-r&&Math.abs(s)<wall+.65+r

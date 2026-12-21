@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu'
 import {diffuseColor,float,instancedBufferAttribute,positionLocal,texture,vec2} from 'three/tsl'
+import type {Vehicle} from './driving.js'
 import {paint} from './stage.js'
+import type {Contact} from './trails.js'
 
 // Right-hand headlamp and tail-lamp centres of each player car, in glb space.
 const lampsAt={
@@ -64,7 +66,6 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   // Each car carries its own lamps; the renderer skips those of the hidden cars.
   let neonColor:T.ColorRepresentation=0x10efff
   const rigs:{under:T.PointLight,tail:T.PointLight}[]=[]
-  const rigged:T.Object3D[]=[]
   function rig(model:keyof typeof lampsAt,coupe:T.Object3D){
     const {head:[hx,hy,hz],tail:[tx,ty,tz]}=lampsAt[model]
     const under=new T.PointLight(neonColor,6,3.8,1.8)
@@ -81,7 +82,6 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
       head.position.copy(lamp.position);head.scale.set(2.2,1.2,1)
       coupe.add(lamp,lamp.target,rear,head)
     }
-    rigged.push(coupe)
     rigs.push({under,tail})
   }
   for(const [model,coupe] of Object.entries(coupes))if(coupe)rig(model as keyof typeof lampsAt,coupe)
@@ -100,10 +100,11 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
       for(const {under} of rigs)under.color.set(color)
       neon.material.color.set(color)
     },
-    update(braking:boolean,airborne:boolean,sled:boolean,drifting:boolean,dt:number,axle:T.Vector3,focus:T.Vector3=car.position){
-      neon.visible=!airborne&&rigged.some(coupe=>coupe.visible)
-      contact.visible=neon.visible||!airborne&&sled
-      contact.scale.set(sled?.34:1,sled?.66:1,1)
+    // `skid` is a rear wheel while the tyres slide.
+    update({airborne,ride}:Vehicle,braking:boolean,skid:Contact|undefined,dt:number,focus:T.Vector3){
+      neon.visible=!airborne&&ride.options.includes('neon')
+      contact.visible=!airborne&&!!ride.shadow
+      if(ride.shadow)contact.scale.set(...ride.shadow,1)
       for(const sprite of smoke)if(sprite.visible){
         sprite.scale.addScalar(dt*2.7)
         sprite.position.y+=dt*.58
@@ -111,21 +112,20 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
         if(sprite.material.opacity<=0)sprite.visible=false
       }
       interval+=dt
-      if(!airborne&&drifting&&interval>.046){
+      if(!airborne&&skid&&interval>.046){
         interval=0
         for(const side of [-1,1]){
           const sprite=smoke[puff++%smoke.length]
-          sprite.position.set(side*(Math.abs(axle.x)+Math.random()*.16),.24,axle.z+.14)
+          sprite.position.set(side*(Math.abs(skid[0])+Math.random()*.16),.24,skid[1]+.14)
           car.localToWorld(sprite.position)
           sprite.scale.setScalar(.93)
           sprite.material.opacity=.46
           sprite.visible=true
         }
       }
-      const pos=focus
       let d0=Infinity,d1=Infinity,d2=Infinity,i0=0,i1=0,i2=0
       for(let i=0;i<lamps.length;i++){
-        const d=lamps[i].distanceToSquared(pos)
+        const d=lamps[i].distanceToSquared(focus)
         if(d<d0){d2=d1;i2=i1;d1=d0;i1=i0;d0=d;i0=i}
         else if(d<d1){d2=d1;i2=i1;d1=d;i1=i}
         else if(d<d2){d2=d;i2=i}
@@ -134,7 +134,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
       for(let i=0;i<3;i++){
         const p=lamps[top[i]]
         lights[i].position.copy(p)
-        lights[i].intensity=155*T.MathUtils.smoothstep(29-pos.distanceTo(p),0,13)
+        lights[i].intensity=155*T.MathUtils.smoothstep(29-focus.distanceTo(p),0,13)
       }
       red.opacity=braking?1:.6
       for(const {tail} of rigs)tail.intensity=braking?5:1.75

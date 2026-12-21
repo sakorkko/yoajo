@@ -7,7 +7,7 @@ import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
-import {brakes,createCar,createTrike,setPaint as setCarPaint} from './car.js'
+import {brakes,createCar,createTrike} from './car.js'
 import {addNature} from './nature.js'
 import {ground,landCover,westBounds,eastBounds,mainBankHeight} from './stage.js'
 import {streets} from './streets.js'
@@ -16,8 +16,8 @@ import {coach,playableBus} from './bus.js'
 import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
-import type {createSled} from './skidoo.js'
-import type {createHeli} from './heli.js'
+import type {Input,Ride,RideName} from './rides.js'
+import type {RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
 import {trials} from './trials.js'
 import {scenery} from './scenery.js'
@@ -30,7 +30,7 @@ import {trails} from './trails.js'
 import {createSnowFx} from './snowfx.js'
 import * as driving from './driving.js'
 import {canEnterCar,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
-let {vehicle:v,network,mainRoad,place,drive,nearest}=driving
+let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest}=driving
 import {altitude} from './elevation.js'
 import {bridgeHeight} from './bridge.js'
 const grade=(x:number,z:number,y:number)=>{
@@ -38,18 +38,17 @@ const grade=(x:number,z:number,y:number)=>{
   const bridge=bridgeHeight(x,z,y)
   if(bridge!==undefined)return bridge
   const base=altitude(x,z)-.686
-  if(!winter||!v.sled)return base
+  if(!winter||!v.ride.skis)return base
   const pile=Math.max(bankHeight(x,z),mainBankHeight(x,z))
   return pile>base&&pile-base<1.5?pile:base
 }
-// Winter banks have steep edges; average across the wheel/ski footprint so the body tilts smoothly without snapping.
-function attitude(p:T.Vector3,dx:number,dz:number,banked:boolean){
-  if(!banked)return [
+// Winter banks have steep edges; average across the ski footprint so the body tilts smoothly without snapping.
+function attitude(p:T.Vector3,dx:number,dz:number,skis?:readonly [number,number]){
+  if(!skis)return [
     (grade(p.x+dx*2,p.z+dz*2,p.y)-grade(p.x-dx*2,p.z-dz*2,p.y))*.25,
     (grade(p.x-dz,p.z+dx,p.y)-grade(p.x+dz,p.z-dx,p.y))*.5,
   ] as const
-  const hl=v.bus?3:v.cycling?.63:v.sled?1:1.35
-  const hw=v.bus?1.05:v.cycling?.54:v.sled?.52:.8
+  const [hl,hw]=skis
   let front=0,back=0,left=0,right=0
   for(const f of [-1,0,1]){
     const u=f*hl
@@ -147,24 +146,17 @@ const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
 const herd=addReindeer(scene,reindeer)
 const trial=trials(scene,move)
-type RideName='coupe'|'w124'|'trike'|'bus'|'heli'|'skidoo'|'lynx'
-type RideMap={
-  coupe:ReturnType<typeof createCar>
-  w124:ReturnType<typeof createCar>
-  trike:ReturnType<typeof createTrike>
-  bus:ReturnType<typeof playableBus>
-  heli:ReturnType<typeof createHeli>
-  skidoo:ReturnType<typeof createSled>
-  lynx:ReturnType<typeof createSled>
-}
-const rideNames:RideName[]=['coupe','w124','trike','bus','heli','skidoo','lynx']
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
+// Rides that are built; the rest load on first use.
+const models:Partial<Record<RideName,RideModel>>={bus}
+const rideNames=Object.keys(rides) as RideName[]
+let paintColor='#4a4e53',model:RideModel=bus,rideName:RideName='bus',pendingRide:RideName='coupe'
+function setPaint(color:string){
+  paintColor=color
+  for(const m of Object.values(models))m.setPaint?.(color)
+}
 car.add(bus.group)
-const rides:Partial<RideMap>={bus}
-let trike:RideMap['trike']|undefined,heli:RideMap['heli']|undefined,sled:RideMap['skidoo']|undefined
-let paintColor='#4a4e53',ride:RideMap[RideName]=bus,rideName:RideName='bus',wheels:T.Object3D[]=[],pendingRide:RideName='coupe'
-function setPaint(color:string){paintColor=color;setCarPaint(color);trike?.setPaint(color)}
 scene.add(car)
 const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene)
 scene.add(person.group)
@@ -187,33 +179,30 @@ function registerLamps(group:T.Object3D){
   rideLamps.set(group,{spots,points})
 }
 registerLamps(bus.group)
-const rideLoads=new Map<RideName,Promise<RideMap[RideName]>>()
-async function buildRide(name:RideName,warm:boolean):Promise<RideMap[RideName]>{
-  let created:RideMap[RideName]
-  if(name==='coupe'||name==='w124'){
-    const model=name==='coupe'?'r32':'w124'
-    const c=createCar(model,await loadCar(model) as T.Group)
-    light.rig(model,c.group)
-    created=c
-  }else if(name==='trike'){
-    trike=createTrike();trike.setPaint(paintColor)
-    created=trike
-  }else if(name==='heli'){
-    const {createHeli}=await import('./heli.js')
-    heli=createHeli()
-    created=heli
-  }else if(name==='skidoo'||name==='lynx'){
-    const [{createSled},group]=await Promise.all([import('./skidoo.js'),loadCar(name)])
-    created=createSled(group as T.Group,brakes)
-    tracks.setSled(name,group as T.Group)
-    snowfx.setSled(name,group as T.Group)
-  }else{
-    created=bus
-  }
+async function buildCar(name:'r32'|'w124'){
+  const built=createCar(name,await loadCar(name) as T.Group)
+  light.rig(name,built.group)
+  return built
+}
+async function buildSled(name:'skidoo'|'lynx',trackWidth:number){
+  const [{createSled},group]=await Promise.all([import('./skidoo.js'),loadCar(name)])
+  return createSled(group as T.Group,brakes,trackWidth)
+}
+const builders:Record<RideName,()=>Promise<RideModel>>={
+  coupe:()=>buildCar('r32'),
+  w124:()=>buildCar('w124'),
+  trike:async()=>createTrike(),
+  bus:async()=>bus,
+  heli:async()=>(await import('./heli.js')).createHeli(),
+  skidoo:()=>buildSled('skidoo',.42),
+  lynx:()=>buildSled('lynx',.381),
+}
+const rideLoads=new Map<RideName,Promise<void>>()
+async function buildRide(name:RideName,warm:boolean){
+  const created=await builders[name]()
   registerLamps(created.group)
   created.group.visible=false
   car.add(created.group)
-  ;(rides as Record<RideName,RideMap[RideName]>)[name]=created
   if(warm){
     // Precompile any new pipelines asynchronously while parked underground so the switch never stalls.
     const prevY=created.group.position.y,culled:T.Object3D[]=[],shown:T.Object3D[]=[],seen=new Set<string>()
@@ -232,51 +221,50 @@ async function buildRide(name:RideName,warm:boolean):Promise<RideMap[RideName]>{
     for(const o of shown)o.visible=false
     created.group.visible=false;created.group.position.y=prevY
   }
-  return created
+  created.setPaint?.(paintColor)
+  models[name]=created
 }
 function ensureRide(name:RideName,warm=true){
-  if(rides[name])return Promise.resolve(rides[name]!)
+  if(models[name])return Promise.resolve()
   let p=rideLoads.get(name)
-  if(!p){p=buildRide(name,warm);rideLoads.set(name,p)}
+  if(!p){
+    p=buildRide(name,warm)
+    rideLoads.set(name,p)
+    // A failed load may be retried.
+    p.catch(()=>rideLoads.delete(name))
+  }
   return p
 }
 function applyRide(name:RideName){
   audio?.silence()
-  const active=name==='trike',leavingHeli=ride===heli&&name!=='heli'
-  v.sled=name==='skidoo'||name==='lynx'
-  sled=v.sled?rides[name as 'skidoo'|'lynx']:undefined
-  v.bus=name==='bus'
-  rideName=name
+  const landing=v.ride.flies&&!rides[name].flies
+  mount(rides[name])
+  model=models[name]!;rideName=name
   for(const id of rideNames){
-    const r=rides[id]
-    if(r)r.group.visible=id===name
+    const m=models[id]
+    if(m)m.group.visible=id===name
     el(id).setAttribute('aria-pressed',String(id===name))
   }
-  el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=v.sled||v.bus||Boolean(heli?.group.visible)
-  el('livery').hidden=!v.bus
+  const {options,wide}=v.ride
+  for(const id of ['paint','neon'] as const)el(id).hidden=(el(id).previousElementSibling as HTMLElement).hidden=!options.includes(id)
+  el('livery').hidden=!options.includes('livery')
   drivers.reset()
-  trial.ride(name,rides[name]!.group)
-  v.cycling=active
-  el('neon').hidden=(el('neon').previousElementSibling as HTMLElement).hidden=active||v.sled||v.bus||Boolean(heli?.group.visible)
-  v.speed=v.slip=v.steer=v.lift=v.vy=v.dip=0
-  ride=rides[name]!;wheels='wheels' in ride?ride.wheels:[]
+  trial.ride(name,model.group)
   localStorage.setItem('yoajo.ride',name)
-  if(leavingHeli)heli?.reset()
-  if(v.road&&(leavingHeli||v.airborne||v.bus&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v)))){
+  if(v.road&&(landing||v.airborne||wide&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v)))){
     lastMap=-1
     place(v.pos.x,v.pos.z,Math.cos(v.angle-v.road.street.angle)<0)
   }
   updateHints()
 }
-function selectRide(name:string){
-  const id=(rideNames.includes(name as RideName)?name:'coupe') as RideName
-  pendingRide=id
-  if(rides[id]){applyRide(id);return}
-  el(id).setAttribute('aria-busy','true')
-  ensureRide(id).then(()=>{
-    el(id).removeAttribute('aria-busy')
-    if(pendingRide===id)applyRide(id)
-  })
+async function selectRide(name:RideName){
+  pendingRide=name
+  if(!models[name])el(name).setAttribute('aria-busy','true')
+  try{
+    await ensureRide(name)
+    if(pendingRide===name)applyRide(name)
+  }catch(e){console.error(e)}
+  el(name).removeAttribute('aria-busy')
 }
 for(const name of rideNames)el(name).onclick=()=>selectRide(name)
 function selectLivery(green:boolean){
@@ -316,7 +304,7 @@ function copyLamp(from:T.PointLight|T.SpotLight|undefined,to:T.PointLight|T.Spot
   }
 }
 function syncLamps(){
-  const {spots,points}=rideLamps.get(ride.group)!
+  const {spots,points}=rideLamps.get(model.group)!
   pool.spots.forEach((l,i)=>copyLamp(spots[i],l))
   pool.points.forEach((l,i)=>copyLamp(points[i],l))
 }
@@ -383,26 +371,19 @@ function updateHints(){
     el('horn').hidden=true
     put(shiftBtn,'run')
     put(el('handbrake'),'jump')
-  }else if(ride===heli){
-    el('dial').hidden=el('prompt').hidden=el('horn').hidden=false
-    put(el('resume'),'resumeFlight')
-    put(el('prompt'),'promptFly')
-    put(el('controls'),'controlsFly')
-    put(shiftBtn,'down')
-    put(el('handbrake'),'up')
   }else{
-    el('dial').hidden=false
-    put(el('resume'),v.cycling||v.sled?'resumeRide':'resumeDrive')
-    put(el('prompt'),v.sled?'promptSled':v.cycling?'promptTrike':'promptCar')
-    el('prompt').hidden=started
-    put(el('controls'),v.sled?'controlsSled':v.cycling?'controlsTrike':'controlsCar')
-    el('horn').hidden=false
-    put(shiftBtn,'lift')
-    put(el('handbrake'),v.sled?'brake':'hb')
+    const {words,flies}=v.ride
+    el('dial').hidden=el('horn').hidden=false
+    el('prompt').hidden=started&&!flies
+    put(el('resume'),words.resume)
+    put(el('prompt'),words.prompt)
+    put(el('controls'),words.controls)
+    put(shiftBtn,words.shift)
+    put(el('handbrake'),words.hand)
   }
 }
 function canLeave(){
-  return !v.airborne&&canExitCar(v)&&(ride!==heli||!heli?.height&&Math.abs(v.steer)<.05)
+  return !v.airborne&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
 }
 function updateActionHint(){
   const ready=walker.active?canEnterCar(walker,v):canLeave()
@@ -410,7 +391,7 @@ function updateActionHint(){
   const show=ready&&garage.hidden&&!dialog.open
   hint.hidden=!show
   if(show){
-    const label=walker.active?(v.cycling||v.sled?'getOn':'getIn'):(v.cycling||v.sled?'getOff':'getOut')
+    const label=v.ride.words[walker.active?'on':'off']
     if(hint.dataset.i18n!==label)put(hint,label)
   }
   footBtn.hidden=!ready
@@ -457,7 +438,8 @@ if(import.meta.hot){
   import.meta.hot.accept('./driving.js',next=>{
     if(!next)return
     Object.assign(next.vehicle,v)
-    ;({vehicle:v,network,mainRoad,place,drive,nearest}=next)
+    ;({vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest}=next)
+    v.ride=rides[rideName]
     v.road=nearest(v.pos.x,v.pos.z)
     lastMap=-1
   })
@@ -613,7 +595,6 @@ function move(x:number,z:number,reverse=false){
   forceEnterCar()
   drivers.reset()
   place(x,z,reverse)
-  heli?.reset()
   lastMap=-1;orbit=0;keys.clear();audio?.stopHorn()
   if(dialog.open)pause()
 }
@@ -661,14 +642,14 @@ dialog.oncancel=e=>{e.preventDefault();pause()}
 function press(code:string){
   keys.add(code)
   if(!walker.active){
-    if(!muted&&(ride!==heli||code==='KeyH')){
-      ensureAudio().then(a=>{if(!muted&&code==='KeyH'&&keys.has(code))a.horn(v.cycling,true)})
+    if(!muted&&(!v.ride.flies||code==='KeyH')){
+      ensureAudio().then(a=>{if(!muted&&code==='KeyH'&&keys.has(code))a.horn(!!v.ride.bulbHorn,true)})
     }
     started=true;el('prompt').hidden=true
   }
 }
 function release(code:string){
-  if(keys.delete(code)&&!walker.active&&code==='KeyH'&&!muted)audio?.horn(v.cycling,false)
+  if(keys.delete(code)&&!walker.active&&code==='KeyH'&&!muted)audio?.horn(!!v.ride.bulbHorn,false)
 }
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
@@ -730,7 +711,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 
 // Where things are around the player, for the sampled mix's panning and one-shots; classic ignores it.
-const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,airborne:v.airborne,bank:Math.max(driving.bankClip.left,driving.bankClip.right),crash:driving.impact.speed,deer:herd.deer,plough:drivers.plough()})
+const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,airborne:v.airborne,bank:Math.max(v.clip.left,v.clip.right),crash:v.impact,deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>{
   const fog=(scene.fog as T.FogExp2|null)?.density??.0046
   const wind=winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0
@@ -739,31 +720,28 @@ const worldWeather=()=>{
 
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
   cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name
-function hud(gas:boolean,slide:boolean){
-  if(lastMap<0||Math.abs(lastMap-v.km)>.00025||ride===heli&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target());lastMap=v.km}
-  el('street').textContent=ride===heli&&heli?.height?t('airborne'):streetName(v.pos,v.road!)
+function hud({rpm,label}:ReturnType<Ride['engine']>){
+  if(lastMap<0||Math.abs(lastMap-v.km)>.00025||v.ride.flies&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target());lastMap=v.km}
+  el('street').textContent=v.height?t('airborne'):streetName(v.pos,v.road!)
   el('odo').textContent=decimal(v.km,2)+' KM'
-  const km=Math.round(Math.abs(v.speed)*3.6),gear=Math.min(6,1+Math.floor(km/33))
-  const rpm=v.sled?sled!.rpm:ride===heli?km/152:v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
-  el('gear').textContent=ride===heli?Math.round(heli!.height)+' M':v.cycling?'P':v.speed<0?'R':v.sled?'D':km?String(gear):'N'
-  el('speed').textContent=String(km).padStart(3,'0')
-  if(!v.sled)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted,vehicle:rideName,surface:cover(v.pos.x,v.pos.z,v.pos.y),winter,weather:worldWeather(),cues:cues()})
+  el('gear').textContent=label
+  el('speed').textContent=String(Math.round(Math.abs(v.speed)*3.6)).padStart(3,'0')
 }
 function render(dt:number){
   if(photoMode?.active){photoMode.update(dt);renderer.render(scene,camera);return}
   const gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=keys.has('Space')
-  const input=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft'))
-  const tuning=!garage.hidden,flying=ride===heli
+  const steer=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),shift=held('ShiftLeft','ShiftRight')
+  const input:Input=walker.active?coast:{gas,brake,hand:slide,steer,shift}
+  const tuning=!garage.hidden,mounted=!walker.active
   const wasAirborne=v.airborne
-  let travelled=0
+  let travelled=0,engine=v.ride.engine(v,input)
   if(!tuning){
-    const shift=held('ShiftLeft','ShiftRight')
     if(walker.active){
       const forward=Number(gas)-Number(brake)
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
-        stepWalk(walker,step,{forward,right:input,sprint:shift,jump:slide},v)
+        stepWalk(walker,step,{forward,right:steer,sprint:shift,jump:slide},v)
         drivers.step(step,v,nearest,walker.pos)
       }
       const road=nearest(walker.pos.x,walker.pos.z)
@@ -771,20 +749,16 @@ function render(dt:number){
       const mapKey=walker.distance+walker.yaw*4
       if(lastMap<0||Math.abs(lastMap-mapKey)>.12){drawMap(el<HTMLCanvasElement>('radar'));lastMap=mapKey}
     }else{
-      driving.impact.speed=0
+      v.impact=0
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
-        if(flying)heli!.fly(v,step,Number(gas)-Number(brake),input,Number(slide)-Number(shift))
-        else if(v.sled)travelled+=sled!.ride(v,step,gas,brake,slide,input,shift)
-        else travelled+=drive(step,gas,brake,slide,input,shift)
+        travelled+=drive(step,input)
         drivers.step(step,v,nearest)
         herd.step(step,v,nearest)
       }
       if(wasAirborne&&!v.airborne&&!muted)audio?.thump(.65)
-      if(flying)v.road=nearest(v.pos.x,v.pos.z)
-      for(const wheel of wheels)wheel.rotation.x-=travelled/(v.bus?.52:.34)
-      if(v.cycling&&gas&&!brake&&(!slide||shift))trike!.pedal(travelled)
-      hud(gas,slide)
+      engine=v.ride.engine(v,input)
+      hud(engine)
       if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
     }
   }else if(!dragging)orbit+=dt*.23
@@ -794,81 +768,49 @@ function render(dt:number){
   updateActionHint()
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
-  const banked=winter&&v.sled&&cover(p.x,p.z,p.y)!=='ice'
-  const [slope,rawBank]=attitude(p,dx,dz,banked)
+  const {skis,flies}=v.ride,banked=winter&&skis&&cover(p.x,p.z,p.y)!=='ice'
+  const [slope,rawBank]=attitude(p,dx,dz,banked?skis:undefined)
   const path=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24):slope
   // Level the axles with the landing surface before the nose digs in.
-  const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y,v.sled):2
+  const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y,!!skis):2
   const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x,path,banked?10:13,dt),T.MathUtils.smoothstep(clearance,0,2))
   const bank=v.airborne?0:rawBank
   car.position.copy(p);car.position.y+=.028
-  car.scale.y=1-v.dip*(v.bus?.25:.6)
-  if(flying){
-    car.rotation.set(0,-angle,0)
-    heli!.animate(v,walker.active?0:dt)
-  }else{
+  car.scale.y=1-v.dip*v.ride.squash
+  if(flies)car.rotation.set(0,-angle,0)
+  else{
     const roll=bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003)
     car.rotation.set(pitch,-angle,T.MathUtils.damp(car.rotation.z,roll,banked?10:14,dt),'YXZ')
-    if(!v.sled)wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.38
   }
-  const braking=!flying&&!walker.active&&(brake||slide)
+  const braking=!flies&&mounted&&(brake||slide)
   brakes.color.set(braking?'#ff6655':'#ff0625')
-  // Pitch about the rear axle, preserving its position on the road.
-  const lift=T.MathUtils.smoothstep(v.lift,0,1)
-  if(v.bus)bus.wheelie(lift)
-  else if(v.sled)sled!.animate(v,travelled,braking,!walker.active&&!tuning&&view!==2)
-  else if(!flying){
-    const axle=wheels[2].position
-    const body=ride.group
-    body.rotation.x=lift*(v.cycling?.83:.215)
-    body.position.copy(axle).applyQuaternion(body.quaternion).negate().add(axle)
-  }
-  if(trike)trike.bulb.scale.y=T.MathUtils.damp(trike.bulb.scale.y,!walker.active&&keys.has('KeyH')?.024:.049,24,dt)
-  if(v.cycling&&trike){
-    trike.cat.rotation.set(-.35*lift,.34*Math.sin(performance.now()*.0016),-.16*v.steer)
-  }
+  model.animate(v,{dt,travelled,input,braking,mounted,honking:mounted&&keys.has('KeyH'),rider:mounted&&!tuning&&view!==2})
   person.update(walker,dt)
-  const cameraY=camera.position.y
   if(walker.active&&!tuning){
     updateFootCamera(walker,camera,dt)
     camera.clearViewOffset()
-  }else if(flying){
-    heli!.camera(camera,v,orbit,view,tuning)
-  }else if(v.sled){
-    sled!.camera(camera,v,orbit,view,tuning,pitch)
-  }else{
-    const follow=angle+orbit+(view===2?0:-v.slip*.85)
-    const hood=!tuning&&view===2
-    const back=v.bus?(hood?-6.24:(tuning?15:view?20:14)+Math.max(0,1-camera.aspect)*10):v.cycling?(hood?-.27:tuning?3.2:view?6:4.45):hood?-1.35:(tuning?6.7:view?10:6.85)+Math.max(0,1-camera.aspect)*4.5
-    const height=v.bus?(hood?2.54+lift*6:tuning?3.5:view?8:4.85):v.cycling?(hood?1.64+lift*.28:tuning?1.22:view?3.1:1.98):hood?1.39+lift*.54:tuning?1.62:view?4.6:2.48
-    camera.position.set(p.x-Math.sin(follow)*back,p.y+height-pitch*back*.5,p.z+Math.cos(follow)*back)
-    const look=tuning?0:v.bus&&hood?17:5.5
-    const aim=v.bus?(hood?1.7+lift*7:1.75):tuning?.78:hood?1.08+lift*1.35:v.cycling?.94+lift*.24:1.28
-    camera.lookAt(p.x+Math.sin(follow)*look,p.y+aim+pitch*look*.5,p.z-Math.cos(follow)*look)
-  }
-  if(!walker.active&&!flying&&!tuning){
-    const y=camera.position.y
-    camera.position.y=T.MathUtils.damp(T.MathUtils.clamp(cameraY,y-.5,y+.5),y,18,dt)
-  }
+  }else model.camera(camera,v,{orbit,mode:view,tuning,pitch,dt})
   if(!walker.active||tuning){
     camera.fov=(tuning?48:54)+Math.abs(v.speed)*.18
     if(tuning)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:-innerWidth*.15,innerWidth<551?innerHeight*.15:0,innerWidth,innerHeight)
     else camera.clearViewOffset()
   }
-  if(v.sled&&!tuning){
-    const volume=(walker.active?.34:1)*Math.min(1,4.7/camera.position.distanceTo(p))
-    const throttle=!walker.active&&!slide&&(brake?v.speed<0:gas)
-    audio?.update({rpm:walker.active?.15:sled!.rpm,speed:v.speed,throttle,slide,slip:v.slip,gear:1,muted,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:sled!.soft,volume},cues:cues()})
+  const {idle}=v.ride
+  if(!tuning&&(mounted||idle)){
+    const volume=(mounted?1:idle!)*Math.min(1,4.7/camera.position.distanceTo(p))
+    audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slide,slip:v.slip,gear:engine.gear,muted,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
   softbox.intensity=tuning?135:42
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sky.offset)
-  sky.update(camera,dt);light.update(braking,v.airborne,v.sled,!flying&&!walker.active&&!tuning&&!v.sled&&!v.cycling&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6,dt,wheels[2]?.position??p,focus)
+  const contacts=model.contacts()
+  const skidding=v.ride.smokes&&mounted&&!tuning&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
+  sky.update(camera,dt);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
   drivers.draw(v,camera,focus)
-  tracks.update(v,wheels,walker,v.sled?rideName as 'skidoo'|'lynx':undefined)
-  snowfx.update(v,wheels,dt,braking,gas,flying||tuning||walker.active,driving.bankClip.left,driving.bankClip.right,v.sled?rideName as 'skidoo'|'lynx':undefined)
+  tracks.update(v,contacts,walker)
+  snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
   syncLamps()
   renderer.render(scene,camera)
 }

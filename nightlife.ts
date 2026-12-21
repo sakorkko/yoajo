@@ -3,7 +3,6 @@ import { abs, attribute, cameraPosition, clamp, dot, float, fract, instancedBuff
 import { windSpeed } from './atmosphere.js'
 import { only } from './season.js'
 import { blocked, groundHeight } from './surfaces.js'
-import { carDims } from './walking.js'
 import type * as driving from './driving.js'
 
 // Winter chimney smoke: a single instanced mesh of thin pale plumes animated purely in the vertex shader
@@ -114,15 +113,15 @@ const DEER_RADIUS = .58
 
 export function deerContact(v: driving.Vehicle, x: number, z: number) {
   const dx = v.pos.x - x, dz = v.pos.z - z
-  const maxR = (v.bus ? 7.2 : 3.4) + DEER_RADIUS
+  const { w, nose, tail } = v.ride.box
+  const maxR = Math.hypot(w, Math.max(nose, tail)) + DEER_RADIUS
   if (dx * dx + dz * dz > maxR * maxR) return
-  const { w, l } = carDims(v)
   // Transform deer centre into vehicle local space and find nearest point on the oriented box.
   const c = Math.cos(v.angle), s = Math.sin(v.angle)
   const lx = -(dx * c + dz * s)
   const lz = dx * s - dz * c
   const cx = Math.max(-w, Math.min(w, lx))
-  const cz = Math.max(-l, Math.min(l, lz))
+  const cz = Math.max(-nose, Math.min(tail, lz))
   const rx = lx - cx, rz = lz - cz
   const d2 = rx * rx + rz * rz
   if (d2 >= DEER_RADIUS * DEER_RADIUS) return

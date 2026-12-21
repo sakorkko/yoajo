@@ -180,6 +180,8 @@ export function loadCar(name:CarName):Promise<Object3D>{
       return scene
     })()
     carCache.set(name,p)
+    // A failed download may be retried.
+    p.catch(()=>carCache.delete(name))
   }
   return p
 }

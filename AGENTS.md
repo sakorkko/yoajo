@@ -14,7 +14,12 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - Preview a model before wiring it in: `pnpm exec sculta eval --scene --render preview.png --view quad models/<name>.sculta`. The Sculta MCP server in `.mcp.json` does the same interactively; `pnpm exec sculta spec` prints the language.
 - Sculta is Z-up and the `.glb` is Y-up: Sculta +Y becomes game −Z. Model vehicles with the front towards +Y.
 - `models.ts` merges each model into one geometry per material, so scenery can instance it. A material named `paint` is white in the model and tinted per instance (see `scenery.ts`).
-- The player car, `models/r32.sculta`, keeps its node tree instead: `car.ts` swaps its materials by name (`paint`, `glass`, lamp materials) and spins and steers the `wheel_*` groups, which are pivoted at the hubs.
+- The player cars, `models/r32.sculta` and `models/w124.sculta`, keep their node trees instead: `car.ts` swaps their materials by name (`paint`, `glass`, lamp materials) and spins and steers the `wheel_*` groups, which are pivoted at the hubs.
+
+## Player rides
+
+- `rides.ts` describes every ride without models or the page: footprint, handling, engine, snow spray and hint wording. The vehicle carries it as `v.ride`; read a fact from there instead of asking which ride it is.
+- The visible half is a `RideModel` (`rideModel.ts`), built in `car.ts` (cars and trike), `bus.ts`, `heli.ts` and `skidoo.ts`. `main.ts` picks the builder; its comment lists what a new ride needs.
 
 ## World data
 

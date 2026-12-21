@@ -68,9 +68,8 @@ nav span{font-size:14px;padding-right:2px}
 #trial.done #retry{grid-area:4/1}#trial.done #quit{grid-area:4/2}
 #trial.done button{padding:0 14px;font-size:15px;font-weight:800}#trial.done button span{display:inline;margin-left:8px}
 #countdown{position:absolute;top:24%;left:50%;transform:translateX(-50%);font:italic 800 clamp(96px,13vw,170px)/1 'Barlow Condensed';color:var(--accent);text-shadow:0 0 28px #56fff099,0 4px 18px #000}
-#trials{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 4px}
-#trials button{background:#1b2b42;padding:9px 4px;border-radius:6px;font-weight:800;font-size:13px;line-height:1.25}
-#trials small{display:block;color:var(--accent);font-weight:600;font-size:11px}
+#trialStart{margin:8px 0 4px;line-height:1.25}
+#trialStart small{display:block;color:var(--accent);font-weight:600;font-size:11px;text-transform:none}
 #tip{font-size:12px;margin:0}#traffic[aria-pressed=false]~#tip{display:none}
 #prompt{display:flex;align-items:center;gap:6px;bottom:var(--pad);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;text-shadow:0 2px 4px black}
 kbd{font:800 12px Barlow;border-radius:4px;background:#0d1020bb;border:1px solid #ffffff73;padding:4px 6px;min-width:24px;text-align:center;margin-left:12px}

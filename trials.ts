@@ -3,17 +3,32 @@ import {nearest,type Vehicle} from './driving.js'
 import {paint} from './stage.js'
 import {groundHeight} from './surfaces.js'
 
-// Checkpoint races. Each gate is a rough road point that snaps to the nearest street; the last gate is the finish.
-// Any path between gates counts, as long as they are passed in order.
-export const routes:{name:string,start:[number,number],gates:[number,number][]}[]=[
-  {name:'Keskusta loop',start:[1035,-60],gates:[[970,140],[918,365],[1055,357],[1198,208],[1095,36],[1010,-10]]},
-  {name:'Bridge run',start:[850,287],gates:[[680,229],[150,47],[475,158],[862,291]]},
-  {name:'Sawmill sprint',start:[1149,-370],gates:[[1166,-596],[1495,-665],[1578,-469],[1810,-392],[1962,-337]]},
-]
+// Closed lap on paved main roads, starting and finishing outside K-Market on Keskustie.
+export const route:{name:string,start:[number,number],gates:[number,number][]}={
+  name:'Tervolan kierros',
+  start:[1150,-454.7],
+  gates:[
+    [1151.2,-470.7], // Keskustie (start/finish, K-Market)
+    [1176.2,-674.1], // Keskustie north straight
+    [1272.9,-775],   // Kurjentie corner exit
+    [1438.2,-736.3], // Kurjentie straight
+    [1490.4,-647.9], // Itäpuolentie corner exit
+    [1416.4,-429.9], // Itäpuolentie past Viiantie
+    [1346.2,-224.9], // Itäpuolentie north of Jurvanoja
+    [1269.1,0],      // Itäpuolentie south of Jurvanoja
+    [1209.6,174.8],  // Itäpuolentie past Hakkauksentie
+    [1082,366.1],    // Siltatie corner exit
+    [952.9,216.9],   // Keskustie north of roundabout
+    [992.2,46.3],    // Keskustie past Seitasaarentie
+    [1053.8,-94.9],  // Keskustie past Jurvantie
+    [1145.9,-281],   // Keskustie north of Jurvanoja bridge
+    [1151.2,-470.7], // Finish (same as start)
+  ],
+}
 type Gate={x:number,y:number,z:number,angle:number,half:number}
 export const checkpoints=(gates:[number,number][])=>gates.map(([x,z]):Gate=>{
   const road=nearest(x,z)
-  return {x:road.x,y:groundHeight(road.x,road.z),z:road.z,angle:road.street.angle,half:road.street.half+2}
+  return {x:road.x,y:groundHeight(road.x,road.z),z:road.z,angle:road.street.angle,half:road.street.half}
 })
 // Only the next gate counts. Gates are 7 m tall, so the helicopter has to fly through them too.
 export function advance(gates:Gate[],next:number,p:T.Vector3){
@@ -36,52 +51,47 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   const gate=new T.Group(),left=new T.Mesh(pillar,glow),right=new T.Mesh(pillar,glow)
   const bar=new T.Mesh(new T.BoxGeometry(1,.3,.3).translate(0,7,0),glow),wall=new T.Mesh(new T.PlaneGeometry(1,1).translate(0,.5,0),curtain)
   gate.add(left,right,bar,wall);gate.visible=false;scene.add(gate)
-  const courses=routes.map(r=>checkpoints(r.gates))
-  let ride='',route=-1,next=0,time=0,done=false,home:{pos:T.Vector3,angle:number}|undefined
-  const key=(i:number)=>`yoajo.best.${routes[i].name}.${ride}`
-  const best=(i:number)=>Number(localStorage.getItem(key(i)))||0
+  const gates=checkpoints(route.gates)
+  let ride='',active=false,next=0,time=0,done=false,home:{pos:T.Vector3,angle:number}|undefined
+  const key=()=>`yoajo.best.tervolan-kierros.${ride}`
+  const best=()=>Number(localStorage.getItem(key()))||0
   function show(){
-    const g=courses[route][next],finish=next===courses[route].length-1
+    const g=gates[next],finish=next===gates.length-1
     gate.position.set(g.x,g.y,g.z);gate.rotation.y=-g.angle
     left.position.x=-g.half;right.position.x=g.half
     bar.scale.x=wall.scale.x=g.half*2;wall.scale.y=7
     glow.color.set(finish?0xff438e:0x56fff0);curtain.color.copy(glow.color)
   }
   function menu(){
-    el('trials').replaceChildren(...routes.map((r,i)=>{
-      const b=document.createElement('button')
-      b.innerHTML=`${r.name}<small>${best(i)?clock(best(i)):'No time yet'}</small>`
-      b.onclick=()=>start(i)
-      return b
-    }))
+    el('trialStart').innerHTML=`${route.name}<small>${best()?clock(best()):'No time yet'}</small>`
   }
-  function start(i:number){
-    const [x,z]=routes[i].start,g=courses[i][0]
+  function start(){
+    const [x,z]=route.start,g=gates[0]
     begin(x,z,Math.cos(nearest(x,z).street.angle-Math.atan2(g.x-x,z-g.z))<0)
-    route=i;next=0;time=-3;done=false;home=undefined
+    active=true;next=0;time=-3;done=false;home=undefined
     show();gate.visible=true
     el('trial').hidden=false;el('trial').classList.remove('done')
-    el('trialName').textContent=routes[i].name
-    el('trialBest').textContent=best(i)?'Best '+clock(best(i)):'No best yet'
+    el('trialName').textContent=route.name
+    el('trialBest').textContent=best()?'Best '+clock(best()):'No best yet'
   }
   function quit(){
-    route=-1;gate.visible=false
+    active=false;gate.visible=false
     el('trial').hidden=el('countdown').hidden=true
   }
-  el('retry').onclick=()=>{if(route>=0)start(route)}
+  el('trialStart').onclick=start
+  el('retry').onclick=()=>{if(active)start()}
   el('quit').onclick=quit
   return {
     // Best times are kept per ride, so switching rides ends a run.
     ride(name:string){ride=name;quit();menu()},
     quit,
-    target:()=>route>=0&&!done?courses[route][next]:undefined,
+    target:()=>active&&!done?gates[next]:undefined,
     update(dt:number,v:Vehicle){
-      if(route<0)return
+      if(!active)return
       time+=dt
       el('countdown').hidden=time>.8
       el('countdown').textContent=time<0?String(Math.ceil(-time)):'GO'
       if(done)return
-      const gates=courses[route]
       // Hold the vehicle on the start line through the countdown; it may still rev.
       if(time<0){
         home??={pos:v.pos.clone(),angle:v.angle}
@@ -90,9 +100,9 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
       curtain.opacity=.6+.25*Math.sin(time*5)
       if(next===gates.length){
         done=true;gate.visible=false
-        const old=best(route),record=!old||time<old
-        if(record)localStorage.setItem(key(route),String(time))
-        el('trialName').textContent='Finish • '+routes[route].name
+        const old=best(),record=!old||time<old
+        if(record)localStorage.setItem(key(),String(time))
+        el('trialName').textContent='Finish • '+route.name
         el('trialBest').textContent=record?(old?`New best! ${(time-old).toFixed(2)} s`:'New best!'):`Best ${clock(old)} • +${(time-old).toFixed(2)} s`
         el('trial').classList.add('done');menu()
       }

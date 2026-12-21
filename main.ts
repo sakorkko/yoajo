@@ -819,14 +819,13 @@ function render(dt:number){
   }else if(v.sled){
     sled!.camera(camera,v,orbit,view,tuning,pitch)
   }else{
-    const swing=1-T.MathUtils.smoothstep(Math.abs(v.slip),.04,.46)
-    const follow=angle+orbit+(view===2?0:lift*swing*(v.cycling?.41:v.bus?-.74:.66)-v.slip*.85)
+    const follow=angle+orbit+(view===2?0:-v.slip*.85)
     const hood=!tuning&&view===2
-    const back=v.bus?(hood?-6.24:(tuning?15:view?20:14+lift*3.5)+Math.max(0,1-camera.aspect)*10):v.cycling?(hood?-.27:tuning?3.2:view?6:4.45):hood?-1.35:(tuning?6.7:view?10:6.85)+Math.max(0,1-camera.aspect)*4.5
-    const height=v.bus?(hood?2.54+lift*6:tuning?3.5:view?8:4.85+lift*1.6):v.cycling?(hood?1.64+lift*.28:tuning?1.22:view?3.1:1.98):hood?1.39+lift*.54:tuning?1.62:view?4.6:2.48
+    const back=v.bus?(hood?-6.24:(tuning?15:view?20:14)+Math.max(0,1-camera.aspect)*10):v.cycling?(hood?-.27:tuning?3.2:view?6:4.45):hood?-1.35:(tuning?6.7:view?10:6.85)+Math.max(0,1-camera.aspect)*4.5
+    const height=v.bus?(hood?2.54+lift*6:tuning?3.5:view?8:4.85):v.cycling?(hood?1.64+lift*.28:tuning?1.22:view?3.1:1.98):hood?1.39+lift*.54:tuning?1.62:view?4.6:2.48
     camera.position.set(p.x-Math.sin(follow)*back,p.y+height-pitch*back*.5,p.z+Math.cos(follow)*back)
     const look=tuning?0:v.bus&&hood?17:5.5
-    const aim=v.bus?(hood?1.7+lift*7:1.75+lift*2.35):tuning?.78:hood?1.08+lift*1.35:v.cycling?.94+lift*.24:1.28
+    const aim=v.bus?(hood?1.7+lift*7:1.75):tuning?.78:hood?1.08+lift*1.35:v.cycling?.94+lift*.24:1.28
     camera.lookAt(p.x+Math.sin(follow)*look,p.y+aim+pitch*look*.5,p.z-Math.cos(follow)*look)
   }
   if(!walker.active&&!flying&&!tuning){

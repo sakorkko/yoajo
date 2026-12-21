@@ -1,8 +1,9 @@
 import {paint} from './stage.js'
 import * as T from 'three/webgpu'
+import {abs,attribute,cameraPosition,clamp,dot,exp,float,fract,length,max,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,sin,smoothstep,texture,time,uv,vec2,vec3} from 'three/tsl'
 import town from './town.js'
 import {altitude} from './elevation.js'
-import {frost} from './season.js'
+import {frost,snow} from './season.js'
 import {houses,type Look} from './houses.js'
 import {bank,busShelter,healthcentre,jokikullero,kirppis,kmarket,kurkiareena,lampolaitos,liikekeskus,lukio,metsatalo,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieEast,paivakotiShed,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloAhontieValkoinen,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloKolhikontie,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seo,seurantalo,tervolansahko,toimintakeskus,townhall,valkotalo,vanhaKauppa} from './models.js'
 
@@ -206,6 +207,106 @@ function style(kind:string,name:string,size:number,variant:number):Look{
   return ['home',variant%6===5?'plaster':'siding',wall,roof,trim,large?5.05:2.79,variant%4===0?.37:.55]
 }
 
+// Deterministic integer hash so window states stay identical every load and independent of array order.
+function winHash(a:number,b:number){
+  let h=Math.imul(a|0,0x27d4eb2d)^Math.imul(b|0,0x165667b1)
+  h=Math.imul(h^(h>>>15),0x85ebca6b)
+  h=Math.imul(h^(h>>>13),0xc2b2ae35)
+  return ((h^(h>>>16))>>>0)/4294967296
+}
+
+// Per-window TSL shader: dark sky-reflecting glass, varied lit interiors with procedural curtains/blinds,
+// slow irregular TV flicker driven by `time`, and winter-only candle arches (kynttelikkö) / fairy light rows.
+// `win` attribute: (localU, localV, seed 0..1, mode 0..7).
+// Modes: 0=dark, 1=lit, 2=TV, 3=dark+arch, 4=dark+fairy, 5=lit+arch, 6=lit+fairy, 7=storefront.
+function windowMaterial(interiors:T.Texture){
+  const m=new T.MeshStandardNodeMaterial({vertexColors:true})
+  const w=attribute<'vec4'>('win','vec4')
+  const lu=w.x,lv=w.y,s=w.z,mode=w.w
+  const h1=fract(s.mul(13.73).add(.17))
+  const h2=fract(s.mul(29.41).add(.53))
+  const h3=fract(s.mul(47.19).add(.31))
+  const h4=fract(s.mul(71.83).add(.11))
+
+  const isDark=mode.lessThan(.5).or(mode.greaterThan(2.5).and(mode.lessThan(4.5)))
+  const isTv=mode.greaterThan(1.5).and(mode.lessThan(2.5))
+  const isShop=mode.greaterThan(6.5)
+  const hasArch=mode.greaterThan(2.5).and(mode.lessThan(3.5)).or(mode.greaterThan(4.5).and(mode.lessThan(5.5)))
+  const hasFairy=mode.greaterThan(3.5).and(mode.lessThan(4.5)).or(mode.greaterThan(5.5).and(mode.lessThan(6.5)))
+
+  // Dark glass reflects the night sky gradient with Fresnel; winter snow slightly brightens and cools the sky.
+  const V=normalize(cameraPosition.sub(positionWorld))
+  const N=normalize(normalWorldGeometry)
+  const fres=pow(clamp(float(1).sub(max(0,dot(N,V))),0,1),float(3))
+  const R=reflect(V.negate(),N)
+  const skyHoriz=mix(vec3(.042,.078,.155),vec3(.062,.112,.215),snow)
+  const skyTop=mix(vec3(.008,.020,.058),vec3(.016,.036,.095),snow)
+  const skyRefl=mix(skyHoriz,skyTop,clamp(R.y.mul(1.8).add(.18),0,1))
+  const glint=smoothstep(float(.16),float(0),abs(lu.mul(.7).add(lv.mul(.6)).sub(.72))).mul(.055)
+  const topSheen=smoothstep(float(0),float(.95),lv).mul(.045)
+  const darkBlind=smoothstep(float(.62),float(.65),h2).mul(smoothstep(lv.sub(.02),lv,mix(.44,.80,h1)))
+  const darkEm=vec3(.012,.018,.030).add(skyRefl.mul(mix(.46,1.45,fres))).add(vec3(.065,.095,.145).mul(glint.add(topSheen))).mul(darkBlind.mul(-.32).add(1))
+
+  // Lit interiors tinted by vertex colour with brightness variance and procedural curtains/blinds.
+  const tex=texture(interiors,uv()).rgb
+  const col=attribute<'vec3'>('color','vec3')
+  const blindOn=h1.greaterThan(.64).and(isShop.not())
+  const blindEdge=mix(.46,.78,h2)
+  const slats=sin(lv.mul(82)).mul(.07).add(.93)
+  const blindMask=blindOn.select(mix(float(1),float(.26).mul(slats),smoothstep(blindEdge.sub(.03),blindEdge.add(.02),lv)),float(1))
+  const drapeOn=h2.lessThan(.44).and(blindOn.not()).and(isShop.not())
+  const drapeW=mix(.13,.26,h3)
+  const folds=sin(lu.mul(64).add(h1.mul(6.28))).mul(.09).add(.91)
+  const drapeEdge=smoothstep(drapeW.add(.02),drapeW.sub(.02),lu).max(smoothstep(float(1).sub(drapeW).sub(.02),float(1).sub(drapeW).add(.02),lu))
+  const drapeMask=drapeOn.select(mix(float(1),float(.32).mul(folds),drapeEdge),float(1))
+  const mask=blindMask.mul(drapeMask)
+  const vign=mix(float(.72),float(1),smoothstep(float(0),float(.08),lu).mul(smoothstep(float(1),float(.92),lu)).mul(smoothstep(float(0),float(.09),lv)).mul(smoothstep(float(1),float(.90),lv)))
+  const bright=isShop.select(mix(.82,1.06,h1),mix(.50,1.18,h1))
+  // Slightly dim lit rooms behind winter Christmas lights so candle arches stand out clearly.
+  const xmasDim=hasArch.or(hasFairy).select(mix(float(1),float(.42),snow),float(1))
+  const litEm=tex.mul(col).mul(bright).mul(mask).mul(vign).mul(xmasDim).mul(.94)
+
+  // Slow irregular bluish TV flicker driven solely by the `time` uniform.
+  const t=time.add(h4.mul(62.83))
+  const raw=sin(t.mul(1.73)).mul(.35).add(sin(t.mul(2.87).add(1.3)).mul(.28)).add(sin(t.mul(4.19).add(2.7)).mul(.22)).add(sin(t.mul(.89).add(4.1)).mul(.15))
+  const tvPulse=smoothstep(float(-.42),float(.52),raw)
+  const tvCol=mix(vec3(.26,.52,1),vec3(.56,.78,1),sin(t.mul(1.27).add(.9)).mul(.5).add(.5))
+  const tvEm=tex.mul(vec3(.16,.15,.18).add(tvCol.mul(mix(.34,1.02,tvPulse)))).mul(mask).mul(vign).mul(.92)
+
+  // Winter-only Finnish 7-arm candle arch (kynttelikkö), placed in one half-pane clear of the centre mullion.
+  const ax=h3.lessThan(.5).select(float(.26),float(.74))
+  let archGlow:T.Node<'float'>=float(0),archBody:T.Node<'float'>=float(0)
+  for(let k=-3;k<=3;k++){
+    const bx=ax.add(k*.052),by=float(.365-Math.abs(k)*.056)
+    const d=length(vec2(lu.sub(bx).mul(1.19),lv.sub(by)))
+    archGlow=archGlow.add(smoothstep(float(.021),float(.005),d).mul(1.35)).add(exp(d.mul(-17)).mul(.26))
+    const stalk=smoothstep(float(.009),float(.003),abs(lu.sub(bx))).mul(smoothstep(float(.05),float(.065),lv)).mul(smoothstep(by.sub(.008),by.sub(.02),lv))
+    archBody=archBody.max(stalk)
+  }
+  const archBase=smoothstep(float(.185),float(.172),abs(lu.sub(ax))).mul(smoothstep(float(.035),float(.048),lv)).mul(smoothstep(float(.085),float(.072),lv))
+  archBody=archBody.max(archBase)
+  const archEm=vec3(1,.78,.42).mul(archGlow).add(vec3(.36,.28,.18).mul(archBody))
+
+  // Winter-only row of 8 warm fairy points avoiding the centre mullion at u=0.5.
+  const fy=h3.lessThan(.5).select(float(.62),float(.16))
+  let fairyGlow:T.Node<'float'>=float(0)
+  for(const u of [.10,.21,.32,.42,.58,.68,.79,.90]){
+    const sag=0.03*(1-((u-.5)*2)**2)
+    const d=length(vec2(lu.sub(u).mul(1.19),lv.sub(fy.sub(sag))))
+    fairyGlow=fairyGlow.add(smoothstep(float(.016),float(.003),d).mul(1.25)).add(exp(d.mul(-25)).mul(.20))
+  }
+  const fairyEm=vec3(1,.82,.48).mul(fairyGlow)
+
+  const xmasEm=hasArch.select(archEm,hasFairy.select(fairyEm,vec3(0))).mul(snow)
+  const baseEm=isDark.select(darkEm,isTv.select(tvEm,litEm))
+
+  m.colorNode=isDark.select(vec3(.04,.06,.09),vec3(.02))
+  m.roughnessNode=isDark.select(float(.14),float(.78))
+  m.metalnessNode=isDark.select(float(.16),float(0))
+  m.emissiveNode=baseEm.add(xmasEm)
+  return m
+}
+
 // Each mesh covers one material in one city block so frustum and shadow passes can cull it.
 export function addBuildings(scene:T.Scene){
   const maps=textures(),chunks=new Map<string,typeof chunk>(),colors=new Map<number,number[]>()
@@ -214,10 +315,10 @@ export function addBuildings(scene:T.Scene){
     brick:new T.MeshStandardMaterial({map:maps.brick,vertexColors:true,roughness:.94}),
     plaster:new T.MeshStandardMaterial({map:maps.plaster,vertexColors:true,roughness:1}),
     metal:new T.MeshStandardMaterial({map:maps.metal,vertexColors:true,roughness:.66,metalness:.20,side:T.DoubleSide}),
-    glass:new T.MeshStandardMaterial({map:maps.glass,vertexColors:true,roughness:.39}),
+    glass:windowMaterial(maps.interiors),
     signs:new T.MeshBasicMaterial({map:maps.signMap,vertexColors:true}),
     rooms:new T.MeshBasicMaterial({map:maps.interiors,vertexColors:true}),
-    glow:new T.MeshBasicMaterial({map:maps.glow,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.32}),
+    glow:new T.MeshBasicMaterial({map:maps.glow,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.22}),
     solid:new T.MeshStandardMaterial({vertexColors:true,roughness:.85}),
   }
   for(const m of [materials.metal,materials.solid])frost(m)
@@ -226,14 +327,15 @@ export function addBuildings(scene:T.Scene){
   const trimGeometry=new T.BoxGeometry()
   const trimMaterial=new T.MeshStandardMaterial({roughness:.84})
   const dummy=new T.Object3D()
-  let chunk:{surfaces:Map<Material,{p:number[],uv:number[],rgb:number[]}>,trim:[T.Matrix4,number][]}
-  function polygon(material:Material,vertices:number[][],uv:number[][],color:number){
-    if(!chunk.surfaces.has(material))chunk.surfaces.set(material,{p:[],uv:[],rgb:[]})
+  let chunk:{surfaces:Map<Material,{p:number[],uv:number[],rgb:number[],win?:number[]}>,trim:[T.Matrix4,number][]}
+  function polygon(material:Material,vertices:number[][],uv:number[][],color:number,win?:number[][]){
+    if(!chunk.surfaces.has(material))chunk.surfaces.set(material,{p:[],uv:[],rgb:[],...(material==='glass'?{win:[]}:{})})
     const dest=chunk.surfaces.get(material)!
     if(!colors.has(color))colors.set(color,new T.Color(color).toArray())
     const tint=colors.get(color)!
     for(let i=1;i<vertices.length-1;i++)for(const j of [0,i,i+1]){
       dest.p.push(...vertices[j]);dest.uv.push(...uv[j]);dest.rgb.push(...tint)
+      if(dest.win)dest.win.push(...(win?win[j]:[0,0,0,0]))
     }
   }
   const fullUV=[[0,0],[0,1],[1,1],[1,0]]
@@ -307,13 +409,22 @@ export function addBuildings(scene:T.Scene){
     const base=altitude((front.a[0]+front.b[0])/2,(front.a[1]+front.b[1])/2)-.76
     const cool=!name&&variation%2===0
     const shopLight=cool?0xc0f4ff:0xffcf94
-    let seed=variation
-    const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-    for(const e of edges){
+    const bSeed=Math.imul(Math.round(cx*10),73856093)^Math.imul(Math.round(cz*10),19349663)
+    const homeRate=.34+winHash(bSeed,1)*.18
+    const tvHome=use==='home'&&winHash(bSeed,2)<1/12
+    const xmasHome=use==='home'&&winHash(bSeed,3)<.25
+    let tvPlaced=false,xmasPlaced=false
+    const warmPalette=[0xffba6b,0xffae52,0xffd99c,0xffe5bc,0xf0a860,0xe39e5c,0xffcc88,0xffdfa8,0xf2b574,0xbad8ff]
+    for(const [edgeIdx,e] of edges.entries()){
       const {a,b,w,dx,dz}=e
       const frame=(u:number,y:number,depth:number)=>[a[0]+dx*u+dz*depth,base+y,a[1]+dz*u-dx*depth]
-      function face(x:number,y:number,width:number,tall:number,depth:number,material:Material,color:number,uv=fullUV){
-        polygon(material,[frame(x,y,depth),frame(x,y+tall,depth),frame(x+width,y+tall,depth),frame(x+width,y,depth)],uv,color)
+      function face(x:number,y:number,width:number,tall:number,depth:number,material:Material,color:number,uv=fullUV,win?:number[][]){
+        polygon(material,[frame(x,y,depth),frame(x,y+tall,depth),frame(x+width,y+tall,depth),frame(x+width,y,depth)],uv,color,win)
+      }
+      function pane(x:number,y:number,width:number,tall:number,depth:number,tile:number,color:number,seed:number,mode:number){
+        const u=(tile%4)/4+.003,v=.75-Math.floor(tile/4)/4+.003
+        const win=[[0,0,seed,mode],[0,1,seed,mode],[1,1,seed,mode],[1,0,seed,mode]]
+        face(x,y,width,tall,depth,'glass',color,[[u,v],[u,v+.244],[u+.244,v+.244],[u+.244,v]],win)
       }
       function box(x:number,y:number,w:number,h:number,depth:number,t:number,color:number){
         trimBox(frame(x,y,depth),-Math.atan2(dz,dx),w,h,t,color)
@@ -335,10 +446,9 @@ export function addBuildings(scene:T.Scene){
       const frontFace=e===front
       const storefront=use==='shop'&&frontFace
       const civic=use==='civic'
-      function interior(x:number,y:number,width:number,tall:number,tile:number,color:number){
-        const u=(tile%4)/4+.003,v=.75-Math.floor(tile/4)/4+.003
-        face(x,y,width,tall,.046,'rooms',color,[[u,v],[u,v+.244],[u+.244,v+.244],[u+.244,v]])
-        face(x-width*.56,y-tall*.55,width*2.12,tall*2.1,.105,'glow',color)
+      function interior(x:number,y:number,width:number,tall:number,tile:number,color:number,seed=.5,mode=1,glowColor=color){
+        pane(x,y,width,tall,.046,tile,color,seed,mode)
+        face(x-width*.56,y-tall*.55,width*2.12,tall*2.1,.105,'glow',glowColor)
       }
       if(use==='home'&&road.distance<90){
         for(const x of [.07,w-.07])box(x,(top(x)+.1)/2,.135,top(x)-.3,.018,.065,trim)
@@ -362,13 +472,13 @@ export function addBuildings(scene:T.Scene){
           const dw=use==='shed'?Math.min(w-.35,2.65):storefront?Math.min(spacing-.11,1.63):1.03
           face(centre-dw/2-.078,.12,dw+.156,2.16,.031,'solid',trim)
           if(storefront){
-            interior(centre-dw/2,.12,dw,2.08,13,shopLight)
+            interior(centre-dw/2,.12,dw,2.08,13,shopLight,winHash(bSeed,edgeIdx*97+k*17+7),7)
             face(centre-.04,.15,.08,2.03,.070,'solid',trim)
             face(centre-dw/2,.48,dw,.052,.072,'solid',trim)
           }else{
             face(centre-dw/2,.12,dw,2.08,.051,'siding',0x575955)
             if(use==='home'){
-              face(centre-.33,1.31,.66,.64,.065,'glass',0xa6c0cd)
+              pane(centre-.33,1.31,.66,.64,.065,0,0xa6c0cd,winHash(bSeed,edgeIdx*131+k*19),0)
               box(centre,2.36,1.72,.12,.49,1.02,roof)
               if(variation%3){
                 box(centre-.71,1.88,.18,.32,.1,.18,0x443d3c)
@@ -393,12 +503,28 @@ export function addBuildings(scene:T.Scene){
           if(floor>=floors&&(use!=='home'||y+tall+.15>Math.min(top(x),top(x+ww))))continue
           face(x-.092,y-.067,ww+.184,tall+.146,.018,'solid',0x72695f)
           face(x-.064,y-.041,ww+.128,tall+.103,.032,'solid',trim)
+          const wid=edgeIdx*97+floor*31+k*7
+          const wSeed=winHash(bSeed,wid+19)
+          const litRoll=winHash(bSeed,wid+101)
+          const colRoll=winHash(bSeed,wid+211)
+          const tileRoll=winHash(bSeed,wid+307)
+          const xmasRoll=winHash(bSeed,wid+503)
+          const arch=winHash(bSeed,wid+607)<.65
           if(storefront){
-            interior(x,y,ww,tall,12+Math.floor(random()*4),shopLight)
-          }else if(random()<(civic?.14:use==='shop'?.09:.23+variation%5*.055)){
-            const light=[0xffbf76,0xffdb9c,0xf09b54,0xadceec,0xffe6c6,0xda8b51][Math.floor(random()*6)]
-            interior(x,y,ww,tall,Math.floor(random()*12),light)
-          }else face(x,y,ww,tall,.042,'glass',variation%3===0?0xcad3cd:0xe6e7dc)
+            interior(x,y,ww,tall,12+Math.floor(tileRoll*4),shopLight,wSeed,7)
+          }else{
+            const litRate=civic||use==='shop'?.58:use==='home'?homeRate:.10
+            const wantTv=tvHome&&!tvPlaced&&floor===0&&(frontFace||edgeIdx>=edges.length-1)
+            const lit=wantTv||litRoll<litRate
+            const wantXmas=xmasHome&&!wantTv&&(frontFace&&floor===0&&(!xmasPlaced||xmasRoll<.55)||!frontFace&&floor===0&&xmasRoll<.28||floor===1&&xmasRoll<.15)
+            const mode=wantTv?2:wantXmas?(lit?(arch?5:6):(arch?3:4)):lit?1:0
+            if(wantTv)tvPlaced=true
+            if(wantXmas&&frontFace&&floor===0)xmasPlaced=true
+            if(lit){
+              const light=warmPalette[Math.floor(colRoll*warmPalette.length)]
+              interior(x,y,ww,tall,Math.floor(tileRoll*12),light,wSeed,mode,wantTv?0x6d9cff:light)
+            }else pane(x,y,ww,tall,.042,0,variation%3===0?0xcad3cd:0xe6e7dc,wSeed,mode)
+          }
           face(centre-.023,y,.046,tall,.063,'solid',trim)
           if(!storefront)face(x,y+tall*.72,ww,.038,.057,'solid',trim)
           if(road.distance<68)box(centre,y-.071,ww+.193,.066,.053,.088,trim)
@@ -477,6 +603,7 @@ export function addBuildings(scene:T.Scene){
       geometry.setAttribute('position',new T.Float32BufferAttribute(data.p,3))
       geometry.setAttribute('uv',new T.Float32BufferAttribute(data.uv,2))
       geometry.setAttribute('color',new T.Float32BufferAttribute(data.rgb,3))
+      if(data.win)geometry.setAttribute('win',new T.Float32BufferAttribute(data.win,4))
       geometry.computeVertexNormals()
       const mesh=new T.Mesh(geometry,materials[material])
       mesh.name=`${key} ${material}`

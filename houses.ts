@@ -253,4 +253,7 @@ export const houses:Record<number,Look>={
   315:['shed','siding',0x8a3430,0x5e5854,0xedeae2,2.2,.3],
   // Seitasaarentie (garden shed)
   227:['home','siding',0xd5ccb8,0x3a3736,0xf2f0ea,2.1,.45],
+  // Kolhikontie (carport end and lakeside kota)
+  243:['shed','siding',0xede5c6,0x524e4b,0xf2f2ee,2.7,.28],
+  242:['shed','siding',0x353c40,0x282c30,0xb8a890,2.0,.75],
 }

@@ -39,8 +39,8 @@ async function build(file) {
     // Player cars keep their node hierarchy so car.ts can pivot and turn the wheel_* groups.
     const hasWheels = doc.getRoot().listNodes().some(n => n.getName().startsWith('wheel_'))
     const steps = hasWheels
-      ? [dedup(), weld(), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' })]
-      : [dedup(), flatten(), join(), weld(), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' })]
+      ? [dedup(), weld(), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }), meshopt({ encoder: MeshoptEncoder, level: 'high' })]
+      : [dedup(), flatten(), join(), weld(), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }), meshopt({ encoder: MeshoptEncoder, level: 'high' })]
     await doc.transform(...steps)
     await io.write(tmp, doc)
     fs.renameSync(tmp, dst)

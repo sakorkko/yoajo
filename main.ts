@@ -721,7 +721,7 @@ const worldWeather=()=>{
 }
 
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
-  cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?'Ice track':onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?'Off road':road.street.name
+  cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?'Ice track':onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?cover(p.x,p.z,p.y)==='road'?'Service road':'Off road':road.street.name
 function hud(gas:boolean,slide:boolean){
   if(lastMap<0||Math.abs(lastMap-v.km)>.00025||ride===heli&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target());lastMap=v.km}
   el('street').textContent=ride===heli&&heli?.height?'Airborne':streetName(v.pos,v.road!)

@@ -226,8 +226,9 @@ export const houses:Record<number,Look>={
   84:['shed','siding',0xeceae2,0x7c7a74,0xf2f0ea,2.7,.28],
   // Kympintie
   332:['shed','siding',0xf2e6bc,0x6d5244,0xf2f0ea,2.6,.35],
-  // Museotie
-  105:['home','siding',0x7a2d2d,0x4a3f3a,0xeeeae2,2.8,.6],
+  // Museotie (house and its north wing)
+  105:['home','siding',0xd5d5d2,0x343032,0x44322e,3.4,.72],
+  387:['home','siding',0xd5d5d2,0x282b30,0x44322e,2.4,.42],
   // Päiväkodintie
   163:['shed','siding',0xeeeeea,0x6e4a3c,0xf4f4f0,2.5,.35],
   164:['shed','siding',0xeeeeea,0x6e4a3c,0xf4f4f0,2.5,.35],

@@ -3,7 +3,7 @@ import {altitude} from './elevation.js'
 import {centreSpan, kerbOffset, outer, paint, point} from './stage.js'
 import {hedges, inTreeData, loadTrees, type TreeKind} from './trees.js'
 import * as THREE from 'three/webgpu'
-import {abs,float,mix,mx_noise_float,normalWorldGeometry,positionWorld,smoothstep,vec3} from 'three/tsl'
+import {abs,faceDirection,float,mix,mx_noise_float,normalWorldGeometry,positionWorld,smoothstep,texture,uv,vec3,vec4,vertexColor} from 'three/tsl'
 import {frost,snow,white} from './season.js'
 
 const tau = Math.PI * 2
@@ -159,10 +159,69 @@ function spruceWallTexture(fir: THREE.Texture) {
   })
 }
 
+// Dense leafless woody twig texture for deciduous hedges in winter (no canvas filters, drawn once).
+function twigHedgeTexture() {
+  const tex = paint(256, 256, (c, w, h) => {
+    c.clearRect(0, 0, w, h)
+    const rand = randomSource(5291)
+    c.lineCap = 'round'
+    // Multi-segment crooked woody stems with forks so the texture reads as bare branches, not straight straw.
+    const drawBranch = (x0: number, y0: number, ang: number, len: number, width: number, color: string, depth: number) => {
+      const segs = depth > 0 ? 3 : 2
+      const step = len / segs
+      let x = x0, y = y0, a = ang
+      c.strokeStyle = color
+      c.lineWidth = width
+      c.beginPath()
+      c.moveTo(x, y)
+      for (let s = 0; s < segs; s++) {
+        a += (rand() - .5) * .48
+        const nx = x + Math.sin(a) * step, ny = y - Math.cos(a) * step
+        c.lineTo(nx, ny)
+        if (depth > 0 && rand() < (s ? .78 : .45)) {
+          const fa = a + (rand() < .5 ? -1 : 1) * (.42 + rand() * .58)
+          drawBranch(nx, ny, fa, len * (.34 + rand() * .26), Math.max(.85, width * .62), color, depth - 1)
+          c.strokeStyle = color
+          c.lineWidth = width
+          c.beginPath()
+          c.moveTo(nx, ny)
+        }
+        x = nx; y = ny
+      }
+      c.stroke()
+    }
+    const core = ['#201c1a', '#292420', '#332c27']
+    const mid = ['#403731', '#4d433b', '#5a4f46']
+    const fine = ['#6c6158', '#7c7269', '#94969b']
+    // Feathered oval density so cards merge into a continuous shrub mass without hard rectangular cuts.
+    const pickBase = (yMin: number, yMax: number, xPad: number) => {
+      const u = xPad + rand() * (1 - xPad * 2)
+      const dome = Math.sin(u * Math.PI)
+      const y = h * (yMax - rand() * (yMax - yMin) * (.48 + .52 * dome))
+      return [u * w, y, (u - .5) * .7] as const
+    }
+    for (let i = 0; i < 110; i++) {
+      const [x, y, lean] = pickBase(.28, 1.0, .06)
+      drawBranch(x, y, lean + (rand() - .5) * 1.1, h * (.22 + rand() * .26), 2.8 + rand() * 3.0, core[Math.floor(rand() * core.length)], 1)
+    }
+    for (let i = 0; i < 105; i++) {
+      const [x, y, lean] = pickBase(.18, .96, .04)
+      drawBranch(x, y, lean + (rand() - .5) * 1.3, h * (.16 + rand() * .22), 1.6 + rand() * 1.8, mid[Math.floor(rand() * mid.length)], 2)
+    }
+    for (let i = 0; i < 140; i++) {
+      const [x, y, lean] = pickBase(.08, .90, .03)
+      const col = y < h * .38 && rand() < .34 ? fine[2] : fine[Math.floor(rand() * 2)]
+      drawBranch(x, y, lean + (rand() - .5) * 1.5, h * (.09 + rand() * .14), .85 + rand() * .95, col, 1)
+    }
+  })
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping
+  return tex
+}
+
 // Build clipped spruce hedges (opaque tapered core + fine needle relief cards + solid obstacle) and leafy hedges.
 function addHedges(
   woodland: THREE.Group,
-  foliage: THREE.MeshLambertNodeMaterial[],
+  leafyHedge: THREE.MeshLambertNodeMaterial,
   spruceWall: THREE.MeshLambertNodeMaterial,
   spruceCard: THREE.MeshLambertNodeMaterial,
   random: () => number,
@@ -398,8 +457,8 @@ function addHedges(
             pushCard(
               b,
               sx + nx * out + tx * jit, py - ch * .35, sz + nz * out + tz * jit,
-              tx * cw + nx * side * .12, (random() - .5) * .14, tz * cw + nz * side * .12,
-              nx * side * .18, ch, nz * side * .18,
+              tx * cw + nx * side * .03, (random() - .5) * .10, tz * cw + nz * side * .03,
+              nx * side * .08, ch, nz * side * .08,
               c0, c1,
             )
           }
@@ -407,12 +466,12 @@ function addHedges(
         const l = (.88 + .32 * random())
         const c0: [number, number, number] = [l * .85 * tr, l * .85 * tg, l * .85 * tb]
         const c1: [number, number, number] = [l * 1.30 * tr, l * 1.30 * tg, l * 1.30 * tb]
-        const tilt = (random() - .5) * .25
+        const tilt = (random() - .5) * .04
         pushCard(
           b,
-          sx - nx * hw * .7, gy + height * (.88 + random() * .1), sz - nz * hw * .7,
+          sx - nx * hw * .7, gy + height * (.89 + random() * .03), sz - nz * hw * .7,
           tx * stepLen * .75, tilt, tz * stepLen * .75,
-          nx * width * .75, .14 + random() * .14, nz * width * .75,
+          nx * width * .75, .04 + random() * .04, nz * width * .75,
           c0, c1,
         )
       }
@@ -458,7 +517,7 @@ function addHedges(
     geo.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3))
     geo.setIndex(b.idx)
     geo.computeVertexNormals()
-    const mesh = new THREE.Mesh(geo, kind === 0 ? spruceCard : foliage[kind])
+    const mesh = new THREE.Mesh(geo, kind === 0 ? spruceCard : leafyHedge)
     mesh.castShadow = true
     mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
@@ -485,6 +544,23 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
   frost(foliage[0], flat.mul(.6).add(clumps.mul(.35)).add(.1).clamp(), white.mul(.9))
   foliage[1].opacityNode = mix(float(1), smoothstep(-.05, .2, mx_noise_float(positionWorld.mul(2.3))), snow)
   frost(foliage[1], float(.92), mix(vec3(.17, .15, .14), white, flat.mul(.5).add(.25)))
+  // Dedicated leafy-hedge material: identical aspen leaves in summer, dense bare-twig mass with snow cap in winter.
+  const twigMap = twigHedgeTexture()
+  const fine = mx_noise_float(positionWorld.mul(5.3))
+  const topFace = smoothstep(.58, .84, normalWorldGeometry.y.mul(faceDirection))
+  const sideEdge = smoothstep(.5, .24, uv().y.sub(.5).abs())
+  // Continuous snow ridge across overlapping top cards (no per-card u border), broken up along the outer lips by noise.
+  const snowCap = topFace.mul(smoothstep(.08, .38, sideEdge.mul(.68).add(clumps.mul(.38)).add(fine.mul(.14)))).clamp()
+  const twigSample = texture(twigMap, uv())
+  const summerSample = texture(leaf, uv()).mul(vec4(vertexColor().rgb, 1))
+  const frostTint = smoothstep(.18, .72, clumps).mul(.20)
+  const twigCol = mix(twigSample.rgb.mul(clumps.mul(.24).add(.96)), vec3(.42, .45, .50), frostTint)
+  const capSnowCol = white.mul(clumps.mul(.10).add(.82).add(fine.mul(.05)))
+  const winterSample = vec4(mix(twigCol, capSnowCol, snowCap), twigSample.a.max(snowCap.mul(sideEdge.mul(1.8).clamp())))
+  const leafyHedge = new THREE.MeshLambertNodeMaterial({
+    side: THREE.DoubleSide, alphaTest: .44, alphaToCoverage: true,
+    colorNode: mix(summerSample, winterSample, snow),
+  })
   const spruceWall = new THREE.MeshLambertNodeMaterial({
     map: spruceWallTexture(fir), vertexColors: true,
   })
@@ -620,7 +696,7 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
   }
 
   // 4. Add surveyed spruce and leafy hedges.
-  addHedges(woodland, foliage, spruceWall, spruceCard, random, inRegion)
+  addHedges(woodland, leafyHedge, spruceWall, spruceCard, random, inRegion)
 }
 
 /* Adapted foliage and bark textures from EZ Tree

@@ -61,6 +61,9 @@ export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas,brake,hand,inp
   const ft=-capF*curve((fy*cos-x*sin)/ref,bite)*(stopping?.62:1)
   const fx=fl*cos-ft*sin,fs=fl*sin+ft*cos
 
+  // Slow driving is forgiving: the tyres dig in harder and the foot stays short of wheelspin, so the car always pulls
+  // away instead of grinding round on the spot.
+  const slow=1-smoothstep(Math.abs(v.speed),4,11),drive=1.25+.75*(1-smoothstep(Math.abs(v.speed),4,16))
   let push=0
   if(gas&&x>=-.4)push=s.foot*Math.min(c.force,c.power/Math.max(1,Math.abs(s.wheel)))
   else if(brake&&x<=.4&&x>-8)push=-.45*c.force
@@ -69,13 +72,13 @@ export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas,brake,hand,inp
   const inertia=c.mass*.09
   const pull=()=>{
     const sx=(s.wheel-x)/ref,sy=ry/ref,m=Math.hypot(sx,sy)||1e-9,f=capR*curve(m,bite)/m
-    return [1.25*f*sx,-f*sy] as const // treads bite harder along than across
+    return [drive*f*sx,-f*sy] as const // treads bite harder along than across
   }
   if(hand)s.wheel=damp(s.wheel,0,30,dt)
-  else s.wheel+=dt*(push-pull()[0])/(inertia+dt*1.25*capR*bite*1.45/ref)
-  // The rev limiter. Going straight at speed the driver feathers the throttle to just short of wheelspin.
+  else s.wheel+=dt*(push-pull()[0])/(inertia+dt*drive*capR*bite*1.45/ref)
+  // The rev limiter, and that feathered foot, which also holds back wheelspin on a straight.
   const revs=Math.max(10,Math.abs(x)*(1.25+.75*(1-calm)*Math.min(1,drift*2.5))+4)
-  const top=MathUtils.lerp(revs,Math.abs(x)*1.06+1,calm*smoothstep(x,5,12))
+  const top=MathUtils.lerp(revs,Math.abs(v.speed)*1.06+1,Math.max(slow,calm*smoothstep(x,5,12)))
   s.wheel=clamp(s.wheel,-top,top)
   const [rx,rs]=pull()
 
@@ -86,8 +89,8 @@ export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas,brake,hand,inp
   // What the tyres cannot catch in time: bleed off turning that only widens the slide, or that nobody asks for.
   const settle=Math.max(s.yaw*v.slip>0?6*wide:0,x>4?2.2*calm:0)
   s.yaw-=(s.yaw-ay/Math.max(4,Math.abs(x)))*Math.min(1,settle*dt)
-  const speed=Math.hypot(x,y),slow=(drag+extra+speed*speed*.0018)*dt
-  const keep=speed>slow?1-slow/speed:0
+  const speed=Math.hypot(x,y),loss=(drag+extra+speed*speed*.0018)*dt
+  const keep=speed>loss?1-loss/speed:0
   x*=keep;y*=keep
   if(!gas&&!brake&&speed<.15){v.speed=v.slip=0;return}
   const way=x<0?-1:1

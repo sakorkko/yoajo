@@ -61,3 +61,14 @@ test('every pro vehicle pulls away on every ground and backs up from a standstil
     expect(v.speed,car+' backing on '+on).toBeLessThan(-1)
   }
 })
+test('throttle and steering from a standstill pull away into a drift that gains speed, on any ground',()=>{
+  for(const car of ['coupe','w124'])for(const on of ['winter','snow','ice'] as const){
+    v.speed=v.slip=0
+    run(4,on,{gas:true,input:1},car)
+    const early=v.speed
+    expect(early,car+' on '+on).toBeGreaterThan(5)
+    run(6,on,{gas:true,input:1},car)
+    expect(v.speed,car+' on '+on).toBeGreaterThan(early+1)
+    expect(v.slip,car+' on '+on).toBeGreaterThan(.4)
+  }
+})

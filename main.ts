@@ -24,6 +24,7 @@ import {traffic} from './traffic.js'
 import {trials} from './trials.js'
 import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
+import {addPalju,paljuFlue} from './palju.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
 import {lighting} from './lights.js'
@@ -138,7 +139,8 @@ await loaded(.9,'placing')
 const lamps=streets(scene,models,streetLamps,guardRails,floor.asphalt,floor.lawn,paving[0])
 scenery(scene,models,bays)
 addYards(scene,models,yardProps)
-addSmoke(scene,chimneys)
+addPalju(scene,models)
+addSmoke(scene,[...chimneys,paljuFlue])
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})

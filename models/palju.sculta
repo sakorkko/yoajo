@@ -1,0 +1,93 @@
+# A stainless steel hot tub (palju) on concrete slabs, heated by a wood-fired stove beside it. Origin at the tub's centre on top of the slabs, ground just below z 0; the stove stands off +Y with its door facing +Y, the steps are off -X.
+# Tub 1.9 m across and 1.05 m high like Stoked Stainless' round 316 spa pool; stove 40 x 70 x 67 cm on legs with 2 m of flue like Koriks' external stove, in stainless throughout.
+# palju.ts brushes "inox", ripples "bathwater", lights "slabs" by the fire and moves "flames"; none of those four takes snow.
+def steel(m) = m | mat("inox", color=(0.62,0.63,0.64), metallic=1, roughness=0.3)
+def water(m) = m | mat("bathwater", color=(0.012,0.03,0.034), roughness=0.05)
+def slab(m) = m | mat("slabs", color=(0.21,0.21,0.205), roughness=0.92)
+def shade(m) = m | mat("shade", color=(0.035,0.036,0.04), metallic=0.3, roughness=0.6)
+def rubber(m) = m | mat("rubber", color=(0.02,0.02,0.022), roughness=0.55)
+def clip(m) = m | mat("clamps", color=(0.55,0.56,0.57), metallic=0.8, roughness=0.3)
+def red(m) = m | mat("lever", color=(0.55,0.05,0.04), roughness=0.4)
+def wood(m) = m | mat("wood", color=(0.36,0.235,0.14), roughness=0.8)
+def wood_side(m) = m | mat("wood_sides", color=(0.27,0.17,0.1), roughness=0.85)
+def soot(m) = m | mat("soot", color=(0.02,0.015,0.012), emissive=(0.16,0.03,0.004), roughness=0.4)
+def fire(m) = m | mat("embers", color=(0.3,0.08,0.01), emissive=(1,0.25,0.02), roughness=0.8)
+def flame(m) = m | mat("flames", color=(0.4,0.2,0.03), emissive=(1,0.62,0.16), roughness=0.8)
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+
+# Half-metre slabs with open joints, each a hair off level.
+slabs = slab(union([box(0.49,0.49,0.3,at=(-2.05+(k//9)*0.5,-1.15+k%9*0.5,-0.15-(k*7%4)*0.003)) for k in range(72)]))
+
+# Tub: rolled rim, three beads pressed into the shell, a recessed foot and an inner wall down past the waterline.
+def bead(z) = [(0.95,z-0.03),(0.957,z-0.02),(0.966,z-0.008),(0.966,z+0.008),(0.957,z+0.02),(0.95,z+0.03)]
+_rim = [(0.949,0.987),(0.961,0.999),(0.966,1.016),(0.961,1.033),(0.949,1.045),(0.932,1.050),(0.915,1.045),(0.903,1.033),(0.898,1.016),(0.903,0.999),(0.915,0.987)]
+tub = steel(revolve([(0.9,0.07),(0.94,0.07),(0.95,0.08)]+bead(0.24)+bead(0.52)+bead(0.8)+[(0.949,0.98)]+_rim+[(0.915,0.985),(0.915,0.7),(0.9,0.7)],segs=72) | smooth(50))
+foot = shade(cyl(0.88,0.07,segs=48,at=(0,0,0.035)))
+pads = steel(cyl(0.045,0.03,segs=12,at=(0.88,0,0.015)) | radial(8,r=0))
+weld = steel(union([box(0.006,0.012,0.87,at=(0.951,0,0.53)) | rot(0,0,a) for a in [52,232]]))
+surface = water(cyl(0.916,0.02,segs=48,at=(0,0,0.9)))
+# Inside: a skimmer slot above the water, and the warm water's inlet.
+skimmer = shade(box(0.16,0.01,0.05,at=(0,0.912,0.945)) | rot(0,0,-55))
+
+# A thermometer bobbing on the water.
+float_ring = red(cyl(0.032,0.022,segs=16,at=(0.35,0.3,0.915)))
+float_top = cyl(0.02,0.05,segs=12,at=(0.35,0.3,0.945)) | mat("float", color=(0.8,0.8,0.78), roughness=0.4)
+
+# Grab rail by the steps, on two flanged feet.
+rail = steel(union([tube([(-0.86,-0.42,0.72),(-0.96,-0.42,0.72),(-1.005,-0.42,0.73),(-1.03,-0.42,0.77),(-1.03,-0.42,1.33),(-1.022,-0.42,1.38),(-0.998,-0.42,1.422),(-0.96,-0.42,1.45),(-0.91,-0.42,1.462),(-0.84,-0.42,1.462),(-0.79,-0.42,1.45),(-0.752,-0.42,1.42),(-0.733,-0.42,1.375),(-0.734,-0.42,1.32),(-0.76,-0.42,1.05)],r=0.017,segs=10) | smooth(60), cyl(0.036,0.012,segs=16,axis=x,at=(-0.865,-0.42,0.72))]))
+
+# Drain at the foot: a stub, a ball valve with its red lever and a capped elbow.
+drain = steel(union([cyl(0.045,0.014,segs=16,axis=y,at=(0,-0.955,0.15)), cyl(0.021,0.12,segs=12,axis=y,at=(0,-1.0,0.15)), cyl(0.034,0.07,segs=8,axis=y,at=(0,-1.07,0.15)), cyl(0.021,0.08,segs=12,axis=y,at=(0,-1.13,0.15)), cyl(0.03,0.03,segs=6,axis=y,at=(0,-1.17,0.15)), cyl(0.012,0.05,segs=8,at=(0,-1.07,0.2))]) | rot(0,0,28))
+lever = red(union([box(0.13,0.02,0.006,at=(0.055,-1.07,0.226)), box(0.03,0.026,0.012,at=(0.115,-1.07,0.226))]) | rot(0,0,28))
+
+# Water pipes: a flange on the tub, black hose with two clamps, and the stove's stub. Cool water leaves low, hot returns high.
+_z = [0.24,0.6]
+_c = [(0,1.03,0.24),(0,1.13,0.24),(0,1.03,0.6),(0,1.13,0.6)]
+flanges = steel(union([cyl(0.068,0.012,segs=24,axis=y,at=[(0,0.955,z) for z in _z]), cyl(0.036,0.3,segs=16,axis=y,at=[(0,1.06,z) for z in _z])]+[cyl(0.006,0.01,segs=6,axis=y,at=[(0.053*cos(a*60),0.965,z+0.053*sin(a*60)) for z in _z]) for a in range(6)]) | smooth(40))
+hoses = rubber(cyl(0.044,0.15,segs=18,axis=y,at=[(0,1.08,z) for z in _z]) | smooth(40))
+clamps = clip(union([cyl(0.0475,0.014,segs=18,axis=y,at=_c), box(0.022,0.02,0.016,at=[(0.015,y,z+0.052) for (x,y,z) in _c])]))
+
+# Stove: an octagonal water jacket lying between a front and a back plate, on four legs.
+S = 1.21
+F = 1.88
+def octagon(w,h,c) = [(-w+c,-h),(w-c,-h),(w,-h+c),(w,h-c),(w-c,h),(-w+c,h),(-w,h-c),(-w,-h+c)]
+_body = extrude2d(octagon(0.19,0.32,0.09),0,F-S) | rot(90,0,0) | move(0,F,0.44)
+_front = extrude2d(octagon(0.21,0.34,0.095),0,0.012) | rot(90,0,0) | move(0,F+0.01,0.44)
+_l = [(-0.12,1.3),(0.12,1.3),(-0.12,1.8),(0.12,1.8)]
+_back = extrude2d(octagon(0.2,0.33,0.095),0,0.01) | rot(90,0,0) | move(0,S+0.01,0.44)
+stove = steel(union([_body,_front,_back,box(0.03,0.03,0.12,at=[(x,y,0.06) for (x,y) in _l]),box(0.06,0.06,0.006,at=[(x,y,0.003) for (x,y) in _l])]))
+bolts = clip(cyl(0.007,0.01,segs=6,axis="y",at=[(u,F+0.012,w) for (u,w) in [(-0.185,0.3),(0.185,0.3),(-0.185,0.58),(0.185,0.58),(-0.1,0.755),(0.1,0.755),(-0.1,0.125),(0.1,0.125)]]))
+stove_welds = steel(box(0.384,0.006,0.4,at=[(0,1.44,0.44),(0,1.66,0.44)]))
+
+# The door: a raised frame round the glass, hinges off +X, a wire handle off -X, and a warning-free ash drawer with louvres and its damper knob below.
+def on_front(x0,x1,z0,z1,d) = block(x0,x1,F,F+0.01+d,z0,z1)
+door = steel(union([on_front(-0.15,0.15,0.38,0.4,0.03),on_front(-0.15,0.15,0.6,0.62,0.03),on_front(-0.15,-0.125,0.38,0.62,0.03),on_front(0.125,0.15,0.38,0.62,0.03),on_front(-0.125,0.125,0.4,0.42,0.022),on_front(-0.125,0.125,0.58,0.6,0.022),on_front(-0.125,-0.105,0.4,0.6,0.022),on_front(0.105,0.125,0.4,0.6,0.022)]))
+hinges = steel(cyl(0.009,0.05,segs=10,at=[(0.158,F+0.028,0.42),(0.158,F+0.028,0.58)]))
+handle = shade(union([tube([(-0.14,F+0.04,0.5),(-0.14,F+0.075,0.5),(-0.185,F+0.085,0.5)],r=0.006,segs=8)]+[torus(0.012,0.0035,segs=10,rings=6,rot=(0,90,0),at=(-0.168-i*0.008,F+0.083,0.5)) for i in range(6)]))
+drawer = steel(union([on_front(-0.13,0.13,0.16,0.3,0.012), on_front(-0.09,0.09,0.262,0.27,0.026), on_front(-0.09,0.09,0.242,0.25,0.026)]))
+slots = shade(on_front(-0.09,0.09,0.25,0.262,0.016))
+knob = shade(union([cyl(0.022,0.022,segs=12,axis=y,at=(0.07,F+0.05,0.2)), cyl(0.008,0.03,segs=8,axis=y,at=(0.07,F+0.03,0.2)), cyl(0.016,0.02,segs=12,axis=y,at=(-0.07,F+0.03,0.2))]))
+
+# Behind the glass: a bed of embers, split logs and flames.
+glass = soot(on_front(-0.106,0.106,0.419,0.581,0.004))
+embers = fire(union([sphere(0.011+((k*7)%4)*0.003,segs=6,rings=4,at=(-0.092+k*0.0142,F+0.013,0.426+((k*5)%3)*0.005)) for k in range(14)]))
+def tongue(x,h,w,l) = extrude2d([(x-w,0.43),(x+w,0.43),(x+w*0.9,0.43+h*0.3),(x+w*0.35+l,0.43+h*0.65),(x+l*1.6,0.43+h),(x-w*0.3+l*0.6,0.43+h*0.6),(x-w,0.43+h*0.25)],0,0.003) | rot(90,0,0)
+flames = flame(union([tongue(x,h,0.026,l) for (x,h,l) in [(-0.07,0.09,0.008),(-0.028,0.13,-0.006),(0.015,0.115,0.01),(0.06,0.14,-0.008),(0.084,0.07,0.004)]]) | move(0,F+0.0175,0))
+logs = shade(union([cyl(0.013,0.15,segs=7,axis=x,rot=(0,8,0),at=(-0.02,F+0.012,0.442)), cyl(0.012,0.12,segs=7,axis=x,rot=(0,-14,0),at=(0.03,F+0.014,0.452))]))
+
+# Flue: collar, two sections with a lapped joint, a drilled heat guard round the lower one and a rain cap on three stays.
+Y = 1.7
+flue = steel(union([cyl(0.088,0.012,segs=24,at=(0,Y,0.766)), cyl(0.066,0.09,segs=24,at=(0,Y,0.8)), cyl(0.057,1.95,segs=24,at=(0,Y,1.8)), cyl(0.0605,0.09,segs=24,at=(0,Y,1.83)), cyl(0.0605,0.05,segs=24,at=(0,Y,2.74))]) | smooth(40))
+guard = steel(union([pipe(0.086,0.082,0.86) | move(0,Y,1.33), torus(0.085,0.005,segs=24,rings=6,at=[(0,Y,0.9),(0,Y,1.76)])]) | smooth(40))
+holes = shade(union([box(0.004,0.026,0.026,rot=(45,0,0),at=(0.086,0,0)) | rot(0,0,(k%12)*30+(k//12%2)*15) | move(0,Y,0.97+(k//12)*0.048) for k in range(192)]))
+cap = steel(union([cone(0.13,0.012,0.075,segs=24,at=(0,Y,2.885)), cyl(0.13,0.012,segs=24,at=(0,Y,2.845))]+[box(0.004,0.016,0.13,at=(0.058,0,0)) | rot(0,0,a) | move(0,Y,2.79) for a in [30,150,270]]))
+
+# Steps: three slatted treads between raked sides.
+def tread(z,x) = union([box(0.085,0.72,0.032,at=(x+i*0.095,0.1,z)) for i in range(3)])
+treads = wood(union([tread(0.27,-1.62),tread(0.53,-1.39),tread(0.79,-1.16)]))
+sides = wood_side(union([extrude2d([(-1.68,0),(-1.58,0),(-0.97,0.7),(-0.97,0.775),(-1.2,0.775),(-1.2,0.515),(-1.43,0.515),(-1.43,0.255),(-1.68,0.255)],0,0.035) | rot(90,0,0) | move(0,y,0) for y in [-0.21,0.445]] + [box(0.05,0.66,0.05,at=(-1.0,0.1,0.35)),box(0.06,0.035,0.76,at=[(-1.0,-0.22,0.38),(-1.0,0.42,0.38)])]))
+
+# A zinc ash bucket with its bail down, and three split logs ready by the door.
+bucket = clip(revolve([(0,0.01),(0.09,0.01),(0.093,0),(0.095,0.01),(0.125,0.24),(0.131,0.246),(0.128,0.252),(0.12,0.246),(0.092,0.03),(0,0.03)],segs=24) | smooth(40) | move(0.55,1.75,0))
+bail = shade(tube([(0.42,1.75,0.235),(0.44,1.83,0.225),(0.55,1.885,0.215),(0.66,1.83,0.225),(0.68,1.75,0.235)],r=0.004,segs=6))
+split = wood(union([cyl(0.055,0.33,segs=5,axis="x",rot=(0,0,r),at=(u,v,w)) for (u,v,w,r) in [(-0.5,1.75,0.05,12),(-0.48,1.87,0.05,-6),(-0.5,1.8,0.13,4)]]))

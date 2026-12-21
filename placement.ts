@@ -12,6 +12,7 @@ import {farmSolids} from './farm.js'
 import {kmarketBackSolids} from './kmarketBack.js'
 import {mastSolid} from './mast.js'
 import {hedgeSolids} from './nature.js'
+import {paljuSolids} from './palju.js'
 import {parkCars} from './scenery.js'
 import {parkingLampSolids} from './sports.js'
 import {obstacle,region,winterObstacle} from './surfaces.js'
@@ -32,7 +33,7 @@ export const bays=parkCars(nearest)
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
 for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...farmSolids])obstacle(...solid)
 for(const {car} of bays)if(car)obstacle(...car.solid)
-for(const solid of parkingLampSolids)obstacle(...solid)
+for(const solid of [...parkingLampSolids,...paljuSolids])obstacle(...solid)
 
 export const yardProps=placeYardProps()
 for(const {solid,winter} of yardProps)if(solid)winter?winterObstacle(...solid):obstacle(...solid,true)

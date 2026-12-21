@@ -261,4 +261,9 @@ export const houses:Record<number,Look>={
   // Kaasilantie (grey board sheds with tin roofs)
   452:['shed','siding',0x7a3a34,0xb4bdc2,0xe8e6e0,2.5,.5],
   457:['shed','siding',0x67655f,0x9aa5b2,0x7b7972,2.3,.55],
+  // Riiheläntie
+  396:['home','brick',0x8f4636,0x4a4340,0xf0ede4,2.8,.36],
+  397:['home','siding',0x7e2c28,0x43322d,0xf0ece4,3.2,.6],
+  446:['home','siding',0xe6dcbc,0x2b2a30,0xf2f0ea,3.5,.58], // white in 2011, behind trees since
+  447:['shed','siding',0xdcb868,0x35373d,0xf2f0ea,2.6,.5],
 }

@@ -25,7 +25,7 @@ scultaMaterial.emissiveNode=attribute<'vec3'>('glow','vec3')
 const rideMaterial=scultaMaterial.clone()
 frost(scultaMaterial)
 
-const keepNames=new Set(['paint','crane','onion','beacon'])
+const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames'])
 const noKeep=new Set<string>()
 function canBake(m:Material,keep:Set<string>):m is MeshStandardMaterial{
   const s=m as MeshStandardMaterial
@@ -212,6 +212,7 @@ const props=[
   'wheelie-bin',
   'snow-pile',
   'reindeer',
+  'palju',
   'tractor',
   'bale-stack',
   'maitolaituri',

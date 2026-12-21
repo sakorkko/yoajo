@@ -1,0 +1,90 @@
+# The yellow house at the end of Riiheläntie. Origin at the NE corner, +Y south along the east wall that faces the field, +X west into the yard. Dark sheet roof over a storey and a half, a lower strip of roof along the west side and a gabled porch in the middle of it.
+# Seen only from Itäpuolentie: the east wall and the south gable. The rest is guessed under the roofs of the orthophoto: the north gable copies the south one, and the west side keeps a blank wall for the firewood by the hot tub (palju.ts).
+def board(m) = m | mat("boards", color=(0.8,0.62,0.29), roughness=0.88)
+def groove(m) = m | mat("grooves", color=(0.6,0.45,0.2), roughness=0.92)
+def white(m) = m | mat("white", color=(0.88,0.87,0.83), roughness=0.7)
+def glass(m) = m | mat("glass", color=(0.05,0.065,0.085), emissive=(0.012,0.016,0.024), roughness=0.12)
+def lit(m) = m | mat("lit", color=(0.9,0.75,0.5), emissive=(0.62,0.42,0.19), roughness=0.4)
+def curtain(m) = m | mat("curtains", color=(0.85,0.8,0.7), emissive=(0.34,0.25,0.13), roughness=0.9)
+def tin(m) = m | mat("roof", color=(0.075,0.08,0.095), metallic=0.25, roughness=0.55)
+def dark(m) = m | mat("dark", color=(0.06,0.063,0.07), metallic=0.3, roughness=0.55)
+def concrete(m) = m | mat("concrete", color=(0.42,0.41,0.39), roughness=0.95)
+def plank(m) = m | mat("planks", color=(0.35,0.25,0.16), roughness=0.9)
+def door_mat(m) = m | mat("door", color=(0.24,0.12,0.07), roughness=0.6)
+def lamp(m) = m | mat("lamp", color=(1,0.85,0.6), emissive=(1,0.68,0.32), roughness=0.5)
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# Solids with the section p: (x,z) along the house, or (y,z) along the porch.
+def down(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+def across(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+L = 14.42
+W = 8.8
+P0 = 4.15
+P1 = 9.25
+PW = 10.43
+PM = 6.7
+
+# The main roof's ridge is at x 3.9; from x 7.8 it runs on at a lower pitch over the west strip.
+_section = [(0,0.35),(W,0.35),(W,3.72),(7.8,4.02),(3.9,6.5),(0,4.02)]
+_porch = [(P0,0.35),(P1,0.35),(P1,3.1),(PM,4.62),(P0,3.1)]
+walls = board(union([down(_section,0,L), across(_porch,5.5,PW)]))
+plinth = concrete(union([block(0.05,W-0.05,0.05,L-0.05,-1,0.36), block(W-0.2,PW-0.05,P0+0.05,P1-0.05,-1,0.36)]))
+# Upright boarding, a shadow line every 20 cm.
+grooves = groove(union([
+  box(W+0.012,0.014,3.62,at=[(W/2,0.11+k*0.2,2.17) for k in range(72)]) | cut(block(1,W-0.5,-1,L+1,0,7)) | intersect(block(-1,W+1,0,L,0.36,3.74)),
+  box(0.014,L+0.012,7,at=[(0.1+k*0.2,L/2,3.6) for k in range(44)]) | cut(block(-1,W+1,0.5,L-0.5,0,9)) | intersect(down([(0,0.36),(W,0.36),(W,3.7),(7.8,4),(3.9,6.48),(0,4)],-1,L+1)),
+  box(0.012,0.014,5,at=[(PW,P0+0.1+k*0.2,2.4) for k in range(25)]) | intersect(across([(P0,0.36),(P1,0.36),(P1,3.08),(PM,4.6),(P0,3.08)],9,11)),
+  box(0.014,P1-P0+0.012,2.7,at=[(8.95+k*0.2,PM,1.72) for k in range(8)]) | cut(block(8,11,P0+0.5,P1-0.5,0,9))]))
+
+# White boards: corners, the band under the gables' attic, eaves and barges.
+def corner(x,y) = box(0.15,0.15,3.7,at=(x,y,2.2))
+def cover(o,h,t) = [(-o,4.02-0.636*o+h),(3.9,6.5+h),(7.8,4.02+h),(W+o,3.72-0.3*o+h),(W+o,3.72-0.3*o+h+t),(7.8,4.02+h+t),(3.9,6.5+h+t),(-o,4.02-0.636*o+h+t)]
+def porch_cover(o,h,t) = [(P0-o,3.1-0.596*o+h),(PM,4.62+h),(P1+o,3.1-0.596*o+h),(P1+o,3.1-0.596*o+h+t),(PM,4.62+h+t),(P0-o,3.1-0.596*o+h+t)]
+trim = white(union([corner(0.045,0.045),corner(0.045,L-0.045),corner(W-0.045,0.045) | intersect(block(8,10,-1,1,0,3.72)),corner(W-0.045,L-0.045) | intersect(block(8,10,14,15,0,3.72)),
+  box(0.14,0.14,2.8,at=[(PW-0.04,P0+0.04,1.76),(PW-0.04,P1-0.04,1.76)]),
+  down(cover(0.47,-0.13,0.17),-0.46,-0.42), down(cover(0.47,-0.13,0.17),L+0.42,L+0.46), across(porch_cover(0.38,-0.13,0.17),PW+0.36,PW+0.4),
+  block(-0.02,W+0.02,-0.025,0.1,3.62,3.72), block(-0.02,W+0.02,L-0.1,L+0.025,3.62,3.72)]))
+soffits = white(union([down(cover(0.44,-0.02,0.06),-0.42,L+0.42), across(porch_cover(0.36,-0.02,0.06),6,PW+0.36)]))
+
+# Profiled sheet with a rib every 35 cm, ridge caps, gutters and downpipes.
+roof = tin(union([down(cover(0.5,0.04,0.05),-0.47,L+0.47), across(porch_cover(0.41,0.04,0.05),6,PW+0.41), box(0.32,L+0.96,0.03,at=(3.9,L/2,6.585)), box(PW-5.6,0.3,0.03,at=(8.45,PM,4.715))]
+  + [down(cover(0.5,0.04,0.075),-0.3+k*0.35,-0.26+k*0.35) for k in range(43)] + [across(porch_cover(0.41,0.04,0.075),6.6+k*0.35,6.64+k*0.35) for k in range(12)]))
+gutters = dark(union([block(-0.62,-0.5,-0.45,L+0.45,3.64,3.74), block(W+0.5,W+0.62,-0.45,P0-0.45,3.5,3.6), block(W+0.5,W+0.62,P1+0.45,L+0.45,3.5,3.6)]
+  + [tube([(-0.56,y,3.66),(-0.09,y,3.35),(-0.09,y,0.1),(-0.25,y,0)],r=0.04,segs=8) for y in [0.25,L-0.25]] + [tube([(W+0.56,y,3.52),(W+0.09,y,3.25),(W+0.09,y,0.1),(W+0.25,y,0)],r=0.04,segs=8) for y in [0.25,L-0.25]]))
+# Sheet-clad chimney on the ridge with its ladder and walkway.
+chimney = dark(union([block(3.5,4.3,7.05,7.85,5.9,7.5), block(3.42,4.38,6.97,7.93,7.5,7.56), block(3.55,4.25,7.1,7.8,7.68,7.72), box(0.03,0.03,0.14,at=[(3.6,7.15,7.62),(4.2,7.15,7.62),(3.6,7.75,7.62),(4.2,7.75,7.62)]),
+  box(4.4,0.035,0.04,rot=(0,-32.45,0),at=[(1.85,8.25,5.37),(1.85,8.6,5.37)])]
+  + [box(0.03,0.38,0.03,at=(0.15+k*0.33,8.425,4.29+k*0.2099)) for k in range(11)]))
+
+# Openings (u0, u1, z0, z1), each part standing d proud and g wider all round.
+def east(w,d,g) = union([block(-d,0.05,a-g,b+g,l-g,t+g) for (a,b,l,t) in w])
+def west(c,w,d,g) = union([block(c-0.05,c+d,a-g,b+g,l-g,t+g) for (a,b,l,t) in w])
+def north(c,w,d,g) = union([block(a-g,b+g,c-d,c+0.05,l-g,t+g) for (a,b,l,t) in w])
+def south(c,w,d,g) = union([block(a-g,b+g,c-0.05,c+d,l-g,t+g) for (a,b,l,t) in w])
+# A casement pair under a transom, as (u0, u1, z0, z1) lights.
+def lights(w) = [((a+b)/2+0.03,b-0.05,l+0.05,t-0.44) for (a,b,l,t) in w] + [(a+0.05,(a+b)/2-0.03,l+0.05,t-0.44) for (a,b,l,t) in w] + [(a+0.05,b-0.05,t-0.38,t-0.05) for (a,b,l,t) in w]
+def drapes(w) = [(a+0.05,a+0.3,l+0.05,t-0.05) for (a,b,l,t) in w] + [(b-0.3,b-0.05,l+0.05,t-0.05) for (a,b,l,t) in w]
+def sills(w) = [(a-0.08,b+0.08,l-0.13,l-0.09) for (a,b,l,t) in w]
+_e_lit = [(9.7,11,1.55,2.95)]
+_e_dark = [(1.6,2.9,1.55,2.95),(12.2,13.4,1.55,2.95)]
+_e_pair = [(5.35,5.85,1.55,2.95),(6.2,6.7,1.55,2.95)]
+_s = [(1.3,2.6,1.55,2.95),(5.6,6.9,1.55,2.95)]
+_n = [(1.6,2.9,1.55,2.95)]
+_n_lit = [(5.2,6.5,1.55,2.95)]
+_attic = [(3.35,4.45,4.15,5.2)]
+_w = [(11.2,12.5,1.55,2.95)]
+_pw = [(7.5,8.5,1.5,2.6)]
+_pdoor = [(5.2,6.15,0.42,2.5)]
+_all_e = _e_lit+_e_dark+_e_pair
+frames = white(union([east(_all_e,0.05,0.1), south(L,_s+_attic,0.05,0.1), north(0,_n+_n_lit+_attic,0.05,0.1), west(W,_w,0.05,0.1), west(PW,_pw+_pdoor,0.05,0.1), north(P0,[(9.3,9.9,1.7,2.5)],0.05,0.08), east(sills(_all_e),0.1,0), south(L,sills(_s+_attic),0.1,0), north(0,sills(_n+_n_lit+_attic),0.1,0), west(W,sills(_w),0.1,0)]))
+panes = glass(union([east(lights(_e_dark),0.056,0), east([(5.4,5.8,1.6,2.5),(5.4,5.8,2.58,2.9),(6.25,6.65,1.6,2.5),(6.25,6.65,2.58,2.9)],0.056,0), south(L,lights(_s)+[(3.4,3.87,4.2,5.15),(3.93,4.4,4.2,5.15)],0.056,0), north(0,lights(_n)+[(3.4,3.87,4.2,5.15),(3.93,4.4,4.2,5.15)],0.056,0), west(W,lights(_w),0.056,0)]))
+windows_lit = lit(union([east(lights(_e_lit),0.056,0), north(0,lights(_n_lit),0.056,0), west(PW,[(7.55,7.97,1.55,2.55),(8.03,8.45,1.55,2.55)],0.056,0), north(P0,[(9.35,9.85,1.75,2.45)],0.056,0)]))
+curtains = curtain(union([east(drapes(_e_lit),0.06,0), north(0,drapes(_n_lit),0.06,0)]))
+bars = white(union([east([((a+b)/2-0.03,(a+b)/2+0.03,l,t-0.4) for (a,b,l,t) in _e_lit]+[(a,b,t-0.44,t-0.38) for (a,b,l,t) in _e_lit],0.065,0), north(0,[((a+b)/2-0.03,(a+b)/2+0.03,l,t-0.4) for (a,b,l,t) in _n_lit]+[(a,b,t-0.44,t-0.38) for (a,b,l,t) in _n_lit],0.065,0)]))
+
+# Front door with a small light, wooden steps with a rail, and lamps by the door and over the hot tub's corner.
+door = door_mat(west(PW,_pdoor,0.062,0))
+door_glass = lit(west(PW,[(5.5,5.85,1.65,2.3)],0.07,0))
+door_handle = dark(block(PW+0.06,PW+0.12,5.27,5.31,1.35,1.5))
+steps = plank(union([block(PW,PW+1.2,4.9,6.5,0.26,0.32), block(PW+1.15,PW+1.5,4.9,6.5,0.05,0.11), block(PW+0.05,PW+1.15,4.95,5.03,-0.5,0.27), block(PW+0.05,PW+1.15,6.37,6.45,-0.5,0.27), box(0.07,0.07,1.6,at=[(PW+1.13,4.95,0.5),(PW+1.13,6.45,0.5)]), block(PW,PW+1.18,4.91,4.99,1.22,1.3), block(PW,PW+1.18,6.41,6.49,1.22,1.3), block(PW,PW+1.18,4.93,4.97,0.75,0.83), block(PW,PW+1.18,6.43,6.47,0.75,0.83)]))
+lamp_hoods = dark(union([block(PW,PW+0.14,4.76,4.92,2.3,2.34), block(9.02,9.18,P0-0.14,P0,2.62,2.66)]))
+lamps = lamp(union([block(PW+0.03,PW+0.12,4.78,4.9,2.12,2.3), block(9.04,9.16,P0-0.12,P0-0.03,2.44,2.62)]))

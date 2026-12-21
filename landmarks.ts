@@ -218,6 +218,11 @@ export const landmarks:Record<LandmarkModel,Landmark>=records
 export const landmarkModels=Object.keys(records) as LandmarkModel[]
 
 /** The model placed by each named footprint, or undefined for a footprint that another one's model covers. */
+  'riihela-talo':{
+    at:['Riiheläntie, keltainen talo'],
+    lights:[{at:[9.5,3.55,2.45],color:0xffcf96,intensity:12,distance:13,decay:1.6}], // over the hot tub
+    solids:[[11.1,5.7,1.35,1.6,true]], // porch steps
+  },
 export const modelAt=new Map<string,LandmarkModel|undefined>()
 for(const model of landmarkModels){
   const {at,covers=[]}=landmarks[model]

@@ -2,7 +2,7 @@ import {obstacle} from './surfaces.js'
 import {altitude} from './elevation.js'
 import * as T from 'three/webgpu'
 import {paint,point,heading} from './stage.js'
-import {carEstate,carPickup,carSaloon,carSuv,carVan,parkedCar} from './models.js'
+import {models} from './models.js'
 import type * as driving from './driving.js'
 
 export function scenery(scene:T.Scene,nearest:typeof driving.nearest){
@@ -37,12 +37,12 @@ export function scenery(scene:T.Scene,nearest:typeof driving.nearest){
   const paints=[0xe6e8ea,0xc1c6cb,0x858d95,0x22262c,0x263c57,0x8e2b2b,0x384b40,0x495562,0xd3d7db,0x5a3032]
   const vanPaints=[0xe8eaec,0xd0d4d8,0x8c939a,0x2b3644,0x23272d]
   const fleet=[
-    {parts:parkedCar,w:1.74,l:4.08},
-    {parts:carEstate,w:1.78,l:4.62},
-    {parts:carSaloon,w:1.78,l:4.56},
-    {parts:carSuv,w:1.88,l:4.46},
-    {parts:carVan,w:1.92,l:4.82},
-    {parts:carPickup,w:1.88,l:5.06},
+    {parts:models['parked-car'],w:1.74,l:4.08},
+    {parts:models['car-estate'],w:1.78,l:4.62},
+    {parts:models['car-saloon'],w:1.78,l:4.56},
+    {parts:models['car-suv'],w:1.88,l:4.46},
+    {parts:models['car-van'],w:1.92,l:4.82},
+    {parts:models['car-pickup'],w:1.88,l:5.06},
   ]
   const modelMaterial=new Map(fleet.flatMap(f=>f.parts.map(p=>[p.geometry,p.material])))
   // Parking rows at the markets, pharmacy, municipal hall and parish centre.
@@ -63,7 +63,7 @@ export function scenery(scene:T.Scene,nearest:typeof driving.nearest){
       const pick=fleet[Math.floor(random()*fleet.length)]
       scale=.97+random()*.06
       obstacle(a,b,pick.w*scale,pick.l*scale,angle,true)
-      const palette=pick.parts===carVan?vanPaints:paints
+      const palette=pick.parts===models['car-van']?vanPaints:paints
       const body=palette[Math.floor(random()*palette.length)]
       for(const {geometry,material} of pick.parts)part(geometry,0,0,0,1,1,1,material.name==='paint'?body:0xffffff)
     }

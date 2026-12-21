@@ -1,4 +1,5 @@
 import town from './town.js'
+import {landmarks,modelAt} from './landmarks.js'
 import {altitude,culvert} from './elevation.js'
 import {drop} from './levels.js'
 import {at,bankHeight,outlines} from './sideroads.js'
@@ -110,6 +111,11 @@ export function obstacle(x:number,z:number,width:number,depth:number,angle=0,sho
     x+(i*width*cos-j*depth*s)/2,z+(i*width*s+j*depth*cos)/2,
   ]),short?low:solid)
   pixels=undefined
+}
+// The parts of modelled buildings outside their footprints. Sculta +Y runs along the footprint's first edge.
+for(const [,name,[[x,z],[u,v]]] of town.buildings){
+  const model=modelAt.get(name),yaw=Math.atan2(x-u,z-v),sin=Math.sin(yaw),cos=Math.cos(yaw)
+  if(model)for(const [a,b,width,depth,low] of landmarks[model].solids??[])obstacle(x+a*cos-b*sin,z-a*sin-b*cos,width,depth,-yaw,low)
 }
 // Oriented solid boxes that exist only while `winter` is true (parked snowmobiles, snow piles).
 const winterBoxes:{x:number,z:number,hw:number,hd:number,c:number,s:number}[]=[]

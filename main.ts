@@ -1,7 +1,7 @@
 import {finish,loaded} from './loading.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
-import {loadCar,reindeer} from './models.js'
+import {loadCar,models} from './models.js'
 import {region,blocked,cover,groundHeight,onStream,piled} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
@@ -143,7 +143,7 @@ scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpd
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
-const herd=addReindeer(scene,reindeer)
+const herd=addReindeer(scene,models.reindeer)
 const trial=trials(scene,move)
 type RideName='coupe'|'w124'|'trike'|'bus'|'heli'|'skidoo'|'lynx'
 type RideMap={

@@ -6,16 +6,16 @@ vi.mock('./models.js', () => {
     geometry: new T.BoxGeometry(1, 1, 1),
     material: new T.MeshBasicMaterial({ name }),
   }]
-  return {
-    parkedCar: part('paint'),
-    carEstate: part('paint'),
-    carSaloon: part('paint'),
-    carSuv: part('paint'),
-    carVan: part('paint'),
-    carPickup: part('paint'),
+  return { models: {
+    'parked-car': part('paint'),
+    'car-estate': part('paint'),
+    'car-saloon': part('paint'),
+    'car-suv': part('paint'),
+    'car-van': part('paint'),
+    'car-pickup': part('paint'),
     snowplough: [...part('paint'), ...part('beacon')],
     reindeer: part('coat'),
-  }
+  } }
 })
 
 import { nearest, place, vehicle } from './driving.js'

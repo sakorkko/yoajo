@@ -1,0 +1,207 @@
+// Every building with a model of its own, one record each: models.ts loads them, buildings.ts draws them and
+// surfaces.ts collides with them. Pure data without imports, so that models.ts can start its downloads early.
+
+/** Positions are in metres in the model's Sculta frame: the origin is the first vertex of the footprint, +Y runs along its first edge and +Z is up. */
+export type Landmark={
+  /** The town.json footprints the model is placed by, by name. */
+  at:string[],
+  /** Footprints of other parts the model draws. They stay in the map only to collide with. */
+  covers?:string[],
+  lights?:{at:[x:number,y:number,z:number],color:number,intensity:number,distance:number,decay:number}[],
+  /** Boxes to collide with outside the footprints, by centre, width along X and depth along Y. A car can jump over a low one. */
+  solids?:[x:number,y:number,width:number,depth:number,low?:boolean][],
+}
+
+// Keyed by model: models/<key>.sculta.
+const records={
+  kmarket:{
+    at:['K-Market Tervola'],
+    solids:[
+      [-2.1,-14,.8,.8], // access sign
+      [-2.58,4.35,.1,.1],[-2.58,.63,.1,.1],[-2.58,-3.09,.1,.1], // banner poles
+    ],
+  },
+  sale:{
+    at:['Sale'],
+    solids:[
+      [59,1,1,1], // pylon
+      [61,-12,.1,.1],[61,-9,.1,.1],[61,-6,.1,.1], // banner poles
+      [-2.5,-8.5,6,5], // shed
+    ],
+  },
+  bank:{
+    at:['Tervolan Osuuspankki'],
+    solids:[
+      [54.6,5.5,.3,1], // pylon
+    ],
+  },
+  pharmacy:{
+    at:['Tervolan Apteekki'],
+    solids:[
+      [8.3,-3.2,8.7,.12,true], // terrace fence
+      [4.6,-3.6,.16,.16],[10.4,-3.6,.16,.16], // lamp posts
+    ],
+  },
+  townhall:{
+    at:['Tervolan kunnantalo'],
+    solids:[
+      [17.8,32,.14,.14],[21.4,32,.14,.14],[25,32,.14,.14], // flagpoles
+      [20,37,2.2,1.6], // statue
+      [33.4,35.2,.08,1.56,true], // name board
+      [33.9,31.8,1.5,1.2,true], // boulder
+    ],
+  },
+  liikekeskus:{
+    at:['Liikekeskus'],
+    solids:[
+      [-12,-3.5,1,.6], // pylon
+      [27.62,6.65,1.5,.36], // salon sign
+      [17,-5,4.2,1.6], // bus shelter
+      [20,-11.9,.08,.08], // bus stop sign
+      [32.5,25,.12,.12],[34.5,16.2,.12,.12],[44.2,14.8,.12,.12], // courtyard lamps
+      [38.8,26.4,.64,.64,true], // litter bin
+    ],
+  },
+  tervolansahko:{
+    at:['Tervolan Sähkö'],
+    solids:[
+      [-.75,5.4,1.5,3.2], // bin shed
+    ],
+  },
+  pikkupeikko:{
+    at:['Pikku-Peikon Pesä'],
+    solids:[
+      // The play yard's picket fence.
+      [4,28.35,.14,11.3,true],[14,34,20,.14,true],[24,21.5,.14,25,true],[22.2,9,3.6,.14,true],
+      [21,30.5,2,1.6], // playhouse
+      [14,26,.1,2],[17,26,.1,2], // swing posts
+      [7.4,-2.2,.6,.4,true], // A-board
+      [14.8,-4.5,1.3,1.1,true], // boulder
+    ],
+  },
+  healthcentre:{at:['Tervolan terveyskeskus']},
+  toimintakeskus:{
+    at:['Toimintakeskus'],
+    solids:[
+      [-2.9,9.3,1.5,1.4], // telecom mast
+      [-3.4,12.2,2.4,1.2], // its cabinet
+      [38.7,-9.7,.12,.12], // flagpole
+      [33.1,-8.4,.1,1.8], // sign
+    ],
+  },
+  metsatalo:{at:['Metsätalo']},
+  seurantalo:{at:['Seurantalo Museotie'],solids:[[1.6,10.5,1.8,2.4]]},
+  'seurantalo-seurantie':{at:['Seurantalo'],solids:[[-1.3,6.1,2.7,11.1],[9.6,19.6,1.8,1.9]]},
+  kirppis:{at:['Seurakunnan Kirppis']},
+  jokikullero:{
+    at:['Jokikullero'],
+    solids:[
+      [-3.6,21.3,2,2,true],[-1.6,20.6,1.3,1.1,true], // waste containers
+    ],
+  },
+  school:{
+    at:['Lapinniemen koulu'],
+    covers:['Lapinniemen koulu, länsisiipi','Lapinniemen koulu, eteläsiipi','Lapinniemen koulu, katos','Lapinniemen koulu, lämpökeskus'],
+    solids:[
+      // Car-park lamps.
+      [-12.34,-24.33,.1,.1],[13.66,-24.69,.1,.1],[33.65,-24.97,.1,.1],[51.65,-25.22,.1,.1],
+      // The north canopy's posts.
+      [67.4,6.86,.2,.2],[67.46,11.06,.2,.2],[67.52,15.26,.2,.2],[67.58,19.46,.2,.2],[67.64,23.66,.2,.2],
+      [68.14,-4.55,1.4,.14], // site map
+    ],
+  },
+  lukio:{at:['Tervolan lukio']},
+  // The hose tower stands outside the station's mapped footprint.
+  paloasema:{at:['Tervolan paloasema'],covers:['Tervolan paloasema, letkutorni']},
+  kurkiareena:{
+    at:['Kurkiareena'],
+    covers:['Kurkiareena, huoltorakennus'],
+    solids:[[10.2,-1.62,.1,.1],[14.6,-1.62,.1,.1]], // canopy posts
+  },
+  seo:{
+    at:['SEO Tervola'],
+    covers:['SEO Tervola, mittarikenttä pohjoinen','SEO Tervola, mittarikenttä eteläinen','SEO Tervola, hintatolppa'],
+    lights:[
+      {at:[28,-1.6,4.25],color:0xf2f7ff,intensity:125,distance:34,decay:1.6},
+      {at:[37.2,-1.6,4.25],color:0xf2f7ff,intensity:125,distance:34,decay:1.6},
+    ],
+    solids:[
+      [22.22,2.57,.15,.15],[22.22,9.92,.15,.15], // porch posts
+      [26,-15.75,13,.7,true], // pipe railing, vent pipes and water box
+    ],
+  },
+  lampolaitos:{
+    at:['Viiantien lämpölaitos'],
+    solids:[
+      [-1.45,5.75,.1,11.3], // front trellis
+      [2.9,24.5,1.5,.14], // conveyor trestle
+      [.65,24.1,1.1,1.2], // foot of the conveyor stairs
+    ],
+  },
+  'vanha-kauppa':{
+    at:['Vanha kauppa, Saareksentie'],
+    lights:[{at:[10.35,5.65,2.45],color:0xffa84c,intensity:7.5,distance:11,decay:1.7}],
+    solids:[[10.7,5.75,2,2.95,true]], // the porch steps and the people on them
+  },
+  'paivakoti-shed':{
+    at:['Lapinniemen päiväkoti, jätekatos'],
+    solids:[
+      [22.93,-7.44,1.9,1.9],[22.93,-9.2,.65,1.9],[26.33,-8.04,.12,.12],[26.33,-6.84,.12,.12], // climbing frame and slide
+    ],
+  },
+  'bus-shelter':{at:['Bussipysäkki Kirkkokuja','Bussipysäkki Hakalantie']},
+  'navetta-paloasemantie':{at:['Navetta Paloasemantie']},
+  'paivakodintie-annex':{at:['Päiväkodintie, lisärakennus']},
+  grillikota:{at:['Grillikota Kolhikontie']},
+  kasvihuone:{at:['Kasvihuone Vuolukantie']},
+  punamokki:{at:['Punamökki Asevelitie'],covers:['Punamökki Asevelitie, vaja']},
+  valkotalo:{at:['Valkoinen talo Hakalantie']},
+  // Both brown row houses are one model, placed by the north one's footprint; so are the two yellow terraces by Lukiontie.
+  rivitalot:{at:['Rivitalo Keskustie, pohjoinen'],covers:['Rivitalo Keskustie, eteläinen']},
+  'rivitalot-lukiontie':{at:['Rivitalo Lukiontie, pohjoinen'],covers:['Rivitalo Lukiontie, eteläinen']},
+  'rivitalo-etela':{
+    at:['Punainen rivitalo, eteläinen'],
+    solids:[
+      [-1.18,18.2,.1,3.25,true],[.62,-7.78,.1,2.95,true],[.62,-12.63,.1,2.05,true], // garden fences
+    ],
+  },
+  'rivitalo-keski':{at:['Punainen rivitalo, keskimmäinen']},
+  'rivitalo-piha':{
+    at:['Punainen rivitalo, pihapiiri'],
+    covers:['Punainen rivitalo, varastorivi','Punainen rivitalo, varasto','Punainen rivitalo, grillikatos'],
+    solids:[
+      [-5.05,2.5,4.1,.12], // pergola
+      [-1.9,8.4,.08,.08],[-5,7.4,.08,.08], // lamp posts
+    ],
+  },
+  // Hakalantie's long terrace is two models end to end; the shorter one behind it repeats the eastern half.
+  'rivitalo-hakalantie-lansi':{at:['Rivitalo Hakalantie, länsiosa']},
+  'rivitalo-hakalantie':{at:['Rivitalo Hakalantie, itäosa','Rivitalo Hakalantie, takatalo']},
+  'rivitalo-ahontie-keltainen':{at:['Rivitalo Ahontie, keltainen']},
+  'rivitalo-ahontie-tiili':{at:['Rivitalo Ahontie, punatiili']},
+  'rivitalo-ahontie-valkoinen':{at:['Rivitalo Ahontie, valkoinen']},
+  'rivitalo-kolhikontie':{at:['Rivitalo Kolhikontie, etelätalo','Rivitalo Kolhikontie, pohjoistalo']},
+  // The two houses of Päiväkodintie 6 share one model, placed by the south one.
+  paivakodintie6:{at:['Rivitalo Päiväkodintie 6, eteläinen'],covers:['Rivitalo Päiväkodintie 6, pohjoinen'],solids:[[-10.23,22.37,2.15,1.03,true]]}, // postboxes
+  paivakodintie4a:{
+    at:['Rivitalo Päiväkodintie 4 A'],
+    solids:[
+      [20.56,65.67,9.76,.12,true], // slatted fence
+      [6.92,68.7,5.24,.4,true],[18.05,-1.73,5.7,1.4,true], // postboxes
+    ],
+  },
+  paivakodintie4b:{at:['Rivitalo Päiväkodintie 4 B']},
+  'paivakodintie-east':{at:['Rivitalo Päiväkodintie, itäpää']},
+} satisfies Record<string,Landmark>
+
+export type LandmarkModel=keyof typeof records
+export const landmarks:Record<LandmarkModel,Landmark>=records
+export const landmarkModels=Object.keys(records) as LandmarkModel[]
+
+/** The model placed by each named footprint, or undefined for a footprint that another one's model covers. */
+export const modelAt=new Map<string,LandmarkModel|undefined>()
+for(const model of landmarkModels){
+  const {at,covers=[]}=landmarks[model]
+  for(const name of covers)modelAt.set(name,undefined)
+  for(const name of at)modelAt.set(name,model)
+}

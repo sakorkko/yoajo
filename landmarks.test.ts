@@ -2,6 +2,7 @@ import {expect,test} from 'vitest'
 import {drive,vehicle} from './driving.js'
 import {houses} from './houses.js'
 import {landmarkModels,landmarks,modelAt} from './landmarks.js'
+import {coast} from './rides.js'
 import {setWinter} from './season.js'
 import {groundHeight} from './surfaces.js'
 import town from './town.js'
@@ -26,7 +27,7 @@ test('building ids are unique, and every look belongs to a building without a mo
 function ram(x:number,z:number,angle:number){
   vehicle.pos.set(x,groundHeight(x,z),z)
   vehicle.angle=angle;vehicle.speed=0
-  for(let t=0;t<4;t+=1/120)drive(1/120,true,false,false,0)
+  for(let t=0;t<4;t+=1/120)drive(1/120,{...coast,gas:true})
   expect(vehicle.speed).toBe(0)
   return vehicle.pos
 }

@@ -1,0 +1,251 @@
+import {MathUtils} from 'three/webgpu'
+import {move,recover} from './collide.js'
+import type {Vehicle} from './driving.js'
+import type {Key} from './i18n.js'
+import {winter} from './season.js'
+import {bounds} from './stage.js'
+import {bankDepth,blocked,cover,groundHeight,region,vehicleHit} from './surfaces.js'
+
+// What each player ride is, free of models and the page: its size, handling and everything traffic, walkers, snow,
+// sound and the HUD need to know about it. The vehicle carries its ride as `v.ride`, so nothing else asks which one
+// it is. Lengths are metres from the ride's origin; rideModel.ts describes the visible half.
+const {clamp,damp,smoothstep}=MathUtils
+
+export type Input={gas:boolean,brake:boolean,hand:boolean,steer:number,shift:boolean}
+export const coast:Input={gas:false,brake:false,hand:false,steer:0,shift:false}
+
+type Spray={rate:number,gas:number,back:number,kick:number,fan:number,lift:number,wide:number,life:number,size:number,alpha:number,tail:readonly [y:number,z:number]}
+export type Ride={
+  // Discs [ahead, radius] that collide with the map, and the height that must fit under bridges.
+  discs:readonly (readonly number[])[],height:number
+  // Half width and the reach of either end, for whatever meets the ride from outside; the door is this far ahead.
+  box:{w:number,nose:number,tail:number},door:number
+  // Too wide for the centreline: spawns in its lane, and traffic keeps its distance even while it drives.
+  wide?:boolean
+  flies?:boolean
+  // Half length and half width of skis that climb snowbanks instead of ploughing through them.
+  skis?:readonly [number,number]
+  // Fastest turn, rad/s.
+  pivot:number
+  // Room traffic leaves: gap to stop at, distance ahead that keeps a stopped car waiting, and sideways margin.
+  room:{gap:number,hold:number,side:number}
+  // Fastest shove from a traffic hit, and how much of it spins a ride hit from the front.
+  knock:{max:number,spin:number}
+  spray?:Spray
+  // Footprint of the contact shadow, as a share of a car's.
+  shadow?:readonly [number,number]
+  smokes?:boolean
+  // How far a landing squashes the body.
+  squash:number
+  options:readonly ('paint'|'neon'|'livery')[]
+  bulbHorn?:boolean
+  // Volume of the engine left idling for a walker; without it a parked ride is silent.
+  idle?:number
+  words:Record<'resume'|'prompt'|'controls'|'shift'|'hand'|'on'|'off',Key>
+  // Advances the vehicle and returns the distance travelled.
+  step(v:Vehicle,dt:number,input:Input):number
+  // What the dial shows and the engine sound follows.
+  engine(v:Vehicle,input:Input):{rpm:number,gear:number,label:string,throttle:boolean}
+}
+
+// Moves a vehicle on the ground or through the air by its speed and direction, against the map.
+export function advance(v:Vehicle,dt:number,oldAngle:number){
+  const p=v.pos
+  recover(p,(x,z)=>blocked(x,z,oldAngle,v,p.y))
+  const x=p.x,z=p.z,d=v.speed*dt,dir=v.angle-v.slip
+  const hit=move(p,d*Math.sin(dir),-d*Math.cos(dir),(x,z)=>vehicleHit(x,z,v.angle,v,p.y),true)
+  const step=Math.sign(d)*Math.hypot(p.x-x,p.z-z),was=Math.abs(v.speed)
+  if(hit){
+    if(hit.dx||hit.dz){
+      v.speed=Math.sign(d)*Math.hypot(hit.dx,hit.dz)/dt
+      const slip=v.angle-Math.atan2(hit.dx/d,-hit.dz/d)
+      v.slip=Math.atan2(Math.sin(slip),Math.cos(slip))
+    }else{
+      // At a dead stop normal steering has no yaw. Let the driven wheels
+      // turn the nose clear, provided the tail can swing the other way.
+      v.angle=oldAngle
+      if(!v.airborne&&Math.abs(v.speed)<1){
+        const turn=oldAngle+Math.sign(d)*v.steer*dt*v.ride.pivot
+        if(!blocked(p.x,p.z,turn,v,p.y))v.angle=turn
+      }
+      v.slip=v.lift=0
+      v.speed=Math.abs(v.speed)>4?-Math.sign(v.speed)*Math.min(1.6,Math.abs(v.speed)*.09):0
+    }
+    v.impact=Math.max(v.impact,was-Math.abs(v.speed))
+  }
+  v.km+=Math.abs(step)*.001
+
+  const floor=groundHeight(p.x,p.z,p.y,!!v.ride.skis)
+  const gravity=9.81
+  const y=p.y+(v.vy-gravity*dt/2)*dt
+  v.vy-=gravity*dt
+  v.dip=damp(v.dip,0,9,dt)
+  if(y>floor){
+    // Let the suspension extend over kerbs before the tyres lose grip.
+    if(y-floor>.2)v.airborne=true
+    p.y=y
+  }else{
+    if(v.airborne)v.dip=Math.min(.14,Math.abs(v.vy)*.018)
+    // Follow the rise, limiting the kick from a single step up a kerb.
+    v.vy=v.airborne?0:Math.min((floor-p.y)/dt,v.vy+60*dt)
+    v.airborne=false
+    p.y=floor
+  }
+  return step
+}
+
+// Handling shared by everything on wheels. `roll` updates the speed and returns the yaw rate and the slip of rolling tyres.
+type Roll=(v:Vehicle,dt:number,i:Input,s:{speed:number,grass:boolean,ice:boolean,slide:number,combo:boolean,steering:number})=>readonly [yaw:number,slip:number]
+const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=>(v:Vehicle,dt:number,i:Input)=>{
+  const p=v.pos
+  if(v.airborne){v.clip.left=v.clip.right=0;return advance(v,dt,v.angle)}
+  const speed=Math.abs(v.speed),oldAngle=v.angle
+  v.steer=damp(v.steer,i.steer,10,dt)
+  const ground=cover(p.x,p.z,p.y),grass=ground==='grass'||ground==='snow',ice=ground==='ice'
+  const raised=i.shift&&!i.brake&&v.speed>1
+  v.lift=damp(v.lift,raised?1:0,raised?4:6,dt)
+  const combo=i.shift&&i.hand&&!i.brake
+  const momentum=smoothstep(v.speed,from,to)
+  const slide=combo||handSlides&&i.hand?momentum:0
+  const steering=v.steer*(1-v.lift*(.78-.66*slide))
+  const [yaw,rollingSlip]=roll(v,dt,i,{speed,grass,ice,slide,combo,steering})
+  // With the rear tyres sliding, the body rotates faster than the direction of travel.
+  // As grip returns, split the correction between turning the body and pulling the path around.
+  const grip=(slide?1.22:grass?3.2:4.6)*(ice?.35:1)
+  const slip=clamp(v.slip+yaw*slide*dt,-limit,limit)
+  v.slip=damp(slip,rollingSlip,grip,dt)
+  if(!i.hand)v.angle-=clamp(slip-v.slip,-.53*dt,.53*dt)*momentum
+  v.angle+=yaw*dt
+  return advance(v,dt,oldAngle)
+}
+
+// `hw` and `front` place the front corners that clip snowbanks.
+const motor=({push:power,turn:rate,drift,hw,front}:{push:number,turn:number,drift:number,hw:number,front:number}):Roll=>(v,dt,{gas,brake,hand},{speed,grass,ice,slide,combo,steering})=>{
+  const p=v.pos
+  let clipL=0,clipR=0
+  if(winter&&speed>4){
+    const c=Math.cos(v.angle),s=Math.sin(v.angle)
+    clipL=bankDepth(p.x-hw*c+front*s,p.z-hw*s-front*c)
+    clipR=bankDepth(p.x+hw*c+front*s,p.z+hw*s-front*c)
+    if(clipL<.05)clipL=0
+    if(clipR<.05)clipR=0
+  }
+  v.clip.left=clipL;v.clip.right=clipR
+  const bankMax=Math.max(clipL,clipR)
+  const bankDrag=bankMax*(1.35+speed*.18)*(grass?.4:1)
+  const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:power-speed*.1):0
+  const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
+  const drag=(hand?handDrag:.84)+speed*speed*.0027+(grass?1.2+speed*.19:0)+bankDrag
+  v.speed=clamp(v.speed+push*(ice?.45:1)*dt,-9,50)
+  v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
+  const turn=steering*Math.sign(v.speed)*Math.min(speed*rate,v.ride.pivot,22/Math.max(1,speed))
+  return [turn*(grass?.78:1)*(1+slide*drift)+(clipR-clipL)*Math.sign(v.speed)*Math.min(1,speed/12)*.48,
+    steering*Math.min(ice?.4:.2,speed*(grass?.012:ice?.02:.004))]
+}
+
+const pedals:Roll=(v,dt,{gas,brake,hand},{speed,grass,slide,combo,steering})=>{
+  const effort=brake?(v.speed>0?-5:-2):gas?2.45:0
+  const resistance=.15+speed*speed*.023+(grass?.7:0)
+  v.speed=Math.max(-2,v.speed+effort*dt)
+  v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),dt*(hand&&!combo?5:resistance+slide*.6))
+  return [steering*Math.sign(v.speed)*Math.min(speed*.39,1.52),0]
+}
+
+function carve(v:Vehicle,dt:number,{gas,brake,hand,steer,shift}:Input){
+  if(v.airborne)return advance(v,dt,v.angle)
+  const speed=Math.abs(v.speed),angle=v.angle
+  const ground=cover(v.pos.x,v.pos.z,v.pos.y),ice=ground==='ice'
+  const soft=v.soft=ground==='snow'||ground==='grass'
+  const thrust=soft?14:ice?11:winter?12:9
+  const stop=ice?9:18
+  const push=hand?0:brake?(v.speed>0?-stop:-6):gas?thrust:0
+  const resistance=soft?.0074:ice?.006:winter?.011:.034
+  const drag=(hand?stop:ice?1:1.75)+speed*speed*resistance
+  v.speed=Math.max(-7,v.speed+push*dt)
+  v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
+
+  // The clutch bites around 3800 rpm, then the CVT holds the power band.
+  const power=!hand&&(brake?v.speed<0:gas)
+  const target=power?.46+.47*smoothstep(speed,0,4)+.04*Math.exp(-((speed-5)**2)/9):.15+.52*smoothstep(speed,3,36)
+  v.rpm=damp(v.rpm,target,power?14:6,dt)
+  v.steer=damp(v.steer,steer,15,dt)
+  v.lift=damp(v.lift,shift&&gas&&!brake&&!hand?smoothstep(v.speed,1,7):0,6,dt)
+  const yaw=v.steer*Math.sign(v.speed)*Math.min(speed*.39,2.38,30/Math.max(1,speed))*(1-.65*v.lift)
+  v.angle+=yaw*dt
+  v.slip=damp(clamp(v.slip+yaw*dt,-.83,.83),0,ice?1.55:hand?2:soft?10:6,dt)
+  return advance(v,dt,angle)
+}
+
+function fly(v:Vehicle,dt:number,{gas,brake,hand,steer,shift}:Input){
+  const p=v.pos,forward=Number(gas)-Number(brake),climb=Number(hand)-Number(shift)
+  v.steer=damp(v.steer,steer,6,dt)
+  v.angle+=v.steer*dt*1.35
+  v.speed=damp(v.speed,forward*(forward>0?42:19)*Math.min(1,v.height),forward?1.1:2.6,dt)
+  const x=clamp(p.x+Math.sin(v.angle)*v.speed*dt,region.x,Math.min(region.x+region.w,bounds.x+bounds.w)-3)
+  const z=clamp(p.z-Math.cos(v.angle)*v.speed*dt,region.z,region.z+region.h-3)
+  v.km+=Math.hypot(x-p.x,z-p.z)*.001
+  // Ease into the landing and stay above the river even where the DEM dips below the water.
+  const floor=Math.max(27.04,groundHeight(x,z))
+  v.vy=damp(v.vy,climb*(climb>0?12:Math.min(12,1+v.height*1.5)),6,dt)
+  p.set(x,clamp(p.y+v.vy*dt,floor,145),z)
+  v.height=p.y-floor
+  if(!v.height)v.vy=v.speed=0
+  if(p.y===145)v.vy=0
+  return 0
+}
+
+const kmh=(v:Vehicle)=>Math.round(Math.abs(v.speed)*3.6)
+const geared:Ride['engine']=(v,{gas})=>{
+  const km=kmh(v),gear=Math.min(6,1+Math.floor(km/33))
+  return {rpm:Math.min(1,(km+6)/(gear*33+5)),gear,label:v.speed<0?'R':km?String(gear):'N',throttle:gas}
+}
+
+// Overlapping discs give rounded bumpers and a narrow front wheel on the trike.
+const body=(l:number,r:number,n:number)=>Array.from({length:n+1},(_,i)=>[(l-r)*(2*i/n-1),r])
+const spray:Spray={rate:34,gas:1,back:0,kick:.16,fan:1.15,lift:1,wide:.2,life:1,size:.38,alpha:1,tail:[.68,2.35]}
+
+const car:Ride={
+  discs:body(2.15,.9,5),height:1.9,box:{w:.97,nose:2.22,tail:2.22},door:.1,
+  pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
+  spray,shadow:[1,1],smokes:true,squash:.6,options:['paint','neon'],
+  words:{resume:'resumeDrive',prompt:'promptCar',controls:'controlsCar',shift:'lift',hand:'hb',on:'getIn',off:'getOut'},
+  step:wheeled(motor({push:9.3,turn:.217,drift:.33,hw:.82,front:1.35}),.76,3,12,true),engine:geared,
+}
+const sled:Ride={
+  discs:body(1.55,.59,5),height:1.9,box:{w:.59,nose:1.6,tail:1.6},door:.1,skis:[1,.52],
+  pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
+  spray:{rate:48,gas:1.45,back:.36,kick:.34,fan:1.6,lift:1.35,wide:.34,life:1.2,size:.48,alpha:1.15,tail:[.68,1.55]},
+  shadow:[.34,.66],squash:.6,options:[],idle:.34,
+  words:{resume:'resumeRide',prompt:'promptSled',controls:'controlsSled',shift:'lift',hand:'brake',on:'getOn',off:'getOff'},
+  step:carve,
+  engine:(v,{gas,brake,hand})=>({rpm:v.rpm,gear:1,label:v.speed<0?'R':'D',throttle:!hand&&(brake?v.speed<0:gas)}),
+}
+export type RideName='coupe'|'w124'|'trike'|'bus'|'heli'|'skidoo'|'lynx'
+export const rides:Record<RideName,Ride>={
+  coupe:car,
+  w124:{...car},
+  trike:{
+    discs:[[-.41,.56],[.1,.26],[.4,.2],[.76,.2]],height:1.9,box:{w:.56,nose:.97,tail:.97},door:.1,
+    pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:7,spin:.92},
+    spray:{...spray,tail:[.68,.85]},squash:.6,options:['paint'],bulbHorn:true,
+    words:{resume:'resumeRide',prompt:'promptTrike',controls:'controlsTrike',shift:'lift',hand:'hb',on:'getOn',off:'getOff'},
+    step:wheeled(pedals,.76,1,5,false),
+    engine:(v,{gas})=>({rpm:kmh(v)/36,gear:1,label:'P',throttle:gas}),
+  },
+  bus:{
+    ...car,discs:body(6,1.3,16),height:3.5,box:{w:1.31,nose:6,tail:6},door:4.2,wide:true,
+    pivot:.92,room:{gap:7.5,hold:8,side:1.4},
+    spray:{...spray,rate:30,wide:.32,size:.58,tail:[.94,6.05]},shadow:undefined,squash:.25,options:['livery'],
+    step:wheeled(motor({push:5.8,turn:.098,drift:.86,hw:1.17,front:3.65}),.88,3,12,true),
+  },
+  heli:{
+    // A round cabin with a thin tail boom.
+    discs:[...body(2.1,1,4),...Array.from({length:6},(_,i)=>[-1.5-.8*i,.4])],height:3,box:{w:1,nose:2.1,tail:5.9},door:.1,flies:true,
+    pivot:0,room:{gap:7.1,hold:7.7,side:1.1},knock:{max:3,spin:0},squash:0,options:[],
+    words:{resume:'resumeFlight',prompt:'promptFly',controls:'controlsFly',shift:'down',hand:'up',on:'getIn',off:'getOut'},
+    step:fly,
+    engine:(v,{gas})=>({rpm:kmh(v)/152,gear:1,label:Math.round(v.height)+' M',throttle:gas}),
+  },
+  skidoo:sled,
+  lynx:{...sled},
+}

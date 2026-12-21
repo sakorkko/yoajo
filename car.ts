@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { batchTree } from './models.js'
+import { chase, followWheels, liftOf, turnWheels, tyres, wheelie, type RideModel } from './rideModel.js'
 
 function paintTexture(width: number, height: number, paint: (c: CanvasRenderingContext2D, w: number, h: number) => void) {
   const canvas = document.createElement('canvas')
@@ -45,7 +46,7 @@ const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ 
 const paint = new THREE.MeshPhysicalMaterial({
   roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .105, envMapIntensity: 1.45,
 })
-export function setPaint(hexString: THREE.ColorRepresentation) {
+function setPaint(hexString: THREE.ColorRepresentation) {
   paint.color.set(hexString)
   paint.emissive.copy(paint.color).multiplyScalar(.115)
 }
@@ -57,7 +58,7 @@ const glass = new THREE.MeshPhysicalMaterial({
 export const brakes = lit('#ff0827')
 const swaps: Record<string, THREE.Material> = { paint, glass, taillight: brakes, headlight: lit('#ecfbff'), indicator: lit('#ff9a2e'), tailcore: lit('#c8101e') }
 
-export function createCar(model: keyof typeof plates, group: THREE.Group) {
+export function createCar(model: keyof typeof plates, group: THREE.Group): RideModel {
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)
   batchTree(group, swaps, new Set(wheels))
@@ -87,12 +88,24 @@ export function createCar(model: keyof typeof plates, group: THREE.Group) {
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(.5, .11), new THREE.MeshBasicMaterial({ map: plateMap, toneMapped: false }))
   plate.position.fromArray(plates[model])
   group.add(plate)
-  return { group, wheels, brakes, setPaint }
+  return {
+    group, setPaint, contacts: tyres(wheels, .21),
+    animate(v, { travelled }) {
+      turnWheels(wheels, v, travelled, .34)
+      wheelie(group, wheels[2].position, liftOf(v) * .215)
+    },
+    camera(camera, v, view) {
+      const { tuning, mode } = view, hood = !tuning && mode === 2, lift = liftOf(v)
+      const back = hood ? -1.35 : (tuning ? 6.7 : mode ? 10 : 6.85) + Math.max(0, 1 - camera.aspect) * 4.5
+      const height = hood ? 1.39 + lift * .54 : tuning ? 1.62 : mode ? 4.6 : 2.48
+      chase(camera, v, view, followWheels(v, view), back, height, tuning ? 0 : 5.5, tuning ? .78 : hood ? 1.08 + lift * 1.35 : 1.28)
+    },
+  }
 }
 
 
 // The front hubs steer independently of wheel spin. The rear freewheel allows coasting.
-export function createTrike(){
+export function createTrike():RideModel{
   const group=new THREE.Group()
   const finish=(color:THREE.ColorRepresentation)=>new THREE.MeshStandardMaterial({color,roughness:.52})
   const frame=finish(0x894aff),rubber=finish(0x151721),silver=finish(0xb9c7d4)
@@ -251,5 +264,20 @@ export function createTrike(){
     }
   }
   pedal(0)
-  return {group,wheels,bulb,cat,pedal,setPaint:(color:THREE.ColorRepresentation)=>frame.color.set(color)}
+  return {
+    group,contacts:tyres(wheels,.05),setPaint:color=>frame.color.set(color),
+    animate(v,{travelled,input:{gas,brake,hand,shift},honking,dt}){
+      const lift=liftOf(v)
+      turnWheels(wheels,v,travelled,.34)
+      if(gas&&!brake&&(!hand||shift))pedal(travelled)
+      wheelie(group,wheels[2].position,lift*.83)
+      bulb.scale.y=THREE.MathUtils.damp(bulb.scale.y,honking?.024:.049,24,dt)
+      cat.rotation.set(-.35*lift,.34*Math.sin(performance.now()*.0016),-.16*v.steer)
+    },
+    camera(camera,v,view){
+      const {tuning,mode}=view,hood=!tuning&&mode===2,lift=liftOf(v)
+      const height=hood?1.64+lift*.28:tuning?1.22:mode?3.1:1.98
+      chase(camera,v,view,followWheels(v,view),hood?-.27:tuning?3.2:mode?6:4.45,height,tuning?0:5.5,tuning?.78:hood?1.08+lift*1.35:.94+lift*.24)
+    },
+  }
 }

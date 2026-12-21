@@ -1,12 +1,10 @@
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import type {Vehicle} from './driving.js'
-import {bounds} from './stage.js'
-import {groundHeight,region} from './surfaces.js'
+import type {RideModel} from './rideModel.js'
 
-const {clamp,damp,smoothstep}=T.MathUtils
+const {smoothstep}=T.MathUtils
 
-export function createHeli(){
+export function createHeli():RideModel{
   const group=new T.Group()
   function mesh(material:T.Material,...parts:T.BufferGeometry[]){
     const part=new T.Mesh(mergeGeometries(parts),material)
@@ -56,42 +54,24 @@ export function createHeli(){
   const tail=mesh(white,box(.045,1.58,.12),box(.045,.12,1.58))
   tail.position.set(.19,2.06,5.6)
 
-  let vertical=0,height=0
   return {
-    group,
-    get height(){return height},
-    reset(){vertical=height=0},
-    fly(v:Vehicle,dt:number,forward:number,turn:number,climb:number){
-      const p=v.pos
-      v.steer=damp(v.steer,turn,6,dt)
-      v.angle+=v.steer*dt*1.35
-      v.speed=damp(v.speed,forward*(forward>0?42:19)*Math.min(1,height),forward?1.1:2.6,dt)
-      const x=clamp(p.x+Math.sin(v.angle)*v.speed*dt,region.x,Math.min(region.x+region.w,bounds.x+bounds.w)-3)
-      const z=clamp(p.z-Math.cos(v.angle)*v.speed*dt,region.z,region.z+region.h-3)
-      v.km+=Math.hypot(x-p.x,z-p.z)*.001
-      // Ease into the landing and stay above the river even where the DEM dips below the water.
-      const floor=Math.max(27.04,groundHeight(x,z))
-      vertical=damp(vertical,climb*(climb>0?12:Math.min(12,1+height*1.5)),6,dt)
-      p.set(x,clamp(p.y+vertical*dt,floor,145),z)
-      height=p.y-floor
-      if(!height){vertical=v.speed=0}
-      if(p.y===145)vertical=0
-    },
-    animate(v:Vehicle,dt:number){
-      const tilt=smoothstep(height,0,1)
+    group,contacts:()=>[],
+    animate(v,{mounted,dt}){
+      const tilt=smoothstep(v.height,0,1)
       group.rotation.set(-v.speed*.005*tilt,0,-v.steer*.24*tilt)
+      if(!mounted)return
       rotor.rotation.y+=dt*19
       tail.rotation.x+=dt*34
     },
-    camera(camera:T.PerspectiveCamera,v:Vehicle,orbit:number,view:number,tuning:boolean){
+    camera(camera,v,{orbit,mode,tuning}){
       const p=v.pos,a=v.angle+orbit,s=Math.sin(a),c=Math.cos(a)
-      if(!tuning&&view===2){
+      if(!tuning&&mode===2){
         const eye=camera.position.set(p.x+Math.sin(v.angle)*2.45,p.y+1.6,p.z-Math.cos(v.angle)*2.45)
         camera.lookAt(eye.x+s*10,eye.y-1.6,eye.z-c*10)
         return
       }
-      const back=(tuning?14.5:view?18:13)+Math.max(0,1-camera.aspect)*14
-      const up=tuning?4.7:view?15:6.5+smoothstep(height,10,75)*5
+      const back=(tuning?14.5:mode?18:13)+Math.max(0,1-camera.aspect)*14
+      const up=tuning?4.7:mode?15:6.5+smoothstep(v.height,10,75)*5
       const side=tuning?0:1.55
       const x=p.x-(tuning?Math.sin(v.angle):0),z=p.z+(tuning?Math.cos(v.angle):0)
       camera.position.set(x-s*back+c*side,p.y+up,z+c*back+s*side)

@@ -18,14 +18,14 @@ vi.mock('./models.js', () => {
   } }
 })
 
-import { nearest, place, vehicle } from './driving.js'
+import { mount, nearest, place, rides, vehicle } from './driving.js'
 import { setWinter } from './season.js'
 import { traffic, trafficRoster } from './traffic.js'
 import { deerContact, reindeerHerds } from './nightlife.js'
 
 beforeEach(() => {
   setWinter(true)
-  vehicle.bus = vehicle.cycling = vehicle.sled = false
+  mount(rides.coupe)
   place(1000, 0)
 })
 
@@ -65,6 +65,17 @@ test('live traffic swaps the plough for a car in summer and collides in winter',
   expect(sRoster.filter(k => k === 'bus')).toHaveLength(1)
   expect(sRoster.filter(k => k === 'plough')).toHaveLength(0)
   expect(t.plough()!.active).toBe(false)
+})
+
+test('traffic meets the tail boom of a landed helicopter, not only its cabin', () => {
+  const t = traffic(new T.Scene(), [new T.Group()]), p = t.plough()!
+  mount(rides.heli)
+  // The plough stands across the boom, 4.5 m behind the rotor.
+  vehicle.angle = p.angle + Math.PI / 2
+  vehicle.pos.set(p.x + Math.sin(vehicle.angle) * 4.5, p.y, p.z - Math.cos(vehicle.angle) * 4.5)
+  vehicle.speed = 1
+  t.step(1 / 120, vehicle, nearest)
+  expect(vehicle.speed).toBe(0)
 })
 
 test('reindeer herds stay small, on outer roads, and solid in both seasons', () => {

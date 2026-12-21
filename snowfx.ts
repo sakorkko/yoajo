@@ -3,11 +3,11 @@ import { cos, dot, exp, float, instancedBufferAttribute, length, mix, sin, smoot
 import { cover, groundHeight, ploughed } from './surfaces.js'
 import { only, winter } from './season.js'
 import type { Vehicle } from './driving.js'
+import type { Contact } from './trails.js'
 
 // Fixed GPU ring-buffer snow spray for winter driving. One instanced Sprite draw call, no lights,
 // no DynamicDrawUsage: particles integrate drag and gravity in the vertex shader from spawn attributes.
 const N = 768
-type Wheel = [lx: number, lz: number]
 
 export function createSnowFx(scene: T.Scene) {
   const spawnData = new Float32Array(N * 4)
@@ -94,15 +94,8 @@ export function createSnowFx(scene: T.Scene) {
   }
 
   const acc: number[] = []
-  let sledRear = 1.05
-  let tailZ = 2.35
-  const sledOffsets: Partial<Record<'skidoo' | 'lynx', number>> = {}
 
   return {
-    setSled(name: 'skidoo' | 'lynx', group: T.Group) {
-      const idler = group.getObjectByName('wheel_idler')
-      if (idler) sledOffsets[name] = idler.position.z + .16
-    },
     burst(x: number, y: number, z: number, vx: number, vy: number, vz: number, count = 8, size = .44) {
       if (!winter) return
       for (let i = 0; i < count; i++) {
@@ -121,7 +114,7 @@ export function createSnowFx(scene: T.Scene) {
         )
       }
     },
-    update(v: Vehicle, wheels: T.Object3D[], dt: number, braking: boolean, throttle: boolean, flying: boolean, clipL: number, clipR: number, sledName?: 'skidoo' | 'lynx') {
+    update(v: Vehicle, contacts: Contact[], dt: number, braking: boolean, throttle: boolean, riding: boolean) {
       if (!winter) {
         acc.length = 0
         return
@@ -136,68 +129,58 @@ export function createSnowFx(scene: T.Scene) {
       const rightX = Math.cos(dir), rightZ = Math.sin(dir)
 
       // Update tail-lamp glow origin once per frame (free shader tint on nearby puffs).
-      tailZ = v.sled ? 1.55 : v.bus ? 6.05 : v.cycling ? .85 : 2.35
-      uTailPos.value.set(p.x - s * tailZ, p.y + (v.bus ? .94 : .68), p.z + c * tailZ)
-      uTailStr.value = braking ? .95 : .52
+      const { spray } = v.ride
+      if (spray) {
+        const [y, z] = spray.tail
+        uTailPos.value.set(p.x - s * z, p.y + y, p.z + c * z)
+      }
+      uTailStr.value = !spray ? 0 : braking ? .95 : .52
       uTailCol.value.set(1, braking ? .24 : .14, braking ? .18 : .18)
 
-      if (!flying && !v.airborne && speed > .8) {
+      if (spray && riding && !v.airborne && speed > .8) {
         const slipBoost = Math.min(2.6, Math.abs(v.slip) * 4.4)
         const speedNorm = Math.min(1.8, speed / 16)
-        let emitters: Wheel[]
-        if (v.sled) {
-          sledRear = sledOffsets[sledName ?? 'skidoo'] ?? 1.05
-          emitters = [[0, sledRear]]
-        } else if (v.cycling) {
-          const rw = wheels[2]
-          emitters = rw ? [[rw.position.x, rw.position.z]] : []
-        } else {
-          // Emit behind the rear driven wheels; front wheels burst separately when clipping a bank.
-          emitters = []
-          if (wheels[2]) emitters.push([wheels[2].position.x, wheels[2].position.z])
-          if (wheels[3]) emitters.push([wheels[3].position.x, wheels[3].position.z])
-        }
-
-        const power = v.sled && throttle ? 1.45 : 1
-        emitters.forEach(([lx, lz], i) => {
+        const power = throttle ? spray.gas : 1
+        // The rear wheels or track throw snow; the front ones burst separately when clipping a bank.
+        contacts.slice(2).forEach(([lx, z], i) => {
+          const lz = z + spray.back
           const wx = p.x + lx * c - lz * s
           const wz = p.z + lx * s + lz * c
           const sideSign = lx < 0 ? -1 : lx > 0 ? 1 : 0
           const surf = snowAt(wx, wz, p.y, sideSign * .22 * c, sideSign * .22 * s)
           if (surf <= 0) { acc[i] = 0; return }
-          const rate = (v.sled ? 48 : v.bus ? 30 : 34) * surf * (speedNorm * .95 + slipBoost * 1.05) * power
+          const rate = spray.rate * surf * (speedNorm * .95 + slipBoost * 1.05) * power
           acc[i] = Math.min(16, (acc[i] ?? 0) + rate * dt)
           const n = Math.floor(acc[i])
           acc[i] -= n
           const wy = groundHeight(wx, wz, p.y)
           for (let k = 0; k < n; k++) {
-            const kick = (v.sled ? .34 : .16) * speed + slipBoost * 1.3 + rand() * 1.2
-            const out = (sideSign * (.75 + surf * .85) + (rand() - .5) * (v.sled ? 1.6 : 1.15)) * (.72 + speedNorm * .6)
-            const lift = (1.35 + speedNorm * 1.1 + surf * .8 + slipBoost * .45) * (v.sled ? 1.35 : 1) * (.8 + rand() * .42)
-            const wide = v.sled ? .34 : v.bus ? .32 : .2
+            const kick = spray.kick * speed + slipBoost * 1.3 + rand() * 1.2
+            const out = (sideSign * (.75 + surf * .85) + (rand() - .5) * spray.fan) * (.72 + speedNorm * .6)
+            const lift = (1.35 + speedNorm * 1.1 + surf * .8 + slipBoost * .45) * spray.lift * (.8 + rand() * .42)
             emit(
-              wx + sideSign * .14 * c + backX * (.55 + rand() * .4) + rightX * (rand() - .5) * wide,
+              wx + sideSign * .14 * c + backX * (.55 + rand() * .4) + rightX * (rand() - .5) * spray.wide,
               wy + .16 + rand() * .14,
-              wz + sideSign * .14 * s + backZ * (.55 + rand() * .4) + rightZ * (rand() - .5) * wide,
+              wz + sideSign * .14 * s + backZ * (.55 + rand() * .4) + rightZ * (rand() - .5) * spray.wide,
               backX * kick + rightX * out,
               lift,
               backZ * kick + rightZ * out,
-              (.38 + rand() * .3) * (v.sled ? 1.2 : 1),
-              (v.sled ? .48 : v.bus ? .58 : .38) * (.82 + surf * .3 + slipBoost * .12) * (.84 + rand() * .36),
-              Math.min(.58, (.2 + surf * .2 + slipBoost * .09) * (v.sled ? 1.15 : 1)),
+              (.38 + rand() * .3) * spray.life,
+              spray.size * (.82 + surf * .3 + slipBoost * .12) * (.84 + rand() * .36),
+              Math.min(.58, (.2 + surf * .2 + slipBoost * .09) * spray.alpha),
               1,
             )
           }
         })
 
         // Bank-clip bursts from the front wheels when driving into a snowbank at speed.
-        const clips: [number, number][] = [[0, clipL], [1, clipR]]
+        const clips: [number, number][] = [[0, v.clip.left], [1, v.clip.right]]
         for (const [wi, strength] of clips) {
-          if (strength <= .08 || !wheels[wi]) continue
-          const lw = wheels[wi].position
-          const wx = p.x + lw.x * c - lw.z * s, wz = p.z + lw.x * s + lw.z * c
+          if (strength <= .08) continue
+          const [lx, lz] = contacts[wi]
+          const wx = p.x + lx * c - lz * s, wz = p.z + lx * s + lz * c
           const wy = groundHeight(wx, wz, p.y)
-          const sideSign = lw.x < 0 ? -1 : 1
+          const sideSign = lx < 0 ? -1 : 1
           const out = sideSign * (1.2 + strength * 2.2)
           const kick = .18 * speed + 1.2
           this.burst(wx, wy, wz, backX * kick + rightX * out, 1.4 + strength * 1.8, backZ * kick + rightZ * out, Math.max(2, Math.round(strength * 6)), .34 + strength * .16)

@@ -7,7 +7,6 @@ import {models} from './models.js'
 import {winter} from './season.js'
 import town from './town.js'
 import {level} from './volume.js'
-import {carDims} from './walking.js'
 import type * as driving from './driving.js'
 
 export type VehicleKind='car'|'bus'|'plough'
@@ -107,9 +106,10 @@ function locate(car:Car){
 
 // Test both vehicles' longitudinal and lateral axes, retaining the shortest exit.
 function contact(v:driving.Vehicle,car:Car){
-  const p=car.mesh.position,dx=v.pos.x-p.x,dz=v.pos.z-p.z
-  if(dx*dx+dz*dz>(car.half+(v.bus?7:3))**2)return
-  const {w,l}=carDims(v)
+  // The box's centre lies behind the origin when the tail is longer than the nose.
+  const p=car.mesh.position,{w,nose,tail}=v.ride.box,l=(nose+tail)/2,back=(tail-nose)/2
+  const dx=v.pos.x-Math.sin(v.angle)*back-p.x,dz=v.pos.z+Math.cos(v.angle)*back-p.z
+  if(dx*dx+dz*dz>(car.half+car.width+w+l)**2)return
   let depth=Infinity,nx!:number,nz!:number
   for(const a of [car.angle,car.angle+Math.PI/2,v.angle,v.angle+Math.PI/2]){
     const x=Math.cos(a),z=Math.sin(a),d=x*dx+z*dz
@@ -247,7 +247,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
       if(!on)return
       syncSeason()
       remaining=Math.max(0,remaining-dt)
-      const p=v.pos
+      const p=v.pos,{room,knock,wide}=v.ride
       if(Math.abs(kickX)+Math.abs(kickZ)>.05){
         const x=p.x+kickX*dt,z=p.z+kickZ*dt
         const angle=v.angle+spin*dt
@@ -265,15 +265,15 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
           const dx=p.x-mesh.position.x,dz=p.z-mesh.position.z
           const inFront=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
           const across=Math.abs(dx*Math.cos(car.angle)+dz*Math.sin(car.angle))
-          if(above||inFront<=0||inFront>car.half+(v.bus?8:4)||across>car.width+(v.bus?1.4:1.1))car.wait=Math.max(0,car.wait-dt)
+          if(above||inFront<=0||inFront>car.half+room.hold||across>car.width+room.side)car.wait=Math.max(0,car.wait-dt)
         }
-        // Leave braking room behind the player coach, the parked car while on foot, and a walking player.
+        // Leave braking room behind a wide player ride, the parked car while on foot, and a walking player.
         let clearance=gap-car.half-car.ahead!.half-1.68
-        if((v.bus||foot)&&mesh.position.distanceToSquared(p)<35**2){
+        if((wide||foot)&&mesh.position.distanceToSquared(p)<35**2){
           const dx=p.x-mesh.position.x,dz=p.z-mesh.position.z
           const along=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
           const across=dx*Math.cos(car.angle)+dz*Math.sin(car.angle)
-          if(along>0&&Math.abs(across)<car.width+(v.bus?1.45:1.15))clearance=Math.min(clearance,along-car.half-(v.bus?7.5:3.4))
+          if(along>0&&Math.abs(across)<car.width+room.side+.05)clearance=Math.min(clearance,along-car.half-room.gap)
         }
         if(foot){
           const dx=foot.x-mesh.position.x,dz=foot.z-mesh.position.z
@@ -317,11 +317,11 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         }
         v.speed=v.lift=v.slip=0
         if(impact>1){
-          const force=Math.min(impact*.58,v.cycling?7:3)
+          const force=Math.min(impact*.58,knock.max)
           kickX=nx*force;kickZ=nz*force
           const facing=nx*Math.sin(v.angle)-nz*Math.cos(v.angle)
           const side=nx*Math.cos(v.angle)+nz*Math.sin(v.angle)
-          spin=v.cycling&&facing<-.5?(side<0?-1:1)*force*.92:0
+          spin=facing<-.5?(side<0?-1:1)*force*knock.spin:0
         }
       }
     },

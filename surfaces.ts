@@ -13,6 +13,7 @@ import {sportsFence,sportsGrass,sportsPaving,sportsSolids} from './sports.js'
 import {sawmillFences,sawmillSolids,sawmillYards} from './sawmill.js'
 import {barrier,contact,type Hit} from './collide.js'
 import {winter} from './season.js'
+import type {Ride} from './rides.js'
 
 export const region={x:-88,z:-1140,w:2520,h:1680}
 const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255
@@ -189,35 +190,30 @@ export function groundHeight(x:number,z:number,y?:number,banks=true){
 }
 
 export function pointBlocked(x:number,z:number,y?:number){
-  return surface(x,z,y)>kerb||crossingBlocked(x,z,y,false)||!!contact(x,z,0,false)
+  return surface(x,z,y)>kerb||crossingBlocked(x,z,y)||!!contact(x,z,0,false)
 }
 
 const stop={nx:0,nz:0,depth:0}
-export function disc(x:number,z:number,r:number,y?:number,bus=false,bank=Infinity){
+export function disc(x:number,z:number,r:number,y?:number,height?:number,bank=Infinity){
   const type=surface(x,z,y)
   const above=frozen(type)||y!==undefined&&y>(bridgeHeight(x,z,y)??altitude(x,z)-.7)+2.5
   const hit=contact(x,z,r,above)
   if(hit)return hit
   if(winter&&!above){const wh=winterHit(x,z,r);if(wh)return wh}
-  if(type>kerb||crossingBlocked(x,z,y,bus,r)||bank<Infinity&&!frozen(type)&&groundHeight(x,z,y)>bank)return stop
+  if(type>kerb||crossingBlocked(x,z,y,height,r)||bank<Infinity&&!frozen(type)&&groundHeight(x,z,y)>bank)return stop
 }
 
-// Overlapping discs give rounded bumpers and a narrow front wheel on the trike.
-const body=(l:number,r:number,n:number)=>Array.from({length:n+1},(_,i)=>[(l-r)*(2*i/n-1),r])
-const coupe=body(2.15,.9,5),coach=body(6,1.3,16),snowmobile=body(1.55,.59,5)
-const trike=[[-.41,.56],[.1,.26],[.4,.2],[.76,.2]]
-type Ride={cycling?:boolean,bus?:boolean,sled?:boolean}
-export function vehicleHit(x:number,z:number,angle:number,{cycling,bus,sled}:Ride,y?:number){
+export function vehicleHit(x:number,z:number,angle:number,{ride}:{ride:Ride},y?:number){
   const dx=Math.sin(angle),dz=-Math.cos(angle)
-  const bank=y!==undefined&&frozen(surface(x,z,y))?y+(sled?2:1.5):Infinity
+  const bank=y!==undefined&&frozen(surface(x,z,y))?y+(ride.skis?2:1.5):Infinity
   let deepest:Hit|undefined
-  for(const [offset,r] of bus?coach:cycling?trike:sled?snowmobile:coupe){
-    const hit=disc(x+dx*offset,z+dz*offset,r,y,bus,bank)
+  for(const [offset,r] of ride.discs){
+    const hit=disc(x+dx*offset,z+dz*offset,r,y,ride.height,bank)
     if(hit&&(!deepest||hit.depth>deepest.depth))deepest=hit
   }
   return deepest
 }
 
-export function blocked(x:number,z:number,angle:number,v:Ride={},y?:number){
+export function blocked(x:number,z:number,angle:number,v:{ride:Ride},y?:number){
   return !!vehicleHit(x,z,angle,v,y)
 }

@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {chase,followWheels,liftOf,turnWheels,tyres,type RideModel} from './rideModel.js'
 import {paint} from './stage.js'
 
 // Kutter coaches photographed in Tornio and Kemi. The lettering is redrawn.
@@ -109,7 +110,7 @@ export function coach(logo:HTMLImageElement,green:boolean){
 }
 
 // Share coach geometry and lettering with traffic, keeping the player lights independent.
-export function playableBus(coaches:T.Group[],brakes:T.Material){
+export function playableBus(coaches:T.Group[],brakes:T.Material):RideModel&{livery(green:boolean):void}{
   const group=new T.Group()
   const body=coaches[0].clone()
   group.add(body)
@@ -151,5 +152,17 @@ export function playableBus(coaches:T.Group[],brakes:T.Material){
       strut.position.set(p.x*.8,(p.y+.52)/2,(p.z+3.4)/2)
     })
   }
-  return {group,wheels,livery,wheelie}
+  return {
+    group,livery,contacts:tyres(wheels,.3),
+    animate(v,{travelled}){
+      turnWheels(wheels,v,travelled,.52)
+      wheelie(liftOf(v))
+    },
+    camera(camera,v,view){
+      const {tuning,mode}=view,hood=!tuning&&mode===2,lift=liftOf(v)
+      const back=hood?-6.24:(tuning?15:mode?20:14)+Math.max(0,1-camera.aspect)*10
+      const height=hood?2.54+lift*6:tuning?3.5:mode?8:4.85
+      chase(camera,v,view,followWheels(v,view),back,height,tuning?0:hood?17:5.5,hood?1.7+lift*7:1.75)
+    },
+  }
 }

@@ -42,18 +42,13 @@ export function createWalker():Walker{
   }
 }
 
-type Parked=Pick<Vehicle,'pos'|'angle'|'bus'|'cycling'|'sled'>
-export function carDims(v:Parked){
-  if(v.sled)return {w:.59,l:1.6}
-  return {w:v.bus?1.31:v.cycling?.56:.97,l:v.bus?6:v.cycling?.97:2.22}
-}
-
+type Parked=Pick<Vehicle,'pos'|'angle'|'ride'>
 // Offset from the nearest point of the parked vehicle's footprint.
 function carOffset(x:number,z:number,v:Parked){
   const dx=x-v.pos.x,dz=z-v.pos.z
   const c=Math.cos(v.angle),s=Math.sin(v.angle)
-  const {w,l}=carDims(v)
-  const a=T.MathUtils.clamp(dx*c+dz*s,-w,w),b=T.MathUtils.clamp(dx*s-dz*c,-l,l)
+  const {w,nose,tail}=v.ride.box
+  const a=T.MathUtils.clamp(dx*c+dz*s,-w,w),b=T.MathUtils.clamp(dx*s-dz*c,-tail,nose)
   const ox=dx-a*c-b*s,oz=dz-a*s+b*c
   return {x:ox,z:oz,d:Math.hypot(ox,oz)}
 }
@@ -81,11 +76,10 @@ export function canEnterCar(w:Walker,v:Parked){
 // Place the player beside the parked vehicle on the driver's side, falling back around the perimeter.
 export function exitCar(w:Walker,v:Vehicle){
   if(w.active||!canExitCar(v))return false
-  const {w:cw,l:cl}=carDims(v)
-  const door=v.bus?4.2:.1
+  const {box:{w:cw,nose,tail},door}=v.ride
   const c=Math.cos(v.angle),s=Math.sin(v.angle)
   const spots:[number,number][]=[
-    [-(cw+.72),door],[cw+.72,door],[0,-(cl+.85)],[0,cl+.85],[-(cw+1.2),0],[cw+1.2,0],
+    [-(cw+.72),door],[cw+.72,door],[0,-(tail+.85)],[0,nose+.85],[-(cw+1.2),0],[cw+1.2,0],
   ]
   for(const [lx,lz] of spots){
     const px=v.pos.x+lx*c+lz*s,pz=v.pos.z+lx*s-lz*c

@@ -13,12 +13,14 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `models/*.sculta` are the sources. `pnpm models` (run by `dev` and `build`) evaluates them into `public/models/*.glb`, which is gitignored. Re-run it after editing a model, then reload the page.
 - Preview a model before wiring it in: `pnpm exec sculta eval --scene --render preview.png --view quad models/<name>.sculta`. The Sculta MCP server in `.mcp.json` does the same interactively; `pnpm exec sculta spec` prints the language.
 - Sculta is Z-up and the `.glb` is Y-up: Sculta +Y becomes game −Z. Model vehicles with the front towards +Y.
+- To add a modelled building, add `models/<name>.sculta` and one record keyed `<name>` in `landmarks.ts`: the footprint names it is placed by, the other footprints it draws, its lights, and `solids` for anything a car should hit outside those footprints. Origin is the footprint's first vertex, Sculta +Y along its first edge. Other props go in the `props` list in `models.ts`. Read either as `models.<name>`.
 - `models.ts` merges each model into one geometry per material, so scenery can instance it. A material named `paint` is white in the model and tinted per instance (see `scenery.ts`).
 - The player car, `models/r32.sculta`, keeps its node tree instead: `car.ts` swaps its materials by name (`paint`, `glass`, lamp materials) and spins and steers the `wheel_*` groups, which are pivoted at the hubs.
 
 ## World data
 
 - Roads, buildings, river and parking come from OpenStreetMap through `town.json`; terrain is the NLS 10 m elevation model embedded in `elevation.ts`. Both carry attribution in `public/credits.txt`, so keep it current when adding data or assets.
+- `town.json` holds one entry per line. A building's last element is its id, which keys the looks in `houses.ts`: never renumber or reuse one, and give a new building the next unused id. Delete the look of a house that gets a model.
 - Read the map through `town.ts`, which types the JSON's tuples.
 - Driving collides against a canvas raster of the map (`surfaces.ts`), which is why `driving.test.ts` runs in headless Chromium.
 

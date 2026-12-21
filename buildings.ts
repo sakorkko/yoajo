@@ -350,7 +350,7 @@ export function addBuildings(scene:T.Scene){
         scene.add(light)
       }
     }
-    if(modelAt.has(name))continue
+    if(modelAt.has(name))continue // drawn by the model above, or by the one that covers it
     const points=raw.filter(([x,z],i)=>i===0||x!==raw[i-1][0]||z!==raw[i-1][1])
     if(kind==='church'||points.length<3||Math.abs(area(points))<1)continue
     if(area(points)<0)points.reverse()

@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {nearest,type Vehicle} from './driving.js'
+import {GHOST_STEP,createGhostMesh,createRecorder,decodeGhost,encodeGhost,formatSplit,sampleGhost,type Pose} from './ghost.js'
 import {paint} from './stage.js'
 import {groundHeight} from './surfaces.js'
 
@@ -60,8 +61,16 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   const previewGate=makeGate(nextGlow,nextCurtain)
   const look=new T.Vector3()
   const gates=checkpoints(route.gates)
-  let ride='',active=false,next=0,time=0,done=false,home:{pos:T.Vector3,angle:number}|undefined
+  const ghost=createGhostMesh(scene),recorder=createRecorder(),ghostPose:Pose={x:0,y:0,z:0,angle:0}
+  const splitEl=el('trialSplit'),ghostBtn=el('ghostToggle')
+  let ride='',active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
+  let runSplits:number[]=[],savedSplits:number[]|undefined,savedSamples:number[]|undefined
+  let showGhost=localStorage.getItem('yoajo.ghost')!=='false'
+  const syncGhost=()=>{ghostBtn.setAttribute('aria-pressed',String(showGhost));ghostBtn.textContent=showGhost?'Ghost on':'Ghost off'}
+  ghostBtn.onclick=()=>{showGhost=!showGhost;localStorage.setItem('yoajo.ghost',String(showGhost));syncGhost();if(!showGhost)ghost.mesh.visible=false}
+  syncGhost()
   const key=()=>`yoajo.best.tervolan-kierros.${ride}`
+  const ghostKey=()=>`yoajo.ghost.tervolan-kierros.${ride}`
   const best=()=>Number(localStorage.getItem(key()))||0
   function placeGate(m:ReturnType<typeof makeGate>,i:number){
     const g=gates[i]
@@ -84,15 +93,19 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   function start(){
     const [x,z]=route.start,g=gates[0]
     begin(x,z,Math.cos(nearest(x,z).street.angle-Math.atan2(g.x-x,z-g.z))<0)
+    const old=best(),saved=old?decodeGhost(localStorage.getItem(ghostKey()),gates.length,old):{}
+    savedSplits=saved.splits;savedSamples=saved.samples
+    runSplits=[];recorder.reset();splitUntil=-1;splitEl.hidden=true;ghost.mesh.visible=false
     active=true;next=0;time=-3;done=false;home=undefined
     show()
     el('trial').hidden=false;el('trial').classList.remove('done')
+    el('countdown').hidden=true
     el('trialName').textContent=route.name
-    el('trialBest').textContent=best()?'Best '+clock(best()):'No best yet'
+    el('trialBest').textContent=old?'Best '+clock(old):'No best yet'
   }
   function quit(){
-    active=false;activeGate.group.visible=previewGate.group.visible=false
-    el('trial').hidden=el('countdown').hidden=true
+    active=false;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=false
+    el('trial').hidden=el('countdown').hidden=splitEl.hidden=true
     el('trial').classList.remove('finish')
   }
   el('trialStart').onclick=start
@@ -100,7 +113,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   el('quit').onclick=quit
   return {
     // Best times are kept per ride, so switching rides ends a run.
-    ride(name:string){ride=name;quit();menu()},
+    ride(name:string,group?:T.Object3D){ride=name;ghost.setRide(group);quit();menu()},
     quit,
     target:()=>active&&!done?gates[next]:undefined,
     update(dt:number,v:Vehicle,cam?:T.Camera){
@@ -113,14 +126,41 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
       if(time<0){
         home??={pos:v.pos.clone(),angle:v.angle}
         v.pos.copy(home.pos);v.angle=home.angle;v.speed=0
-      }else if(advance(gates,next,v.pos)>next&&++next<gates.length)show()
+        ghost.mesh.visible=false
+      }else{
+        recorder.push(time,v.pos.x,v.pos.y,v.pos.z,v.angle)
+        const duration=savedSamples?(savedSamples.length/4-1)*GHOST_STEP:-1
+        if(showGhost&&savedSamples&&time<=duration&&sampleGhost(savedSamples,time,ghostPose)){
+          ghost.mesh.position.set(ghostPose.x,ghostPose.y+.028,ghostPose.z)
+          ghost.mesh.rotation.y=-ghostPose.angle
+          ghost.mesh.visible=true
+        }else ghost.mesh.visible=false
+        if(advance(gates,next,v.pos)>next){
+          runSplits[next]=time
+          if(savedSplits&&savedSplits[next]!==undefined){
+            const s=formatSplit(time-savedSplits[next])
+            splitEl.textContent=s.text
+            splitEl.className=s.ahead?'ahead':'behind'
+            splitEl.hidden=false
+            splitUntil=time+2
+          }
+          if(++next<gates.length)show()
+        }
+        if(time>splitUntil)splitEl.hidden=true
+      }
       curtain.opacity=.6+.25*Math.sin(time*5)
       if(next===gates.length){
-        done=true;activeGate.group.visible=previewGate.group.visible=false
+        done=true;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=false;splitEl.hidden=true
         const old=best(),record=!old||time<old
-        if(record)localStorage.setItem(key(),String(time))
+        if(record){
+          localStorage.setItem(key(),String(time))
+          try{localStorage.setItem(ghostKey(),encodeGhost(time,runSplits,recorder.samples()))}catch{}
+        }
         el('trialName').textContent='Finish • '+route.name
-        el('trialBest').textContent=record?(old?`New best! ${(time-old).toFixed(2)} s`:'New best!'):`Best ${clock(old)} • +${(time-old).toFixed(2)} s`
+        if(old){
+          const s=formatSplit(time-old),diff=`<span class="${s.ahead?'ahead':'behind'}">${s.text} s</span>`
+          el('trialBest').innerHTML=record?`New best! ${diff}`:`Best ${clock(old)} • ${diff}`
+        }else el('trialBest').textContent='New best!'
         el('trial').classList.remove('finish')
         el('trial').classList.add('done');menu()
       }else{

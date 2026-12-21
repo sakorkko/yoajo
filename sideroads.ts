@@ -4,7 +4,7 @@ import {snow,white} from './season.js'
 import {altitude} from './elevation.js'
 import {bridgeHeight} from './bridge.js'
 import {lines,lots,type Rgb} from './roads.js'
-import {arms,outer,point,type ground,ring,ringEnd,routeStart,section} from './stage.js'
+import {arms,bankGrid,outer,point,type ground,ring,ringEnd,routeStart,section} from './stage.js'
 
 // Every road but the main route, as three stacked layers that follow the graded ground: a grass verge at the
 // bottom, the gravel shoulder over its inner edge and the carriageway over that. Each reaches under the next,
@@ -188,7 +188,11 @@ function ringDistance(x:number,z:number){
   return r-(mouth?21.5:19.3)
 }
 
+const vergeBanks=bankGrid()
+export const bankHeight=(x:number,z:number)=>vergeBanks.height(x,z)
+
 export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,grass_ground:turf,'asphalt-worn':worn,gravel:loose,'gravel-packed':packed,woodchips:chips,'gravel-n':grit},cover}:Awaited<ReturnType<typeof ground>>){
+  vergeBanks.clear()
   const layers={asphalt:buffer(),gravel:buffer(),chips:buffer(),verge:buffer()}
   // Spatial index of flared road edges (carriageway + shoulder + path) for tapering verge snowbanks clear of junctions.
   type Flare={line:number,w:number,x:number,z:number,dx:number,dz:number,d:number}
@@ -350,7 +354,16 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   for(const [key,b] of Object.entries(layers)){
     const geo=new T.BufferGeometry()
     for(const [name,data,n] of [['position',b.pos,3],['uv',b.uv,2],['color',b.colors,3],['lane',b.lane,4],['marks',b.marks,4]] as const)geo.setAttribute(name,new T.Float32BufferAttribute(data,n))
-    if(key==='verge')geo.setAttribute('bank',new T.Float32BufferAttribute(b.bank,1))
+    if(key==='verge'){
+      geo.setAttribute('bank',new T.Float32BufferAttribute(b.bank,1))
+      for(let i=0;i<b.indices.length;i+=3){
+        const a=b.indices[i],c=b.indices[i+1],d=b.indices[i+2]
+        if(Math.max(b.bank[a],b.bank[c],b.bank[d])>.001)vergeBanks.add(
+          b.pos[a*3],b.pos[a*3+1]+b.bank[a],b.pos[a*3+2],
+          b.pos[c*3],b.pos[c*3+1]+b.bank[c],b.pos[c*3+2],
+          b.pos[d*3],b.pos[d*3+1]+b.bank[d],b.pos[d*3+2])
+      }
+    }
     geo.setIndex(b.indices);geo.computeVertexNormals()
     const mesh=new T.Mesh(geo,materials[key as keyof typeof materials])
     mesh.receiveShadow=true;scene.add(mesh)

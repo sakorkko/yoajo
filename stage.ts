@@ -157,6 +157,42 @@ export function landCover(photo:HTMLImageElement,eastPhoto?:HTMLImageElement){
     return r.pixels[i+1]>r.pixels[i]*1.05&&r.pixels[i+1]>r.pixels[i+2]*.94&&r.pixels[i+1]<130
   }
 }
+// Spatial index of raised winter snowbank triangles for exact trail height queries.
+export function bankGrid(){
+  type Tri=[number,number,number,number,number,number,number,number,number]
+  const size=8,cells=new Map<number,Tri[]>()
+  return {
+    clear(){cells.clear()},
+    add(ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number){
+      const tri:Tri=[ax,ay,az,bx,by,bz,cx,cy,cz]
+      for(let i=Math.floor(Math.min(ax,bx,cx)/size);i<=Math.floor(Math.max(ax,bx,cx)/size);i++)
+        for(let j=Math.floor(Math.min(az,bz,cz)/size);j<=Math.floor(Math.max(az,bz,cz)/size);j++){
+          const key=i*4096+j
+          let list=cells.get(key)
+          if(!list)cells.set(key,list=[])
+          list.push(tri)
+        }
+    },
+    height(x:number,z:number){
+      const list=cells.get(Math.floor(x/size)*4096+Math.floor(z/size))
+      if(!list)return -Infinity
+      let top=-Infinity
+      for(const [ax,ay,az,bx,by,bz,cx,cy,cz] of list){
+        const d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz)
+        if(Math.abs(d)<1e-6)continue
+        const u=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d
+        const v=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d
+        const w=1-u-v
+        if(u>=-.01&&v>=-.01&&w>=-.01){
+          const y=u*ay+v*by+w*cy
+          if(y>top)top=y
+        }
+      }
+      return top
+    },
+  }
+}
+
 export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:number,h:number)=>void){
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h

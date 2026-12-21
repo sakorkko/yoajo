@@ -6,11 +6,15 @@ import {addBuildings} from './buildings.js'
 import {addChurches} from './churches.js'
 import {townProps} from './townProps.js'
 import {altitude} from './elevation.js'
-import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,kerbed,outer,paint,paved,point,polar,ringEnd,routeStart,rural,splitterOutline,widening} from './stage.js'
+import {arms,bankGrid,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,kerbed,outer,paint,paved,point,polar,ringEnd,routeStart,rural,splitterOutline,widening} from './stage.js'
+
+const lawnBanks=bankGrid()
+export const mainBankHeight=(x:number,z:number)=>lawnBanks.height(x,z)
 
 // The main route and the roundabout, sampled densely enough to follow the graded ground, with the buildings,
 // street furniture and bridge along them. Returns the street lamps' positions.
 export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAsphalt:T.Material){
+  lawnBanks.clear()
   addBuildings(scene)
   addChurches(scene)
   const lamps=townProps(scene)
@@ -124,7 +128,16 @@ export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAs
     geo.setAttribute('position',new T.Float32BufferAttribute(b.pos,3))
     geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2))
     geo.setAttribute('color',new T.Float32BufferAttribute(b.colors,3))
-    if(banked)geo.setAttribute('bank',new T.Float32BufferAttribute(b.bank,1))
+    if(banked){
+      geo.setAttribute('bank',new T.Float32BufferAttribute(b.bank,1))
+      for(let i=0;i<b.indices.length;i+=3){
+        const a=b.indices[i],c=b.indices[i+1],d=b.indices[i+2]
+        if(Math.max(b.bank[a],b.bank[c],b.bank[d])>.001)lawnBanks.add(
+          b.pos[a*3],b.pos[a*3+1]+b.bank[a],b.pos[a*3+2],
+          b.pos[c*3],b.pos[c*3+1]+b.bank[c],b.pos[c*3+2],
+          b.pos[d*3],b.pos[d*3+1]+b.bank[d],b.pos[d*3+2])
+      }
+    }
     geo.setIndex(b.indices);geo.computeVertexNormals()
     const m=new T.Mesh(geo,material)
     m.receiveShadow=true;scene.add(m)

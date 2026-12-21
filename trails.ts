@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu'
 import {abs,attribute,fract,fwidth,instanceIndex,length,max,mix,positionView,smoothstep,uniform,uv,vec2,vec3} from 'three/tsl'
 import {cover,groundHeight} from './surfaces.js'
+import {bankHeight} from './sideroads.js'
+import {mainBankHeight} from './streets.js'
 import {only} from './season.js'
 import {cars} from './models.js'
 import type {Vehicle} from './driving.js'
@@ -50,10 +52,16 @@ export function trails(scene:T.Scene){
 
   const m=new T.Matrix4()
   let next=0
+  const surfaceY=(x:number,z:number,y:number)=>{
+    const base=groundHeight(x,z,y)
+    const bank=Math.max(bankHeight(x,z),mainBankHeight(x,z))
+    return bank>base&&bank-base<1.5?bank:base
+  }
   function lay(x0:number,z0:number,x1:number,z1:number,y:number,width:number,type:number,strength:number,from:number,to:number){
-    const y0=groundHeight(x0,z0,y)+LIFT,y1=groundHeight(x1,z1,y)+LIFT
-    const ax=x1-x0,az=z1-z0,s=width/Math.hypot(ax,az)
-    m.set(az*s,0,ax,(x0+x1)/2, 0,1,y1-y0,(y0+y1)/2, -ax*s,0,az,(z0+z1)/2, 0,0,0,1)
+    const y0=surfaceY(x0,z0,y)+LIFT,y1=surfaceY(x1,z1,y)+LIFT
+    const ax=x1-x0,az=z1-z0,s=width/Math.hypot(ax,az),mx=(x0+x1)/2,mz=(z0+z1)/2
+    const yl=surfaceY(mx-az*s/2,mz+ax*s/2,y)+LIFT,yr=surfaceY(mx+az*s/2,mz-ax*s/2,y)+LIFT
+    m.set(az*s,yr-yl,ax,mx, 0,1,y1-y0,Math.max((y0+y1)/2,(yl+yr)/2), -ax*s,0,az,mz, 0,0,0,1)
     mesh.setMatrixAt(next,m)
     data.setXYZW(next,type,strength,from,to)
     mesh.instanceMatrix.addUpdateRange(next*16,16);mesh.instanceMatrix.needsUpdate=true
@@ -63,7 +71,7 @@ export function trails(scene:T.Scene){
   }
   const press=(x:number,z:number,y:number)=>{
     const ground=cover(x,z,y)
-    return ground==='snow'?1:ground==='ice'?.55:0
+    return ground==='snow'||mainBankHeight(x,z)>groundHeight(x,z,y)+.01?1:ground==='ice'?.55:0
   }
 
   // Where each contact last left a mark, and how far along its trail that was.

@@ -216,4 +216,10 @@ export const houses:Record<number,Look>={
   // M.A. Castrénintie
   48:['home','siding',0xeeeeea,0xb8533c,0xf2f2f0,3.8,.6],
   123:['home','brick',0xa84a38,0x8e8a84,0xf2f2f0,2.8,.3],
+  // Vaatturintie
+  323:['home','siding',0x7a8578,0x8f3a36,0xf0f0ec,2.7,.32],
+  324:['home','siding',0x9aa49c,0x8e9498,0xf0f0ec,2.7,.3],
+  325:['shed','siding',0x635c56,0x8b3a34,0xf0eee8,2.7,.3],
+  328:['shed','siding',0x5c5856,0x8a3a36,0xede0a8,2.5,.3],
+  330:['home','siding',0x5c585a,0x8e3a36,0xf2f0ea,2.7,.3],
 }

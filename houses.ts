@@ -228,4 +228,9 @@ export const houses:Record<number,Look>={
   332:['shed','siding',0xf2e6bc,0x6d5244,0xf2f0ea,2.6,.35],
   // Museotie
   105:['home','siding',0x7a2d2d,0x4a3f3a,0xeeeae2,2.8,.6],
+  // Päiväkodintie
+  171:['civic','siding',0x6c7278,0x3a3e42,0xf0f2f0,3.1,.05],
+  163:['shed','siding',0xeeeeea,0x6e4a3c,0xf4f4f0,2.5,.35],
+  164:['shed','siding',0xeeeeea,0x6e4a3c,0xf4f4f0,2.5,.35],
+  293:['shed','siding',0x8a322e,0x8e9296,0xf0eee8,2.6,.35],
 }

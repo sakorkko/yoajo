@@ -245,4 +245,7 @@ export const houses:Record<number,Look>={
   366:['shed','siding',0x726d68,0x34373c,0xf0f0ec,2.5,.35],
   // Vuolukantie (garage)
   348:['shed','siding',0x9a3430,0x5a4c44,0xf2f0ea,2.6,.35],
+  // Paloasemantie
+  195:['shed','siding',0x8a2f2a,0x46423e,0xeae8e0,3.8,.55],
+  335:['shed','siding',0x8a2f2a,0x443e38,0xeae8e0,2.2,.6],
 }

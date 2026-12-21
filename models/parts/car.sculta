@@ -1,0 +1,68 @@
+# Shared parts of the traffic and parked vehicles, in millimetres: Z-up, front towards +Y, origin on the ground at the body's centre.
+# build-models.mjs puts this file in front of every model whose first line is "# uses parts/car.sculta".
+units("mm")
+def paint(m) = m | mat("paint", color=(1, 1, 1), metallic=.42, roughness=.32) | smooth(40)
+def trim(m) = m | mat("trim", color=(.045, .048, .055), roughness=.62) | smooth(40)
+def dark(m) = m | mat("cavity", color=(.018, .02, .025), roughness=.9)
+def glass(m) = m | mat("glass", color=(.035, .048, .06), metallic=.3, roughness=.08) | smooth(50)
+def chrome(m) = m | mat("chrome", color=(.8, .82, .85), metallic=.9, roughness=.18) | smooth(40)
+def alloy(m) = m | mat("alloy", color=(.6, .62, .66), metallic=.75, roughness=.32) | smooth(35)
+def rubber(m) = m | mat("rubber", color=(.035, .037, .042), roughness=.88) | smooth(40)
+def reflector(m) = m | mat("reflector", color=(.42, .46, .5), metallic=.75, roughness=.12)
+def red(m) = m | mat("taillight", color=(.5, .02, .025), metallic=.15, roughness=.14)
+def amber(m) = m | mat("amber", color=(.8, .3, .03), metallic=.15, roughness=.2)
+def white(m) = m | mat("white", color=(.86, .87, .88), roughness=.4)
+# traffic.ts lights these two; parked cars leave them out.
+def headglow(m) = m | mat("headglow", color=(.8, .84, .88), metallic=.3, roughness=.15)
+def tailglow(m) = m | mat("tailglow", color=(.7, .03, .04), roughness=.2)
+def both(m) = m | mirror(x)
+# Outlines seen from the front, (x, z), and from the side, (y, z), as prisms through the car.
+def frontView(poly, y0, y1) = extrude2d(poly, -y1, -y0) | rot(90, 0, 0)
+def sideView(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
+
+# A body cross-section at y: sill at base, widest w at the crease kc, leaning in by tilt up to the belt kb, crowned top at h.
+def st(y, base, w, kc, kb, tilt, h, crown) = (-y, [
+  (w - 45, base), (w - 6, base + 55), (w, kc - 45), (w - 3, kc + 12), (w - tilt, kb), (w - tilt - 50, h - crown), (w * .5, h - crown * .25), (0, h),
+  (-w * .5, h - crown * .25), (tilt + 50 - w, h - crown), (tilt - w, kb), (3 - w, kc + 12), (-w, kc - 45), (6 - w, base + 55), (45 - w, base)])
+def skin(stations) = loft(stations) | rot(90, 0, 0) | subsurf(1)
+# The cabin in plan at height z: half width w, screen centre at y=f, tail centre at y=b, corners rounded back by fr and br.
+def level(z, w, f, b, fr=170, br=150) = (z, [(0, b), (w * .55, b + br * .04), (w - 80, b + br * .18), (w - 12, b + br * .6), (w, b + br + 60), (w, f - fr - 120), (w - 12, f - fr), (w - 75, f - fr * .55), (w * .55, f - fr * .16), (0, f),
+  (-w * .55, f - fr * .16), (75 - w, f - fr * .55), (12 - w, f - fr), (-w, f - fr - 120), (-w, b + br + 60), (12 - w, b + br * .6), (80 - w, b + br * .18), (-w * .55, b + br * .04)])
+def canopy(levels) = loft(levels) | subsurf(1)
+# Glass fills the cabin just inside its skin, up to a flat top above the openings; dark pillars stand on it between the side windows.
+def pane(m) = m | scale(.984, .994, .994)
+def glazing(m, top) = glass(pane(m) | cut(box(3000, 6000, 600, at=(0, 0, top + 300))))
+def posts(m, openings, ys, t=70) = trim(pane(proud(m, 7)) | intersect(openings) | intersect(union([box(4000, t, 900, at=(0, y, 1400)) for y in ys])) | cut(box(1000, 9000, 9000)))
+
+# A decal follows the skin it is cut from, standing proud of it by about mm per metre of half width.
+def proud(m, mm=3, z=700) = m | move(0, 0, -z) | scale(1 + mm / 900, 1 + mm / 2300, 1 + mm / 900) | move(0, 0, z)
+def decal(m, shape, mm=4) = proud(m, mm) | intersect(shape)
+def disc(r, u, z, y0, y1, segs=14) = both(cyl(r, y1 - y0, axis=y, segs=segs, at=(u, (y0 + y1) / 2, z)))
+# Panel gaps across the sides at the given y, and along the bonnet or boot edges at half width u.
+def slits(ys, z0, z1, t=7) = union([box(4000, t, z1 - z0, at=(0, y, (z0 + z1) / 2)) for y in ys]) | cut(box(1100, 9000, 3000))
+def rails(u, y0, y1, z, t=7) = both(box(t, y1 - y0, 400, at=(u, (y0 + y1) / 2, z)))
+def wells(r, axles, d=520) = both(cyl(r, d, segs=28, axis=x, at=[(960 - d / 2, a, r * .9) for a in axles]))
+def under(w, y0, y1, z0, z1, r, axles) = dark(box(2 * w, y1 - y0, z1 - z0, at=(0, (y0 + y1) / 2, (z0 + z1) / 2)) | cut(wells(r - 4, axles, 500)))
+
+# A wheel facing +x at the origin: tyre radius r, rim radius rr, width w; the rim is the car's own.
+# The tyre's open profile is filled to the axis, which closes the wheel behind the spokes.
+def tyre(r, rr, w) = rubber(revolve([(rr - 4, w / 2 - 50), (rr + 6, w / 2 - 2), (r - 30, w / 2), (r - 5, w / 2 - 16), (r, 0), (r - 12, -w / 2)], segs=24) | rot(0, 90, 0))
+def lip(rr, w) = revolve([(rr - 20, w / 2 - 34), (rr - 16, w / 2 - 4), (rr + 4, w / 2 + 1), (rr - 20, w / 2 - 34)], segs=24) | rot(0, 90, 0)
+# n spokes, half as wide as a at the hub and b at the rim, set back in the wheel. Four corners each: tip(k) is 1 at the rim, edge(k) the side.
+def tip(k) = k * (3 - k) / 2
+def edge(k) = 2 * (k // 2) - 1
+def corner(t, q, v) = (q * cos(t) - v * sin(t), q * sin(t) + v * cos(t))
+def star(n, rr, w, a, b, hub=46, back=26) = extrude2d([corner(2 * pi * (i // 4) / n, hub + (rr - 14 - hub) * tip(i % 4), edge(i % 4) * (a + (b - a) * tip(i % 4))) for i in range(4 * n)], 0, 24) | rot(0, 90, 0) | move(w / 2 - back, 0, 0)
+def corners(m, u, axles, r) = both(union([m | move(u, a, r) for a in axles]))
+def plate(y, z) = white(box(520, 14, 110, at=(0, y, z)))
+# A door mirror whose inner end is at half width u, a handle pressed out of the skin, and flaps behind the wheels.
+def mirrors(u, y, z, w=190, h=140) = paint(both(box(w, 120, h) | bevel(all, 36, 1) | rot(0, 0, -8) | move(u + w / 2 + 15, y, z))) | smooth(75)
+def stalks(u, y, z) = trim(both(box(110, 60, 36, at=(u + 25, y + 10, z - 45))))
+def handles(m, spots) = proud(m, 26) | intersect(union([box(4000, 200, 34, at=(0, y, z)) for (y, z) in spots])) | cut(box(1300, 9000, 3000))
+def flaps(u, axles, r, w=210) = rubber(both(box(w, 12, 250, at=[(u, a - r - 52, 255) for a in axles])))
+# A wiper lying on the screen: a slab through the glass at height z, leaning by a degrees.
+def wiper(m, u, z, len, a, y0, y1) = trim(pane(proud(m, 8)) | intersect(box(len, y1 - y0, 15) | rot(0, a, 0) | move(u, (y0 + y1) / 2, z)))
+# A round driving lamp: housing, chrome rim and lens, facing forwards at (u, y, z) and mirrored.
+def auxLamps(r, u, v, z) = trim(both(cyl(r, 60, axis=y, segs=16, at=(u, v, z))))
+def auxRims(r, u, v, z) = chrome(both(cyl(r + 2, 12, axis=y, segs=16, at=(u, v + 32, z))))
+def auxLenses(r, u, v, z) = reflector(both(cyl(r - 13, 8, axis=y, segs=16, at=(u, v + 36, z))))

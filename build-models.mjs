@@ -30,11 +30,15 @@ async function build(file) {
   const name = path.basename(file, '.sculta')
   const src = path.join('models', file)
   const dst = path.join(outDir, `${name}.glb`)
-  const srcMtime = Math.max(fs.statSync(src).mtimeMs, scriptMtime)
+  // Sculta has no import: a first line "# uses parts/car.sculta" puts that file's definitions in front.
+  const sources = [...fs.readFileSync(src, 'utf8').match(/^# uses (\S+)/)?.slice(1).map(part => path.join('models', part)) ?? [], src]
+  const srcMtime = Math.max(...sources.map(f => fs.statSync(f).mtimeMs), scriptMtime)
   if (fs.existsSync(dst) && fs.statSync(dst).mtimeMs >= srcMtime) return
   const tmp = path.join(outDir, `.${name}.${process.pid}.glb`)
   try {
-    await exec(sculta, ['eval', '--strict', '--scene', '-o', tmp, src], { maxBuffer: 16 * 1024 * 1024 })
+    const run = exec(sculta, ['eval', '--strict', '--scene', '-o', tmp, '-'], { maxBuffer: 16 * 1024 * 1024 })
+    run.child.stdin.end(sources.map(f => fs.readFileSync(f, 'utf8')).join('\n'))
+    await run
     const doc = await io.read(tmp)
     // Player cars keep their node hierarchy so car.ts can pivot and turn the wheel_* groups.
     const hasWheels = doc.getRoot().listNodes().some(n => n.getName().startsWith('wheel_'))

@@ -1590,15 +1590,31 @@ aUdSZgNiaQRHU04Ab2mKSGNSAQ==
 
 export const treeCount = raw.length / 7
 
+function nearSpruceHedge(x: number, z: number, pad: number) {
+  for (const [kind, , w, c] of hedges) {
+    if (kind !== 0) continue
+    const reach = w * .5 + pad
+    for (let k = 2; k < c.length; k += 2) {
+      const ax = c[k - 2], az = c[k - 1], dx = c[k] - ax, dz = c[k + 1] - az
+      const len2 = dx * dx + dz * dz
+      const t = len2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2)) : 0
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < reach) return true
+    }
+  }
+  return false
+}
+
 export function loadTrees(): Tree[] {
-  const out: Tree[] = new Array(treeCount)
+  const out: Tree[] = []
   for (let i = 0, o = 0; i < treeCount; i++, o += 7) {
     const x = (raw.charCodeAt(o) | (raw.charCodeAt(o + 1) << 8)) * .1 - 250
     const z = (raw.charCodeAt(o + 2) | (raw.charCodeAt(o + 3) << 8)) * .1 - 1300
     const h = raw.charCodeAt(o + 4) * .125
+    // Drop low CHM bush/shrub detections overlapping or hugging the trimmed spruce hedges.
+    if (h <= 4.5 && nearSpruceHedge(x, z, 2.8)) continue
     const r = raw.charCodeAt(o + 5) * .05
     const f = raw.charCodeAt(o + 6)
-    out[i] = { x, z, h, r, kind: treeKinds[f & 7], near: (f & 8) !== 0 }
+    out.push({ x, z, h, r, kind: treeKinds[f & 7], near: (f & 8) !== 0 })
   }
   return out
 }

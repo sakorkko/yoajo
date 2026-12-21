@@ -194,6 +194,13 @@ test('a stationary ride inside the sawmill office returns to clear ground',()=>{
   expect(Math.hypot(p.x-2079,p.z+444)).toBeLessThan(8)
 })
 
+test.for([['Kuksa',-664,-170],['Kaisajoki school',-600,860],['Kaasilantie',2031,-1831],['Riiheläntie',2200,-2140],['Itäpuolentie north',1650,-2100]] as const)('a car can drive at %s',([,x,z])=>{
+  vehicle.pos.set(x,groundHeight(x,z),z)
+  expect(vehicle.pos.y).toBeGreaterThan(27)
+  expect(vehicle.pos.y).toBeLessThan(45)
+  expect(run(3,{gas:true})).toBeGreaterThan(5)
+})
+
 test('one long step cannot cross the thin fence on Viiantie',()=>{
   vehicle.pos.set(1992,groundHeight(1992,-320),-320)
   vehicle.angle=Math.PI/2;vehicle.speed=50
@@ -204,7 +211,7 @@ test('one long step cannot cross the thin fence on Viiantie',()=>{
 test('every side road is paved out to its edges, flares included',()=>{
   const {x:left,z:top,w,h}=region
   const bare=outlines.flatMap(({line,rows})=>rows.filter(row=>row.w>1).flatMap(row=>[-1,1].map(side=>at(row,side*(row.w-.3)))
-    .filter(([x,z])=>x>left&&x<2420&&z>top&&z<top+h&&x<left+w&&onGrass(x,z)).map(([x,z])=>`${line.id} at ${x.toFixed()}, ${z.toFixed()}`)))
+    .filter(([x,z])=>x>left&&z>top&&z<top+h&&x<left+w&&onGrass(x,z)).map(([x,z])=>`${line.id} at ${x.toFixed()}, ${z.toFixed()}`)))
   expect(bare).toEqual([])
 })
 

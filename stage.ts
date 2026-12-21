@@ -124,7 +124,8 @@ export function point(s:number,o=0){
 // North-up Finnish orthophoto (paakontie.jpg west of 24.824 E, saha-east.jpg east to ~24.840 E).
 export const westBounds={x:-527.936,z:-2460.805,w:2260,h:3010.5}
 export const eastBounds={x:1732.064,z:-2460.805,w:720,h:3010.5}
-export const bounds={x:-527.936,z:-2460.805,w:2980,h:3010.5}
+// The ground mesh, on a 5 m grid that keeps the town's vertices where they were.
+export const bounds={x:-1502.936,z:-2800.46,w:4320,h:4320}
 export function landCover(photo:HTMLImageElement,eastPhoto?:HTMLImageElement){
   // Downsampled aerial mask for the distant woodland rim outside the CHM tree data.
   function raster(img:HTMLImageElement,b:{x:number,z:number,w:number,h:number}){
@@ -262,13 +263,36 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
   }
   const map=makeAerial(photo),eastMap=makeAerial(eastPhoto)
   const {w,h,x,z}=bounds
-  // 5 m between vertices, fine enough to follow the banks the roads are graded into.
-  // Share one vertex and normal buffer across frustum-culled tiles so normals stay seamless at tile edges.
-  const sx=596,sz=602,plane=new T.PlaneGeometry(w,h,sx,sz)
-  plane.rotateX(-Math.PI/2);plane.translate(x+w/2,0,z+h/2)
-  const pos=plane.attributes.position
-  for(let i=0;i<pos.count;i++)pos.setY(i,altitude(pos.getX(i),pos.getZ(i))-drop.land)
-  plane.computeVertexNormals()
+  // 5 m between vertices, fine enough to follow the banks the roads are graded into, and 20 m in the tiles away from
+  // roads and shores. The frustum-culled tiles share one vertex and normal buffer, so normals stay seamless at their edges.
+  const sx=w/5,sz=h/5,cells=48,cols=sx/cells,rows=sz/cells,stride=sx+1,far=4
+  const near=new Set<number>()
+  for(const line of [town.river,town.stream,town.route,...roads.map(r=>r.coords)])for(let i=1;i<line.length;i++){
+    const [ax,az]=line[i-1],[bx,bz]=line[i],steps=Math.ceil(Math.hypot(bx-ax,bz-az)/20)
+    for(let k=0;k<=steps;k++)for(const dx of [-60,60])for(const dz of [-60,60])
+      near.add(Math.floor((az+(bz-az)*k/steps+dz-z)/5/cells)*cols+Math.floor((ax+(bx-ax)*k/steps+dx-x)/5/cells))
+  }
+  const stepOf=(tx:number,ty:number)=>near.has(ty*cols+tx)?1:far
+  const pos=new T.BufferAttribute(new Float32Array(stride*(sz+1)*3),3)
+  const tiles:{idx:number[],box:T.Box3}[]=[],at=new T.Vector3()
+  for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
+    const step=stepOf(tx,ty),idx:number[]=[],box=new T.Box3(),x0=tx*cells,z0=ty*cells
+    for(let iz=z0;iz<=z0+cells;iz+=step)for(let ix=x0;ix<=x0+cells;ix+=step){
+      const i=iz*stride+ix
+      if(!pos.getX(i))pos.setXYZ(i,x+ix*5,altitude(x+ix*5,z+iz*5)-drop.land,z+iz*5)
+      box.expandByPoint(at.fromBufferAttribute(pos,i))
+      if(ix<x0+cells&&iz<z0+cells)idx.push(i,i+step*stride,i+step,i+step*stride,i+step*stride+step,i+step)
+    }
+    tiles.push({idx,box})
+  }
+  // Where a fine tile meets a coarse one, it follows the coarse edge, so no gap opens.
+  for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++)if(stepOf(tx,ty)===far)for(const [from,along] of [[0,1],[cells*stride,1],[0,stride],[cells,stride]])
+    for(let k=0;k<cells;k++){
+      const i=(ty*stride+tx)*cells+from+k*along,a=i-k%far*along
+      if(k%far)pos.setY(i,pos.getY(a)+(pos.getY(a+far*along)-pos.getY(a))*(k%far)/far)
+    }
+  const land=new T.BufferGeometry().setAttribute('position',pos).setIndex(tiles.flatMap(t=>t.idx))
+  land.computeVertexNormals()
   const landMaterial=new T.MeshStandardNodeMaterial({roughness:1})
   // Placed by world position, so that the road verges can fade into the same ground.
   const atWest=positionWorld.xz.sub(vec2(westBounds.x,westBounds.z)).div(vec2(westBounds.w,westBounds.h)),place=vec2(atWest.x,atWest.y.oneMinus())
@@ -284,11 +308,10 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
   // Snow shades a little with the photo, so woods and clearings still read from afar.
   const cover=mix(summer,white.mul(aerial.g.mul(.4).add(.78)),snow)
   landMaterial.colorNode=cover
-  const cols=10,rows=10,stride=sx+1,srcIdx=plane.index!.array
-  // The 5 m grid would cut the stream's waterline into saw teeth, so cells near its shore get a 1.25 m
+    // The 5 m grid would cut the stream's waterline into saw teeth, so cells near its shore get a 1.25 m
   // grid instead. Where that grid meets a coarse cell it follows the shared edge, so no seam opens.
-  const cw=w/sx,ch=h/sz,n=4,fine=new Uint8Array(sx*sz)
-  for(let iz=0;iz<sz;iz++)for(let ix=0;ix<sx;ix++)fine[iz*sx+ix]=+(shore(x+(ix+.5)*cw,z+(iz+.5)*ch)>-6)
+  const n=4,fine=new Uint8Array(sx*sz)
+  for(let iz=0;iz<sz;iz++)for(let ix=0;ix<sx;ix++)fine[iz*sx+ix]=+(shore(x+(ix+.5)*5,z+(iz+.5)*5)>-6)
   const isFine=(ix:number,iz:number)=>ix>=0&&iz>=0&&ix<sx&&iz<sz&&fine[iz*sx+ix]===1
   const coarseY=(ix:number,iz:number)=>pos.getY(iz*stride+ix)
   const finePos:number[]=[],fineIdx:number[]=[],ids=new Map<number,number>()
@@ -296,7 +319,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
     const key=fz*(sx*n+1)+fx
     let id=ids.get(key)
     if(id!==undefined)return id
-    const ix=Math.floor(fx/n),iz=Math.floor(fz/n),u=fx%n/n,v=fz%n/n,px=x+fx*cw/n,pz=z+fz*ch/n
+    const ix=Math.floor(fx/n),iz=Math.floor(fz/n),u=fx%n/n,v=fz%n/n,px=x+fx*5/n,pz=z+fz*5/n
     const y=!u&&v&&!(isFine(ix-1,iz)&&isFine(ix,iz))?coarseY(ix,iz)+(coarseY(ix,iz+1)-coarseY(ix,iz))*v
       :!v&&u&&!(isFine(ix,iz-1)&&isFine(ix,iz))?coarseY(ix,iz)+(coarseY(ix+1,iz)-coarseY(ix,iz))*u
       :altitude(px,pz)-drop.land
@@ -313,30 +336,14 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
   const shoreTile=new T.Mesh(fineGeo,landMaterial)
   shoreTile.receiveShadow=true;shoreTile.matrixAutoUpdate=false
   scene.add(shoreTile)
-  for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
-    const ix0=Math.floor(tx*sx/cols),ix1=Math.floor((tx+1)*sx/cols)
-    const iz0=Math.floor(ty*sz/rows),iz1=Math.floor((ty+1)*sz/rows)
-    const idx=new Uint32Array((ix1-ix0)*(iz1-iz0)*6)
-    let p=0,minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity
-    for(let iz=iz0;iz<iz1;iz++){
-      for(let ix=ix0;ix<ix1;ix++){
-        if(fine[iz*sx+ix])continue
-        const q=(iz*sx+ix)*6
-        for(let k=0;k<6;k++)idx[p++]=srcIdx[q+k]
-      }
-    }
-    for(let iz=iz0;iz<=iz1;iz++)for(let ix=ix0;ix<=ix1;ix++){
-      const vi=iz*stride+ix,vx=pos.getX(vi),vy=pos.getY(vi),vz=pos.getZ(vi)
-      if(vx<minX)minX=vx;if(vx>maxX)maxX=vx
-      if(vy<minY)minY=vy;if(vy>maxY)maxY=vy
-      if(vz<minZ)minZ=vz;if(vz>maxZ)maxZ=vz
-    }
+  for(const {idx,box} of tiles){
     const tileGeo=new T.BufferGeometry()
     tileGeo.setAttribute('position',pos)
-    tileGeo.setAttribute('normal',plane.attributes.normal)
-    tileGeo.setIndex(new T.BufferAttribute(idx.subarray(0,p),1))
-    tileGeo.boundingBox=new T.Box3(new T.Vector3(minX,minY,minZ),new T.Vector3(maxX,maxY,maxZ))
-    tileGeo.boundingSphere=tileGeo.boundingBox.getBoundingSphere(new T.Sphere())
+    tileGeo.setAttribute('normal',land.attributes.normal)
+    // The first corner of a cell's pair of triangles names the cell.
+    tileGeo.setIndex(idx.filter((_,k)=>{const i=idx[k-k%6];return !fine[Math.floor(i/stride)*sx+i%stride]}))
+    tileGeo.boundingBox=box
+    tileGeo.boundingSphere=box.getBoundingSphere(new T.Sphere())
     const tile=new T.Mesh(tileGeo,landMaterial)
     tile.receiveShadow=true
     tile.matrixAutoUpdate=false

@@ -16,32 +16,58 @@ import {barrier,contact,type Hit} from './collide.js'
 import {winter} from './season.js'
 import type {Ride} from './rides.js'
 
-export const region={x:-88,z:-1140,w:2520,h:1680}
+// Where one can drive: the ground less a rim, so that its edge stays out of sight.
+export const region={x:-1400,z:-2700,w:4100,h:4100}
 const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255
 const frozen=(type:number)=>type===ice||type===streamIce
 const low='#ff0040'
+// The map is a half-metre raster in square tiles. A tile keeps the marks that touch it, in order, and is drawn on the one
+// canvas and read back on the first query after its last mark, so land nobody visits costs next to nothing.
+// A read back takes a millisecond or so: stamp obstacles in batches.
+const side=256
+type Tile={x:number,z:number,marks:(()=>void)[],pixels?:Uint8ClampedArray}
+const tiles=new Map<number,Tile>()
 const canvas=document.createElement('canvas')
-canvas.width=2*region.w;canvas.height=2*region.h
+canvas.width=canvas.height=2*side
 const c=canvas.getContext('2d',{willReadFrequently:true})!
-c.scale(2,2)
-c.translate(-region.x,-region.z)
 c.lineJoin=c.lineCap='round'
+const tileKey=(i:number,j:number)=>i*1024+j
+function stamp(path:Path2D,coords:number[][],style:string,width:number,add=false){
+  const xs=coords.map(p=>p[0]),zs=coords.map(p=>p[1]),pad=width/2+1
+  const draw=()=>{
+    c.globalCompositeOperation=add?'lighter':'source-over'
+    c.strokeStyle=c.fillStyle=style
+    if(width){c.lineWidth=width;c.stroke(path)}
+    else c.fill(path)
+  }
+  for(let i=Math.floor((Math.min(...xs)-pad)/side);i<=(Math.max(...xs)+pad)/side;i++)for(let j=Math.floor((Math.min(...zs)-pad)/side);j<=(Math.max(...zs)+pad)/side;j++){
+    const key=tileKey(i,j)
+    let tile=tiles.get(key)
+    if(!tile)tiles.set(key,tile={x:i*side,z:j*side,marks:[]})
+    tile.marks.push(draw)
+    tile.pixels=undefined
+  }
+}
+function read(tile:Tile){
+  c.setTransform(1,0,0,1,0,0)
+  c.clearRect(0,0,canvas.width,canvas.height)
+  c.setTransform(2,0,0,2,-2*tile.x,-2*tile.z)
+  for(const draw of tile.marks)draw()
+  return c.getImageData(0,0,canvas.width,canvas.height).data
+}
 
-function mark(coords:number[][],value:number|string,width=0){
+function mark(coords:number[][],value:number|string,width=0,add=false){
   if(value===low||value===solid&&coords!==town.river&&coords!==town.stream){
     for(let i=width?1:0;i<coords.length;i++){
       const [x,z]=coords.at(i-1)!,[u,w]=coords[i]
       barrier(x,z,u,w,width/2,value===low)
     }
   }
-  c.beginPath()
-  for(const [x,z] of coords)c.lineTo(x,z)
-  c.strokeStyle=c.fillStyle=typeof value==='string'?value:'rgb('+value+',0,0)'
-  if(width){c.lineWidth=width;c.stroke()}
-  else c.fill()
+  const path=new Path2D()
+  for(const [x,z] of coords)path.lineTo(x,z)
+  stamp(path,coords,typeof value==='string'?value:'rgb('+value+',0,0)',width,add)
 }
 
-// Rasterize once at half-metre resolution, including the generated scenery.
 // Roads and bridges take precedence over the water polygon.
 mark(town.river,solid)
 mark(town.stream,solid)
@@ -80,7 +106,9 @@ for(const [,,mouth,half] of arms)mark([[ring.x,ring.z],...circle(21.5,mouth-half
 mark(circle(12.2),kerb)
 mark(circle(7.6),grass)
 barrier(ring.x,ring.z,ring.x,ring.z,1.25,false)
-c.beginPath();c.arc(ring.x,ring.z,1.25,0,Math.PI*2);c.fillStyle='rgb('+solid+',0,0)';c.fill()
+const plinth=new Path2D()
+plinth.arc(ring.x,ring.z,1.25,0,Math.PI*2)
+stamp(plinth,[[ring.x,ring.z]],'rgb('+solid+',0,0)',0)
 for(const [bearing,nose] of arms.slice(1))mark(splitterOutline(bearing,nose),kerb)
 for(const area of sportsPaving)mark(area,pavement)
 for(const area of sportsGrass)mark(area,grass)
@@ -95,15 +123,11 @@ for(const seg of sawmillFences)mark(seg,low,.3)
 for(const poly of [...sportsSolids,...sawmillSolids])mark(poly,solid)
 // Green marks freezable water under roads. Blue distinguishes the higher
 // stream (128) from the river (0) and its bridge piers (255).
-c.globalCompositeOperation='lighter'
-mark(town.river,'#00ff00')
-mark(town.stream,'#00ff80')
-for(const pier of piers)mark(pier,'#0000ff')
-c.globalCompositeOperation='source-over'
+mark(town.river,'#00ff00',0,true)
+mark(town.stream,'#00ff80',0,true)
+for(const pier of piers)mark(pier,'#0000ff',0,true)
 
-// The raster's pixels, read back on the first query after it was last drawn on. A read back takes tens of
-// milliseconds, so stamp obstacles in batches. Only placement.ts and tests call the two functions below.
-let pixels:Uint8ClampedArray|undefined
+// Only placement.ts and tests call the two functions below.
 export function obstacle(x:number,z:number,width:number,depth:number,angle=0,short=false){
   if(width===depth&&width<=.5){
     barrier(x,z,x,z,width/2,short)
@@ -113,7 +137,6 @@ export function obstacle(x:number,z:number,width:number,depth:number,angle=0,sho
   mark([[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[
     x+(i*width*cos-j*depth*s)/2,z+(i*width*s+j*depth*cos)/2,
   ]),short?low:solid)
-  pixels=undefined
 }
 // The parts of modelled buildings outside their footprints. Sculta +Y runs along the footprint's first edge.
 for(const [,name,[[x,z],[u,v]]] of town.buildings){
@@ -138,10 +161,11 @@ function winterHit(x:number,z:number,r:number):Hit|undefined{
 
 // In winter, down at water level, the frozen river is ice wherever no pier stands; above it the bridge keeps its surface.
 function surface(x:number,z:number,y?:number){
-  const u=Math.floor((x-region.x)*2),v=Math.floor((z-region.z)*2)
-  if(u<0||v<0||u>=canvas.width||v>=canvas.height||x>2420)return solid
-  pixels??=c.getImageData(0,0,canvas.width,canvas.height).data
-  const i=4*(v*canvas.width+u)
+  if(!(x>=region.x&&x<region.x+region.w&&z>=region.z&&z<region.z+region.h))return solid
+  const tile=tiles.get(tileKey(Math.floor(x/side),Math.floor(z/side)))
+  if(!tile)return grass
+  const pixels=tile.pixels??=read(tile)
+  const i=4*(Math.floor((z-tile.z)*2)*canvas.width+Math.floor((x-tile.x)*2))
   // Over open river a jump can start well above ICE_LEVEL. Keep elevated roads and decks intact.
   const blue=pixels[i+2]
   if(winter&&pixels[i+1]>127){

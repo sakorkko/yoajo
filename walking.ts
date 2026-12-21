@@ -47,10 +47,15 @@ type Parked=Pick<Vehicle,'pos'|'angle'|'ride'>
 function carOffset(x:number,z:number,v:Parked){
   const dx=x-v.pos.x,dz=z-v.pos.z
   const c=Math.cos(v.angle),s=Math.sin(v.angle)
-  const {w,nose,tail}=v.ride.box
-  const a=T.MathUtils.clamp(dx*c+dz*s,-w,w),b=T.MathUtils.clamp(dx*s-dz*c,-tail,nose)
-  const ox=dx-a*c-b*s,oz=dz-a*s+b*c
-  return {x:ox,z:oz,d:Math.hypot(ox,oz)}
+  const {w,nose,tail,boom}=v.ride.box
+  const from=(w:number,tail:number)=>{
+    const a=T.MathUtils.clamp(dx*c+dz*s,-w,w),b=T.MathUtils.clamp(dx*s-dz*c,-tail,nose)
+    const ox=dx-a*c-b*s,oz=dz-a*s+b*c
+    return {x:ox,z:oz,d:Math.hypot(ox,oz)}
+  }
+  if(!boom)return from(w,tail)
+  const cabin=from(w,nose),thin=from(boom,tail)
+  return cabin.d<thin.d?cabin:thin
 }
 
 function footHit(x:number,z:number,y?:number,v?:Parked){

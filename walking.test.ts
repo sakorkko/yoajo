@@ -98,5 +98,8 @@ test('the parked helicopter is solid along its tail boom and lets the pilot out 
   walk(w,2,{forward:1},vehicle)
   w.yaw=angle+Math.PI/2
   walk(w,3,{forward:1},vehicle)
-  expect((w.pos.x-pos.x)*Math.cos(angle)+(w.pos.z-pos.z)*Math.sin(angle)).toBeLessThan(-1)
+  // The boom is far thinner than the cabin.
+  const side=(w.pos.x-pos.x)*Math.cos(angle)+(w.pos.z-pos.z)*Math.sin(angle)
+  expect(side).toBeLessThan(-.8)
+  expect(side).toBeGreaterThan(-1)
 })

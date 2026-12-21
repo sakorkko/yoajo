@@ -20,7 +20,8 @@ export type Ride={
   // Discs [ahead, radius] that collide with the map, and the height that must fit under bridges.
   discs:readonly (readonly number[])[],height:number
   // Half width and the reach of either end, for whatever meets the ride from outside; the door is this far ahead.
-  box:{w:number,nose:number,tail:number},door:number
+  // With a `boom`, only as much of the tail as the nose is long has the full width; the rest is this half width.
+  box:{w:number,nose:number,tail:number,boom?:number},door:number
   // Too wide for the centreline: spawns in its lane, and traffic keeps its distance even while it drives.
   wide?:boolean
   flies?:boolean
@@ -272,7 +273,7 @@ export const rides:Record<RideName,Ride>={
   },
   heli:{
     // A round cabin with a thin tail boom.
-    discs:[...body(2.1,1,4),...Array.from({length:6},(_,i)=>[-1.5-.8*i,.4])],height:3,box:{w:1,nose:2.1,tail:5.9},door:.1,flies:true,
+    discs:[...body(2.1,1,4),...Array.from({length:6},(_,i)=>[-1.5-.8*i,.4])],height:3,box:{w:1,nose:2.1,tail:5.9,boom:.4},door:.1,flies:true,
     pivot:0,room:{gap:7.1,hold:7.7,side:1.1},knock:{max:3,spin:0},squash:0,options:[],
     words:{resume:'resumeFlight',prompt:'promptFly',controls:'controlsFly',shift:'down',hand:'up',on:'getIn',off:'getOut'},
     step:fly,

@@ -1,7 +1,10 @@
 import {cover,groundHeight,blocked,vehicleHit} from './surfaces.js'
 import {move,recover} from './collide.js'
 import {Vector3, MathUtils} from 'three/webgpu'
-import {point,routeStart,section,length} from './stage.js'
+import {altitude} from './elevation.js'
+import {bankHeight} from './sideroads.js'
+import {winter} from './season.js'
+import {point,routeStart,section,length,mainBankHeight} from './stage.js'
 import town from './town.js'
 import {causeway,laneOffset,roads,type Profile} from './roads.js'
 
@@ -40,12 +43,22 @@ export function nearest(x:number,z:number){
 
 export type Vehicle={pos:Vector3,speed:number,vy:number,airborne:boolean,dip:number,angle:number,steer:number,slip:number,lift:number,km:number,road?:ReturnType<typeof nearest>,bus:boolean,cycling:boolean,sled:boolean}
 export const vehicle:Vehicle={pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,bus:false,cycling:false,sled:false}
+export const bankClip={left:0,right:0}
+function bankDepth(x:number,z:number){
+  const sb=bankHeight(x,z),mb=mainBankHeight(x,z)
+  if(!Number.isFinite(sb)&&!Number.isFinite(mb))return 0
+  const base=altitude(x,z)
+  const sRise=Number.isFinite(sb)?sb-(base-.78):0
+  const mRise=Number.isFinite(mb)?mb-(base-.52):0
+  return Math.max(0,Math.min(1,Math.max(sRise,mRise)))
+}
 export function place(x:number,z:number,reverse=false){
   const v=vehicle
   v.road=nearest(x,z)
   v.angle=v.road.street.angle+(reverse?Math.PI:0)
   v.speed=v.steer=v.slip=v.lift=v.vy=v.dip=0
   v.airborne=false
+  bankClip.left=bankClip.right=0
   x=v.road.x;z=v.road.z
   // The coach straddles both traffic lanes when spawned on the centreline.
   if(v.bus){
@@ -58,7 +71,7 @@ export function place(x:number,z:number,reverse=false){
 
 export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:number,wheelie=false){
   const v=vehicle,p=v.pos
-  if(v.airborne)return advance(v,dt,v.angle)
+  if(v.airborne){bankClip.left=bankClip.right=0;return advance(v,dt,v.angle)}
   const speed=Math.abs(v.speed)
   v.steer=MathUtils.damp(v.steer,input,10,dt)
   const oldAngle=v.angle
@@ -71,20 +84,33 @@ export function drive(dt:number,gas:boolean,brake:boolean,hand:boolean,input:num
   const steering=v.steer*(1-v.lift*(.78-.66*slide))
   let yaw,rollingSlip=0
   if(v.cycling){
+    bankClip.left=bankClip.right=0
     const effort=brake?(v.speed>0?-5:-2):gas?2.45:0
     const resistance=.15+speed*speed*.023+(grass?.7:0)
     v.speed=Math.max(-2,v.speed+effort*dt)
     v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),dt*(hand&&!combo?5:resistance+slide*.6))
     yaw=steering*Math.sign(v.speed)*Math.min(speed*.39,1.52)
   }else{
+    let clipL=0,clipR=0
+    if(winter&&!v.sled&&speed>4){
+      const c=Math.cos(oldAngle),s=Math.sin(oldAngle)
+      const hw=v.bus?1.17:.82,fz=v.bus?-3.65:-1.35
+      clipL=bankDepth(p.x-hw*c-fz*s,p.z-hw*s+fz*c)
+      clipR=bankDepth(p.x+hw*c-fz*s,p.z+hw*s+fz*c)
+      if(clipL<.05)clipL=0
+      if(clipR<.05)clipR=0
+    }
+    bankClip.left=clipL;bankClip.right=clipR
+    const bankMax=Math.max(clipL,clipR)
+    const bankDrag=bankMax*(1.35+speed*.18)*(grass?.4:1)
     const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:(v.bus?5.8:9.3)-speed*.1):0
     const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
-    const drag=(hand?handDrag:.84)+speed*speed*.0027+(grass?1.2+speed*.19:0)
+    const drag=(hand?handDrag:.84)+speed*speed*.0027+(grass?1.2+speed*.19:0)+bankDrag
     v.speed=MathUtils.clamp(v.speed+push*(ice?.45:1)*dt,-9,50)
     v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
 
     const turn=steering*Math.sign(v.speed)*Math.min(speed*(v.bus?.098:.217),v.bus?.92:1.9,22/Math.max(1,speed))
-    yaw=turn*(grass?.78:1)*(1+slide*(v.bus?.86:.33))
+    yaw=turn*(grass?.78:1)*(1+slide*(v.bus?.86:.33))+(clipR-clipL)*Math.sign(v.speed)*Math.min(1,speed/12)*.48
     rollingSlip=steering*Math.min(ice?.4:.2,speed*(grass?.012:ice?.02:.004))
   }
   // With the rear tyres sliding, the body rotates faster than the direction of travel.

@@ -1,6 +1,6 @@
 import {beforeEach,expect,test} from 'vitest'
-import {advance,drive,place,vehicle} from './driving.js'
-import {point,ring} from './stage.js'
+import {advance,bankClip,drive,place,vehicle} from './driving.js'
+import {heading,kerbOffset,point,ring} from './stage.js'
 import {at,outlines} from './sideroads.js'
 import {blocked,cover,groundHeight,obstacle,onGrass,onStream,pointBlocked,region} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
@@ -277,4 +277,22 @@ test('winter snowbanks raise ground height on verges without affecting carriagew
   expect(sideWinter).toBeGreaterThan(groundHeight(995.6,257.43)+.4)
   expect(mainWinter).toBeGreaterThan(groundHeight(main.x,main.z)+.15)
   expect(midWinter).toBe(groundHeight(mid.x,mid.z))
+})
+
+test('clipping a winter snowbank slows the car and nudges yaw toward the bank',()=>{
+  const sample=(winter:boolean)=>{
+    setWinter(winter)
+    const ko=kerbOffset(230,1),p=point(230,ko-.25),a=heading(230)
+    vehicle.pos.set(p.x,groundHeight(p.x,p.z),p.z)
+    vehicle.angle=a;vehicle.speed=18;vehicle.steer=vehicle.slip=vehicle.vy=0;vehicle.airborne=false
+    let peakRight=0
+    for(let i=0;i<30;i++){drive(1/120,false,false,false,0);peakRight=Math.max(peakRight,bankClip.right)}
+    return {speed:vehicle.speed,dAngle:vehicle.angle-a,peakRight,left:bankClip.left}
+  }
+  const cold=sample(true),warm=sample(false)
+  expect(warm.peakRight).toBe(0)
+  expect(cold.left).toBe(0)
+  expect(cold.peakRight).toBeGreaterThan(.05)
+  expect(cold.speed).toBeLessThan(warm.speed-.05)
+  expect(cold.dAngle).toBeGreaterThan(warm.dAngle+.005)
 })

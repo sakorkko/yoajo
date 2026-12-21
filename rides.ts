@@ -228,8 +228,9 @@ function fly(v:Vehicle,dt:number,{gas,brake,hand,steer,shift}:Input){
 
 const kmh=(v:Vehicle)=>Math.round(Math.abs(v.speed)*3.6)
 const geared:Ride['engine']=(v,{gas})=>{
-  const km=kmh(v),gear=Math.min(6,1+Math.floor(km/33))
-  return {rpm:Math.min(1,(km+wheelspin(v)*3.6+6)/(gear*33+5)),gear,label:(v.pro?felt.wheel:v.speed)<0?'R':km?String(gear):'N',throttle:gas}
+  // The gearbox follows the driven wheels, so it shifts up for a spinning pair.
+  const km=kmh(v),turning=km+wheelspin(v)*3.6,gear=Math.min(6,1+Math.floor(turning/33))
+  return {rpm:Math.min(1,(turning+6)/(gear*33+5)),gear,label:(v.pro?felt.wheel:v.speed)<0?'R':km?String(gear):'N',throttle:gas}
 }
 
 // Overlapping discs give rounded bumpers and a narrow front wheel on the trike.

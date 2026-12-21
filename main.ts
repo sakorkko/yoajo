@@ -395,7 +395,7 @@ function setSounds(old:boolean){
 }
 el('sounds').onclick=()=>setSounds(!classic)
 setSounds(classic)
-let lastMap=-1,lockReleasedAt=0,squat=0
+let lastMap=-1,lockReleasedAt=0,squat=0,lean=0,rocking=0
 
 function exitPointerLock(){
   if(document.pointerLockElement===world)document.exitPointerLock()
@@ -792,9 +792,12 @@ function render(dt:number){
   car.scale.y=1-v.dip*v.ride.squash
   if(flies)car.rotation.set(0,-angle,0)
   else{
-    const roll=bank-(v.pro?felt.ay*.006:v.steer*Math.min(.047,Math.abs(v.speed)*.003))
+    const roll=bank-(v.pro?0:v.steer*Math.min(.047,Math.abs(v.speed)*.003)),level=car.rotation.z-lean
+    // The pro body leans on springs, so its weight rolls over and rocks once when a slide changes sides.
+    rocking+=(((v.pro?-.055*Math.tanh(felt.ay/5):0)-lean)*75-rocking*8)*dt
+    lean+=rocking*dt
     squat=v.pro&&!v.airborne?felt.ax*.0025:0
-    car.rotation.set(pitch+squat,-angle,T.MathUtils.damp(car.rotation.z,roll,banked?10:14,dt),'YXZ')
+    car.rotation.set(pitch+squat,-angle,T.MathUtils.damp(level,roll,banked?10:14,dt)+lean,'YXZ')
   }
   const braking=!flies&&mounted&&(brake||slide)
   brakes.color.set(braking?'#ff6655':'#ff0625')

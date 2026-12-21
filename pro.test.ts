@@ -4,7 +4,7 @@ import {body,grounds,ride,specs} from './pro.js'
 const v={speed:0,slip:0,angle:0,steer:0}
 beforeEach(()=>{
   Object.assign(v,{speed:0,slip:0,angle:0,steer:0})
-  Object.assign(body,{yaw:0,wheel:0,ax:0,ay:0,hands:0,foot:0})
+  Object.assign(body,{yaw:0,wheel:0,ax:0,ay:0,hands:0,foot:0,sway:0})
 })
 function run(seconds:number,on:keyof typeof grounds,{gas=false,brake=false,hand=false,input=0},car='coupe'){
   let widest=0
@@ -60,4 +60,53 @@ test('every pro vehicle pulls away on every ground and backs up from a standstil
     run(3,on,{brake:true},car)
     expect(v.speed,car+' backing on '+on).toBeLessThan(-1)
   }
+})
+test('throttle and steering from a standstill pull away into a drift that gains speed, on any ground',()=>{
+  for(const car of ['coupe','w124'])for(const on of ['winter','snow','ice'] as const){
+    v.speed=v.slip=0
+    run(4,on,{gas:true,input:1},car)
+    const early=v.speed
+    expect(early,car+' on '+on).toBeGreaterThan(5)
+    run(6,on,{gas:true,input:1},car)
+    expect(v.speed,car+' on '+on).toBeGreaterThan(early+1)
+    expect(v.slip,car+' on '+on).toBeGreaterThan(.4)
+  }
+})
+test('in a drift the throttle alone holds the angle and the opposite key trims it',()=>{
+  roll(14)
+  run(2,'winter',{gas:true,input:1})
+  const full=v.slip
+  run(1,'winter',{gas:true})
+  expect(v.slip).toBeGreaterThan(full-.12)
+  run(.3,'winter',{gas:true,input:-1})
+  run(.7,'winter',{gas:true})
+  expect(v.slip).toBeLessThan(full-.25)
+  expect(v.slip).toBeGreaterThan(.2)
+})
+test('letting go of everything closes a drift evenly, without a whip or an overshoot',()=>{
+  roll(14)
+  run(2,'winter',{gas:true,input:1})
+  let last=v.slip,fastest=0
+  for(let i=0;i<120;i++){
+    run(1/60,'winter',{})
+    fastest=Math.max(fastest,(last-v.slip)*60);last=v.slip
+  }
+  expect(fastest).toBeLessThan(1)
+  expect(v.slip).toBeGreaterThan(-.02)
+  expect(v.slip).toBeLessThan(.06)
+})
+test('steering the other way as the car swings back carries it through the middle into the next drift',()=>{
+  roll(14)
+  run(2,'winter',{gas:true,input:1})
+  run(.8,'winter',{})
+  expect(v.slip).toBeGreaterThan(.1)
+  let was=v.slip,fastest=0,at=1
+  for(let i=0;i<150;i++){
+    run(1/120,'winter',{gas:true,input:-1})
+    if((was-v.slip)*120>fastest){fastest=(was-v.slip)*120;at=v.slip}
+    was=v.slip
+  }
+  expect(fastest).toBeGreaterThan(1.3)
+  expect(at,'swings fastest after the middle').toBeLessThan(.05)
+  expect(v.slip).toBeLessThan(-.6)
 })

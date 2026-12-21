@@ -333,8 +333,8 @@ function openPhoto(){
   ensurePhoto().then(p=>{if(!p.active&&garage.hidden&&!dialog.open&&!trial.target())p.enter()})
 }
 photoBtn.onclick=openPhoto
-// Sampled sound is the default; the classic synthesis stays one tap away in the map panel. Each style gets its own
-// AudioContext on first use, and switching silences the one left behind.
+// The default sound adds recorded surroundings to the synthesised vehicles; the map panel switches to the classic,
+// all-synthesised one. Each style is created on first use, and switching silences the one left behind.
 type Sound=ReturnType<typeof createSamples>
 let classic=localStorage.getItem('yoajo.sounds')==='classic'
 const style=()=>classic?'classic':'sampled',sounds:{classic?:Promise<Sound>,sampled?:Promise<Sound>}={}
@@ -710,7 +710,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 
 // Where things are around the player, for the sampled mix's panning and one-shots; classic ignores it.
-const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,airborne:v.airborne,bank:Math.max(v.clip.left,v.clip.right),crash:v.impact,deer:herd.deer,plough:drivers.plough()})
+const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),crash:v.impact,deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>{
   const fog=(scene.fog as T.FogExp2|null)?.density??.0046
   const wind=winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0

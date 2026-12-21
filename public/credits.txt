@@ -35,6 +35,7 @@ Viiantien lämpölaitos model and chimney footprint estimated from Google Street
 SEO Tervola station, canopy, forecourt and opposite blue house footprint estimated from Google Street View, July 2022, and the NLS orthophoto.
 Kirkkokuja and Hakalantie bus shelter model estimated from Google Street View, August 2023.
 Paloasemantie red barn model estimated from Google Street View, July 2022, and the NLS orthophoto.
+Päiväkodintie modular annex model estimated from Google Street View, August 2023, and the NLS orthophoto.
 Road widths, surfaces and markings estimated from Google Street View, 2011–2023, and the NLS orthophoto.
 Worn asphalt, gravel and woodchip textures from Poly Haven (CC0): asphalt_04, gravel_floor_02, sandy_gravel, wood_chips.
 https://polyhaven.com/textures

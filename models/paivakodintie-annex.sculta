@@ -1,0 +1,137 @@
+# Flat-roofed dark-grey modular annex (hammashoitola) on Päiväkodintie, 160 m². Origin at SW corner (1076.9, -415.4), +Y north 9.20 m, +X east 14.50 m.
+# South front (y=0) faces the parking lot; covered wheelchair ramp runs along the east wall (x=14.5..18.1, y=-1.9..5.4).
+# North and west walls are unphotographed (river/trees) and left as plain modular panels with vertical seams.
+def wall_grey(m) = m | mat("wall_grey", color=(0.39,0.41,0.43), roughness=0.72)
+def wall_white(m) = m | mat("wall_white", color=(0.91,0.91,0.89), roughness=0.68)
+def seam(m) = m | mat("seam", color=(0.24,0.255,0.27), roughness=0.78)
+def roof_dark(m) = m | mat("roof_dark", color=(0.20,0.21,0.225), roughness=0.82)
+def roof_top(m) = m | mat("roof_top", color=(0.56,0.57,0.58), roughness=0.88)
+def wood_warm(m) = m | mat("wood_warm", color=(0.58,0.38,0.24), roughness=0.88)
+def wood_pale(m) = m | mat("wood_pale", color=(0.69,0.65,0.58), roughness=0.90)
+def shutter(m) = m | mat("shutter", color=(0.29,0.305,0.32), roughness=0.60, metallic=0.12)
+def white(m) = m | mat("white", color=(0.94,0.94,0.92), roughness=0.55)
+def glass(m) = m | mat("glass", color=(0.17,0.21,0.24), emissive=(0.03,0.04,0.05), roughness=0.12)
+def lit(m) = m | mat("lit", color=(0.88,0.85,0.75), emissive=(0.22,0.20,0.15), roughness=0.25)
+def steel(m) = m | mat("galvanized", color=(0.58,0.60,0.62), metallic=0.40, roughness=0.48)
+def deck(m) = m | mat("deck", color=(0.43,0.45,0.47), metallic=0.25, roughness=0.68)
+def plaque_dark(m) = m | mat("plaque_dark", color=(0.17,0.18,0.19), roughness=0.70)
+def lamp(m) = m | mat("light", color=(0.98,0.96,0.90), emissive=(0.85,0.78,0.62))
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+
+L = 14.50
+D = 9.20
+Z0 = 0.28
+Z1 = 3.28
+
+# Exposed timber cribbing plinth running deep below the terrain (ground sits at z -0.12 to +0.10).
+plinth_pale = wood_pale(block(0.02,5.60,0.02,D-0.02,-0.60,Z0))
+plinth_warm = wood_warm(block(5.60,L-0.02,0.02,D-0.02,-0.60,Z0))
+plinth_boards = seam(union([
+  block(0,L,-0.005,0.02,0.08,0.10),
+  block(0,L,-0.005,0.02,0.19,0.21)
+]))
+
+# Main modular block with recessed seam lines and the crisp white entrance bay (x=2.68..5.60) on the south front.
+body = wall_grey(block(0,L,0,D,Z0,Z1))
+white_bay = wall_white(block(2.68,5.60,-0.03,0.02,Z0,Z1))
+seams = seam(union([
+  block(x-0.02,x+0.02,-0.035,0.01,Z0,Z1) for x in [0.02,2.68,5.60,7.78,9.95,12.22,L-0.02]
+] + [
+  block(x-0.02,x+0.02,D-0.01,D+0.03,Z0,Z1) for x in [0.02,2.85,5.75,8.70,11.60,L-0.02]
+] + [
+  block(-0.03,0.01,y-0.02,y+0.02,Z0,Z1) for y in [0.02,3.05,6.10,D-0.02]
+] + [
+  block(L-0.01,L+0.03,y-0.02,y+0.02,Z0,Z1) for y in [0.02,3.05,6.10,D-0.02]
+] + [
+  block(0,2.68,-0.025,0.0,1.76,1.79),
+  block(5.60,L,-0.025,0.0,1.76,1.79)
+]))
+
+# Dark roofline coping/fascia, pale roof membrane and raised N-S module joint ribs.
+fascia = roof_dark(block(-0.08,L+0.08,-0.08,D+0.08,Z1,Z1+0.15))
+membrane = roof_top(block(0.05,L-0.05,0.05,D-0.05,Z1+0.13,Z1+0.17))
+roof_ribs = roof_dark(union([block(x-0.11,x+0.11,-0.05,D+0.05,Z1+0.13,Z1+0.25) for x in [0.05,5.60,9.95,L-0.05]] + [block(x-0.25,x+0.25,0.6,1.1,Z1+0.13,Z1+0.30) for x in [5.60,9.95]]))
+# Rainwater downpipes on SW and SE corners.
+downpipes = steel(union([
+  tube([(-0.06,-0.06,Z1+0.05),(-0.06,-0.06,-0.08)],r=0.04,segs=6),
+  tube([(L+0.06,-0.06,Z1+0.05),(L+0.06,-0.06,-0.08)],r=0.04,segs=6)
+]))
+
+# South front openings: small square window (bay 1), asymmetrical glazed door (white bay 2), two wide shuttered windows (bays 3 & 4).
+def frame(x0,x1,z0,z1,y,d) = block(x0-0.07,x1+0.07,y-d,y+0.02,z0-0.07,z1+0.07) | cut(block(x0,x1,y-0.2,y+0.2,z0,z1))
+def s_pane(x0,x1,z0,z1,y) = block(x0,x1,y-0.035,y+0.01,z0,z1)
+def s_shut(x0,x1,z0,z1,y) = union([
+  block(x0,x1,y-0.065,y-0.01,z0,z1),
+  block(x0-0.02,x1+0.02,y-0.085,y-0.005,z1-0.08,z1+0.02)
+])
+south_frames = white(union([
+  # Small window bay 1
+  frame(0.82,1.88,1.22,2.14,0,0.06),
+  # Asymmetrical double door in white entrance bay (wide right leaf + narrow left sidelight)
+  frame(3.40,4.96,0.36,2.38,-0.03,0.07),
+  block(3.86,3.98,-0.10,-0.01,0.36,2.38),
+  block(3.98,4.96,-0.095,-0.02,1.18,1.28),
+  block(3.40,4.96,-0.095,-0.02,0.36,0.52),
+  # Wide horizontal windows bays 3 & 4
+  frame(6.42,9.12,1.18,2.24,0,0.06),
+  frame(10.82,13.52,1.18,2.24,0,0.06),
+  block(12.10,12.22,-0.065,0.01,1.18,1.62)
+]))
+south_glass = glass(union([
+  s_pane(0.82,1.88,1.22,2.14,0),
+  s_pane(6.42,9.12,1.18,1.38,0),
+  s_pane(10.82,13.52,1.18,1.62,0)
+]))
+door_glass = lit(union([
+  s_pane(3.45,3.84,0.54,2.34,-0.03),
+  s_pane(4.02,4.90,0.54,1.16,-0.03),
+  s_pane(4.02,4.90,1.30,2.34,-0.03)
+]))
+shutters = shutter(union([
+  s_shut(0.82,1.88,1.86,2.14,0),
+  s_shut(6.42,9.12,1.34,2.24,0),
+  s_shut(10.82,13.52,1.56,2.24,0)
+]))
+# Small exterior bulkhead lamps beside bays 3 and 4 windows.
+lamps = lamp(box(0.14,0.09,0.16,at=[(6.22,-0.05,2.22),(10.62,-0.05,2.22)]))
+
+# East wall under the ramp canopy: main entrance door and the institutional HAMMASHOITOLA sign.
+east_door_frame = white(block(L,L+0.07,3.45,4.95,0.68,2.80) | cut(block(L-0.1,L+0.2,3.55,4.85,0.74,2.70)))
+east_door_glass = lit(block(L+0.01,L+0.05,3.55,4.85,0.74,2.70))
+sign_plate = white(block(L,L+0.03,0.50,2.10,2.22,2.48))
+sign_text = plaque_dark(text("HAMMASHOITOLA",size=0.125,depth=0.025) | rot(90,0,90) | move(L+0.032,1.30,2.35))
+
+# Galvanized metal wheelchair ramp sloping north from (y=-1.85, z=0.04) up to flat landing (y=3.0..5.2, z=0.72), with east exit steps.
+_rx0 = L+0.12
+_rx1 = L+1.62
+_ramp_deck = [(-1.85,-0.02),(3.05,0.66),(5.25,0.66),(5.25,0.76),(3.05,0.76),(-1.85,0.08)]
+ramp_deck = deck(extrude2d(_ramp_deck,_rx0,_rx1) | rot(90,0,0) | rot(0,0,90))
+# Short metal steps descending east off the landing (y=3.45..4.95).
+ramp_steps = deck(union([block(_rx1,_rx1+0.34*i+0.34,3.45,4.95,0.62-0.17*i-0.06,0.62-0.17*i) for i in range(4)]))
+# Slim steel handrails & pickets along both sides of the ramp and landing.
+def r_rail(x) = union([
+  tube([(x,-1.85,0.96),(x,3.05,1.64),(x,5.25,1.64)],r=0.028,segs=6),
+  tube([(x,-1.85,0.50),(x,3.05,1.18),(x,5.25,1.18)],r=0.020,segs=6),
+  box(0.03,0.03,0.96,at=[(x,-1.85+i*0.35,0.48+0.68*(i/14)) for i in range(15)]),
+  box(0.03,0.03,0.96,at=[(x,3.05+i*0.36,1.16) for i in range(7)])
+])
+ramp_rails = steel(union([
+  r_rail(_rx0+0.04),
+  r_rail(_rx1-0.04),
+  tube([(_rx0+0.04,5.21,1.64),(_rx1-0.04,5.21,1.64)],r=0.028,segs=6),
+  tube([(_rx1,3.45,1.64),(_rx1+1.35,3.45,0.95),(_rx1+1.35,3.45,-0.05)],r=0.028,segs=6),
+  tube([(_rx1,4.95,1.64),(_rx1+1.35,4.95,0.95),(_rx1+1.35,4.95,-0.05)],r=0.028,segs=6)
+]))
+
+# Sloping canopy roof over ramp & landing (x=L..18.12, y=-1.90..5.40), cantilevered east over the steps.
+_canopy = [(L-0.04,3.18),(18.14,2.78),(18.14,2.90),(L-0.04,3.30)]
+canopy_roof = roof_dark(extrude2d(_canopy,-5.40,1.90) | rot(90,0,0))
+canopy_fascia = white(union([
+  block(18.08,18.18,-1.92,5.42,2.72,2.91),
+  extrude2d([(L-0.04,3.12),(18.14,2.72),(18.14,2.80),(L-0.04,3.20)],1.86,1.94) | rot(90,0,0),
+  extrude2d([(L-0.04,3.12),(18.14,2.72),(18.14,2.80),(L-0.04,3.20)],-5.44,-5.36) | rot(90,0,0)
+]))
+canopy_posts = steel(union([
+  box(0.08,0.08,3.26,at=[(_rx0+0.02,y,1.54) for y in [-1.82,1.25,5.25]]),
+  box(0.08,0.08,3.12,at=[(_rx1+0.02,y,1.47) for y in [-1.82,1.25,5.25]])
+]))

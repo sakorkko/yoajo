@@ -1,7 +1,7 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
+import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
 import {attribute} from 'three/tsl'
 import {done,download,preloadTextures} from './loading.js'
 import {frost} from './season.js'
@@ -31,29 +31,61 @@ function canBake(m:Material,keep:Set<string>):m is MeshStandardMaterial{
   return s.isMeshStandardMaterial&&!(s as MeshPhysicalMaterial).isMeshPhysicalMaterial&&!keep.has(s.name)&&!s.transparent&&s.opacity===1&&s.side===FrontSide&&!s.map&&!s.normalMap&&!s.emissiveMap&&!s.roughnessMap&&!s.metalnessMap
 }
 
+function isIdentity(m:Matrix4){
+  const e=m.elements
+  return e[0]===1&&e[1]===0&&e[2]===0&&e[3]===0&&e[4]===0&&e[5]===1&&e[6]===0&&e[7]===0&&e[8]===0&&e[9]===0&&e[10]===1&&e[11]===0&&e[12]===0&&e[13]===0&&e[14]===0&&e[15]===1
+}
+
+function copyVec3(a:BufferAttribute|InterleavedBufferAttribute){
+  const n=a.count,f=new Float32Array(n*3)
+  const inter='isInterleavedBufferAttribute' in a&&a.isInterleavedBufferAttribute
+  const arr=inter?a.data.array:a.array
+  const stride=inter?a.data.stride:a.itemSize
+  const off=inter?a.offset:0
+  if(!a.normalized){
+    if(arr instanceof Float32Array&&stride===3&&off===0){f.set(arr.subarray(0,n*3));return f}
+    for(let i=0,s=off,d=0;i<n;i++,s+=stride,d+=3){f[d]=arr[s];f[d+1]=arr[s+1];f[d+2]=arr[s+2]}
+  }else if(arr instanceof Int16Array){
+    for(let i=0,s=off,d=0;i<n;i++,s+=stride,d+=3){
+      f[d]=Math.max(arr[s]/32767,-1);f[d+1]=Math.max(arr[s+1]/32767,-1);f[d+2]=Math.max(arr[s+2]/32767,-1)
+    }
+  }else if(arr instanceof Uint16Array){
+    for(let i=0,s=off,d=0;i<n;i++,s+=stride,d+=3){
+      f[d]=arr[s]/65535;f[d+1]=arr[s+1]/65535;f[d+2]=arr[s+2]/65535
+    }
+  }else if(arr instanceof Int8Array){
+    for(let i=0,s=off,d=0;i<n;i++,s+=stride,d+=3){
+      f[d]=Math.max(arr[s]/127,-1);f[d+1]=Math.max(arr[s+1]/127,-1);f[d+2]=Math.max(arr[s+2]/127,-1)
+    }
+  }else if(arr instanceof Uint8Array){
+    for(let i=0,s=off,d=0;i<n;i++,s+=stride,d+=3){
+      f[d]=arr[s]/255;f[d+1]=arr[s+1]/255;f[d+2]=arr[s+2]/255
+    }
+  }else{
+    for(let i=0,d=0;i<n;i++,d+=3){f[d]=a.getX(i);f[d+1]=a.getY(i);f[d+2]=a.getZ(i)}
+  }
+  return f
+}
+
 function unpack(src:BufferGeometry,matrix:Matrix4,pbr?:MeshStandardMaterial){
   const g=new BufferGeometry()
   for(const key of ['position','normal'] as const){
     const a=src.getAttribute(key)
-    if(!a)continue
-    if(!a.normalized&&a.array instanceof Float32Array)g.setAttribute(key,new Float32BufferAttribute(a.array.slice(),3))
-    else{
-      const f=new Float32Array(a.count*3)
-      for(let i=0;i<a.count;i++){f[i*3]=a.getX(i);f[i*3+1]=a.getY(i);f[i*3+2]=a.getZ(i)}
-      g.setAttribute(key,new Float32BufferAttribute(f,3))
-    }
+    if(a)g.setAttribute(key,new Float32BufferAttribute(copyVec3(a),3))
   }
   if(src.index)g.setIndex(src.index.clone())
-  g.applyMatrix4(matrix)
-  if(matrix.determinant()<0){
-    const idx=g.index
-    if(idx)for(let i=0;i<idx.count;i+=3){const b=idx.getX(i+1);idx.setX(i+1,idx.getX(i+2));idx.setX(i+2,b)}
-    else{
-      const pos=g.attributes.position,n=g.attributes.normal
-      for(let i=0;i<pos.count;i+=3){
-        for(const a of [pos,n])if(a){
-          const bx=a.getX(i+1),by=a.getY(i+1),bz=a.getZ(i+1)
-          a.setXYZ(i+1,a.getX(i+2),a.getY(i+2),a.getZ(i+2));a.setXYZ(i+2,bx,by,bz)
+  if(!isIdentity(matrix)){
+    g.applyMatrix4(matrix)
+    if(matrix.determinant()<0){
+      const idx=g.index
+      if(idx)for(let i=0;i<idx.count;i+=3){const b=idx.getX(i+1);idx.setX(i+1,idx.getX(i+2));idx.setX(i+2,b)}
+      else{
+        const pos=g.attributes.position,n=g.attributes.normal
+        for(let i=0;i<pos.count;i+=3){
+          for(const a of [pos,n])if(a){
+            const bx=a.getX(i+1),by=a.getY(i+1),bz=a.getZ(i+1)
+            a.setXYZ(i+1,a.getX(i+2),a.getY(i+2),a.getZ(i+2));a.setXYZ(i+2,bx,by,bz)
+          }
         }
       }
     }
@@ -64,10 +96,10 @@ function unpack(src:BufferGeometry,matrix:Matrix4,pbr?:MeshStandardMaterial){
     const col=new Float32Array(n*3),rm=new Float32Array(n*2),em=new Float32Array(n*3)
     const {r,g:gg,b}=pbr.color,{roughness,metalness,emissiveIntensity:ei}=pbr
     const er=pbr.emissive.r*ei,eg=pbr.emissive.g*ei,eb=pbr.emissive.b*ei
-    for(let i=0;i<n;i++){
-      col[i*3]=r;col[i*3+1]=gg;col[i*3+2]=b
-      rm[i*2]=roughness;rm[i*2+1]=metalness
-      em[i*3]=er;em[i*3+1]=eg;em[i*3+2]=eb
+    for(let i=0,j=0,k=0;i<n;i++,j+=3,k+=2){
+      col[j]=r;col[j+1]=gg;col[j+2]=b
+      rm[k]=roughness;rm[k+1]=metalness
+      em[j]=er;em[j+1]=eg;em[j+2]=eb
     }
     g.setAttribute('color',new Float32BufferAttribute(col,3))
     g.setAttribute('pbr',new Float32BufferAttribute(rm,2))

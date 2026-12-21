@@ -3,13 +3,13 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
 import {attribute} from 'three/tsl'
-import {download} from './loading.js'
+import {done,download} from './loading.js'
 import {frost} from './season.js'
 
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 function glb(name:string){
   const url=`./models/${name}.glb`
-  return loader.loadAsync(url,download(url))
+  return loader.loadAsync(url,download(url)).finally(()=>done(url))
 }
 
 // One shared material for opaque solid-colour Sculta parts, with colour, roughness/metalness

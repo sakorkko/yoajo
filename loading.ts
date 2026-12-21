@@ -1,15 +1,14 @@
-// Drives the loading screen's bar. main.ts imports this first, so it runs before any module starts
-// loading. Model downloads fill the first three quarters and main.ts reports each town-building step
-// through `loaded`. The bar never moves backwards, and while no real progress arrives it creeps up to
-// 8 points ahead, so a slow file never looks like a hang.
-import {DefaultLoadingManager} from 'three/webgpu'
+// Drives the loading screen's bar. index.html loads this directly without pulling in three.js,
+// so the loading screen paints and animates before the main bundle finishes downloading.
+// Model downloads fill the first three quarters and main.ts reports each town-building step
+// through `loaded`. The bar never moves backwards, and while no real progress arrives it creeps
+// up to 8 points ahead, so a slow file never looks like a hang.
 
-// main.ts asks for the map photo and the ground and tree textures only after every model has loaded.
-// Preloading them here lets them download alongside the models instead of after them.
-for(const file of ['paakontie.jpg','saha-east.jpg','asphalt.webp','asphalt-n.webp','grass_ground.webp','asphalt-worn.webp','gravel.webp','gravel-packed.webp','gravel-n.webp','woodchips.webp','pine.webp','aspen.webp','pine-bark.webp','birch-bark.webp']){
-  const link=Object.assign(document.createElement('link'),{rel:'preload',as:'image',href:'./'+file})
-  // TextureLoader requests in CORS mode; the preload has to match it to be reused.
-  if(file.endsWith('.webp'))link.crossOrigin='anonymous'
+// Preload the starting vehicle alongside the main JS chunk (textures are preloaded in index.html).
+const savedRide=localStorage.getItem('yoajo.ride')||'coupe'
+const startModels=savedRide==='coupe'?['r32']:savedRide==='w124'?['w124']:savedRide==='skidoo'?['skidoo']:savedRide==='lynx'?['lynx','skidoo']:[]
+for(const name of startModels){
+  const link=Object.assign(document.createElement('link'),{rel:'preload',as:'fetch',crossOrigin:'anonymous',href:`./models/${name}.glb`})
   document.head.append(link)
 }
 
@@ -49,7 +48,7 @@ export function download(url:string){
   downloads.set(url,d)
   return (e:ProgressEvent)=>{d.got=e.loaded;d.size=e.total;measure()}
 }
-DefaultLoadingManager.onProgress=url=>{
+export function done(url:string){
   const d=downloads.get(url)
   if(d){d.done=true;measure()}
 }
@@ -72,3 +71,5 @@ export function finish(){
   // The bar's own width transition bubbles up here too; wait for the screen's fade.
   screen.ontransitionend=e=>{if(e.target===screen)screen.remove()}
 }
+
+void import('./main.js')

@@ -194,7 +194,7 @@ test('a stationary ride inside the sawmill office returns to clear ground',()=>{
   expect(Math.hypot(p.x-2079,p.z+444)).toBeLessThan(8)
 })
 
-test.for([['Kuksa',-664,-170],['Kaisajoki school',-600,860],['Kaasilantie',2031,-1831],['Riiheläntie',2200,-2140],['Itäpuolentie north',1650,-2100]] as const)('a car can drive at %s',([,x,z])=>{
+test.for([['Kuksa',-664,-170],['Kaisajoki school',-600,860],['the Kaisajoki crossing',-299,588],['Kaasilantie',2031,-1831],['Riiheläntie',2200,-2140],['Itäpuolentie north',1650,-2100]] as const)('a car can drive at %s',([,x,z])=>{
   vehicle.pos.set(x,groundHeight(x,z),z)
   expect(vehicle.pos.y).toBeGreaterThan(27)
   expect(vehicle.pos.y).toBeLessThan(45)

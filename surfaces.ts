@@ -169,8 +169,8 @@ function surface(x:number,z:number,y?:number){
   // Over open river a jump can start well above ICE_LEVEL. Keep elevated roads and decks intact.
   const blue=pixels[i+2]
   if(winter&&pixels[i+1]>127){
-    // The river polygon continues beneath Keskustie's solid fill.
-    if(x>1050&&x<1105&&culvert(x,z,0,6,true)){
+    // The river polygon continues beneath the solid fills that carry roads over it.
+    if(culvert(x,z,0,6,true)){
       if(y!==undefined&&y<=ICE_LEVEL)return solid
     }else if(y!==undefined&&y<=ICE_LEVEL||pixels[i]>224&&bridgeHeight(x,z,y)===undefined){
       if(blue>208)return solid

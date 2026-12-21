@@ -496,11 +496,12 @@ function terrain(x: number, z: number) {
   )
 }
 
-// Keskustie crosses the stream on an embankment over a culvert; Itäpuolentie spans the stream on an open
+// Keskustie crosses the stream on an embankment over a culvert, and Paakkolantie and its path cross Kaisajoki on one; Itäpuolentie spans the stream on an open
 // bridge with a separate west footbridge, so its profile still bridges the gap while the channel stays open.
-const culverts = [[1077.6, -130.2, -.554, .8325, 23, 6.55], [1286.5, -50.05, .3145, -.9493, 24, 15]]
+const fills = [[1077.6, -130.2, -.554, .8325, 23, 6.55], [-305, 586, .377, .926, 23, 9]]
+const culverts = [...fills, [1286.5, -50.05, .3145, -.9493, 24, 15]]
 export function culvert(x: number, z: number, along = 0, across = 0, onlyFill = false) {
-  return (onlyFill ? culverts.slice(0, 1) : culverts).some(([cx, cz, ux, uz, length, width]) =>
+  return (onlyFill ? fills : culverts).some(([cx, cz, ux, uz, length, width]) =>
     Math.abs(ux * (x - cx) + uz * (z - cz)) < length + along && Math.abs(uz * (x - cx) - ux * (z - cz)) < width + across)
 }
 const smoothstep = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t) }
@@ -590,7 +591,11 @@ for (let j = 0; j < gh; j++) {
   }
   cuts.sort((a, b) => a - b)
   for (let k = 0; k + 1 < cuts.length; k += 2)
-    for (let i = Math.max(0, Math.ceil((cuts[k] - gx) / cell)); i <= Math.min(gw - 1, (cuts[k + 1] - gx) / cell); i++) open[j * gw + i] = +culvert(gx + i * cell, z, 7, 13.5, true)
+    open.fill(0, j * gw + Math.max(0, Math.ceil((cuts[k] - gx) / cell)), j * gw + Math.min(gw, Math.floor((cuts[k + 1] - gx) / cell) + 1))
+}
+for (const [x, z] of fills) {
+  const i0 = Math.round((x - gx) / cell), j0 = Math.round((z - gz) / cell)
+  for (let j = j0 - 20; j <= j0 + 20; j++) for (let i = i0 - 20; i <= i0 + 20; i++) if (culvert(gx + i * cell, gz + j * cell, 7, 13.5, true)) open[j * gw + i] = 1
 }
 // Keep road grading off the open stream channel, underpass cutting and harbour basin so embankments stay open.
 for (let j = 0; j < gh; j++) {
@@ -609,11 +614,8 @@ for (let j = 0; j < gh; j++) {
 // Soften the mask over a few metres, so grading eases out at the shore.
 for (const stride of [1, gw]) {
   const mask = open.slice()
-  for (let c = 0; c < open.length; c++) {
-    let sum = 0
-    for (let o = -2; o <= 2; o++) sum += mask[Math.min(open.length - 1, Math.max(0, c + o * stride))]
-    open[c] = sum / 5
-  }
+  for (let c = 2 * stride; c < open.length - 2 * stride; c++)
+    open[c] = (mask[c - 2 * stride] + mask[c - stride] + mask[c] + mask[c + stride] + mask[c + 2 * stride]) / 5
 }
 
 // Whittaker smoother: the profile closest to the weighted samples for a penalty `stiffness` on its

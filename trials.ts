@@ -1,35 +1,69 @@
 import * as T from 'three/webgpu'
 import {nearest,type Vehicle} from './driving.js'
 import {GHOST_STEP,createGhostMesh,createRecorder,decodeGhost,encodeGhost,formatSplit,sampleGhost,type Pose} from './ghost.js'
+import {roads} from './roads.js'
 import {paint} from './stage.js'
 import {groundHeight} from './surfaces.js'
 
-// Closed lap on paved main roads, starting and finishing outside K-Market on Keskustie.
-export const route:{name:string,start:[number,number],gates:[number,number][]}={
-  name:'Tervolan kierros',
-  start:[1150,-454.7],
+// Closed clockwise village loop (~3.58 km, ~44% small streets and lanes) starting and finishing on Keskustie
+// north of Välikuja, passing Sale, Lapinniemen koulu, Kurkiareena, the roundabout, the churches, town hall and päiväkoti.
+export const route:{name:string,slug:string,start:[number,number],gates:[number,number][]}={
+  name:'Kylän kierros',
+  slug:'kylan-kierros',
+  start:[1170.7,-629.1],
   gates:[
-    [1151.2,-470.7], // Keskustie (start/finish, K-Market)
-    [1176.2,-674.1], // Keskustie north straight
-    [1272.9,-775],   // Kurjentie corner exit
-    [1438.2,-736.3], // Kurjentie straight
-    [1490.4,-647.9], // Itäpuolentie corner exit
-    [1416.4,-429.9], // Itäpuolentie past Viiantie
-    [1346.2,-224.9], // Itäpuolentie north of Jurvanoja
-    [1269.1,0],      // Itäpuolentie south of Jurvanoja
-    [1209.6,174.8],  // Itäpuolentie past Hakkauksentie
-    [1082,366.1],    // Siltatie corner exit
-    [952.9,216.9],   // Keskustie north of roundabout
-    [992.2,46.3],    // Keskustie past Seitasaarentie
-    [1053.8,-94.9],  // Keskustie past Jurvantie
-    [1145.9,-281],   // Keskustie north of Jurvanoja bridge
-    [1151.2,-470.7], // Finish (same as start)
+    [1172.5,-645.2], // 0: Keskustie start/finish (between Liikekeskus and Osuuspankki)
+    [1187.9,-741],   // 1: Kurjentie before Saareksentie
+    [1194,-798],     // 2: Saareksentie north
+    [1234.3,-824.8], // 3: Sale service road east
+    [1281.9,-773.7], // 4: Kurjentie past Sale
+    [1444.7,-734.2], // 5: Kurjentie before school rear
+    [1445,-639],     // 6: School rear service straight south
+    [1441.1,-504.3], // 7: Itäpuolentie past Viiantie
+    [1346.2,-224.9], // 8: Itäpuolentie north of Jurvanoja
+    [1254.3,41.8],   // 9: Itäpuolentie before Urheilukuja
+    [1295,100.1],    // 10: Urheilukuja east
+    [1358.3,177.9],  // 11: Kurkiareena east side south
+    [1281.5,254.4],  // 12: Kurkiareena return bend
+    [1059.8,358.8],  // 13: Siltatie approaching roundabout
+    [954,212],       // 14: Keskustie north of roundabout
+    [960,81.4],      // 15: Kirkkokuja west
+    [900.2,53.5],    // 16: M.A. Castrenintie by churches
+    [934.9,-8],      // 17: Kirkkotie behind churchyard
+    [1062.3,-107.8], // 18: Keskustie north past Jurvantie
+    [1145.7,-279.9], // 19: Keskustie before town hall
+    [1094.5,-346],   // 20: Kunnantalonkuja behind town hall
+    [1149.1,-416],   // 21: Keskustie before Päiväkodintie
+    [1190.9,-432.7], // 22: Päiväkodintie east
+    [1223.9,-470],   // 23: Keskustan pikkutie north
+    [1192,-553.7],   // 24: Keskustan pikkutie west
+    [1172.5,-645.2], // 25: Finish (same as start)
   ],
 }
+// driving.nearest skips unnamed service roads, so fall back to town roads for snapping gates on service lanes.
+function snapRoad(x:number,z:number){
+  const r=nearest(x,z)
+  if(r.distance<2)return {x:r.x,z:r.z,angle:r.street.angle,half:r.street.half}
+  let best=Infinity,gx=x,gz=z,angle=0,half=2.5
+  for(const {kind,coords,profile} of roads){
+    if(kind==='cycleway'||kind==='footway')continue
+    for(let i=1;i<coords.length;i++){
+      const [a,b]=coords[i-1],[u,v]=coords[i],dx=u-a,dz=v-b,d=dx*dx+dz*dz
+      if(!d)continue
+      const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/d))
+      const px=a+dx*t,pz=b+dz*t,dist=(x-px)**2+(z-pz)**2
+      if(dist<best){best=dist;gx=px;gz=pz;angle=Math.atan2(dx,-dz);half=profile.half}
+    }
+  }
+  return {x:gx,z:gz,angle,half}
+}
 type Gate={x:number,y:number,z:number,angle:number,half:number}
-export const checkpoints=(gates:[number,number][])=>gates.map(([x,z]):Gate=>{
-  const road=nearest(x,z)
-  return {x:road.x,y:groundHeight(road.x,road.z),z:road.z,angle:road.street.angle,half:road.street.half}
+export const checkpoints=(gates:[number,number][])=>gates.map(([x,z],i):Gate=>{
+  const road=snapRoad(x,z),n=gates.length-1
+  const p=gates[i===0?n-1:i-1],q=gates[(i%n)+1]
+  const dir=Math.atan2(q[0]-p[0],-(q[1]-p[1]))
+  const angle=Math.cos(road.angle-dir)<0?road.angle+Math.PI:road.angle
+  return {x:road.x,y:groundHeight(road.x,road.z),z:road.z,angle,half:road.half}
 })
 // Only the next gate counts. Gates are 7 m tall, so the helicopter has to fly through them too.
 export function advance(gates:Gate[],next:number,p:T.Vector3){
@@ -69,8 +103,8 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   const syncGhost=()=>{ghostBtn.setAttribute('aria-pressed',String(showGhost));ghostBtn.textContent=showGhost?'Ghost on':'Ghost off'}
   ghostBtn.onclick=()=>{showGhost=!showGhost;localStorage.setItem('yoajo.ghost',String(showGhost));syncGhost();if(!showGhost)ghost.mesh.visible=false}
   syncGhost()
-  const key=()=>`yoajo.best.tervolan-kierros.${ride}`
-  const ghostKey=()=>`yoajo.ghost.tervolan-kierros.${ride}`
+  const key=()=>`yoajo.best.${route.slug}.${ride}`
+  const ghostKey=()=>`yoajo.ghost.${route.slug}.${ride}`
   const best=()=>Number(localStorage.getItem(key()))||0
   function placeGate(m:ReturnType<typeof makeGate>,i:number){
     const g=gates[i]

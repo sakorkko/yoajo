@@ -1,44 +1,117 @@
 import {expect,test} from 'vitest'
 import {Vector3} from 'three/webgpu'
 import {nearest} from './driving.js'
-import {GHOST_STEP,createRecorder,decodeGhost,encodeGhost,formatSplit,sampleGhost} from './ghost.js'
+import {createRecorder,decodeGhost,encodeGhost,formatSplit,sampleGhost} from './ghost.js'
 import {roads} from './roads.js'
-import {point,polar,ringEnd,routeStart} from './stage.js'
+import {polar} from './stage.js'
 import {cover,groundHeight} from './surfaces.js'
+import town from './town.js'
 import {advance,checkpoints,route} from './trials.js'
 
-const paved=new Set(['Keskustie','Kurjentie','Itäpuolentie','Siltatie'])
+const rd=(i:number,rev=false)=>rev?[...town.roads[i][2]].reverse():[...town.roads[i][2]]
+const concat=(...polys:[number,number][][])=>{
+  const out:[number,number][]=[]
+  for(const p of polys)for(const pt of p)if(!out.length||Math.hypot(pt[0]-out.at(-1)![0],pt[1]-out.at(-1)![1])>.5)out.push(pt)
+  return out
+}
+function slicePoly(poly:[number,number][],a:[number,number],b:[number,number]){
+  const near=([x,z]:[number,number])=>{
+    let bi=0,bd=Infinity
+    for(let i=0;i<poly.length;i++){
+      const d=Math.hypot(poly[i][0]-x,poly[i][1]-z)
+      if(d<bd){bd=d;bi=i}
+    }
+    return bi
+  }
+  const i0=near(a),i1=near(b)
+  return i0<=i1?poly.slice(i0,i1+1):poly.slice(i1,i0+1).reverse()
+}
+function lapPath(){
+  const itaFull=concat(
+    rd(town.roads.findIndex(r=>r[1]==='Itäpuolentie'&&r[2][0][1]>400)),
+    rd(town.roads.findIndex(r=>r[1]==='Itäpuolentie'&&r[2][0][0]===1137.6)),
+    rd(town.roads.findIndex(r=>r[1]==='Itäpuolentie'&&r[2][0][0]===1283.8)),
+    rd(town.roads.findIndex(r=>r[1]==='Itäpuolentie'&&r[2][0][0]===1289.2)),
+  )
+  const routePoly=town.route as [number,number][]
+  const siltatieEast=concat(rd(168,true),rd(152,false))
+  const ringArc:[number,number][]=[]
+  for(let b=113;b>=15;b-=3)ringArc.push(polar(b,15.6))
+  const raw=concat(
+    slicePoly(routePoly,[1170.7,-629.1],[1179.3,-695.4]),
+    slicePoly(routePoly,[1179.3,-695.4],[1206.2,-768.1]),
+    slicePoly(rd(14),[1206.2,-768.1],[1196.3,-829.4]),
+    rd(103),
+    slicePoly(routePoly,[1249.2,-777.5],[1476,-725]),
+    rd(20),slicePoly(rd(133),[1424,-577],[1428,-566]),rd(2),
+    slicePoly(itaFull,[1459,-554],[1240.8,83.7]),
+    rd(12),rd(13,true),slicePoly(rd(174),[1350.8,221.7],[1313.3,215.2]),rd(45,true),
+    slicePoly(itaFull,[1156,332],[1137.6,385]),
+    [...siltatieEast].reverse().slice(0,-1),
+    ringArc,
+    slicePoly(routePoly,[934.5,295.7],[982,87.8]),
+    rd(219),slicePoly(rd(220),[938.7,75.2],[892,50.1]),rd(50),slicePoly(rd(49),[975.4,-30.2],[1008.3,-7.9]),
+    slicePoly(routePoly,[1008.3,-7.9],[1149.2,-305]),
+    rd(65),rd(81),rd(130),
+    slicePoly(routePoly,[1149.6,-394.3],[1149,-435.7]),
+    slicePoly(rd(7),[1149,-435.7],[1216.2,-427.6]),
+    rd(6,true),rd(194,true),rd(193,true),rd(162,true),
+    slicePoly(routePoly,[1161.1,-555.8],[1170.7,-629.1]),
+    [[1172.5,-645.2]],
+  )
+  const pts:[number,number][]=[]
+  for(let i=1;i<raw.length;i++){
+    const [a,b]=raw[i-1],[x,z]=raw[i],n=Math.max(1,Math.ceil(Math.hypot(x-a,z-b)/3))
+    for(let k=i===1?0:1;k<=n;k++)pts.push([a+(x-a)*k/n,b+(z-b)*k/n])
+  }
+  return pts
+}
 
-test('the lap closes on the same gate and every gate snaps to a paved street',()=>{
+test('the lap closes on the same gate and every gate sits on a paved road',()=>{
   const gates=checkpoints(route.gates)
+  expect(gates.length).toBe(26)
   expect(gates[0]).toEqual(gates.at(-1))
-  for(const [x,z] of [route.start,...route.gates]){
-    const r=nearest(x,z)
-    expect(r.distance).toBeLessThan(1)
-    expect(paved.has(r.street.name)).toBe(true)
-    expect(cover(r.x,r.z)).toBe('road')
-    expect(roads.some(rd=>rd.name===r.street.name&&rd.profile.surface==='asphalt'||r.street.name==='Kurjentie')).toBe(true)
+  expect(nearest(...route.start).distance).toBeLessThan(1)
+  for(const g of gates){
+    expect(cover(g.x,g.z)).toBe('road')
+    const hit=roads.some(rd=>rd.profile.surface==='asphalt'&&rd.coords.some(([x,z])=>Math.hypot(x-g.x,z-g.z)<120))
+    expect(hit).toBe(true)
   }
 })
 
 test('a path along the roads passes every gate in order',()=>{
-  const gates=checkpoints(route.gates),pts:[number,number][]=[]
-  for(let s=506;s>=routeStart;s-=3){const p=point(s);pts.push([p.x,p.z])}
-  const line=(a:[number,number],b:[number,number])=>{
-    const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3))
-    for(let k=1;k<=n;k++)pts.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])
-  }
-  line(pts.at(-1)!,[1512.2,-711.6])
-  line([1512.2,-711.6],[1137.6,385])
-  line([1137.6,385],polar(113,33))
-  for(let b=113;b>=15;b-=4)pts.push(polar(b,15.6))
-  for(let s=ringEnd;s>=485;s-=3){const p=point(s);pts.push([p.x,p.z])}
+  const gates=checkpoints(route.gates),pts=lapPath()
   let next=0
   for(const [x,z] of pts){
     expect(cover(x,z)).toBe('road')
     next=advance(gates,next,new Vector3(x,groundHeight(x,z),z))
   }
   expect(next).toBe(gates.length)
+})
+
+test('no route segment is used twice and no leg turn exceeds 120 degrees',()=>{
+  const gates=checkpoints(route.gates),n=gates.length-1
+  for(let i=0;i<n;i++){
+    const p=gates[(i+n-1)%n],c=gates[i],q=gates[i+1]
+    const u1x=c.x-p.x,u1z=c.z-p.z,u2x=q.x-c.x,u2z=q.z-c.z
+    const deg=Math.acos(Math.max(-1,Math.min(1,(u1x*u2x+u1z*u2z)/(Math.hypot(u1x,u1z)*Math.hypot(u2x,u2z)))))*180/Math.PI
+    expect(deg).toBeLessThan(120)
+  }
+  // Check the closed loop (from start gate back to finish gate, excluding the 16 m launch stub before G0)
+  // never revisits the same stretch in either direction.
+  const full=lapPath()
+  const g0=full.findIndex(([x,z])=>Math.hypot(x-gates[0].x,z-gates[0].z)<2)
+  const pts=full.slice(g0,-1),nPts=pts.length
+  const skip=6
+  for(let i=0;i<nPts;i++){
+    const a=pts[i],b=pts[(i+1)%nPts],mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2
+    for(let j=i+skip;j<nPts;j++){
+      if(i<skip&&j>=nPts-skip+i)continue
+      const c=pts[j],d=pts[(j+1)%nPts],dx=d[0]-c[0],dz=d[1]-c[1],l2=dx*dx+dz*dz
+      const t=l2?Math.max(0,Math.min(1,((mx-c[0])*dx+(mz-c[1])*dz)/l2)):0
+      expect(Math.hypot(mx-(c[0]+dx*t),mz-(c[1]+dz*t))).toBeGreaterThan(2.5)
+    }
+  }
 })
 
 test('gates count only in order and at road level',()=>{

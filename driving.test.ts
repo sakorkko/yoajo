@@ -2,7 +2,8 @@ import {beforeEach,expect,test} from 'vitest'
 import {advance,drive,place,vehicle} from './driving.js'
 import {point} from './stage.js'
 import {at,outlines} from './sideroads.js'
-import {blocked,cover,groundHeight,obstacle,onGrass,region} from './surfaces.js'
+import {blocked,cover,groundHeight,obstacle,onGrass,onStream,region} from './surfaces.js'
+import {onIceTrack} from './iceTrack.js'
 import {setWinter} from './season.js'
 import town from './town.js'
 
@@ -123,9 +124,11 @@ test('Jurvanoja freezes at the stream surface and opens only in winter',()=>{
   const x=1220,z=-57
   setWinter(false)
   expect(cover(x,z)).toBe('solid')
+  expect(onStream(x,z)).toBe(false)
   expect(blocked(x,z,0,vehicle)).toBe(true)
   setWinter(true)
   expect(cover(x,z)).toBe('ice')
+  expect(onStream(x,z)).toBe(true)
   vehicle.pos.set(x,groundHeight(x,z),z)
   vehicle.angle=Math.PI/2
   expect(run(2,{gas:true})).toBeGreaterThan(5)
@@ -238,6 +241,9 @@ test('the frozen river is drivable in winter and solid in summer, under a bridge
   vehicle.pos.set(x,groundHeight(x,z),z);vehicle.angle=angle
   expect(run(4,{gas:true})).toBeGreaterThan(10)
   expect(cover(vehicle.pos.x,vehicle.pos.z,vehicle.pos.y)).toBe('ice')
+  expect(onStream(vehicle.pos.x,vehicle.pos.z,vehicle.pos.y)).toBe(false)
+  expect(onIceTrack(820,-400)).toBe(true)
+  expect(onIceTrack(560,-330)).toBe(false)
   expect(groundHeight((x0+x1)/2,(z0+z1)/2,36)).toBeGreaterThan(35)
   expect(groundHeight((x0+x1)/2,(z0+z1)/2,vehicle.pos.y)).toBeLessThan(28)
 })

@@ -131,6 +131,7 @@ function surface(x:number,z:number,y?:number){
   if(blue>0&&blue<=64&&y!==undefined&&y>(bridgeHeight(x,z,y)??altitude(x,z)-.7)+2.5)return grass
   return Math.round(pixels[i]/64)*64
 }
+export function onStream(x:number,z:number,y?:number){return surface(x,z,y)===streamIce}
 export function onGrass(x:number,z:number){return surface(x,z)===grass&&!contact(x,z,0,false)}
 // What a point is, for handling: road (any paving), snow (unpaved ground in winter), grass, ice (the frozen river) or solid.
 export function cover(x:number,z:number,y?:number){

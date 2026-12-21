@@ -1,7 +1,8 @@
 import {finish,loaded} from './loading.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {cars} from './models.js'
-import {region,blocked,cover,groundHeight} from './surfaces.js'
+import {region,blocked,cover,groundHeight,onStream} from './surfaces.js'
+import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
 import * as T from 'three/webgpu'
 import {createAudio} from './audio.js'
@@ -569,9 +570,11 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&!dialog.open&&garage.hidden&&(started||music))pause()
 })
 
+const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
+  cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?'Ice track':onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?'Off road':road.street.name
 function hud(gas:boolean,slide:boolean){
   if(lastMap<0||Math.abs(lastMap-v.km)>.00025||ride===heli&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target());lastMap=v.km}
-  el('street').textContent=ride===heli&&heli.height?'Airborne':v.road!.distance>9?'Off road':v.road!.street.name
+  el('street').textContent=ride===heli&&heli.height?'Airborne':streetName(v.pos,v.road!)
   el('odo').textContent=v.km.toFixed(2)+' KM'
   const km=Math.round(Math.abs(v.speed)*3.6),gear=Math.min(6,1+Math.floor(km/33))
   const rpm=v.sled?sled.rpm:ride===heli?km/152:v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
@@ -596,7 +599,7 @@ function render(dt:number){
         drivers.step(step,v,nearest,walker.pos)
       }
       const road=nearest(walker.pos.x,walker.pos.z)
-      el('street').textContent=road.distance>9?'Off road':road.street.name
+      el('street').textContent=streetName(walker.pos,road)
       const mapKey=walker.distance+walker.yaw*4
       if(lastMap<0||Math.abs(lastMap-mapKey)>.12){drawMap(el<HTMLCanvasElement>('radar'));lastMap=mapKey}
     }else{

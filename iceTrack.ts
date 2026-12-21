@@ -13,6 +13,11 @@ const jumps=[
 ]
 const ice=WATER_Y+.06
 
+export function onIceTrack(x:number,z:number){
+  const dx=x<west?west-x:x>east?x-east:0
+  return Math.abs(Math.hypot(dx,z-centre)-radius)<=12
+}
+
 // Four planes per kicker, including the sloping shoulders and the run-out in reverse.
 export function iceHeight(x:number,z:number){
   for(const jump of jumps){

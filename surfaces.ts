@@ -68,13 +68,15 @@ for(const [from,to] of [...islands.map(c=>[c-6,c+6]),[1272,ringEnd]])mark(band(f
 // Guard rails along the embankment over the stream.
 for(const [side,from] of [[1,750],[-1,800]])mark(along(from,865,()=>side*6.2),low,.75)
 // The roundabout: outer kerb, carriageway (out past the kerb line in the arms' mouths), the raised sett
-// apron and the central island; then the side arms' splitters.
+// apron, the central island (grass mound inside its kerb) and the statue's plinth; then the side arms' splitters.
 const circle=(r:number,from=0,to=360)=>Array.from({length:Math.ceil((to-from)/3)+1},(_,i)=>polar(Math.min(to,from+3*i),r))
 mark(circle(19.3),kerb)
 mark(circle(19),street)
 for(const [,,mouth,half] of arms)mark([[ring.x,ring.z],...circle(21.5,mouth-half,mouth+half)],street)
 mark(circle(12.2),kerb)
-mark(circle(7.8),solid)
+mark(circle(7.6),grass)
+barrier(ring.x,ring.z,ring.x,ring.z,1.25,false)
+c.beginPath();c.arc(ring.x,ring.z,1.25,0,Math.PI*2);c.fillStyle='rgb('+solid+',0,0)';c.fill()
 for(const [bearing,nose] of arms.slice(1))mark(splitterOutline(bearing,nose),kerb)
 for(const area of sportsPaving)mark(area,pavement)
 for(const area of sportsGrass)mark(area,grass)
@@ -141,6 +143,8 @@ export function cover(x:number,z:number,y?:number){
 export function groundHeight(x:number,z:number,y?:number){
   const type=surface(x,z,y)
   if(type===streamIce)return streamY
+  const r=Math.hypot(x-ring.x,z-ring.z)
+  if(r<12.1)return altitude(x,z)-.62+(r>7.8?.07:r>7.6?.15:.15+.35*(1-(r/7.6)**2)+(winter?.3:0))
   return bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?iceHeight(x,z):altitude(x,z)-(type===street?.62:type===kerb?.52:type===pavement?.69:.78))
 }
 

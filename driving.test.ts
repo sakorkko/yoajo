@@ -1,8 +1,8 @@
 import {beforeEach,expect,test} from 'vitest'
 import {advance,drive,place,vehicle} from './driving.js'
-import {point} from './stage.js'
+import {point,ring} from './stage.js'
 import {at,outlines} from './sideroads.js'
-import {blocked,cover,groundHeight,obstacle,onGrass,onStream,region} from './surfaces.js'
+import {blocked,cover,groundHeight,obstacle,onGrass,onStream,pointBlocked,region} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter} from './season.js'
 import town from './town.js'
@@ -246,4 +246,23 @@ test('the frozen river is drivable in winter and solid in summer, under a bridge
   expect(onIceTrack(560,-330)).toBe(false)
   expect(groundHeight((x0+x1)/2,(z0+z1)/2,36)).toBeGreaterThan(35)
   expect(groundHeight((x0+x1)/2,(z0+z1)/2,vehicle.pos.y)).toBeLessThan(28)
+})
+
+test('the roundabout island is drivable over its mound and only the statue plinth blocks the centre',()=>{
+  expect(blocked(ring.x,ring.z-5,Math.PI,vehicle)).toBe(false)
+  expect(cover(ring.x,ring.z-5)).toBe('snow')
+  setWinter(false)
+  expect(cover(ring.x,ring.z-5)).toBe('grass')
+  expect(groundHeight(ring.x,ring.z-5)).toBeGreaterThan(groundHeight(ring.x,ring.z-15)+.3)
+  expect(pointBlocked(ring.x,ring.z)).toBe(true)
+  expect(blocked(ring.x,ring.z,0,vehicle)).toBe(true)
+  expect(cover(ring.x,ring.z)).toBe('solid')
+  vehicle.pos.set(ring.x,groundHeight(ring.x,ring.z-14),ring.z-14)
+  vehicle.angle=Math.PI;vehicle.speed=0
+  run(3,{gas:true})
+  expect(vehicle.speed).toBe(0)
+  const dist=Math.hypot(vehicle.pos.x-ring.x,vehicle.pos.z-ring.z)
+  expect(dist).toBeGreaterThan(3.3)
+  expect(dist).toBeLessThan(3.6)
+  expect(vehicle.pos.y).toBeCloseTo(groundHeight(vehicle.pos.x,vehicle.pos.z),4)
 })

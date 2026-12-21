@@ -251,4 +251,6 @@ export const houses:Record<number,Look>={
   170:['shed','siding',0xe5d396,0x4a4642,0xf0eee8,2.5,.35],
   // Hevosmiehentie (shed)
   315:['shed','siding',0x8a3430,0x5e5854,0xedeae2,2.2,.3],
+  // Seitasaarentie (garden shed)
+  227:['home','siding',0xd5ccb8,0x3a3736,0xf2f0ea,2.1,.45],
 }

@@ -1,0 +1,85 @@
+import * as T from 'three/webgpu'
+import { beforeEach, expect, test, vi } from 'vitest'
+
+vi.mock('./models.js', () => {
+  const part = (name?: string) => [{
+    geometry: new T.BoxGeometry(1, 1, 1),
+    material: new T.MeshBasicMaterial({ name }),
+  }]
+  return {
+    parkedCar: part('paint'),
+    carEstate: part('paint'),
+    carSaloon: part('paint'),
+    carSuv: part('paint'),
+    carVan: part('paint'),
+    carPickup: part('paint'),
+    snowplough: [...part('paint'), ...part('beacon')],
+    reindeer: part('coat'),
+  }
+})
+
+import { nearest, place, vehicle } from './driving.js'
+import { setWinter } from './season.js'
+import { traffic, trafficRoster } from './traffic.js'
+import { deerContact, reindeerHerds } from './nightlife.js'
+
+beforeEach(() => {
+  setWinter(true)
+  vehicle.bus = vehicle.cycling = vehicle.sled = false
+  place(1000, 0)
+})
+
+test('traffic roster keeps 12 vehicles with one bus and one plough only in winter', () => {
+  const winterRoster = trafficRoster(true)
+  expect(winterRoster).toHaveLength(12)
+  expect(winterRoster.filter(k => k === 'bus')).toHaveLength(1)
+  expect(winterRoster.filter(k => k === 'plough')).toHaveLength(1)
+
+  const summerRoster = trafficRoster(false)
+  expect(summerRoster).toHaveLength(12)
+  expect(summerRoster.filter(k => k === 'bus')).toHaveLength(1)
+  expect(summerRoster.filter(k => k === 'plough')).toHaveLength(0)
+})
+
+test('live traffic swaps the plough for a car in summer and collides in winter', () => {
+  const scene = new T.Scene()
+  const coach = new T.Group()
+  const t = traffic(scene, [coach])
+  const wRoster = t.roster()
+  expect(wRoster).toHaveLength(12)
+  expect(wRoster.filter(k => k === 'bus')).toHaveLength(1)
+  expect(wRoster.filter(k => k === 'plough')).toHaveLength(1)
+
+  const p = t.plough()!
+  expect(p.active).toBe(true)
+  // Place player overlapping the plough side so step() detects contact and stops the vehicle.
+  vehicle.pos.set(p.x + Math.cos(p.angle) * .8, p.y, p.z + Math.sin(p.angle) * .8)
+  vehicle.angle = p.angle
+  vehicle.speed = 6
+  t.step(1 / 120, vehicle, nearest)
+  expect(vehicle.speed).toBe(0)
+
+  setWinter(false)
+  const sRoster = t.roster()
+  expect(sRoster).toHaveLength(12)
+  expect(sRoster.filter(k => k === 'bus')).toHaveLength(1)
+  expect(sRoster.filter(k => k === 'plough')).toHaveLength(0)
+  expect(t.plough()!.active).toBe(false)
+})
+
+test('reindeer herds stay small, on outer roads, and solid in both seasons', () => {
+  const total = reindeerHerds.reduce((sum, h) => sum + h.members.length, 0)
+  expect(total).toBeGreaterThan(0)
+  expect(total).toBeLessThanOrEqual(15)
+  for (const h of reindeerHerds) {
+    expect(Math.hypot(h.x - 1150, h.z + 400)).toBeGreaterThan(450)
+  }
+  const h = reindeerHerds[0], nx = -h.dz, nz = h.dx
+  const dx = h.x + h.dx * h.members[0].along + nx * h.members[0].cross
+  const dz = h.z + h.dz * h.members[0].along + nz * h.members[0].cross
+  vehicle.pos.set(dx + 1.0, 30, dz)
+  vehicle.angle = 0
+  expect(deerContact(vehicle, dx, dz)).toBeTruthy()
+  setWinter(false)
+  expect(deerContact(vehicle, dx, dz)).toBeTruthy()
+})

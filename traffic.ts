@@ -1,14 +1,21 @@
 import * as T from 'three/webgpu'
+import {float,mix,sin,smoothstep,time,vec3} from 'three/tsl'
 import {causeway,laneOffset} from './roads.js'
 import {point,heading,island,kerbOffset,polar,routeStart,section,paint} from './stage.js'
 import {blocked,groundHeight} from './surfaces.js'
-import {carEstate,carPickup,carSaloon,carSuv,carVan,parkedCar} from './models.js'
+import {carEstate,carPickup,carSaloon,carSuv,carVan,parkedCar,snowplough} from './models.js'
+import {winter} from './season.js'
 import town from './town.js'
 import {level} from './volume.js'
 import {carDims} from './walking.js'
 import type * as driving from './driving.js'
 
-interface Car{mesh:T.Object3D,bus:boolean,half:number,width:number,rear:T.MeshBasicMaterial,u:number,cruise:number,speed:number,wait:number,angle:number,ahead?:Car}
+export type VehicleKind='car'|'bus'|'plough'
+export function trafficRoster(cold=winter):VehicleKind[]{
+  return Array.from({length:12},(_,i)=>i===2?'bus':i===8&&cold?'plough':'car')
+}
+
+interface Car{mesh:T.Object3D,bus:boolean,plough:boolean,half:number,width:number,rear:T.MeshBasicMaterial,u:number,cruise:number,speed:number,wait:number,angle:number,ahead?:Car}
 type Lamp=[x:number,y:number,z:number,w:number,h:number,yaw:number]
 const fleet:{parts:typeof parkedCar,half:number,width:number,head:Lamp,tail:Lamp}[]=[
   {parts:parkedCar,half:2.04,width:.87,head:[.56,.61,-2.012,.33,.11,-.2],tail:[.56,.76,2.014,.33,.12,.2]},
@@ -18,13 +25,25 @@ const fleet:{parts:typeof parkedCar,half:number,width:number,head:Lamp,tail:Lamp
   {parts:carVan,half:2.41,width:.96,head:[.68,.78,-2.383,.32,.16,-.24],tail:[.80,.98,2.40,.15,.43,.08]},
   {parts:carPickup,half:2.53,width:.94,head:[.65,.86,-2.498,.32,.15,-.23],tail:[.81,.90,2.516,.15,.33,.08]},
 ]
+const ploughSpec:{parts:typeof snowplough,half:number,width:number,head:Lamp,tail:Lamp}={
+  parts:snowplough,half:3.55,width:1.25,head:[.82,.90,-2.665,.32,.16,0],tail:[.88,.88,2.995,.28,.14,0],
+}
 const paints=[0x8e2b2b,0xd3d7db,0x263c57,0x384b40,0xc1c6cb,0x22262c,0xe6e8ea,0x495562,0x5a3032,0x858d95,0xd8dce0]
 const vanPaints=[0xe8eaec,0xc8cdd2]
 
-function assemble(spec:(typeof fleet)[number],color:number){
+function beaconMaterial(){
+  const m=new T.MeshBasicNodeMaterial()
+  const slow=smoothstep(float(.2),float(.55),sin(time.mul(6.2)))
+  const doubleFlash=smoothstep(float(.55),float(.85),sin(time.mul(12.4).add(.9)))
+  const flash=slow.max(doubleFlash)
+  m.colorNode=mix(vec3(.28,.09,.01),vec3(1.65,.70,.05),flash)
+  return m
+}
+
+function assemble(spec:(typeof fleet)[number],color:number,beacon?:T.Material){
   const group=new T.Group()
   for(const {geometry,material} of spec.parts){
-    const mat=material.name==='paint'?Object.assign(material.clone(),{color:new T.Color(color)}):material
+    const mat=material.name==='beacon'&&beacon?beacon:material.name==='paint'?Object.assign(material.clone(),{color:new T.Color(color)}):material
     group.add(new T.Mesh(geometry,mat))
   }
   return group
@@ -72,16 +91,16 @@ function locate(car:Car){
   for(;i<legs.length-1&&t>=legs[i].length;i++)t-=legs[i].length
   const leg=legs[i]
   if('turn' in leg){
-    const curve=(car.bus?busTurns:carTurns)[leg.turn],f=t/leg.length
+    const curve=(car.bus||car.plough?busTurns:carTurns)[leg.turn],f=t/leg.length
     const p=curve.getPointAt(f),d=curve.getTangentAt(f)
     car.mesh.position.set(p.x,groundHeight(p.x,p.z),p.z)
     car.angle=Math.atan2(d.x,-d.z)
-    car.cruise=8
+    car.cruise=car.plough?6.5:8
   }else{
     const {p,angle}=lane(leg.bridge,leg.dir,leg.from+leg.dir*t,car.width)
     car.mesh.position.copy(p)
     car.angle=angle
-    car.cruise=leg.bridge?14:10
+    car.cruise=car.plough?(leg.bridge?11:8):(leg.bridge?14:10)
   }
   car.mesh.rotation.y=-car.angle
 }
@@ -117,15 +136,9 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   const roundLamp=new T.CircleGeometry(.117,24).rotateY(Math.PI)
   const cars:Car[]=[]
   const count=12
-  let carIndex=0
-  for(let i=0;i<count;i++){
-    const bus=i===2
-    const spec=bus?undefined:fleet[carIndex%fleet.length]
-    const color=spec?.parts===carVan?vanPaints[Math.floor(carIndex/fleet.length)%vanPaints.length]:paints[carIndex%paints.length]
-    if(!bus)carIndex++
-    const half=spec?.half??6,width=spec?.width??1.31
-    const mesh=spec?assemble(spec,color):coaches[0].clone()
-    const rear=new T.MeshBasicMaterial({color:0xff1225})
+  const beaconMat=beaconMaterial()
+  let ploughSlot:{car:Car,ploughBody:T.Group,carBody:T.Group,ploughRear:T.MeshBasicMaterial,carRear:T.MeshBasicMaterial,carSpec:(typeof fleet)[number]}|undefined
+  function addLamps(target:T.Object3D,spec:(typeof fleet)[number]|undefined,bus:boolean,rear:T.MeshBasicMaterial,half:number){
     for(const side of [-1,1])for(const front of [true,false]){
       const lamp=new T.Mesh(bus&&front?roundLamp:lens,front?head:rear)
       if(spec){
@@ -137,12 +150,51 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         if(!front)lamp.scale.set(.24,.208,1.1)
         lamp.position.set(side*.88,.94,(front?-1:1)*6.01)
       }
-      mesh.add(lamp)
+      target.add(lamp)
     }
     const glow=new T.Mesh(beam,pool)
-    glow.rotation.x=-Math.PI/2;glow.position.set(0,.075,-half-4.54);mesh.add(glow)
-    const car:Car={mesh,bus,half,width,rear,u:i*loop/count,cruise:0,speed:0,wait:0,angle:0}
+    glow.rotation.x=-Math.PI/2;glow.position.set(0,.075,-half-4.54);target.add(glow)
+  }
+  let carIndex=0
+  for(let i=0;i<count;i++){
+    const bus=i===2,isPloughSlot=i===8
+    const spec=bus?undefined:fleet[carIndex%fleet.length]
+    const color=spec?.parts===carVan?vanPaints[Math.floor(carIndex/fleet.length)%vanPaints.length]:paints[carIndex%paints.length]
+    if(!bus)carIndex++
+    const rear=new T.MeshBasicMaterial({color:0xff1225})
+    let mesh:T.Object3D,half=spec?.half??6,width=spec?.width??1.31,activeRear=rear,plough=false
+    if(isPloughSlot&&spec){
+      mesh=new T.Group()
+      const carBody=assemble(spec,color)
+      addLamps(carBody,spec,false,rear,spec.half)
+      const ploughRear=new T.MeshBasicMaterial({color:0xff1225})
+      const ploughBody=assemble(ploughSpec,0xdce0e4,beaconMat)
+      addLamps(ploughBody,ploughSpec,false,ploughRear,ploughSpec.half)
+      plough=winter
+      ploughBody.visible=plough
+      carBody.visible=!plough
+      mesh.add(carBody,ploughBody)
+      if(plough){half=ploughSpec.half;width=ploughSpec.width;activeRear=ploughRear}
+      const car:Car={mesh,bus:false,plough,half,width,rear:activeRear,u:i*loop/count,cruise:0,speed:0,wait:0,angle:0}
+      ploughSlot={car,ploughBody,carBody,ploughRear,carRear:rear,carSpec:spec}
+      locate(car);car.speed=car.cruise;scene.add(mesh);cars.push(car)
+      continue
+    }
+    mesh=spec?assemble(spec,color):coaches[0].clone()
+    addLamps(mesh,spec,bus,rear,half)
+    const car:Car={mesh,bus,plough:false,half,width,rear,u:i*loop/count,cruise:0,speed:0,wait:0,angle:0}
     locate(car);car.speed=car.cruise;scene.add(mesh);cars.push(car)
+  }
+  function syncSeason(){
+    if(!ploughSlot||ploughSlot.car.plough===winter)return
+    const {car,ploughBody,carBody,ploughRear,carRear,carSpec}=ploughSlot
+    car.plough=winter
+    car.half=winter?ploughSpec.half:carSpec.half
+    car.width=winter?ploughSpec.width:carSpec.width
+    car.rear=winter?ploughRear:carRear
+    ploughBody.visible=winter
+    carBody.visible=!winter
+    locate(car)
   }
   cars.forEach((car,i)=>car.ahead=cars[(i+1)%count])
   // Only the most recent impact gets a reaction, even in a pile-up.
@@ -184,6 +236,8 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   return {
     shout,
     reset,
+    roster():VehicleKind[]{syncSeason();return cars.map(c=>c.bus?'bus':c.plough?'plough':'car')},
+    plough(){syncSeason();const c=ploughSlot?.car;return c?{x:c.mesh.position.x,y:c.mesh.position.y,z:c.mesh.position.z,angle:c.angle,half:c.half,width:c.width,active:c.plough}:undefined},
     // Switched off, the cars are hidden and neither move nor collide.
     toggle(value:boolean){
       on=value;reset()
@@ -191,6 +245,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     },
     step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,z:number}){
       if(!on)return
+      syncSeason()
       remaining=Math.max(0,remaining-dt)
       const p=v.pos
       if(Math.abs(kickX)+Math.abs(kickZ)>.05){
@@ -272,6 +327,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     },
     draw(v:driving.Vehicle,camera:T.Camera,focus:T.Vector3=v.pos){
       if(!on)return
+      syncSeason()
       reaction.visible=remaining>0
       if(remaining>0){
         const scale=T.MathUtils.smoothstep(Math.min(remaining,2.7-remaining),0,.22)

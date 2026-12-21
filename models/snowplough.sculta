@@ -1,0 +1,122 @@
+# Winter road snowplough truck. Z-up metres, origin at ground mid-wheelbase, front towards +Y (game -Z).
+def orange(m) = m | mat("plough_orange", color=(0.88, 0.34, 0.04), metallic=0.18, roughness=0.40)
+def cab(m) = m | mat("paint", color=(1, 1, 1), metallic=0.22, roughness=0.36)
+def trim(m) = m | mat("trim", color=(0.075, 0.08, 0.095), roughness=0.72)
+def steel(m) = m | mat("steel", color=(0.24, 0.26, 0.29), metallic=0.65, roughness=0.48)
+def glass(m) = m | mat("glass", color=(0.075, 0.105, 0.145), metallic=0.22, roughness=0.10)
+def white(m) = m | mat("stripe", color=(0.90, 0.90, 0.90), roughness=0.45)
+def beacon(m) = m | mat("beacon", color=(1.0, 0.52, 0.04), emissive=(1.0, 0.46, 0.02), roughness=0.18)
+def sideView(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
+
+wr = 0.50
+frontY = 1.52
+rearY = -1.62
+frontWheels = [(-0.98, frontY, wr), (0.98, frontY, wr)]
+rearWheels = [(-0.96, rearY, wr), (0.96, rearY, wr)]
+
+# Heavy chassis rails, underbody, mudguards, fuel tank and rear bumper.
+chassis = trim(
+  box(0.14, 5.45, 0.28, at=[(-0.46, -0.10, 0.72), (0.46, -0.10, 0.72)])
+  | add(box(0.96, 5.20, 0.18, at=(0, -0.10, 0.68)))
+  | add(cyl(0.08, 2.02, segs=10, axis=x, at=[(0, frontY, wr), (0, rearY, wr)]))
+  | add(box(2.24, 0.24, 0.34, at=(0, 2.58, 0.68)))
+  | add(box(2.22, 0.16, 0.26, at=(0, -2.92, 0.68)))
+  | add(box(0.42, 1.24, 0.42, at=[(-0.82, 0.05, 0.70), (0.82, 0.05, 0.70)]))
+  # Wheel arch fenders around front and rear axles.
+  | add(box(0.46, 1.32, 0.14, at=[(-0.98, frontY, 1.07), (0.98, frontY, 1.07)]))
+  | add(box(0.56, 1.38, 0.14, at=[(-0.94, rearY, 1.07), (0.94, rearY, 1.07)]))
+  # Boarding steps under cab doors.
+  | add(box(0.14, 0.56, 0.05, at=[(-1.08, 1.12, 0.52), (1.08, 1.12, 0.52)]))
+  | add(box(0.14, 0.56, 0.05, at=[(-1.08, 1.12, 0.74), (1.08, 1.12, 0.74)]))
+)
+
+# Forward-control lorry cab (tinted via "paint" in traffic.ts).
+_cabSide = sideView([
+  (0.68, 0.88), (2.52, 0.88), (2.60, 1.10), (2.58, 1.88), (2.40, 2.74),
+  (2.22, 2.86), (0.82, 2.86), (0.68, 2.72)
+], -1.10, 1.10)
+cabBody = cab(_cabSide | bevel(all, 0.05, segs=1) | smooth(32))
+
+# Dark recessed windshield, side windows, grille, sun visor and wing mirrors.
+cabTrim = trim(
+  box(1.48, 0.08, 0.44, at=(0, 2.58, 1.24))
+  | add(box(1.90, 0.06, 0.12, at=(0, 2.59, 0.96)))
+  | add(box(2.14, 0.24, 0.14, at=(0, 2.52, 2.68)))
+  | add(box(0.24, 0.08, 0.46, at=[(-1.21, 2.28, 2.08), (1.21, 2.28, 2.08)]))
+  | add(box(0.24, 0.06, 0.06, at=[(-1.12, 2.28, 2.28), (1.12, 2.28, 2.28)]))
+  | add(box(0.24, 0.06, 0.06, at=[(-1.12, 2.28, 1.88), (1.12, 2.28, 1.88)]))
+)
+
+cabGlass = glass(
+  (box(1.88, 0.10, 0.68) | rot(-11, 0, 0) | move(0, 2.48, 2.18))
+  | add(box(2.22, 0.98, 0.68, at=(0, 1.78, 2.16)))
+)
+
+# Rear salt/sand spreader hopper and flatbed deck.
+deck = steel(box(2.22, 3.45, 0.12, at=(0, -1.20, 0.94)))
+_hopperSide = sideView([
+  (-2.78, 1.00), (0.36, 1.00), (0.36, 2.20), (-2.62, 2.20)
+], -1.04, 1.04)
+# rot(90,0,0) sends local +Z to world -Y, so extruding [-0.45, 2.85] yields world y in [-2.85, 0.45].
+_hopperX = extrude2d([
+  (-0.56, 0.96), (-1.04, 1.62), (-1.04, 2.22), (1.04, 2.22), (1.04, 1.62), (0.56, 0.96)
+], -0.45, 2.85) | rot(90, 0, 0)
+hopper = orange(_hopperSide | intersect(_hopperX) | bevel(all, 0.03, segs=1) | smooth(30))
+
+# Covered tarp cap on hopper + rear spreader chute and spinner plate.
+hopperParts = steel(
+  box(2.12, 3.04, 0.09, at=(0, -1.14, 2.24))
+  | add(box(0.46, 0.44, 0.62, at=(0, -2.84, 0.88)))
+  | add(cyl(0.28, 0.06, segs=12, at=(0, -2.92, 0.54)))
+  # Side tool lockers under the deck.
+  | add(box(0.40, 1.15, 0.34, at=[(-0.84, -2.35, 0.72), (0.84, -2.35, 0.72)]))
+)
+
+# Reflective white hazard chevrons on rear bumper and front mounting plate.
+stripes = white(
+  box(0.32, 0.05, 0.18, at=[(-0.88, -3.00, 0.70), (-0.28, -3.00, 0.70), (0.28, -3.00, 0.70), (0.88, -3.00, 0.70)])
+  | add(box(0.26, 0.04, 0.16, at=[(-0.78, 2.68, 0.70), (0.78, 2.68, 0.70)]))
+)
+
+# Heavy angled front snowplough blade (21 deg yaw to cast snow off to the right side).
+_bladeProfile = sideView([
+  (0.00, 0.14), (0.14, 0.24), (0.22, 0.54), (0.16, 0.90), (0.04, 1.16),
+  (-0.08, 1.14), (0.02, 0.88), (0.07, 0.54), (-0.01, 0.28), (-0.09, 0.14)
+], -1.32, 1.32)
+_bladeRaw = _bladeProfile | add(box(2.64, 0.10, 0.14, at=(0, 0.00, 0.14)))
+blade = orange(_bladeRaw | rot(0, 0, -21) | move(0, 3.24, 0) | smooth(30))
+
+# Dark rubber scraper edge, rear stiffener ribs, push frame, lift cylinder and corner marker wands.
+_bladeSteel = (
+  box(2.66, 0.08, 0.16, at=(0, 0.04, 0.08))
+  | add(cyl(0.022, 0.62, segs=8, at=[(-1.26, 0.02, 1.40), (1.26, 0.02, 1.40)]))
+) | rot(0, 0, -21) | move(0, 3.24, 0)
+_lift = box(0.10, 0.56, 0.10) | rot(26, 0, 0) | move(0, 2.94, 0.92)
+bladeFrame = steel(
+  _bladeSteel
+  | add(box(1.12, 0.18, 0.52, at=(0, 2.70, 0.68)))
+  | add(box(0.11, 0.72, 0.12, at=[(-0.42, 2.94, 0.56), (0.42, 2.94, 0.56)]))
+  | add(_lift)
+)
+
+# Roof orange beacon lightbar (swapped for blinking TSL shader in traffic.ts).
+roofBeacon = beacon(
+  box(1.24, 0.24, 0.15, at=(0, 1.72, 2.98))
+  | bevel(all, 0.04, segs=1)
+  | smooth(28)
+)
+beaconBase = trim(box(1.30, 0.28, 0.06, at=(0, 1.72, 2.88)))
+
+# Headlights and taillights (augmented with glowing lenses + light pool in traffic.ts).
+headlights = box(0.32, 0.08, 0.18, at=[(-0.82, 2.66, 0.90), (0.82, 2.66, 0.90)]) | mat("headlight", color=(0.94, 0.95, 0.90), roughness=0.18)
+taillights = box(0.28, 0.08, 0.16, at=[(-0.88, -2.99, 0.88), (0.88, -2.99, 0.88)]) | mat("taillight", color=(0.76, 0.08, 0.08), roughness=0.25)
+
+# Single front tyres and wider dual rear tyres.
+tyres = (
+  cyl(wr, 0.31, segs=16, axis=x, at=frontWheels)
+  | add(cyl(wr, 0.52, segs=16, axis=x, at=rearWheels))
+) | mat("rubber", color=(0.055, 0.058, 0.065), roughness=0.88) | smooth(45)
+hubs = (
+  cyl(0.26, 0.33, segs=12, axis=x, at=frontWheels)
+  | add(cyl(0.26, 0.54, segs=12, axis=x, at=rearWheels))
+) | mat("chrome", color=(0.62, 0.65, 0.68), metallic=0.82, roughness=0.30)

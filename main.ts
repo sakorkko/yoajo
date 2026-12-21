@@ -8,9 +8,9 @@ import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,setPaint as setCarPaint} from './car.js'
 import {addNature} from './nature.js'
-import {ground,landCover,westBounds,eastBounds} from './stage.js'
+import {ground,landCover,westBounds,eastBounds,mainBankHeight} from './stage.js'
 import {streets} from './streets.js'
-import {sideRoads} from './sideroads.js'
+import {sideRoads,bankHeight} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
 import type {createAudio} from './audio.js'
 import type {createRadio} from './radio.js'
@@ -28,7 +28,37 @@ import {canEnterCar,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWa
 let {vehicle:v,network,mainRoad,place,drive,nearest}=driving
 import {altitude} from './elevation.js'
 import {bridgeHeight} from './bridge.js'
-const grade=(x:number,z:number,y:number)=>cover(x,z,y)==='ice'?groundHeight(x,z,y):bridgeHeight(x,z,y)??altitude(x,z)-.686
+const grade=(x:number,z:number,y:number)=>{
+  if(cover(x,z,y)==='ice')return groundHeight(x,z,y)
+  const bridge=bridgeHeight(x,z,y)
+  if(bridge!==undefined)return bridge
+  const base=altitude(x,z)-.686
+  if(!winter)return base
+  const pile=Math.max(bankHeight(x,z),mainBankHeight(x,z))
+  return pile>base&&pile-base<1.5?pile:base
+}
+// Winter banks have steep edges; average across the wheel/ski footprint so the body tilts smoothly without snapping.
+function attitude(p:T.Vector3,dx:number,dz:number,banked:boolean){
+  if(!banked)return [
+    (grade(p.x+dx*2,p.z+dz*2,p.y)-grade(p.x-dx*2,p.z-dz*2,p.y))*.25,
+    (grade(p.x-dz,p.z+dx,p.y)-grade(p.x+dz,p.z-dx,p.y))*.5,
+  ] as const
+  const hl=v.bus?3:v.cycling?.63:v.sled?1:1.35
+  const hw=v.bus?1.05:v.cycling?.54:v.sled?.52:.8
+  let front=0,back=0,left=0,right=0
+  for(const f of [-1,0,1]){
+    const u=f*hl
+    for(const s of [-1.15,-.85,.85,1.15]){
+      const w=s*hw,h=grade(p.x+dx*u-dz*w,p.z+dz*u+dx*w,p.y)
+      if(f>0)front+=h;else if(f<0)back+=h
+      if(s>0)right+=h;else left+=h
+    }
+  }
+  return [
+    T.MathUtils.clamp(Math.atan((front-back)/4/(hl*2)),-.32,.32),
+    T.MathUtils.clamp(Math.atan((right-left)/6/(hw*2)),-.32,.32),
+  ] as const
+}
 import town from './town.js'
 
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
@@ -707,12 +737,13 @@ function render(dt:number){
   updateActionHint()
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
-  const slope=(grade(p.x+dx*2,p.z+dz*2,p.y)-grade(p.x-dx*2,p.z-dz*2,p.y))*.25
+  const banked=winter&&cover(p.x,p.z,p.y)!=='ice'
+  const [slope,rawBank]=attitude(p,dx,dz,banked)
   const path=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24):slope
   // Level the axles with the landing surface before the nose digs in.
   const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y):2
-  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x,path,13,dt),T.MathUtils.smoothstep(clearance,0,2))
-  const bank=v.airborne?0:(grade(p.x-dz,p.z+dx,p.y)-grade(p.x+dz,p.z-dx,p.y))*.5
+  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x,path,banked?10:13,dt),T.MathUtils.smoothstep(clearance,0,2))
+  const bank=v.airborne?0:rawBank
   car.position.copy(p);car.position.y+=.028
   car.scale.y=1-v.dip*(v.bus?.25:.6)
   if(flying){
@@ -720,7 +751,7 @@ function render(dt:number){
     heli!.animate(v,walker.active?0:dt)
   }else{
     const roll=bank-v.steer*Math.min(.047,Math.abs(v.speed)*.003)
-    car.rotation.set(pitch,-angle,T.MathUtils.damp(car.rotation.z,roll,14,dt),'YXZ')
+    car.rotation.set(pitch,-angle,T.MathUtils.damp(car.rotation.z,roll,banked?10:14,dt),'YXZ')
     if(!v.sled)wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.38
   }
   const braking=!flying&&!walker.active&&(brake||slide)

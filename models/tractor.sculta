@@ -25,8 +25,8 @@ bonnet = paint_(hood(0))
 _sweep = [(0.55,1.93),(1.25,1.86),(1.72,1.70),(1.93,1.50),(1.97,1.16),(1.45,1.10),(1.40,1.30),(1.22,1.50),(0.95,1.63),(0.55,1.70)]
 bonnet_panels = grey(union([hood(0.008) | intersect(union([side(_sweep,0.2,0.7),side(_sweep,-0.7,-0.2)])), hood(0.010) | intersect(block(-0.25,0.25,1.72,2.3,1.42,2.2))]))
 badge = chrome(union([text3d("VALTRA",height=0.10,depth=0.012) | rot(90,0,90) | move(0.459,0.62,1.76), text3d("VALTRA",height=0.10,depth=0.012) | rot(90,0,-90) | move(-0.459,1.12,1.76), text3d("V",height=0.09,depth=0.012) | rot(90,0,180) | move(0.04,2.145,1.44)]))
-headlights = lens(both(box(0.15,0.05,0.12,at=(0.155,2.125,1.30),rot=(8,0,-8))))
-lamp_bezels = black(union([both(box(0.19,0.05,0.16,at=(0.155,2.115,1.30),rot=(8,0,-8))), block(-0.29,0.29,2.0,2.12,1.02,1.17)]))
+headlights = lens(both(box(0.18,0.05,0.13,at=(0.165,2.125,1.30),rot=(8,0,-8))))
+lamp_bezels = black(union([both(box(0.21,0.05,0.16,at=(0.165,2.115,1.30),rot=(8,0,-8))), block(-0.29,0.29,2.0,2.12,1.02,1.17)]))
 
 # Engine, gearbox and axles under it.
 chassis = iron(union([block(-0.27,0.27,-1.55,1.95,0.62,1.05), block(-0.36,0.36,0.5,1.7,0.80,1.12), block(-0.40,0.40,-1.75,-0.3,0.62,1.25), block(-0.31,0.31,1.9,2.2,0.72,1.0), block(-0.24,0.24,2.18,2.28,0.76,0.95),
@@ -35,7 +35,7 @@ engine_side = grey(both(union([block(0.30,0.40,0.6,1.25,0.86,1.10), cyl(0.09,0.3
 
 # Wheels: a carcass with two staggered rows of slanting lugs, and a dished pale rim.
 def tyre(r,w,rr) = revolve([(rr,-w*0.40),(rr+0.05,-w*0.47),(r-0.16,-w*0.5),(r-0.07,-w*0.47),(r-0.035,-w*0.36),(r-0.03,0),(r-0.035,w*0.36),(r-0.07,w*0.47),(r-0.16,w*0.5),(rr+0.05,w*0.47),(rr,w*0.40)],segs=36) | cut(cyl(rr,w*2,segs=36)) | rot(0,90,0) | smooth(50)
-def lug(r,w,s) = box(w*0.58,0.06,0.05,at=(0,0,0),rot=(0,s*8,s*34)) | move(s*w*0.24,0,r-0.034)
+def lug(r,w,s) = box(w*0.64,0.065,0.05,at=(0,0,0),rot=(0,s*8,s*34)) | move(s*w*0.24,0,r-0.034)
 def lugs(r,w,n) = union([lug(r,w,1) | rot(i*360/n,0,0) for i in range(n)] + [lug(r,w,-1) | rot((i+0.5)*360/n,0,0) for i in range(n)])
 def disc(w,rr) = revolve([(0,w*0.10),(rr*0.42,w*0.10),(rr*0.50,w*0.20),(rr*0.80,w*0.14),(rr*0.86,w*0.02),(rr*0.90,w*0.38),(rr*1.03,w*0.42),(rr*1.03,-w*0.42),(rr*0.90,-w*0.38),(rr*0.84,-w*0.05),(0,-w*0.05)],segs=28) | rot(0,90,0) | smooth(35)
 def wheels(m,x,y,r) = union([m | move(x,y,r), m | rot(0,0,180) | move(-x,y,r)])

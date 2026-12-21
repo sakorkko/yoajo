@@ -129,6 +129,14 @@ function makeHedgeGround() {
 function spruceWallTexture(fir: THREE.Texture) {
   const img = fir.image as HTMLImageElement | HTMLCanvasElement | ImageBitmap
   const sw = img.width || 256, sh = img.height || 256
+  // Canvas filters cost milliseconds per draw, so tint six shades of the sprig once and stamp those.
+  const sprigs = [0, 1, 2, 3, 4, 5].map(i => {
+    const tile = document.createElement('canvas'), t = tile.getContext('2d')!
+    tile.width = tile.height = 112
+    t.filter = `brightness(${(.47 + i * .093).toFixed(2)}) contrast(1.18) saturate(0.88)`
+    t.drawImage(img, sw * .16, sh * .10, sw * .68, sh * .72, 0, 0, 112, 112)
+    return tile
+  })
   return paint(512, 512, (c, w, h) => {
     c.fillStyle = '#091509'
     c.fillRect(0, 0, w, h)
@@ -136,19 +144,17 @@ function spruceWallTexture(fir: THREE.Texture) {
     for (let i = 0; i < 650; i++) {
       const x = rand() * w, y = rand() * h
       const sz = 54 + rand() * 58, rot = rand() * tau
-      const shade = .42 + rand() * .56
+      const sprig = sprigs[Math.floor(rand() * 6)]
       for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
         if (x + ox < -sz || x + ox > w + sz || y + oy < -sz || y + oy > h + sz) continue
         c.save()
         c.translate(x + ox, y + oy)
         c.rotate(rot)
         c.globalAlpha = .82 + rand() * .18
-        c.filter = `brightness(${shade.toFixed(2)}) contrast(1.18) saturate(0.88)`
-        c.drawImage(img, sw * .16, sh * .10, sw * .68, sh * .72, -sz * .5, -sz * .5, sz, sz)
+        c.drawImage(sprig, -sz * .5, -sz * .5, sz, sz)
         c.restore()
       }
     }
-    c.filter = 'none'
     c.globalAlpha = 1
   })
 }

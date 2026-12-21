@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { engineParams, type VehicleKind } from './audio.js'
+import { engineParams, surfaceMix, type VehicleKind } from './audio.js'
 
 const vehicles: VehicleKind[] = ['coupe', 'w124', 'trike', 'bus', 'heli', 'skidoo', 'lynx']
 
@@ -42,4 +42,25 @@ test('each ground vehicle has distinct firing pitch and character', () => {
   expect(skidoo.fireHz).toBeGreaterThan(lynx.fireHz)
   expect(skidoo.sledChar).toBe(0)
   expect(lynx.sledChar).toBe(1)
+})
+
+test('surfaceMix separates studded winter tyres, snow crunch and summer tyre roar', () => {
+  const summerRoad = surfaceMix('road', false, 20, 0, false)
+  const winterRoad = surfaceMix('road', true, 20, 0, false)
+  const winterRoadFast = surfaceMix('road', true, 35, 0, false)
+  const ice = surfaceMix('ice', true, 20, 0, false)
+  const snow = surfaceMix('snow', true, 20, .3, true)
+
+  expect(summerRoad.stud).toBe(0)
+  expect(summerRoad.crunch).toBe(0)
+  expect(summerRoad.roadBody).toBeGreaterThan(0)
+
+  expect(winterRoad.stud).toBeGreaterThan(0)
+  expect(winterRoad.crunch).toBe(0)
+  expect(winterRoadFast.studHz).toBeGreaterThan(winterRoad.studHz)
+  expect(ice.stud).toBeGreaterThan(winterRoad.stud)
+
+  expect(snow.crunch).toBeGreaterThan(0)
+  expect(snow.stud).toBe(0)
+  expect(snow.squeal).toBe(0)
 })

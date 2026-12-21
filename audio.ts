@@ -7,6 +7,7 @@ const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(l
 const clamp01 = (value: number) => clamp(value, 0, 1)
 
 export type VehicleKind = 'coupe' | 'w124' | 'trike' | 'bus' | 'heli' | 'skidoo' | 'lynx'
+export type SurfaceKind = 'road' | 'snow' | 'grass' | 'ice' | 'solid'
 export type EngineState = {
   rpm: number
   speed: number
@@ -16,6 +17,8 @@ export type EngineState = {
   gear: number
   muted: boolean
   vehicle?: VehicleKind
+  surface?: SurfaceKind
+  winter?: boolean
   sled?: { soft: boolean, volume: number }
 }
 
@@ -146,6 +149,54 @@ export function engineParams(vehicle: VehicleKind, rpm: number, throttle: boolea
   }
 }
 
+export type SurfaceMix = {
+  rumbleHz: number
+  roadBody: number
+  asphaltHz: number
+  roadHiss: number
+  studHz: number
+  stud: number
+  studGritHz: number
+  studGrit: number
+  crunchHz: number
+  crunchRate: number
+  crunch: number
+  scrubHz: number
+  scrub: number
+  tireHz: number
+  squeal: number
+}
+
+// Surface tyre synthesis: studded-tyre hum on ice and winter asphalt, soft crunch on snow, plain roar in summer.
+export function surfaceMix(surface: SurfaceKind, winter: boolean, speed: number, slip: number, slide: boolean): SurfaceMix {
+  const velocity = Math.abs(finite(speed))
+  const rolling = clamp01((velocity - .45) / 39) ** .72
+  const sideways = clamp01(Math.abs(finite(slip)) * (slide ? 3.1 : 2.1) + (slide ? .12 : 0))
+  const snowy = surface === 'snow' || (winter && surface === 'grass')
+  const icy = winter && surface === 'ice'
+  const winterRoad = winter && !snowy && !icy
+  const summerGrass = !winter && surface === 'grass'
+
+  const studHz = (icy ? 440 : 400) + (icy ? 1080 : 960) * rolling
+  const stud = icy ? rolling * .22 : winterRoad ? rolling * .15 : 0
+  const studGritHz = (icy ? 2300 : 2100) + (icy ? 2100 : 1900) * rolling
+  const studGrit = icy ? rolling ** 1.2 * .11 : winterRoad ? rolling ** 1.2 * .07 : 0
+  const crunchHz = 950 + 750 * rolling
+  const crunchRate = 9 + 42 * rolling
+  const crunch = snowy ? rolling * .26 : 0
+
+  const rumbleHz = (summerGrass ? 120 : snowy ? 135 : 165) + (summerGrass ? 150 : 215) * rolling
+  const roadBody = rolling * (icy ? .065 : snowy ? .075 : summerGrass ? .09 : winterRoad ? .115 : .145)
+  const asphaltHz = (summerGrass ? 560 : snowy ? 620 : 840) + (summerGrass ? 520 : 820) * rolling
+  const roadHiss = icy ? rolling ** 2 * .045 : snowy ? rolling ** 1.5 * .03 : summerGrass ? rolling ** 1.6 * .045 : winterRoad ? rolling ** 2 * .075 : rolling ** 2 * .095
+
+  const scrubHz = (snowy ? 480 : 690) + 310 * rolling + 270 * sideways
+  const scrub = sideways * rolling * (snowy ? .22 : icy ? .24 : .31)
+  const tireHz = 1160 + 480 * rolling - 315 * sideways
+  const squeal = snowy || summerGrass ? 0 : sideways ** 1.5 * rolling * (icy ? .14 : .49)
+  return { rumbleHz, roadBody, asphaltHz, roadHiss, studHz, stud, studGritHz, studGrit, crunchHz, crunchRate, crunch, scrubHz, scrub, tireHz, squeal }
+}
+
 // Starts the continuous audio graph from a browser gesture (or accepts a context for offline measurement).
 export function createAudio(context?: BaseAudioContext) {
   const AudioCtor = globalThis.AudioContext ?? (globalThis as Webkit).webkitAudioContext
@@ -242,7 +293,17 @@ export function createAudio(context?: BaseAudioContext) {
   const release = filter(audio, 'bandpass', 2800, 1.35, valve)
   const squeal = gain(audio, 0, mix)
   const tire = filter(audio, 'bandpass', 1430, 19, squeal)
-  for (const layer of [rumble, asphalt, scrub, boost, release, tire]) noise.connect(layer)
+  // Studded-tyre singing hum + metallic grit (winter ice/asphalt) and modulated soft snow crunch.
+  const stud = gain(audio, 0, mix)
+  const studBand = filter(audio, 'bandpass', 620, 6.5, stud)
+  const studGritGain = gain(audio, 0, mix)
+  const studGrit = filter(audio, 'bandpass', 2400, 1.7, studGritGain)
+  const crunch = gain(audio, 0, mix)
+  const crunchGate = gain(audio, .65, crunch)
+  const crunchBand = filter(audio, 'bandpass', 1200, 1.15, crunchGate)
+  const crunchDepth = gain(audio, 12, crunchGate.gain)
+  const crunchMod = filter(audio, 'lowpass', 20, .7, crunchDepth)
+  for (const layer of [rumble, asphalt, scrub, boost, release, tire, studBand, studGrit, crunchBand, crunchMod]) noise.connect(layer)
   // Slow, shared combustion fluctuations keep the crank, exhaust and knock in phase.
   const flutterDepth = gain(audio, 110, fire.detune)
   flutterDepth.connect(crank.detune)
@@ -283,7 +344,7 @@ export function createAudio(context?: BaseAudioContext) {
   let pressure = 0
   let previousTime = audio.currentTime
 
-  function update({ rpm, speed, throttle, slide, slip, gear, muted, vehicle, sled }: EngineState) {
+  function update({ rpm, speed, throttle, slide, slip, gear, muted, vehicle, surface, winter, sled }: EngineState) {
     const now = audio.currentTime
     const to = (param: AudioParam, value: number, rate: number) => param.setTargetAtTime(finite(value), now, rate)
     const kind: VehicleKind = vehicle ?? (sled ? 'skidoo' : 'coupe')
@@ -379,14 +440,22 @@ export function createAudio(context?: BaseAudioContext) {
     to(intakeAir.gain, ep.turboScale * .165 * pressure ** 1.35, .074)
 
     const wheeled = !isSled && kind !== 'heli'
-    to(rumble.frequency, 165 + 215 * rolling, 0.13)
-    to(asphalt.frequency, 840 + 820 * rolling, 0.13)
-    to(roadBody.gain, wheeled ? rolling * .135 : 0, .084)
-    to(roadHiss.gain, wheeled ? rolling ** 2 * .089 : 0, .092)
-    to(scrub.frequency, 690 + 310 * rolling + 270 * sideways, .085)
-    to(brakeScrub.gain, wheeled ? sideways * rolling * .31 : 0, .06)
-    to(tire.frequency, 1160 + 480 * rolling - 315 * sideways, .038)
-    to(squeal.gain, wheeled ? sideways ** 1.5 * rolling * .49 : 0, .042)
+    const sm = surfaceMix(surface ?? 'road', winter ?? true, speed, slip, slide)
+    to(rumble.frequency, sm.rumbleHz, 0.13)
+    to(asphalt.frequency, sm.asphaltHz, 0.13)
+    to(roadBody.gain, wheeled ? sm.roadBody : 0, .084)
+    to(roadHiss.gain, wheeled ? sm.roadHiss : 0, .092)
+    to(studBand.frequency, Math.max(120, sm.studHz), .09)
+    to(stud.gain, wheeled ? sm.stud : 0, .08)
+    to(studGrit.frequency, Math.max(400, sm.studGritHz), .09)
+    to(studGritGain.gain, wheeled ? sm.studGrit : 0, .08)
+    to(crunchBand.frequency, Math.max(250, sm.crunchHz), .09)
+    to(crunchMod.frequency, Math.max(4, sm.crunchRate), .09)
+    to(crunch.gain, wheeled ? sm.crunch : 0, .075)
+    to(scrub.frequency, sm.scrubHz, .085)
+    to(brakeScrub.gain, wheeled ? sm.scrub : 0, .06)
+    to(tire.frequency, sm.tireHz, .038)
+    to(squeal.gain, wheeled ? sm.squeal : 0, .042)
     const vol = isSled ? clamp01(sled?.volume ?? 1) : 1
     to(master.gain, muted ? 0 : .34 * ep.trim * vol, .03)
   }

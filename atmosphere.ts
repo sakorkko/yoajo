@@ -1,6 +1,21 @@
 import * as T from 'three/webgpu'
-import { cameraPosition, cameraProjectionMatrix, cameraViewMatrix, color, cos, dot, exp, float, floor, fract, fwidth, hash as scatter, instanceIndex, length, max, mix, mod, normalize, positionLocal, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, dot, exp, float, floor, fract, fwidth, hash as scatter, instanceIndex, length, max, mix, mod, normalize, positionLocal, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { only, snow, winter } from './season.js'
+
+const params = new URLSearchParams(location.search)
+let auroraOverride: number | null = params.has('aurora') ? T.MathUtils.clamp(Number(params.get('aurora')), 0, 1) : null
+let auroraTimeOverride: number | null = params.has('auroraTime') ? Number(params.get('auroraTime')) : null
+// Test hook: pass 0..1 to force aurora strength, or null to restore slow automatic fading.
+export function setAurora(strength: number | null, at?: number) {
+  auroraOverride = strength === null ? null : T.MathUtils.clamp(strength, 0, 1)
+  auroraTimeOverride = at ?? null
+}
+
+// Smooth automatic envelope: spends tens of seconds strong, faint, and absent.
+function auroraEnvelope(t: number) {
+  const wave = Math.sin(t * .047) * .48 + Math.sin(t * .023 + 1.4) * .36 + Math.sin(t * .071 + 3.1) * .22
+  return T.MathUtils.smoothstep(wave, -.18, .72)
+}
 
 // The same sky supplies the distant background and the car's reflection probe.
 export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
@@ -8,6 +23,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const horizon = new T.Color(0x314969)
   // Winter nights are bluer and, with snow on the ground throwing back the lamps, a little brighter.
   const cold = { horizon: new T.Color(0x3b587c), moon: new T.Color(0x9cc3ff), sky: new T.Color(0x8fb3ff), ground: new T.Color(0x7d8cb0) }
+  const auroraTint = { sky: new T.Color(0x6ad6a6), ground: new T.Color(0x679e8d) }
   const fog = new T.FogExp2(horizon.clone(), .0045)
   scene.fog = fog
 
@@ -17,7 +33,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   noise.minFilter = T.LinearMipmapLinearFilter
   noise.generateMipmaps = true
   noise.needsUpdate = true
-  const drift = uniform(0)
+  const drift = uniform(0), auroraTime = uniform(0), auroraLevel = uniform(0)
   const noiseAt = (p: T.Node<'vec2'>) => {
     const i = floor(p), f = fract(p)
     return texture(noise, i.add(f.mul(f).mul(f.mul(-2).add(3))).add(.5).div(256)).r
@@ -34,6 +50,43 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const r = fract(cell).sub(.5)
   const stars = clear.mul(exp(dot(r, r).mul(-125))).mul(smoothstep(.964, 1, star)).mul(vec3(.59, .77, 1))
 
+  // Northern lights: folded curtains anchored along the northern arc with sharp lower edges,
+  // perspective-converging vertical rays fading upward, and a subtle violet upper fringe.
+  // Evaluated behind clouds and added onto stars so stars stay visible through the glow.
+  const north = smoothstep(.22, -.28, d.z)
+  const az = d.x.div(max(.28, d.z.negate()))
+  const ax = d.x
+  const curtain = (baseEl: number, rayH: number, freq: number, speed: number, phase: number, gain: number) => {
+    const ripple = noiseAt(vec2(ax.mul(1.25).add(auroraTime.mul(speed * .32)).add(phase), auroraTime.mul(.015).add(phase)))
+    const wave = sin(ax.mul(freq).add(auroraTime.mul(speed)).add(phase)).mul(.038)
+      .add(sin(ax.mul(freq * 1.9).sub(auroraTime.mul(speed * 1.35)).add(phase * 1.7)).mul(.016))
+      .add(ripple.sub(.5).mul(.032))
+    const edgeEl = float(baseEl).add(wave).sub(ax.mul(ax).mul(.11))
+    const rel = h.sub(edgeEl)
+    const r1 = noiseAt(vec2(az.mul(8.5).add(auroraTime.mul(speed * 1.25)).add(phase), auroraTime.mul(.018).add(phase * .7)))
+    const r2 = noiseAt(vec2(az.mul(18.5).sub(auroraTime.mul(speed * 1.85)).add(phase * 2.3), phase * 1.3))
+    const r3 = noiseAt(vec2(az.mul(36.0).add(auroraTime.mul(speed * 2.5)), auroraTime.mul(.035).add(phase)))
+    const pillar = r1.mul(.44).add(r2.mul(.36)).add(r3.mul(.2))
+    // High-contrast vertical ray shafts separated by darker gaps, stretching upward to varied heights.
+    const rays = smoothstep(.28, .76, pillar).mul(1.75).add(.14)
+    const tall = float(rayH).mul(r1.mul(.95).add(r2.mul(.45)).add(.4))
+    const v = clamp(rel.div(tall), 0, 2)
+    // Sharp cutoff at the bottom edge (~100 km altitude), bright lower lip, long upward decay.
+    const bottom = smoothstep(0, .014, rel)
+    const lip = exp(max(0, rel).mul(-32)).mul(.62)
+    const body = bottom.mul(exp(v.mul(-1.9)).add(lip))
+    const violet = smoothstep(.24, .58, v).mul(exp(v.sub(.6).mul(v.sub(.6)).mul(-5.2)))
+    const gust = smoothstep(.2, .8, noiseAt(vec2(ax.mul(.9).sub(auroraTime.mul(speed * .5)).add(phase), phase * 2.1))).mul(.78).add(.3)
+    const sheen = mix(vec3(.1, .96, .48), vec3(.52, .16, .84), violet.mul(.65))
+    const baseHue = mix(sheen, vec3(.38, 1, .44), exp(max(0, rel).mul(-36)).mul(.5))
+    const glow = baseHue.mul(body).add(vec3(.5, .14, .82).mul(violet.mul(bottom).mul(.12)))
+    return glow.mul(rays.mul(gust).mul(gain))
+  }
+  const auroraRaw = curtain(.125, .17, 2.3, .052, .4, .78)
+    .add(curtain(.168, .21, 3.1, -.044, 2.9, .6))
+    .add(curtain(.215, .19, 1.9, .038, 5.4, .44))
+  const aurora = auroraRaw.mul(north).mul(smoothstep(.045, .12, h)).mul(snow).mul(auroraLevel).mul(.56)
+
   const dist = length(d.sub(vec3(offset.clone().normalize())))
   const shine = vec3(.48, .70, 1)
   const halo = shine.mul(exp(dist.mul(-52)).mul(.36).add(exp(dist.mul(-7)).mul(.085)))
@@ -48,7 +101,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const cloud = vec3(.032, .054, .107).add(shine.mul(.21).mul(exp(dist.mul(-4))))
 
   const material = new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
-  material.colorNode = mix(gradient.add(stars).add(halo).add(moon), cloud, veil.mul(.78))
+  material.colorNode = mix(gradient.add(stars).add(aurora).add(halo).add(moon), cloud, veil.mul(.78))
   // Rotate the cube with the camera but never translate it, and pin it to the far plane.
   material.vertexNode = cameraProjectionMatrix.mul(vec4(cameraViewMatrix.mul(vec4(positionLocal, 0)).xyz, 1)).xyww
   const sky = new T.Mesh(new T.BoxGeometry(2, 2, 2), material)
@@ -89,14 +142,24 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   only(snowfall, true)
   scene.add(snowfall)
 
+  let clock = 0
   function update(camera: T.Camera, dt: number) {
+    clock += dt
     drift.value += dt * .009
+    const t = auroraTimeOverride ?? clock
+    auroraTime.value = t
+    const strength = winter ? (auroraOverride ?? auroraEnvelope(t)) : 0
+    auroraLevel.value = strength
     fog.color.copy(winter ? cold.horizon : horizon)
     fog.density = winter ? .0062 : .0045
     sun.color.copy(winter ? cold.moon : summer.moon)
     sun.intensity = winter ? 1.12 : 1.06
     fill.color.copy(winter ? cold.sky : summer.sky)
     fill.groundColor.copy(winter ? cold.ground : summer.ground)
+    if (winter && strength > 0) {
+      fill.color.lerp(auroraTint.sky, strength * .16)
+      fill.groundColor.lerp(auroraTint.ground, strength * .1)
+    }
     fill.intensity = winter ? .72 : .64
   }
   return { sun, offset, update }

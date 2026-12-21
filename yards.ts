@@ -142,8 +142,8 @@ export function placeYardProps(){
       const spot=tryWalls(1.55,.55,1.85,y=>y+(rng()-.5)*.45)
       if(spot)push('kick-sled',spot.x,spot.z,spot.yaw,1,.95)
     }else if(roll<.88){
-      const spot=tryWalls(2.7+rng()*1.2,1.15,2.75,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.3)
-      if(spot)push('parked-snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,2.65])
+      const spot=tryWalls(2.7+rng()*1.2,1.15,3.3,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.3)
+      if(spot)push('parked-snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,3.2])
     }else{
       const spot=tryWalls(2.8+rng()*1.2,1.65,3.4,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.25)
       if(spot)push('trailer',spot.x,spot.z,spot.yaw,.97+rng()*.06,1.8,undefined,[1.65,2.75])
@@ -162,8 +162,8 @@ export function placeYardProps(){
         const spot=tryWalls(1.45,.55,1.85,y=>y+(rng()-.5)*.45)
         if(spot)push('kick-sled',spot.x,spot.z,spot.yaw,1,.95)
       }else{
-        const spot=tryWalls(2.8+rng()*1.4,1.15,2.75,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.35)
-        if(spot)push('parked-snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,2.65])
+        const spot=tryWalls(2.8+rng()*1.4,1.15,3.3,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.35)
+        if(spot)push('parked-snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,3.2])
       }
     }
   }
@@ -224,22 +224,21 @@ export function placeYardProps(){
   return props
 }
 
-// Draw the clutter. Static baked geometry is merged per season (+1 summer / +3 winter meshes, <= +6 draw calls incl. shadows).
+// Draw the clutter: the snowmobiles instanced, everything else merged into one mesh per season.
 export function addYards(scene:T.Scene,models:typeof loaded,props:YardProp[]){
   const tint=new T.Color()
-  // Merge non-painted scultaMaterial geometry per season so all 7 props cost only 3 meshes in winter
-  // (1 all-year, 1 winter, 1 painted snowmobile InstancedMesh) and 1 in summer: <= +6 draw calls incl. shadows.
   const seasonGeos:[T.BufferGeometry[],T.BufferGeometry[]]=[[],[]]
   let sharedMat:T.Material|undefined
   for(const [name,winter] of Object.entries(clutter)){
     const items=props.filter(p=>p.model===name)
     if(!items.length)continue
     for(const {geometry,material} of models[name as Clutter]){
-      if(material.name==='paint'){
+      // The detailed snowmobile is instanced; the rest is light enough to merge.
+      if(name==='parked-snowmobile'){
         const mesh=new T.InstancedMesh(geometry,material,items.length)
         for(let i=0;i<items.length;i++){
           mesh.setMatrixAt(i,items[i].matrix)
-          mesh.setColorAt(i,tint.setHex(items[i].paint??0xffffff))
+          if(material.name==='paint')mesh.setColorAt(i,tint.setHex(items[i].paint??0xffffff))
         }
         mesh.computeBoundingSphere()
         mesh.castShadow=mesh.receiveShadow=true

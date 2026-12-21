@@ -1,13 +1,12 @@
 import * as T from 'three/webgpu'
-import {diffuseColor,float,instancedBufferAttribute,positionLocal,texture,vec2} from 'three/tsl'
+import {cameraPosition,diffuseColor,distance,float,instancedBufferAttribute,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,smoothstep,texture,vec2,vec4} from 'three/tsl'
 import type {Vehicle} from './driving.js'
 import {paint} from './stage.js'
 import type {Contact} from './trails.js'
 
-// Right-hand headlamp and tail-lamp centres of each player car, in glb space, just clear of the bodywork that
-// would otherwise cut into their glows.
+// Right-hand headlamp and tail-lamp centres of each player car, in glb space.
 const lampsAt={
-  r32:{head:[.522,.609,-2.16],tail:[.536,.703,2.29]},
+  r32:{head:[.52,.631,-2.1],tail:[.556,.76,2.18]},
   w124:{head:[.58,.69,-2.2],tail:[.62,.68,2.62]},
 }
 
@@ -62,8 +61,16 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
     map:glow,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
   }))
   neon.rotation.x=-Math.PI/2;neon.position.y=.066;car.add(neon)
-  const red=halo.clone();red.color.set(0xff0320)
-  const front=halo.clone();front.color.set(0xbdeaff)
+  // A lamp's glow is drawn .8 m towards the camera, so the bodywork around the lamp does not cut into it, and only
+  // from the side the lamp faces: `way` is the sign of its local z.
+  const flare=(color:T.ColorRepresentation,opacity:number,way:number)=>{
+    const material=new T.SpriteNodeMaterial({map:glow,color,opacity,transparent:true,blending:T.AdditiveBlending,depthWrite:false})
+    const eye=modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).xyz
+    material.positionNode=eye.mul(float(.8).div(distance(cameraPosition,modelWorldMatrix.mul(vec4(0,0,0,1)).xyz)))
+    material.opacityNode=materialOpacity.mul(smoothstep(-.2,.5,eye.normalize().z.mul(way)))
+    return material
+  }
+  const red=flare(0xff0320,.38,1),front=flare(0xbdeaff,.32,-1)
   // Each car carries its own lamps; the renderer skips those of the hidden cars.
   let neonColor:T.ColorRepresentation=0x10efff
   const rigs:{under:T.PointLight,tail:T.PointLight}[]=[]
@@ -72,7 +79,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
     const under=new T.PointLight(neonColor,6,3.8,1.8)
     under.position.y=.24
     const tail=new T.PointLight(0xff0729,2,4,1.65)
-    tail.position.set(0,.52,tz+.11)
+    tail.position.set(0,.6,tz+.5)
     coupe.add(under,tail)
     for(const side of [-1,1]){
       const lamp=new T.SpotLight(0xcceaff,155,56,.48,.8,1.32)
@@ -137,8 +144,8 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
         lights[i].position.copy(p)
         lights[i].intensity=155*T.MathUtils.smoothstep(29-focus.distanceTo(p),0,13)
       }
-      red.opacity=braking?1:.6
-      for(const {tail} of rigs)tail.intensity=braking?5:1.75
+      red.opacity=braking?.9:.38
+      for(const {tail} of rigs)tail.intensity=braking?4:1.2
     }
   }
 }

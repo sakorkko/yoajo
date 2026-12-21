@@ -128,8 +128,11 @@ a{color:inherit}
  /* Above the Horn and Out buttons, which sit 65 px over the 57 px touch row. */
  #gps,#dial{bottom:calc(128px + env(safe-area-inset-bottom));width:116px}#dial{font-size:12px}#street{font-size:14px}
  #dial small,#odo{font-size:11px}#gear{padding-top:9%}#speed{font-size:3em}#odo{margin-top:2%}
- header{transform:scale(.7);transform-origin:left top}
- #trial{top:calc(var(--pad) + env(safe-area-inset-top) + 46px)}#trial.done{top:40%}
+ #trialDist{font-size:11px}
+ header .logo{font-size:30px;letter-spacing:-.7px}
+ header .logo i{height:21px;width:5px;box-shadow:-7px 0 #34cfea,-14px 0 var(--pink);margin:0 6px 3px 18px}
+ header .town{font-size:11px;letter-spacing:1px;margin:3px 0 0 2px}
+ #trial{top:calc(var(--pad) + env(safe-area-inset-top) + 48px)}#trial.done{top:40%}
  #trial.done kbd{display:none}#trial.done button span{margin-left:6px}
  nav{gap:4px}nav button{min-width:40px;height:40px}nav span{display:none}#tune{padding:0}
  #fs-hint{top:calc(var(--pad) + env(safe-area-inset-top) + 48px);padding:0 0 0 13px;min-height:40px}
@@ -138,23 +141,39 @@ a{color:inherit}
  #hud:has(#trial:not([hidden]):not(.done)) #fs-hint{top:calc(var(--pad) + env(safe-area-inset-top) + 120px)}
  #hud:has(#trial:not([hidden]):not(.done)):has(#air:not([hidden])) #fs-hint{top:calc(var(--pad) + env(safe-area-inset-top) + 144px)}
 }
+@media(pointer:coarse){
+ footer{line-height:2.4}
+ footer a{display:inline-block;line-height:1.2;padding:13px 0;margin:-13px 0}
+}
 @media(max-width:420px){
- header{left:calc(10px + env(safe-area-inset-left));top:calc(var(--pad) + env(safe-area-inset-top) + 8px);transform:scale(.55)}
- header .town{display:none}
+ header{left:calc(10px + env(safe-area-inset-left));top:calc(var(--pad) + env(safe-area-inset-top) + 4px)}
+ header .logo{font-size:24px;letter-spacing:-.5px}
+ header .logo i{height:17px;width:4px;box-shadow:-6px 0 #34cfea,-12px 0 var(--pink);margin:0 5px 2px 14px}
+ header .town{font-size:11px;letter-spacing:0;margin:2px 0 0 1px;white-space:nowrap}
  nav{right:calc(10px + env(safe-area-inset-right));gap:3px}
+}
+@media(max-width:375px){
+ header{top:calc(var(--pad) + env(safe-area-inset-top) + 8px)}
+ header .town{display:none}
 }
 @media(max-width:550px){
  .sheet{flex-direction:column;gap:4px}section{width:100%}#atlas{width:min(100%,32vh)}
  #trial:not(.done){gap:0 7px;padding:6px 6px 6px 8px;font-size:11px;letter-spacing:.7px;max-width:calc(100% - 16px)}
- #trial:not(.done) #trialNav{width:38px}#trial:not(.done) #trialNav svg{width:28px;height:28px}
+ #trial:not(.done) #trialNav{width:42px}#trial:not(.done) #trialNav svg{width:28px;height:28px}
  #trial:not(.done) #trialTime{font-size:25px}
  #trial:not(.done) button{min-width:40px;height:40px}
- #garage{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));left:calc(16px + env(safe-area-inset-left));width:calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));transform:none;padding:15px}
- #garage div:not(.label){display:grid;grid-template-columns:repeat(4,40px);gap:8px}
- #garage h1{display:none}#garage p{margin:6px 0}#done{margin-top:14px}
+ #countdown{top:31%}
+ #garage{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));left:calc(12px + env(safe-area-inset-left));width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));max-height:48dvh;transform:none;padding:10px 8px}
+ #garage #rides{grid-template-columns:repeat(4,1fr);margin:6px 0;gap:5px}
+ #garage #lynx{grid-column:span 2}
+ #garage div:not(.label){display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;padding:4px;margin:0 -4px}
+ #garage div:not(.label)::-webkit-scrollbar{display:none}
+ #garage div:not(.label) button{flex:0 0 40px;width:40px;height:40px}
+ #garage h1{display:none}#garage p{margin:4px 0 2px;line-height:1.2}#done{margin-top:8px;padding:10px;min-height:40px}
 }
 @media(max-height:460px){dialog,#garage{padding:10px}h1{font-size:32px}p{margin:6px 0}footer{margin-top:5px}#done{margin-top:12px}}
 @media(pointer:coarse) and (max-height:460px){
+ #fs-hint,#hud:has(#air:not([hidden])) #fs-hint,#hud:has(#trial:not([hidden]):not(.done)) #fs-hint,#hud:has(#trial:not([hidden]):not(.done)):has(#air:not([hidden])) #fs-hint{top:calc(var(--pad) + env(safe-area-inset-top));left:calc(var(--pad) + env(safe-area-inset-left) + 152px);right:auto;transform:none;white-space:nowrap}
  #countdown{top:44%}
  #trial.done{top:calc(50% + 26px);gap:6px;padding:12px 22px}#trial.done #trialTime{font-size:46px}
  #garage{width:min(390px,50vw);padding:10px}

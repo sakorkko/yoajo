@@ -19,6 +19,7 @@ import {createHeli} from './heli.js'
 import {traffic} from './traffic.js'
 import {trials} from './trials.js'
 import {scenery} from './scenery.js'
+import {addYards} from './yards.js'
 import {lighting} from './lights.js'
 import {atmosphere} from './atmosphere.js'
 import {trails} from './trails.js'
@@ -102,6 +103,7 @@ const paving=sideRoads(scene,floor)
 await loaded(.9,'Placing buildings')
 const lamps=streets(scene,floor.asphalt,floor.lawn,paving[0])
 scenery(scene,nearest)
+addYards(scene)
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})

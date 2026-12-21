@@ -110,6 +110,21 @@ export function obstacle(x:number,z:number,width:number,depth:number,angle=0,sho
   ]),short?low:solid)
   pixels=undefined
 }
+// Oriented solid boxes that exist only while `winter` is true (parked snowmobiles, snow piles).
+const winterBoxes:{x:number,z:number,hw:number,hd:number,c:number,s:number}[]=[]
+export function winterObstacle(x:number,z:number,width:number,depth:number,angle=0){
+  winterBoxes.push({x,z,hw:width/2,hd:depth/2,c:Math.cos(angle),s:Math.sin(angle)})
+}
+function winterHit(x:number,z:number,r:number):Hit|undefined{
+  for(const b of winterBoxes){
+    const dx=x-b.x,dz=z-b.z,lx=dx*b.c+dz*b.s,lz=-dx*b.s+dz*b.c
+    const cx=Math.max(-b.hw,Math.min(b.hw,lx)),cz=Math.max(-b.hd,Math.min(b.hd,lz))
+    const rx=lx-cx,rz=lz-cz,d2=rx*rx+rz*rz
+    if(d2>=r*r)continue
+    const d=Math.sqrt(d2),ux=d?rx/d:1,uz=d?rz/d:0
+    return {nx:ux*b.c-uz*b.s,nz:ux*b.s+uz*b.c,depth:r-d,wall:true}
+  }
+}
 
 // In winter, down at water level, the frozen river is ice wherever no pier stands; above it the bridge keeps its surface.
 function surface(x:number,z:number,y?:number){
@@ -158,6 +173,7 @@ export function disc(x:number,z:number,r:number,y?:number,bus=false,bank=Infinit
   const above=frozen(type)||y!==undefined&&y>(bridgeHeight(x,z,y)??altitude(x,z)-.7)+2.5
   const hit=contact(x,z,r,above)
   if(hit)return hit
+  if(winter&&!above){const wh=winterHit(x,z,r);if(wh)return wh}
   if(type>kerb||crossingBlocked(x,z,y,bus,r)||bank<Infinity&&!frozen(type)&&groundHeight(x,z,y)>bank)return stop
 }
 

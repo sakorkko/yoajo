@@ -5,7 +5,8 @@ import town from './town.js'
 import {altitude} from './elevation.js'
 import {frost,snow} from './season.js'
 import {houses,type Look} from './houses.js'
-import {bank,busShelter,healthcentre,jokikullero,kirppis,kmarket,kurkiareena,lampolaitos,liikekeskus,lukio,metsatalo,navettaPaloasemantie,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieAnnex,paivakodintieEast,paivakotiShed,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloAhontieValkoinen,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloKolhikontie,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seo,seurantalo,tervolansahko,toimintakeskus,townhall,valkotalo,vanhaKauppa} from './models.js'
+import {obstacle} from './surfaces.js'
+import {bank,busShelter,grillikota,healthcentre,jokikullero,kirppis,kmarket,kurkiareena,lampolaitos,liikekeskus,lukio,metsatalo,navettaPaloasemantie,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieAnnex,paivakodintieEast,paivakotiShed,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloAhontieValkoinen,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloKolhikontie,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seo,seurantalo,seurantaloSeurantie,tervolansahko,toimintakeskus,townhall,valkotalo,vanhaKauppa} from './models.js'
 
 const {buildings,route}=town
 // Modelled stores replace the generic box. Each model's origin is its footprint's first vertex, with Sculta +Y along the first edge.
@@ -36,6 +37,8 @@ stores.set('Lapinniemen päiväkoti, jätekatos',paivakotiShed)
 stores.set('Bussipysäkki Kirkkokuja',busShelter).set('Bussipysäkki Hakalantie',busShelter)
 stores.set('Navetta Paloasemantie',navettaPaloasemantie)
 stores.set('Päiväkodintie, lisärakennus',paivakodintieAnnex)
+stores.set('Grillikota Kolhikontie',grillikota)
+stores.set('Seurantalo',seurantaloSeurantie)
 const housing=[
   [0x9b4332,0x44484c,0xf2e5d0], [0xc6aa73,0x693e35,0xf4ead8],
   [0xbfc6bf,0x414951,0xf2efe2], [0xd6c6b3,0x555351,0xe6e1d4],
@@ -317,8 +320,12 @@ function windowMaterial(interiors:T.Texture){
   return m
 }
 
+// World positions of chimney caps selected to emit winter smoke, populated by addBuildings.
+export const chimneys:[number,number,number][]=[]
+
 // Each mesh covers one material in one city block so frustum and shadow passes can cull it.
 export function addBuildings(scene:T.Scene){
+  chimneys.length=0
   const maps=textures(),chunks=new Map<string,typeof chunk>(),colors=new Map<number,number[]>()
   const materials={
     siding:new T.MeshStandardMaterial({map:maps.siding,vertexColors:true,roughness:.93}),
@@ -378,6 +385,12 @@ export function addBuildings(scene:T.Scene){
           canopyLight.position.set(cx,4.25,1.6).applyAxisAngle(new T.Vector3(0,1,0),yaw).add(new T.Vector3(x,y0,z))
           scene.add(canopyLight)
         }
+      }
+      if(name==='Seurantalo'||name==='Seurantalo Museotie'){
+        const cy=Math.cos(yaw),sy=Math.sin(yaw)
+        const boxObs=(sx:number,sy0:number,w:number,d:number)=>obstacle(x+sx*cy-sy0*sy,z-sx*sy-sy0*cy,w,d,-yaw)
+        if(name==='Seurantalo'){boxObs(-1.3,6.1,2.7,11.1);boxObs(9.6,19.6,1.8,1.9)}
+        else boxObs(1.6,10.5,1.8,2.4)
       }
       continue
     }
@@ -578,6 +591,7 @@ export function addBuildings(scene:T.Scene){
       const yaw=-Math.atan2(main.dz,main.dx)
       trimBox([x,y+.29,z],yaw,.48,.86,.54,variation%2===0?0x8b6558:0x858580)
       trimBox([x,y+.73,z],yaw,.62,.105,.69,0x4e4b46)
+      if(winHash(bSeed,17)<.42)chimneys.push([x,y+.78,z])
     }
     function addRoof(vertices:number[][]){
       if(vertices.length<3)return

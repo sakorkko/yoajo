@@ -1,0 +1,154 @@
+# Seurantalo, Seurantie (town.json buildings[16]). Origin at NW corner of main block, +X south, +Y east (Seurantie faces +Y).
+# NOT visible in Street View except a sliver of dark-red vertical boarding behind daycare outbuilding 26 (sv_tag/16-1.jpg).
+# Footprint, east wing, north porch shadow and cruciform dark-metal roof match the NLS orthophoto (aerial_seurantalo16.png).
+# Wall height, window layout/mullions, east entrance porch, sign, lantern and chimney are inferred traditional Finnish nuorisoseurantalo details.
+def red(m) = m | mat("boards", color=(0.40,0.145,0.14), roughness=0.9)
+def seam(m) = m | mat("board_gaps", color=(0.25,0.09,0.09), roughness=0.95)
+def white(m) = m | mat("white", color=(0.91,0.91,0.89), roughness=0.65)
+def roof_mat(m) = m | mat("metal_roof", color=(0.23,0.245,0.265), metallic=0.28, roughness=0.62)
+def roof_seam(m) = m | mat("roof_seam", color=(0.16,0.175,0.195), metallic=0.35, roughness=0.58)
+def concrete(m) = m | mat("concrete", color=(0.56,0.55,0.53), roughness=0.9)
+def wood(m) = m | mat("deck", color=(0.46,0.42,0.38), roughness=0.92)
+def door_mat(m) = m | mat("door", color=(0.86,0.85,0.82), roughness=0.7)
+def dark(m) = m | mat("dark", color=(0.16,0.17,0.19), roughness=0.55)
+def glass(m) = m | mat("glass", color=(0.11,0.15,0.19), emissive=(0.02,0.035,0.05), roughness=0.14, metallic=0.15)
+def lit(m) = m | mat("lit", color=(0.9,0.77,0.54), emissive=(0.38,0.27,0.14), roughness=0.3)
+def lit_dim(m) = m | mat("lit_dim", color=(0.82,0.70,0.50), emissive=(0.18,0.12,0.07), roughness=0.3)
+def lamp(m) = m | mat("light", color=(1,0.92,0.78), emissive=(0.9,0.74,0.48))
+def sign_red(m) = m | mat("sign_red", color=(0.48,0.12,0.12), roughness=0.55)
+def north(m,x,y) = m | rot(0,0,-90) | move(x,y,0)
+def east(m,x,y) = m | rot(0,0,180) | move(x,y,0)
+def south(m,x,y) = m | rot(0,0,90) | move(x,y,0)
+def alongx(p,a,b) = extrude2d(p,a,b) | rot(90,0,90)
+def alongy(p,a,b) = extrude2d(p,-b,-a) | rot(90,0,0)
+
+# Main hall footprint from town.json buildings[16] in Sculta frame:
+# [(0,0),(0,12.61),(5.0,12.61),(5.07,18.62),(14.17,18.68),(14.16,16.37),(24.37,16.28),(24.32,-0.04)]
+_plan = [(0,0),(0,12.61),(5.0,12.61),(5.07,18.62),(14.17,18.68),(14.16,16.37),(24.37,16.28),(24.32,0)]
+_north_porch = [(-2.6,0.6),(0,0.6),(0,11.6),(-2.6,11.6)]
+plinth = concrete(union([extrude2d(_plan,-1.2,0.75), extrude2d(_north_porch,-1.2,0.55)]))
+
+# Cruciform main hall profile: eaves 4.4 m, ridge 8.3 m.
+_main_n = [(0,0.65),(12.61,0.65),(12.61,4.4),(6.3,8.1),(0,4.4)]
+_main_s = [(0,0.65),(16.3,0.65),(16.3,4.4),(8.15,8.3),(0,4.4)]
+_cross = [(5.0,0.65),(14.17,0.65),(14.17,4.4),(9.58,8.1),(5.0,4.4)]
+walls = red(union([
+  alongx(_main_n,-0.01,6.0),
+  alongx(_main_s,5.0,24.35),
+  alongy(_cross,-0.01,18.66)
+]))
+
+# Vertical board seams + horizontal plinth drip / string course (kept strictly inside _plan).
+vseams_n = seam(box(0.03,12.64,3.15,at=[(0.4+i*0.42,6.3,2.55) for i in range(11)]))
+vseams_s = seam(box(0.03,16.34,3.15,at=[(5.2+i*0.42,8.15,2.55) for i in range(45)]))
+vseams_e = seam(box(19.3,0.03,3.15,at=[(14.7,0.3+i*0.42,2.55) for i in range(29)]))
+vseams_es = seam(box(10.1,0.03,3.15,at=[(19.3,12.6+i*0.42,2.55) for i in range(9)]))
+vseams_w = seam(box(9.1,0.03,3.15,at=[(9.58,13.0+i*0.42,2.55) for i in range(13)]))
+_plan_band = [(-0.04,-0.04),(-0.04,12.65),(4.96,12.65),(5.03,18.66),(14.21,18.72),(14.20,16.41),(24.41,16.32),(24.36,-0.04)]
+strings = white(union([
+  extrude2d(_plan_band,0.89,1.01),
+  extrude2d(_plan_band,4.13,4.23)
+]))
+corners = white(union([
+  box(0.28,0.28,4.35,at=[(0.08,0.08,2.2),(0.08,12.53,2.2),(24.27,0.08,2.2),(24.27,16.2,2.2),(5.08,18.58,2.2),(14.08,18.58,2.2),(14.08,16.3,2.2),(5.08,12.55,2.2)])
+]))
+
+# Cruciform dark charcoal sheet-metal roofs matching the four-ridge silhouette in aerial_seurantalo16.png.
+_roof_n = [(-0.42,4.28),(6.3,8.24),(13.02,4.28),(13.02,4.12),(6.3,8.08),(-0.42,4.12)]
+_roof_s = [(-0.42,4.28),(8.15,8.46),(16.72,4.28),(16.72,4.12),(8.15,8.30),(-0.42,4.12)]
+_roof_c = [(4.58,4.28),(9.58,8.26),(14.58,4.28),(14.58,4.12),(9.58,8.10),(4.58,4.12)]
+roofs = roof_mat(union([
+  alongx(_roof_n,-0.38,6.2),
+  alongx(_roof_s,4.8,24.72),
+  alongy(_roof_c,-0.38,19.04)
+]))
+# Standing seam ribs + ridge caps matching exact roof slopes.
+seams_roof = roof_seam(union([alongx([(y,4.28+0.4877*min(y+0.42,16.72-y)),(y+0.05,4.28+0.4877*min(y+0.47,16.72-y-0.05)),(y+0.05,4.20+0.4877*min(y+0.47,16.72-y-0.05)),(y,4.20+0.4877*min(y+0.42,16.72-y))],14.55,24.7) for y in [0.8,2.2,3.6,5.0,6.4,9.8,11.2,12.6,14.0,15.4]]))
+ridge_ns = roof_seam(union([box(19.9,0.28,0.14,at=(14.75,8.15,8.46)), box(6.5,0.28,0.14,at=(2.85,6.3,8.24)), box(0.28,19.4,0.14,at=(9.58,9.34,8.26))]))
+fascias = white(union([
+  alongx([(-0.45,4.28),(6.3,8.24),(13.05,4.28),(13.05,4.04),(6.3,8.00),(-0.45,4.04)],-0.42,-0.35),
+  alongx([(-0.45,4.28),(8.15,8.46),(16.75,4.28),(16.75,4.04),(8.15,8.22),(-0.45,4.04)],24.69,24.76),
+  alongy([(4.55,4.28),(9.58,8.26),(14.61,4.28),(14.61,4.04),(9.58,8.02),(4.55,4.04)],19.01,19.08),
+  alongy([(4.55,4.28),(9.58,8.26),(14.61,4.28),(14.61,4.04),(9.58,8.02),(4.55,4.04)],-0.42,-0.35)
+]))
+
+# Low north porch/deck overhang matching the dark roof strip north of the cyan polygon in aerial_seurantalo16.png.
+porch_deck = wood(box(2.7,11.1,0.16,at=(-1.3,6.1,0.62)))
+porch_posts = white(box(0.2,0.2,2.7,at=[(-2.45,y,1.95) for y in [0.8,4.3,7.9,11.4]]))
+porch_beam = white(box(0.22,11.2,0.22,at=(-2.45,6.1,3.22)))
+porch_roof = roof_mat(alongy([(-2.85,3.15),(0.05,4.08),(0.05,3.92),(-2.85,2.99)],0.45,11.75))
+porch_rail = white(union([box(0.08,10.8,0.08,at=(-2.45,6.1,1.45)), box(2.5,0.08,0.08,at=[(-1.25,y,1.45) for y in [0.8,11.4]])]))
+north_door = door_mat(north(box(1.1,0.06,2.2,at=(0,-0.04,1.75)),0,6.1))
+north_door_frame = white(north(box(1.36,0.12,2.38,at=(0,-0.05,1.82)),0,6.1))
+north_lamp = lamp(north(box(0.16,0.16,0.24,at=(0.95,-0.1,2.65)),0,6.1))
+
+# Window builder (traditional 6-pane hall windows with moulded white head cornice).
+def win_frame(w,z0,z1) = union([
+  box(w+0.34,0.18,0.18,at=(0,-0.07,z1+0.09)),
+  box(w+0.44,0.22,0.07,at=(0,-0.09,z1+0.21)),
+  box(w+0.28,0.14,0.1,at=(0,-0.06,z0-0.05)),
+  box(0.12,0.13,z1-z0+0.12,at=[(-w/2-0.06,-0.06,(z0+z1)/2),(w/2+0.06,-0.06,(z0+z1)/2)]),
+  box(0.06,0.08,z1-z0,at=(0,-0.05,(z0+z1)/2)),
+  box(w,0.08,0.06,at=(0,-0.05,z0+(z1-z0)*0.62))
+])
+def win_pane(w,z0,z1) = box(w,0.05,z1-z0,at=(0,-0.025,(z0+z1)/2))
+
+# East wing main entrance facing Seurantie (+Y), with steps, double doors, canopy, lantern and SEURANTALO board.
+east_door = door_mat(east(box(1.65,0.06,2.25,at=(0,-0.04,1.85)),9.6,18.68))
+east_door_frame = white(east(union([box(1.98,0.14,2.45,at=(0,-0.06,1.92)), box(0.06,0.1,2.25,at=(0,-0.06,1.85))]),9.6,18.68))
+east_canopy = roof_mat(alongx([(18.66,3.82),(20.22,3.18),(20.22,3.04),(18.66,3.68)],8.0,11.2))
+east_steps = concrete(union([box(1.3,3.0,0.4,at=(9.6,19.3,0.4)), box(1.75,3.2,0.22,at=(9.6,19.55,0.12))]))
+east_lamp = lamp(east(box(0.18,0.18,0.26,at=[(1.3,-0.12,2.75),(-1.3,-0.12,2.75)]),9.6,18.68))
+sign_board = white(east(box(2.8,0.06,0.46,at=(0,-0.05,4.15)),9.6,18.68))
+sign_text = sign_red(east(text3d("SEURANTALO",height=0.22,depth=0.02) | rot(90,0,0) | move(0,-0.085,4.15),9.6,18.68))
+
+# Windows distributed across the facades, with a realistic mix of warm lit hall windows and dark glass.
+_lit_list = [
+  east(win_pane(1.25,1.45,3.65),6.9,18.68),
+  east(win_pane(1.25,1.45,3.65),12.3,18.68),
+  east(win_pane(1.25,1.45,3.65),16.8,16.32),
+  east(win_pane(1.25,1.45,3.65),21.2,16.32),
+  south(win_pane(1.25,1.45,3.65),24.35,4.4),
+  south(win_pane(1.25,1.45,3.65),24.35,11.9)
+]
+_dim_list = [
+  east(win_pane(1.25,1.45,3.65),2.5,12.61),
+  south(win_pane(1.25,1.45,3.65),24.35,8.15),
+  east(win_pane(0.95,5.15,6.55),9.58,18.68),
+  north(win_pane(1.15,1.45,3.4),0,3.2)
+]
+_dark_list = [
+  east(win_pane(1.25,1.45,3.65),19.0,16.32),
+  north(win_pane(1.15,1.45,3.4),0,9.4),
+  north(win_pane(0.95,5.1,6.4),0,6.3),
+  south(win_pane(0.95,5.15,6.55),24.35,8.15),
+  win_pane(1.25,1.45,3.65) | move(3.5,0,0),
+  win_pane(1.25,1.45,3.65) | move(7.5,0,0),
+  win_pane(1.25,1.45,3.65) | move(11.6,0,0),
+  win_pane(1.25,1.45,3.65) | move(16.0,0,0),
+  win_pane(1.25,1.45,3.65) | move(20.5,0,0)
+]
+_frames = [
+  east(win_frame(1.25,1.45,3.65),6.9,18.68),
+  east(win_frame(1.25,1.45,3.65),12.3,18.68),
+  east(win_frame(1.25,1.45,3.65),2.5,12.61),
+  east(win_frame(1.25,1.45,3.65),16.8,16.32),
+  east(win_frame(1.25,1.45,3.65),19.0,16.32),
+  east(win_frame(1.25,1.45,3.65),21.2,16.32),
+  east(win_frame(0.95,5.15,6.55),9.58,18.68),
+  south(win_frame(1.25,1.45,3.65),24.35,4.4),
+  south(win_frame(1.25,1.45,3.65),24.35,8.15),
+  south(win_frame(1.25,1.45,3.65),24.35,11.9),
+  south(win_frame(0.95,5.15,6.55),24.35,8.15),
+  north(win_frame(1.15,1.45,3.4),0,3.2),
+  north(win_frame(1.15,1.45,3.4),0,9.4),
+  north(win_frame(0.95,5.1,6.4),0,6.3)
+] + [win_frame(1.25,1.45,3.65) | move(x,0,0) for x in [3.5,7.5,11.6,16.0,20.5]]
+
+frames = white(union(_frames))
+panes_lit = lit(union(_lit_list))
+panes_dim = lit_dim(union(_dim_list))
+panes_dark = glass(union(_dark_list))
+
+# Black brick chimney + vent on the main ridge (inferred).
+chimneys = dark(union([box(0.8,1.1,2.0,at=(15.5,8.15,8.9)), cyl(0.12,1.1,segs=10,at=(6.2,6.3,8.65))]))

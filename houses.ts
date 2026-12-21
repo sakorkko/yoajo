@@ -175,7 +175,7 @@ export const houses:Record<number,Look>={
   273:['shed','siding',0xb9b9b4,0x9c9c98,0xb9b9b4,2.4,.15],
   86:['home','siding',0xe6e6e2,0x2e3440,0xf2f2f0,2.7,.3],
   87:['home','siding',0xdcd3b8,0x2f3236,0xf2f2f0,3.6,.75],
-  37:['home','plaster',0xe6d9aa,0x6e6a66,0xf0eee8,2.8,.1], // roof guessed
+  37:['shed','siding',0xe6d9aa,0x8e3c36,0xebf0ee,2.8,.2],
   // Kolhikontie and Kympintie
   76:['home','siding',0xe8dba8,0x45474b,0xf2f0ea,3.6,.75],
   246:['shed','siding',0xeceae2,0x6a6c6e,0xf2f0ea,2.6,.35],

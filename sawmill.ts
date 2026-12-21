@@ -5,8 +5,8 @@ import {frost} from './season.js'
 
 // Veljekset Vaara Oy's sawmill and Vaaran Palkki's log plant, Viiantie 70b/72, at the east end of the map.
 // Halls are the OpenStreetMap outlines; their heights, roofs and the yard's layout are read off the NLS
-// orthophoto's shadows and patterns. The layout is plain data here: surfaces.ts stamps `sawmillSolids` and
-// `sawmillYards`, roads.ts paves the yards, and townProps.ts calls `addSawmill` to build one merged mesh per area.
+// orthophoto's shadows and patterns. The layout is plain data here: surfaces.ts stamps `sawmillSolids`,
+// roads.ts paves the yards, and townProps.ts calls `addSawmill` to build one merged mesh per area.
 type P=[number,number]
 type Kind='saw'|'kiln'|'mill'|'plant'|'tent'|'boiler'|'office'|'shed'
 const halls:[Kind,P[]][]=[
@@ -76,15 +76,6 @@ const looks:Record<Kind,[number,number,number,number]>={
   saw:[9,.12,0xc4c8c6,0x59626a],kiln:[7.5,.08,0xa9b0b4,0x8d959a],mill:[8.5,.1,0xb9bfc0,0x6b7379],plant:[9,.1,0x4b5359,0x8a9196],
   tent:[4.5,.5,0xe3e6e4,0xe8ebea],boiler:[8,.06,0xb3ab9e,0x4d5459],office:[3.3,.4,0xd9cfb5,0x3e4246],shed:[5,.18,0xc4c3bb,0x5d656b],
 }
-
-// Yards: asphalt round the halls and the log plant, gravel over the log and package yards (OSM landuse=industrial,
-// clipped to the orthophoto's open ground).
-export const sawmillYards:{surface:'asphalt'|'gravel',coords:P[]}[]=[
-  {surface:'asphalt',coords:[[2120,-120],[2330.9,-120],[2340,-147.6],[2340,-361.3],[2251.4,-394.7],[2232.8,-478.2],[2152.5,-492.6],[2139,-461.5],[2116.8,-469.4],[2096.3,-404],[2088,-407.1],[2088,-200]]},
-  {surface:'asphalt',coords:[[2130,434],[2165.1,440],[2262,440],[2262,400.5],[2251.7,368.9],[2262,370.5],[2262,144.3],[2260.3,140],[2130,140]]},
-  {surface:'gravel',coords:[[2008.2,-277.3],[2011.9,-253.2],[1998.4,-194.2],[1992.8,-110.2],[2017.9,21.1],[2067,216.1],[2067.9,324.9],[2045.7,419.5],[2130,434],[2130,140],[2260.3,140],[2258.8,97.2],[2330.9,-120],[2120,-120],[2088,-200],[2088,-378],[2012,-372],[1990,-341],[1990,-317.9],[2001.7,-297.3]]},
-  {surface:'gravel',coords:[[2329.2,380.9],[2340,311.8],[2340,252.3],[2262,144.3],[2262,370.5]]},
-]
 
 // Everything below is generated once from a fixed seed, so the meshes and the collision raster agree.
 let seed=70

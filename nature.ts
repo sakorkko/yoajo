@@ -1,8 +1,8 @@
-import {obstacle, region} from './surfaces.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {centreSpan, kerbOffset, outer, paint, point} from './stage.js'
-import {hedges, inTreeData, loadTrees, type TreeKind} from './trees.js'
+import {boxAlong} from './collide.js'
+import {hedges, inTreeData, type Tree, type TreeKind} from './trees.js'
 import * as THREE from 'three/webgpu'
 import {abs,faceDirection,float,mix,mx_noise_float,normalWorldGeometry,positionWorld,smoothstep,texture,uv,vec3,vec4,vertexColor} from 'three/tsl'
 import {frost,snow,white} from './season.js'
@@ -90,19 +90,6 @@ function crown(random: () => number, kind: TreeKind, distant: boolean) {
   geo.setIndex(indices)
   geo.computeVertexNormals()
   return geo
-}
-
-function nearSpruceHedge(x: number, z: number, pad: number) {
-  for (const [kind, , , coords] of hedges) {
-    if (kind !== 0) continue
-    for (let k = 2; k < coords.length; k += 2) {
-      const ax = coords[k - 2], az = coords[k - 1], dx = coords[k] - ax, dz = coords[k + 1] - az
-      const len2 = dx * dx + dz * dz
-      const t = len2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2)) : 0
-      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < pad) return true
-    }
-  }
-  return false
 }
 
 // Match hedge base height to Keskustie's raised kerbed verge (altitude - .53) instead of burying it in the bank.
@@ -219,14 +206,20 @@ function twigHedgeTexture() {
   return tex
 }
 
-// Build clipped spruce hedges (opaque tapered core + fine needle relief cards + solid obstacle) and leafy hedges.
+// Clipped spruce hedges block, segment by segment; leafy ones stay drivable.
+export const hedgeSolids = hedges.flatMap(([kind, , width, coords]) => {
+  if (kind) return []
+  const pts = Array.from({ length: coords.length / 2 }, (_, k) => ({ x: coords[2 * k], z: coords[2 * k + 1] }))
+  return pts.slice(1).map((b, k) => boxAlong(pts[k], b, width, Math.hypot(b.x - pts[k].x, b.z - pts[k].z)))
+})
+
+// Build clipped spruce hedges (opaque tapered core + fine needle relief cards) and leafy hedges.
 function addHedges(
   woodland: THREE.Group,
   leafyHedge: THREE.MeshLambertNodeMaterial,
   spruceWall: THREE.MeshLambertNodeMaterial,
   spruceCard: THREE.MeshLambertNodeMaterial,
   random: () => number,
-  inRegion: (x: number, z: number) => boolean,
 ) {
   if (!hedges.length) return
   const hedgeY = makeHedgeGround()
@@ -268,16 +261,6 @@ function addHedges(
       const pts: [number, number][] = []
       for (let k = 0; k < coords.length; k += 2) pts.push([coords[k], coords[k + 1]])
       if (pts.length < 2) continue
-
-      // Stamp solid obstacles per segment so the player cannot drive through a 2 m spruce hedge.
-      for (let k = 1; k < pts.length; k++) {
-        const [x0, z0] = pts[k - 1], [x1, z1] = pts[k]
-        const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz)
-        if (len < .2) continue
-        if (inRegion((x0 + x1) * .5, (z0 + z1) * .5)) {
-          obstacle((x0 + x1) * .5, (z0 + z1) * .5, width, len, -Math.atan2(dx, dz))
-        }
-      }
 
       // Compute mitered right normals at each polyline vertex.
       const segN: [number, number][] = []
@@ -528,8 +511,8 @@ function addHedges(
 
 type Placement = { x: number; y: number; z: number; sx: number; sy: number; h: number; yaw: number; shade: number; kind: TreeKind; near: boolean }
 
-// Build real trees from Forest Centre CHM + surveys, with a random woodland rim beyond data bounds.
-export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: number }) => boolean) {
+// Draw the real trees from Forest Centre CHM + surveys (placement.ts), with a random woodland rim beyond data bounds.
+export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: { x: number; z: number }) => boolean) {
   const [fir, leaf, pineBark, birchBark] = await Promise.all(['pine', 'aspen', 'pine-bark', 'birch-bark'].map(async name => {
     const map = await new THREE.TextureLoader().loadAsync('./' + name + '.avif')
     map.colorSpace = THREE.SRGBColorSpace
@@ -603,20 +586,13 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
     list.push(p)
   }
 
-  const inRegion = (x: number, z: number) =>
-    x >= region.x && x < region.x + region.w && z >= region.z && z < region.z + region.h
-
   // 1. Place all real trees from compiled Forest Centre + survey data.
-  for (const { x, z, h, r, kind, near } of loadTrees()) {
-    // Low lidar detections along a surveyed kuusiaita are the hedge itself.
-    if (h < 4.5 && nearSpruceHedge(x, z, 2.0)) continue
+  for (const { x, z, h, r, kind, near } of trees) {
     const spec = specs[kind]
     const sy = h / spec.h
     const sx = THREE.MathUtils.clamp(r / spec.r, sy * .65, sy * 1.65)
     const u = hash01(x, z)
     const y = altitude(x, z) - (kind === 'bush' ? .82 : .86)
-    // Bushes and leafy hedges stay drivable; tree trunks and spruce hedges block.
-    if (kind !== 'bush' && inRegion(x, z)) obstacle(x, z, .46, .46)
     addToSection({ x, y, z, sx, sy, h, yaw: u * tau, shade: .78 + ((u * 7) % 1) * .28, kind, near })
   }
 
@@ -697,7 +673,7 @@ export async function addNature(scene: THREE.Scene, wooded: (p: { x: number; z: 
   }
 
   // 4. Add surveyed spruce and leafy hedges.
-  addHedges(woodland, leafyHedge, spruceWall, spruceCard, random, inRegion)
+  addHedges(woodland, leafyHedge, spruceWall, spruceCard, random)
 }
 
 /* Adapted foliage and bark textures from EZ Tree

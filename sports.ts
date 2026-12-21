@@ -4,6 +4,7 @@ import { altitude } from './elevation.js'
 import { drop } from './levels.js'
 import { frost } from './season.js'
 import { paint } from './stage.js'
+import type { Solid } from './collide.js'
 
 // Tervolan keskusurheilukenttä (400 m Novotan M track, grass soccer pitch, stands, dugouts,
 // 4 floodlight masts, 2 m chain-link perimeter fence with open west vehicle gate & north
@@ -144,6 +145,9 @@ export const sportsSolids: [number, number][][] = [
   square(...GAZEBO, 1.5),
   rect(swing, -2.2, 2.2, -0.8, 0.8),
 ]
+// Gravel parking lot lamps: 3 steel poles along the east edge of parking[11], facing Kurkiareena.
+const PARKING_LAMPS: [number, number][] = [[1371.0, 145.0], [1365.5, 175.0], [1360.5, 205.0]]
+export const parkingLampSolids = PARKING_LAMPS.map(([x, z]): Solid => [x, z, 0.21, 0.21])
 
 // Track texture bounds in local (u, n) metres.
 const U0 = -90, U1 = 88, N0 = -44, N1 = 50
@@ -742,8 +746,8 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   const store = frame(...field.at(-24, -2.4), 0.6862, 0.7276)
   for (const n of [-3.9, 3.9]) goal(store, 0, n, 1.8, 7.32, 2.44)
 
-  // 9. Gravel parking lot lamps (3 steel poles along east edge of parking[11] facing Kurkiareena) + yard lamps.
-  for (const [lx, lz] of [[1371.0, 145.0], [1365.5, 175.0], [1360.5, 205.0]] as const) {
+  // 9. Gravel parking lot lamps + yard lamps.
+  for (const [lx, lz] of PARKING_LAMPS) {
     const gy = altitude(lx, lz) - 0.74
     placeCyl(lx, gy + 3.4, lz, 0.14, 6.8, 0x9aa3a8)
     placeBox(lx + 0.45, gy + 6.72, lz, 0.95, 0.12, 0.24, 0, 0x5c6368, metalMat, 'metalBox', false)

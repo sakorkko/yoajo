@@ -23,6 +23,9 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `town.json` holds one entry per line. A building's last element is its id, which keys the looks in `houses.ts`: never renumber or reuse one, and give a new building the next unused id. Delete the look of a house that gets a model.
 - Read the map through `town.ts`, which types the JSON's tuples.
 - Driving collides against a canvas raster of the map (`surfaces.ts`), which is why `driving.test.ts` runs in headless Chromium.
+- `placement.ts` places everything that stands on top of the map (trees, lamps, guard rails, parked cars, yard clutter) in one order and completes the collision world on import, before anything is drawn. A test that drives or walks through town imports it.
+- To add a solid prop, state its position and its box once, as plain data (`Solid` in `collide.ts`) in the module that draws it, and stamp it in `placement.ts`. Drawing code reads that data and never calls `obstacle()`. Parts of a modelled building go in `landmarks.ts` instead.
+- Modules that `placement.ts` imports take the loaded `models` as a parameter and import only their type: importing `models.ts` starts the downloads and needs the loading screen. Import cycles are bugs; `placement.test.ts` imports the once cyclic modules first.
 
 ## Style
 

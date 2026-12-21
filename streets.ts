@@ -4,18 +4,19 @@ import {addBridge} from './bridge.js'
 import {addCrossings} from './crossings.js'
 import {addBuildings} from './buildings.js'
 import {addChurches} from './churches.js'
-import {townProps} from './townProps.js'
+import {townProps,type GuardRail,type StreetLamp} from './townProps.js'
+import type {models as loaded} from './models.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,kerbed,mainBanks,mainVergeBank,outer,paint,paved,point,polar,ringEnd,routeStart,rural,setMainBanksBuilt,splitterOutline,widening} from './stage.js'
 
 // The main route and the roundabout, sampled densely enough to follow the graded ground, with the buildings,
 // street furniture and bridge along them. Returns the street lamps' positions.
-export function streets(scene:T.Scene,asphalt:T.Material,grass:T.Material,sideAsphalt:T.Material){
+export function streets(scene:T.Scene,models:typeof loaded,streetLamps:StreetLamp[],guardRails:GuardRail[],asphalt:T.Material,grass:T.Material,sideAsphalt:T.Material){
   setMainBanksBuilt(true);mainBanks.clear()
-  addBuildings(scene)
+  addBuildings(scene,models)
   addChurches(scene)
-  const lamps=townProps(scene)
+  const lamps=townProps(scene,models,streetLamps,guardRails)
   type Shade=number|number[]
   const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],bank:[] as number[],indices:[] as number[]})
   const road=buffer(),lawn=buffer(),apron=buffer()

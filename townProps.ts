@@ -3,16 +3,17 @@ import { diffuseColor, normalGeometry, positionGeometry, vec3 } from 'three/tsl'
 import { paint, heading, junctions, point, centre, centreSpan, crossings, island, kerbOffset, outer, rural, ringEnd, ring, arms, polar, splitterWidth } from './stage.js'
 import { altitude } from './elevation.js'
 import { drop } from './levels.js'
-import { groundHeight, obstacle, onGrass } from './surfaces.js'
+import { boxAlong, type Solid } from './collide.js'
+import { groundHeight, onGrass } from './surfaces.js'
 import { bridgeHeight } from './bridge.js'
 import { causeway, roads, type Profile } from './roads.js'
-import { models } from './models.js'
+import type { models as loaded } from './models.js'
 import { only } from './season.js'
 import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
-import { KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_YAW, KMARKET_LOT_Z, kmarketBackLamps, kmarketBackObstacles } from './kmarketBack.js'
+import { KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_YAW, KMARKET_LOT_Z, kmarketBackLamps } from './kmarketBack.js'
 import { addSports } from './sports.js'
 import { addSawmill } from './sawmill.js'
-import { MAST_X, MAST_Y, MAST_YAW, MAST_Z, beacons, mastObstacle } from './mast.js'
+import { MAST_X, MAST_Y, MAST_YAW, MAST_Z, beacons } from './mast.js'
 
 const metal = 0x929da2
 
@@ -117,6 +118,105 @@ const guarded: [road: string, from: number[], to: number[]][] = [
   ['causeway', [-88, -1], [220, 71]],
   ['causeway', [729, 245], [765, 258]],
 ]
+const guards = guarded.map(([road, from, to]) => {
+  const { line, d } = locate(lines[road], from)
+  return { line, start: d, end: locate([line], to).d }
+})
+
+// Where a piece of street furniture stands, which way it is turned and the batch it is drawn in.
+type Spot = { foot: THREE.Vector3, yaw: number, chunk: number | string }
+const yAxis = new THREE.Vector3(0, 1, 0)
+const beside = (s: number, offset: number, rotate = 0): Spot => ({ foot: point(s, offset), yaw: rotate - heading(s), chunk: Math.floor(s / 150) })
+const chunkAt = (x: number, z: number) => `${Math.floor(x / 250)},${Math.floor(z / 250)}`
+// On the ground beside a side road, local -x towards (x, z) turned a quarter left of the direction (u, w).
+const besideRoad = ({ x, z, u, w }: ReturnType<typeof along>, turn: number): Spot =>
+  ({ foot: new THREE.Vector3(x, groundHeight(x, z, undefined, false), z), yaw: Math.atan2(-u * turn, -w * turn), chunk: chunkAt(x, z) })
+const ringGround = (x: number, z: number) => altitude(x, z) - drop.street
+
+// A street lamp's column, whose arm reaches along local -x (and a second one along +x where it has two `heads`).
+// `heads` are where it shines from; a wood pole's `wire` runs from the foot of the one before.
+export type StreetLamp = Spot & { style: keyof typeof styles, heads: THREE.Vector3[], wire?: THREE.Vector3 }
+// The middle of a column's lamp in its own frame, for the arm turned by `turn`.
+const bulbAt = ({ head, reach, top }: typeof styles.wood, turn: number) =>
+  head === 'bell' ? [reach, top] : head === 'lantern' ? [0, top + 0.3] : [Math.cos(turn) * (reach - 0.18), top]
+
+/** Place every street lamp. They keep clear of whatever `onGrass` sees, so the trees have to be solid first. */
+export function placeLamps() {
+  const lamps: StreetLamp[] = []
+  function light(spot: Spot, style: StreetLamp['style'], turns = [0]) {
+    const heads = turns.map(turn => {
+      const [x, y] = bulbAt(styles[style], turn)
+      return new THREE.Vector3(x, y - 0.09, 0).applyAxisAngle(yAxis, spot.yaw).add(spot.foot)
+    })
+    const lamp: StreetLamp = { ...spot, style, heads }
+    lamps.push(lamp)
+    return lamp
+  }
+  const main = (s: number, side: number, offset: number, style: StreetLamp['style']) => light(beside(s, side * offset, side < 0 ? Math.PI : 0), style)
+
+  // Kurjentie's yellow columns, 54 m apart behind the south path.
+  for (const s of [-51, 3, 57, 111]) main(s, -1, outer(s, -1) + 0.5, 'yellow')
+  // Columns every 45 m on the west side, nudged clear of side streets, islands and zebras: yellow ones on
+  // the verge to the Kirkkokuja corner, then galvanised ones on the shoulder.
+  for (let s = centreSpan[0] + 10; s < 1250; s += 45) {
+    while ((centre(s) ? kerbOffset(s, 1) > 5.1 : junctions.some(junction => Math.abs(junction - s) < 9)) || crossings.some(crossing => Math.abs(crossing - s) < 6)) s += 3
+    if (s < 1250) main(s, 1, rural(s, 1) ? 5.3 : centre(s) ? kerbOffset(s, 1) + 1.25 : 5.9, s < 1092 ? 'yellow' : 'steel')
+  }
+  // The town's yellow twin-arm column on the north splitter and galvanised columns round the ring between the arms.
+  const { chunk } = light(beside(ringEnd - 17, 0), 'yellow', [0, Math.PI])
+  for (const bearing of [45, 80, 158, 243, 258, 338]) {
+    const [x, z] = polar(bearing, 20.4), a = bearing * Math.PI / 180
+    light({ foot: new THREE.Vector3(x, ringGround(x, z) + 0.13, z), yaw: Math.atan2(Math.cos(a), Math.sin(a)), chunk }, 'steel')
+  }
+
+  // Side-road lamps, nudged along to stand clear of anything but grass: side streets, drives, paths and trees.
+  const clear = (x: number, z: number) => bridgeHeight(x, z) === undefined && Math.hypot(x - ring.x, z - ring.z) > 50
+    && [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([a, b]) => onGrass(x + a, z + b))
+  for (const [road, [style, towards, spacing, out, pole]] of Object.entries(lit)) for (const line of lines[road]) {
+    const side = facing(line, towards), length = measure(line)
+    // Behind the guard rail where there is one.
+    const offset = (d: number) => side * (edge(line, side) + (guards.some(r => r.line === line && d > r.start - 3 && d < r.end + 3) ? Math.max(out, 1.1) : out))
+    let before: StreetLamp | undefined
+    for (let d = pole ? locate([line], pole).d % spacing : Math.min(spacing, length) / 2; d < length; d += spacing) {
+      const spot = [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10].map(shift => along(line, d + shift, offset(d + shift)))
+        .find(({ x, z }) => clear(x, z) && lamps.every(l => l.heads.every(h => Math.hypot(h.x - x, h.z - z) > 18)))
+      if (!spot) { before = undefined; continue }
+      const lamp = light(besideRoad(spot, side), style)
+      if (style === 'wood') lamp.wire = before?.foot
+      before = lamp
+    }
+  }
+  return lamps
+}
+
+// A guard rail's post, and the beam from its top to the next post's.
+export type GuardRail = { foot: THREE.Vector3, beam?: [THREE.Vector3, THREE.Vector3], solid?: Solid }
+/** Place the guard rails half a metre outside the hard surface and any path beside it, on posts every 4 m, broken at
+ * side roads and dipping to the ground at loose ends. They too keep to grass that is clear, so the lamps come first. */
+export function placeRails() {
+  const rails: GuardRail[] = []
+  for (const { line, start, end } of guards) {
+    for (const side of [-1, 1]) {
+      const posts: (THREE.Vector3 | undefined)[] = []
+      for (let d = start; d <= end; d += 4) {
+        const foot = [0.5, 1, 1.5, 2, 2.5].map(out => along(line, d, side * (edge(line, side) + out))).find(({ x, z }) => bridgeHeight(x, z) === undefined && onGrass(x, z))
+        posts.push(foot && new THREE.Vector3(foot.x, groundHeight(foot.x, foot.z, undefined, false), foot.z))
+      }
+      posts.forEach((foot, i) => {
+        const next = posts[i + 1]
+        if (!foot || !next && !posts[i - 1]) return
+        if (!next) { rails.push({ foot }); return }
+        const a = foot.clone(), b = next.clone()
+        a.y += posts[i - 1] ? 0.57 : 0.2
+        b.y += posts[i + 2] ? 0.57 : 0.2
+        const beam: GuardRail['beam'] = side < 0 ? [b, a] : [a, b]
+        rails.push({ foot, beam, solid: boxAlong(...beam, 0.4, 4.2, true) })
+      })
+    }
+  }
+  return rails
+}
+
 // Signs seen in Street View. Each stands on its road's right-hand side for the traffic that it faces.
 const signs: [road: string, at: number[], side: number[], face: 'limit' | 'zone' | 'town', text: string][] = [
   ['Itäpuolentie', [1160, 325], east, 'limit', '60'],
@@ -237,8 +337,8 @@ function stripePaint() {
   })
 }
 
-// Place street furniture along the main road and collect streetlight positions.
-export function townProps(scene: THREE.Scene) {
+// Draw the street furniture, with the lamps and guard rails that placement.ts placed, and collect streetlight positions.
+export function townProps(scene: THREE.Scene, models: typeof loaded, streetLamps: StreetLamp[], guardRails: GuardRail[]) {
   const lamps: THREE.Vector3[]=[]
   const led = new THREE.MeshBasicMaterial({color:0xfff0d7})
   const box = new THREE.BoxGeometry(1, 1, 1)
@@ -251,7 +351,7 @@ export function townProps(scene: THREE.Scene) {
   // A bell shade's outline, also the cap of a post-top lantern, and a guard rail's W-section beam, 1 m long.
   const bell = new THREE.LatheGeometry([[0.26, 0], [0.22, 0.1], [0.1, 0.2], [0.04, 0.25], [0, 0.26]].map(([x, y]) => new THREE.Vector2(x, y)), 14)
   const wave = [[0, -0.155], [0.075, -0.11], [0.075, -0.06], [0, -0.015], [0, 0.015], [0.075, 0.06], [0.075, 0.11], [0, 0.155]]
-  const beam = new THREE.ExtrudeGeometry(new THREE.Shape([...wave, ...wave.map(([x, y]) => [x - 0.02, y]).reverse()].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5)
+  const rail = new THREE.ExtrudeGeometry(new THREE.Shape([...wave, ...wave.map(([x, y]) => [x - 0.02, y]).reverse()].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5)
   const structure = new THREE.MeshStandardMaterial({ roughness: 0.73, metalness: 0.13 })
   const crossTexture = new THREE.MeshStandardMaterial({ map: crossingSign(), roughness: 0.68 })
   const keepTexture = new THREE.MeshStandardMaterial({ map: keepRight(), alphaTest: 0.5, roughness: 0.68 })
@@ -259,23 +359,13 @@ export function townProps(scene: THREE.Scene) {
   const solid = new Set([structure, ...[...models.bench, ...models['kmarket-lot'], ...models['litter-bin'], ...models.ornament, ...models.radiomasto, ...models.venesatama].map(p => p.material)])
   const white = new THREE.Color()
   const dummy = new THREE.Object3D()
-  const yAxis = new THREE.Vector3(0, 1, 0)
   const batches = new Map<string, { geometry: THREE.BufferGeometry, material: THREE.Material, poses: [THREE.Matrix4, number][] }>()
   let origin = new THREE.Vector3(), yaw = 0, chunk: number | string = 0
   let seed = 75
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 
-  function at(s: number, offset: number, rotate = 0) {
-    origin = point(s, offset)
-    yaw = rotate - heading(s)
-    chunk = Math.floor(s / 150)
-  }
-  // Stand on the ground beside a side road, local -x towards (x, z) turned a quarter left of the direction (u, w).
-  function stand({ x, z, u, w }: ReturnType<typeof along>, turn: number) {
-    origin = new THREE.Vector3(x, groundHeight(x, z, undefined, false), z)
-    yaw = Math.atan2(-u * turn, -w * turn)
-    chunk = `${Math.floor(x / 250)},${Math.floor(z / 250)}`
-  }
+  const stand = (spot: Spot) => { origin = spot.foot; yaw = spot.yaw; chunk = spot.chunk }
+  const at = (...args: Parameters<typeof beside>) => stand(beside(...args))
   function part(geometry: THREE.BufferGeometry, color: number, x: number, y: number, z: number, width: number, height: number, depth: number, material: THREE.Material = structure, turn = 0, tilt = 0) {
     dummy.position.set(x, y, z).applyAxisAngle(yAxis, yaw).add(origin)
     dummy.rotation.set(tilt, yaw + turn, 0, 'YXZ')
@@ -297,38 +387,6 @@ export function townProps(scene: THREE.Scene) {
     yaw = Math.atan2(to.x, to.z)
     part(geometry, color, 0, 0, 0, width, height, length, structure, 0, -Math.asin(to.y / length))
   }
-  function lamp(s: number, side: number, offset: number, style: typeof styles.wood) {
-    at(s, side * offset, side < 0 ? Math.PI : 0)
-    light(style)
-  }
-  // A column at the current pose, its arm reaching along local -x (and +x too for a twin-arm column).
-  function light({ color, height, width, head, reach, top, fixture }: typeof styles.wood, twin = false) {
-    obstacle(origin.x, origin.z, 0.21, 0.21)
-    cylinder(color, 0, 0.094, 0, Math.max(0.21, width), 0.19, Math.max(0.21, width))
-    part(post, color, 0, height / 2 + 0.06, 0, width, height, width)
-    block(0x687379, -0.07, 0.68, 0, 0.027, 0.37, 0.086)
-    block(0xadada4, -0.085, 0.81, 0, 0.013, 0.025, 0.04)
-    for (const turn of twin ? [0, Math.PI] : [0]) {
-      if (fixture) part(fixture, color, 0, 0, 0, 1, 1, 1, structure, turn)
-      let x = Math.cos(turn) * (reach - 0.18), y = top
-      if (head === 'bell') {
-        x = reach
-        part(bell, color, x, y - 0.22, 0, 1, 1, 1)
-        part(rounded, 0xffffff, x, y - 0.22, 0, 0.46, 0.09, 0.46, led)
-      } else if (head === 'lantern') {
-        x = 0
-        cylinder(0xffffff, 0, y + 0.19, 0, 0.2, 0.28, 0.2, led)
-        part(bell, color, 0, y + 0.32, 0, 1.15, 0.5, 1.15)
-        y += 0.3
-      } else {
-        part(rounded, 0x778389, x + Math.cos(turn) * 0.04, y + 0.005, 0, 0.57, 0.132, 0.266)
-        block(0x929a9c, x, y - 0.033, 0, 0.48, 0.04, 0.193)
-        part(rounded, 0xffffff, x, y - 0.058, 0, 0.451, 0.041, 0.164, led)
-      }
-      lamps.push(new THREE.Vector3(x, y - 0.09, 0).applyAxisAngle(yAxis, yaw).add(origin))
-    }
-  }
-
   // A patch of road paint following the surface: u runs across from `left` to `right`, v along from `from` to `to`.
   function decal(from: number, to: number, left: number, right: number, material: THREE.Material) {
     const vertices: number[] = [], uvs: number[] = [], indices: number[] = []
@@ -396,7 +454,7 @@ export function townProps(scene: THREE.Scene) {
     }
   }
 
-  function model(parts: typeof models.bench, x: number, z: number) {
+  function model(parts: typeof loaded.bench, x: number, z: number) {
     for (const { geometry, material } of parts) part(geometry, 0xffffff, x, 0, z, 1, 1, 1, material)
   }
 
@@ -424,28 +482,44 @@ export function townProps(scene: THREE.Scene) {
     }
   }
 
-  // Kurjentie's yellow columns, 54 m apart behind the south path.
-  for (const s of [-51, 3, 57, 111]) lamp(s, -1, outer(s, -1) + 0.5, styles.yellow)
-  // Columns every 45 m on the west side, nudged clear of side streets, islands and zebras: yellow ones on
-  // the verge to the Kirkkokuja corner, then galvanised ones on the shoulder.
-  for (let s = centreSpan[0] + 10; s < 1250; s += 45) {
-    while ((centre(s) ? kerbOffset(s, 1) > 5.1 : junctions.some(junction => Math.abs(junction - s) < 9)) || crossings.some(crossing => Math.abs(crossing - s) < 6)) s += 3
-    if (s < 1250) lamp(s, 1, rural(s, 1) ? 5.3 : centre(s) ? kerbOffset(s, 1) + 1.25 : 5.9, s < 1092 ? styles.yellow : styles.steel)
+  for (const lamp of streetLamps) {
+    const { color, height, width, head, top, fixture } = styles[lamp.style]
+    stand(lamp)
+    cylinder(color, 0, 0.094, 0, Math.max(0.21, width), 0.19, Math.max(0.21, width))
+    part(post, color, 0, height / 2 + 0.06, 0, width, height, width)
+    block(0x687379, -0.07, 0.68, 0, 0.027, 0.37, 0.086)
+    block(0xadada4, -0.085, 0.81, 0, 0.013, 0.025, 0.04)
+    for (const turn of lamp.heads.map((_, i) => i * Math.PI)) {
+      if (fixture) part(fixture, color, 0, 0, 0, 1, 1, 1, structure, turn)
+      const [x, y] = bulbAt(styles[lamp.style], turn)
+      if (head === 'bell') {
+        part(bell, color, x, y - 0.22, 0, 1, 1, 1)
+        part(rounded, 0xffffff, x, y - 0.22, 0, 0.46, 0.09, 0.46, led)
+      } else if (head === 'lantern') {
+        cylinder(0xffffff, 0, top + 0.19, 0, 0.2, 0.28, 0.2, led)
+        part(bell, color, 0, top + 0.32, 0, 1.15, 0.5, 1.15)
+      } else {
+        part(rounded, 0x778389, x + Math.cos(turn) * 0.04, y + 0.005, 0, 0.57, 0.132, 0.266)
+        block(0x929a9c, x, y - 0.033, 0, 0.48, 0.04, 0.193)
+        part(rounded, 0xffffff, x, y - 0.058, 0, 0.451, 0.041, 0.164, led)
+      }
+    }
+    lamps.push(...lamp.heads)
+    if (!lamp.wire) continue
+    const [from, to] = [lamp.wire, lamp.foot].map(foot => foot.clone().setY(foot.y + 8.4))
+    const sag = [0, 0.25, 0.5, 0.75, 1].map(t => from.clone().lerp(to, t).setY(THREE.MathUtils.lerp(from.y, to.y, t) - 2.4 * t * (1 - t)))
+    for (let i = 1; i < sag.length; i++) stretch(box, 0x15181a, sag[i - 1], sag[i], 0.03, 0.03)
   }
-  // The town's yellow twin-arm column on the north splitter, galvanised columns round the ring between
-  // the arms, a keep-right sign at each side arm's nose and a zebra across each side arm 6 m out.
-  at(ringEnd - 17, 0)
-  light(styles.yellow, true)
-  const ground = (x: number, z: number) => altitude(x, z) - drop.street
-  for (const bearing of [45, 80, 158, 243, 258, 338]) {
-    const [x, z] = polar(bearing, 20.4), a = bearing * Math.PI / 180
-    origin = new THREE.Vector3(x, ground(x, z) + 0.13, z)
-    yaw = Math.atan2(Math.cos(a), Math.sin(a))
-    light(styles.steel)
+  for (const { foot, beam } of guardRails) {
+    stand({ foot, yaw, chunk: chunkAt(foot.x, foot.z) })
+    block(0x767f83, 0, 0.3, 0, 0.1, 0.7, 0.1)
+    if (beam) stretch(rail, 0xa9b1b4, ...beam, 1, 1)
   }
+  // A keep-right sign at each side arm's nose and a zebra across each side arm 6 m out.
+  chunk = beside(ringEnd - 17, 0).chunk
   for (const [bearing, nose] of arms.slice(1)) {
     const [x, z] = polar(bearing, nose - 0.6)
-    origin = new THREE.Vector3(x, ground(x, z) + 0.12, z)
+    origin = new THREE.Vector3(x, ringGround(x, z) + 0.12, z)
     yaw = Math.PI - bearing * Math.PI / 180
     keepRightPost()
     for (let o = splitterWidth(nose, 23.5) + 0.6; o < 7.5; o++) for (const across of [o, -o]) {
@@ -463,58 +537,6 @@ export function townProps(scene: THREE.Scene) {
     }
   }
 
-  // Side-road lamps, nudged along to stand clear of anything but grass: side streets, drives, paths and trees.
-  const clear = (x: number, z: number) => bridgeHeight(x, z) === undefined && Math.hypot(x - ring.x, z - ring.z) > 50
-    && [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([a, b]) => onGrass(x + a, z + b))
-  const rails = guarded.map(([road, from, to]) => {
-    const { line, d } = locate(lines[road], from)
-    return { line, start: d, end: locate([line], to).d }
-  })
-  for (const [road, [style, towards, spacing, out, pole]] of Object.entries(lit)) for (const line of lines[road]) {
-    const side = facing(line, towards), length = measure(line)
-    // Behind the guard rail where there is one.
-    const offset = (d: number) => side * (edge(line, side) + (rails.some(r => r.line === line && d > r.start - 3 && d < r.end + 3) ? Math.max(out, 1.1) : out))
-    let wire: THREE.Vector3 | undefined
-    for (let d = pole ? locate([line], pole).d % spacing : Math.min(spacing, length) / 2; d < length; d += spacing) {
-      const spot = [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10].map(shift => along(line, d + shift, offset(d + shift))).find(({ x, z }) => clear(x, z) && lamps.every(l => Math.hypot(l.x - x, l.z - z) > 18))
-      if (!spot) { wire = undefined; continue }
-      stand(spot, side)
-      light(styles[style])
-      if (style !== 'wood') continue
-      const top = origin.clone().setY(origin.y + 8.4), from = wire
-      if (from) {
-        const sag = [0, 0.25, 0.5, 0.75, 1].map(t => from.clone().lerp(top, t).setY(THREE.MathUtils.lerp(from.y, top.y, t) - 2.4 * t * (1 - t)))
-        for (let i = 1; i < sag.length; i++) stretch(box, 0x15181a, sag[i - 1], sag[i], 0.03, 0.03)
-      }
-      wire = top
-    }
-  }
-  // Guard rails half a metre outside the hard surface and any path beside it, on posts every 4 m, broken at side
-  // roads and dipping to the ground at loose ends.
-  const solids: [x: number, z: number, length: number, angle: number][] = []
-  for (const { line, start, end } of rails) {
-    for (const side of [-1, 1]) {
-      const posts: (THREE.Vector3 | undefined)[] = []
-      for (let d = start; d <= end; d += 4) {
-        const foot = [0.5, 1, 1.5, 2, 2.5].map(out => along(line, d, side * (edge(line, side) + out))).find(({ x, z }) => bridgeHeight(x, z) === undefined && onGrass(x, z))
-        posts.push(foot && new THREE.Vector3(foot.x, groundHeight(foot.x, foot.z, undefined, false), foot.z))
-      }
-      posts.forEach((foot, i) => {
-        const next = posts[i + 1]
-        if (!foot || !next && !posts[i - 1]) return
-        chunk = `${Math.floor(foot.x / 250)},${Math.floor(foot.z / 250)}`
-        origin = foot
-        block(0x767f83, 0, 0.3, 0, 0.1, 0.7, 0.1)
-        if (!next) return
-        const a = foot.clone(), b = next.clone()
-        a.y += posts[i - 1] ? 0.57 : 0.2
-        b.y += posts[i + 2] ? 0.57 : 0.2
-        if (side < 0) stretch(beam, 0xa9b1b4, b, a, 1, 1)
-        else stretch(beam, 0xa9b1b4, a, b, 1, 1)
-        solids.push([origin.x, origin.z, 4.2, yaw])
-      })
-    }
-  }
   // Signs on grey posts, facing the traffic that has them on its right.
   function board(face: 'limit' | 'zone' | 'town', text: string) {
     const town = face === 'town', [width, height] = town ? [1.2, text ? 0.98 : 0.7] : [0.64, face === 'zone' ? 0.8 : 0.64], middle = 2 + height / 2
@@ -526,19 +548,17 @@ export function townProps(scene: THREE.Scene) {
   }
   for (const [road, spot, towards, face, text] of signs) {
     const { line, d } = locate(lines[road], spot), side = facing(line, towards)
-    stand(along(line, d, side * (edge(line, side) + (face === 'town' ? 2 : 1))), side)
+    stand(besideRoad(along(line, d, side * (edge(line, side) + (face === 'town' ? 2 : 1))), side))
     board(face, text)
   }
   at(-44, outer(-44, 1) + 1.2)
   board('town', '')
-  // Each obstacle drops the cached raster, so they follow the last read of the ground.
-  for (const [x, z, length, angle] of solids) obstacle(x, z, 0.4, length, -angle, true)
 
   // The crane with an onion on the island's crown walks west-south-west, side-on to Keskustie and three-quarters
   // to the bridge road. Its ground spots wash only its own materials, strongest low down and on undersides.
   const wash = diffuseColor.rgb.mul(vec3(1.5, 1.2, 0.85)).mul(normalGeometry.y.mul(-0.6).add(0.65)).mul(positionGeometry.y.mul(-0.16).add(0.9))
   for (const { material } of models.ornament) if (['crane', 'onion'].includes(material.name)) Object.assign(material, { emissiveNode: wash })
-  origin = new THREE.Vector3(ring.x, ground(ring.x, ring.z) + 0.5, ring.z)
+  origin = new THREE.Vector3(ring.x, ringGround(ring.x, ring.z) + 0.5, ring.z)
   yaw = -165 * Math.PI / 180
   model(models.ornament, 0, 0)
   chunk = 'pier'
@@ -554,12 +574,10 @@ export function townProps(scene: THREE.Scene) {
   yaw = KMARKET_LOT_YAW
   model(models['kmarket-lot'], 0, 0)
   for (const [x, y, z] of kmarketBackLamps) lamps.push(new THREE.Vector3(x, y, z))
-  for (const [x, z, w, d, a] of kmarketBackObstacles) obstacle(x, z, w, d, a)
   chunk = 'mast'
   origin = new THREE.Vector3(MAST_X, MAST_Y, MAST_Z)
   yaw = MAST_YAW
   model(models.radiomasto, 0, 0)
-  obstacle(...mastObstacle, -MAST_YAW)
   beacons(scene)
   addSports(scene, lamps)
   addSawmill(scene, lamps)

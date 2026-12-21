@@ -7,7 +7,7 @@ import {drop} from './levels.js'
 import {frost,snow} from './season.js'
 import {houses,type Look} from './houses.js'
 import {landmarks,modelAt} from './landmarks.js'
-import {models} from './models.js'
+import type {models as loaded} from './models.js'
 
 const {buildings,route}=town
 const housing=[
@@ -295,7 +295,7 @@ function windowMaterial(interiors:T.Texture){
 export const chimneys:[number,number,number][]=[]
 
 // Each mesh covers one material in one city block so frustum and shadow passes can cull it.
-export function addBuildings(scene:T.Scene){
+export function addBuildings(scene:T.Scene,models:typeof loaded){
   chimneys.length=0
   const maps=textures(),chunks=new Map<string,typeof chunk>(),colors=new Map<number,number[]>()
   const materials={

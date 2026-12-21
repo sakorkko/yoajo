@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
-import {obstacle} from './surfaces.js'
-import {waterMaterial} from './bridge.js'
+import {waterMaterial} from './water.js'
+import {boxAlong,type Solid} from './collide.js'
 import {ICE_LEVEL} from './pier.js'
 import town from './town.js'
 
@@ -42,6 +42,34 @@ const roadDeck=deckLine(stream,blendSpan)
 const footDeck=deckLine(foot,blendSpan)
 const underDeck=deckLine(under,underBlend)
 
+// The feet of the guard rails' posts on each side, from the bridges' ends outwards in direction `dir`, and right
+// across the underpass.
+const roadPosts=(side:number,dir:number)=>Array.from({length:6},(_,i)=>{
+  const s=dir*(8.72+i*3.75),[x,z]=toWorld(stream,s,side*4.15)
+  return new T.Vector3(x,Math.abs(s)<=blendSpan?roadDeck(s):altitude(x,z)-.72,z)
+})
+const footPosts=(side:number,dir:number)=>Array.from({length:4},(_,i)=>{
+  const s=dir*(8.48+i*3.0),[x,z]=toWorld(foot,s,side*1.72)
+  return new T.Vector3(x,Math.abs(s)<=blendSpan?footDeck(s):altitude(x,z)-.7,z)
+})
+const underPosts=(side:number)=>{
+  const posts:T.Vector3[]=[]
+  for(let s=-27.2;s<=27.3;s+=3.885){
+    const [x,z]=toWorld(under,s,side*4.22)
+    posts.push(new T.Vector3(x,Math.abs(s)<=underBlend?underDeck(s):altitude(x,z)-.72,z))
+  }
+  return posts
+}
+// Slim grey path lamp outside each underpass portal (north side of path, matching west-down-s.png & east-down-s.png).
+const underLamp=(side:number)=>toWorld(under,2.35,side*11.5)
+
+const spans=(posts:T.Vector3[],width:number,length:number)=>posts.slice(1).map((post,i)=>boxAlong(posts[i],post,width,length))
+export const crossingSolids:Solid[]=[-1,1].flatMap(side=>[
+  ...[-1,1].flatMap(dir=>[...spans(roadPosts(side,dir),.45,4),...spans(footPosts(side,dir),.3,3.2)]),
+  // Only clear of the lower cycleway; inside |s| < underBlend two-level `crossingBlocked` handles upper rails.
+  ...spans(underPosts(side),.45,4.1).filter((_,i)=>Math.abs(-27.2+i*3.885+1.94)>underBlend-.5),
+  [...underLamp(side),.35,.35],
+])
 
 // Deck height for the stream road bridge, west footbridge, and the upper road deck over the Hakkauksentie underpass.
 // When `y` is below `underSplitY`, the underpass returns undefined so vehicles on the lower cycleway follow the tunnel floor.
@@ -212,12 +240,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
 
     // Approach W-beam guard rails bolted into the outer faces of the 4 concrete pylons, dipping into the grass at far ends.
     for(const dir of [-1,1]){
-      const pts:T.Vector3[]=[]
-      for(let i=0;i<=5;i++){
-        const s=dir*(8.72+i*3.75),[x,z]=toWorld(stream,s,side*4.15)
-        const gy=Math.abs(s)<=blendSpan?roadDeck(s):altitude(x,z)-.72
-        pts.push(new T.Vector3(x,gy,z))
-      }
+      const pts=roadPosts(side,dir)
       for(let i=0;i<pts.length;i++){
         const p=pts[i]
         if(i>0){
@@ -231,8 +254,6 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
           a.y+=i===0?.58:.56
           b.y+=i+1===pts.length-1?.2:.56
           addBeam(a,b,(dir>0)!==(side>0))
-          const mx=(a.x+b.x)/2,mz=(a.z+b.z)/2
-          obstacle(mx,mz,.45,4.0,-Math.atan2(b.x-a.x,b.z-a.z))
         }
       }
       // Approach gravel shoulders & grass bank skirts between abutments and terrain blend edge.
@@ -274,12 +295,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
 
     // Footbridge approach 3-bar horizontal steel railings (~9 m on both north & south approaches).
     for(const dir of [-1,1]){
-      const pts:T.Vector3[]=[]
-      for(let i=0;i<=3;i++){
-        const s=dir*(8.48+i*3.0),[x,z]=toWorld(foot,s,side*1.72)
-        const gy=Math.abs(s)<=blendSpan?footDeck(s):altitude(x,z)-.7
-        pts.push(new T.Vector3(x,gy,z))
-      }
+      const pts=footPosts(side,dir)
       for(let i=0;i<pts.length;i++){
         const p=pts[i]
         if(i>0){
@@ -288,11 +304,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
           if(!batches.has(galv))batches.set(galv,[])
           batches.get(galv)!.push(obj.matrix.clone())
         }
-        if(i+1<pts.length){
-          for(const h of [.36,.70,1.04])addBar(pts[i].clone().setY(pts[i].y+h),pts[i+1].clone().setY(pts[i+1].y+h),.045,.045,galv)
-          const mx=(pts[i].x+pts[i+1].x)/2,mz=(pts[i].z+pts[i+1].z)/2
-          obstacle(mx,mz,.3,3.2,-Math.atan2(pts[i+1].x-pts[i].x,pts[i+1].z-pts[i].z))
-        }
+        if(i+1<pts.length)for(const h of [.36,.70,1.04])addBar(pts[i].clone().setY(pts[i].y+h),pts[i+1].clone().setY(pts[i+1].y+h),.045,.045,galv)
       }
       const s0=dir>0?8.5:-12.6,s1=dir>0?12.6:-8.5
       skirt(foot,s0,s1,4,side*1.52,side*3.4,s=>footDeck(s)-.04)
@@ -357,12 +369,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
       addBar(hi,lo,.065,.06,galv)
     }
     // Continuous W-beam guard rail along the entire underpass & approaches (s = -27..+27).
-    const gPts:T.Vector3[]=[]
-    for(let s=-27.2;s<=27.3;s+=3.885){
-      const [x,z]=toWorld(under,s,side*4.22)
-      const gy=Math.abs(s)<=underBlend?underDeck(s):altitude(x,z)-.72
-      gPts.push(new T.Vector3(x,gy,z))
-    }
+    const gPts=underPosts(side)
     for(let i=0;i<gPts.length;i++){
       const p=gPts[i],s=-27.2+i*3.885
       if(Math.abs(s)>underPortal){
@@ -376,14 +383,9 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
         a.y+=i===0?.2:.58
         b.y+=i+1===gPts.length-1?.2:.58
         addBeam(a,b,side<0)
-        // Stamp obstacle only clear of the lower cycleway; inside |s| < underBlend two-level `crossingBlocked` handles upper rails.
-        if(Math.abs(s+1.94)>underBlend-.5){
-          obstacle((a.x+b.x)/2,(a.z+b.z)/2,.45,4.1,-Math.atan2(b.x-a.x,b.z-a.z))
-        }
       }
     }
-    // Slim grey path lamp outside each underpass portal (north side of path, matching west-down-s.png & east-down-s.png).
-    const [lx,lz]=toWorld(under,2.35,side*11.5),ly=altitude(lx,lz)-.74
+    const [lx,lz]=underLamp(side),ly=altitude(lx,lz)-.74
     obj.position.set(lx,ly+2.1,lz);obj.rotation.set(0,0,0);obj.scale.set(.08,4.2,.08);obj.updateMatrix()
     if(!batches.has(galv))batches.set(galv,[])
     batches.get(galv)!.push(obj.matrix.clone())
@@ -393,7 +395,6 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
     if(!batches.has(led))batches.set(led,[])
     batches.get(led)!.push(obj.matrix.clone())
     lamps.push(new T.Vector3(lx,ly+4.05,lz))
-    obstacle(lx,lz,.35,.35)
   }
   // Recessed warm ceiling strip fixtures & subtle interior tunnel light.
   for(const o of [-2.2,2.2])addBox(under,0,o,uCeil-.02,.24,.04,1.6,led)

@@ -1,5 +1,4 @@
 import town,{type Way} from './town.js'
-import {sawmillYards} from './sawmill.js'
 
 // Every road's real cross-section, surveyed from Street View and the NLS orthophoto, in metres and
 // daylight albedo. This is the one place widths live: the road mesh, the collision raster, the terrain
@@ -75,6 +74,14 @@ export function profile(way:Way):Profile{
   if(surface==='gravel'&&named[name]?.surface!=='gravel')return lane
   return named[name]??kinds[kind]
 }
+// The sawmill's yards: asphalt round the halls and the log plant, gravel over the log and package yards (OSM landuse=industrial,
+// clipped to the orthophoto's open ground).
+const sawmillYards:{surface:'asphalt'|'gravel',coords:[number,number][]}[]=[
+  {surface:'asphalt',coords:[[2120,-120],[2330.9,-120],[2340,-147.6],[2340,-361.3],[2251.4,-394.7],[2232.8,-478.2],[2152.5,-492.6],[2139,-461.5],[2116.8,-469.4],[2096.3,-404],[2088,-407.1],[2088,-200]]},
+  {surface:'asphalt',coords:[[2130,434],[2165.1,440],[2262,440],[2262,400.5],[2251.7,368.9],[2262,370.5],[2262,144.3],[2260.3,140],[2130,140]]},
+  {surface:'gravel',coords:[[2008.2,-277.3],[2011.9,-253.2],[1998.4,-194.2],[1992.8,-110.2],[2017.9,21.1],[2067,216.1],[2067.9,324.9],[2045.7,419.5],[2130,434],[2130,140],[2260.3,140],[2258.8,97.2],[2330.9,-120],[2120,-120],[2088,-200],[2088,-378],[2012,-372],[1990,-341],[1990,-317.9],[2001.7,-297.3]]},
+  {surface:'gravel',coords:[[2329.2,380.9],[2340,311.8],[2340,252.3],[2262,144.3],[2262,370.5]]},
+]
 // Car parks: the K-Market's is fresh black asphalt, those by Urheilukuja and Viiantie are gravel, and so are the sawmill's outer yards.
 export const lots=[...town.parking.map((coords,i)=>({coords,profile:i===4?make(yard,{tint:[.5,.5,.52]}):i===11||i===12?make(yard,{surface:'gravel',tint:lane.tint}):yard})),
   ...sawmillYards.map(({surface,coords})=>({coords,profile:surface==='gravel'?make(yard,{surface,tint:lane.tint}):yard}))]

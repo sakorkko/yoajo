@@ -8,6 +8,7 @@ import {setWinter,winter} from './season.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,setPaint as setCarPaint} from './car.js'
+import {bays,guardRails,streetLamps,trees,yardProps} from './placement.js'
 import {addNature} from './nature.js'
 import {ground,landCover,westBounds,eastBounds} from './stage.js'
 import {streets} from './streets.js'
@@ -129,13 +130,13 @@ function resize(){
 }
 resize()
 window.addEventListener('resize',resize)
-const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,eastPhoto),addNature(scene,landCover(photo,eastPhoto))])
+const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,eastPhoto),addNature(scene,trees,landCover(photo,eastPhoto))])
 await loaded(.88,'paving')
 const paving=sideRoads(scene,floor)
 await loaded(.9,'placing')
-const lamps=streets(scene,floor.asphalt,floor.lawn,paving[0])
-scenery(scene,nearest)
-addYards(scene)
+const lamps=streets(scene,models,streetLamps,guardRails,floor.asphalt,floor.lawn,paving[0])
+scenery(scene,models,bays)
+addYards(scene,models,yardProps)
 addSmoke(scene,chimneys)
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)

@@ -1,0 +1,65 @@
+# Simplified parked utility snowmobile. Z-up metres, ground at Z=0, front towards +Y.
+# "paint" hood is white here and tinted per instance in yards.ts.
+def paint(m) = m | mat("paint", color=(1, 1, 1), metallic=0.32, roughness=0.36)
+def dark(m) = m | mat("dark", color=(0.06, 0.065, 0.075), roughness=0.82)
+def slate(m) = m | mat("slate", color=(0.14, 0.15, 0.17), roughness=0.62)
+def alloy(m) = m | mat("alloy", color=(0.56, 0.58, 0.61), metallic=0.65, roughness=0.42)
+def screenMat(m) = m | mat("screen", color=(0.09, 0.12, 0.16), metallic=0.25, roughness=0.14)
+def side(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
+def both(m) = m | mirror(x)
+
+# Wide utility skis with upturned tips, steel spindle legs and simple front bumper.
+ski = both(dark(side([
+  (-0.55, 0.03), (0.98, 0.03), (1.18, 0.10), (1.28, 0.21), (1.24, 0.24),
+  (1.14, 0.14), (0.96, 0.065), (-0.52, 0.065)
+], 0.37, 0.53)))
+skiLoop = both(dark(box(0.03, 0.14, 0.08, at=(0.45, 1.12, 0.13), rot=(-32, 0, 0))))
+spindle = both(alloy(box(0.045, 0.07, 0.30, at=(0.45, 0.68, 0.20), rot=(-12, 0, 0))))
+aArm = both(slate(box(0.32, 0.05, 0.04, at=(0.30, 0.68, 0.22), rot=(0, -18, 0))))
+bumper = dark(box(0.68, 0.06, 0.05, at=(0, 1.07, 0.42))
+  | add(box(0.06, 0.22, 0.05, at=[(-0.33, 0.96, 0.42), (0.33, 0.96, 0.42)], rot=(0, 0, 0))))
+
+# Belly pan and lower track tunnel.
+belly = dark(loft([
+  (0.22, [(-0.24, -0.15), (0.24, -0.15), (0.29, 0.62), (0.19, 0.96), (-0.19, 0.96), (-0.29, 0.62)]),
+  (0.46, [(-0.30, -0.10), (0.30, -0.10), (0.34, 0.72), (0.23, 1.04), (-0.23, 1.04), (-0.34, 0.72)])
+]))
+
+# Painted boxy utility hood with rear side cowling flash.
+hood = paint(loft([
+  (0.45, [(-0.31, -0.08), (0.31, -0.08), (0.34, 0.70), (0.22, 1.02), (-0.22, 1.02), (-0.34, 0.70)]),
+  (0.72, [(-0.27, 0.02), (0.27, 0.02), (0.28, 0.66), (0.16, 0.92), (-0.16, 0.92), (-0.28, 0.66)]),
+  (0.84, [(-0.22, 0.14), (0.22, 0.14), (0.22, 0.48), (0.12, 0.68), (-0.12, 0.68), (-0.22, 0.48)])
+]) | smooth(45))
+tunnel = slate(side([
+  (-1.32, 0.48), (-0.12, 0.25), (0.10, 0.28), (0.04, 0.56), (-1.28, 0.58)
+], -0.23, 0.23))
+tunnelStripe = paint(box(0.47, 0.95, 0.075, at=(0, -0.68, 0.52), rot=(-1.5, 0, 0)))
+
+# Track loop, slide rails and mud flap.
+track = dark(box(0.40, 1.24, 0.26, at=(0, -0.68, 0.13)))
+trackEnds = dark(cyl(0.13, 0.40, segs=10, axis=x, at=[(0, -1.28, 0.13), (0, -0.08, 0.13)]))
+flap = dark(box(0.40, 0.03, 0.28, at=(0, -1.34, 0.34), rot=(-18, 0, 0)))
+grabBar = slate(box(0.42, 0.04, 0.04, at=(0, -1.42, 0.55))
+  | add(box(0.04, 0.18, 0.04, at=[(-0.20, -1.33, 0.55), (0.20, -1.33, 0.55)])))
+runningBoards = both(alloy(box(0.11, 0.96, 0.035, at=(0.27, -0.45, 0.34), rot=(-5, 0, 0))))
+
+# Touring two-up seat with small backrest bar and rack.
+seat = dark(side([
+  (-1.05, 0.55), (-0.12, 0.50), (0.12, 0.62), (0.08, 0.78),
+  (-0.28, 0.74), (-0.82, 0.80), (-1.08, 0.72)
+], -0.19, 0.19))
+backrest = dark(box(0.32, 0.08, 0.16, at=(0, -1.04, 0.96), rot=(-12, 0, 0)))
+backPost = both(slate(box(0.03, 0.03, 0.26, at=(0.12, -1.04, 0.80))))
+
+# Tall touring windshield, dash cowling and handlebars.
+screen = screenMat(side([
+  (0.24, 0.80), (0.64, 0.71), (0.67, 0.74), (0.44, 0.90), (0.28, 1.16), (0.24, 1.14)
+], -0.22, 0.22))
+handlePost = slate(box(0.05, 0.05, 0.26, at=(0, 0.16, 0.88), rot=(14, 0, 0)))
+bars = dark(box(0.68, 0.036, 0.036, at=(0, 0.10, 1.01)))
+grips = both(slate(cyl(0.024, 0.14, segs=8, axis=x, at=(0.30, 0.10, 1.01))))
+
+# Unlit parked headlight and taillight.
+headlight = box(0.24, 0.05, 0.095, at=(0, 0.84, 0.74), rot=(22, 0, 0)) | mat("lens", color=(0.76, 0.79, 0.78), roughness=0.22)
+taillight = box(0.22, 0.04, 0.06, at=(0, -1.30, 0.54)) | mat("tail", color=(0.45, 0.06, 0.06), roughness=0.30)

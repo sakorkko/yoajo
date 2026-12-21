@@ -1,0 +1,26 @@
+# Finnish kick-sled (potkukelkka). Z-up metres, ground at Z=0, front runner tips towards +Y.
+def redWood(m) = m | mat("wood", color=(0.60, 0.14, 0.10), roughness=0.68)
+def birch(m) = m | mat("birch", color=(0.72, 0.60, 0.42), roughness=0.72)
+def steel(m) = m | mat("steel", color=(0.42, 0.45, 0.48), metallic=0.72, roughness=0.40)
+def side(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
+def both(m) = m | mirror(x)
+
+# Long thin spring-steel runners curling up at the front (+Y).
+runnerFlat = both(steel(box(0.012, 1.56, 0.028, at=(0.20, -0.02, 0.014))))
+runnerCurl = both(steel(side([
+  (0.75, 0.00), (0.88, 0.02), (0.98, 0.10), (1.03, 0.22),
+  (1.00, 0.24), (0.95, 0.12), (0.86, 0.045), (0.75, 0.028)
+], 0.194, 0.206)))
+runnerBraces = both(steel(box(0.014, 0.014, 0.56, at=(0.20, 0.52, 0.27), rot=(26, 0, 0))))
+footPegs = both(birch(box(0.055, 0.26, 0.018, at=(0.20, -0.56, 0.036))))
+
+# Painted red wooden uprights sloping back slightly to the push handlebar.
+uprights = both(redWood(box(0.034, 0.042, 0.90, at=(0.20, 0.18, 0.47), rot=(8, 0, 0))))
+handlebar = birch(cyl(0.019, 0.48, segs=8, axis=x, at=(0, 0.11, 0.90)))
+topRail = redWood(box(0.42, 0.026, 0.055, at=(0, 0.14, 0.72)))
+
+# Chair seat frame, side struts and wooden slats.
+frontLegs = both(redWood(box(0.030, 0.034, 0.45, at=(0.20, 0.46, 0.24))))
+seatSide = both(redWood(box(0.030, 0.34, 0.032, at=(0.20, 0.34, 0.46))))
+slats = redWood(box(0.41, 0.062, 0.018, at=[(0, 0.24 + i * 0.072, 0.485) for i in range(4)]))
+crossLow = steel(box(0.41, 0.016, 0.016, at=(0, 0.46, 0.20)))

@@ -1,0 +1,36 @@
+# Light galvanized Finnish car trailer (kevytperavaunu). Z-up metres, ground at Z=0, drawbar towards +Y. No plate or logo.
+def galv(m) = m | mat("galv", color=(0.55, 0.58, 0.60), metallic=0.62, roughness=0.44)
+def steel(m) = m | mat("steel", color=(0.30, 0.32, 0.34), metallic=0.55, roughness=0.52)
+def ply(m) = m | mat("plywood", color=(0.24, 0.19, 0.14), roughness=0.88)
+def tyreMat(m) = m | mat("rubber", color=(0.06, 0.065, 0.072), roughness=0.88)
+def both(m) = m | mirror(x)
+
+# Main bed floor and chassis rails (2.40 m x 1.26 m inner box, floor top at Z=0.46 m).
+floor = ply(box(1.26, 2.40, 0.03, at=(0, -0.22, 0.445)))
+chassis = steel(box(1.30, 2.46, 0.06, at=(0, -0.22, 0.40)))
+axle = steel(box(1.52, 0.055, 0.055, at=(0, -0.28, 0.27)))
+
+# Corrugated galvanized side panels (0.38 m high) with corner posts and top lip rails.
+sideWalls = both(galv(box(0.03, 2.44, 0.38, at=(0.645, -0.22, 0.65))))
+endWalls = galv(box(1.32, 0.03, 0.38, at=[(0, -1.435, 0.65), (0, 0.995, 0.65)]))
+sideLips = both(galv(box(0.055, 2.48, 0.03, at=(0.645, -0.22, 0.845))))
+endLips = galv(box(1.36, 0.055, 0.03, at=[(0, -1.435, 0.845), (0, 0.995, 0.845)]))
+ribs = both(galv(box(0.045, 0.045, 0.36, at=[(0.66, -1.42, 0.64), (0.66, -0.62, 0.64), (0.66, 0.18, 0.64), (0.66, 0.98, 0.64)])))
+
+# A-frame V drawbar, coupler head and parked jockey wheel reaching the ground.
+drawbar = both(steel(box(0.05, 1.18, 0.065, at=(0.24, 1.48, 0.40), rot=(0, 0, 23))))
+crossTie = steel(box(0.56, 0.05, 0.05, at=(0, 1.18, 0.40)))
+coupler = steel(box(0.09, 0.24, 0.08, at=(0, 2.02, 0.42)))
+jockeyStem = steel(cyl(0.024, 0.42, segs=8, at=(0, 1.72, 0.30)))
+jockeyWheel = tyreMat(cyl(0.09, 0.055, segs=10, axis=x, at=(0, 1.72, 0.09)))
+
+# Wheels and mudguards.
+tyres = both(tyreMat(cyl(0.27, 0.16, segs=12, axis=x, at=(0.75, -0.28, 0.27))))
+rims = both(galv(cyl(0.15, 0.175, segs=10, axis=x, at=(0.75, -0.28, 0.27))))
+fenders = both(galv(box(0.20, 0.62, 0.03, at=(0.75, -0.28, 0.61))
+  | add(box(0.20, 0.24, 0.03, at=(0.75, -0.66, 0.51), rot=(-46, 0, 0)))
+  | add(box(0.20, 0.24, 0.03, at=(0.75, 0.10, 0.51), rot=(46, 0, 0)))))
+
+# Subtle unlit rear tail lamps and front white markers.
+tailLamps = both(box(0.14, 0.04, 0.06, at=(0.48, -1.46, 0.40)) | mat("tail", color=(0.56, 0.07, 0.06), roughness=0.3))
+frontMarkers = both(box(0.08, 0.03, 0.05, at=(0.66, 1.02, 0.42)) | mat("marker", color=(0.78, 0.79, 0.76), roughness=0.3))

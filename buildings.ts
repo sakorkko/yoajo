@@ -4,7 +4,7 @@ import town from './town.js'
 import {altitude} from './elevation.js'
 import {frost} from './season.js'
 import {houses,type Look} from './houses.js'
-import {bank,healthcentre,jokikullero,kirppis,kmarket,kurkiareena,lampolaitos,liikekeskus,lukio,metsatalo,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieEast,paivakotiShed,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloAhontieValkoinen,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloKolhikontie,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seo,seurantalo,tervolansahko,toimintakeskus,townhall,valkotalo,vanhaKauppa} from './models.js'
+import {bank,busShelter,healthcentre,jokikullero,kirppis,kmarket,kurkiareena,lampolaitos,liikekeskus,lukio,metsatalo,paivakodintie4a,paivakodintie4b,paivakodintie6,paivakodintieEast,paivakotiShed,paloasema,pharmacy,pikkupeikko,punamokki,rivitaloAhontieKeltainen,rivitaloAhontieTiili,rivitaloAhontieValkoinen,rivitaloEtela,rivitaloHakalantie,rivitaloHakalantieLansi,rivitaloKeski,rivitaloKolhikontie,rivitaloPiha,rivitalot,rivitalotLukiontie,sale,school,seo,seurantalo,tervolansahko,toimintakeskus,townhall,valkotalo,vanhaKauppa} from './models.js'
 
 const {buildings,route}=town
 // Modelled stores replace the generic box. Each model's origin is its footprint's first vertex, with Sculta +Y along the first edge.
@@ -32,6 +32,7 @@ stores.set('Kurkiareena, huoltorakennus',[])
 // The fire station's model includes its hose tower, which stands outside the mapped footprint.
 stores.set('Tervolan paloasema, letkutorni',[])
 stores.set('Lapinniemen päiväkoti, jätekatos',paivakotiShed)
+stores.set('Bussipysäkki Kirkkokuja',busShelter).set('Bussipysäkki Hakalantie',busShelter)
 const housing=[
   [0x9b4332,0x44484c,0xf2e5d0], [0xc6aa73,0x693e35,0xf4ead8],
   [0xbfc6bf,0x414951,0xf2efe2], [0xd6c6b3,0x555351,0xe6e1d4],

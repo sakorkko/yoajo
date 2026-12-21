@@ -13,7 +13,7 @@ import {ground,landCover,westBounds,eastBounds,mainBankHeight} from './stage.js'
 import {streets} from './streets.js'
 import {sideRoads,bankHeight} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
-import type {createAudio} from './audio.js'
+import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
 import type {createSled} from './skidoo.js'
@@ -328,7 +328,7 @@ await loaded(.95,'warming')
 
 const keys=new Set()
 const held=(a:string,b:string)=>keys.has(a)||keys.has(b)
-let audio:ReturnType<typeof createAudio>|undefined,audioLoad:Promise<ReturnType<typeof createAudio>>|undefined,radio:ReturnType<typeof createRadio>|undefined,radioLoad:Promise<ReturnType<typeof createRadio>>|undefined,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
+let audio:Sound|undefined,radio:ReturnType<typeof createRadio>|undefined,radioLoad:Promise<ReturnType<typeof createRadio>>|undefined,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
 let photoMode:ReturnType<typeof createPhoto>|undefined,photoLoad:Promise<ReturnType<typeof createPhoto>>|undefined,trialLocked=false
 const photoBtn=el<HTMLButtonElement>('photo')
 function ensurePhoto(){
@@ -346,10 +346,27 @@ function openPhoto(){
   ensurePhoto().then(p=>{if(!p.active&&garage.hidden&&!dialog.open&&!trial.target())p.enter()})
 }
 photoBtn.onclick=openPhoto
+// Sampled sound is the default; the classic synthesis stays one tap away in the map panel. Each style gets its own
+// AudioContext on first use, and switching silences the one left behind.
+type Sound=ReturnType<typeof createSamples>
+let classic=localStorage.getItem('yoajo.sounds')==='classic'
+const style=()=>classic?'classic':'sampled',sounds:{classic?:Promise<Sound>,sampled?:Promise<Sound>}={}
 function ensureAudio(){
   if(audio)return Promise.resolve(audio)
-  return audioLoad??=import('./audio.js').then(m=>(audio=m.createAudio()))
+  const s=style()
+  return (sounds[s]??=classic?import('./audio.js').then(m=>m.createAudio()):import('./samples.js').then(m=>m.createSamples())).then(a=>s===style()?audio=a:a)
 }
+function setSounds(old:boolean){
+  classic=old
+  localStorage.setItem('yoajo.sounds',style())
+  el('sounds').setAttribute('aria-pressed',String(!old))
+  put(el('sounds'),old?'soundsClassic':'soundsSampled')
+  if(!audio)return
+  audio.silence();audio=undefined
+  ensureAudio()
+}
+el('sounds').onclick=()=>setSounds(!classic)
+setSounds(classic)
 let lastMap=-1,lockReleasedAt=0
 
 function exitPointerLock(){
@@ -712,6 +729,8 @@ document.addEventListener('visibilitychange',()=>{
   }
 })
 
+// Where things are around the player, for the sampled mix's panning and one-shots; classic ignores it.
+const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,airborne:v.airborne,bank:Math.max(driving.bankClip.left,driving.bankClip.right),crash:driving.impact.speed,deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>{
   const fog=(scene.fog as T.FogExp2|null)?.density??.0046
   const wind=winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0
@@ -729,7 +748,7 @@ function hud(gas:boolean,slide:boolean){
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
   el('gear').textContent=ride===heli?Math.round(heli!.height)+' M':v.cycling?'P':v.speed<0?'R':v.sled?'D':km?String(gear):'N'
   el('speed').textContent=String(km).padStart(3,'0')
-  if(!v.sled&&ride!==heli)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted,vehicle:rideName,surface:cover(v.pos.x,v.pos.z,v.pos.y),winter,weather:worldWeather()})
+  if(!v.sled)audio?.update({rpm,speed:v.speed,throttle:gas,slide,slip:v.slip,gear,muted,vehicle:rideName,surface:cover(v.pos.x,v.pos.z,v.pos.y),winter,weather:worldWeather(),cues:cues()})
 }
 function render(dt:number){
   if(photoMode?.active){photoMode.update(dt);renderer.render(scene,camera);return}
@@ -752,6 +771,7 @@ function render(dt:number){
       const mapKey=walker.distance+walker.yaw*4
       if(lastMap<0||Math.abs(lastMap-mapKey)>.12){drawMap(el<HTMLCanvasElement>('radar'));lastMap=mapKey}
     }else{
+      driving.impact.speed=0
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         if(flying)heli!.fly(v,step,Number(gas)-Number(brake),input,Number(slide)-Number(shift))
@@ -838,7 +858,7 @@ function render(dt:number){
   if(v.sled&&!tuning){
     const volume=(walker.active?.34:1)*Math.min(1,4.7/camera.position.distanceTo(p))
     const throttle=!walker.active&&!slide&&(brake?v.speed<0:gas)
-    audio?.update({rpm:walker.active?.15:sled!.rpm,speed:v.speed,throttle,slide,slip:v.slip,gear:1,muted,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:sled!.soft,volume}})
+    audio?.update({rpm:walker.active?.15:sled!.rpm,speed:v.speed,throttle,slide,slip:v.slip,gear:1,muted,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:sled!.soft,volume},cues:cues()})
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2

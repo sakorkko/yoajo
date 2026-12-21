@@ -1,0 +1,108 @@
+# The red house across Tuunivaarantie from the school's fields, with its garage. No house number shows in the sources, hence the name.
+# Origin at the SW corner, +Y north, +X east. The road and the garage are to -X, the open yard to the north and east.
+# From an aerial of the north and east sides: the porch, the south gable and the west wall's windows are guesses.
+def red(m) = m | mat("boards", color=(0.5,0.085,0.06), roughness=0.85)
+def seam(m) = m | mat("board_gaps", color=(0.28,0.05,0.04), roughness=0.95)
+def white(m) = m | mat("white", color=(0.89,0.88,0.84), roughness=0.6)
+def roof(m) = m | mat("roof", color=(0.58,0.16,0.14), roughness=0.5, metallic=0.1)
+def rib(m) = m | mat("roof_seams", color=(0.45,0.12,0.105), roughness=0.55, metallic=0.1)
+def stone(m) = m | mat("plinth", color=(0.5,0.49,0.46), roughness=0.95)
+def plaster(m) = m | mat("chimney", color=(0.72,0.7,0.64), roughness=0.9)
+def wood(m) = m | mat("decking", color=(0.42,0.33,0.24), roughness=0.9)
+def dark(m) = m | mat("dark", color=(0.07,0.07,0.08), roughness=0.55)
+def steel(m) = m | mat("galvanized", color=(0.58,0.6,0.62), metallic=0.35, roughness=0.5)
+def glass(m) = m | mat("glass", color=(0.15,0.19,0.22), emissive=(0.02,0.028,0.035), roughness=0.12)
+def lit(m) = m | mat("lit", color=(0.5,0.42,0.3), emissive=(0.64,0.51,0.31), roughness=0.4)
+def drape(m) = m | mat("lit_curtains", color=(0.45,0.39,0.31), emissive=(0.4,0.31,0.2), roughness=0.8)
+def shade(m) = m | mat("silhouettes", color=(0.27,0.2,0.14), emissive=(0.08,0.055,0.03), roughness=0.9)
+def lamp(m) = m | mat("lamps", color=(1,0.93,0.76), emissive=(1,0.82,0.52))
+
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+def along_x(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+def along_y(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+def comb(n,s,w,d,t) = [((k//4)*s+((k%4)//2)*w,d*(((k%4+1)//2)%2)) for k in range(4*n)]+[(n*s,0),(n*s,-t),(0,-t)]
+# Everything on a wall is drawn facing -Y with u along +X, then turned: east (u to +Y), north (u to -X), west (u to -Y).
+def south(m,x,y) = m | move(x,y,0)
+def east(m,x,y) = m | rot(0,0,90) | move(x,y,0)
+def north(m,x,y) = m | rot(0,0,180) | move(x,y,0)
+def west(m,x,y) = m | rot(0,0,-90) | move(x,y,0)
+# Upright boards along l, with a batten's width of shadow between them.
+def boarding(l,z0,z1) = extrude2d(comb(l//0.16,l/(l//0.16),0.135,0.024,0.01),z0,z1) | scale(1,-1,1)
+# A sheet roof below a ridge along +X, l long and r wide in plan, falling s for every metre towards -Y, and its standing seams.
+def slope(l,r,s) = extrude2d([(0,0),(l,0),(l,-0.07),(0,-0.07)],0,r*sqrt(1+s*s)) | rot(90+atan(s)*180/pi,0,0)
+def seams(l,r,s) = union([block(i*l/(l//0.42)-0.014,i*l/(l//0.42)+0.014,-r*sqrt(1+s*s)+0.01,-0.03,-0.02,0.032) for i in range(l//0.42+1)]) | rot(atan(s)*180/pi,0,0)
+def pane(o) = union([block(a,b,-0.05,0.02,c,d) for (a,b,c,d) in o])
+def frame(o) = union([block(a-0.13,b+0.13,-0.045,0.02,c-0.1,d+0.13) for (a,b,c,d) in o]+[block(a-0.16,b+0.16,-0.09,0.02,c-0.14,c-0.09) for (a,b,c,d) in o]+[block(a-0.16,b+0.16,-0.08,0.02,d+0.13,d+0.17) for (a,b,c,d) in o])
+def leaf(a,b,c,d,p) = union([block(a+(b-a)*i/p-0.035,a+(b-a)*i/p+0.035,-0.08,0.02,c,d) for i in range(p+1)]+[block(a,b,-0.078,0.02,c,c+0.06), block(a,b,-0.078,0.02,d-0.06,d)])
+def under(c,z,h,s) = [(c-h,z-h*s-4.41),(c+h,z-h*s-4.41),(c+h,z-h*s),(c,z),(c-h,z-h*s)]
+
+F = 0.1
+W = 11.67
+D = 11.6
+E = 3.35
+S = 0.6
+R = E+W/2*S
+core = seam(union([along_y([(0,F),(W,F),(W,E),(W/2,R),(0,E)],0,D), along_x([(D-0.1,F),(16.25,F),(16.25,2.75),(D-0.1,4.05)],0,7.02)]))
+plinth = stone(union([block(0.04,W-0.04,0.04,D-0.04,-1,F+0.02), block(0.04,6.98,D-0.1,16.2,-1.2,F+0.02)]))
+boards = red(union([east(boarding(D,F,E-0.05),W,0), west(boarding(D,F,E-0.05),0,D), east(boarding(4.65,F,4.05),7.02,D) | intersect(along_x([(D-0.1,0),(16.35,0),(16.35,2.7),(D-0.1,4.02)],6,8)), west(boarding(4.65,F,4.05),0,16.25) | intersect(along_x([(D-0.1,0),(16.35,0),(16.35,2.7),(D-0.1,4.02)],-1,1)), north(boarding(7.02,F,2.72),7.02,16.25)]))
+gables = red(union([south(boarding(W,F,R),0,0) | intersect(along_y(under(W/2,R,6.5,S),-1,1)), north(boarding(W,F,R),W,D) | intersect(along_y(under(W/2,R,6.5,S),D-1,D+1))]))
+trims = white(union([block(x-0.09,x+0.09,y-0.09,y+0.09,F-0.05,z) for (x,y,z) in [(0.04,0.04,E-0.05),(W-0.04,0.04,E-0.05),(W-0.04,D-0.04,E-0.05),(0.04,16.21,2.72),(6.98,16.21,2.72)]]))
+
+Z = R+0.12
+_h = W/2+0.55
+sheets = roof(union([west(slope(D+1.1,_h,S),W/2,D+0.55) | move(0,0,Z), east(slope(D+1.1,_h,S),W/2,-0.55) | move(0,0,Z), north(slope(7.9,5.05,0.28),7.45,D+0.03) | move(0,0,4.18)]))
+sheet_seams = rib(union([west(seams(D+1.1,_h,S),W/2,D+0.55) | move(0,0,Z), east(seams(D+1.1,_h,S),W/2,-0.55) | move(0,0,Z), north(seams(7.9,5.05,0.28),7.45,D+0.03) | move(0,0,4.18), block(W/2-0.12,W/2+0.12,-0.56,D+0.56,Z-0.04,Z+0.05)]))
+def barge(h,s,z,d) = [(-h,z-h*s-d),(0,z-d),(h,z-h*s-d),(h,z-h*s-0.02),(0,z-0.02),(-h,z-h*s-0.02)]
+barges = white(union([along_y(barge(_h,S,Z,0.24),y,y+0.04) | move(W/2,0,0) for y in [-0.59,D+0.55]]+[block(x-0.02,x+0.02,-0.55,D+0.55,Z-_h*S-0.2,Z-_h*S-0.03) for x in [W/2-_h,W/2+_h]]+[block(-0.45,7.45,16.62,16.66,2.6,2.76)]+[along_x([(D+0.1,3.95),(16.62,2.62),(16.62,2.75),(D+0.1,4.09)],x,x+0.04) for x in [-0.49,7.45]]))
+soffits = white(union([along_y([(-_h,Z-_h*S-0.13),(0,Z-0.13),(_h,Z-_h*S-0.13),(_h,Z-_h*S-0.09),(0,Z-0.09),(-_h,Z-_h*S-0.09)],a,b) | move(W/2,0,0) for (a,b) in [(-0.54,-0.03),(D+0.03,D+0.54)]]))
+gutters = white(union([tube([(x,-0.6,E-0.33),(x,D+0.6,E-0.33)],r=0.06,segs=6) for x in [W/2-_h-0.08,W/2+_h+0.08]]+[tube([(-0.5,16.74,2.6),(7.5,16.74,2.6)],r=0.06,segs=6)]
+  +[tube([(W+0.62,y,E-0.35),(W+0.55,y,E-0.5),(W+0.1,y,E-0.8),(W+0.1,y,-0.3)],r=0.045,segs=6) for y in [0.35,D-0.35]]+[tube([(-0.62,0.35,E-0.35),(-0.55,0.35,E-0.5),(-0.1,0.35,E-0.8),(-0.1,0.35,-0.5)],r=0.045,segs=6), tube([(7.2,16.74,2.55),(7.2,16.65,2.4),(7.2,16.36,2.1),(7.2,16.36,-0.2)],r=0.045,segs=6)]))
+chimney = plaster(union([block(6.3,7.1,6.2,7.1,5.6,7.75), block(6.24,7.16,6.14,7.16,7.55,7.68)]))
+chimney_cap = dark(union([block(6.22,7.18,6.12,7.18,7.95,8)]+[block(x-0.02,x+0.02,y-0.02,y+0.02,7.75,7.96) for (x,y) in [(6.36,6.26),(7.04,6.26),(6.36,7.04),(7.04,7.04)]]))
+ladder = steel(union([tube([(W+0.68,5.9,E-0.32),(6.05,5.9,Z+0.02)],r=0.018,segs=6), tube([(W+0.68,6.3,E-0.32),(6.05,6.3,Z+0.02)],r=0.018,segs=6), tube([(W+0.68,5.9,E-0.32),(W+0.68,5.9,-0.2)],r=0.02,segs=6), tube([(W+0.68,6.3,E-0.32),(W+0.68,6.3,-0.2)],r=0.02,segs=6)]
+  +[tube([(W+0.68-i*0.4,5.9,E-0.32+i*0.4*(R-E+0.42)/6.25),(W+0.68-i*0.4,6.3,E-0.32+i*0.4*(R-E+0.42)/6.25)],r=0.012,segs=6) for i in range(16)]+[tube([(W+0.68,5.9,0.1+i*0.33),(W+0.68,6.3,0.1+i*0.33)],r=0.012,segs=6) for i in range(9)]))
+aerial = steel(union([tube([(W/2,1.2,Z),(W/2,1.2,Z+2.2)],r=0.022,segs=6), tube([(W/2-0.6,1.2,Z+2.1),(W/2+0.6,1.2,Z+2.1)],r=0.012,segs=6)]+[tube([(W/2-0.5+i*0.2,0.9,Z+2.1),(W/2-0.5+i*0.2,1.5,Z+2.1)],r=0.008,segs=6) for i in range(6)]))
+
+_n = [(1.6,2.8,1.45,2.75)]
+_na = [(5.3,6.4,4.05,5.3)]
+_xe = [(1.7,3.1,1.45,2.65)]
+_e = [(1.3,2.8,1.4,2.8),(4.2,5.2,1.4,2.8),(8.4,9.9,1.4,2.8)]
+_s = [(1.6,3.1,1.4,2.8),(8.4,9.9,1.4,2.8)]
+_sa = [(5.1,6.55,3.95,5.25)]
+_w = [(1.4,2.7,1.4,2.8),(9.2,10.5,1.4,2.8)]
+frames = white(union([north(frame(_n+_na),W,D), east(frame(_xe),7.02,D), east(frame(_e),W,0), south(frame(_s+_sa),0,0), west(frame(_w),0,D),
+  north(union([leaf(1.6,2.8,1.45,2.75,2), leaf(5.3,6.4,4.05,5.3,2)]),W,D), east(leaf(1.7,3.1,1.45,2.65,2),7.02,D), east(union([leaf(1.3,2.8,1.4,2.8,3), leaf(4.2,5.2,1.4,2.8,2), leaf(8.4,9.9,1.4,2.8,3)]),W,0), south(union([leaf(1.6,3.1,1.4,2.8,3), leaf(8.4,9.9,1.4,2.8,3), leaf(5.1,6.55,3.95,5.25,3)]),0,0), west(union([leaf(1.4,2.7,1.4,2.8,2), leaf(9.2,10.5,1.4,2.8,2)]),0,D)]))
+panes_lit = lit(union([north(pane(_n),W,D), east(pane(_xe),7.02,D), east(pane([(1.3,2.8,1.4,2.8)]),W,0), south(pane([(8.4,9.9,1.4,2.8)]),0,0), west(pane([(1.4,2.7,1.4,2.8)]),0,D)]))
+def hung(a,b,c,d) = union([block(a,a+0.24,-0.056,0,c,d), block(b-0.24,b,-0.056,0,c,d)])
+drapes = drape(union([north(hung(1.6,2.8,1.45,2.75),W,D), east(hung(1.7,3.1,1.45,2.65),7.02,D), east(hung(1.3,2.8,1.4,2.8),W,0), south(hung(8.4,9.9,1.4,2.8),0,0), west(hung(1.4,2.7,1.4,2.8),0,D)]))
+shapes = shade(union([north(block(1.84,2.56,-0.054,0,1.45,1.6),W,D), east(union([block(1.94,2.86,-0.054,0,1.45,1.6), block(2.3,2.36,-0.055,0,2.2,2.65), cone(0.14,0.05,0.12,at=(2.33,-0.02,2.2),segs=10)]),7.02,D), east(union([block(1.54,2.56,-0.054,0,1.4,1.55), block(1.7,2,-0.055,0,1.5,1.85)]),W,0), west(block(1.64,2.46,-0.054,0,1.4,1.58),0,D)]))
+panes_dark = glass(union([north(pane(_na),W,D), east(pane([(4.2,5.2,1.4,2.8),(8.4,9.9,1.4,2.8)]),W,0), south(pane(_sa+[(1.6,3.1,1.4,2.8)]),0,0), west(pane([(9.2,10.5,1.4,2.8)]),0,D)]))
+
+# The porch on the road side: a small gable on white posts over a deck, steps to -X.
+def slab(p) = along_x(p,-2.05,-0.02)
+porch_roof = roof(slab([(3.35,2.72),(5.3,3.5),(7.25,2.72),(7.25,2.79),(5.3,3.58),(3.35,2.79)]))
+porch_front = red(along_x([(3.75,2.7),(6.85,2.7),(5.3,3.34)],-1.86,-1.8))
+porch_whites = white(union([along_x([(3.35,2.56),(5.3,3.34),(7.25,2.56),(7.25,2.73),(5.3,3.51),(3.35,2.73)],-2.09,-2.05), block(-1.9,-1.78,3.7,6.9,2.55,2.7), block(-1.8,-0.03,3.7,3.8,2.55,2.7), block(-1.8,-0.03,6.8,6.9,2.55,2.7)]+[block(-1.9,-1.78,y,y+0.12,-0.1,2.55) for y in [3.69,4.6,5.88,6.79]]
+  +[block(-1.87,-1.81,a,b,z,z+0.07) for (a,b,z) in [(3.81,4.6,F+0.12),(3.81,4.6,F+0.82),(6,6.79,F+0.12),(6,6.79,F+0.82)]]+[block(-1.78,-0.03,y-0.03,y+0.03,z,z+0.07) for (y,z) in [(3.75,F+0.12),(3.75,F+0.82),(6.85,F+0.12),(6.85,F+0.82)]]+[block(-1.855,-1.825,y,y+0.07,F+0.19,F+0.82) for y in [3.88,4.06,4.24,4.42,6.09,6.27,6.45,6.63]]+[block(x,x+0.07,y-0.015,y+0.015,F+0.19,F+0.82) for (x,y) in [(-1.6,3.75),(-1.36,3.75),(-1.12,3.75),(-0.88,3.75),(-0.64,3.75),(-0.4,3.75),(-0.2,3.75),(-1.6,6.85),(-1.36,6.85),(-1.12,6.85),(-0.88,6.85),(-0.64,6.85),(-0.4,6.85),(-0.2,6.85)]]))
+porch_deck = wood(union([block(-1.93,-0.02,3.66,6.94,-0.9,F)]+[block(-2.25-i*0.32,-1.93-i*0.32,4.55,6.05,-1,F-0.19-i*0.19) for i in range(4)]))
+door = wood(west(union([block(5.8,6.72,-0.045,0.02,F,F+2.05)]),0,D))
+door_frame = white(west(union([block(5.66,5.8,-0.06,0.02,F,F+2.2), block(6.72,6.86,-0.06,0.02,F,F+2.2), block(5.66,6.86,-0.06,0.02,F+2.05,F+2.2)]),0,D))
+door_light = lit(west(block(6,6.52,-0.055,0,F+1.15,F+1.8),0,D))
+door_lamp = lamp(union([sphere(0.11,at=(-0.16,4.35,2.35),segs=10,rings=6)]))
+door_iron = dark(union([block(-0.18,0,4.33,4.37,2.45,2.5), block(-0.06,-0.045,5.72+0.02,5.8,1.5,1.62)]))
+
+# The garage across the turning place, long side to the house: floor at z -1.1, doors on its east side.
+G = -1.1
+garage_core = seam(along_y([(-26.2,G),(-20.5,G),(-20.5,1.55),(-23.35,2.75),(-26.2,1.55)],9.7,19.7))
+garage_boards = red(union([east(boarding(10,G,1.5),-20.5,9.7), west(boarding(10,G,1.5),-26.2,19.7)]))
+garage_gables = red(union([south(boarding(5.7,G,2.75),-26.2,9.7) | intersect(along_y(under(-23.35,2.75,3.5,0.42),8,11)), north(boarding(5.7,G,2.75),-20.5,19.7) | intersect(along_y(under(-23.35,2.75,3.5,0.42),18,21))]))
+garage_plinth = stone(block(-26.17,-20.53,9.73,19.67,-1.7,G+0.02))
+garage_roof = roof(union([west(slope(11,3.35,0.42),-23.35,20.2) | move(0,0,2.86), east(slope(11,3.35,0.42),-23.35,9.2) | move(0,0,2.86)]))
+garage_seams = rib(union([west(seams(11,3.35,0.42),-23.35,20.2) | move(0,0,2.86), east(seams(11,3.35,0.42),-23.35,9.2) | move(0,0,2.86), block(-23.46,-23.24,9.2,20.2,2.82,2.91)]))
+_g = [(0.9,3.5,G,G+2.15)]
+garage_whites = white(union([along_y(barge(3.35,0.42,2.86,0.22),y,y+0.04) | move(-23.35,0,0) for y in [9.16,20.2]]+[block(x-0.08,x+0.08,y-0.08,y+0.08,G,1.5) for (x,y) in [(-26.16,9.74),(-20.54,9.74),(-20.54,19.66),(-26.16,19.66)]]+[block(-20.02,-19.98,9.2,20.2,1.26,1.43)]
+  +[east(union([block(a-0.12,a,-0.05,0.02,c,d+0.12), block(b,b+0.12,-0.05,0.02,c,d+0.12), block(a,b,-0.05,0.02,d,d+0.12)]),-20.5,9.7) for (a,b,c,d) in _g+[(7.9,9.3,G,G+2.05)]]+[east(frame([(5.2,6.3,G+1.2,G+1.95)]),-20.5,9.7), north(frame([(2.3,3.4,G+1.1,G+2)]),-20.5,19.7), east(leaf(5.2,6.3,G+1.2,G+1.95,2),-20.5,9.7), north(leaf(2.3,3.4,G+1.1,G+2,2),-20.5,19.7)]
+  +[east(block(a+0.1,b-0.1,-0.045,0,z,z+0.1),-20.5,9.7) for (a,b,z) in [(0.9,2.2,G+0.3),(2.2,3.5,G+0.3),(0.9,2.2,G+1.75),(2.2,3.5,G+1.75)]]))
+garage_doors = red(east(union([block(a+0.02,b-0.02,-0.035,0.01,c+0.04,d-0.01) for (a,b,c,d) in [(0.9,2.2,G,G+2.15),(2.2,3.5,G,G+2.15),(7.9,8.6,G,G+2.05),(8.6,9.3,G,G+2.05)]]),-20.5,9.7))
+garage_glass = glass(union([east(pane([(5.2,6.3,G+1.2,G+1.95)]),-20.5,9.7), north(pane([(2.3,3.4,G+1.1,G+2)]),-20.5,19.7)]))
+garage_lamp = lamp(sphere(0.1,at=(-20.33,13.35,1.25),segs=10,rings=6))

@@ -216,6 +216,46 @@ const records={
       [6.92,68.7,5.24,.4,true],[18.05,-1.73,5.7,1.4,true], // postboxes
     ],
   },
+  // The village school on Tuunivaarantie, with everything on its yard and ball field.
+  'kaisajoen-koulu':{
+    at:['Kaisajoen koulu, itätalo'],
+    lights:[
+      {at:[-1.7,23.5,2],color:0xffd6a0,intensity:34,distance:18,decay:1.6}, // entrance canopy
+      {at:[-9,12.6,5.3],color:0xffb45e,intensity:110,distance:32,decay:1.6}, // lamp post by the flagpole
+      {at:[-4.7,43.1,4.2],color:0xffb45e,intensity:110,distance:32,decay:1.6}, // lamp post by the bike rack
+    ],
+    solids:[
+      [-3.24,20.01,.14,.14],[-3.24,26.81,.14,.14],[-.85,6.6,1.7,1.8],[6.65,38.65,4.5,1.5], // canopy posts and porches
+      [-3.63,43.1,.14,.14],[-25.5,41.2,.14,.14],[-7.9,12.6,.14,.14],[-35.3,-10.2,.14,.14],[-24.2,-19.4,.14,.14],[-1.4,-15.7,.14,.14],[-8.3,66.9,.14,.14],[16.9,58.8,.14,.14], // lamp posts
+      [-6.3,15.8,.24,.16],[-8.4,18.9,2.2,1.2,true],[-6.3,38.2,2.5,1.3,true],[-6.5,26.95,5.9,.12,true], // flagpole, boulder, bike rack and the paving's kerb
+      [-7.3,55,1.8,1.8],[-9.4,55,2.4,.6,true],[-3.8,55,.2,1.9], // climbing frame and slide
+      [-17.3,57.4,.12,2],[-13.7,57.4,.12,2],[-15.9,46.4,6.9,.32,true],[12.8,46.3,1.2,.4,true], // swings, stumps and spring toy
+      [-12.6,73.7,2.6,1.8],[-29,50.2,2.6,1.8], // zip line trestles
+      [48.1,101.1,5.1,1.6],[40.3,76.2,5.1,1.6], // goals
+    ],
+  },
+  'kaisajoen-vanha-koulu':{
+    at:['Kaisajoen koulu'],
+    solids:[
+      [-1.8,10.2,3.7,3.6],[-4.6,10.2,2,2.2,true],[-6.2,20.7,2,2.2,true],[9.2,22.1,1.7,1.8,true], // porch and stairs
+      [11.7,-2.3,5.8,4.2], // root cellar
+    ],
+  },
+  'tuunivaarantie-38':{
+    at:['Tuunivaarantie, talo 3'],
+    covers:['Tuunivaarantie, talo 3, sauna'],
+    lights:[{at:[10.6,4.5,2],color:0xffc27a,intensity:16,distance:14,decay:1.6}], // veranda
+    solids:[
+      [9.35,8.3,4.7,1.5],[12.4,4.5,1.3,2.6,true],[3.9,12.8,2.2,1,true], // end of the veranda, and steps
+      [7.85,9.5,1.1,.7],[-.35,8.2,.1,.1], // heat pump and antenna mast
+    ],
+  },
+  'tuunivaarantie-punainen':{
+    at:['Tuunivaarantie, talo 4'],
+    covers:['Tuunivaarantie, talo 4, autotalli'],
+    lights:[{at:[-.7,4.35,2.3],color:0xffc27a,intensity:12,distance:12,decay:1.6}], // porch
+    solids:[[-1,5.3,1.9,3.3],[-2.6,5.3,1.3,1.5,true]], // porch and steps
+  },
   paivakodintie4b:{at:['Rivitalo Päiväkodintie 4 B']},
   'paivakodintie-east':{at:['Rivitalo Päiväkodintie, itäpää']},
   'riihela-talo':{

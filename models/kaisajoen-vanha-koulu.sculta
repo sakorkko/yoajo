@@ -1,0 +1,134 @@
+# Kaisajoen vanha koulu: the timber schoolhouse of 1922 across the yard from kaisajoen-koulu, a dwelling from the late 1800s lengthened in 1927.
+# Origin at the north range's NE corner, +Y south along its yard side, +X west; the yard and the new school are to -X. Ground runs from z -0.1 at the north gable to 0.9 behind the south range.
+# The plan, roofs and stairs are from the orthophoto and the school's yard map; white boarding, ochre frames and red doors from the reflection in the new school's glazing. Windows are guesses.
+def boardwhite(m) = m | mat("boards", color=(0.83,0.81,0.74), roughness=0.85)
+def seam(m) = m | mat("board_seams", color=(0.58,0.56,0.5), roughness=0.95)
+def ochre(m) = m | mat("ochre", color=(0.77,0.56,0.24), roughness=0.75)
+def cream(m) = m | mat("sashes", color=(0.9,0.89,0.84), roughness=0.6)
+def tin(m) = m | mat("roof", color=(0.58,0.225,0.19), roughness=0.6, metallic=0.1)
+def door(m) = m | mat("doors", color=(0.55,0.09,0.075), roughness=0.6)
+def groove(m) = m | mat("door_grooves", color=(0.32,0.05,0.045), roughness=0.8)
+def stone(m) = m | mat("plinth", color=(0.5,0.48,0.45), roughness=0.95)
+def patch(m) = m | mat("plinth_patches", color=(0.62,0.6,0.56), roughness=0.95)
+def brick(m) = m | mat("chimneys", color=(0.55,0.29,0.22), roughness=0.92)
+def dark(m) = m | mat("dark", color=(0.1,0.1,0.11), roughness=0.6)
+def plank(m) = m | mat("planks", color=(0.45,0.4,0.34), roughness=0.95)
+def steel(m) = m | mat("galvanized", color=(0.58,0.6,0.62), metallic=0.35, roughness=0.5)
+def glass(m) = m | mat("glass", color=(0.15,0.19,0.22), emissive=(0.02,0.028,0.035), roughness=0.12)
+def curtain(m) = m | mat("curtains", color=(0.84,0.82,0.76), emissive=(0.04,0.04,0.035), roughness=0.8)
+def lit(m) = m | mat("lit", color=(0.95,0.85,0.66), emissive=(0.62,0.5,0.31), roughness=0.4)
+def drape(m) = m | mat("lit_curtains", color=(0.85,0.68,0.45), emissive=(0.4,0.27,0.14), roughness=0.8)
+def shade(m) = m | mat("silhouettes", color=(0.27,0.2,0.14), emissive=(0.08,0.055,0.03), roughness=0.9)
+def lamp(m) = m | mat("lamps", color=(1,0.94,0.8), emissive=(1,0.85,0.58))
+def turf(m) = m | mat("turf", color=(0.27,0.33,0.16), roughness=1)
+def concrete(m) = m | mat("concrete", color=(0.55,0.53,0.5), roughness=0.95)
+
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+def along_x(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+def along_y(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+def comb(n,s,w,d,t) = [((k//4)*s+((k%4)//2)*w,d*(((k%4+1)//2)%2)) for k in range(4*n)]+[(n*s,0),(n*s,-t),(0,-t)]
+# Everything on a wall is drawn facing -Y with u along +X, then turned: yard (-X, u to -Y), back (+X, u to +Y), far (+Y, u to -X), front (-Y).
+def front(m,x,y) = m | move(x,y,0)
+def back(m,x,y) = m | rot(0,0,90) | move(x,y,0)
+def yard(m,x,y) = m | rot(0,0,-90) | move(x,y,0)
+def far(m,x,y) = m | rot(0,0,180) | move(x,y,0)
+# Horizontal boards l long from z0 to z1, each standing 2.5 cm proud of the seam below it.
+def boarding(l,z0,z1) = extrude2d(comb((z1-z0)//0.17,(z1-z0)/((z1-z0)//0.17),0.145,0.025,0.01),0,l) | rot(180,0,0) | rot(0,-90,0) | move(0,0,z0)
+# A roof slope below a ridge along +X, l long and r wide in plan, falling s for every metre towards -Y, with standing seams.
+def slope(l,r,s) = extrude2d(comb(l//0.55,l/(l//0.55),0.05,0.045,0.05),0,r*sqrt(1+s*s)) | rot(90+atan(s)*180/pi,0,0)
+def pane(o) = union([block(a,b,-0.06,0.02,c,d) for (a,b,c,d) in o])
+# Ochre boards round an opening, with a cornice above and a sill below; then the cream sash: a post, a transom and a glazing bar below it.
+def frame(o) = union([block(a-0.13,b+0.13,-0.055,0.02,c-0.11,d+0.14) for (a,b,c,d) in o]+[block(a-0.18,b+0.18,-0.13,0.02,d+0.13,d+0.19) for (a,b,c,d) in o]+[block(a-0.16,b+0.16,-0.12,0.02,c-0.15,c-0.09) for (a,b,c,d) in o])
+def leaf(a,b,c,d) = union([block(x-0.03,x+0.03,-0.1,0.02,c,d) for x in [a+0.02,(a+b)/2,b-0.02]]+[block(a,b,-0.095,0.02,z-0.025,z+0.025) for z in [c+0.02,c+(d-c)*0.34,c+(d-c)*0.68,d-0.02]])
+def sash(o) = union([leaf(a,b,c,d) for (a,b,c,d) in o])
+def fold(o) = union([block(a,a+0.26,-0.068,0.02,c,d) for (a,b,c,d) in o]+[block(b-0.26,b,-0.068,0.02,c,d) for (a,b,c,d) in o])
+
+# The north range (ridge x 4.2) and the wider cross range at the south end (ridge y 24.6) meet at one ridge height.
+R = 7.3
+E = 4.35
+P = 0.85
+SN = (R-E)/4.2
+SC = (R-E)/5.4
+SP = 1.05/1.8
+_north = [(0,P),(8.39,P),(8.39,E),(4.2,R),(0,E)]
+_cross = [(19.2,P),(30,P),(30,E),(24.6,R),(19.2,E)]
+_porch = [(8.4,P),(12,P),(12,3.3),(10.2,4.35),(8.4,3.3)]
+# Clips a gable's boards under slopes of s from the ridge at (c, z), h to each side.
+def under(c,z,h,s) = [(c-h,z-h*s-1),(c+h,z-h*s-1),(c+h,z-h*s),(c,z),(c-h,z-h*s)]
+core = seam(union([along_y(_north,0,19.4), along_x(_cross,-5.25,8.36), along_x(_porch,-3.65,0.5)]))
+plinth = stone(union([block(0.06,8.33,0.06,20,-1.2,P+0.02), block(-5.19,8.3,19.26,29.94,-1.2,P+0.02), block(-3.59,0.2,8.46,11.94,-1.2,P+0.02)]))
+patches = patch(union([yard(union([block(a,b,-0.02,0.1,c,d) for (a,b,c,d) in [(1.2,2.6,0.2,0.7),(3.4,3.9,0.35,0.86),(12.6,14.4,-0.1,0.6),(16.4,17.4,0.1,0.75)]]),0.04,19.2), yard(union([block(0.8,2.2,-0.02,0.1,0.55,0.86), block(4.6,5.2,-0.02,0.1,0.5,0.8)]),-5.21,30), front(block(2.2,4,-0.02,0.1,-0.1,0.5),0,0.04)]))
+# Two parts, so that boards meeting at a corner are never joined into one solid.
+side_boards = boardwhite(union([
+  yard(boarding(7.2,P,E-0.05),0,19.2), yard(boarding(8.4,P,E-0.05),0,8.4), back(boarding(19.1,P,E-0.05),8.39,0), yard(boarding(3.6,P,3.3),-3.65,12),
+  yard(boarding(10.8,P,E),-5.25,30), yard(boarding(10.8,E,R),-5.25,30) | intersect(along_x(under(24.6,R,6,SC),-6,-4)), back(boarding(10.8,P,E),8.36,19.2), back(boarding(10.8,E,R),8.36,19.2) | intersect(along_x(under(24.6,R,6,SC),7,9)),
+  yard(boarding(3.6,3.3,4.35),-3.65,12) | intersect(along_x(under(10.2,4.35,2.2,SP),-5,-3))]))
+end_boards = boardwhite(union([
+  front(boarding(8.39,P,E),0,0), front(boarding(8.39,E,R),0,0) | intersect(along_y(under(4.2,R,5,SN),-1,1)),
+  far(boarding(13.6,P,E-0.05),8.36,30), front(boarding(5.25,P,E-0.05),-5.25,19.2), front(boarding(3.65,P,3.25),-3.65,8.4), far(boarding(3.65,P,3.25),0,12)]))
+def corner(x,y,z) = block(x-0.09,x+0.09,y-0.09,y+0.09,P,z)
+corners = ochre(union([corner(0.05,0.05,E), corner(8.34,0.05,E), corner(-5.2,19.25,E), corner(-5.2,29.95,E), corner(8.31,29.95,E), corner(-3.6,8.45,3.25), corner(-3.6,11.95,3.25)]))
+water_boards = ochre(union([yard(block(0,7.2,-0.07,0,P-0.06,P+0.05),0,19.2), yard(block(0,8.4,-0.07,0,P-0.06,P+0.05),0,8.4), back(block(0,30,-0.07,0,P-0.06,P+0.05),8.39,0), front(block(0,8.39,-0.07,0,P-0.06,P+0.05),0,0), yard(block(0,10.8,-0.07,0,P-0.06,P+0.05),-5.25,30), far(block(0,13.6,-0.07,0,P-0.06,P+0.05),8.36,30), front(block(0,5.25,-0.07,0,P-0.06,P+0.05),-5.25,19.2), front(block(0,3.65,-0.07,0,P-0.06,P+0.05),-3.65,8.4), far(block(0,3.65,-0.07,0,P-0.06,P+0.05),0,12)]))
+
+Z = R+0.12
+roofs = tin(union([
+  yard(slope(25.1,4.75,SN),4.2,24.6) | move(0,0,Z), back(slope(19.7,4.75,SN),4.2,-0.5) | move(0,0,Z), back(slope(5.4,4.1,SN),4.2,19.2) | move(0,0,Z),
+  front(slope(14.7,5.95,SC),-5.8,24.6) | move(0,0,Z), far(slope(14.7,5.95,SC),8.9,24.6) | move(0,0,Z),
+  front(slope(8.2,2.2,SP),-4.05,10.2) | move(0,0,4.45), far(slope(8.2,2.2,SP),4.15,10.2) | move(0,0,4.45)]))
+def crest(a,b,c,d,z) = block(a,b,c,d,z-0.03,z+0.07)
+crests = tin(union([crest(4.12,4.28,-0.5,24.6,Z), crest(-5.8,8.9,24.52,24.68,Z), crest(-4.05,2,10.13,10.27,4.45)]))
+def barge(h,s,z) = [(-h,z-h*s-0.24),(0,z-0.24),(h,z-h*s-0.24),(h,z-h*s-0.02),(0,z-0.02),(-h,z-h*s-0.02)]
+barges = cream(union([along_y(barge(4.75,SN,Z),-0.55,-0.49) | move(4.2,0,0), along_x(barge(5.95,SC,Z),-5.86,-5.79) | move(0,24.6,0), along_x(barge(5.95,SC,Z),8.89,8.96) | move(0,24.6,0), along_x(barge(2.2,SP,4.45),-4.11,-4.04) | move(0,10.2,0),
+  block(-0.5,-0.42,-0.5,19.2,3.86,4.05), block(8.84,8.92,-0.5,19.2,3.86,4.05), block(-5.8,-0.5,18.7,18.78,3.96,4.12), block(-5.8,8.9,30.42,30.5,3.96,4.12)]))
+soffits = cream(union([block(-0.45,0,0,8.4,4.02,4.06), block(-0.45,0,12,19.2,4.02,4.06), block(8.39,8.86,0,19.2,4.02,4.06), block(-5.75,8.85,30,30.44,4.08,4.12), block(-5.75,-0.4,18.75,19.2,4.08,4.12)]))
+gutters = steel(union([tube([(-0.56,-0.5,4),(-0.56,18.7,4)],r=0.065,segs=6), tube([(8.98,-0.5,4),(8.98,18.7,4)],r=0.065,segs=6), tube([(-5.8,30.56,4.06),(8.9,30.56,4.06)],r=0.065,segs=6),
+  tube([(-0.56,0.2,3.95),(-0.13,0.25,3.55),(-0.13,0.25,0)],r=0.045,segs=6), tube([(8.98,0.2,3.95),(8.53,0.25,3.55),(8.53,0.25,0)],r=0.045,segs=6), tube([(-5.6,30.56,4),(-5.4,30.13,3.6),(-5.4,30.13,0.6)],r=0.045,segs=6), tube([(8.7,30.56,4),(8.5,30.13,3.6),(8.5,30.13,0.8)],r=0.045,segs=6)]))
+stacks = brick(union([block(4.3,5.1,6.7,7.5,6,8.35), block(4.22,5.18,6.62,7.58,8.2,8.35), block(4.3,5.3,14.4,15.2,6,8.4), block(4.22,5.38,14.32,15.28,8.25,8.4)]))
+stack_caps = dark(union([block(4.2,5.2,6.6,7.6,8.55,8.59), block(4.2,5.4,14.3,15.3,8.6,8.64)]+[box(0.04,0.04,0.25,at=(x,y,8.46)) for (x,y) in [(4.3,6.7),(5.1,6.7),(4.3,7.5),(5.1,7.5),(4.3,14.4),(5.3,14.4),(4.3,15.2),(5.3,15.2)]]))
+# Roof ladders to both stacks, and the snow guard over the porch side.
+roof_steel = dark(union([back(union([block(a-0.02,a+0.02,-4.5,-0.8,0,0.05) for a in [6.9,7.3]]+[block(6.9,7.3,-4.4+i*0.42,-4.36+i*0.42,0.01,0.05) for i in range(9)]),0,0) | rot(0,atan(SN)*180/pi,0) | move(4.2,0,Z+0.02),
+  tube([(-0.05,0.3,E+0.25),(-0.05,8,E+0.25)],r=0.02,segs=6), tube([(-0.05,12.4,E+0.25),(-0.05,18.8,E+0.25)],r=0.02,segs=6)]+[block(-0.09,0.1,y,y+0.04,E,E+0.28) for y in [0.6,2.9,5.2,7.5,12.7,14.8,16.9,18.6]]))
+
+# Windows: the classroom at the yard side and two rooms of the south range are lit.
+_yard1 = [(1.1,2.4,1.75,3.55),(3.5,4.8,1.75,3.55)]
+_yard2 = [(1.5,2.8,1.75,3.55),(4.9,6.2,1.75,3.55)]
+_back = [(1.6+i*3.5,2.9+i*3.5,1.75,3.55) for i in range(5)]
+_backs = [(6,7.3,1.75,3.55)]
+_north_w = [(1.6,2.9,1.75,3.55),(5.4,6.7,1.75,3.55)]
+_attic = [(3.75,4.65,4.95,6.05)]
+_yards = [(1.5,2.8,1.75,3.55),(5,6.3,1.75,3.55)]
+_atticc = [(4.9,5.9,4.95,6.05)]
+_far = [(1.4+i*3.1,2.7+i*3.1,1.75,3.55) for i in range(4)]
+_porchw = [(1.3,2.2,1.9,3.0)]
+frames = ochre(union([yard(frame(_yard1),0,19.2), yard(frame(_yard2),0,8.4), back(frame(_back),8.39,0), back(frame(_backs+_atticc),8.36,19.2), front(frame(_north_w+_attic),0,0), yard(frame(_yards+_atticc),-5.25,30), far(frame(_far),8.36,30), front(frame(_porchw),-3.65,8.4), far(frame(_porchw),0,12), front(frame([(1.9,3.2,1.75,3.55)]),-5.25,19.2)]))
+sashes = cream(union([yard(sash(_yard1),0,19.2), yard(sash(_yard2),0,8.4), back(sash(_back),8.39,0), back(sash(_backs+_atticc),8.36,19.2), front(sash(_north_w+_attic),0,0), yard(sash(_yards+_atticc),-5.25,30), far(sash(_far),8.36,30), front(sash(_porchw),-3.65,8.4), far(sash(_porchw),0,12), front(sash([(1.9,3.2,1.75,3.55)]),-5.25,19.2)]))
+panes_lit = lit(union([yard(pane(_yard1),0,19.2), yard(pane(_yards),-5.25,30), far(pane([(4.5,5.8,1.75,3.55),(7.6,8.9,1.75,3.55)]),8.36,30), front(pane(_porchw),-3.65,8.4)]))
+drapes = drape(union([yard(fold(_yard1),0,19.2), yard(fold(_yards),-5.25,30), far(fold([(4.5,5.8,1.75,3.55),(7.6,8.9,1.75,3.55)]),8.36,30)]))
+shapes = shade(union([yard(union([block(a+0.26,b-0.26,-0.068,0.02,1.75,t) for (a,b,t) in [(1.1,2.4,1.95),(3.5,4.8,1.9)]]+[block(1.6,1.85,-0.07,0.02,1.9,2.35), block(4,4.3,-0.07,0.02,1.88,2.2)]),0,19.2), yard(union([block(1.95,2.2,-0.07,0.02,1.75,2.25), block(5.4,5.85,-0.07,0.02,1.75,2.05)]),-5.25,30)]))
+panes_dark = glass(union([yard(pane(_yard2),0,8.4), back(pane(_back),8.39,0), back(pane(_backs+_atticc),8.36,19.2), front(pane(_north_w+_attic),0,0), yard(pane(_atticc),-5.25,30), far(pane([(1.4,2.7,1.75,3.55),(10.7,12,1.75,3.55)]),8.36,30), far(pane(_porchw),0,12), front(pane([(1.9,3.2,1.75,3.55)]),-5.25,19.2)]))
+curtains = curtain(union([yard(fold(_yard2),0,8.4), back(fold(_back),8.39,0), back(fold(_backs),8.36,19.2), front(fold(_north_w),0,0), far(fold([(1.4,2.7,1.75,3.55),(10.7,12,1.75,3.55)]),8.36,30), front(fold([(1.9,3.2,1.75,3.55)]),-5.25,19.2)]))
+
+# Red double doors in ochre frames: at the end of the porch, at the cross range's yard corner, and a single one at the back.
+def double(a,b,c,d) = union([block(a,(a+b)/2-0.012,-0.06,0.02,c,d), block((a+b)/2+0.012,b,-0.06,0.02,c,d)])
+def ribs(a,b,c,d) = union([block(a+(b-a)*i/10-0.008,a+(b-a)*i/10+0.008,-0.064,-0.05,c+0.06,d-0.06) for i in [1,2,3,4,6,7,8,9]]+[block((a+b)/2-0.02,(a+b)/2+0.02,-0.05,0,c,d)])
+def surround(a,b,c,d) = union([block(a-0.14,a,-0.08,0.02,c,d+0.15), block(b,b+0.14,-0.08,0.02,c,d+0.15), block(a,b,-0.08,0.02,d,d+0.15), block(a-0.2,b+0.2,-0.14,0.02,d+0.15,d+0.21)])
+doors = door(union([yard(double(1.05,2.55,0.95,3.02),-3.65,12), yard(double(8.6,10,0.95,3.02),-5.25,30), back(double(2.4,3.35,0.95,3.02),8.36,19.2)]))
+door_ribs = groove(union([yard(ribs(1.05,2.55,0.95,3.02),-3.65,12), yard(ribs(8.6,10,0.95,3.02),-5.25,30), back(ribs(2.4,3.35,0.95,3.02),8.36,19.2)]))
+door_frames = ochre(union([yard(surround(1.05,2.55,0.95,3.02),-3.65,12), yard(surround(8.6,10,0.95,3.02),-5.25,30), back(surround(2.4,3.35,0.95,3.02),8.36,19.2)]))
+handles = dark(union([yard(block(1.86,1.9,-0.12,-0.06,1.85,2.05),-3.65,12), yard(block(9.36,9.4,-0.12,-0.06,1.85,2.05),-5.25,30), back(block(2.5,2.54,-0.12,-0.06,1.85,2.05),8.36,19.2)]))
+_flight = union([block(-1.05,1.05,-1.2,0,-0.6,0.9)]+[block(-1.05,1.05,-1.5-i*0.3,-1.2-i*0.3,-0.6,0.72-i*0.18) for i in range(3)])
+steps = concrete(union([yard(_flight,-3.65,10.2), yard(_flight,-5.25,20.7), back(_flight | scale(0.85,0.8,1),8.36,22.1)]))
+_rails = union([tube([(x,-0.1,1.8),(x,-1.2,1.8),(x,-2.05,1.3)],r=0.022,segs=6) for x in [-1,1]]+[tube([(x,-0.1,1.35),(x,-1.2,1.35),(x,-2.05,0.85)],r=0.016,segs=6) for x in [-1,1]]+[tube([(x,-1.2,0.8),(x,-1.2,1.8)],r=0.022,segs=6) for x in [-1,1]]+[tube([(x,-2.05,0),(x,-2.05,1.3)],r=0.022,segs=6) for x in [-1,1]])
+rails = steel(union([yard(_rails,-3.65,10.2), yard(_rails,-5.25,20.7)]))
+hoods = tin(union([along_x([(19.5,3.55),(21.9,3.55),(20.7,4.05)],-6.5,-5.2), along_x([(21.2,3.5),(23,3.5),(22.1,3.85)],8.3,9.4)]))
+hood_arms = cream(union([tube([(-5.3,y,2.75),(-6.3,y,3.52)],r=0.035,segs=6) for y in [19.62,21.78]]+[tube([(8.4,y,2.75),(9.25,y,3.48)],r=0.035,segs=6) for y in [21.3,22.9]]))
+lamp_bowls = lamp(union([sphere(0.1,segs=10,rings=8,at=(-3.82,10.2,3.42)), sphere(0.1,segs=10,rings=8,at=(-5.42,20.7,3.42))]))
+lamp_arms = dark(union([cyl(0.05,0.12,axis=x,at=(-3.7,10.2,3.5),segs=8), cyl(0.05,0.12,axis=x,at=(-5.3,20.7,3.5),segs=8), cone(0.13,0.05,0.06,at=(-3.82,10.2,3.53),segs=10), cone(0.13,0.05,0.06,at=(-5.42,20.7,3.53),segs=10)]))
+
+# The root cellar at the NW corner: a turf mound with a vent pipe, behind a 2 m cast concrete wall with the door in it.
+mound = turf(loft([(-0.8,[(2.9*cos(i*pi/8),2.6*sin(i*pi/8)) for i in range(16)]),(0.5,[(2.6*cos(i*pi/8),2.3*sin(i*pi/8)) for i in range(16)]),(1.25,[(1.95*cos(i*pi/8),1.75*sin(i*pi/8)) for i in range(16)]),(1.65,[(1.1*cos(i*pi/8),1*sin(i*pi/8)) for i in range(16)]),(1.75,[(0.3*cos(i*pi/8),0.3*sin(i*pi/8)) for i in range(16)])]) | scale(1,0.85,1) | move(11.7,-1.75,0))
+cellar_wall = concrete(union([block(9.7,13.7,-4.35,-4.1,-0.9,1.75), block(9.7,9.95,-4.2,-3,-0.9,1.2), block(13.45,13.7,-4.2,-3,-0.9,1.2), block(9.62,13.78,-4.42,-4.03,1.75,1.85)]))
+cellar_door = plank(front(union([block(1.45,2.4,-0.05,0,-0.5,1.25), block(1.4,2.45,-0.08,0,1.2,1.3)]+[block(1.45,2.4,-0.07,0,z,z+0.1) for z in [-0.25,0.85]]),9.7,-4.35))
+cellar_vent = steel(union([cyl(0.09,2,at=(11.7,-1.9,2.3),segs=10), cone(0.2,0.04,0.12,at=(11.7,-1.9,3.4),segs=10)]))
+# Boards where the paint has flaked to grey wood, low on the yard side.
+flakes = mat(yard(union([block(a,b,-0.031,0,z,z+0.05) for (a,b,z) in [(0.5,1.1,1.02),(0.8,1.7,1.2),(1.3,1.6,1.38),(3.2,3.5,1.02),(6.4,7.1,1.05),(6.6,6.9,1.22),(7.4,8,1.4)]]),0,19.2),"flaked_boards",color=(0.6,0.575,0.52),roughness=1)

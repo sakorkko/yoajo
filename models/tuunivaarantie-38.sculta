@@ -1,0 +1,142 @@
+# Tuunivaarantie 38, the slate-grey log-boarded house of 2012 between the school and the fields, with its sauna cabin.
+# Origin at the SE corner, +Y west along the south gable, +X north; the balcony gable looks over the fields to +X and the entrance porch is to +Y. The road is to -X.
+# Ground falls from z -0.1 at the road end to -1.0 under the veranda. The north and west sides are from photos of the house, the east from an aerial; the south gable is a guess.
+def grey(m) = m | mat("boards", color=(0.32,0.35,0.38), roughness=0.85)
+def gap(m) = m | mat("board_gaps", color=(0.15,0.165,0.18), roughness=0.95)
+def white(m) = m | mat("white", color=(0.8,0.8,0.78), roughness=0.55)
+def lining(m) = m | mat("white_lining", color=(0.8,0.8,0.77), roughness=0.75)
+def shingle(m) = m | mat("shingles", color=(0.2,0.195,0.205), roughness=0.95)
+def ridge(m) = m | mat("shingle_shadow", color=(0.12,0.117,0.127), roughness=0.95)
+def rail(m) = m | mat("brown_rails", color=(0.45,0.265,0.15), roughness=0.8)
+def deck(m) = m | mat("decking", color=(0.4,0.27,0.19), roughness=0.9)
+def deck_gap(m) = m | mat("deck_gaps", color=(0.18,0.12,0.09), roughness=0.95)
+def terracotta(m) = m | mat("plinth", color=(0.47,0.21,0.14), roughness=0.95)
+def steelblue(m) = m | mat("chimney", color=(0.17,0.24,0.34), roughness=0.5, metallic=0.2)
+def dark(m) = m | mat("dark", color=(0.08,0.085,0.09), roughness=0.55)
+def steel(m) = m | mat("galvanized", color=(0.6,0.62,0.64), metallic=0.35, roughness=0.5)
+def glass(m) = m | mat("glass", color=(0.15,0.19,0.22), emissive=(0.02,0.028,0.035), roughness=0.12)
+def lit(m) = m | mat("lit", color=(0.5,0.42,0.3), emissive=(0.64,0.51,0.31), roughness=0.4)
+def drape(m) = m | mat("lit_curtains", color=(0.45,0.39,0.31), emissive=(0.4,0.31,0.2), roughness=0.8)
+def shade(m) = m | mat("silhouettes", color=(0.27,0.2,0.14), emissive=(0.08,0.055,0.03), roughness=0.9)
+def blind(m) = m | mat("blinds", color=(0.84,0.84,0.81), emissive=(0.05,0.05,0.045), roughness=0.7)
+def lamp(m) = m | mat("lamps", color=(1,0.93,0.76), emissive=(1,0.82,0.52))
+def red(m) = m | mat("sauna_door", color=(0.45,0.17,0.1), roughness=0.8)
+
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+def along_x(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
+def along_y(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+def comb(n,s,w,d,t) = [((k//4)*s+((k%4)//2)*w,d*(((k%4+1)//2)%2)) for k in range(4*n)]+[(n*s,0),(n*s,-t),(0,-t)]
+# Everything on a wall is drawn facing -Y with u along +X, then turned: north (u to +Y), west (u to -X), south (u to -Y).
+def east(m,x,y) = m | move(x,y,0)
+def north(m,x,y) = m | rot(0,0,90) | move(x,y,0)
+def west(m,x,y) = m | rot(0,0,180) | move(x,y,0)
+def south(m,x,y) = m | rot(0,0,-90) | move(x,y,0)
+# Horizontal boards l long from z0 to z1, 2.2 cm proud of the gaps between them.
+def boarding(l,z0,z1) = extrude2d(comb((z1-z0)//0.19,(z1-z0)/((z1-z0)//0.19),0.165,0.022,0.01),0,l) | rot(180,0,0) | rot(0,-90,0) | move(0,0,z0)
+# A roof slope below a ridge along +X, l long and r wide in plan, falling s for every metre towards -Y, and the shadow lines of its shingle courses.
+def slope(l,r,s) = extrude2d([(0,0),(l,0),(l,-0.12),(0,-0.12)],0,r*sqrt(1+s*s)) | rot(90+atan(s)*180/pi,0,0)
+def courses(l,r,s) = union([block(0,l,-0.32*(i+1)-0.022,-0.32*(i+1),-0.02,0.006) for i in range((r*sqrt(1+s*s)-0.1)//0.32)]) | rot(atan(s)*180/pi,0,0)
+def pane(o) = union([block(a,b,-0.05,0.02,c,d) for (a,b,c,d) in o])
+def frame(o) = union([block(a-0.12,b+0.12,-0.045,0.02,c-0.1,d+0.12) for (a,b,c,d) in o]+[block(a-0.14,b+0.14,-0.1,0.02,c-0.13,c-0.08) for (a,b,c,d) in o])
+def leaf(a,b,c,d,p) = union([block(a+(b-a)*i/p-0.035,a+(b-a)*i/p+0.035,-0.08,0.02,c,d) for i in range(p+1)]+[block(a,b,-0.078,0.02,c,c+0.06), block(a,b,-0.078,0.02,d-0.06,d)])
+# A clip under slopes of s from the ridge at (c, z), h to each side.
+def under(c,z,h,s) = [(c-h,z-h*s-1),(c+h,z-h*s-1),(c+h,z-h*s),(c,z),(c-h,z-h*s)]
+
+F = 0.05
+E = 2.8
+S = 0.72
+R = E+4.5*S
+SW = 0.62
+RW = 2.72+2.45*SW
+_gable = [(0,F),(9,F),(9,E),(4.5,R),(0,E)]
+_upper = [(0,2.5),(9,2.5),(9,E),(4.5,R),(0,E)]
+_loggia = [(2,2.75),(7,2.75),(7,3.95),(5,5.4),(4,5.4),(2,3.95)]
+core = gap(union([along_x(_gable,0,9.4), along_x(_upper,9.3,11.7) | cut(along_x(_loggia,9.5,12)), along_y([(0.4,2.45),(5.3,2.45),(5.3,2.72),(2.85,RW),(0.4,2.72)],8.5,12.2)]))
+plinth = terracotta(block(0.05,9.35,0.05,8.95,-1.3,F+0.02))
+side_boards = grey(union([east(boarding(9.4,F,E-0.02),0,0), east(boarding(2.3,2.5,E-0.02),9.4,0), west(boarding(9.4,F,E-0.02),9.4,9), west(boarding(2.3,2.5,E-0.02),11.7,9), west(boarding(4.9,2.45,RW),5.3,12.2) | intersect(along_y(under(2.85,RW,3,SW),11,13))]))
+end_boards = grey(union([
+  south(boarding(9,F,E),0,9), south(boarding(9,E,R),0,9) | intersect(along_x(under(4.5,R,5,S),-1,1)), north(boarding(9,F,2.5),9.4,0),
+  north(boarding(9,2.5,R),11.7,0) | intersect(along_x(under(4.5,R,5,S),11,12)) | cut(along_x(_loggia,11,12))]))
+
+Z = R+0.17
+roof = shingle(union([east(slope(13.4,5.3,S),-0.7,4.5) | move(0,0,Z), west(slope(13.4,5.3,S),12.7,4.5) | move(0,0,Z), north(slope(8.4,3.15,SW),2.85,4.5) | move(0,0,RW+0.15), south(slope(8.4,2.8,SW),2.85,12.9) | move(0,0,RW+0.15), south(slope(3.2,0.36,SW),0.06,12.9) | move(0,0,RW+0.15-2.79*SW)]))
+roof_courses = ridge(union([east(courses(13.4,5.3,S),-0.7,4.5) | move(0,0,Z), west(courses(13.4,5.3,S),12.7,4.5) | move(0,0,Z), north(courses(5,3.15,SW),2.85,7.9) | move(0,0,RW+0.15), south(courses(3.3,3.15,SW),2.85,12.9) | move(0,0,RW+0.15), block(-0.7,12.7,4.42,4.58,Z-0.03,Z+0.03)]))
+def barge(h,s,z,d) = [(-h,z-h*s-d),(0,z-d),(h,z-h*s-d),(h,z-h*s+0.02),(0,z+0.02),(-h,z-h*s+0.02)]
+barges = white(union([along_x(barge(5.3,S,Z,0.27),-0.76,-0.7) | move(0,4.5,0), along_x(barge(5.3,S,Z,0.27),12.7,12.76) | move(0,4.5,0), along_y(barge(3.15,SW,RW+0.15,0.25),12.9,12.96) | move(2.85,0,0),
+  block(-0.7,12.7,-0.8,-0.75,2.27,2.44), block(5.9,12.7,9.75,9.8,2.27,2.44)]))
+def soffit_of(h,s,z) = [(-h,z-h*s-0.16),(0,z-0.16),(h,z-h*s-0.16),(h,z-h*s-0.13),(0,z-0.13),(-h,z-h*s-0.13)]
+soffits = lining(union([along_x(soffit_of(5.28,S,Z),11.7,12.7) | move(0,4.5,0), along_x(soffit_of(5.28,S,Z),-0.7,0) | move(0,4.5,0), along_y(soffit_of(3.13,SW,RW+0.15),12.2,12.9) | move(2.85,0,0), block(9.4,11.6,0.1,8.9,2.45,2.5), block(0.5,5.2,9,12.1,2.4,2.45)]))
+gutters = dark(union([tube([(-0.7,-0.86,2.4),(12.7,-0.86,2.4)],r=0.065,segs=6), tube([(6,9.86,2.4),(12.7,9.86,2.4)],r=0.065,segs=6), tube([(-0.38,9.9,2.36),(-0.38,12.9,2.36)],r=0.06,segs=6), tube([(6.08,9.95,2.36),(6.08,12.9,2.36)],r=0.06,segs=6)]))
+downpipes = white(union([tube([(12.2,9.86,2.35),(12.15,9.75,2.15),(11.85,9.2,1.75),(11.85,9.14,-0.95)],r=0.05,segs=6), tube([(12.2,-0.86,2.35),(12.15,-0.75,2.15),(11.85,-0.2,1.75),(11.85,-0.14,-0.8)],r=0.05,segs=6), tube([(-0.3,12.6,1.95),(-0.1,12.5,1.8),(0.3,12.26,1.5),(0.3,12.26,-0.3)],r=0.045,segs=6), tube([(8.85,9.09,2.35),(8.85,9.09,-0.2)],r=0.055,segs=6)]))
+chimney = steelblue(block(4.4,5.05,4.2,4.85,5.6,7.25))
+chimney_cap = dark(union([block(4.34,5.11,4.14,4.91,7.25,7.3), block(4.48,4.97,4.28,4.77,7.3,7.45), block(4.3,5.15,4.1,4.95,7.45,7.5)]))
+vents = steel(union([cyl(0.09,0.7,at=(x,5.05,6.15),segs=10) for x in [2.6,3.6,6.3]]+[cyl(0.13,0.16,at=(x,5.05,6.55),segs=10) for x in [2.6,3.6,6.3]]))
+# Antenna mast with its dish beside the porch roof.
+mast = steel(union([tube([(-0.35,8.2,2),(-0.35,8.2,8.6)],r=0.025,segs=6), tube([(-0.35,7.6,8.4),(-0.35,8.8,8.4)],r=0.012,segs=6), tube([(-0.35,7.8,8.1),(-0.35,8.6,8.1)],r=0.012,segs=6)]+[tube([(-0.65,7.65+i*0.22,8.4),(-0.05,7.65+i*0.22,8.4)],r=0.008,segs=6) for i in range(6)]))
+dish = steelblue(cone(0.4,0.1,0.14,segs=18) | rot(0,-65,0) | move(-0.55,8.2,5))
+
+# White corner boards and posts; the veranda is open in its middle bay, the porch in its northern one.
+def post(x,y,z0,z1) = union([block(x-0.075,x+0.075,y-0.075,y+0.075,z0,z1), block(x-0.11,x+0.11,y-0.11,y+0.11,z1-0.12,z1)])
+posts = white(union([post(11.6,y,-0.1,2.5) for y in [0.1,3.1,5.9,8.9]]+[post(x,12.1,-0.1,2.45) for x in [0.5,2.6,5.2]]+[block(x-0.08,x+0.08,y-0.08,y+0.08,F-0.05,E-0.1) for (x,y) in [(0.05,0.05),(0.05,8.95),(9.35,8.95),(9.35,0.05)]]+[block(11.64,11.75,y-0.07,y+0.07,2.5,E-0.05) for y in [0.05,8.95]]))
+beams = white(union([block(9.4,11.75,y-0.03,y+0.03,2.42,2.52) for y in [0,9]]+[block(11.68,11.75,0,9,2.42,2.52), block(0.4,5.3,12.17,12.24,2.37,2.47), block(5.27,5.34,9,12.2,2.37,2.47), block(0.36,0.43,9,12.2,2.37,2.47)]))
+decks = deck(union([block(9.35,11.75,-0.05,9.05,F-0.12,F), block(0.35,5.35,8.95,12.25,F-0.12,F)]+[block(11.75,11.79,-0.05,9.05,-0.35-i*0.17,-0.2-i*0.17) for i in range(5)]+[block(9.35,11.79,y-0.02,y+0.02,-0.35-i*0.17,-0.2-i*0.17) for (y,i) in [(-0.05,0),(-0.05,1),(-0.05,2),(-0.05,3),(-0.05,4),(9.05,0),(9.05,1),(9.05,2),(9.05,3),(9.05,4)]]+[block(0.35,5.35,12.25,12.29,-0.35-i*0.17,-0.2-i*0.17) for i in range(3)]+[block(5.35,5.39,9,12.29,-0.35-i*0.17,-0.2-i*0.17) for i in range(3)]+[block(0.31,0.35,9,12.29,-0.35-i*0.17,-0.2-i*0.17) for i in range(2)]
+  +[block(11.79+i*0.32,12.11+i*0.32,3.2,5.8,-1.3,F-0.2-i*0.2) for i in range(4)]+[block(2.8,5,12.29+i*0.32,12.61+i*0.32,-1,F-0.2-i*0.2) for i in range(3)]))
+deck_core = deck_gap(union([block(9.4,11.74,0,9,-1.3,-0.1), block(0.4,5.3,9,12.24,-1.1,-0.1)]))
+# A railing bay from u 0 to l: brown boards between white rails.
+def bay(l) = union([block(i*l/(l//0.13)+0.012,(i+1)*l/(l//0.13)-0.012,-0.012,0.012,F+0.14,F+0.86) for i in range(l//0.13)])
+def bars(l) = union([block(0,l,-0.035,0.035,F+0.86,F+0.93), block(0,l,-0.03,0.03,F+0.08,F+0.14)])
+rail_boards = rail(union([north(bay(2.85),11.6,0.17), north(bay(2.85),11.6,5.97), east(bay(2.1),9.42,0.05), east(bay(2.1),9.42,8.95), east(bay(1.95),0.58,12.1), north(bay(2.95),5.25,9.05), north(bay(2.95),0.45,9.05), north(block(0.05,4.95,-0.02,0.02,2.95,3.6),11.62,2)]))
+rail_whites = white(union([north(bars(2.85),11.6,0.17), north(bars(2.85),11.6,5.97), east(bars(2.1),9.42,0.05), east(bars(2.1),9.42,8.95), east(bars(1.95),0.58,12.1), north(bars(2.95),5.25,9.05), north(bars(2.95),0.45,9.05),
+  # The balcony's surround and rails.
+  north(union([block(-0.08,5.08,-0.05,0.02,2.68,2.92), block(-0.08,5.08,-0.07,0.05,3.6,3.72), block(-0.1,0.02,-0.05,0.02,2.7,3.98), block(4.98,5.1,-0.05,0.02,2.7,3.98), block(2.42,2.58,-0.05,0.02,2.9,3.62)]),11.7,2),
+  along_x([(1.9,3.95),(3.96,5.44),(5.04,5.44),(7.1,3.95),(7,3.95),(5,5.36),(4,5.36),(2,3.95)],11.68,11.74)]))
+balcony_slits = ridge(north(union([block(0.12*i+0.1,0.12*i+0.108,-0.024,0,2.95,3.6) for i in range(40)]),11.62,2))
+balcony_lining = lining(union([along_x([(2,2.75),(7,2.75),(7,3.92),(5,5.36),(4,5.36),(2,3.92)],9.45,9.52), block(9.5,11.68,1.97,2.03,2.75,3.95), block(9.5,11.68,6.97,7.03,2.75,3.95), along_x([(2,3.9),(4,5.34),(5,5.34),(7,3.9),(7,3.98),(5,5.42),(4,5.42),(2,3.98)],9.5,11.68)]))
+balcony_floor = deck(block(9.5,11.66,2,7,2.72,2.8))
+
+# Openings. West: the big window, the front door and a small window in the porch. North: a window and two doors under the veranda. East and south: plain windows.
+_w = [(2.1,3.7,0.75,2.3)]
+_ws = [(6.4,7,1.35,2.15)]
+_n = [(1.2,2.9,0.75,2.3),(5.3,6.9,0.75,2.3)]
+_e = [(1.3,2.5,1,2.2),(4.6,5.8,1,2.2),(7,7.6,1.5,2.2)]
+_s = [(1.3,2.6,1,2.25),(5.9,7.2,1,2.25)]
+_so = [(3.9,5.1,3.7,4.9)]
+_no = [(1.1,2,2.8,4.75)]
+frames = white(union([west(frame(_w+_ws),9.4,9), north(frame(_n),9.4,0), east(frame(_e),0,0), south(frame(_s+_so),0,9), west(leaf(2.1,3.7,0.75,2.3,2),9.4,9), west(leaf(6.4,7,1.35,2.15,1),9.4,9), north(union([leaf(1.2,2.9,0.75,2.3,2), leaf(5.3,6.9,0.75,2.3,2)]),9.4,0), east(union([leaf(1.3,2.5,1,2.2,2), leaf(4.6,5.8,1,2.2,2), leaf(7,7.6,1.5,2.2,1)]),0,0), south(union([leaf(1.3,2.6,1,2.25,2), leaf(5.9,7.2,1,2.25,2), leaf(3.9,5.1,3.7,4.9,2)]),0,9), north(frame(_no),9.52,2)]))
+panes_lit = lit(union([west(pane(_w),9.4,9), north(pane(_n),9.4,0), east(pane([(4.6,5.8,1,2.2)]),0,0), north(pane(_no),9.52,2)]))
+drapes = drape(union([west(union([block(2.1,2.4,-0.056,0,0.75,2.3), block(3.42,3.7,-0.056,0,0.75,2.3)]),9.4,9), north(union([block(1.2,1.45,-0.056,0,0.75,2.3), block(6.65,6.9,-0.056,0,0.75,2.3)]),9.4,0), east(union([block(4.6,4.85,-0.056,0,1,2.2), block(5.55,5.8,-0.056,0,1,2.2)]),0,0)]))
+shapes = shade(union([west(union([block(2.4,3.42,-0.055,0,0.75,0.95), block(2.75,3.1,-0.056,0,0.9,1.3)]),9.4,9), north(union([block(1.45,2.9,-0.055,0,0.75,1), block(2.2,2.6,-0.056,0,0.95,1.35), block(5.3,6.65,-0.055,0,0.75,0.9), block(5.6,5.75,-0.056,0,0.9,1.6)]),9.4,0)]))
+panes_dark = glass(union([west(pane(_ws),9.4,9), east(pane([(7,7.6,1.5,2.2)]),0,0), south(pane(_so),0,9)]))
+blinds = blind(union([east(pane([(1.3,2.5,1,2.2)]),0,0), south(pane(_s),0,9)]))
+def leaf_door(u) = union([block(u-0.14,u,-0.05,0.02,F,2.27), block(u+0.92,u+1.06,-0.05,0.02,F,2.27), block(u,u+0.92,-0.05,0.02,2.13,2.27), block(u,u+0.92,-0.035,0.02,F,2.13), block(u+0.14,u+0.78,-0.05,0,F+0.2,F+0.95)])
+def door_light(u) = union([block(u+0.22,u+0.7,-0.045,0,1.3,1.75), cyl(0.24,0.045,axis=y,at=(u+0.46,-0.0225,1.75),segs=16)])
+def door_bars(u) = union([block(u+0.44,u+0.48,-0.055,0,1.3,1.99), block(u+0.22,u+0.7,-0.055,0,1.51,1.55), block(u+0.22,u+0.7,-0.055,0,1.73,1.77)])
+doors = white(union([west(leaf_door(4.75),9.4,9), west(door_bars(4.75),9.4,9), north(leaf_door(3.6),9.4,0), north(door_bars(3.6),9.4,0)]))
+door_lights = lit(union([west(door_light(4.75),9.4,9), north(door_light(3.6),9.4,0)]))
+door_knobs = dark(union([west(block(4.8,4.86,-0.11,-0.03,1.05,1.12),9.4,9), north(block(4.4,4.46,-0.11,-0.03,1.05,1.12),9.4,0)]))
+# Lanterns by the doors, on the veranda's back wall, and over the balcony's edge.
+lantern_glass = lamp(union([west(block(4.16,4.3,-0.2,-0.08,1.85,2.08),9.4,9), north(block(7.4,7.54,-0.2,-0.08,1.85,2.08),9.4,0), north(block(3.12,3.26,-0.2,-0.08,1.85,2.08),9.4,0)]))
+lantern_iron = dark(union([west(union([cone(0.14,0.03,0.1,segs=8,at=(4.23,-0.14,2.13)), block(4.21,4.25,-0.14,0,2.15,2.18), block(4.17,4.29,-0.19,-0.09,1.81,1.85)]),9.4,9), north(union([cone(0.14,0.03,0.1,segs=8,at=(x,-0.14,2.13)) for x in [7.47,3.19]]+[block(x-0.02,x+0.02,-0.14,0,2.15,2.18) for x in [7.47,3.19]]),9.4,0)]))
+
+# Against the west wall: the heat pump in its slatted cover on a white stand, a cabinet, a bicycle and its rack. On the veranda: a table and chairs.
+pump_cover = steel(union([block(7.4,8.3,9.2,9.75,z,z+0.055) for z in [0.35,0.43,0.51,0.59,0.67,0.75,0.83]]+[block(7.42,8.28,9.22,9.73,0.32,0.36)]))
+pump_core = dark(union([block(7.45,8.25,9.24,9.7,0.36,0.9), along_y([(7.32,0.95),(8.38,0.95),(8.38,1),(7.32,1)],9.14,9.85)]))
+pump_stand = white(union([block(x-0.03,x+0.03,y-0.03,y+0.03,-1,0.34) for (x,y) in [(7.5,9.3),(8.2,9.3),(7.5,9.68),(8.2,9.68)]]+[block(7.47,8.23,9.65,9.71,-0.25,-0.2), block(5.5,5.75,9.05,9.5,-0.7,1.05)]))
+bike_dark = dark(union([torus(0.33,0.022,segs=18,rings=6) | rot(0,90,0) | move(5.7,y,-0.42) for y in [9.95,11.02]]+[block(5.63,5.77,10.12,10.38,0.2,0.26)]))
+bike_frame = steel(union([tube([(5.7,9.95,-0.42),(5.7,10.35,-0.45),(5.7,10.25,0.2)],r=0.017,segs=6), tube([(5.7,9.95,-0.42),(5.7,10.3,-0.05),(5.7,10.85,0.05)],r=0.017,segs=6), tube([(5.7,10.35,-0.45),(5.7,10.85,-0.02)],r=0.017,segs=6), tube([(5.7,11.02,-0.42),(5.7,10.82,0.25),(5.45,10.72,0.32)],r=0.017,segs=6), tube([(5.7,10.82,0.25),(5.95,10.72,0.32)],r=0.017,segs=6)]))
+chairs = dark(union([block(10.1,10.9,6.5,7.7,F+0.7,F+0.74)]+[block(x-0.02,x+0.02,y-0.02,y+0.02,F,F+0.7) for (x,y) in [(10.15,6.55),(10.85,6.55),(10.15,7.65),(10.85,7.65)]]+[union([block(x,x+0.5,y,y+0.5,F+0.4,F+0.44), block(x,x+0.5,y+k,y+k+0.04,F+0.4,F+0.95), block(x+0.02,x+0.06,y+0.02,y+0.06,F,F+0.4), block(x+0.44,x+0.48,y+0.44,y+0.48,F,F+0.4), block(x+0.44,x+0.48,y+0.02,y+0.06,F,F+0.4), block(x+0.02,x+0.06,y+0.44,y+0.48,F,F+0.4)]) for (x,y,k) in [(10.2,5.8,0),(10.2,7.95,0.46)]]))
+
+# The sauna cabin on the lawn: a low gable with a balustered porch looking back at the house (+Y); its floor is at z -0.95.
+G = -0.95
+sauna_core = gap(along_x([(-12.8,G-0.1),(-9.7,G-0.1),(-9.7,1.35),(-10.45,1.7),(-12.8,0.95)],18.2,23.6))
+sauna_boards = grey(union([west(boarding(5.4,G,1.3),23.6,-9.7), east(boarding(5.4,G,0.95),18.2,-12.8), south(boarding(3.1,G,1.68),18.2,-9.7) | intersect(along_x([(-13,-2),(-9.6,-2),(-9.6,1.3),(-10.45,1.7),(-13,0.89)],17,19)), north(boarding(3.1,G,1.68),23.6,-12.8) | intersect(along_x([(-13,-2),(-9.6,-2),(-9.6,1.3),(-10.45,1.7),(-13,0.89)],23,25))]))
+sauna_roof = shingle(along_x([(-13.3,0.78),(-10.45,1.71),(-7.75,0.86),(-7.75,0.98),(-10.45,1.83),(-13.3,0.9)],17.8,24))
+sauna_eaves = dark(union([along_x([(-13.3,0.72),(-10.45,1.65),(-7.75,0.8),(-7.75,0.99),(-10.45,1.84),(-13.3,0.91)],x,x+0.05) for x in [17.75,24]]+[block(17.8,24,-7.77,-7.71,0.8,0.97)]))
+sauna_trim = white(union([ block(18.2,23.6,-8.18,-8.06,0.72,0.86)]+[block(x-0.06,x+0.06,-8.18,-8.06,G,0.75) for x in [18.26,20.2,21.3,23.54]]+[block(x-0.06,x+0.06,-9.75,-9.63,G,1.2) for x in [18.24,23.56]]
+  +[block(a,b,-8.16,-8.08,z,z+0.06) for (a,b,z) in [(18.3,20.15,G+0.12),(18.3,20.15,G+0.78),(21.35,23.5,G+0.12),(21.35,23.5,G+0.78)]]+[cyl(0.035,0.62,segs=6,at=(18.42+i*0.17,-8.12,G+0.47)) for i in range(11)]+[cyl(0.035,0.62,segs=6,at=(21.47+i*0.17,-8.12,G+0.47)) for i in range(12)]+[block(x-0.02,x+0.06,-9.7,-8.12,z,z+0.06) for (x,z) in [(18.24,G+0.12),(18.24,G+0.78),(23.52,G+0.12),(23.52,G+0.78)]]))
+sauna_frames = white(west(union([frame([(0.7,1.5,G+1,G+1.75),(4,4.7,G+1,G+1.75)]), leaf(0.7,1.5,G+1,G+1.75,2), leaf(4,4.7,G+1,G+1.75,2), block(2.33,2.45,-0.05,0,G,G+2), block(3.25,3.37,-0.05,0,G,G+2), block(2.33,3.37,-0.05,0,G+1.95,G+2.07)]),23.6,-9.7))
+sauna_glow = lit(west(pane([(0.7,1.5,G+1,G+1.75),(4,4.7,G+1,G+1.75)]),23.6,-9.7))
+sauna_door = red(west(block(2.45,3.25,-0.04,0,G,G+1.95),23.6,-9.7))
+sauna_rails = rail(union([block(a,b,-8.18,-8.06,G+0.84,G+0.88) for (a,b) in [(18.32,20.14),(21.36,23.48)]]))
+sauna_deck = deck(union([block(18.15,23.65,-9.7,-8.02,G-0.75,G), block(20.3,21.2,-8.02,-7.65,G-0.75,G-0.2)]))
+sauna_flue = steel(union([cyl(0.08,0.9,at=(22,-11.2,1.75),segs=10), cone(0.14,0.03,0.08,at=(22,-11.2,2.26),segs=10)]))

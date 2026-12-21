@@ -1,0 +1,55 @@
+# Finnish reindeer (poro). Z-up metres, origin at ground between hooves, front towards +Y (game -Z).
+def coat(m) = m | mat("coat", color=(0.40, 0.35, 0.30), roughness=0.92)
+def pale(m) = m | mat("pale", color=(0.74, 0.70, 0.64), roughness=0.94)
+def dark(m) = m | mat("hoof", color=(0.14, 0.12, 0.11), roughness=0.85)
+def bone(m) = m | mat("antler", color=(0.56, 0.50, 0.42), roughness=0.76)
+
+def ell(rx, ry, rz, px, py, pz) = sphere(1, segs=12, rings=8) | scale(rx, ry, rz) | move(px, py, pz)
+
+# Compact thick torso with slightly higher shoulders than hindquarters.
+_body = (
+  ell(0.26, 0.54, 0.24, 0, -0.04, 1.00)
+  | add(ell(0.25, 0.30, 0.25, 0, 0.34, 1.03))
+  | add(ell(0.24, 0.28, 0.22, 0, -0.44, 0.98))
+)
+body = coat(_body | smooth(45))
+
+# Pale winter neck ruff, chest mane, belly highlight and short rump/tail.
+ruff = pale(
+  ell(0.19, 0.23, 0.24, 0, 0.52, 1.08)
+  | add(ell(0.15, 0.18, 0.19, 0, 0.62, 1.18))
+  | add(ell(0.20, 0.16, 0.17, 0, -0.60, 0.97))
+  | add(ell(0.06, 0.10, 0.08, 0, -0.71, 1.04))
+  | smooth(45)
+)
+
+# Sloped neck, head and ears facing +Y (ears rotated at origin before moving).
+_neck = tube([(0, 0.36, 1.05), (0, 0.58, 1.19), (0, 0.78, 1.33)], r=0.145)
+_head = (
+  ell(0.105, 0.19, 0.10, 0, 0.88, 1.35)
+  | add(ell(0.068, 0.13, 0.068, 0, 1.02, 1.29))
+)
+_earL = sphere(1, segs=8, rings=6) | scale(0.032, 0.045, 0.095) | rot(22, -32, 0) | move(-0.11, 0.77, 1.44)
+_earR = _earL | mirror(x)
+head = coat(_neck | add(_head) | add(_earL) | add(_earR) | smooth(45))
+muzzle = dark(ell(0.058, 0.068, 0.052, 0, 1.11, 1.27) | smooth(40))
+
+# Swept-back branching reindeer antlers (symmetric).
+_beam = (
+  tube([(0.055, 0.80, 1.43), (0.14, 0.71, 1.56), (0.23, 0.59, 1.72), (0.26, 0.66, 1.88)], r=0.021)
+  | add(tube([(0.12, 0.72, 1.54), (0.14, 0.90, 1.58), (0.09, 1.02, 1.62)], r=0.015))
+  | add(tube([(0.20, 0.63, 1.67), (0.31, 0.56, 1.77)], r=0.014))
+  | add(tube([(0.24, 0.64, 1.80), (0.19, 0.50, 1.90)], r=0.013))
+  | add(tube([(0.25, 0.66, 1.85), (0.31, 0.72, 1.95)], r=0.012))
+)
+antlers = bone(_beam | mirror(x) | smooth(40))
+
+# Four slightly tapered legs planted at z = 0, dark lower fetlocks/hooves.
+_front = tube([(0.16, 0.40, 0.98), (0.16, 0.42, 0.56)], r=0.058) | add(tube([(0.16, 0.42, 0.58), (0.16, 0.42, 0.14)], r=0.041))
+_rear = tube([(0.16, -0.44, 0.96), (0.16, -0.52, 0.56)], r=0.064) | add(tube([(0.16, -0.52, 0.58), (0.16, -0.45, 0.14)], r=0.043))
+legs = coat((_front | add(_rear)) | mirror(x) | smooth(40))
+
+hooves = dark(
+  cyl(0.050, 0.16, segs=10, at=[(-0.16, 0.42, 0.08), (0.16, 0.42, 0.08), (-0.16, -0.45, 0.08), (0.16, -0.45, 0.08)])
+  | smooth(35)
+)

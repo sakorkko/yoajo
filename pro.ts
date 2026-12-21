@@ -23,7 +23,7 @@ type Controls={gas:boolean,brake:boolean,hand:boolean,input:number,lift?:number,
 
 // What the car carries over between steps besides its velocity: turning rate, rear wheel surface speed, felt
 // acceleration along and across the car, and the driver's hands and foot.
-export const body={yaw:0,wheel:0,ax:0,ay:0,hands:0,foot:0}
+export const body={yaw:0,wheel:0,ax:0,ay:0,hands:0,foot:0,sway:0}
 // How much faster than the car the driven wheels turn, in m/s; it revs the engine past the road speed.
 export const wheelspin=(v:{speed:number,pro?:Spec})=>v.pro?Math.max(0,Math.abs(body.wheel)-Math.abs(v.speed)):0
 const {damp,clamp,smoothstep}=MathUtils
@@ -45,6 +45,10 @@ export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas,brake,hand,inp
   // 40°, the other way closes it, and neither holds it on the throttle or lets it close off it. A pulled handbrake
   // overrides that and can spin the car.
   const drift=x>1?Math.abs(v.slip):0,held=hand?0:smoothstep(drift,.12,.22)*smoothstep(Math.abs(v.speed),2,5)
+  // The weight still leans the way the car slid a moment ago. Steering hard the other way lets it go: the nose swings
+  // through the middle on it and throws the car into the opposite slide.
+  s.sway=damp(s.sway,x>1?v.slip:0,1.5,dt)
+  const fling=hand?0:smoothstep(-s.hands*Math.sign(s.sway),.7,.95)*smoothstep(Math.abs(s.sway),.03,.15)*smoothstep(Math.abs(v.speed),3,7)
   // With the wheel left alone outside a slide the driver wants to go straight, and lets a fishtail die out.
   const calm=hand?0:1-Math.min(1,Math.abs(s.hands)*2.5)
   s.foot=damp(s.foot,gas?1-Math.max(.25*smoothstep(drift,.38,.8),.92*calm*(1-held)*smoothstep(drift,.03,.2)):0,gas?5:11,dt)
@@ -91,9 +95,9 @@ export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas,brake,hand,inp
   // What the tyres cannot do in time: turn the nose against the course at the pace the keys ask for. Closing the angle
   // starts gently, so that a tap trims it and only a held key flicks the car over.
   const course=(x*ay-y*ax)/Math.max(16,x*x+y*y),side=Math.sign(v.slip),into=s.hands*side
-  const pace=(into>0?1.3*into*(1-drift/(gas?.75:.5)):1.2*into*Math.abs(into))-(1-Math.abs(s.hands))*(gas?0:.5)
-  const home=course+MathUtils.lerp(-clamp(1.8*v.slip,-.5,.5),side*pace,held)
-  s.yaw-=(s.yaw-home)*Math.min(1,MathUtils.lerp(x>4?10*calm:0,16,held)*dt)
+  const pace=(into>0?(1.3+.8*fling)*into*(1-drift/(gas?.75+.5*fling:.5)):(1.2+.8*fling)*into*Math.abs(into))-(1-Math.abs(s.hands))*(gas?0:.5)
+  const guide=Math.max(held,fling),home=course+MathUtils.lerp(-clamp(1.8*v.slip,-.5,.5),side*pace,guide)
+  s.yaw-=(s.yaw-home)*Math.min(1,MathUtils.lerp(x>4?10*calm:0,16-9*fling,guide)*dt)
   const speed=Math.hypot(x,y),loss=(drag+extra+speed*speed*.0018)*dt
   const keep=speed>loss?1-loss/speed:0
   x*=keep;y*=keep

@@ -1,6 +1,6 @@
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
-import {centreSpan, kerbOffset, outer, paint, point} from './stage.js'
+import {bounds, centreSpan, kerbOffset, outer, paint, point} from './stage.js'
 import {boxAlong} from './collide.js'
 import {hedges, inTreeData, type Tree, type TreeKind} from './trees.js'
 import * as THREE from 'three/webgpu'
@@ -596,8 +596,8 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
     addToSection({ x, y, z, sx, sy, h, yaw: u * tau, shade: .78 + ((u * 7) % 1) * .28, kind, near })
   }
 
-  // 2. Random woodland rim outside the CHM coverage so no bare horizon edge shows.
-  for (let gx = -520; gx < 2450; gx += rimStep) for (let gz = -1650; gz < 550; gz += rimStep) {
+  // 2. Random woodland, where the aerial shows any, outside the CHM coverage.
+  for (let gx = bounds.x; gx < bounds.x + bounds.w; gx += rimStep) for (let gz = bounds.z; gz < bounds.z + bounds.h; gz += rimStep) {
     // Skip sections wholly inside the real-tree coverage box.
     if (inTreeData(gx, gz) && inTreeData(gx + rimStep, gz) && inTreeData(gx, gz + rimStep) && inTreeData(gx + rimStep, gz + rimStep)) continue
     for (let i = 0; i < 110; i++) {

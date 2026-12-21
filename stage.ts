@@ -121,42 +121,35 @@ export function point(s:number,o=0){
   return p
 }
 
-// North-up Finnish orthophoto (paakontie.jpg west of 24.824 E, saha-east.jpg east to ~24.840 E).
-export const westBounds={x:-527.936,z:-2460.805,w:2260,h:3010.5}
-export const eastBounds={x:1732.064,z:-2460.805,w:720,h:3010.5}
+// The box of paakontie.avif, the sharper of the two north-up orthophotos. maa.avif covers all of `bounds`.
+export const townBounds={x:-527.936,z:-2460.805,w:2260,h:3010.5}
 // The ground mesh, on a 5 m grid that keeps the town's vertices where they were.
 export const bounds={x:-1502.936,z:-2800.46,w:4320,h:4320}
-export function landCover(photo:HTMLImageElement,eastPhoto?:HTMLImageElement){
-  // Downsampled aerial mask for the distant woodland rim outside the CHM tree data.
-  function raster(img:HTMLImageElement,b:{x:number,z:number,w:number,h:number}){
-    const w=img.width>>2,h=img.height>>2
-    const canvas=document.createElement('canvas')
-    canvas.width=w;canvas.height=h
-    const c=canvas.getContext('2d',{willReadFrequently:true})!
-    c.drawImage(img,0,0,w,h)
-    c.scale(w/b.w,h/b.h)
-    c.translate(-b.x,-b.z)
-    c.lineJoin=c.lineCap='round'
-    c.fillStyle=c.strokeStyle='#ff0000'
-    function clearing(coords:number[][],width:number){
-      c.beginPath()
-      for(const [x,z] of coords)c.lineTo(x,z)
-      c.lineWidth=width;c.stroke()
-    }
-    clearing(town.bridge,11)
-    clearing(town.river,11);c.fill()
-    for(const {coords,profile:{half,shoulder}} of roads)clearing(coords,2*(half+shoulder)+6)
-    return {w,h,b,pixels:c.getImageData(0,0,w,h).data}
+export function landCover(photo:HTMLImageElement){
+  // Downsampled aerial mask for the distant woodland outside the CHM tree data.
+  const canvas=document.createElement('canvas')
+  const w=canvas.width=photo.width>>1,h=canvas.height=photo.height>>1
+  const c=canvas.getContext('2d',{willReadFrequently:true})!
+  c.drawImage(photo,0,0,w,h)
+  c.scale(w/bounds.w,h/bounds.h)
+  c.translate(-bounds.x,-bounds.z)
+  c.lineJoin=c.lineCap='round'
+  c.fillStyle=c.strokeStyle='#ff0000'
+  function clearing(coords:number[][],width:number){
+    c.beginPath()
+    for(const [x,z] of coords)c.lineTo(x,z)
+    c.lineWidth=width;c.stroke()
   }
-  const west=raster(photo,westBounds)
-  const east=eastPhoto?raster(eastPhoto,eastBounds):undefined
-  return (p:{x:number,z:number})=>{
-    const r=p.x>=eastBounds.x&&east?east:west
-    const x=Math.floor((p.x-r.b.x)/r.b.w*r.w)
-    const y=Math.floor((p.z-r.b.z)/r.b.h*r.h)
-    if(x<0||y<0||x>=r.w||y>=r.h)return false
-    const i=4*(y*r.w+x)
-    return r.pixels[i+1]>r.pixels[i]*1.05&&r.pixels[i+1]>r.pixels[i+2]*.94&&r.pixels[i+1]<130
+  clearing(town.bridge,11)
+  clearing(town.river,11);c.fill()
+  for(const {coords,profile:{half,shoulder}} of roads)clearing(coords,2*(half+shoulder)+6)
+  for(const [,,footprint] of town.buildings){clearing(footprint,6);c.fill()}
+  const {data}=c.getImageData(0,0,w,h)
+  return ({x,z}:{x:number,z:number})=>{
+    const u=Math.floor((x-bounds.x)/bounds.w*w),v=Math.floor((z-bounds.z)/bounds.h*h)
+    if(u<0||v<0||u>=w||v>=h)return false
+    const [r,g,b]=data.subarray(4*(v*w+u))
+    return g>r*1.05&&g>b*.94&&g<130
   }
 }
 // Spatial index of raised winter snowbank triangles for exact trail height queries.
@@ -246,7 +239,7 @@ export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:numbe
   return tex
 }
 
-export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTMLImageElement){
+export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTMLImageElement){
   const names=['asphalt','asphalt-n','grass_ground','asphalt-worn','gravel','gravel-packed','gravel-n','woodchips'] as const
   const maps=Object.fromEntries(await Promise.all(names.map(async name=>{
       const tex=await new T.TextureLoader().loadAsync('./'+name+'.avif')
@@ -261,7 +254,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
     tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping
     return tex
   }
-  const map=makeAerial(photo),eastMap=makeAerial(eastPhoto)
+  const map=makeAerial(photo),landMap=makeAerial(landPhoto)
   const {w,h,x,z}=bounds
   // 5 m between vertices, fine enough to follow the banks the roads are graded into, and 20 m in the tiles away from
   // roads and shores. The frustum-culled tiles share one vertex and normal buffer, so normals stay seamless at their edges.
@@ -295,16 +288,12 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,eastPhoto:HTML
   land.computeVertexNormals()
   const landMaterial=new T.MeshStandardNodeMaterial({roughness:1})
   // Placed by world position, so that the road verges can fade into the same ground.
-  const atWest=positionWorld.xz.sub(vec2(westBounds.x,westBounds.z)).div(vec2(westBounds.w,westBounds.h)),place=vec2(atWest.x,atWest.y.oneMinus())
-  const atEast=positionWorld.xz.sub(vec2(eastBounds.x,eastBounds.z)).div(vec2(eastBounds.w,eastBounds.h)),placeEast=vec2(atEast.x,atEast.y.oneMinus())
-  const aerial=positionWorld.x.lessThan(eastBounds.x).select(texture(map,place),texture(eastMap,placeEast))
+  const within=(b:typeof bounds)=>{const p=positionWorld.xz.sub(vec2(b.x,b.z)).div(vec2(b.w,b.h));return vec2(p.x,p.y.oneMinus())}
+  const place=within(townBounds),{x:u,y:v}=place
+  const aerial=u.greaterThan(0).and(u.lessThan(1)).and(v.greaterThan(0)).and(v.lessThan(1)).select(texture(map,place),texture(landMap,within(bounds)))
   const turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb
-  const water=smoothstep(.018,.049,aerial.b.sub(aerial.g))
   const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g))
-  const grass=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77))
-  const ripples=texture(maps.grass_ground,place.mul(vec2(50,1100))).r
-  // The photo's blue is water only upstream of the mapped river; in town it is tree shadow, and grass grows there.
-  const summer=mix(grass,vec3(.11,.26,.38).add(ripples.mul(.13)),water.mul(positionWorld.z.lessThan(-1150).and(positionWorld.x.lessThan(1080)).select(1,0)))
+  const summer=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77))
   // Snow shades a little with the photo, so woods and clearings still read from afar.
   const cover=mix(summer,white.mul(aerial.g.mul(.4).add(.78)),snow)
   landMaterial.colorNode=cover

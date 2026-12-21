@@ -10,7 +10,7 @@ import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike} from './car.js'
 import {bays,guardRails,streetLamps,trees,yardProps} from './placement.js'
 import {addNature} from './nature.js'
-import {ground,landCover,westBounds,eastBounds} from './stage.js'
+import {ground,landCover,townBounds,bounds} from './stage.js'
 import {streets} from './streets.js'
 import {sideRoads} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
@@ -112,13 +112,13 @@ fsBtn.onclick=()=>{
 }
 fsHint.onclick=()=>fsHint.hidden=true
 const world=el<HTMLCanvasElement>('world'),dialog=el<HTMLDialogElement>('map'),garage=el('garage')
-const photo=new Image(),eastPhoto=new Image(),logo=new Image()
+const photo=new Image(),landPhoto=new Image(),logo=new Image()
 logo.src='./salmela.webp'
 photo.src='./paakontie.avif'
-eastPhoto.src='./saha-east.avif'
+landPhoto.src='./maa.avif'
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true})
 const initRenderer=renderer.init()
-await Promise.all([photo.decode(),eastPhoto.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),initRenderer])
+await Promise.all([photo.decode(),landPhoto.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),initRenderer])
 await loaded(.8,'planting')
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
@@ -131,7 +131,7 @@ function resize(){
 }
 resize()
 window.addEventListener('resize',resize)
-const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,eastPhoto),addNature(scene,trees,landCover(photo,eastPhoto))])
+const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,landPhoto),addNature(scene,trees,landCover(landPhoto))])
 await loaded(.88,'paving')
 const paving=sideRoads(scene,floor)
 await loaded(.9,'placing')
@@ -531,20 +531,21 @@ const atlas=el<HTMLCanvasElement>('atlas')
 atlas.height=Math.round(atlas.width*region.h/region.w)
 const help=el('description')
 put(help,'mapHint')
-const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455]] as const
-// Pre-render the static radar map layer once so per-frame updates only blit and draw the marker.
-const radarPad=220,radarBox={x:region.x-radarPad,z:region.z-radarPad,w:region.w+radarPad*2,h:region.h+radarPad*2}
-let radarBg:HTMLCanvasElement|undefined
-function getRadarBg(){
-  if(radarBg)return radarBg
-  radarBg=document.createElement('canvas')
-  radarBg.width=Math.ceil(radarBox.w);radarBg.height=Math.ceil(radarBox.h)
+const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Nelostie',-830,150],['Itäpuolentie',1560,-1850]] as const
+// The radar's static layer, a metre per pixel and 800 m across, drawn again when the marker nears its edge. So most
+// updates only blit it and draw the marker. The radar shows 220 m around.
+const radarBg=document.createElement('canvas'),radarAt={x:Infinity,z:0}
+radarBg.width=radarBg.height=800
+function getRadarBg({x,z}:{x:number,z:number}){
+  if(Math.max(Math.abs(x-radarAt.x),Math.abs(z-radarAt.z))<180)return radarBg
+  radarAt.x=x;radarAt.z=z
   const rc=radarBg.getContext('2d')!
-  rc.fillStyle='#080d1f';rc.fillRect(0,0,radarBg.width,radarBg.height)
-  rc.translate(-radarBox.x,-radarBox.z)
+  rc.setTransform(1,0,0,1,0,0)
+  rc.fillStyle='#080d1f';rc.fillRect(0,0,800,800)
+  rc.translate(400-x,400-z)
   rc.globalAlpha=.28
-  rc.drawImage(photo,westBounds.x,westBounds.z,westBounds.w,westBounds.h)
-  rc.drawImage(eastPhoto,eastBounds.x,eastBounds.z,eastBounds.w,eastBounds.h)
+  rc.drawImage(landPhoto,bounds.x,bounds.z,bounds.w,bounds.h)
+  rc.drawImage(photo,townBounds.x,townBounds.z,townBounds.w,townBounds.h)
   rc.globalAlpha=1
   rc.lineJoin='round';rc.lineCap='round'
   for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
@@ -562,8 +563,8 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
   if(full){
     c.scale(scale,scale);c.translate(-area.x,-area.z)
     c.globalAlpha=.65
-    c.drawImage(photo,westBounds.x,westBounds.z,westBounds.w,westBounds.h)
-    c.drawImage(eastPhoto,eastBounds.x,eastBounds.z,eastBounds.w,eastBounds.h)
+    c.drawImage(landPhoto,bounds.x,bounds.z,bounds.w,bounds.h)
+    c.drawImage(photo,townBounds.x,townBounds.z,townBounds.w,townBounds.h)
     c.globalAlpha=1
     c.lineJoin='round';c.lineCap='round'
     for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
@@ -573,7 +574,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
   }else{
     c.translate(w*.5,h*.57);c.rotate(-heading);c.scale(scale,scale)
     c.translate(-p.x,-p.z)
-    c.drawImage(getRadarBg(),radarBox.x,radarBox.z,radarBox.w,radarBox.h)
+    c.drawImage(getRadarBg(p),radarAt.x-400,radarAt.z-400)
   }
   if(full){
     c.fillStyle='white';c.font='800 '+19/scale+'px Barlow'

@@ -2,6 +2,7 @@ Yöajo – Tervola
 
 Finnish speech generated with eSpeak NG.
 Sampled sound effects (engines, tyres, wind, horns, snowplough, reindeer) generated with ElevenLabs.
+Night radio songs "Pakkasyö" (two versions) made with Suno.
 
 Lynx Shredder RE model based on BRP’s 2024 photos and specifications.
 https://www.brplynx.com/fi/fi/mallit/aiemmat-mallit/2024/shredder.html

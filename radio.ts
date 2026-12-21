@@ -20,6 +20,10 @@ const melody = [
   [0, 0, 71, 0, 69, 0, 0, 0],
 ]
 
+// The playlist: the recorded songs in turn, then one round of the synthesised tune above.
+const songs = ['pakkasyo-1', 'pakkasyo-2']
+const round = 32 * 8
+
 type Webkit = typeof globalThis & { webkitAudioContext?: typeof AudioContext }
 
 // Create on a user gesture. The radio stays silent until setPlaying(true).
@@ -108,6 +112,13 @@ export function createRadio() {
     }
   }
 
+  // Streamed, and fetched only once the radio is on.
+  const song = new Audio()
+  audio.createMediaElementSource(song).connect(master)
+  song.onended = song.onerror = () => { track++; start() }
+
+  let playing = false
+  let track = 0
   let timer: ReturnType<typeof setInterval> | undefined
   let index = 0
   let next = -1
@@ -118,19 +129,37 @@ export function createRadio() {
     while (next < now + 0.2) {
       step(index++, next)
       next += eighth
+      if (index % round === 0) {
+        clearInterval(timer)
+        track++
+        return start()
+      }
     }
   }
 
+  function start() {
+    if (!playing) return
+    const name = songs[track % (songs.length + 1)]
+    if (!name) {
+      timer = setInterval(schedule, 75)
+      return
+    }
+    const src = `./sounds/${name}.mp3`
+    if (song.getAttribute('src') !== src) song.src = src
+    song.play().catch(() => {})
+  }
+
   function setPlaying(on: boolean) {
-    if (on === (timer !== undefined)) return
+    if (on === playing) return
+    playing = on
     master.gain.setTargetAtTime(on ? 0.28 : 0, audio.currentTime, 0.045)
     if (on) {
       audio.resume().catch(() => {})
-      schedule()
-      timer = setInterval(schedule, 75)
+      start()
     } else {
       clearInterval(timer)
-      timer = undefined
+      // Let the fade finish first.
+      setTimeout(() => { if (!playing) song.pause() }, 200)
     }
   }
 

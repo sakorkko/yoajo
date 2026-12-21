@@ -237,4 +237,6 @@ export const houses:Record<number,Look>={
   386:['home','siding',0xeae9e3,0xa83e36,0xf2f2ee,2.8,.3],
   // Kirkkokuja (bus shelter)
   193:['shed','siding',0x7a8070,0x5a3e38,0xf0efe8,2.2,.3],
+  // Hakalantie (bus shelter)
+  192:['shed','siding',0x7a8070,0x5a3e38,0xf0efe8,2.2,.3],
 }

@@ -18,6 +18,7 @@ import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
 import {createMode} from './mode.js'
+import {nearby} from './nearby.js'
 import type {Input,Ride,RideName} from './rides.js'
 import type {RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
@@ -144,6 +145,8 @@ addSmoke(scene,[...chimneys,paljuFlue])
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
+const attachNear=nearby(scene,camera.far)
+function draw(){attachNear(camera.position);renderer.render(scene,camera)}
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
@@ -338,7 +341,7 @@ function ensurePhoto(){
   return photoLoad??=import('./photo.js').then(m=>(photoMode=m.createPhoto({
     canvas:world,camera,renderer,hud:el('hud'),groundHeight,
     anchor:()=>walker.active?walker.pos:v.pos,
-    render:()=>renderer.render(scene,camera),
+    render:draw,
     close:()=>mode.show(),
   })))
 }
@@ -738,7 +741,7 @@ function hud({rpm,label}:ReturnType<Ride['engine']>){
   el('speed').textContent=String(Math.round(Math.abs(v.speed)*3.6)).padStart(3,'0')
 }
 function render(dt:number){
-  if(mode.open==='photo'){photoMode?.update(dt);renderer.render(scene,camera);return}
+  if(mode.open==='photo'){photoMode?.update(dt);draw();return}
   const {held}=mode,gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=held('Space')
   const steer=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),shift=held('ShiftLeft','ShiftRight')
   const input:Input=walker.active?coast:{gas,brake,hand:slide,steer,shift}
@@ -823,7 +826,7 @@ function render(dt:number){
   tracks.update(v,contacts,walker)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
   syncLamps()
-  renderer.render(scene,camera)
+  draw()
 }
 // Precompile one representative per unique material/instancing/shadow layout so every pipeline is ready without walking all 1,800 meshes.
 // Hidden meshes (the other rides, the walker) are shown for the warm-up too; otherwise their first appearance compiles for seconds.

@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {cameraPosition,diffuseColor,distance,float,instancedBufferAttribute,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,smoothstep,texture,vec2,vec4} from 'three/tsl'
 import type {Vehicle} from './driving.js'
-import {paint} from './stage.js'
+import {bounds,paint} from './stage.js'
 import type {Contact} from './trails.js'
 
 // Right-hand headlamp and tail-lamp centres of each player car, in glb space.
@@ -18,13 +18,13 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   })
   const halo=new T.SpriteMaterial({map:glow,color:0xffc777,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.75})
   const haloPos=new Float32Array(lamps.length*3)
-  const spillW=2600,spillH=2048
+  const spillW=bounds.w,spillH=bounds.h
   const canvas=paint(2048,2048,c=>{
     c.fillStyle='black';c.fillRect(0,0,2048,2048)
     c.save();c.scale(2048/spillW,2048/spillH)
     for(let i=0;i<lamps.length;i++){
       const p=lamps[i]
-      const x=p.x+150,z=p.z+1330
+      const x=p.x-bounds.x,z=p.z-bounds.z
       const pool=c.createRadialGradient(x,z,0,x,z,19)
       pool.addColorStop(0,'#ffb25d');pool.addColorStop(.42,'#ba8144');pool.addColorStop(1,'#00000000')
       c.fillStyle=pool;c.fillRect(x-19,z-19,38,38)
@@ -41,7 +41,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   scene.add(halos)
   canvas.wrapS=canvas.wrapT=T.ClampToEdgeWrapping
   // Bake distant lamp pools into the paving and the grass beside it. Only nearby lamps need real-time specular.
-  const spill=texture(canvas,vec2(positionLocal.x.add(150).div(spillW),positionLocal.z.negate().add(718).div(spillH))).rgb
+  const spill=texture(canvas,vec2(positionLocal.x.sub(bounds.x).div(spillW),positionLocal.z.sub(bounds.z).div(spillH).oneMinus())).rgb
   for(const material of paving)material.emissiveNode=spill.mul(diffuseColor.rgb).mul(1.12)
   const lights=Array.from({length:3},()=>{
     const light=new T.PointLight(0xffc285,0,27,2)

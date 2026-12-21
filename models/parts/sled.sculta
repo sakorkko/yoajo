@@ -1,0 +1,119 @@
+# The Gen5 / Radien² platform under both player sleds, in millimetres: body, tank, tunnel, seat, steering and the shared tools.
+# build-models.mjs puts this file in front of a model whose first line is "# uses parts/sled.sculta". Parts in a sled's own
+# colour are shapes here, `<name>_shape()`, which the model paints.
+units("mm")
+smooth(32)
+def coal(m) = m | mat("carbon",color=(.075,.078,.088),roughness=.5)
+def black(m) = m | mat("rubber",color=(.022,.023,.028),roughness=.72)
+def grey(m) = m | mat("slate",color=(.13,.133,.145),roughness=.58)
+def alloy(m) = m | mat("alloy",color=(.66,.67,.69),roughness=.34,metallic=.75)
+def red(m) = m | mat("anodised",color=(.75,.03,.03),roughness=.35)
+def side(poly,u,w) = extrude2d(poly,u,w) | rot(90,0,0) | rot(0,0,90)
+def front(poly,a,b) = extrude2d(poly,-b,-a) | rot(90,0,0)
+def both(m) = m | mirror(x)
+
+# Lofts along Y through (x,z) sections, front first. Bodywork lists half sections from the centreline and is mirrored.
+def skin(rows) = loft([(-y,half) for (y,half) in rows]) | rot(90,0,0)
+
+# Lettering is cut from a skin too, so it follows the curves. `h` is its height and `t` its tilt; both sides read forwards.
+_turbo = extrude2d([(-10.35,-3),(-7.95,-3),(-6.95,-2.2),(-6.5,-.4),(-6.8,0),(-6.3,.4),(-5.85,2.2),(-6.45,3),(-8.85,3),(-9.85,2.2),(-10.3,.4),(-10,0),(-10.5,-.4),(-10.95,-2.2)],0,300,holes=[[(-9.43,-1.7),(-8.22,-1.7),(-7.93,-.5),(-9.12,-.5)],[(-8.88,.5),(-7.68,.5),(-7.38,1.7),(-8.57,1.7)]]) | add(extrude2d([(-6.45,-3),(-3.25,-3),(-2.25,-2.2),(-1.73,-.1),(-2.32,.7),(-4.13,.7),(-3.9,1.6),(-1.3,1.6),(-.95,3),(-4.95,3),(-5.88,-.7),(-3.27,-.7),(-3.5,-1.6),(-6.1,-1.6)],0,300)) | add(extrude2d([(-.95,-3),(1.45,-3),(2.45,-2.2),(3.55,2.2),(2.95,3),(.55,3),(-.45,2.2),(-1.55,-2.2)],0,300,holes=[[(0,-1.6),(1.2,-1.6),(2,1.6),(.8,1.6)]])) | add(extrude2d([(5.65,-3),(7.05,-3),(7.6,-.8),(8.1,-.8),(8.25,-3),(9.75,-3),(9.58,-.5),(10.42,.1),(10.95,2.2),(10.35,3),(7.15,3)],0,300,holes=[[(7.92,.5),(9.13,.5),(9.43,1.7),(8.22,1.7)]]))
+def mark(m,h,v,w,t) = m | scale(h/6,h/6,1) | rot(0,0,t) | rot(90,0,0) | rot(0,0,90) | move(120,v,w) | add(m | scale(h/6,h/6,1) | rot(0,0,-t) | rot(90,0,0) | rot(0,0,-90) | move(-120,v,w))
+
+# Hood. Panels are cut from the same skin a few millimetres proud, which leaves the seams between them.
+def hood(d) = skin([(1246+d,[(0,604),(58,606),(88+d,620),(82+d,642),(46,654+d),(0,657+d)]),(1200+d,[(0,590),(140,592),(180+d,620),(168+d,660),(90,694+d),(0,702+d)]),(1120,[(0,590),(205,592),(234+d,640),(206+d,722),(104,768+d),(0,777+d)]),(1000,[(0,590),(232,592),(256+d,652),(216+d,798),(112,876+d),(0,889+d)]),(900,[(0,590),(222,592),(250+d,670),(207+d,890),(118,978+d),(0,990+d)]),(800,[(0,590),(215,592),(238+d,706),(190+d,962),(158,1022+d),(0,1032+d)]),(600,[(0,600),(210,610),(228+d,750),(196+d,944),(166,998+d),(0,1006+d)]),(440,[(0,600),(200,610),(222+d,750),(190+d,926),(150,980+d),(0,988+d)]),(185,[(0,600),(150,610),(176+d,750),(148+d,846),(108,892+d),(0,900+d)])]) | mirror(x)
+shell = black(hood(-6) | intersect(side([(1238,650),(1150,620),(930,655),(820,860),(600,900),(300,800),(170,700),(170,1100),(1300,1100)],-300,300)))
+emblem = black(cyl(26,10,segs=24) | rot(-52,0,0) | move(0,1206,700))
+ring = alloy(torus(21,3,segs=24,rings=6) | rot(-52,0,0) | move(0,1212,706))
+
+# Nose, belly and bumper.
+def belly(d) = skin([(1226+d,[(0,560),(100,566),(135+d,590),(120,604),(0,606)]),(1160,[(0,468-d),(120,476),(200+d,560),(202+d,606),(0,610)]),(1040,[(0,430-d),(130,440),(236+d,540),(240+d,622),(0,630)]),(930,[(0,405-d),(140,420),(232+d,540),(236+d,642),(0,650)]),(880,[(0,400-d),(130,420),(200+d,540),(206+d,656),(0,664)])]) | mirror(x)
+pan = coal(belly(0))
+cheek = both(black(belly(4) | intersect(side([(1240,560),(1085,570),(960,556),(930,700),(1240,700)],100,300))))
+reflector = both(belly(9) | intersect(side([(960,622),(1000,634),(1076,616),(1016,590)],200,300)) | mat("amber",color=(1,.42,.04),emissive=(.2,.05,0)))
+grille = black(belly(4) | intersect(front([(-120,555),(120,555),(100,490),(0,470),(-100,490)],1000,1300)))
+slats = coal(belly(9) | intersect(both(front([(-1,476),(96,494),(98,500),(-1,482)],1000,1300) | array(5,step=(0,0,14)))))
+bumper = grey(sheet([[(-218,1110,588),(-150,1214,580),(-60,1270,576),(60,1270,576),(150,1214,580),(218,1110,588)],[(-196,1090,566),(-140,1196,556),(-56,1244,552),(56,1244,552),(140,1196,556),(196,1090,566)]],t=14))
+skid = coal(side([(860,372),(980,362),(1050,436),(900,420)],-110,110))
+bulkhead = alloy(side([(640,400),(700,330),(880,330),(930,420),(900,560),(790,640),(690,520)],-128,128))
+
+# Knee panels around the engine; the front edge flares into the wheel arch.
+def wall(y,a,b,c,e,f,g,h) = (y,[(140,264),(a,268),(b,330),(c,450),(e,650),(f,745),(g,860),(h,972),(140,972)])
+def pod(d) = skin([wall(880,262+d,274+d,288+d,300+d,292+d,246+d,184+d),wall(740,300+d,322+d,338+d,346+d,332+d,272+d,196+d),wall(600,304+d,336+d,362+d,368+d,348+d,288+d,205+d),wall(450,305+d,345+d,374+d,378+d,356+d,296+d,214+d),wall(300,302+d,342+d,368+d,374+d,350+d,290+d,214+d),wall(150,262+d,292+d,306+d,310+d,296+d,250+d,190+d)])
+sides = both(black(pod(0) | intersect(side([(310,302),(500,293),(590,275),(640,400),(700,570),(760,715),(830,765),(806,800),(744,968),(570,958),(450,918),(300,888),(215,832),(190,700),(165,565),(322,440)],140,500))))
+arch = both(coal(pod(5) | intersect(side([(312,302),(500,294),(588,278),(637,400),(697,570),(757,715),(828,764),(808,786),(690,684),(600,436),(530,350),(318,342)],140,500))))
+door = both(coal(pod(5) | intersect(side([(324,350),(526,358),(592,436),(677,682),(498,734),(420,530),(330,440)],140,500))))
+latches = both(black(box(26,76,30) | bevel(sharp,5) | rot(-22,0,0) | move(364,622,600))) | add(both(black(box(26,76,30) | bevel(sharp,5) | rot(-22,0,0) | move(358,560,432))))
+well = both(black(side([(620,540),(700,560),(960,570),(930,690),(836,850),(640,900)],90,212)))
+exhaust = pipe(34,27,90) | rot(0,12,0) | move(-244,520,276) | mat("steel",color=(.3,.29,.28),roughness=.5,metallic=.7)
+
+# Fuel tank and console between the knees, with gauge, switches and filler cap.
+def tank(d) = skin([(500,[(0,560),(205+d,570),(212+d,780),(150,960+d),(0,985+d)]),(210,[(0,560),(200+d,570),(204+d,740),(130,886+d),(0,912+d)]),(110,[(0,560),(190+d,570),(192+d,720),(112,850+d),(0,880+d)]),(0,[(0,560),(164+d,570),(166+d,690),(96,780+d),(0,806+d)]),(-110,[(0,560),(140+d,565),(142+d,650),(100,720+d),(0,735+d)])]) | mirror(x)
+fuel = coal(tank(0))
+flank = both(black(tank(5) | intersect(side([(-96,650),(20,700),(168,820),(196,640),(160,566),(60,566)],100,300))))
+recess = both(black(tank(9) | intersect(side([(60,706),(108,734),(132,718),(126,684),(96,676)],100,300))))
+cap = black(cyl(46,34,segs=8) | bevel(top_rim,8) | rot(14,0,0) | move(0,262,926))
+gauge = black(box(276,152,34) | bevel(sharp,10) | rot(11,0,0) | move(0,660,1010))
+display = box(248,122,6) | rot(11,0,0) | move(0,657,1031) | mat("lcd",color=(.02,.08,.09),emissive=(.04,.23,.27))
+pads = both(black(box(66,250,12) | bevel(sharp,4) | rot(8,0,0) | move(108,480,1000)))
+
+# Tunnel is open below, as on the real sled, so the belt shows inside it.
+def tunnel_shape() = both(side([(-1340,662),(-764,617),(0,578),(190,556),(300,440),(300,322),(-100,366),(-700,452),(-860,505),(-1340,600)],212,222))
+def lid_shape() = side([(-1340,668),(-764,623),(0,584),(190,560),(190,550),(0,570),(-764,609),(-1340,654)],-222,222)
+heat = alloy(side([(-1300,640),(-764,598),(100,556),(100,550),(-764,590),(-1300,632)],-170,170))
+def ribs_shape() = both(side([(-560,520),(-430,560),(-418,556),(-548,516)],222,226) | array(4,step=(0,72,-14)))
+def ridges_shape() = both(box(74,16,8) | bevel(sharp,3) | move(96,-1230,664) | array(6,step=(0,66,-5)))
+spine = black(side([(-1330,672),(-764,628),(-760,618),(-1330,660)],-26,26))
+rivets = both(alloy(cyl(6,4,segs=8,axis=x,at=(224,-680,478)) | array(9,step=(0,84,-11.5))))
+links = both(black(tube([(172,-1170,664),(172,-1160,690),(172,-1080,684),(172,-1070,656)],r=9) | array(2,step=(0,262,-21))))
+def drive_loop_shape() = both(tube([(226,20,330),(226,95,268),(226,160,254),(226,230,270),(226,312,312)],r=11))
+
+# Running boards: an outer rail, a mid rail and slanted rungs over open snow.
+def board_shape() = both(tube([(222,-806,612),(232,-792,590),(292,-712,466),(300,-690,456),(364,-60,374),(368,300,326)],r=13))
+def rail_in_shape() = both(tube([(258,-690,458),(292,-60,376),(296,300,328)],r=6))
+def rungs_shape() = both(tube([(222,-655,450),(300,-620,447)],r=7) | array(4,step=(2,130,-17)) | add(tube([(222,-120,384),(358,-76,378)],r=7) | array(4,step=(0,102,-13.5))))
+def teeth_shape() = both(cone(8,3,14,segs=6) | move(302,-660,462) | array(6,step=(9.6,100,-13)) | add(cone(8,3,14,segs=6) | move(362,-40,382) | array(5,step=(1,70,-9.4))))
+toe = both(alloy(tube([(300,140,362),(300,206,436),(300,310,426)],r=11)))
+footwell = both(black(side([(40,360),(300,330),(310,440),(170,560),(60,460)],214,232)))
+
+# Seat in two layers with a side bolster and a stitched seam.
+bench = black(skin([(60,[(0,560),(166,565),(168,650),(120,742),(0,760)]),(-100,[(0,560),(166,565),(170,640),(150,696),(0,708)]),(-440,[(0,590),(166,592),(170,690),(140,748),(0,756)]),(-610,[(0,600),(166,604),(168,700),(132,768),(0,778)]),(-700,[(0,606),(158,610),(160,650),(130,690),(0,700)]),(-742,[(0,612),(120,614),(126,640),(100,664),(0,670)])]) | mirror(x))
+crease = both(grey(side([(-640,648),(-560,690),(-330,690),(-120,640),(-330,680),(-560,680)],168,173)))
+def seat(d) = skin([(58+d,[(0,752),(60+d,753),(70+d,762),(56,770+d),(0,774+d)]),(0,[(0,706),(100+d,708),(116+d,740),(88,766+d),(0,770+d)]),(-100,[(0,690),(128+d,694),(142+d,738),(108,770+d),(0,776+d)]),(-280,[(0,690),(130+d,694),(148+d,752),(112,793+d),(0,800+d)]),(-390,[(0,712),(92+d,718),(108+d,776),(80,806+d),(0,812+d)]),(-452-d,[(0,762),(34+d,764),(44+d,782),(34,796+d),(0,800+d)])]) | mirror(x)
+cushion = coal(seat(0))
+stitch = both(alloy(tube([(56,57,771),(88,0,767),(108,-100,771),(112,-280,794),(80,-390,807),(34,-452,797)],r=1.8)))
+
+# Rear housing, tail lamp and snow flap.
+housing = coal(skin([(-1222,[(0,650),(205,652),(214,660),(200,668),(0,672)]),(-1310,[(0,640),(212,642),(222,672),(196,706),(0,712)]),(-1370,[(0,640),(212,640),(220,668),(190,704),(0,708)]),(-1410,[(0,650),(200,650),(206,664),(180,682),(0,684)])]) | mirror(x))
+lampR = both(side([(-1416,664),(-1366,696),(-1366,704),(-1420,672)],60,196)) | mat("taillight",color=(1,.03,.08),emissive=(1,0,0))
+flap = black(sheet([[(-200,-1390,640),(-205,-1480,628),(-150,-1575,606)],[(0,-1390,652),(0,-1480,644),(0,-1590,618)],[(200,-1390,640),(205,-1480,628),(150,-1575,606)]],t=8))
+
+# Belt outlines are arcs around their corners (y,z) between two angles; lugs stand on it.
+def arc(y,z,a,b,n,r) = [(y-r*sin(a+(b-a)*i/n),z-r*cos(a+(b-a)*i/n)) for i in range(n+1)]
+def lug(a,b,y) = side([(y-15,76),(y+15,76),(y+6,40),(y+1,6),(y-7,2),(y-9,40)],a,b)
+def fin(x) = box(9,44,64) | move(x,-617,40)
+
+# Skid frame: drilled rails, torque arms, two shocks, limiter strap and wheels.
+def slot(y,z,w) = [(y,z),(y+w,z),(y+w-8,z+17),(y-8,z+17)]
+strap = both(black(tube([(40,-20,360),(40,20,200)],r=6)))
+def coil(x,y,z,dx,dy,dz,r,n) = tube([(x+dx*i/n+r*cos(i*.9),y+dy*i/n+r*sin(i*.9)*dz/sqrt(dy*dy+dz*dz),z+dz*i/n-r*sin(i*.9)*dy/sqrt(dy*dy+dz*dz)) for i in range(n+1)],r=5)
+center_coil = black(coil(0,-228,160,0,84,158,32,44))
+def bracket_shape() = both(side([(-850,505),(-846,460),(-836,365),(-804,365),(-740,440),(-712,452),(-712,500)],200,212))
+_wheel = pipe(96,78,30) | rot(0,90,0) | add(cyl(26,34,segs=16,axis=x)) | add(box(16,150,26) | radial(3,axis=x,r=0))
+
+# Skis with raised edges, keel, carbide runner, and saddle.
+def ski(y,w,h,e) = (y,[(-w,h+e),(-w*.9,h+e),(-w*.78,h+9),(w*.78,h+9),(w*.9,h+e),(w,h+e),(w*.8,h),(15,h),(9,h-14),(-9,h-14),(-15,h),(-w*.8,h)])
+_carbide = alloy(box(7,420,8) | move(0,960,3))
+_saddle = black(side([(830,22),(860,84),(1010,84),(1090,46),(1270,40),(1290,96),(1316,96),(1330,40)],-24,24))
+
+# Steering: tall riser, bar, grips, controls and the mountain strap.
+riser = black(tube([(0,424,980),(0,336,1146)],r=17)) | add(both(black(tube([(30,424,980),(30,336,1146)],r=9))))
+cables = both(black(tube([(150,340,1166),(90,392,1136),(46,452,1080),(38,456,985)],r=5)))
+def bar(m) = m | group("bars",pivot=(0,336,1150))
+clamp = bar(coal(box(92,48,40) | bevel(sharp,8) | move(0,336,1154)))
+grips = bar(both(black(tube([(214,307,1163),(352,262,1138)],r=17))))
+flanges = bar(both(coal(tube([(208,309,1164),(214,307,1163)],r=25))))
+controls = bar(both(coal(box(54,58,50) | bevel(sharp,10) | rot(0,0,-16) | move(176,322,1168))))
+master = bar(coal(box(66,48,40) | bevel(sharp,8) | move(-168,352,1196)))
+kill = bar(red(cyl(13,20,segs=12,at=(174,312,1200))))
+levers = bar(both(black(tube([(180,346,1158),(240,350,1150),(338,308,1130)],r=6))))
+hoop = bar(black(tube([(-62,336,1160),(-68,332,1216),(-40,328,1278),(-26,328,1288),(26,328,1288),(40,328,1278),(68,332,1216),(62,336,1160)],r=13)))

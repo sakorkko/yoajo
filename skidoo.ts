@@ -16,11 +16,20 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number):Ri
   tail.position.set(0,.7,1.58)
   group.add(lamp,lamp.target,tail)
 
-  // Each half of the belt is one straight run and a half turn around an axle.
+  // The belt runs around these [z, y] corners at one radius: rail bend, idler, top carrier, driver and rail tip.
+  // Every corner gives an arc and the straight run that follows it.
   const lug=paddle.children[0] as T.Mesh
   const lugs=new T.InstancedMesh(lug.geometry,lug.material,44)
   group.remove(paddle);group.add(lugs)
-  const run=idler.position.z,radius=.108,half=run+Math.PI*radius
+  const {z:run,y:axle}=idler.position,radius=axle-paddle.position.y
+  const corners=[[.28,axle],[run,axle],[.82,.375],[-.13,.38],[.08,.235]]
+  const runs=corners.map(([z,y],i)=>{const [u,w]=corners[(i+1)%5];return {z,y,a:Math.atan2(w-y,u-z),l:Math.hypot(u-z,w-y)}})
+  let length=0
+  const belt=runs.flatMap(({z,y,a,l},i)=>{
+    const from=runs[(i+4)%5].a,turn=T.MathUtils.euclideanModulo(a-from,2*Math.PI),at=length,straight=at+turn*radius
+    length=straight+l
+    return [{at,z,y,a:from,bend:1/radius,go:0},{at:straight,z,y,a,bend:0,go:1}]
+  })
   const matrix=new T.Matrix4()
   const contacts=[...[left,right].map(({position:{x,z}}):Contact=>[x,z,.07,SKI]),[0,run-.2,trackWidth,TRACK] satisfies Contact]
   let phase=0
@@ -37,14 +46,12 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number):Ri
       group.rotation.set(v.lift*.38,0,lean)
       group.position.y=idler.position.z*Math.sin(group.rotation.x)+Math.abs(lean)*.25
       idler.rotation.x-=travelled/radius
-      phase=(phase+travelled+half*2)%(half*2)
+      phase=(phase+travelled+length)%length
       for(let i=0;i<lugs.count;i++){
-        const s=(phase+i*2*half/lugs.count)%(half*2)
-        const d=s%half,arc=Math.max(0,d-run)/radius
-        const a=s<half?arc:Math.PI+arc
-        matrix.makeRotationX(-a)
-        const z=s<half?Math.min(d,run):Math.max(0,run-d)
-        matrix.setPosition(0,.173-.144*Math.cos(a),z+.144*Math.sin(a))
+        const s=(phase+i*length/lugs.count)%length
+        const {at,z,y,a:from,bend,go}=belt.findLast(b=>b.at<=s)!
+        const a=from+(s-at)*bend,d=(s-at)*go,sin=Math.sin(a),cos=Math.cos(a)
+        matrix.makeRotationX(-a).setPosition(0,y+d*sin-radius*cos,z+d*cos+radius*sin)
         lugs.setMatrixAt(i,matrix)
       }
       lugs.instanceMatrix.needsUpdate=true

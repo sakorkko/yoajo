@@ -620,7 +620,7 @@ function render(dt:number){
       if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
     }
   }else if(!dragging)orbit+=dt*.23
-  trial.update(dt,v)
+  trial.update(dt,v,camera)
   updateActionHint()
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)

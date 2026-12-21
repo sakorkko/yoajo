@@ -47,20 +47,36 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
       g.addColorStop(0,'#0000');g.addColorStop(1,'#fffc')
       c.fillStyle=g;c.fillRect(0,0,w,h)
     })})
-  const pillar=new T.BoxGeometry(.3,7,.3).translate(0,3.5,0)
-  const gate=new T.Group(),left=new T.Mesh(pillar,glow),right=new T.Mesh(pillar,glow)
-  const bar=new T.Mesh(new T.BoxGeometry(1,.3,.3).translate(0,7,0),glow),wall=new T.Mesh(new T.PlaneGeometry(1,1).translate(0,.5,0),curtain)
-  gate.add(left,right,bar,wall);gate.visible=false;scene.add(gate)
+  const pillar=new T.BoxGeometry(.3,7,.3).translate(0,3.5,0),topBar=new T.BoxGeometry(1,.3,.3).translate(0,7,0),panel=new T.PlaneGeometry(1,1).translate(0,.5,0)
+  const makeGate=(frame:T.MeshBasicMaterial,sheet:T.MeshBasicMaterial)=>{
+    const group=new T.Group(),left=new T.Mesh(pillar,frame),right=new T.Mesh(pillar,frame)
+    const bar=new T.Mesh(topBar,frame),wall=new T.Mesh(panel,sheet)
+    group.add(left,right,bar,wall);group.visible=false;scene.add(group)
+    return {group,left,right,bar,wall,frame,sheet}
+  }
+  const activeGate=makeGate(glow,curtain)
+  const nextGlow=glow.clone(),nextCurtain=curtain.clone()
+  nextGlow.opacity=.28;nextCurtain.opacity=.18
+  const previewGate=makeGate(nextGlow,nextCurtain)
+  const look=new T.Vector3()
   const gates=checkpoints(route.gates)
   let ride='',active=false,next=0,time=0,done=false,home:{pos:T.Vector3,angle:number}|undefined
   const key=()=>`yoajo.best.tervolan-kierros.${ride}`
   const best=()=>Number(localStorage.getItem(key()))||0
+  function placeGate(m:ReturnType<typeof makeGate>,i:number){
+    const g=gates[i]
+    if(!g){m.group.visible=false;return}
+    const finish=i===gates.length-1
+    m.group.position.set(g.x,g.y,g.z);m.group.rotation.y=-g.angle
+    m.left.position.x=-g.half;m.right.position.x=g.half
+    m.bar.scale.x=m.wall.scale.x=g.half*2;m.wall.scale.y=7
+    m.frame.color.set(finish?0xff438e:0x56fff0);m.sheet.color.copy(m.frame.color)
+    m.group.visible=true
+  }
   function show(){
-    const g=gates[next],finish=next===gates.length-1
-    gate.position.set(g.x,g.y,g.z);gate.rotation.y=-g.angle
-    left.position.x=-g.half;right.position.x=g.half
-    bar.scale.x=wall.scale.x=g.half*2;wall.scale.y=7
-    glow.color.set(finish?0xff438e:0x56fff0);curtain.color.copy(glow.color)
+    placeGate(activeGate,next)
+    placeGate(previewGate,next+1)
+    el('trial').classList.toggle('finish',next===gates.length-1)
   }
   function menu(){
     el('trialStart').innerHTML=`${route.name}<small>${best()?clock(best()):'No time yet'}</small>`
@@ -69,14 +85,15 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     const [x,z]=route.start,g=gates[0]
     begin(x,z,Math.cos(nearest(x,z).street.angle-Math.atan2(g.x-x,z-g.z))<0)
     active=true;next=0;time=-3;done=false;home=undefined
-    show();gate.visible=true
+    show()
     el('trial').hidden=false;el('trial').classList.remove('done')
     el('trialName').textContent=route.name
     el('trialBest').textContent=best()?'Best '+clock(best()):'No best yet'
   }
   function quit(){
-    active=false;gate.visible=false
+    active=false;activeGate.group.visible=previewGate.group.visible=false
     el('trial').hidden=el('countdown').hidden=true
+    el('trial').classList.remove('finish')
   }
   el('trialStart').onclick=start
   el('retry').onclick=()=>{if(active)start()}
@@ -86,7 +103,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     ride(name:string){ride=name;quit();menu()},
     quit,
     target:()=>active&&!done?gates[next]:undefined,
-    update(dt:number,v:Vehicle){
+    update(dt:number,v:Vehicle,cam?:T.Camera){
       if(!active)return
       time+=dt
       el('countdown').hidden=time>.8
@@ -99,12 +116,30 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
       }else if(advance(gates,next,v.pos)>next&&++next<gates.length)show()
       curtain.opacity=.6+.25*Math.sin(time*5)
       if(next===gates.length){
-        done=true;gate.visible=false
+        done=true;activeGate.group.visible=previewGate.group.visible=false
         const old=best(),record=!old||time<old
         if(record)localStorage.setItem(key(),String(time))
         el('trialName').textContent='Finish • '+route.name
         el('trialBest').textContent=record?(old?`New best! ${(time-old).toFixed(2)} s`:'New best!'):`Best ${clock(old)} • +${(time-old).toFixed(2)} s`
+        el('trial').classList.remove('finish')
         el('trial').classList.add('done');menu()
+      }else{
+        let fx=Math.sin(v.angle),fz=-Math.cos(v.angle)
+        if(cam){
+          cam.getWorldDirection(look)
+          const len=Math.hypot(look.x,look.z)
+          if(len>.05){fx=look.x/len;fz=look.z/len}
+        }
+        const bear=(g:Gate)=>Math.atan2(-fz*(g.x-v.pos.x)+fx*(g.z-v.pos.z),fx*(g.x-v.pos.x)+fz*(g.z-v.pos.z))*180/Math.PI
+        const g=gates[next],after=gates[next+1]
+        el('trialArrow').setAttribute('transform',`rotate(${bear(g).toFixed(1)} 12 12)`)
+        el('trialDist').textContent=Math.round(Math.hypot(g.x-v.pos.x,g.z-v.pos.z))+' m'
+        const tick=el('trialAfter')
+        tick.style.display=after?'':'none'
+        if(after){
+          tick.setAttribute('transform',`rotate(${bear(after).toFixed(1)} 12 12)`)
+          tick.setAttribute('fill',next+1===gates.length-1?'#ff438e':'#56fff0')
+        }
       }
       el('trialTime').textContent=clock(Math.max(0,time))
       el('trialGates').textContent=`${Math.min(next+1,gates.length)}/${gates.length}`

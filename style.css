@@ -54,15 +54,21 @@ nav span{font-size:14px;padding-right:2px}
 #odo{font:600 .56em Barlow;letter-spacing:.12em;margin-top:8%;color:#e3efff}
 #hint{display:flex;align-items:center;gap:8px;bottom:calc(var(--pad) + 34px);left:50%;transform:translateX(-50%);padding:6px 14px 6px 8px;border-radius:9px;background:#0b1124d6;border:1px solid #56fff066;backdrop-filter:blur(10px);white-space:nowrap;font-size:13px;letter-spacing:.4px;box-shadow:0 4px 16px #0008}
 #hint kbd{margin-left:0;color:var(--accent);border-color:#56fff088}
-#trial{position:absolute;top:calc(var(--pad) + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:grid;align-items:center;gap:0 12px;padding:8px 8px 8px 16px;border-radius:9px;background:#0b1124d6;border:1px solid #56fff066;backdrop-filter:blur(10px);box-shadow:0 4px 16px #0008;font-size:12px;letter-spacing:1.4px;white-space:nowrap}
-#trialName{grid-area:1/1;color:var(--accent);font-weight:800;text-transform:uppercase}
-#trialGates{grid-area:1/2;text-align:right}
-#trialTime{grid-area:2/1;font:italic 800 32px/1 'Barlow Condensed';font-variant-numeric:tabular-nums}
-#trialBest{grid-area:2/2;text-align:right;color:#bdcada}
-#retry{grid-area:1/3/3}#quit{grid-area:1/4/3}
+#trial{position:absolute;top:calc(var(--pad) + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:grid;align-items:center;gap:0 12px;padding:7px 8px 7px 10px;border-radius:9px;background:#0b1124d6;border:1px solid #56fff066;backdrop-filter:blur(10px);box-shadow:0 4px 16px #0008;font-size:12px;letter-spacing:1.4px;white-space:nowrap}
+#trialNav{grid-area:1/1/3/2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:44px;color:var(--accent)}
+#trialNav svg{width:30px;height:30px;padding:3px;border-radius:50%;background:#050918b8;border:1px solid #56fff077;stroke:none;fill:currentColor;overflow:visible}
+#trialAfter{opacity:.42}
+#trialDist{font:800 10px/1 Barlow;letter-spacing:.4px;color:#e3efff;font-variant-numeric:tabular-nums}
+#trial.finish{border-color:#ff438e88}#trial.finish #trialNav{color:var(--pink)}#trial.finish #trialNav svg{border-color:#ff438e88}
+#trialName{grid-area:1/2;color:var(--accent);font-weight:800;text-transform:uppercase}
+#trialGates{grid-area:1/3;text-align:right}
+#trialTime{grid-area:2/2;font:italic 800 32px/1 'Barlow Condensed';font-variant-numeric:tabular-nums}
+#trialBest{grid-area:2/3;text-align:right;color:#bdcada}
+#retry{grid-area:1/4/3}#quit{grid-area:1/5/3}
 #trial button{display:flex;align-items:center;justify-content:center;min-width:42px;height:42px;border:1px solid #c9eeff38;border-radius:9px}
 #trial button span{display:none}
 #trial.done{top:45%;transform:translate(-50%,-50%);gap:10px;padding:24px 28px;text-align:center}
+#trial.done #trialNav{display:none}
 #trial.done #trialName{grid-area:1/1/2/3}#trial.done #trialTime{grid-area:2/1/3/3;font-size:68px}#trial.done #trialGates{display:none}
 #trial.done #trialBest{grid-area:3/1/4/3;text-align:center;color:white;font-size:15px}
 #trial.done #retry{grid-area:4/1}#trial.done #quit{grid-area:4/2}
@@ -118,6 +124,10 @@ a{color:inherit}
 }
 @media(max-width:550px){
  .sheet{flex-direction:column;gap:4px}section{width:100%}#atlas{width:min(100%,32vh)}
+ #trial:not(.done){gap:0 7px;padding:6px 6px 6px 8px;font-size:10px;letter-spacing:.7px;max-width:calc(100% - 16px)}
+ #trial:not(.done) #trialNav{width:38px}#trial:not(.done) #trialNav svg{width:28px;height:28px}
+ #trial:not(.done) #trialTime{font-size:25px}
+ #trial:not(.done) button{min-width:34px;height:36px}
  #garage{top:auto;bottom:10px;width:calc(100% - 32px);transform:none;padding:15px}
  #garage h1{display:none}#garage p{margin:6px 0}#done{margin-top:14px}
 }

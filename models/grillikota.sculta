@@ -1,0 +1,89 @@
+# Dark charcoal hexagonal grill hut (grillikota) on Kolhikontie (building 242).
+# Origin at footprint v0 (985.4, -822.2), +Y along v0->v1 (2.72 m), +X across (3.16 m); centre at (1.575, 1.362).
+# Camera from Kolhikontie sits ~43 deg (+X,+Y) in local coords, facing the wide window facet (normal 49 deg).
+def log_dark(m) = m | mat("log_dark", color=(0.14,0.155,0.17), roughness=0.90)
+def log_trim(m) = m | mat("log_trim", color=(0.095,0.105,0.12), roughness=0.92)
+def roof_felt(m) = m | mat("roof_felt", color=(0.12,0.13,0.145), roughness=0.84)
+def plinth(m) = m | mat("plinth", color=(0.18,0.185,0.19), roughness=0.95)
+def pine(m) = m | mat("pine", color=(0.66,0.56,0.40), roughness=0.78)
+def pine_dark(m) = m | mat("pine_dark", color=(0.48,0.39,0.27), roughness=0.84)
+def glass(m) = m | mat("glass", color=(0.12,0.145,0.165), emissive=(0.012,0.016,0.02), roughness=0.16)
+def hood_mat(m) = m | mat("hood", color=(0.12,0.13,0.145), roughness=0.70, metallic=0.18)
+def flue_mat(m) = m | mat("flue", color=(0.66,0.68,0.70), roughness=0.35, metallic=0.65)
+
+CX = 1.575
+CY = 1.362
+RW = 1.66
+AW = RW * 0.8660254
+RR = 2.02
+ZE = 1.48
+ZR = 2.98
+ANG = 19.0
+
+# Helper placing a local part on facet normal angle (49 + k*60 deg), offset outward from wall by dn.
+def on_face(m, k, dn=0) = m | move(0, AW + dn, 0) | rot(0, 0, -41 + k * 60) | move(CX, CY, 0)
+
+# Plinth extending below terrain so the hut never floats on the riverside slope.
+base = plinth(cyl(1.62, 0.74, segs=6, at=(0,0,0)) | rot(0,0,ANG) | move(CX, CY, -0.23))
+
+# Hexagonal dark-charcoal log walls with subtle horizontal log groove bands and corner notches.
+walls = log_dark(cyl(RW, 1.42, segs=6, at=(0,0,0)) | rot(0,0,ANG) | move(CX, CY, 0.81))
+log_bands = log_trim(union([
+  cyl(RW + 0.012, 0.022, segs=6, at=(0,0,0)) | rot(0,0,ANG) | move(CX, CY, 0.26 + i * 0.175)
+  for i in range(7)
+] + [
+  box(0.11, 0.11, 1.44, at=(0,0,0)) | rot(0,0,ANG + i * 60) | move(CX + cos((ANG + i * 60) * 0.01745329) * RW, CY + sin((ANG + i * 60) * 0.01745329) * RW, 0.81)
+  for i in range(6)
+]))
+
+# Steep hexagonal pyramid felt-shingle roof truncated under the wide chimney hood.
+roof_body = roof_felt(union([
+  cyl(RR, 0.09, segs=6, at=(0,0,0)) | rot(0,0,ANG) | move(CX, CY, ZE - 0.01),
+  cone(RR, 0.49, ZR - ZE, segs=6, at=(0,0,0)) | rot(0,0,ANG) | move(CX, CY, (ZE + ZR) / 2)
+]))
+# Slight fascia & hip seam ribs for crisp night silhouette.
+hip_ribs = log_trim(union([
+  box(0.055, 0.055, 2.14, at=(0,0,0))
+  | rot(45.57, 0, 0)
+  | move(0, 1.255, 2.23)
+  | rot(0, 0, ANG - 90 + i * 60)
+  | move(CX, CY, 0)
+  for i in range(6)
+]))
+
+# Wide dark hexagonal chimney hood/collar with overhanging top lip and galvanized flue pipe.
+hood = hood_mat(union([
+  cyl(0.50, 0.56, segs=6, at=(0,0,0)) | rot(0,0,ANG) | move(CX, CY, ZR + 0.22),
+  cyl(0.545, 0.065, segs=6, at=(0,0,0)) | rot(0,0,ANG) | move(CX, CY, ZR + 0.51)
+]))
+flue = flue_mat(union([
+  cyl(0.11, 0.92, segs=8, at=(CX, CY, ZR + 0.94)),
+  cone(0.22, 0.03, 0.11, segs=8, at=(CX, CY, ZR + 1.50)),
+  box(0.025, 0.025, 0.16, at=[
+    (CX + 0.10, CY, ZR + 1.40),
+    (CX - 0.05, CY + 0.087, ZR + 1.40),
+    (CX - 0.05, CY - 0.087, ZR + 1.40)
+  ])
+]))
+
+# Wide rectangular windows with pale pine frame and horizontal blind slats (facets 0, 5, 3).
+def kota_win_frame(k) = on_face(union([
+  box(1.10, 0.065, 0.055, at=(0, 0.015, 0.67)),
+  box(1.10, 0.065, 0.055, at=(0, 0.015, 1.19)),
+  box(0.065, 0.065, 0.57, at=[(-0.52, 0.015, 0.93), (0.52, 0.015, 0.93)])
+]), k)
+def kota_win_slats(k) = on_face(union([
+  box(0.98, 0.028, 0.028, at=(0, 0.022, 0.78 + j * 0.095)) for j in range(4)
+]), k)
+def kota_win_glass(k) = on_face(box(0.98, 0.03, 0.47, at=(0, 0.005, 0.93)), k)
+
+win_frames = pine(union([kota_win_frame(0), kota_win_frame(5), kota_win_frame(3)]))
+win_slats = pine_dark(union([kota_win_slats(0), kota_win_slats(5), kota_win_slats(3)]))
+win_glass = glass(union([kota_win_glass(0), kota_win_glass(5), kota_win_glass(3)]))
+
+# Arched pale-pine plank door on the north-east facet (k=1, right edge in Street View).
+_door_prof = [(-0.34, 0.12), (0.34, 0.12), (0.34, 1.10), (0.29, 1.24), (0.16, 1.34), (0, 1.37), (-0.16, 1.34), (-0.29, 1.24), (-0.34, 1.10)]
+_frame_prof = [(-0.40, 0.10), (0.40, 0.10), (0.40, 1.12), (0.34, 1.28), (0.19, 1.40), (0, 1.43), (-0.19, 1.40), (-0.34, 1.28), (-0.40, 1.12)]
+door_frame = pine(on_face(extrude2d(_frame_prof, -0.048, 0.02) | rot(90,0,0), 1, 0))
+door_leaf = pine_dark(on_face(extrude2d(_door_prof, -0.058, 0.01) | rot(90,0,0), 1, 0))
+door_step = log_trim(on_face(box(0.84, 0.28, 0.12, at=(0, 0.14, 0.06)), 1))

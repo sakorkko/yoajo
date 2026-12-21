@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {apply, decimal, put} from './i18n.js'
 
 export type PhotoDeps = {
   canvas: HTMLCanvasElement
@@ -33,9 +34,10 @@ export function createPhoto(deps: PhotoDeps) {
   const panel = document.createElement('section')
   panel.id = 'photo-panel'
   panel.hidden = true
-  panel.setAttribute('aria-label', 'Photo mode')
-  panel.innerHTML = `<div class="photo-head"><span class="label">Photo</span><div class="photo-actions"><button id="photo-hide" type="button" title="Hide UI (U)">Hide UI</button><button id="photo-reset" type="button" title="Reset sliders">Reset</button><button id="photo-save" type="button" title="Save PNG">Save</button><button id="photo-close" type="button" title="Exit (O / Esc)">Done</button></div></div><div class="photo-sliders"><label><span>FOV</span><input id="photo-fov" type="range" min="${FOV_MIN}" max="${FOV_MAX}" step="1"><output id="photo-fov-val"></output></label><label><span>Roll</span><input id="photo-roll" type="range" min="${-ROLL_MAX}" max="${ROLL_MAX}" step="1"><output id="photo-roll-val"></output></label><label><span>Light</span><input id="photo-exp" type="range" min="${EXP_MIN}" max="${EXP_MAX}" step="0.05"><output id="photo-exp-val"></output></label></div>`
+  panel.dataset.i18nAria = 'photoMode'
+  panel.innerHTML = `<div class="photo-head"><span class="label" data-i18n="photo"></span><div class="photo-actions"><button id="photo-hide" type="button" data-i18n="hide" data-i18n-title="hideTitle"></button><button id="photo-reset" type="button" data-i18n="resetPhoto" data-i18n-title="resetTitle"></button><button id="photo-save" type="button" data-i18n="save" data-i18n-title="saveTitle"></button><button id="photo-close" type="button" data-i18n="done" data-i18n-title="doneTitle"></button></div></div><div class="photo-sliders"><label><span data-i18n="fov"></span><input id="photo-fov" type="range" min="${FOV_MIN}" max="${FOV_MAX}" step="1"><output id="photo-fov-val"></output></label><label><span data-i18n="roll"></span><input id="photo-roll" type="range" min="${-ROLL_MAX}" max="${ROLL_MAX}" step="1"><output id="photo-roll-val"></output></label><label><span data-i18n="light"></span><input id="photo-exp" type="range" min="${EXP_MIN}" max="${EXP_MAX}" step="0.05"><output id="photo-exp-val"></output></label></div>`
   document.body.append(panel)
+  apply(document.body)
 
   const q = <E extends HTMLElement = HTMLElement>(id: string) => panel.querySelector<E>(`#${id}`)!
   const hideBtn = q<HTMLButtonElement>('photo-hide'), resetBtn = q<HTMLButtonElement>('photo-reset')
@@ -61,7 +63,7 @@ export function createPhoto(deps: PhotoDeps) {
   function syncSliders() {
     fovIn.value = String(Math.round(fov)); fovVal.textContent = `${Math.round(fov)}°`
     rollIn.value = String(Math.round(roll)); rollVal.textContent = `${Math.round(roll)}°`
-    expIn.value = exposure.toFixed(2); expVal.textContent = exposure.toFixed(2)
+    expIn.value = exposure.toFixed(2); expVal.textContent = decimal(exposure, 2)
   }
   const setHudHidden = (on: boolean) => { hudHidden = on; panel.hidden = !active || on }
 
@@ -84,29 +86,29 @@ export function createPhoto(deps: PhotoDeps) {
     // Render and read back in the same task so WebGPU's swapchain buffer still holds the frame.
     deps.render()
     const name = stamp()
-    const done = (label: string) => {
-      saveBtn.textContent = label
+    const done = (label: 'save' | 'saved' | 'error') => {
+      put(saveBtn, label)
       clearTimeout(saveTimer)
-      saveTimer = window.setTimeout(() => { saveBtn.textContent = 'Save' }, 1400)
+      saveTimer = window.setTimeout(() => put(saveBtn, 'save'), 1400)
     }
     deps.canvas.toBlob(blob => {
-      if (!blob) { done('Error'); return }
+      if (!blob) { done('error'); return }
       if (touch && typeof navigator.canShare === 'function') {
         const file = new File([blob], name, {type: 'image/png'})
         if (navigator.canShare({files: [file]})) {
           navigator.share({files: [file], title: name}).then(
-            () => done('Saved'),
+            () => done('saved'),
             err => {
               const aborted = (err as DOMException)?.name === 'AbortError'
               if (!aborted) download(blob, name)
-              done(aborted ? 'Save' : 'Saved')
+              done(aborted ? 'save' : 'saved')
             },
           )
           return
         }
       }
       download(blob, name)
-      done('Saved')
+      done('saved')
     }, 'image/png')
   }
 
@@ -173,7 +175,7 @@ export function createPhoto(deps: PhotoDeps) {
 
   fovIn.oninput = () => { fov = Number(fovIn.value); fovVal.textContent = `${Math.round(fov)}°` }
   rollIn.oninput = () => { roll = Number(rollIn.value); rollVal.textContent = `${Math.round(roll)}°` }
-  expIn.oninput = () => { exposure = Number(expIn.value); expVal.textContent = exposure.toFixed(2) }
+  expIn.oninput = () => { exposure = Number(expIn.value); expVal.textContent = decimal(exposure, 2) }
   hideBtn.onclick = () => setHudHidden(true)
   resetBtn.onclick = () => { fov = baseFov; roll = 0; exposure = baseExp; syncSliders() }
   saveBtn.onclick = save
@@ -231,7 +233,7 @@ export function createPhoto(deps: PhotoDeps) {
     listen(false)
     onBlur()
     clearTimeout(saveTimer)
-    saveBtn.textContent = 'Save'
+    put(saveBtn, 'save')
 
     deps.camera.position.copy(savedPos)
     deps.camera.quaternion.copy(savedQuat)

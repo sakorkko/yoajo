@@ -4,9 +4,11 @@
 // through `loaded`. The bar never moves backwards, and while no real progress arrives it creeps
 // up to 8 points ahead, so a slow file never looks like a hang.
 
-const bar=document.getElementById('bar')!,[step,percent]=document.getElementById('status')!.children
+import {put,type Key} from './i18n.js'
+
+const bar=document.getElementById('bar')!,[step,percent]=document.getElementById('status')!.children as HTMLCollectionOf<HTMLElement>
 let real=0,shown=0,since=performance.now()
-step.textContent='Downloading'
+put(step,'downloading')
 function advance(to:number){
   if(to>real){real=to;since=performance.now()}
 }
@@ -58,10 +60,10 @@ export function done(url:string){
 
 // Marks a town-building step done, names the next one and waits for the next paint, so the bar
 // moves before main.ts starts the next blocking step.
-export function loaded(share:number,next:string){
+export function loaded(share:number,next:Key){
   performance.mark('yoajo:'+next)
   advance(share)
-  step.textContent=next
+  put(step,next)
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve)))
 }
 

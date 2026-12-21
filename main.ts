@@ -1,4 +1,5 @@
 import {finish,loaded} from './loading.js'
+import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {loadCar,reindeer} from './models.js'
 import {region,blocked,cover,groundHeight,onStream} from './surfaces.js'
@@ -118,7 +119,7 @@ eastPhoto.src='./saha-east.avif'
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true})
 const initRenderer=renderer.init()
 await Promise.all([photo.decode(),eastPhoto.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),initRenderer])
-await loaded(.8,'Planting trees')
+await loaded(.8,'planting')
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,430)
@@ -131,9 +132,9 @@ function resize(){
 resize()
 window.addEventListener('resize',resize)
 const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,eastPhoto),addNature(scene,landCover(photo,eastPhoto))])
-await loaded(.88,'Paving roads')
+await loaded(.88,'paving')
 const paving=sideRoads(scene,floor)
-await loaded(.9,'Placing buildings')
+await loaded(.9,'placing')
 const lamps=streets(scene,floor.asphalt,floor.lawn,paving[0])
 scenery(scene,nearest)
 addYards(scene)
@@ -141,7 +142,7 @@ addSmoke(scene,chimneys)
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
-await loaded(.92,'Adding traffic')
+await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
 const herd=addReindeer(scene,reindeer)
@@ -280,7 +281,7 @@ function selectRide(name:string){
 for(const name of rideNames)el(name).onclick=()=>selectRide(name)
 function selectLivery(green:boolean){
   bus.livery(green)
-  el('livery').textContent=green?'Salmela • Green ⇄':'Salmela • Cream ⇄'
+  put(el('livery'),green?'green':'cream')
   localStorage.setItem('yoajo.green',String(green))
 }
 el('livery').onclick=()=>selectLivery(localStorage.getItem('yoajo.green')!=='true')
@@ -288,7 +289,7 @@ selectLivery(localStorage.getItem('yoajo.green')==='true')
 function setTraffic(on:boolean){
   drivers.toggle(on)
   el('traffic').setAttribute('aria-pressed',String(on))
-  el('traffic').textContent=on?'Traffic on':'Traffic off'
+  put(el('traffic'),on?'trafficOn':'trafficOff')
   localStorage.setItem('yoajo.traffic',String(on))
 }
 el('traffic').onclick=()=>setTraffic(el('traffic').getAttribute('aria-pressed')!=='true')
@@ -297,7 +298,7 @@ setTraffic(localStorage.getItem('yoajo.traffic')!=='false')
 function setHud(on:boolean){
   el('hud').classList.toggle('off',!on)
   el('hudToggle').setAttribute('aria-pressed',String(on))
-  el('hudToggle').textContent=on?'HUD on':'HUD off'
+  put(el('hudToggle'),on?'hudOn':'hudOff')
 }
 el('hudToggle').onclick=()=>setHud(el('hud').classList.contains('off'))
 const volumeSlider=el('volume') as HTMLInputElement
@@ -323,7 +324,7 @@ const softbox=new T.PointLight(0xb9cfff,24,8)
 scene.add(softbox)
 // Start at the foot of the big bridge's west ramp, facing across the river towards town.
 place(...town.bridge[0] as [number,number])
-await loaded(.95,'Warming up')
+await loaded(.95,'warming')
 
 const keys=new Set()
 const held=(a:string,b:string)=>keys.has(a)||keys.has(b)
@@ -358,29 +359,29 @@ function updateHints(){
   const shiftBtn=document.querySelector<HTMLElement>('#touch [data-key="ShiftLeft"]')!
   if(walker.active){
     el('dial').hidden=true
-    el('resume').textContent='Resume walk'
-    el('prompt').innerHTML='<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Walk <kbd>Shift</kbd> Sprint <kbd>Space</kbd> Jump <kbd>Mouse</kbd> Look <kbd>C</kbd> View <kbd>M</kbd> Map'
+    put(el('resume'),'resumeWalk')
+    put(el('prompt'),'promptWalk')
     el('prompt').hidden=false
-    el('controls').textContent='WASD to walk • Shift to sprint • Space to jump • Mouse to look • C for first person • F to enter'
+    put(el('controls'),'controlsWalk')
     el('horn').hidden=true
-    shiftBtn.textContent='Run'
-    el('handbrake').textContent='Jump'
+    put(shiftBtn,'run')
+    put(el('handbrake'),'jump')
   }else if(ride===heli){
     el('dial').hidden=el('prompt').hidden=el('horn').hidden=false
-    el('resume').textContent='Resume flight'
-    el('prompt').innerHTML='<kbd>Space</kbd> Climb <kbd>Shift</kbd> Descend <kbd>W</kbd><kbd>S</kbd> Fly <kbd>A</kbd><kbd>D</kbd> Turn <kbd>C</kbd> View <kbd>M</kbd> Map'
-    el('controls').textContent='Space to climb • Shift to descend • W/S to fly forward/back • A/D to turn • Release to hover • F to exit after landing • R to recover'
-    shiftBtn.textContent='Down'
-    el('handbrake').textContent='Up'
+    put(el('resume'),'resumeFlight')
+    put(el('prompt'),'promptFly')
+    put(el('controls'),'controlsFly')
+    put(shiftBtn,'down')
+    put(el('handbrake'),'up')
   }else{
     el('dial').hidden=false
-    el('resume').textContent=v.cycling||v.sled?'Resume ride':'Resume drive'
-    el('prompt').innerHTML='<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span id="action">'+(v.sled?'Carve':v.cycling?'Pedal':'Drive')+' • Shift to wheelie</span> <kbd>Space</kbd> Brake <kbd>F</kbd> Exit <kbd>H</kbd> Horn <kbd>R</kbd> Recover <kbd>M</kbd> Map'
+    put(el('resume'),v.cycling||v.sled?'resumeRide':'resumeDrive')
+    put(el('prompt'),v.sled?'promptSled':v.cycling?'promptTrike':'promptCar')
     el('prompt').hidden=started
-    el('controls').textContent=v.sled?'W or ↑ to accelerate • A/D to carve • Space to brake • Hold S to reverse • Shift to lift skis • F to get off':(v.cycling?'W to pedal • A/D to steer • S or Space to brake • Hold Shift to wheelie':'WASD or arrows to drive • Hold brake to reverse • Space to drift • Hold Shift to wheelie')+' • Shift + Space to drift on a wheelie • F to get out'
+    put(el('controls'),v.sled?'controlsSled':v.cycling?'controlsTrike':'controlsCar')
     el('horn').hidden=false
-    shiftBtn.textContent='Lift'
-    el('handbrake').textContent=v.sled?'Brake':'HB'
+    put(shiftBtn,'lift')
+    put(el('handbrake'),v.sled?'brake':'hb')
   }
 }
 function canLeave(){
@@ -392,14 +393,12 @@ function updateActionHint(){
   const show=ready&&garage.hidden&&!dialog.open
   hint.hidden=!show
   if(show){
-    const label=walker.active?(v.cycling||v.sled?'Get on':'Get in'):(v.cycling||v.sled?'Get off':'Get out')
-    if(hint.dataset.label!==label){
-      hint.dataset.label=label
-      hint.innerHTML='<kbd>F</kbd> '+label
-    }
+    const label=walker.active?(v.cycling||v.sled?'getOn':'getIn'):(v.cycling||v.sled?'getOff':'getOut')
+    if(hint.dataset.i18n!==label)put(hint,label)
   }
   footBtn.hidden=!ready
-  footBtn.textContent=walker.active?'In':'Out'
+  const foot=walker.active?'in':'out'
+  if(footBtn.dataset.i18n!==foot)put(footBtn,foot)
 }
 function forceEnterCar(){
   if(!walker.active)return
@@ -477,26 +476,24 @@ el('camera').onclick=()=>{
   }
 }
 
-function palette(id:string,colors:Record<string,string>,apply:(color:string)=>void){
-  for(const [name,value] of Object.entries(colors)){
+function palette(id:string,colors:[Key,string][],pick:(color:string)=>void){
+  for(const [name,value] of colors){
     const swatch=document.createElement('button')
     swatch.style.backgroundColor=value
-    swatch.title=name
-    swatch.setAttribute('aria-label',name)
+    swatch.dataset.i18nTitle=swatch.dataset.i18nAria=name
     swatch.onclick=()=>{
-      apply(value)
+      pick(value)
       for(const b of el(id).children)b.setAttribute('aria-pressed',String(b===swatch))
       localStorage.setItem('yoajo.'+id,name)
     }
     el(id).append(swatch)
   }
+  apply(el(id))
   const saved=localStorage.getItem('yoajo.'+id)
-  const buttons=[...el(id).children] as HTMLElement[]
-  const selected=buttons.find(b=>b.title===saved)||buttons[0]
-  selected.click()
+  ;(el(id).children[Math.max(0,colors.findIndex(([name])=>name===saved))] as HTMLElement).click()
 }
-palette('paint',{Gunmetal:'#4a4e53',Iris:'#894aff',Pacific:'#1478ff',Arctic:'#e8f4ff',Cherry:'#e21041',Citrus:'#ff971a',Lagoon:'#00b493',Graphite:'#292738'},setPaint)
-palette('neon',{Ice:'#00f5ff',Pink:'#ff128d',Violet:'#8722ff',Lime:'#78ff1f',Ember:'#ff4016',White:'#edf4ff',Off:'#000000'},light.tint)
+palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#e21041'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738']],setPaint)
+palette('neon',[['Ice','#00f5ff'],['Pink','#ff128d'],['Violet','#8722ff'],['Lime','#78ff1f'],['Ember','#ff4016'],['White','#edf4ff'],['Off','#000000']],light.tint)
 function tune(){
   if(garage.hidden)forceEnterCar()
   garage.hidden=!garage.hidden
@@ -510,7 +507,7 @@ const area={...region}
 const atlas=el<HTMLCanvasElement>('atlas')
 atlas.height=Math.round(atlas.width*region.h/region.w)
 const help=el('description')
-const mapHint=help.textContent
+put(help,'mapHint')
 const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455]] as const
 // Pre-render the static radar map layer once so per-frame updates only blit and draw the marker.
 const radarPad=220,radarBox={x:region.x-radarPad,z:region.z-radarPad,w:region.w+radarPad*2,h:region.h+radarPad*2}
@@ -559,7 +556,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.fillStyle='white';c.font='800 '+19/scale+'px Barlow'
     c.lineWidth=4/scale;c.strokeStyle='#111d25'
     for(const [name,x,z] of labels){c.strokeText(name,x,z);c.fillText(name,x,z)}
-    for(const [name,x,z] of [['Keskustie Bridge',1078,-130],['Kemijoki Bridge',475,158],['Churches',798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393],['Veljekset Vaara',1963,-337]] as const){
+    for(const [name,x,z] of [[t('keskustieBridge'),1078,-130],[t('kemijokiBridge'),475,158],[t('churches'),798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393],['Veljekset Vaara',1963,-337]] as const){
       c.fillStyle='#ff5191';c.beginPath();c.arc(x,z,7/scale,0,Math.PI*2);c.stroke();c.fill()
       c.font='800 '+15/scale+'px Barlow';c.fillStyle='#ffafcd';c.strokeText(name,x+17,z+7);c.fillText(name,x+17,z+7)
     }
@@ -589,7 +586,7 @@ function pause(){
     exitPointerLock()
     audio?.silence()
     Object.assign(area,region)
-    help.textContent=mapHint
+    put(help,'mapHint')
     drawMap(atlas,true)
     dialog.showModal()
   }
@@ -623,20 +620,21 @@ function mapPointer(e:MouseEvent){
     if(open)v.pos.set(x,groundHeight(x,z),z)
     return
   }
-  help.textContent=(dest.distance>6&&open?'Near ':'Teleport to ')+dest.street.name+' • '+Math.round(Math.hypot(dest.x-(walker.active?walker.pos.x:v.pos.x),dest.z-(walker.active?walker.pos.z:v.pos.z)))+' m'
+  put(help,dest.distance>6&&open?'near':'teleport',dest.street.name,Math.round(Math.hypot(dest.x-(walker.active?walker.pos.x:v.pos.x),dest.z-(walker.active?walker.pos.z:v.pos.z))))
   drawMap(atlas,true,dest)
 }
 atlas.onclick=atlas.onpointermove=atlas.onwheel=mapPointer
-atlas.onpointerleave=()=>{help.textContent=mapHint;drawMap(atlas,true)}
+atlas.onpointerleave=()=>{put(help,'mapHint');drawMap(atlas,true)}
 function setSeason(on:boolean){
   // Summer has no ice, so whoever is out on the river goes back to the road.
   const p=walker.active?walker.pos:v.pos,stranded=!on&&cover(p.x,p.z,p.y)==='ice'
   setWinter(on)
   el('season').setAttribute('aria-pressed',String(on))
-  el('season').textContent=on?'Winter':'Summer'
+  put(el('season'),on?'winter':'summer')
   if(stranded)move(v.pos.x,v.pos.z)
 }
 el('season').onclick=()=>setSeason(!winter)
+el('lang').onclick=()=>{setLang(lang==='fi'?'en':'fi');drawMap(atlas,true)}
 setSeason(winter)
 el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
 el('reverse').onclick=()=>{forceEnterCar();v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;lastMap=-1;pause()}
@@ -721,11 +719,11 @@ const worldWeather=()=>{
 }
 
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
-  cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?'Ice track':onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?cover(p.x,p.z,p.y)==='road'?'Service road':'Off road':road.street.name
+  cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name
 function hud(gas:boolean,slide:boolean){
   if(lastMap<0||Math.abs(lastMap-v.km)>.00025||ride===heli&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target());lastMap=v.km}
-  el('street').textContent=ride===heli&&heli?.height?'Airborne':streetName(v.pos,v.road!)
-  el('odo').textContent=v.km.toFixed(2)+' KM'
+  el('street').textContent=ride===heli&&heli?.height?t('airborne'):streetName(v.pos,v.road!)
+  el('odo').textContent=decimal(v.km,2)+' KM'
   const km=Math.round(Math.abs(v.speed)*3.6),gear=Math.min(6,1+Math.floor(km/33))
   const rpm=v.sled?sled!.rpm:ride===heli?km/152:v.cycling?km/36:Math.min(1,(km+6)/(gear*33+5))
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')

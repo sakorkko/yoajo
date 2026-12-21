@@ -4,6 +4,7 @@ import {GHOST_STEP,createGhostMesh,createRecorder,decodeGhost,encodeGhost,format
 import {roads} from './roads.js'
 import {paint} from './stage.js'
 import {groundHeight,cover} from './surfaces.js'
+import {put,t} from './i18n.js'
 
 // Closed clockwise village loop (~3.58 km, ~44% small streets and lanes) starting and finishing on Keskustie
 // north of Välikuja, passing Sale, Lapinniemen koulu, Kurkiareena, the roundabout, the churches, town hall and päiväkoti.
@@ -172,7 +173,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   let ride='',active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
   let runSplits:number[]=[],savedSplits:number[]|undefined,savedSamples:number[]|undefined
   let showGhost=localStorage.getItem('yoajo.ghost')!=='false'
-  const syncGhost=()=>{ghostBtn.setAttribute('aria-pressed',String(showGhost));ghostBtn.textContent=showGhost?'Ghost on':'Ghost off'}
+  const syncGhost=()=>{ghostBtn.setAttribute('aria-pressed',String(showGhost));put(ghostBtn,showGhost?'ghostOn':'ghostOff')}
   ghostBtn.onclick=()=>{showGhost=!showGhost;localStorage.setItem('yoajo.ghost',String(showGhost));syncGhost();if(!showGhost)ghost.mesh.visible=false}
   syncGhost()
   const key=()=>`yoajo.best.${route.slug}.${ride}`
@@ -198,7 +199,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     el('trial').classList.toggle('finish',next===gates.length-1)
   }
   function menu(){
-    el('trialStart').innerHTML=`${route.name}<small>${best()?clock(best()):'No time yet'}</small>`
+    put(el('trialStart'),best()?'trialMenu':'trialMenuEmpty',route.name,clock(best()))
   }
   function start(){
     const [x,z]=route.start,g=gates[0]
@@ -210,8 +211,8 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     show()
     el('trial').hidden=false;el('trial').classList.remove('done')
     el('countdown').hidden=true
-    el('trialName').textContent=route.name
-    el('trialBest').textContent=old?'Best '+clock(old):'No best yet'
+    put(el('trialName'),'plain',route.name)
+    put(el('trialBest'),old?'best':'noBest',clock(old))
   }
   function quit(){
     active=false;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false
@@ -231,7 +232,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
       if(!active)return
       time+=dt
       el('countdown').hidden=time>.8
-      el('countdown').textContent=time<0?String(Math.ceil(-time)):'GO'
+      el('countdown').textContent=time<0?String(Math.ceil(-time)):t('go')
       if(done)return
       // Hold the vehicle on the start line through the countdown; it may still rev.
       if(time<0){
@@ -269,11 +270,11 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
           localStorage.setItem(key(),String(time))
           try{localStorage.setItem(ghostKey(),encodeGhost(time,runSplits,recorder.samples()))}catch{}
         }
-        el('trialName').textContent='Finish • '+route.name
+        put(el('trialName'),'finish',route.name)
         if(old){
           const s=formatSplit(time-old),diff=`<span class="${s.ahead?'ahead':'behind'}">${s.text} s</span>`
-          el('trialBest').innerHTML=record?`New best! ${diff}`:`Best ${clock(old)} • ${diff}`
-        }else el('trialBest').textContent='New best!'
+          put(el('trialBest'),record?'newBestDiff':'bestDiff',clock(old),diff)
+        }else put(el('trialBest'),'newBest')
         el('trial').classList.remove('finish')
         el('trial').classList.add('done');navEl.classList.remove('turn','sharp','near');menu()
       }else{

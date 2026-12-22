@@ -254,16 +254,18 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const target = toState(PRESETS.snow), now = toState(PRESETS.snow)
   let mirrored = 0
   // Redraws what the world reflects when the light has changed enough to notice, into the same texture so no shader
-  // changes. At night it is always the summer sky.
+  // changes. At night it is always the summer sky the game started with.
   function mirror(k: number) {
     const look = k && k * (1 + +winter + now.sky.r + now.sky.b + now.sunI + now.cloudAlpha)
     if (Math.abs(look - mirrored) < (k % 1 ? .4 : .05) && (k || !mirrored)) return
     mirrored = look
+    const drifted = drift.value
+    if (!k) drift.value = 0
     show(k ? now : SUMMER[0])
     auroraLevel.value = 0; probing.value = 1
     groundTint.value.copy(now.ground).multiplyScalar(winter ? .75 : .45)
     pmrem.fromScene(probe, 0, .1, 10, { size: 128, renderTarget: reflection })
-    probing.value = 0
+    probing.value = 0; drift.value = drifted
   }
   function show(state: WeatherState) {
     cloudFloor.value = state.cloudFloor

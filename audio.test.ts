@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { firings } from './firings.js'
-import { surfaceMix, weatherMix } from './audio.js'
+import { flutter, surfaceMix, weatherMix } from './audio.js'
 
 test('rolling has at most one texture over it, and every surface its own', () => {
   const textures = (...args: Parameters<typeof surfaceMix>) => { const { studs, crunch } = surfaceMix(...args); return [studs > 0, crunch > 0] }
@@ -33,4 +33,16 @@ test('firings cuts a recording at every knock and lines up six that match', () =
   expect(six.length).toBe(6)
   for (const start of six) expect(Math.abs((start - six[0] + every / 2) % every - every / 2)).toBeLessThan(12)
   expect(new Set(six.map(start => Math.round((start + 192) / every) % 3 > 0)).size).toBe(1)
+})
+
+test('a shut throttle flutters slower and softer, longer after more boost, and briefly on an upshift', () => {
+  const beats = flutter(1, false), gaps = beats.slice(1).map(({ at }, i) => at - beats[i].at)
+  expect(beats.length).toBeGreaterThan(5)
+  gaps.slice(2).forEach((gap, i) => expect(gap).toBeGreaterThan(gaps[i + 1]))
+  beats.slice(1).forEach(({ at, level }, i) => {
+    expect(level).toBeLessThan(beats[i].level)
+    expect(at).toBeGreaterThan(beats[i].at + beats[i].hold)
+  })
+  expect(flutter(.4, false).length).toBeLessThan(beats.length)
+  expect(flutter(1, true).length).toBe(2)
 })

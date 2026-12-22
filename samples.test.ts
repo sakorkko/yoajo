@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { seamless, skidMix } from './samples.js'
+import { expect, test, vi } from 'vitest'
+import { createSamples, seamless, skidMix } from './samples.js'
 
 test('seamless trims padding, levels the take and wraps without a jump', () => {
   const take = (n: number, hz: number, amp: number) => {
@@ -27,4 +27,28 @@ test('tyres skid by surface, only past ordinary cornering or on the handbrake', 
   expect(skidMix('ice', true, .5, 20, false).sound).toBe('skid-ice')
   expect(skidMix('grass', true, .5, 20, false).sound).toBe('skid-snow')
   expect(skidMix('grass', false, .5, 20, true).skid).toBe(0)
+})
+
+test('a teleport in the middle of a slide cuts its sound', async () => {
+  const rate = 8000, audio = new OfflineAudioContext(1, 2 * rate, rate), take = audio.createBuffer(1, rate, rate)
+  take.getChannelData(0).forEach((_, i, data) => data[i] = Math.sin(i))
+  audio.decodeAudioData = async () => take
+  // The helicopter's engine is a recording, so with only the skid to load there is nothing else to hear.
+  vi.stubGlobal('fetch', async (url: string) => { if (!url.includes('skid-corner')) throw 0; return new Response('') })
+  const sounds = createSamples(audio), step = (skid: number) => sounds.update({
+    rpm: 0, speed: 20, throttle: false, slip: 0, gear: 1, muted: false, vehicle: 'heli', surface: 'road', winter: false,
+    cues: { x: 0, z: 0, angle: 0, bank: 0, deer: [], tyres: true, skid, hand: false },
+  })
+  step(.6)
+  for (let t = .1; t < 1.9; t += .1) audio.suspend(t).then(() => {
+    if (t > .95 && t < 1.05) sounds.silence()
+    step(t < .95 ? .6 : 0)
+    audio.resume()
+  })
+  await new Promise(done => setTimeout(done))
+  const out = (await audio.startRendering()).getChannelData(0)
+  vi.unstubAllGlobals()
+  const loudest = (from: number, to: number) => Math.max(...out.slice(from * rate, to * rate).map(Math.abs))
+  expect(loudest(.7, .95)).toBeGreaterThan(.001)
+  expect(loudest(1.1, 1.3)).toBeLessThan(.01 * loudest(.7, .95))
 })

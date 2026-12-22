@@ -60,7 +60,7 @@ function read(tile:Tile){
   const {data}=c.getImageData(0,0,canvas.width,canvas.height),pixels=new Uint8Array(data.length/4)
   for(let i=0,k=0;i<pixels.length;i++,k+=4){
     const red=data[k],green=data[k+1],blue=data[k+2]
-    pixels[i]=red+32>>6|(red>224?8:0)|(green>127?16:green>31?128:0)|(blue>96?96:blue>64?64:blue>0?32:0)
+    pixels[i]=red+32>>6|(red>224?8:0)|(green>127?16:green===64?128:0)|(blue>96?96:blue>64?64:blue>0?32:0)
   }
   return pixels
 }

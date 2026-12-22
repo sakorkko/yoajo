@@ -141,6 +141,8 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     source.start()
   }
 
+  // Set by a silence, whose reset or teleport must not carry a slide along.
+  let cut = false
   let prefetched = false, locked = false, heldAt = -9, bank = 0, bankAt = -9, deerAt = -9
 
   function update(state: SampleState) {
@@ -172,8 +174,9 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     locked = now - heldAt < .4 || locked && (cues?.skid ?? 0) > .2
     for (const [name, level] of Object.entries(skids)) {
       const on = name === (locked && sound === 'skid-corner' ? 'skid-handbrake' : sound) ? skid : 0
-      loop(name, level * on ** .8, bite, on ? .05 : .09, .9 + .08 * skid + .07 * clamp(Math.abs(speed) / 20))
+      loop(name, level * on ** .8, bite, cut ? .004 : on ? .05 : .09, .9 + .08 * skid + .07 * clamp(Math.abs(speed) / 20))
     }
+    cut = false
     bite.frequency.setTargetAtTime(1600 + 9000 * skid, now, .06)
 
     loop('wind', .55 * wind * Math.cos(wind * Math.PI / 2))
@@ -212,8 +215,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   function silence() {
     const now = audio.currentTime
     bank = 0
-    // Fast, or a slide would sound on for a moment wherever a teleport puts the player.
-    for (const name of Object.keys(skids)) loops.get(name)?.gain.gain.setTargetAtTime(0, now, .004)
+    cut = true
     vehicles.silence()
     master.gain.setTargetAtTime(0, now, .024)
   }

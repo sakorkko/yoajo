@@ -370,7 +370,7 @@ place(...town.bridge[0] as [number,number])
 await loaded(.95,'warming')
 
 let audio:Sound|undefined,radio:ReturnType<typeof createRadio>|undefined,radioLoad:Promise<ReturnType<typeof createRadio>>|undefined,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
-let photoMode:ReturnType<typeof createPhoto>|undefined,photoLoad:Promise<ReturnType<typeof createPhoto>>|undefined,trialLocked=false
+let photoMode:ReturnType<typeof createPhoto>|undefined,photoLoad:Promise<ReturnType<typeof createPhoto>>|undefined,trialLocked=false,replaying=false
 const photoBtn=el<HTMLButtonElement>('photo')
 function ensurePhoto(){
   if(photoMode)return Promise.resolve(photoMode)
@@ -469,7 +469,7 @@ async function takeTractor(){
   board(true)
 }
 function canLeave(){
-  return !v.airborne&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
+  return !replaying&&!v.airborne&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
 }
 function updateActionHint(){
   const tub=walker.active&&(bath.on||bath.near(walker)),to=reachable(),ready=tub||(walker.active?to:canLeave())
@@ -781,7 +781,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 
 // What the sampled mix pans, triggers and skids by; classic ignores it.
-const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked&&(winter||!onGravel(v.pos.x,v.pos.z)),skid:v.skid,hand:mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
+const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked&&(winter||!onGravel(v.pos.x,v.pos.z)),skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>{
   const fog=(scene.fog as T.FogExp2|null)?.density??.0046
   const wind=winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0
@@ -807,9 +807,14 @@ function secrets(dt:number){
 }
 function render(dt:number){
   if(mode.open==='photo'){photoMode?.update(dt);secrets(dt);draw();return}
-  const {held}=mode,gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=held('Space')
-  const steer=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),shift=held('ShiftLeft','ShiftRight')
-  const input:Input=walker.active||abduction.dead?coast:{gas,brake,hand:slide,clutch:held('ControlLeft','ControlRight','KeyE'),steer,shift}
+  const {held}=mode,played=trial.keys()
+  const {gas,brake,hand:slide,clutch,steer,shift}:Input=played??{
+    gas:held('KeyW','ArrowUp'),brake:held('KeyS','ArrowDown'),hand:held('Space'),clutch:held('ControlLeft','ControlRight','KeyE'),
+    steer:Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),shift:held('ShiftLeft','ShiftRight'),
+  }
+  const input:Input=walker.active||abduction.dead?coast:{gas,brake,hand:slide,clutch,steer,shift}
+  // A replay has the roads to itself.
+  if(replaying!==!!played){replaying=!!played;drivers.toggle(!replaying&&localStorage.getItem('yoajo.traffic')!=='false')}
   const tuning=mode.open==='garage',mounted=!walker.active
   const wasAirborne=v.airborne
   let travelled=0,driven=0,engine=v.ride.engine(v,input)
@@ -841,7 +846,8 @@ function render(dt:number){
     }
     townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars)
   }else if(!dragging)orbit+=dt*.23
-  trial.update(dt,v,camera)
+  // The garage pauses a replay.
+  trial.update(tuning&&played?0:dt,v,input,camera)
   const locked=Boolean(trial.target())
   if(locked!==trialLocked){trialLocked=locked;photoBtn.disabled=locked}
   // Loaded ahead, so that climbing in takes no wait.

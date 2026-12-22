@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-23'
+export const latest='2026-12-23.2'
 const updates:Update[]=[
+  {
+    fi:['23.12. Uusinnat ja Paakkolantie','Aika-ajon ennätyksen voi katsoa uusintana (valikosta)','Aika-ajo alkaa aina täydellä nitrolla','Paakkolantie jatkuu puoli kilometriä etelään','Mankka Felician takapenkille'],
+    en:['23 Dec: Replays and Paakkolantie','Watch a replay of your best time trial (in the menu)','Time trials always start with full nitrous','Paakkolantie goes on half a kilometre further south','A boombox on the Felicia’s back seat'],
+  },
   {
     fi:['23.12. Felicia ja näppäinohje','Škoda Felicia vuodelta 1996 talliin','Jokainen auto muistaa oman värinsä','Näppäinohje, jonka saa näkyviin ja piiloon (K)','Uutta-luettelo valikossa','Peli yrittää uudelleen, jos jonkin tiedoston lataus katkeaa'],
     en:['23 Dec: Felicia and a key guide','A 1996 Škoda Felicia in the garage','Each car remembers its own colour','A key guide you can show and hide (K)','This list, in the menu','The game tries again when a download fails'],

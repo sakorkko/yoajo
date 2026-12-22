@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu'
 import {nearest,type Vehicle} from './driving.js'
-import {GHOST_STEP,createGhostMesh,createRecorder,decodeGhost,encodeGhost,formatSplit,sampleGhost,type Pose} from './ghost.js'
+import {GHOST_STEP,createGhostMesh,createRecorder,decodeGhost,encodeGhost,formatSplit,keysAt,motionAt,sampleGhost,type Pose,type SavedGhost} from './ghost.js'
+import {body as felt} from './pro.js'
+import {coast,type Input} from './rides.js'
 import {roads} from './roads.js'
 import {paint} from './stage.js'
 import {groundHeight,cover} from './surfaces.js'
@@ -171,12 +173,15 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   const ghost=createGhostMesh(scene),recorder=createRecorder(),ghostPose:Pose={x:0,y:0,z:0,angle:0}
   const splitEl=el('trialSplit'),ghostBox=el('ghost').querySelector('input')!,navEl=el('trialNav')
   let ride='',active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
-  let runSplits:number[]=[],savedSplits:number[]|undefined,savedSamples:number[]|undefined
+  let runSplits:number[]=[],saved:SavedGhost={}
+  // A replay drives the player's vehicle along the best run. At the end it rolls to a stop before the player gets it back.
+  let replay=false,rolling=false
   ghostBox.checked=localStorage.getItem('yoajo.ghost')!=='false'
   ghostBox.onchange=()=>{localStorage.setItem('yoajo.ghost',String(ghostBox.checked));if(!ghostBox.checked)ghost.mesh.visible=false}
   const key=()=>`yoajo.best.${route.slug}.${ride}`
   const ghostKey=()=>`yoajo.ghost.${route.slug}.${ride}`
   const best=()=>Number(localStorage.getItem(key()))||0
+  const load=():SavedGhost=>best()?decodeGhost(localStorage.getItem(ghostKey()),gates.length,best()):{}
   function placeGate(m:ReturnType<typeof makeGate>,i:number){
     const g=gates[i]
     if(!g){m.group.visible=false;return}
@@ -198,38 +203,49 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   }
   function menu(){
     put(el('trialStart'),best()?'trialMenu':'trialMenuEmpty',route.name,clock(best()))
+    // Recordings of slow laps were once cut short.
+    el('replay').hidden=(load().samples?.length??0)/4*GHOST_STEP<best()-1||!best()
   }
-  function start(){
+  function start(again=false){
     const [x,z]=route.start,g=gates[0]
     begin(x,z,Math.cos(nearest(x,z).street.angle-Math.atan2(g.x-x,z-g.z))<0)
-    const old=best(),saved=old?decodeGhost(localStorage.getItem(ghostKey()),gates.length,old):{}
-    savedSplits=saved.splits;savedSamples=saved.samples
+    const old=best()
+    saved=load();replay=again;rolling=false
     runSplits=[];recorder.reset();splitUntil=-1;splitEl.hidden=true;ghost.mesh.visible=false
-    active=true;next=0;time=-3;done=false;home=undefined;turnChevrons.visible=true
+    active=true;next=0;time=replay?0:-3;done=false;home=undefined;turnChevrons.visible=true
     show()
     el('trial').hidden=false;el('trial').classList.remove('done')
     el('countdown').hidden=true
-    put(el('trialName'),'plain',route.name)
+    if(replay)put(el('trialName'),'replaying')
+    else put(el('trialName'),'plain',route.name)
     put(el('trialBest'),old?'best':'noBest',clock(old))
   }
   function quit(){
-    active=false;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false
+    active=rolling=false;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false
     el('trial').hidden=el('countdown').hidden=splitEl.hidden=true
     el('trial').classList.remove('finish')
     navEl.classList.remove('turn','sharp','near')
   }
-  el('trialStart').onclick=start
-  el('retry').onclick=()=>{if(active)start()}
+  el('trialStart').onclick=()=>start()
+  el('replay').onclick=()=>start(true)
+  el('retry').onclick=()=>{if(active)start(replay)}
   el('quit').onclick=quit
   return {
     // Best times are kept per ride, so switching rides ends a run.
     ride(name:string,group?:T.Object3D){ride=name;ghost.setRide(group);quit();menu()},
     quit,
     target:()=>active&&!done?gates[next]:undefined,
-    update(dt:number,v:Vehicle,cam?:T.Camera){
+    // What the driver holds in a replay, for main.ts to play instead of the keyboard; the drive it makes keeps the engine,
+    // tyres and lamps going, and `update` then puts the vehicle where the recording has it.
+    keys:():Input|undefined=>active&&replay&&!done?keysAt({samples:saved.samples!,keys:saved.keys},time):rolling?coast:undefined,
+    update(dt:number,v:Vehicle,input:Input,cam?:T.Camera){
       if(!active)return
+      if(rolling){
+        v.speed=T.MathUtils.damp(v.speed,0,1.6,dt)
+        rolling=Math.abs(v.speed)>.4
+      }
       time+=dt
-      el('countdown').hidden=time>.8
+      el('countdown').hidden=replay||time>.8
       el('countdown').textContent=time<0?String(Math.ceil(-time)):t('go')
       if(done)return
       // Hold the vehicle on the start line through the countdown, with a full bottle of nitrous; it may still rev.
@@ -238,17 +254,22 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
         v.pos.copy(home.pos);v.angle=home.angle;v.speed=0;v.bottle=1;v.dry=false
         ghost.mesh.visible=false
       }else{
-        recorder.push(time,v.pos.x,v.pos.y,v.pos.z,v.angle)
-        const duration=savedSamples?(savedSamples.length/4-1)*GHOST_STEP:-1
-        if(ghostBox.checked&&savedSamples&&time<=duration&&sampleGhost(savedSamples,time,ghostPose)){
+        const {samples,splits}=saved,duration=samples?(samples.length/4-1)*GHOST_STEP:-1
+        if(replay){
+          if(!home){home={pos:v.pos.clone(),angle:v.angle};v.bottle=1;v.dry=false}
+          const m=motionAt(samples!,time)
+          v.pos.set(m.x,m.y,m.z);v.angle=m.angle;v.speed=m.speed;v.vy=m.climb;felt.yaw=m.yaw
+          if(!v.ride.flies)v.slip=m.slip
+        }else recorder.push(time,v.pos.x,v.pos.y,v.pos.z,v.angle,input)
+        if(!replay&&ghostBox.checked&&samples&&time<=duration&&sampleGhost(samples,time,ghostPose)){
           ghost.mesh.position.set(ghostPose.x,ghostPose.y+.028,ghostPose.z)
           ghost.mesh.rotation.y=-ghostPose.angle
           ghost.mesh.visible=true
         }else ghost.mesh.visible=false
         if(advance(gates,next,v.pos)>next){
           runSplits[next]=time
-          if(savedSplits&&savedSplits[next]!==undefined){
-            const s=formatSplit(time-savedSplits[next])
+          if(!replay&&splits?.[next]!==undefined){
+            const s=formatSplit(time-splits[next])
             splitEl.textContent=s.text
             splitEl.className=s.ahead?'ahead':'behind'
             splitEl.hidden=false
@@ -256,6 +277,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
           }
           if(++next<gates.length)show()
         }
+        if(replay&&time>=duration)next=gates.length
         if(time>splitUntil)splitEl.hidden=true
       }
       curtain.opacity=.55+.25*Math.sin(time*5)
@@ -263,13 +285,15 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
       headerMat.opacity=.78+.22*Math.sin(time*7)
       if(next===gates.length){
         done=true;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false;splitEl.hidden=true
-        const old=best(),record=!old||time<old
+        const old=best(),record=!replay&&(!old||time<old)
+        if(replay){rolling=true;time=old}
         if(record){
           localStorage.setItem(key(),String(time))
-          try{localStorage.setItem(ghostKey(),encodeGhost(time,runSplits,recorder.samples()))}catch{}
+          try{localStorage.setItem(ghostKey(),encodeGhost(time,runSplits,recorder.samples(),recorder.keys()))}catch{}
         }
-        put(el('trialName'),'finish',route.name)
-        if(old){
+        if(!replay)put(el('trialName'),'finish',route.name)
+        if(replay)put(el('trialBest'),'plain',route.name)
+        else if(old){
           const s=formatSplit(time-old),diff=`<span class="${s.ahead?'ahead':'behind'}">${s.text} s</span>`
           put(el('trialBest'),record?'newBestDiff':'bestDiff',clock(old),diff)
         }else put(el('trialBest'),'newBest')

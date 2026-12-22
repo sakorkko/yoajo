@@ -1,8 +1,9 @@
 import {expect,test} from 'vitest'
 import {Vector3} from 'three/webgpu'
 import {nearest} from './driving.js'
-import {createRecorder,decodeGhost,encodeGhost,formatSplit,sampleGhost} from './ghost.js'
+import {createRecorder,decodeGhost,encodeGhost,formatSplit,keysAt,motionAt,sampleGhost} from './ghost.js'
 import './placement.js'
+import {coast} from './rides.js'
 import {roads} from './roads.js'
 import {polar} from './stage.js'
 import {cover,groundHeight} from './surfaces.js'
@@ -129,9 +130,9 @@ test('ghost recording encodes compactly and interpolates across angle wrap',()=>
   // Simulate a 90 s lap turning past ±π.
   for(let k=0;k<=90*30;k++){
     const t=k/30
-    rec.push(t,1150+t*3,12+Math.sin(t*.1),-(470+t*2),Math.PI-.3+t*.02)
+    rec.push(t,1150+t*3,12+Math.sin(t*.1),-(470+t*2),Math.PI-.3+t*.02,coast)
   }
-  const raw=encodeGhost(90,splits,rec.samples())
+  const raw=encodeGhost(90,splits,rec.samples(),rec.keys())
   expect(raw.length).toBeLessThan(50000)
   const decoded=decodeGhost(raw,15,90)
   expect(decoded.splits).toEqual(splits)
@@ -144,6 +145,27 @@ test('ghost recording encodes compactly and interpolates across angle wrap',()=>
   expect(Math.abs(Math.atan2(Math.sin(pose.angle-(Math.PI-.3+15.05*.02)),Math.cos(pose.angle-(Math.PI-.3+15.05*.02))))).toBeLessThan(.01)
   expect(sampleGhost(decoded.samples!,999,pose)).toBe(true)
   expect(pose.x).toBeCloseTo(1150+90*3,1)
+})
+
+test('a replay gets back the speed, the slide and the held keys of the run',()=>{
+  const rec=createRecorder(),turn={...coast,gas:true,shift:true,steer:-1}
+  // A 50 m circle to the left at 20 m/s with the nose .3 rad inside it, after five seconds of reversing straight north.
+  for(let k=0;k<=5*60;k++)rec.push(k/60,0,12,-300+k/60*4,0,{...coast,brake:true})
+  for(let k=1;k<=10*60;k++){
+    const a=k/60*.4
+    rec.push(5+k/60,-50+50*Math.cos(a),12,-280-50*Math.sin(a),-a-.3,turn)
+  }
+  const splits=Array.from({length:15},(_,i)=>i+1),saved=decodeGhost(encodeGhost(15,splits,rec.samples(),rec.keys()),15,15)
+  const run={samples:saved.samples!,keys:saved.keys}
+  const back=motionAt(run.samples,2.53),slide=motionAt(run.samples,10.07)
+  expect(back.speed).toBeCloseTo(-4,1);expect(back.slip).toBeCloseTo(0,2)
+  expect(slide.speed).toBeCloseTo(20,0);expect(slide.slip).toBeCloseTo(-.3,1);expect(slide.yaw).toBeCloseTo(-.4,1)
+  expect(motionAt(run.samples,15).speed).toBeCloseTo(20,0)
+  expect(keysAt(run,2.5)).toEqual({...coast,brake:true})
+  expect(keysAt(run,10)).toEqual(turn)
+  // Runs saved before the keys were kept: read from the motion.
+  expect(keysAt({samples:run.samples},10)).toMatchObject({gas:true,brake:false,shift:false})
+  expect(keysAt({samples:run.samples},10).steer).toBeLessThan(0)
 })
 
 test('corrupt or mismatched ghost data is ignored',()=>{

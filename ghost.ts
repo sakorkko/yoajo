@@ -1,28 +1,39 @@
 import * as T from 'three/webgpu'
 import {abs,dot,float,mix,normalView,normalize,positionViewDirection,pow,vec3} from 'three/tsl'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import type {Input} from './rides.js'
 
 export const GHOST_STEP=.1
-const MAX_SAMPLES=3600,MAX_BYTES=50000
+// A quarter of an hour, which even the kick-sled's lap fits in.
+const MAX_SAMPLES=9000,MAX_BYTES=130000
 const POS_SCALE=100,ANG_SCALE=1000
 
 export type Pose={x:number,y:number,z:number,angle:number}
-export type SavedGhost={splits?:number[],samples?:number[]}
+// `keys` has a character per sample for what the driver held.
+export type SavedGhost={splits?:number[],samples?:number[],keys?:string}
 
 export const wrapAngle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const round2=(n:number)=>Math.round(n*100)/100
 
-// Records [x, y, z, angle] at fixed GHOST_STEP intervals, interpolating between frame poses.
+const held=['gas','brake','hand','clutch','shift'] as const
+const pack=(i:Input)=>String.fromCharCode(48+held.reduce((bits,key,n)=>bits|Number(i[key])<<n,(Math.sign(i.steer)+1)<<5))
+function unpack(keys:string,n:number):Input{
+  const bits=keys.charCodeAt(n)-48,on=(n:number)=>!!(bits>>n&1)
+  return {gas:on(0),brake:on(1),hand:on(2),clutch:on(3),shift:on(4),steer:(bits>>5)-1}
+}
+
+// Records [x, y, z, angle] and the held keys at fixed GHOST_STEP intervals, interpolating between frame poses.
 export function createRecorder(){
-  let samples:number[]=[],prevT=0,prevX=0,prevY=0,prevZ=0,prevA=0,hasPrev=false
+  let samples:number[]=[],keys='',prevT=0,prevX=0,prevY=0,prevZ=0,prevA=0,hasPrev=false
   return {
     samples:()=>samples,
-    reset(){samples=[];hasPrev=false},
-    push(t:number,x:number,y:number,z:number,angle:number){
+    keys:()=>keys,
+    reset(){samples=[];keys='';hasPrev=false},
+    push(t:number,x:number,y:number,z:number,angle:number,input:Input){
       if(t<0||samples.length/4>=MAX_SAMPLES)return
       if(!hasPrev){
         prevT=t;prevX=x;prevY=y;prevZ=z;prevA=angle;hasPrev=true
-        if(t>=0)samples.push(x,y,z,angle)
+        samples.push(x,y,z,angle);keys+=pack(input)
         return
       }
       const span=t-prevT
@@ -35,6 +46,7 @@ export function createRecorder(){
           prevZ+(z-prevZ)*u,
           prevA+wrapAngle(angle-prevA)*u,
         )
+        keys+=pack(input)
         nextT+=GHOST_STEP
       }
       prevT=t;prevX=x;prevY=y;prevZ=z;prevA=angle
@@ -63,8 +75,29 @@ export function sampleGhost(samples:number[],t:number,out:Pose){
   return true
 }
 
+const {clamp}=T.MathUtils
+/** How the recorded vehicle moves at `t`, on a curve through the samples: its pose, `speed` along its nose, `slip` as the vehicle has it, and how fast it climbs and turns. */
+export function motionAt(samples:number[],t:number){
+  const last=samples.length/4-1,at=(n:number,k:number)=>samples[n*4+k]
+  // Past either end the run goes on as it was going.
+  const sample=(n:number,k:number)=>n<0?2*at(0,k)-at(1,k):n>last?2*at(last,k)-at(last-1,k):at(n,k)
+  const f=clamp(t/GHOST_STEP,0,last),i=Math.min(last-1,Math.floor(f)),u=f-i
+  const [[x,vx],[y,climb],[z,vz],[angle,yaw]]=[0,1,2,3].map(k=>{
+    const [a,b,c,d]=[-1,0,1,2].map(j=>sample(i+j,k)),m=(c-a)/2,n=(d-b)/2,p=3*(c-b)-2*m-n,q=2*(b-c)+m+n
+    return [b+u*(m+u*(p+u*q)),(m+u*(2*p+u*3*q))/GHOST_STEP]
+  })
+  const way=Math.sign(vx*Math.sin(angle)-vz*Math.cos(angle))||1,speed=way*Math.hypot(vx,vz)
+  return {x,y,z,angle,climb,yaw,speed,slip:Math.abs(speed)<1?0:wrapAngle(angle-Math.atan2(way*vx,-way*vz))}
+}
+/** What the driver held at `t`, or for a run from before the keys were kept, what the motion suggests. */
+export function keysAt({samples,keys}:{samples:number[],keys?:string},t:number):Input{
+  if(keys)return unpack(keys,clamp(Math.round(t/GHOST_STEP),0,keys.length-1))
+  const {speed,slip,yaw}=motionAt(samples,t),push=(motionAt(samples,t+.3).speed-motionAt(samples,t-.3).speed)/.6
+  return {gas:push>-1.2,brake:push<-7,hand:Math.abs(slip)>.35,clutch:false,shift:false,steer:clamp(yaw/Math.min(1.9,.5+Math.abs(speed)*.22),-1,1)}
+}
+
 // Delta-encoded integers: 1 cm position and 0.001 rad heading, ~11 kB for a 90 s lap.
-export function encodeGhost(time:number,splits:number[],samples:number[]){
+export function encodeGhost(time:number,splits:number[],samples:number[],keys:string){
   const s=splits.map(round2),t=Math.round(time*1000)/1000
   const count=Math.floor(samples.length/4),d:number[]=[]
   if(count>=2){
@@ -79,7 +112,7 @@ export function encodeGhost(time:number,splits:number[],samples:number[]){
       px=x;py=y;pz=z;pa=a
     }
   }
-  const json=JSON.stringify({t,s,d})
+  const json=JSON.stringify({t,s,d,k:keys})
   return json.length<=MAX_BYTES?json:JSON.stringify({t,s,d:[]})
 }
 
@@ -108,7 +141,7 @@ export function decodeGhost(raw:string|null,gateCount:number,expectedBest?:numbe
     }
     if(ok)samples=out
   }
-  return {splits,samples}
+  return {splits,samples,keys:samples&&typeof rec.k==='string'&&rec.k.length===samples.length/4?rec.k:undefined}
 }
 
 export function formatSplit(delta:number){

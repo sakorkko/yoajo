@@ -289,7 +289,8 @@ function applyRide(name:RideName){
     if(m)m.group.visible=id===name
     el(id).setAttribute('aria-pressed',String(id===name))
   }
-  const {options,wide}=v.ride
+  const {options,wide,nos}=v.ride
+  el('nosBar').toggleAttribute('hidden',!nos)
   for(const id of ['paint','neon'] as const)el(id).hidden=(el(id).previousElementSibling as HTMLElement).hidden=!options.includes(id)
   el('livery').hidden=!options.includes('livery')
   drivers.reset()
@@ -412,7 +413,7 @@ function setSounds(old:boolean){
   ensureAudio()
 }
 setting('sounds',!classic,fresh=>setSounds(!fresh))
-let lastMap=-1,lockReleasedAt=0,squat=0,lean=0,rocking=0
+let lastMap=-1,lockReleasedAt=0,squat=0,lean=0,rocking=0,rush=0
 
 function exitPointerLock(){
   if(document.pointerLockElement===world)document.exitPointerLock()
@@ -762,6 +763,8 @@ function hud({rpm,label}:ReturnType<Ride['engine']>){
   el('odo').textContent=decimal(v.km,2)+' KM'
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
   el('gear').textContent=label
+  el('nos').setAttribute('stroke-dasharray',v.bottle*100+' 100')
+  el('nos').classList.toggle('on',v.boost)
   el('speed').textContent=String(Math.round(Math.abs(v.speed)*3.6)).padStart(3,'0')
 }
 let dead=false
@@ -838,14 +841,19 @@ function render(dt:number){
     camera.clearViewOffset()
   }else model.camera(camera,v,{orbit,mode:view,tuning,pitch,dt})
   if(!walker.active||tuning){
-    camera.fov=(tuning?48:54)+Math.abs(v.speed)*.18
+    // A dolly zoom under nitrous: the view opens while the camera closes in, so the car's tail keeps its size and the road stretches away.
+    rush=T.MathUtils.clamp(rush+(v.boost&&mounted&&!tuning?dt/.8:-dt/1.5),0,1)
+    const lens=(tuning?48:54)+Math.abs(v.speed)*.18,half=(deg:number)=>Math.tan(deg*Math.PI/360)
+    camera.fov=lens+T.MathUtils.smoothstep(rush,0,1)*24
+    const ahead=camera.getWorldDirection(new T.Vector3).setY(0).normalize(),tail=Math.max(0,p.clone().sub(camera.position).dot(ahead)-2.2)
+    camera.position.addScaledVector(ahead,tail*(1-half(lens)/half(camera.fov)))
     if(tuning)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:-innerWidth*.15,innerWidth<551?innerHeight*.15:0,innerWidth,innerHeight)
     else camera.clearViewOffset()
   }
   const {idle}=v.ride
   if(!tuning&&(mounted||idle)){
     const volume=(mounted?1:idle!)*Math.min(1,4.7/camera.position.distanceTo(p))
-    audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slip:v.slip,gear:engine.gear,muted:muted||abduction.dead,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
+    audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slip:v.slip,gear:engine.gear,nos:mounted&&v.boost,muted:muted||abduction.dead,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2

@@ -562,3 +562,16 @@ test('gravel lanes are loose and streets are not',()=>{
   // The school's gravel field and the turf beside it.
   expect([-25,25].map(n=>{const [x,z]=field.at(20,n);return onGravel(x,z)})).toEqual([true,false])
 })
+
+test('nitrous pushes until its bottle is empty, then waits for the key to come up and fills again',()=>{
+  run(2,{gas:true,shift:true})
+  const boosted=vehicle.speed
+  expect(vehicle.boost).toBe(true)
+  run(1.5,{gas:true,shift:true})
+  expect([vehicle.boost,vehicle.dry]).toEqual([false,true])
+  place(vehicle.pos.x,vehicle.pos.z)
+  run(2,{gas:true})
+  expect(boosted).toBeGreaterThan(vehicle.speed+4)
+  run(8)
+  expect(vehicle.bottle).toBe(1)
+})

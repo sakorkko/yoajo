@@ -55,6 +55,8 @@ nav span{font-size:14px;padding-right:2px}
 #dial{bottom:calc(var(--pad) - 13px + env(safe-area-inset-bottom));right:calc(var(--pad) + env(safe-area-inset-right));width:clamp(175px,17vw,265px);aspect-ratio:1;text-align:center;background:radial-gradient(circle,#080b1bef 0%,#080b1bc9 57%,transparent 69%);font:italic 800 clamp(17.5px,1.7vw,26.5px) 'Barlow Condensed'}
 #dial svg{position:absolute;inset:0;width:100%;stroke-linecap:butt}
 #rpm{filter:drop-shadow(0 0 4px #28ebff88)}
+#nos{stroke:#4d8dff;filter:drop-shadow(0 0 3px #4d8dffaa);transition:stroke .2s}
+#nos.on{stroke:#d6e8ff;filter:drop-shadow(0 0 7px #6ea6ff)}
 #gear{color:var(--accent);padding-top:15%;font-size:1.23em}
 #speed{font-size:3.58em;line-height:.96;letter-spacing:-.03em;padding-right:.07em}
 #dial small{font:800 .59em Barlow;letter-spacing:.18em;color:#bbcede}

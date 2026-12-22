@@ -16,6 +16,7 @@ export type EngineState = {
   throttle: boolean
   slip: number
   gear: number
+  nos?: boolean
   muted: boolean
   vehicle?: VehicleKind
   surface?: SurfaceKind
@@ -261,6 +262,9 @@ export function createAudio(context?: BaseAudioContext) {
   const scrape = gain(audio, 0, mix), scuff = gain(audio, 0, mix)
   const steel = filter(audio, 'bandpass', 900, .9, scrape)
   for (const layer of [steel, filter(audio, 'lowpass', 420, .7, scuff)]) noise.connect(layer)
+  // Nitrous: the hiss of the jet over a roar in the pipe.
+  const jet = gain(audio, 0, mix), hiss = filter(audio, 'bandpass', 3400, .7, jet), roar = filter(audio, 'lowpass', 210, .9, gain(audio, 1.6, jet))
+  for (const layer of [hiss, roar]) noise.connect(layer)
   noise.start()
 
   const shiftBuffer = soundBuffer(audio, 0.16, (t, random) => {
@@ -282,7 +286,7 @@ export function createAudio(context?: BaseAudioContext) {
   let pressure = 0, escaping = false, scuffing = false
   let previousTime = audio.currentTime
 
-  function update({ rpm, speed, throttle, slip, gear, muted, vehicle, surface, winter, weather, sled }: EngineState) {
+  function update({ rpm, speed, throttle, slip, gear, nos, muted, vehicle, surface, winter, weather, sled }: EngineState) {
     const now = audio.currentTime
     const to = (param: AudioParam, value: number, rate: number) => param.setTargetAtTime(finite(value), now, rate)
     const kind: VehicleKind = vehicle ?? (sled ? 'skidoo' : 'coupe')
@@ -352,6 +356,8 @@ export function createAudio(context?: BaseAudioContext) {
       scuff.gain.setTargetAtTime(0, now + .09, .07)
     }
     scuffing = load > 0
+    to(jet.gain, nos && !muted ? .42 : 0, nos ? .05 : .12)
+    to(hiss.frequency, nos ? 4300 : 1800, .5)
     const wheeled = !isSled && !kicking && kind !== 'heli'
     const sm = surfaceMix(surface ?? 'road', winter ?? true, speed)
     const level = (param: AudioParam, value: number, rate: number) => to(param, wheeled ? value : 0, rate)

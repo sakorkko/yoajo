@@ -36,7 +36,7 @@ export type Ride={
   // Footprint of the contact shadow, as a share of a car's.
   shadow?:readonly [number,number]
   smokes?:boolean
-  // Shift gives nitrous instead of a wheelie.
+  // Shift gives nitrous from the bottle instead of a wheelie.
   nos?:boolean
   // How far a landing squashes the body.
   squash:number
@@ -149,7 +149,7 @@ function clip(v:Vehicle,speed:number,soft:boolean,{hw,front}:Motor){
 
 const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand,shift},{speed,grass,ice,slide,combo,steering})=>{
   const bankDrag=clip(v,speed,grass,m)
-  const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:m.push-speed*m.fade+(shift&&v.ride.nos?6:0)):0
+  const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:m.push-speed*m.fade+(v.boost?6:0)):0
   const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
   const drag=(hand?handDrag:.84)+speed*speed*m.air+(grass?1.2+speed*.19:0)+bankDrag
   v.speed=clamp(v.speed+push*(ice?.45:1)*dt,-9,75)
@@ -180,12 +180,22 @@ const kicks:Roll=(v,dt,{gas,brake,hand,shift},{speed,grass,ice,slide,steering})=
   return [steering*Math.sign(v.speed)*Math.min(speed*.55,1.7)*(1+slide*.5),steering*Math.min(ice?.4:.1,speed*(ice?.07:.02))]
 }
 
+// Seconds of nitrous in a full bottle, and to fill an empty one.
+const BURN=3,FILL=9
+function inject(v:Vehicle,dt:number,i:Input){
+  if(!i.shift)v.dry=false
+  v.boost=i.shift&&!v.dry&&i.gas&&!freed(v,i)&&!v.airborne&&(!i.brake||!!v.pro)&&v.speed>-.4
+  v.bottle=clamp(v.bottle+dt/(v.boost?-BURN:FILL),0,1)
+  if(!v.bottle)v.dry=true
+}
+
 // In pro.ts the handbrake opens the clutch too.
 const freed=(v:Vehicle,i:Input)=>i.clutch||!!v.pro&&i.hand
 // The easy handling, or pro.ts's while the vehicle carries a spec.
 function motorised(m:Motor,limit:number):Ride['step']{
   const easy=wheeled(motor(m),limit,3,12,true)
   return (v,dt,i)=>{
+    if(v.ride.nos)inject(v,dt,i)
     // With the clutch in, the engine revs by itself and the wheels roll.
     if(freed(v,i)){const {gear,span}=inGear(v,true);felt.crank=damp(felt.crank,i.gas?(gear*span+5)/3.6:0,i.gas?6:3,dt)}
     else if(!v.pro)felt.crank=Math.abs(v.speed)
@@ -205,7 +215,7 @@ function pro(v:Vehicle,spec:Spec,dt:number,i:Input,m:Motor){
   const speed=Math.abs(v.speed),ground=cover(p.x,p.z,p.y)
   rear(v,dt,i)
   const drag=clip(v,speed,ground==='grass'||ground==='snow',m),nudge=(v.clip.right-v.clip.left)*Math.min(1,speed/12)*1.4
-  proStep(v,spec,grounds[ground==='road'||ground==='solid'?winter?'winter':'summer':ground],{...i,nos:i.shift&&v.ride.nos,input:i.steer,lift:v.lift,drag,nudge},dt)
+  proStep(v,spec,grounds[ground==='road'||ground==='solid'?winter?'winter':'summer':ground],{...i,nos:v.boost,input:i.steer,lift:v.lift,drag,nudge},dt)
   v.skid=felt.skid
   const before=v.speed,step=advance(v,dt,angle)
   // advance changes the speed only on a hit, which also knocks the spin out of the car.

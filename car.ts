@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { abs, mix, normalView, positionGeometry, sin, smoothstep, time, uniform, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { batchTree } from './models.js'
 import { chase, followWheels, liftOf, turnWheels, tyres, wheelie, type RideModel } from './rideModel.js'
@@ -62,6 +63,15 @@ const glass = new THREE.MeshPhysicalMaterial({
 export const brakes = lit('#ff0827')
 const swaps: Record<string, THREE.Material> = { paint, glass, taillight: brakes, headlight: lit('#ecfbff'), indicator: lit('#ff9a2e'), tailcore: lit('#c8101e') }
 
+// Nitrous burns blue out of the exhausts, whose ends these are in glb space. The two cars share the flame.
+const exhausts = { r32: [[-.515, .262, 2.25]], w124: [[-.47, .268, 2.52], [-.526, .268, 2.52]] } as const
+const burning = uniform(0)
+const flame = new THREE.MeshBasicNodeMaterial({ name: 'flames', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
+const along = positionGeometry.z, flicker = sin(time.mul(71)).mul(.5).add(sin(time.mul(113))).mul(.1).add(1)
+flame.positionNode = positionGeometry.mul(vec3(1, 1, burning.mul(flicker)))
+flame.colorNode = mix(vec3(.75, .9, 1.6), vec3(.08, .22, 1.5), smoothstep(0, .45, along)).mul(smoothstep(.1, .9, abs(normalView.z))).mul(along.oneMinus()).mul(burning).mul(1.6)
+const plume = new THREE.ConeGeometry(1, 1, 20, 8, true).rotateX(Math.PI / 2).translate(0, 0, .5)
+
 export function createCar(model: keyof typeof plates, group: THREE.Group): RideModel {
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)
@@ -98,9 +108,18 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     front.rotation.y = Math.PI
     group.add(front)
   }
+  const flames = exhausts[model].map(at => {
+    const mesh = new THREE.Mesh(plume, flame)
+    mesh.position.fromArray(at); mesh.scale.set(.06, .06, .85)
+    mesh.visible = false
+    group.add(mesh)
+    return mesh
+  })
   return {
     group, setPaint, contacts: tyres(wheels, .21),
     animate(v, frame) {
+      burning.value = THREE.MathUtils.damp(burning.value, +(v.boost && frame.mounted), 14, frame.dt)
+      for (const mesh of flames) mesh.visible = burning.value > .02
       turnWheels(wheels, v, frame, .34)
       wheelie(group, wheels[2].position, liftOf(v) * .215)
     },

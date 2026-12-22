@@ -10,11 +10,12 @@ def brick(m) = m | mat("chimneys", color=(0.45,0.17,0.13), roughness=0.92)
 def dark(m) = m | mat("dark", color=(0.1,0.1,0.11), roughness=0.6)
 def wood(m) = m | mat("new_wood", color=(0.62,0.4,0.22), roughness=0.85)
 def deck(m) = m | mat("steps", color=(0.34,0.16,0.11), roughness=0.92)
-def door(m) = m | mat("doors", color=(0.6,0.62,0.62), roughness=0.6)
+def door(m) = m | mat("doors", color=(0.42,0.44,0.45), roughness=0.6)
 def glass(m) = m | mat("glass", color=(0.13,0.17,0.2), emissive=(0.02,0.028,0.035), roughness=0.12)
 def curtain(m) = m | mat("curtains", color=(0.84,0.82,0.76), emissive=(0.04,0.04,0.035), roughness=0.8)
 def lit(m) = m | mat("lit", color=(0.95,0.85,0.66), emissive=(0.62,0.5,0.31), roughness=0.4)
 def drape(m) = m | mat("lit_curtains", color=(0.85,0.68,0.45), emissive=(0.4,0.27,0.14), roughness=0.8)
+def dim(m) = m | mat("porch_glass", color=(0.6,0.52,0.38), emissive=(0.3,0.23,0.13), roughness=0.4)
 def lamp(m) = m | mat("lamps", color=(1,0.94,0.8), emissive=(1,0.85,0.58))
 
 def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
@@ -117,7 +118,7 @@ porch_core = red(union([along_x(_porch,-0.4,0.1), along_x([(7.2,0.3),(11.4,0.3),
 porch_sash = white(union([south(union([bars(0.05,1.35,1.6,3,3,2), bars(2.85,4.15,1.6,3,3,2), block(1.3,1.45,-0.1,0.05,0.9,3.05), block(2.75,2.9,-0.1,0.05,0.9,3.05), block(-0.05,4.25,-0.1,0.05,2.98,3.12), block(-0.05,4.25,-0.1,0.05,1.54,1.64)]),-2.2,11.4),
   west(union([bars(0.05,2.15,1.6,3,5,2), block(0,2.25,-0.1,0.05,2.98,3.12), block(0,2.25,-0.1,0.05,1.54,1.64)]),0,11.4), east(union([bars(0.05,2.15,1.6,3,5,2), block(-0.05,2.2,-0.1,0.05,2.98,3.12), block(-0.05,2.2,-0.1,0.05,1.54,1.64)]),-2.2,7.2),
   along_x([(-2.6,3.12),(0,4.545),(2.6,3.12),(2.6,3.27),(0,4.7),(-2.6,3.27)],-2.58,-2.53) | move(0,9.3,0), block(-2.55,0,6.68,6.73,3.1,3.25), block(-2.55,0,11.87,11.92,3.1,3.25)]))
-porch_panes = lit(union([south(pane([(0.05,1.35,1.6,3),(2.85,4.15,1.6,3)]),-2.23,11.4), west(pane([(0.05,2.15,1.6,3)]),0,11.43), east(pane([(0.05,2.15,1.6,3)]),-2.2,7.17)]))
+porch_panes = dim(union([south(pane([(0.05,1.35,1.6,3),(2.85,4.15,1.6,3)]),-2.23,11.4), west(pane([(0.05,2.15,1.6,3)]),0,11.43), east(pane([(0.05,2.15,1.6,3)]),-2.2,7.17)]))
 porch_roof = rust(union([west(slope(2.6,2.65,0.55),0,9.3) | move(0,0,4.72), east(slope(2.6,2.65,0.55),-2.6,9.3) | move(0,0,4.72), north(slope(3.1,2.75,0.13),9.85,7.2) | move(0,0,3.25)]))
 doors = door(union([south(block(1.45,2.75,-0.06,0.05,0.95,2.98),-2.2,11.4), east(block(0.75,1.7,-0.06,0.02,0.95,2.8),9.8,7.4)]))
 door_seams = dark(union([south(union([block(2.09,2.11,-0.065,0,0.98,2.95), block(2.16,2.2,-0.12,-0.05,1.85,2.05)]),-2.2,11.4), east(block(0.84,0.88,-0.12,-0.05,1.85,2.05),9.8,7.4)]))

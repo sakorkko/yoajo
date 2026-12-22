@@ -190,35 +190,8 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     locate(car)
   }
   cars.forEach((car,i)=>car.ahead=cars[(i+1)%count])
-  // Only the most recent impact gets a reaction, even in a pile-up.
+  // A driver who is hit shouts, but not again until the last shout is well over.
   const shout=new Audio('./perkele.mp3')
-  const reaction=new T.Group()
-  const sleeve=new T.Mesh(new T.CapsuleGeometry(.085,.29,6,12),new T.MeshStandardMaterial({color:0x28528e}))
-  sleeve.rotation.z=-1.42;sleeve.position.set(.16,.02,0)
-  const skin=new T.MeshStandardMaterial({color:0xffb582,emissive:0x7d3920})
-  const arm=new T.Mesh(new T.CapsuleGeometry(.065,.31,6,12),skin)
-  arm.rotation.z=-.42;arm.position.set(.39,.2,0)
-  const hand=new T.Group()
-  hand.position.set(.46,.39,0)
-  function digit(x:number,y:number,z:number,r:number,h:number){
-    const part=new T.Mesh(new T.CapsuleGeometry(r,h,6,10),skin)
-    part.position.set(x,y,z)
-    hand.add(part)
-    return part
-  }
-  digit(0,0,0,.076,.044).scale.x=1.32
-  digit(-.097,.03,.01,.03,.073).rotation.z=.5
-  for(const x of [-.066,.022,.066])digit(x,.07,.042,.022,.051)
-  digit(-.022,.146,0,.024,.195)
-  const bubble=new T.Sprite(new T.SpriteMaterial({map:paint(512,160,c=>{
-    c.fillStyle='#fffbef';c.strokeStyle='#15182b';c.lineWidth=10
-    c.beginPath();c.roundRect(8,8,496,116,28);c.fill();c.stroke()
-    c.beginPath();c.moveTo(196,118);c.lineTo(163,154);c.lineTo(264,118);c.fill();c.stroke()
-    c.fillStyle='#15182b';c.textAlign='center';c.font='italic 800 78px Barlow'
-    c.fillText('PERKELE!',256,93,460)
-  }),depthWrite:false}))
-  bubble.position.set(.2,1.14,0);bubble.scale.set(1.68,.525,1)
-  reaction.add(sleeve,arm,hand,bubble)
   let remaining=0,on=true
   let kickX=0,kickZ=0,spin=0
   function reset(){
@@ -293,10 +266,6 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         car.u=previous;locate(car)
         if(!remaining&&impact>.2){
           remaining=2.7
-          const side=(p.x-mesh.position.x)*Math.cos(car.angle)+(p.z-mesh.position.z)*Math.sin(car.angle)>0?1:-1
-          mesh.add(reaction)
-          reaction.position.set(side*(car.bus?1.23:.76),car.bus?1.94:1.03,car.bus?-4.84:-.31)
-          reaction.rotation.y=side<0?Math.PI:0
           if(!shout.muted){
             shout.currentTime=0
             shout.volume=.74*level()
@@ -322,16 +291,9 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         }
       }
     },
-    draw(v:driving.Vehicle,camera:T.Camera,focus:T.Vector3=v.pos){
+    draw(v:driving.Vehicle,focus:T.Vector3=v.pos){
       if(!on)return
       syncSeason()
-      reaction.visible=remaining>0
-      if(remaining>0){
-        const scale=T.MathUtils.smoothstep(Math.min(remaining,2.7-remaining),0,.22)
-        reaction.scale.setScalar(Math.max(.001,scale))
-        hand.lookAt(camera.position)
-        hand.rotateZ(.1*Math.sin(remaining*13))
-      }
       for(const car of cars){
         const {mesh,angle,rear}=car,p=mesh.position
         mesh.visible=p.distanceToSquared(focus)<240**2

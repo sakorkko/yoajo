@@ -31,8 +31,8 @@ const siltatie:Deck={
   piers:Array.from({length:22},(_,i)=>({s:Math.floor(i/2)*span/10,o:i%2?2.7:-2.7,along:1.68,across:2.1})),
 }
 const decks=[siltatie,...crossingDecks,...railwayDecks]
-// This far below a deck one still climbs onto it; from further down one passes beneath.
-const step=1.5
+// From this far below a deck one still climbs onto it; from further down one passes beneath.
+const climb=({step=1.5}:Deck)=>step
 const local=(d:Deck,x:number,z:number)=>[(x-d.x)*d.ux+(z-d.z)*d.uz,(z-d.z)*d.ux-(x-d.x)*d.uz]
 
 /** The surface of the bridge deck at a point, for whoever is at height `y` or, without it, for the ground's own traffic. */
@@ -41,7 +41,7 @@ export function deckHeight(x:number,z:number,y?:number){
     const [s,o]=local(d,x,z)
     if(s<d.from||s>d.to||o<d.left||o>d.right)continue
     const top=d.top(s)
-    if(y===undefined?!d.aloft:y>top-step)return top+(d===siltatie&&o<-3.8?.16:0)
+    if(y===undefined?!d.aloft:y>top-climb(d))return top+(d===siltatie&&o<-3.8?.16:0)
   }
 }
 export function bridgeHeight(x:number,z:number,y?:number){
@@ -58,7 +58,7 @@ export function deckHit(x:number,z:number,r:number,y?:number,height=1.9):Hit|und
       const l=Math.hypot(ds,off)
       if(l<reach)return {nx:l?(ds*d.ux-off*d.uz)/l:-d.uz,nz:l?(ds*d.uz+off*d.ux)/l:d.ux,depth:reach-l,wall}
     }
-    if(y===undefined?!d.aloft:y>top-step){
+    if(y===undefined?!d.aloft:y>top-climb(d)){
       if(y===undefined||y<=top+2.5)for(const rail of d.rails){
         const hit=meet(s-T.MathUtils.clamp(s,d.from,d.to),o-rail,r+.16,false)
         if(hit)return hit

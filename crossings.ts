@@ -7,6 +7,7 @@ import {ICE_LEVEL} from './pier.js'
 import town from './town.js'
 import {railwayHeight} from './railway.js'
 import {buildingLights} from './lights.js'
+import {frost,upturned} from './season.js'
 
 // Local 2D frame along a straight road/path crossing: `s` runs northbound along (ux, uz), `o` runs east along (ex, ez).
 type Frame={cx:number,cz:number,ux:number,uz:number,ex:number,ez:number}
@@ -46,10 +47,17 @@ const beams=[
   const f=frame(x,z,u,v),half=Math.hypot(u-x,v-z)/2
   return {...rest,f,half,top:deckLine(f,half)}
 })
-export const crossingDecks=beams.map(({f,half,wide,piers,legs,top}):Deck=>({
+// 4. The old timber bridge (OSM 429902435) that carries the running track over Jurvanoja, 1.2 m above the water. Its
+//    deck is measured from the orthophoto; what holds it up and its railings are guessed.
+const timber={f:frame(1408.5,-221,1415.5,-212.8),half:5.4,wide:1.5}
+const timberTop=deckLine(timber.f,timber.half)
+export const crossingDecks=[...beams.map(({f,half,wide,piers,legs,top}):Deck=>({
   x:f.cx,z:f.cz,ux:f.ux,uz:f.uz,from:-half,to:half,left:-wide,right:wide,rails:[.2-wide,wide-.2],top,depth:1.2,
   piers:piers.flatMap(s=>legs.map(o=>({s,o,along:.8,across:.8}))),
-}))
+})),{
+  x:timber.f.cx,z:timber.f.cz,ux:timber.f.ux,uz:timber.f.uz,from:-timber.half,to:timber.half,left:-timber.wide,right:timber.wide,
+  rails:[.1-timber.wide,timber.wide-.1],top:timberTop,depth:.5,piers:[],step:.7,
+} satisfies Deck]
 
 function deckLine(f:Frame,half:number){
   const a=altitude(...toWorld(f,-half,0))-drop.paving,b=altitude(...toWorld(f,half,0))-drop.paving
@@ -128,6 +136,7 @@ export function crossingBlocked(x:number,z:number,y?:number,height=1.9,r=0){
 export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Material,lawn:T.Material){
   const batches=new Map<number,T.Matrix4[]>(),obj=new T.Object3D()
   const concrete=0x8a8d87,concreteLight=0x979a93,concreteDark=0x737772
+  const planks=[0x84705a,0x6f5d4a,0x927e66],log=0x4d4033
   const sage=0x8fa38e,galv=0xa7afb2,postGrey=0x767f83,led=0xfff2d8
 
   // Add a box positioned in a local crossing frame: (s, o) horizontal, y world elevation, sizes (along, height, across).
@@ -446,11 +455,33 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
     }
   }
 
+  // === 5. TIMBER BRIDGE OVER JURVANOJA ===
+  {
+    const {f,half,wide}=timber,pitch=-Math.atan2(timberTop(half)-timberTop(-half),2*half),count=Math.round(2*half/.16)
+    for(let i=0;i<count;i++){
+      const s=((i+.5)/count*2-1)*half
+      addBox(f,s,(i*7%5-2)*.015,timberTop(s)-.03,.145,.06,2*wide,planks[i*7%3],0,pitch)
+    }
+    for(const o of [-.95,0,.95])addBox(f,0,o,timberTop(0)-.33,2*half,.3,.28,log,0,pitch)
+    for(const end of [-1,1])for(let k=0;k<5;k++)addBox(f,end*(half-.25+k%2*.05),0,timberTop(end*half)-.62-k*.27,.27,.25,2*wide+.5,log)
+    for(const side of [-1,1]){
+      const o=side*(wide-.1)
+      for(const [h,thick,deep] of [[1.03,.06,.15],[.55,.13,.04],[.06,.12,.12]])addBox(f,0,o,timberTop(0)+h,2*half,thick,deep,planks[1],0,pitch)
+      for(let k=0;k<5;k++){
+        const s=(k/2-1)*(half-.3),y=timberTop(s)
+        addBox(f,s,o+side*.06,y+.42,.11,1.2,.11,planks[2])
+        addBox(f,s,side*(wide+.1),y-.12,.12,.12,1.3,log)
+        addBar(vec(f,s,side*(wide+.62),y-.08),vec(f,s,o+side*.1,y+.72),.08,.08,planks[0])
+      }
+    }
+  }
+
   // Flush instanced meshes (boxes + W-beams), seamless asphalt decks, and embankment grass skirts.
   const boxGeo=new T.BoxGeometry()
   for(const [hex,matrices] of batches){
     const basic=hex===led
     const mat=basic?new T.MeshBasicMaterial({color:hex}):new T.MeshStandardMaterial({color:hex,roughness:hex===galv||hex===sage||hex===postGrey?.52:.86,metalness:hex===galv||hex===sage||hex===postGrey?.28:0})
+    if(planks.includes(hex))frost(mat,upturned.mul(.8))
     const mesh=new T.InstancedMesh(boxGeo,mat,matrices.length)
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m))
     mesh.receiveShadow=!basic;mesh.castShadow=!basic

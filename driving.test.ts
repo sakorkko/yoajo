@@ -308,6 +308,27 @@ test('one can drive from Viiantie to Lehmikummuntie on asphalt',()=>{
   expect(p.x).toBeLessThan(1570)
 })
 
+test.for([true,false])('a car crosses the timber bridge over Jurvanoja, winter %s',on=>{
+  setWinter(on)
+  const from=[1406.6,-224.1],to=[1416.2,-211.2]
+  vehicle.pos.set(from[0],groundHeight(from[0],from[1]),from[1])
+  vehicle.angle=Math.atan2(to[0]-from[0],from[1]-to[1])
+  run(3.5,{gas:true})
+  expect(vehicle.pos.z).toBeGreaterThan(to[1])
+  expect(vehicle.airborne).toBe(false)
+})
+
+test('a snowmobile on the ice stops at the timber bridge instead of climbing its deck',()=>{
+  mount(rides.lynx)
+  vehicle.pos.set(1406,groundHeight(1406,-213.3),-213.3)
+  expect(onStream(1406,-213.3)).toBe(true)
+  vehicle.angle=Math.atan2(.76,.65)
+  run(3,{gas:true})
+  expect(vehicle.speed).toBe(0)
+  expect(vehicle.pos.x).toBeGreaterThan(1406.5)
+  expect(vehicle.pos.y).toBeCloseTo(27.3)
+})
+
 test('the fire station hose tower stops the car',()=>{
   vehicle.pos.set(1584,groundHeight(1584,-1119.8),-1119.8);vehicle.angle=-Math.PI/2
   run(6,{gas:true})

@@ -36,7 +36,7 @@ import {atmosphere,windSpeed} from './atmosphere.js'
 import {trails} from './trails.js'
 import {createSnowFx} from './snowfx.js'
 import * as driving from './driving.js'
-import {body as felt,wheelspin} from './pro.js'
+import {body as felt} from './pro.js'
 import {canEnterCar,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest}=driving
 import {altitude} from './elevation.js'
@@ -818,7 +818,7 @@ function render(dt:number){
   const {idle}=v.ride
   if(!tuning&&(mounted||idle)){
     const volume=(mounted?1:idle!)*Math.min(1,4.7/camera.position.distanceTo(p))
-    audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slide,slip:Math.max(Math.abs(v.slip),Math.min(.3,wheelspin(v)*.03)),gear:engine.gear,muted,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
+    audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slip:v.slip,gear:engine.gear,muted,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2

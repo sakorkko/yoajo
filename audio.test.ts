@@ -44,24 +44,10 @@ test('each ground vehicle has distinct firing pitch and character', () => {
 
 test('rolling has at most one texture over it, and every surface its own', () => {
   const textures = (...args: Parameters<typeof surfaceMix>) => { const { studs, crunch } = surfaceMix(...args); return [studs > 0, crunch > 0] }
-  expect(textures('road', false, 20, 0, false)).toEqual([false, false])
-  expect(textures('road', true, 20, 0, false)).toEqual([true, false])
-  expect(textures('ice', true, 20, 0, false)).toEqual([true, false])
-  expect(textures('snow', true, 20, 0, false)).toEqual([false, true])
-})
-
-test('tyres skid only when they slide: a screech on summer asphalt, a scrape on anything else', () => {
-  const skid = (...args: Parameters<typeof surfaceMix>) => { const { screech, scrape } = surfaceMix(...args); return [screech > 0, scrape > 0] }
-  for (const winter of [false, true]) expect(skid('road', winter, 20, .19, false)).toEqual([false, false])
-  expect(skid('road', false, 20, .4, false)).toEqual([true, false])
-  expect(skid('road', true, 20, .4, false)).toEqual([false, true])
-  expect(skid('ice', true, 20, .4, false)).toEqual([false, true])
-  expect(skid('grass', false, 20, .4, false)).toEqual([false, true])
-  // The handbrake skids on a straight, but not at a standstill; wheels spin there.
-  expect(skid('road', false, 20, 0, true)).toEqual([true, false])
-  expect(skid('road', false, 0, 0, true)).toEqual([false, false])
-  expect(skid('road', false, 0, .3, false)).toEqual([true, false])
-  expect(surfaceMix('road', false, 20, .5, true).roll).toBeLessThan(surfaceMix('road', false, 20, 0, false).roll)
+  expect(textures('road', false, 20)).toEqual([false, false])
+  expect(textures('road', true, 20)).toEqual([true, false])
+  expect(textures('ice', true, 20)).toEqual([true, false])
+  expect(textures('snow', true, 20)).toEqual([false, true])
 })
 
 test('weatherMix drives blizzard wind and fog low-pass without affecting summer', () => {

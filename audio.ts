@@ -13,7 +13,6 @@ export type EngineState = {
   rpm: number
   speed: number
   throttle: boolean
-  slide: boolean
   slip: number
   gear: number
   muted: boolean
@@ -59,34 +58,6 @@ function soundBuffer(audio: BaseAudioContext, duration: number, sample: (t: numb
   return buffer
 }
 
-// Loops for tyres. Every rate below is a whole number of cycles over the loop, so it repeats without a seam.
-const LOOP = 4
-const wave = (t: number, cycles: number, phase = 0) => Math.sin(TAU * cycles * t / LOOP + phase)
-// Rubber on bare asphalt: two tyres sing near each other, each a buzzing stick-slip note whose pitch wanders.
-const screech = (t: number, random: number) => {
-  let sum = 0
-  for (const [hz, wander, seed] of [[846, 5, 0], [1013, 7, 2.1]]) {
-    const phase = TAU * hz * t + 9 * wave(t, wander, seed) + 2.2 * wave(t, wander * 6 + 1, seed) + .5 * wave(t, 251, seed)
-    const breath = .72 + .28 * wave(t, wander + 4, seed * 2)
-    for (const [k, level] of [[1, 1], [2, .55], [3, .4], [4, .16], [5, .1]]) sum += level * breath * Math.sin(k * phase + k * seed)
-  }
-  return (.36 * sum + .1 * random) * (.85 + .15 * wave(t, 173))
-}
-// Studs and hard rubber dragged over ice or packed snow: a hoarse, low howl that catches and lets go, with grit in it.
-const scrape = () => {
-  let grain = 0, low = 0, held = 0
-  return (t: number, random: number) => {
-    if (Math.random() < .003) grain = .3 + .7 * Math.random()
-    grain *= .994
-    low += (random - low) * .3
-    held += (low - held) * .06
-    const phase = TAU * 318 * t + 8 * wave(t, 5) + 3 * wave(t, 31) + .9 * wave(t, 233)
-    let howl = 0
-    for (const [k, level] of [[1, 1], [2, .8], [3, .5], [4, .35], [5, .2]]) howl += level * Math.sin(k * phase + k)
-    const catching = .35 + .65 * Math.max(0, wave(t, 212, 5 * wave(t, 9)))
-    return .3 * howl * catching * (.7 + .3 * wave(t, 11)) + 2.2 * (low - held) * grain
-  }
-}
 // Single studs landing on a hard road.
 const studs = () => {
   let tick = 0, ring = 0
@@ -188,28 +159,21 @@ export function engineParams(vehicle: VehicleKind, rpm: number, throttle: boolea
   }
 }
 
-export type SurfaceMix = { rollHz: number, roll: number, studs: number, crunchRate: number, crunch: number, screech: number, scrape: number, skidRate: number }
+export type SurfaceMix = { rollHz: number, roll: number, studs: number, crunchRate: number, crunch: number }
 
 // The tyres' sound: one low rolling rumble with at most one texture over it, studs ticking on winter asphalt and ice or
-// snow crunching, and one skid, a screech on bare asphalt or a scrape on anything else, that pushes the rolling down.
-export function surfaceMix(surface: SurfaceKind, winter: boolean, speed: number, slip: number, slide: boolean): SurfaceMix {
+// snow crunching. Sliding makes no sound of its own.
+export function surfaceMix(surface: SurfaceKind, winter: boolean, speed: number): SurfaceMix {
   const velocity = Math.abs(finite(speed))
   const rolling = clamp01((velocity - .45) / 39) ** .72
   const snowy = surface === 'snow' || (winter && surface === 'grass')
   const icy = winter && surface === 'ice'
   const soft = snowy || surface === 'grass'
-  // Hard cornering alone reaches a slip of about .2 without a sound. A locked handbrake skids on any straight.
-  const skid = Math.max(clamp01((Math.abs(finite(slip)) - .2) / .3), slide ? .45 * clamp01(velocity / 8) : 0)
-  const bare = !winter && !soft
-  const roll = rolling * (icy ? .3 : soft ? .42 : winter ? .5 : .6) * (1 - .6 * skid)
+  const roll = rolling * (icy ? .3 : soft ? .42 : winter ? .5 : .6)
   return {
     rollHz: (soft ? 120 : 150) + 70 * rolling, roll,
-    studs: winter && !soft ? rolling * (icy ? .12 : .075) * (1 - .7 * skid) : 0,
-    crunchRate: 9 + 42 * rolling, crunch: snowy ? rolling * .2 * (1 - .5 * skid) : 0,
-    screech: bare ? .2 * skid ** .7 : 0,
-    scrape: bare ? 0 : (soft ? .16 : .26) * skid ** .7,
-    // A slide that slows down drops in pitch.
-    skidRate: (soft ? .62 : .86) + .1 * skid + .16 * clamp01(velocity / 30),
+    studs: winter && !soft ? rolling * (icy ? .12 : .075) : 0,
+    crunchRate: 9 + 42 * rolling, crunch: snowy ? rolling * .2 : 0,
   }
 }
 
@@ -314,15 +278,12 @@ export function createAudio(context?: BaseAudioContext) {
   noise.connect(filter(audio, 'lowpass', 22, .6, gain(audio, 740, turbine.detune)))
   const valve = gain(audio, 0, mix)
   const release = filter(audio, 'bandpass', 2800, 1.35, valve)
-  const tyre = (sample: (t: number, random: number) => number) => {
-    const source = audio.createBufferSource(), level = gain(audio, 0, mix)
-    source.buffer = soundBuffer(audio, LOOP, sample)
-    source.loop = true
-    source.connect(level)
-    source.start()
-    return { level: level.gain, rate: source.playbackRate }
-  }
-  const skids = [tyre(screech), tyre(scrape())], studding = tyre(studs())
+  const studding = gain(audio, 0, mix)
+  const ticking = audio.createBufferSource()
+  ticking.buffer = soundBuffer(audio, 4, studs())
+  ticking.loop = true
+  ticking.connect(studding)
+  ticking.start()
   const crunch = gain(audio, 0, mix)
   const crunchGate = gain(audio, .65, crunch)
   const crunchBand = filter(audio, 'bandpass', 1200, 1.15, crunchGate)
@@ -381,7 +342,7 @@ export function createAudio(context?: BaseAudioContext) {
   let pressure = 0
   let previousTime = audio.currentTime
 
-  function update({ rpm, speed, throttle, slide, slip, gear, muted, vehicle, surface, winter, weather, sled }: EngineState) {
+  function update({ rpm, speed, throttle, slip, gear, muted, vehicle, surface, winter, weather, sled }: EngineState) {
     const now = audio.currentTime
     const to = (param: AudioParam, value: number, rate: number) => param.setTargetAtTime(finite(value), now, rate)
     const kind: VehicleKind = vehicle ?? (sled ? 'skidoo' : 'coupe')
@@ -474,17 +435,13 @@ export function createAudio(context?: BaseAudioContext) {
     to(intakeAir.gain, ep.turboScale * .165 * pressure ** 1.35, .074)
 
     const wheeled = !isSled && kind !== 'heli'
-    const sm = surfaceMix(surface ?? 'road', winter ?? true, speed, slip, slide)
+    const sm = surfaceMix(surface ?? 'road', winter ?? true, speed)
     const level = (param: AudioParam, value: number, rate: number) => to(param, wheeled ? value : 0, rate)
     to(rumble.frequency, sm.rollHz, .13)
     level(roll.gain, sm.roll, .09)
-    level(studding.level, sm.studs, .08)
+    level(studding.gain, sm.studs, .08)
     to(crunchMod.frequency, sm.crunchRate, .09)
     level(crunch.gain, sm.crunch, .075)
-    for (const [i, value] of [sm.screech, sm.scrape].entries()) {
-      level(skids[i].level, value, .05)
-      to(skids[i].rate, sm.skidRate, .09)
-    }
     const windLevel = clamp01(weather?.wind ?? 0)
     const fogLevel = clamp01(weather?.fog ?? 0)
     to(windBand.frequency, 260 + 250 * windLevel, .25)

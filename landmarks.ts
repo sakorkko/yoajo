@@ -7,6 +7,8 @@ export type Landmark={
   at:string[],
   /** Footprints of other parts the model draws. They stay in the map only to collide with. */
   covers?:string[],
+  /** Footprints of roofs on posts that the model draws. One can go under them, so only their posts, in `solids`, collide. */
+  roofs?:string[],
   lights?:{at:[x:number,y:number,z:number],color:number,intensity:number,distance:number,decay:number}[],
   /** Boxes to collide with outside the footprints, by centre, width along X and depth along Y. A car can jump over a low one. */
   solids?:[x:number,y:number,width:number,depth:number,low?:boolean][],
@@ -101,13 +103,20 @@ const records={
   },
   school:{
     at:['Lapinniemen koulu'],
-    covers:['Lapinniemen koulu, länsisiipi','Lapinniemen koulu, eteläsiipi','Lapinniemen koulu, katos','Lapinniemen koulu, lämpökeskus'],
+    covers:['Lapinniemen koulu, länsisiipi','Lapinniemen koulu, eteläsiipi','Lapinniemen koulu, lämpökeskus'],
+    roofs:['Lapinniemen koulu, katos'],
     solids:[
       // Car-park lamps.
       [-12.34,-24.33,.1,.1],[13.66,-24.69,.1,.1],[33.65,-24.97,.1,.1],[51.65,-25.22,.1,.1],
       // The north canopy's posts.
       [67.4,6.86,.2,.2],[67.46,11.06,.2,.2],[67.52,15.26,.2,.2],[67.58,19.46,.2,.2],[67.64,23.66,.2,.2],
       [68.14,-4.55,1.4,.14], // site map
+      // The posts of the walkway round the courtyard.
+      [-6.05,10.59,.18,.18],[-3.05,10.54,.18,.18],[-0.25,10.50,.18,.18],
+      [-4.48,16.06,.18,.18],[-4.41,21.06,.18,.18],[-4.34,26.06,.18,.18],[-4.27,31.06,.18,.18],[-4.20,36.06,.18,.18],[-4.13,41.06,.18,.18],[-4.06,46.06,.18,.18],[-3.99,51.06,.18,.18],[-3.92,56.06,.18,.18],
+      [1.38,27.08,.18,.18],[6.38,27.01,.18,.18],[11.38,26.94,.18,.18],[16.38,26.87,.18,.18],[21.38,26.80,.18,.18],[26.38,26.73,.18,.18],[31.38,26.66,.18,.18],
+      [35.63,30.51,.18,.18],[35.70,35.51,.18,.18],[35.77,40.50,.18,.18],[35.84,45.50,.18,.18],[35.91,50.50,.18,.18],[35.98,55.50,.18,.18],[36.05,60.50,.18,.18],
+      [-4.08,66.16,.18,.18],[0.92,66.09,.18,.18],[5.92,66.02,.18,.18],[10.92,65.95,.18,.18],[15.92,65.88,.18,.18],[20.92,65.81,.18,.18],[25.92,65.74,.18,.18],[30.92,65.67,.18,.18],
     ],
   },
   lukio:{at:['Tervolan lukio']},
@@ -132,7 +141,8 @@ const records={
   },
   kuksa:{
     at:['Neste Tervakuksa'],
-    covers:['Neste Tervakuksa, mittarikatos','Neste Tervakuksa, varasto'],
+    covers:['Neste Tervakuksa, varasto'],
+    roofs:['Neste Tervakuksa, mittarikatos'],
     lights:[
       {at:[-11.65,5.1,3.7],color:0xf4ffc4,intensity:105,distance:36,decay:1.6}, // pump canopy
       {at:[-4,22,2.9],color:0xffb45e,intensity:42,distance:24,decay:1.6}, // patio and entrance
@@ -333,10 +343,13 @@ export type LandmarkModel=keyof typeof records
 export const landmarks:Record<LandmarkModel,Landmark>=records
 export const landmarkModels=Object.keys(records) as LandmarkModel[]
 
+/** The footprints one can go under, by name. */
+export const roofs=new Set(landmarkModels.flatMap(model=>landmarks[model].roofs??[]))
+
 /** The model placed by each named footprint, or undefined for a footprint that another one's model covers. */
 export const modelAt=new Map<string,LandmarkModel|undefined>()
 for(const model of landmarkModels){
-  const {at,covers=[]}=landmarks[model]
-  for(const name of covers)modelAt.set(name,undefined)
+  const {at,covers=[],roofs=[]}=landmarks[model]
+  for(const name of [...covers,...roofs])modelAt.set(name,undefined)
   for(const name of at)modelAt.set(name,model)
 }

@@ -1,5 +1,5 @@
 import town from './town.js'
-import {landmarks,modelAt} from './landmarks.js'
+import {landmarks,modelAt,roofs} from './landmarks.js'
 import {altitude,culvert} from './elevation.js'
 import {drop} from './levels.js'
 import {at,bankHeight,outlines} from './sideroads.js'
@@ -119,7 +119,7 @@ stamp(plinth,[[ring.x,ring.z]],'rgb('+solid+',0,0)',0)
 for(const [bearing,nose] of arms.slice(1))mark(splitterOutline(bearing,nose),kerb)
 for(const area of sportsPaving)mark(area,pavement)
 for(const area of sportsGrass)mark(area,grass)
-for(const footprint of [...town.buildings.map(b=>b[2]),...town.churches])mark(footprint,solid)
+for(const footprint of [...town.buildings.filter(b=>!roofs.has(b[1])).map(b=>b[2]),...town.churches])mark(footprint,solid)
 
 for(const {line,width} of streamRails)mark(line,low,width)
 for(const deck of pierWalkable)mark(deck,pavement)

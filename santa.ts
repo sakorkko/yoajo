@@ -7,7 +7,7 @@ import {loop} from './eggSounds.js'
 import {altitude} from './elevation.js'
 import {winter} from './season.js'
 import {find} from './secrets.js'
-import {cover,groundHeight,region} from './surfaces.js'
+import {cover,groundHeight,inside,region} from './surfaces.js'
 import {carOffset} from './walking.js'
 
 // Joulupukki crosses the sky on a rare winter night. Whoever keeps up with him in the helicopter gets a present, which
@@ -17,7 +17,6 @@ const SPEED=22,FAR=380,CLOSE=60,PATIENCE=5
 /** The present on the ground, for the radar. */
 export const drop:{at?:{x:number,z:number}}={}
 const between=(a:number,b:number)=>a+(b-a)*Math.random()
-const inside=(x:number,z:number,edge:number)=>x>region.x+edge&&x<region.x+region.w-edge&&z>region.z+edge&&z<region.z+region.h-edge
 // The churches and their graves are left in peace.
 const churchyard=(x:number,z:number)=>Math.hypot(x-815,z-120)<145
 

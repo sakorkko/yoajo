@@ -4,7 +4,7 @@ import type {Vehicle} from './driving.js'
 import type {Key} from './i18n.js'
 import {body as felt,grounds,ride as proStep,specs,wheelspin,type Spec} from './pro.js'
 import {winter} from './season.js'
-import {bankDepth,blocked,cover,groundHeight,region,vehicleHit} from './surfaces.js'
+import {bankDepth,blocked,cover,groundHeight,inside,vehicleHit} from './surfaces.js'
 
 // What each player ride is, free of models and the page: its size, handling and everything traffic, walkers, snow,
 // sound and the HUD need to know about it. The vehicle carries its ride as `v.ride`, so nothing else asks which one
@@ -254,8 +254,9 @@ function fly(v:Vehicle,dt:number,{gas,brake,hand,steer,shift}:Input){
   v.steer=damp(v.steer,steer,6,dt)
   v.angle+=v.steer*dt*1.35
   v.speed=damp(v.speed,forward*(forward>0?42:19)*Math.min(1,v.height),forward?1.1:2.6,dt)
-  const x=clamp(p.x+Math.sin(v.angle)*v.speed*dt,region.x,region.x+region.w-3)
-  const z=clamp(p.z-Math.cos(v.angle)*v.speed*dt,region.z,region.z+region.h-3)
+  let x=p.x+Math.sin(v.angle)*v.speed*dt,z=p.z-Math.cos(v.angle)*v.speed*dt
+  if(!inside(x,p.z))x=p.x
+  if(!inside(x,z))z=p.z
   v.km+=Math.hypot(x-p.x,z-p.z)*.001
   // Ease into the landing and stay above the river even where the DEM dips below the water.
   const floor=Math.max(27.04,groundHeight(x,z,p.y))

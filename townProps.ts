@@ -93,7 +93,7 @@ const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: 
   Siltatie: ['steel', north, 35, 1, [1050, 356]],
   Nelostie: ['wood', west, 55, 1.6],
   'Paakkolantie pohjoinen': ['wood', east, 45, 0.8],
-  Paakkolantie: ['wood', west, 50, 1.2],
+  Paakkolantie: ['wood', west, 50, 1.2, [-465, 1375]],
   Asemantie: ['wood', north, 50, 1],
   Konepajantie: ['green', west, 45, 0.9],
   Purotie: ['green', east, 45, 0.9],
@@ -279,6 +279,7 @@ export const zebras: [road: string, at: number[]][] = [
   ['Purotie', [-621, -85]],
   ['Paakkolantie', [-248, 471]],
   ['Paakkolantie', [-492, 1150]],
+  ['Paakkolantie', [-359.6, 1656]],
 ]
 
 function shape(c: CanvasRenderingContext2D, fill: string, points: [number, number][]) {

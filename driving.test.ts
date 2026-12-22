@@ -276,6 +276,21 @@ test('one long step cannot cross the thin fence on Viiantie',()=>{
   expect(vehicle.pos.x).toBeLessThan(1997)
 })
 
+test('Paakkolantie runs on south where the rest of the land ends, level and open',()=>{
+  const [south]=town.roads.filter(([,name])=>name==='Paakkolantie').map(way=>way[2]).filter(c=>c[0][1]>1800)
+  const spots=south.slice(1).flatMap(([x,z],i)=>{
+    const [u,w]=south[i],n=Math.ceil(Math.hypot(x-u,z-w))
+    return Array.from({length:n},(_,k)=>[u+(x-u)*k/n,w+(z-w)*k/n])
+  }).filter(([,z])=>z>1350&&z<1875)
+  expect(spots.filter(([x,z])=>cover(x,z)!=='road'||pointBlocked(x,z))).toEqual([])
+  const heights=spots.map(([x,z])=>groundHeight(x,z))
+  expect(Math.max(...heights.slice(1).map((y,i)=>Math.abs(y-heights[i])))).toBeLessThan(.12)
+  place(-466,1370,true)
+  run(5,{gas:true})
+  expect(vehicle.pos.z).toBeGreaterThan(1405)
+  expect([[-1216,1405],[1012,1405],[-710,1600],[-338,1885]].map(([x,z])=>pointBlocked(x,z))).toEqual([true,true,true,true])
+})
+
 test('every side road is paved out to its edges, flares included',()=>{
   const {x:left,z:top,w,h}=region
   const bare=outlines.flatMap(({line,rows})=>rows.filter(row=>row.w>1).flatMap(row=>[-1,1].map(side=>at(row,side*(row.w-.3)))

@@ -57,6 +57,7 @@ Kolhikontie grill hut (grillikota) model estimated from Google Street View, Augu
 Vuolukantie greenhouse (kasvihuone) model estimated from Google Street View, August 2023.
 Museotie 21 house look and missing north wing estimated from Google Street View, July 2022, and NLS Finland maps.
 The farm on Kaasilantie (barn, silos, farmhouse, machine hall, outbuildings and milk platform) estimated from Google Street View, August 2023, and the NLS orthophoto; its Valtra N101 tractor from published dimensions and Wikimedia Commons photographs.
+Houses, farm buildings, yards and drives at the southern end of Paakkolantie estimated from Google Street View, July 2021, OpenStreetMap and the NLS orthophoto.
 Road widths, surfaces and markings estimated from Google Street View, 2011–2023, and the NLS orthophoto.
 Worn asphalt, gravel and woodchip textures from Poly Haven (CC0): asphalt_04, gravel_floor_02, sandy_gravel, wood_chips.
 https://polyhaven.com/textures
@@ -66,7 +67,7 @@ Kurkiareena sports hall, service building and Tervolan keskusurheilukenttä trac
 Tree canopy heights and forest species shares derived from the Finnish Forest Centre (Suomen metsäkeskus) canopy height model (Latvusmalli 1 m, sheets S4244G and S4244H, for the town and along every road) and 16 m forest resource grid (Hila), CC BY 4.0, refined with the NLS orthophoto and Google Street View.
 https://www.metsakeskus.fi/fi/avoin-metsa-ja-luontotieto/aineistot-paikkatieto-ohjelmille/latvusmalli
 https://creativecommons.org/licenses/by/4.0/
-Ground from Nelostie and Kaisajoki in the west to Viiantie, Romsinvaara and Riiheläntie in the east (4.3 km by 4.3 km): NLS Finland orthophoto via Kapsi (maa.avif, and paakontie.avif around the centre), NLS 10 m elevation model (sheet S4244, via CSC/Funet open mirror, CC BY 4.0), and OpenStreetMap river, road and building outlines (ODbL 1.0).
+Ground from Nelostie and Kaisajoki in the west to Viiantie, Romsinvaara and Riiheläntie in the east, and south along Paakkolantie (4.3 km by 4.8 km): NLS Finland orthophoto via Kapsi (maa.avif, and paakontie.avif around the centre), NLS 10 m elevation model (sheet S4244, via CSC/Funet open mirror, CC BY 4.0), and OpenStreetMap river, road and building outlines (ODbL 1.0).
 
 Three.js
 The MIT License

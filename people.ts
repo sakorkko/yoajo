@@ -4,7 +4,7 @@ import {bridgeHeight} from './bridge.js'
 import {lines} from './roads.js'
 import {at,outlines} from './sideroads.js'
 import {arms,centreSpan,crossings,heading,kerbOffset,kerbed,outer,point,polar,ring,ringEnd,routeStart,rural,section,widening} from './stage.js'
-import {disc,groundHeight,region} from './surfaces.js'
+import {disc,groundHeight,inside} from './surfaces.js'
 import {zebras} from './townProps.js'
 import town from './town.js'
 import {carOffset} from './walking.js'
@@ -87,7 +87,7 @@ function network(){
   function chain(count:number,half:number,spot:(i:number,o:number)=>Spot|undefined){
     let last:Stop|undefined
     for(let i=0;i<count;i++){
-      const ok=(o:number)=>{const p=spot(i,o);return p&&p.x>region.x&&p.z>region.z&&p.x<region.x+region.w&&bridgeHeight(p.x,p.z)===undefined&&walkable(p.x,p.z)?p:undefined}
+      const ok=(o:number)=>{const p=spot(i,o);return p&&inside(p.x,p.z)&&bridgeHeight(p.x,p.z)===undefined&&walkable(p.x,p.z)?p:undefined}
       const o=[0,.5,-.5,.9,-.9].find(o=>Math.abs(o)<=Math.max(0,half-.3)&&ok(o))
       if(o===undefined)continue
       const p=ok(o)!,room=o?0:[.55,.3].find(r=>r<half-.2&&ok(r)&&ok(-r))??0

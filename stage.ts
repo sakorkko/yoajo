@@ -126,7 +126,7 @@ export function point(s:number,o=0){
 // The box of paakontie.avif, the sharper of the two north-up orthophotos. maa.avif covers all of `bounds`.
 export const townBounds={x:-527.936,z:-2460.805,w:2260,h:3010.5}
 // The ground mesh, on a 5 m grid that keeps the town's vertices where they were.
-export const bounds={x:-1502.936,z:-2800.46,w:4320,h:4320}
+export const bounds={x:-1502.936,z:-2800.46,w:4320,h:4800}
 export function landCover(photo:HTMLImageElement){
   // Downsampled aerial mask for the distant woodland outside the CHM tree data.
   const canvas=document.createElement('canvas')

@@ -147,6 +147,13 @@ const yards:{surface:'asphalt'|'gravel',coords:[number,number][]}[]=[
   {surface:'gravel',coords:[[1404,889],[1414,891],[1424,896],[1429,901],[1443,909],[1432,910],[1426,908],[1424,914],[1419,908],[1420,899],[1405,895]]},
   {surface:'gravel',coords:[[1410,949],[1420,953],[1430,948],[1436,951],[1428,958],[1414,957]]},
   {surface:'gravel',coords:[[1379,966],[1393,961],[1394,966],[1385,976],[1380,978],[1380,990],[1372,990],[1372,977],[1379,975]]},
+  // The southern end of Paakkolantie, from the orthophoto: the yard round the house by the last crossing, then its neighbours'.
+  {surface:'gravel',coords:[[-320.2,1663.5],[-314.2,1667.3],[-309,1668.8],[-302.2,1667.3],[-301.1,1669.5],[-304.1,1671],[-304.1,1680],[-306,1683.8],[-309.7,1685.6],[-313.5,1684.5],[-316.1,1680],[-319.1,1672.5]]},
+  {surface:'gravel',coords:[[-304.9,1641],[-300,1642.1],[-292.5,1641],[-285,1640.9],[-278.2,1642.9],[-279,1644],[-288,1642.5],[-291.4,1647],[-291.4,1653],[-290.2,1656.8],[-292.5,1660.5],[-292.3,1662.5],[-300,1667.3],[-301.1,1664.3],[-302.6,1657.5],[-304.5,1648.5],[-306.4,1643.3]]},
+  {surface:'gravel',coords:[[-390,1527.7],[-383,1527],[-378,1528],[-375.8,1539],[-381,1541],[-388.5,1534.5]]},
+  {surface:'gravel',coords:[[-381,1457.5],[-371,1485],[-377.5,1490],[-389,1469]]},
+  {surface:'gravel',coords:[[-541,1522],[-532,1520],[-529,1526],[-539,1535],[-543,1531]]},
+  {surface:'gravel',coords:[[-315,1827.9],[-304.3,1826.4],[-301.5,1828.6],[-301.7,1841],[-314.3,1841.7],[-317.9,1834.3]]},
 ]
 // Car parks: the K-Market's is fresh black asphalt, those by Urheilukuja and Viiantie are gravel, and so are the sawmill's outer yards.
 export const lots=[...town.parking.map((coords,i)=>({coords,profile:i===4?make(yard,{tint:[.5,.5,.52]}):i===11||i===12?make(yard,{surface:'gravel',tint:lane.tint}):yard})),

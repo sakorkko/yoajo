@@ -1,4 +1,4 @@
-import {groundHeight,blocked,region} from './surfaces.js'
+import {groundHeight,blocked,inside} from './surfaces.js'
 import {Vector3, MathUtils} from 'three/webgpu'
 import {point,routeStart,section,length} from './stage.js'
 import town from './town.js'
@@ -14,7 +14,7 @@ type Segment={half:number,x:number,z:number,dx:number,dz:number,d:number,name:st
 const segments:Segment[]=[]
 function connect(x:number,z:number,u:number,v:number,name:string,{half}:Profile,main=false){
   const dx=u-x,dz=v-z,d=dx*dx+dz*dz
-  if(!d||d>500**2||Math.min(x,u)<region.x||Math.max(x,u)>region.x+region.w||Math.min(z,v)<region.z||Math.max(z,v)>region.z+region.h)return
+  if(!d||d>500**2||!inside(x,z)||!inside(u,v))return
   const path=main?mainRoad:network
   path.moveTo(x,z);path.lineTo(u,v)
   segments.push({half,x,z,dx,dz,d,name,angle:Math.atan2(dx,-dz)})

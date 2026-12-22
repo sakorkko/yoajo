@@ -18,14 +18,14 @@ import {parkCars} from './scenery.js'
 import {parkingLampSolids} from './sports.js'
 import {railwaySolids} from './railway.js'
 import {fishermanSolids} from './river.js'
-import {movableObstacle,obstacle,region,winterObstacle} from './surfaces.js'
+import {inside,movableObstacle,obstacle,winterObstacle} from './surfaces.js'
 import {placeLamps,placeRails} from './townProps.js'
 import {loadTrees} from './trees.js'
 import {placeYardProps} from './yards.js'
 
 export const trees=loadTrees()
 // Trunks block; bushes stay drivable.
-for(const {x,z,kind} of trees)if(kind!=='bush'&&x>=region.x&&x<region.x+region.w&&z>=region.z&&z<region.z+region.h)obstacle(x,z,.46,.46)
+for(const {x,z,kind} of trees)if(kind!=='bush'&&inside(x,z))obstacle(x,z,.46,.46)
 for(const solid of [...hedgeSolids,...churchSolids])obstacle(...solid)
 
 export const streetLamps=placeLamps()

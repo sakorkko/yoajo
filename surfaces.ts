@@ -16,8 +16,12 @@ import {barrier,contact,type Hit,type Solid} from './collide.js'
 import {winter} from './season.js'
 import type {Ride} from './rides.js'
 
-// Where one can drive: the ground less a rim, so that its edge stays out of sight.
-export const region={x:-1400,z:-2700,w:4100,h:4100}
+// The box round all one can drive on, which is the ground less a rim, so that its edge stays out of sight. In the south
+// only the land along Paakkolantie is open.
+export const region={x:-1400,z:-2700,w:4100,h:4580}
+const open=[{...region,h:4100},{...region,x:-700,w:760}]
+/** Whether one can go there, `edge` metres or more from where the open land ends. */
+export const inside=(x:number,z:number,edge=0)=>open.some(b=>x>=b.x+edge&&x<b.x+b.w-edge&&z>=b.z+edge&&z<b.z+b.h-edge)
 const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255
 const frozen=(type:number)=>type===ice||type===streamIce
 const low='#ff0040'
@@ -189,7 +193,7 @@ export const onGravel=(x:number,z:number)=>pixelAt(x,z)>127
 
 // In winter, down at water level, the frozen river is ice; above it the bridge keeps its surface.
 function surface(x:number,z:number,y?:number){
-  if(!(x>=region.x&&x<region.x+region.w&&z>=region.z&&z<region.z+region.h))return solid
+  if(!inside(x,z))return solid
   if(deckHeight(x,z,y)!==undefined)return pavement
   // The raster knows nothing of the decks, so a road that runs onto one is drawn over the water below it.
   const beneath=y!==undefined&&deckHeight(x,z)!==undefined

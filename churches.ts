@@ -540,7 +540,7 @@ function oldChurch(scene: T.Scene) {
 }
 
 // Granite gate pillars, open wrought-iron leaves and low fieldstone churchyard wall wings flanking road[52] (x ≈ 770.5).
-// Additional un-inscribed granite memorial stones occupy the south-east lawn near the tower (matching south-front.png).
+// The graves are in graves.ts.
 function churchyard(scene: T.Scene) {
   building(scene, 770.5, 68.8, .08, parts => {
     const { box, ground } = parts
@@ -568,17 +568,6 @@ function churchyard(scene: T.Scene) {
       const endX = side * (4.6 + len + .4), endY = ground(endX, 0)
       box(endX, endY + .15, 0, .82, 1.38, .82, 'granite')
       box(endX, endY + .9, 0, .96, .14, .96, 'stoneCap')
-    }
-    // Un-inscribed granite memorial stones on the south-east lawn by the tower.
-    for (let row = 0; row < 3; row++) {
-      for (let i = 0; i < 6; i++) {
-        const u = -22 + i * 3.8 + (row % 2) * 1.1, v = 88 + row * 5.2
-        const y = ground(u, v)
-        box(u, y, v, .92, .32, .42, 'granite')
-        box(u, y + .48, v, .72, .74, .2, i % 2 ? 'slate' : 'fieldstone')
-        box(u, y + .56, v + .11, .03, .3, .02, 'bronze')
-        box(u, y + .62, v + .11, .19, .03, .02, 'bronze')
-      }
     }
   })
 }

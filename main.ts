@@ -9,7 +9,7 @@ import {day,daylight,fadeAll,setDay} from './daytime.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike} from './car.js'
-import {bays,guardRails,streetLamps,trees,yardProps} from './placement.js'
+import {bays,graves,guardRails,streetLamps,trees,yardProps} from './placement.js'
 import {addNature} from './nature.js'
 import {ground,landCover,townBounds,bounds} from './stage.js'
 import {streets} from './streets.js'
@@ -26,6 +26,7 @@ import {traffic} from './traffic.js'
 import {trials} from './trials.js'
 import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
+import {addGraves} from './graves.js'
 import {addPalju,paljuFlue} from './palju.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
@@ -149,6 +150,7 @@ const lamps=streets(scene,models,streetLamps,guardRails,floor.asphalt,floor.lawn
 scenery(scene,models,bays)
 addYards(scene,models,yardProps)
 addPalju(scene,models)
+addGraves(scene,graves)
 addSmoke(scene,[...chimneys,paljuFlue])
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)

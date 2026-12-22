@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import { cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, dot, exp, float, floor, fract, fwidth, hash as scatter, instanceIndex, length, max, mix, mod, normalize, positionLocal, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { daylight, passTime, skylight } from './daytime.js'
 import { only, snow, winter } from './season.js'
 
 export type Weather = 'clear' | 'snow' | 'blizzard' | 'fog'
@@ -18,18 +19,28 @@ const PRESETS: Record<Weather, WeatherPreset> = {
   blizzard: { fog: .0115, horizon: 0x3f536e, moon: 0x8ba7cf, sky: 0x8a9eb9, ground: 0x7c8aa3, sunI: .78,  fillI: .80, snow: 1,   snowSize: .082, fall: 2.9, wind: 4.2, sway: 2.4, cloudFloor: .16, stars: 0,    aurora: 0,   cloudAlpha: .94 },
   fog:      { fog: .0135, horizon: 0x485f7c, moon: 0x93b0d4, sky: 0x94a8c4, ground: 0x8493aa, sunI: .74,  fillI: .84, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .26, stars: .08,  aurora: 0,   cloudAlpha: .92 },
 }
+// The same weather by day: "moon" is the sun, "sky" also the colour overhead, and "stars" how clearly the sun shows.
+const DAY: Record<Weather, WeatherPreset> = {
+  clear:    { ...PRESETS.clear,    fog: .0026, horizon: 0xe9e4dd, moon: 0xffc488, sky: 0x7fabda, ground: 0xd6d3d2, sunI: 5.8, fillI: .25, stars: 1,   cloudFloor: .58, cloudAlpha: .7 },
+  snow:     { ...PRESETS.snow,     fog: .0046, horizon: 0xcbd3da, moon: 0xffe3c0, sky: 0x9fb2c6, ground: 0xb9c4d0, sunI: 1.5, fillI: .5, stars: .35, cloudFloor: .3 },
+  blizzard: { ...PRESETS.blizzard, fog: .0108, horizon: 0xc3cad1, moon: 0xe9edf2, sky: 0xaeb8c3, ground: 0xb4bdc8, sunI: .5,  fillI: .5 },
+  fog:      { ...PRESETS.fog,      fog: .0112, horizon: 0xcdd3d7, moon: 0xfff0dc, sky: 0xb4bec8, ground: 0xb9c1c9, sunI: .7,  fillI: .5, stars: .12 },
+}
 const toState = (p: WeatherPreset): WeatherState => ({
   ...p, horizon: new T.Color(p.horizon), moon: new T.Color(p.moon), sky: new T.Color(p.sky), ground: new T.Color(p.ground),
 })
-const copyState = (from: WeatherState, to: WeatherState) => {
-  to.fog = from.fog; to.sunI = from.sunI; to.fillI = from.fillI
-  to.snow = from.snow; to.snowSize = from.snowSize; to.fall = from.fall
-  to.wind = from.wind; to.sway = from.sway
-  to.cloudFloor = from.cloudFloor; to.stars = from.stars
-  to.aurora = from.aurora; to.cloudAlpha = from.cloudAlpha
-  to.horizon.copy(from.horizon); to.moon.copy(from.moon); to.sky.copy(from.sky); to.ground.copy(from.ground)
+const COLORS = ['horizon', 'moon', 'sky', 'ground'] as const
+const SCALARS = (Object.keys(PRESETS.clear) as (keyof WeatherPreset)[]).filter((k): k is keyof WeatherScalars => !(COLORS as readonly string[]).includes(k))
+const mixState = (a: WeatherState, b: WeatherState, k: number, out: WeatherState) => {
+  for (const key of SCALARS) out[key] = a[key] + (b[key] - a[key]) * k
+  for (const key of COLORS) out[key].lerpColors(a[key], b[key], k)
 }
-const PRESET_STATES = Object.fromEntries((Object.entries(PRESETS) as [Weather, WeatherPreset][]).map(([k, v]) => [k, toState(v)])) as Record<Weather, WeatherState>
+const states = (presets: Record<Weather, WeatherPreset>) =>
+  Object.fromEntries((Object.entries(presets) as [Weather, WeatherPreset][]).map(([k, v]) => [k, toState(v)])) as Record<Weather, WeatherState>
+// Night first, then day.
+const WINTER = [states(PRESETS), states(DAY)] as const
+const summerNight = { ...PRESETS.clear, fog: .0045, horizon: 0x314969, moon: 0xabcaff, sky: 0x92b7ff, ground: 0x554966, sunI: 1.06, fillI: .64, stars: 1, aurora: 0, cloudFloor: .45, cloudAlpha: .78 }
+const SUMMER = [toState(summerNight), toState({ ...summerNight, fog: .0021, horizon: 0xc6dbea, moon: 0xfff1dc, sky: 0x4687d2, ground: 0x66704f, sunI: 4.5, fillI: .5, cloudFloor: .5, cloudAlpha: .8 })] as const
 const STATES: Weather[] = ['clear', 'snow', 'blizzard', 'fog']
 const MAX_FLAKES = 16000
 const TRANSITION = 30
@@ -85,19 +96,6 @@ export function setAurora(strength: number | null, at?: number) {
 }
 export function getWeather() { return { seed: weatherSeed, override: weatherOverride, time: weatherClock } }
 
-const mixState = (a: WeatherState, b: WeatherState, k: number, out: WeatherState) => {
-  const l = (x: number, y: number) => x + (y - x) * k
-  out.fog = l(a.fog, b.fog); out.sunI = l(a.sunI, b.sunI); out.fillI = l(a.fillI, b.fillI)
-  out.snow = l(a.snow, b.snow); out.snowSize = l(a.snowSize, b.snowSize); out.fall = l(a.fall, b.fall)
-  out.wind = l(a.wind, b.wind); out.sway = l(a.sway, b.sway)
-  out.cloudFloor = l(a.cloudFloor, b.cloudFloor); out.stars = l(a.stars, b.stars)
-  out.aurora = l(a.aurora, b.aurora); out.cloudAlpha = l(a.cloudAlpha, b.cloudAlpha)
-  out.horizon.copy(a.horizon).lerp(b.horizon, k)
-  out.moon.copy(a.moon).lerp(b.moon, k)
-  out.sky.copy(a.sky).lerp(b.sky, k)
-  out.ground.copy(a.ground).lerp(b.ground, k)
-}
-
 // Smooth automatic envelope: spends tens of seconds strong, faint, and absent.
 function auroraEnvelope(t: number) {
   const wave = Math.sin(t * .047) * .48 + Math.sin(t * .023 + 1.4) * .36 + Math.sin(t * .071 + 3.1) * .22
@@ -109,10 +107,11 @@ export const windSpeed = uniform(.4)
 
 // The same sky supplies the distant background and the car's reflection probe.
 export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
-  const offset = new T.Vector3(-82, 29, 50)
-  const horizon = new T.Color(0x314969)
+  // Towards the moon at night, and by day towards the sun: low in the south-west in winter, high in the south-east in summer.
+  const moonAt = new T.Vector3(-82, 29, 50), sunAt = { winter: new T.Vector3(-58, 29, 77), summer: new T.Vector3(45, 70, 56) }
+  const offset = moonAt.clone(), sunWay = uniform(new T.Vector3())
   const auroraTint = { sky: new T.Color(0x6ad6a6), ground: new T.Color(0x679e8d) }
-  const fog = new T.FogExp2(horizon.clone(), .0045)
+  const fog = new T.FogExp2(SUMMER[0].horizon.clone(), .0045)
   scene.fog = fog
 
   const noise = new T.DataTexture(Uint8Array.from({ length: 256 ** 2 }, () => Math.random() * 256), 256, 256, T.RedFormat)
@@ -130,7 +129,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const d = normalize(positionLocal)
   const h = max(0, d.y)
   const clear = smoothstep(.015, .22, h)
-  const skyHorizon = uniform(horizon.clone())
+  const skyHorizon = uniform(SUMMER[0].horizon.clone())
   const gradient = mix(mix(vec3(.001, .002, .013), vec3(.009, .027, .093), exp(h.mul(-4))), skyHorizon, exp(h.mul(-16)))
 
   const cell = d.mul(104)
@@ -177,7 +176,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     .add(curtain(.215, .19, 1.9, .038, 5.4, .44))
   const aurora = auroraRaw.mul(north).mul(smoothstep(.045, .12, h)).mul(snow).mul(auroraLevel).mul(.56)
 
-  const dist = length(d.sub(vec3(offset.clone().normalize())))
+  const dist = length(d.sub(vec3(moonAt.clone().normalize())))
   const shine = vec3(.48, .70, 1)
   const halo = shine.mul(exp(dist.mul(-52)).mul(.36).add(exp(dist.mul(-7)).mul(.085))).mul(starVis.mul(.75).add(.25))
   const limb = fwidth(dist)
@@ -190,18 +189,30 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const veil = smoothstep(cloudFloor, cloudFloor.add(.39), mist).mul(smoothstep(.01, .14, h))
   const cloud = vec3(.032, .054, .107).add(shine.mul(.21).mul(exp(dist.mul(-4))))
 
+  const zenith = uniform(new T.Color()), sunTint = uniform(new T.Color())
+  // The reflection probe sees the ground below the horizon, where the sky itself must meet the fog.
+  const groundTint = uniform(new T.Color()), probing = uniform(0)
+  const toSun = length(d.sub(sunWay))
+  const glare = sunTint.mul(exp(toSun.mul(-60)).mul(1.6).add(exp(toSun.mul(-6)).mul(.34)).add(smoothstep(.026, .02, toSun).mul(starVis).mul(3))).mul(starVis)
+  const blue = mix(zenith, skyHorizon, exp(h.mul(-5.5))).add(glare)
+  const puff = mix(skyHorizon, vec3(1), .55).mul(mix(1, .86, veil)).add(sunTint.mul(starVis).mul(exp(toSun.mul(-4)).mul(.3)))
+  const daySky = mix(blue, puff, veil.mul(cloudAlpha))
+
   const material = new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
-  material.colorNode = mix(gradient.add(stars).add(aurora).add(halo).add(moon), cloud, veil.mul(cloudAlpha))
+  material.colorNode = mix(
+    mix(gradient.add(stars).add(aurora).add(halo).add(moon), cloud, veil.mul(cloudAlpha)),
+    mix(daySky, groundTint, smoothstep(.02, -.06, d.y).mul(probing)), daylight)
   // Rotate the cube with the camera but never translate it, and pin it to the far plane.
   material.vertexNode = cameraProjectionMatrix.mul(vec4(cameraViewMatrix.mul(vec4(positionLocal, 0)).xyz, 1)).xyww
   const sky = new T.Mesh(new T.BoxGeometry(2, 2, 2), material)
   sky.frustumCulled = false
   sky.renderOrder = 10000
   const probe = new T.Scene()
-  probe.add(sky)
+  probe.add(new T.Mesh(sky.geometry, material))
+  probe.children[0].frustumCulled = false
   const pmrem = new T.PMREMGenerator(renderer)
-  scene.environment = pmrem.fromScene(probe, 0, .1, 10, { size: 128 }).texture
-  pmrem.dispose()
+  const reflection = pmrem.fromScene(probe, 0, .1, 10, { size: 128 })
+  scene.environment = reflection.texture
   scene.add(sky)
 
   renderer.shadowMap.enabled = true
@@ -209,13 +220,11 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   sun.position.copy(offset)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 185 })
-  sun.shadow.camera.updateProjectionMatrix()
+  Object.assign(sun.shadow.camera, { near: 1, far: 185 })
   sun.shadow.normalBias = .035
   sun.shadow.bias = -.00022
   const fill = new T.HemisphereLight(0x92b7ff, 0x554966, .64)
   scene.add(sun, sun.target, fill)
-  const summer = { moon: sun.color.clone(), sky: fill.color.clone(), ground: fill.groundColor.clone() }
 
   // Falling snow: fixed GPU pool driven purely by uniforms (no reallocation, no per-frame uploads).
   // Inactive flakes collapse to scale 0; phase uniforms integrate smoothly so speed changes never jump.
@@ -236,73 +245,89 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   only(snowfall, true)
   scene.add(snowfall)
 
-  const cur = toState(PRESETS.snow), target = toState(PRESETS.snow)
   const { from: s0, to: s1, k: k0 } = sampleSchedule(0)
-  mixState(PRESET_STATES[weatherOverride ?? s0], PRESET_STATES[weatherOverride ?? s1], weatherOverride ? 0 : k0, cur)
+  const cur = WINTER.map(states => {
+    const state = toState(PRESETS.snow)
+    mixState(states[weatherOverride ?? s0], states[weatherOverride ?? s1], weatherOverride ? 0 : k0, state)
+    return state
+  })
+  const target = toState(PRESETS.snow), now = toState(PRESETS.snow)
+  let mirrored = 0
+  // Redraws what the world reflects when the light has changed enough to notice, into the same texture so no shader
+  // changes. At night it is always the summer sky.
+  function mirror(k: number) {
+    const look = k && k * (1 + +winter + now.sky.r + now.sky.b + now.sunI + now.cloudAlpha)
+    if (Math.abs(look - mirrored) < (k % 1 ? .4 : .05) && (k || !mirrored)) return
+    mirrored = look
+    show(k ? now : SUMMER[0])
+    auroraLevel.value = 0; probing.value = 1
+    groundTint.value.copy(now.ground).multiplyScalar(winter ? .75 : .45)
+    pmrem.fromScene(probe, 0, .1, 10, { size: 128, renderTarget: reflection })
+    probing.value = 0
+  }
+  function show(state: WeatherState) {
+    cloudFloor.value = state.cloudFloor
+    cloudAlpha.value = state.cloudAlpha
+    starVis.value = state.stars
+    skyHorizon.value.copy(state.horizon)
+  }
   let drop = 0, wind = 0, swayT = 0
   function update(camera: T.Camera, dt: number) {
+    passTime(dt)
+    const k = daylight.value
     weatherClock += dt
-    drift.value += dt * (.009 + (winter ? cur.wind * .002 : 0))
+    drift.value += dt * (.009 + (winter ? now.wind * .002 : 0))
     if (winter) {
-      if (weatherOverride) copyState(PRESET_STATES[weatherOverride], target)
-      else {
-        const { from, to, k } = sampleSchedule(weatherClock)
-        mixState(PRESET_STATES[from], PRESET_STATES[to], k, target)
-      }
-      if (snapNext) {
-        copyState(target, cur)
-        snapNext = false
-      } else {
-        const rate = 1 - Math.exp(-dt * (3 / TRANSITION))
-        mixState(cur, target, rate, cur)
-      }
-      const at = auroraTimeOverride ?? weatherClock
-      auroraTime.value = at
-      const baseAurora = auroraOverride ?? auroraEnvelope(at)
-      const strength = baseAurora * cur.aurora
-      auroraLevel.value = strength
-      cloudFloor.value = cur.cloudFloor
-      cloudAlpha.value = cur.cloudAlpha
-      starVis.value = cur.stars
-      skyHorizon.value.copy(cur.horizon)
-      fog.color.copy(cur.horizon)
-      fog.density = cur.fog
-      sun.color.copy(cur.moon)
-      sun.intensity = cur.sunI
-      fill.color.copy(cur.sky)
-      fill.groundColor.copy(cur.ground)
-      if (strength > 0) {
-        fill.color.lerp(auroraTint.sky, strength * .16)
-        fill.groundColor.lerp(auroraTint.ground, strength * .1)
-      }
-      fill.intensity = cur.fillI
-      drop += dt * cur.fall
-      wind += dt * cur.wind
-      swayT += dt * cur.sway
-      snowDrop.value = drop
-      snowWind.value = wind
-      windSpeed.value = cur.wind
-      snowSway.value = swayT
-      snowDensity.value = cur.snow
-      snowSize.value = cur.snowSize
-      snowAlpha.value = T.MathUtils.smoothstep(cur.snow, 0, .08)
-      snowfall.visible = cur.snow > .003
-    } else {
-      windSpeed.value = .4
-      auroraLevel.value = 0
-      cloudFloor.value = .45
-      cloudAlpha.value = .78
-      starVis.value = 1
-      skyHorizon.value.copy(horizon)
-      fog.color.copy(horizon)
-      fog.density = .0045
-      sun.color.copy(summer.moon)
-      sun.intensity = 1.06
-      fill.color.copy(summer.sky)
-      fill.groundColor.copy(summer.ground)
-      fill.intensity = .64
-      snowfall.visible = false
+      const { from, to, k: along } = weatherOverride ? { from: weatherOverride, to: weatherOverride, k: 0 } : sampleSchedule(weatherClock)
+      WINTER.forEach((states, i) => {
+        mixState(states[from], states[to], along, target)
+        mixState(cur[i], target, snapNext ? 1 : 1 - Math.exp(-dt * (3 / TRANSITION)), cur[i])
+      })
+      snapNext = false
     }
+    const [dark, bright] = winter ? cur : SUMMER, sunny = sunAt[winter ? 'winter' : 'summer']
+    mixState(dark, bright, k, now)
+    zenith.value.copy(bright.sky)
+    sunTint.value.copy(bright.moon)
+    sunWay.value.copy(sunny).normalize()
+    mirror(k)
+    show(now)
+    const at = auroraTimeOverride ?? weatherClock
+    auroraTime.value = at
+    const strength = (auroraOverride ?? auroraEnvelope(at)) * now.aurora
+    auroraLevel.value = strength
+    fog.color.copy(now.horizon)
+    fog.density = now.fog
+    // One light is moon and sun: it sets, moves across the sky and rises again halfway through the switch.
+    const lamp = k < .5 ? dark : bright
+    offset.copy(k < .5 ? moonAt : sunny)
+    // Daylight shows from further off where the shadows end.
+    const reach = k < .5 ? 42 : 64
+    if (sun.shadow.camera.right !== reach) {
+      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
+      sun.shadow.camera.updateProjectionMatrix()
+    }
+    sun.color.copy(lamp.moon)
+    sun.intensity = lamp.sunI * Math.abs(1 - 2 * k)
+    fill.color.copy(now.sky)
+    fill.groundColor.copy(now.ground)
+    if (strength > 0) {
+      fill.color.lerp(auroraTint.sky, strength * .16)
+      fill.groundColor.lerp(auroraTint.ground, strength * .1)
+    }
+    fill.intensity = now.fillI
+    skylight.value.lerpColors(bright.horizon, bright.sky, .4).multiplyScalar(.6 * k)
+    drop += dt * now.fall
+    wind += dt * now.wind
+    swayT += dt * now.sway
+    snowDrop.value = drop
+    snowWind.value = wind
+    windSpeed.value = now.wind
+    snowSway.value = swayT
+    snowDensity.value = now.snow
+    snowSize.value = now.snowSize
+    snowAlpha.value = T.MathUtils.smoothstep(now.snow, 0, .08)
+    snowfall.visible = now.snow > .003
   }
   return { sun, offset, update }
 }

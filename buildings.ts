@@ -1,9 +1,10 @@
 import {paint} from './stage.js'
 import * as T from 'three/webgpu'
-import {abs,attribute,cameraPosition,clamp,dot,exp,float,fract,length,max,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,sin,smoothstep,texture,time,uv,vec2,vec3} from 'three/tsl'
+import {abs,attribute,cameraPosition,clamp,dot,exp,float,fract,length,materialColor,max,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,sin,smoothstep,texture,time,uv,vec2,vec3} from 'three/tsl'
 import town from './town.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
+import {night} from './daytime.js'
 import {frost,snow} from './season.js'
 import {houses,type Look} from './houses.js'
 import {landmarks,modelAt} from './landmarks.js'
@@ -284,9 +285,11 @@ function windowMaterial(interiors:T.Texture){
   const xmasEm=hasArch.select(archEm,hasFairy.select(fairyEm,vec3(0))).mul(snow)
   const baseEm=mix(darkEm,isTv.select(tvEm,litEm),litFactor)
 
-  m.colorNode=mix(vec3(.014,.022,.038),vec3(.015),litFactor)
-  m.roughnessNode=mix(float(.16),float(.78),litFactor)
-  m.metalnessNode=mix(float(.16),float(0),litFactor)
+  // By day the room behind stays dark and the pane mirrors the sky.
+  const shining=litFactor.mul(night)
+  m.colorNode=mix(vec3(.014,.022,.038),vec3(.015),shining)
+  m.roughnessNode=mix(float(.16),float(.78),shining)
+  m.metalnessNode=mix(float(.16),float(0),shining)
   m.emissiveNode=baseEm.add(xmasEm)
   return m
 }
@@ -305,7 +308,7 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
     metal:new T.MeshStandardMaterial({map:maps.metal,vertexColors:true,roughness:.66,metalness:.20,side:T.DoubleSide}),
     glass:windowMaterial(maps.interiors),
     signs:new T.MeshBasicMaterial({map:maps.signMap,vertexColors:true}),
-    rooms:new T.MeshBasicMaterial({map:maps.interiors,vertexColors:true}),
+    rooms:new T.MeshBasicNodeMaterial({map:maps.interiors,vertexColors:true,colorNode:materialColor.mul(night.mul(.65).add(.35))}),
     glow:new T.MeshBasicMaterial({map:maps.glow,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.22}),
     solid:new T.MeshStandardMaterial({vertexColors:true,roughness:.85}),
   }

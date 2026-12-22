@@ -5,7 +5,7 @@ import {loadCar,models} from './models.js'
 import {region,blocked,cover,groundHeight,onStream,piled} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
-import {day,setDay} from './daytime.js'
+import {day,daylight,fadeAll,setDay} from './daytime.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike} from './car.js'
@@ -159,6 +159,8 @@ await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
 const herd=addReindeer(scene,models.reindeer)
+// The trials' gates and ghost come after this: they stay lit by day.
+fadeAll(scene)
 const trial=trials(scene,move)
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
@@ -193,6 +195,7 @@ function registerLamps(group:T.Object3D){
   rideLamps.set(group,{spots,points})
 }
 registerLamps(bus.group)
+fadeAll(bus.group)
 async function buildCar(name:'r32'|'w124'){
   const built=createCar(name,await loadCar(name) as T.Group)
   light.rig(name,built.group)
@@ -215,6 +218,7 @@ const rideLoads=new Map<RideName,Promise<void>>()
 async function buildRide(name:RideName,warm:boolean){
   const created=await builders[name]()
   registerLamps(created.group)
+  fadeAll(created.group)
   created.group.visible=false
   car.add(created.group)
   if(warm){
@@ -313,7 +317,7 @@ volumeSlider.value=String(getVolume())
 volumeSlider.oninput=()=>setVolume(Number(volumeSlider.value))
 world.addEventListener('click',()=>{if(mode.open!=='photo'&&el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)el('hudToggle').click()})
 function copyLamp(from:T.PointLight|T.SpotLight|undefined,to:T.PointLight|T.SpotLight){
-  to.intensity=from?.intensity??0
+  to.intensity=(from?.intensity??0)*(1-(to instanceof T.SpotLight?.95:1)*daylight.value)
   if(!from)return
   to.color.copy(from.color);to.distance=from.distance;to.decay=from.decay
   from.getWorldPosition(to.position)
@@ -814,7 +818,7 @@ function render(dt:number){
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
-  softbox.intensity=tuning?135:42
+  softbox.intensity=(tuning?135:42)*(1-.8*daylight.value)
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sky.offset)
   const contacts=model.contacts()

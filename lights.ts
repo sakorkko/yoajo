@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {cameraPosition,diffuseColor,distance,float,instancedBufferAttribute,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,smoothstep,texture,vec2,vec4} from 'three/tsl'
 import type {Vehicle} from './driving.js'
+import {daylight,fade,night} from './daytime.js'
 import {bounds,paint} from './stage.js'
 import type {Contact} from './trails.js'
 
@@ -35,6 +36,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   const lampHalo=new T.SpriteNodeMaterial({map:glow,color:0xffc777,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.75})
   lampHalo.positionNode=instancedBufferAttribute(new T.InstancedBufferAttribute(haloPos,3))
   lampHalo.scaleNode=float(6)
+  fade(lampHalo)
   const halos=new T.Sprite(lampHalo)
   halos.count=lamps.length;halos.frustumCulled=false
   halos.matrixAutoUpdate=false;halos.updateMatrix()
@@ -42,7 +44,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   canvas.wrapS=canvas.wrapT=T.ClampToEdgeWrapping
   // Bake distant lamp pools into the paving and the grass beside it. Only nearby lamps need real-time specular.
   const spill=texture(canvas,vec2(positionLocal.x.sub(bounds.x).div(spillW),positionLocal.z.sub(bounds.z).div(spillH).oneMinus())).rgb
-  for(const material of paving)material.emissiveNode=spill.mul(diffuseColor.rgb).mul(1.12)
+  for(const material of paving)material.emissiveNode=spill.mul(diffuseColor.rgb).mul(1.12).mul(night)
   const lights=Array.from({length:3},()=>{
     const light=new T.PointLight(0xffc285,0,27,2)
     scene.add(light);return light
@@ -60,6 +62,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   const neon=new T.Mesh(new T.PlaneGeometry(5.8,8.5),new T.MeshBasicMaterial({
     map:glow,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
   }))
+  fade(neon.material)
   neon.rotation.x=-Math.PI/2;neon.position.y=.066;car.add(neon)
   // A lamp's glow is drawn .8 m towards the camera, so the bodywork around the lamp does not cut into it, and only
   // from the side the lamp faces: `way` is the sign of its local z.
@@ -142,7 +145,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
       for(let i=0;i<3;i++){
         const p=lamps[top[i]]
         lights[i].position.copy(p)
-        lights[i].intensity=155*T.MathUtils.smoothstep(29-focus.distanceTo(p),0,13)
+        lights[i].intensity=155*(1-daylight.value)*T.MathUtils.smoothstep(29-focus.distanceTo(p),0,13)
       }
       red.opacity=braking?.9:.38
       for(const {tail} of rigs)tail.intensity=braking?4:1.2

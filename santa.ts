@@ -6,7 +6,7 @@ import type {Egg,Models,Moment} from './eggs.js'
 import {bell} from './eggSounds.js'
 import {altitude} from './elevation.js'
 import {winter} from './season.js'
-import {find,say} from './secrets.js'
+import {find} from './secrets.js'
 import {cover,groundHeight,region} from './surfaces.js'
 import {carOffset} from './walking.js'
 
@@ -75,7 +75,6 @@ export function createSanta(){
     const {x,z}=landing(f.x,f.z,f.dx,f.dz),from=new T.Vector3(f.x,f.y,f.z),to=new T.Vector3(x,groundHeight(x,z),z)
     s.gift={x:from.x,y:from.y,z:from.z,from,to,t:0,time:(from.y-to.y)/9}
     drop.at={x,z}
-    say('santaDrop')
   }
   return s
 }
@@ -167,7 +166,7 @@ export function addSanta(scene:T.Scene,models:Models):Egg{
     }
     box.visible=!!g
     if(g){box.position.set(g.x,g.y,g.z);box.rotation.set(g.t<1?.12*Math.sin(g.t*g.time*1.7):0,g.t*5,0)}
-    if(opened){shower.position.set(x,y,z);burst.value=0;shower.visible=true;find('santa');say('santaGift')}
+    if(opened){shower.position.set(x,y,z);burst.value=0;shower.visible=true;find('santa')}
     if(shower.visible&&(burst.value+=dt)>1.8)shower.visible=false
   }
 }

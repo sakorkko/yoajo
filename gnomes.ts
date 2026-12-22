@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import type {Egg,Models} from './eggs.js'
-import {find,GNOMES,gnomesFound,has,say} from './secrets.js'
+import {find,GNOMES,gnomesFound,has} from './secrets.js'
 import {groundHeight} from './surfaces.js'
 import {carOffset} from './walking.js'
 
@@ -46,8 +46,7 @@ export function addGnomes(scene:T.Scene,models:Models):Egg{
       }else if(Math.abs(p.y-y)<2.5&&(walker.active?Math.hypot(p.x-x,p.z-z):carOffset(x,z,v).d)<REACH){
         gnome.leap=dt
         find(`gnome${i}`)
-        if(gnomesFound()<GNOMES)say('gnome',gnomesFound(),GNOMES)
-        else{find('gnomes');say('allGnomes')}
+        if(gnomesFound()===GNOMES)find('gnomes')
       }
     }
   }

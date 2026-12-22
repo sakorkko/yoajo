@@ -6,7 +6,7 @@ import {someone} from './peopleModel.js'
 import {WATER_Y} from './pier.js'
 import {createFisher,seat} from './river.js'
 import {only,winter} from './season.js'
-import {find,say} from './secrets.js'
+import {find} from './secrets.js'
 
 // Draws whoever fishes through the ice; river.ts says where they sit and what they do. Positions are in their own frame: they
 // sit at the origin and look towards -Z, with the hole 0.85 m ahead.
@@ -63,9 +63,8 @@ export function addFisherman(scene:T.Scene,models:Models):Egg{
     if(!winter||away>260)return
     now+=dt
     const starts=fisher.step(dt,{away,speed:Math.abs(walker.active?walker.speed:v.speed),honking})
-    if(starts==='fist')say('fisherAngry')
     if(starts==='pull')out=false
-    if(starts==='show'){find('fisher');say('fisherPike')}
+    if(starts==='show')find('fisher')
     line.visible=true
     const {does,t}=fisher
     // From sitting to standing with the pike, and back.

@@ -4,7 +4,7 @@ import {rideMaterial} from './models.js'
 import {someone} from './peopleModel.js'
 import {chase,followWheels,type RideModel} from './rideModel.js'
 import {KICK} from './rides.js'
-import {find,has,say} from './secrets.js'
+import {find,has} from './secrets.js'
 import {groundHeight} from './surfaces.js'
 import {SKI,type Contact} from './trails.js'
 
@@ -31,7 +31,7 @@ export function hideSled(scene:T.Scene,models:Models):Egg{
   return ({p,walker})=>{
     if(!group.visible||!walker.active||Math.hypot(p.x-x,p.z-z)>1.6)return
     group.visible=false
-    find('sled');say('foundSled')
+    find('sled')
   }
 }
 

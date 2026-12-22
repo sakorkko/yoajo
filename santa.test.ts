@@ -8,7 +8,7 @@ import {createWalker} from './walking.js'
 let santa:typeof import('./santa.js')
 beforeAll(async()=>{
   // secrets.ts writes to these.
-  document.body.innerHTML='<p id="secrets"></p><div id="say"></div>'
+  document.body.innerHTML='<p id="secrets"></p>'
   santa=await import('./santa.js')
 })
 

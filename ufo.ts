@@ -4,7 +4,7 @@ import {daylight} from './daytime.js'
 import {ear} from './eggSounds.js'
 import type {Egg,Models} from './eggs.js'
 import {body as felt} from './pro.js'
-import {find,say} from './secrets.js'
+import {find} from './secrets.js'
 import {groundHeight} from './surfaces.js'
 
 // A light that hovers at night over the open middle of the sawmill's log yard. Whoever gets under it has their engine
@@ -93,7 +93,7 @@ export function addUfo(scene:T.Scene,models:Models,move:(x:number,z:number)=>voi
     abduction.stop()
     flash.style.opacity='1'
     t=GONE;gone=180
-    find('ufo');say('ufoFound')
+    find('ufo')
   }
 }
 

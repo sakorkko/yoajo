@@ -4,7 +4,7 @@ import type {Egg,Models} from './eggs.js'
 import {WATER_Y} from './pier.js'
 import {course} from './river.js'
 import {snow,winter} from './season.js'
-import {find,say} from './secrets.js'
+import {find} from './secrets.js'
 
 // Something large swims rounds under the big bridge. It shows only to whoever flies or takes photos: its head and humps
 // on the open water in summer, and a dark shape with glowing eyes under the ice in winter. river.ts has its course.
@@ -60,6 +60,6 @@ export function addMonster(scene:T.Scene,models:Models):Egg{
     watched=seen?watched+dt:0
     if(watched<1.5)return
     watched=-Infinity
-    find('monster');say('monsterSeen')
+    find('monster')
   }
 }

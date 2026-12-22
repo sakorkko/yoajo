@@ -36,7 +36,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Secrets
 
-- `eggs.ts` runs the hidden extras, one module each, and says what they are given every frame; the tub (`bath.ts`) and the kick-sled ride are wired in `main.ts`. `secrets.ts` keeps which are found: call `find` and `say`, and unlock with `whenFound`.
+- `eggs.ts` runs the hidden extras, one module each, and says what they are given every frame; the tub (`bath.ts`) and the kick-sled ride are wired in `main.ts`. `secrets.ts` keeps which are found: call `find`, which only chimes (no messages on screen), and unlock with `whenFound`.
 - To see Joulupukki at once, open the page with `?joulupukki` on a winter night. Clear `yoajo.secrets` in localStorage to start over.
 - Secrets add no lights to the scene, since that recompiles every material: use emissive or additive materials. Keep them away from the churchyard.
 

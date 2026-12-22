@@ -39,13 +39,10 @@ const en={
   newBest:'New best!',newBestDiff:'New best! {1}',bestDiff:'Best {0} • {1}',go:'GO',
   photo:'Photo',hide:'Hide UI',hideTitle:'Hide UI (U)',resetPhoto:'Reset',resetTitle:'Reset sliders',save:'Save',saveTitle:'Save PNG',saved:'Saved',error:'Error',
   done:'Done',doneTitle:'Exit (O / Esc)',fov:'FOV',roll:'Roll',light:'Light',
-  santaDrop:'Ho ho ho! Something fell off the sleigh. <b>See the radar.</b>',santaGift:'<b>Merry Christmas!</b> You caught up with Joulupukki.',
-  ufoFound:'Where… am I?',bathFound:'Ahh, nice and warm.',bathLights:'Ahh… and here come the northern lights.',
-  potkuri:'Kick-sled',foundSled:'<b>An old kick-sled!</b> It is in your garage now.',
+  potkuri:'Kick-sled',
   promptKick:'<kbd>W</kbd> Kick <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Shift</kbd> Hurry <kbd>Space</kbd> Brake <kbd>F</kbd> Exit <kbd>H</kbd> Horn <kbd>R</kbd> Recover <kbd>M</kbd> Map',
   controlsKick:'W to kick • A/D to steer • Shift to kick faster • Space or S to brake • F to get off',
-  secrets:'Secrets found {0}/{1} • Gnomes {2}/{3}',gnome:'You found a garden gnome! <b>{0}/{1}</b>',allGnomes:'That was the last gnome! <b>Gold paint</b> is waiting in the garage.',bathe:'<kbd>F</kbd> Climb in the tub',getUp:'<kbd>F</kbd> Climb out',
-  fisherAngry:'“Quiet! You’ll scare the fish!”',fisherPike:'<b>What a pike!</b> Patience pays off.',monsterSeen:'<b>Something big</b> swims in the Kemijoki.',
+  secrets:'Secrets found {0}/{1} • Gnomes {2}/{3}',bathe:'<kbd>F</kbd> Climb in the tub',getUp:'<kbd>F</kbd> Climb out',
   loading:'Loading',downloading:'Downloading',planting:'Planting trees',paving:'Paving roads',placing:'Placing buildings',adding:'Adding traffic',warming:'Warming up',
 }
 export type Key=keyof typeof en
@@ -86,13 +83,10 @@ const fi:Record<Key,string>={
   newBest:'Uusi ennätys!',newBestDiff:'Uusi ennätys! {1}',bestDiff:'Ennätys {0} • {1}',go:'NYT!',
   photo:'Kuvaus',hide:'Piilota',hideTitle:'Piilota käyttöliittymä (U)',resetPhoto:'Nollaa',resetTitle:'Nollaa säätimet',save:'Tallenna',saveTitle:'Tallenna PNG-kuvana',saved:'Tallennettu',error:'Virhe',
   done:'Valmis',doneTitle:'Poistu (O / Esc)',fov:'Kuvakulma',roll:'Kallistus',light:'Valo',
-  santaDrop:'Ho ho hoo! Reestä putosi jotain. <b>Katso tutkaa.</b>',santaGift:'<b>Hyvää joulua!</b> Sait Joulupukin kiinni.',
-  ufoFound:'Missä… minä olen?',bathFound:'Ahh, onpa lämmintä.',bathLights:'Ahh… ja revontulet syttyvät.',
-  potkuri:'Potkukelkka',foundSled:'<b>Vanha potkukelkka!</b> Se on nyt tallissasi.',
+  potkuri:'Potkukelkka',
   promptKick:'<kbd>W</kbd> Potki <kbd>A</kbd><kbd>D</kbd> Ohjaa <kbd>Shift</kbd> Vauhtia <kbd>Välilyönti</kbd> Jarru <kbd>F</kbd> Pois <kbd>H</kbd> Torvi <kbd>R</kbd> Tielle <kbd>M</kbd> Kartta',
   controlsKick:'W: potki • A/D: ohjaa • Shift: potki nopeammin • Välilyönti tai S: jarruta • F: nouse pois',
-  secrets:'Salaisuuksia löydetty {0}/{1} • Tonttuja {2}/{3}',gnome:'Löysit puutarhatontun! <b>{0}/{1}</b>',allGnomes:'Se oli viimeinen tonttu! Tallissa odottaa <b>kultamaali</b>.',bathe:'<kbd>F</kbd> Astu paljuun',getUp:'<kbd>F</kbd> Nouse paljusta',
-  fisherAngry:'”Hiljaa siellä! Kalat säikkyy!”',fisherPike:'<b>Melkoinen hauki!</b> Kärsivällisyys palkitaan.',monsterSeen:'<b>Jotain suurta</b> ui Kemijoessa.',
+  secrets:'Salaisuuksia löydetty {0}/{1} • Tonttuja {2}/{3}',bathe:'<kbd>F</kbd> Astu paljuun',getUp:'<kbd>F</kbd> Nouse paljusta',
   loading:'Ladataan',downloading:'Ladataan',planting:'Istutetaan puita',paving:'Päällystetään teitä',placing:'Rakennetaan taloja',adding:'Lisätään liikennettä',warming:'Lämmitellään',
 }
 export type Lang='fi'|'en'

@@ -1,4 +1,4 @@
-import {put,type Key} from './i18n.js'
+import {put} from './i18n.js'
 import {chime} from './eggSounds.js'
 
 // Which of the town's secrets the player has found, kept for good. Each lives in a module of its own that eggs.ts runs.
@@ -24,12 +24,5 @@ export function find(secret:Secret){
   chime()
   tally()
   for(const [name,then] of waiting)if(name===secret)then()
-}
-let timer=0
-/** Shows a line over the game for a few seconds, whatever overlay is open. */
-export function say(key:Key,...params:(string|number)[]){
-  const e=document.getElementById('say')!
-  put(e,key,...params);e.classList.add('on')
-  clearTimeout(timer);timer=window.setTimeout(()=>e.classList.remove('on'),6000)
 }
 tally()

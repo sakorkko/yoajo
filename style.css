@@ -154,11 +154,6 @@ a{color:inherit}
 #done{margin:28px 0 0}
 #touch{display:none}
 #flash{position:fixed;inset:0;z-index:2;background:#e2fff4;opacity:0;pointer-events:none}
-#say{position:fixed;z-index:3;top:17%;left:50%;width:max-content;max-width:88vw;transform:translate(-50%,-8px);padding:11px 20px;border-radius:11px;background:#0b1124e6;border:1px solid #56fff066;font-size:17px;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .4s,transform .4s}
-#say.on{opacity:1;transform:translate(-50%,0)}
-#say b{color:var(--accent)}
-/* Clear of the trial's timer and arrow. */
-#hud:has(#trial:not([hidden]))~#say{top:62%}
 [hidden]{display:none!important}
 /* English chosen: index.html's Finnish text stays hidden until i18n.ts relabels it. */
 .relabel [data-i18n]{visibility:hidden}

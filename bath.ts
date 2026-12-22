@@ -1,9 +1,7 @@
 import {MathUtils} from 'three/webgpu'
 import {getWeather,setAurora,setWeather} from './atmosphere.js'
-import {day} from './daytime.js'
 import {at,knees,seat,settled,tub} from './palju.js'
-import {winter} from './season.js'
-import {find,say} from './secrets.js'
+import {find} from './secrets.js'
 import {groundHeight} from './surfaces.js'
 import type {Walker} from './walking.js'
 
@@ -40,6 +38,6 @@ export const bath={
     w.pos.set(mix(from.x,seat.x,over),mix(from.y,LOW,down)+.45*Math.sin(over*Math.PI),mix(from.z,seat.z,over))
     w.yaw=mix(from.yaw,seat.yaw,over);w.pitch=mix(from.pitch,LEAN,down)
     knees.visible=t>SIT*.6
-    if(t>SIT){find('bath');say(winter&&!day?'bathLights':'bathFound')}
+    if(t>SIT)find('bath')
   },
 }

@@ -66,10 +66,9 @@ const GATE_APRON_POLY: [number, number][] = [
 // the unfenced gravel field at n -51..0.
 const field = frame(1352.55, -676.2, 0.7276, -0.6862)
 const FU = 37.5, FN0 = -51, FN1 = 54.3
-// Low green mesh fence round the turf, open at the south corner of the SW end where the path from the school
-// arrives; the tall ball-stop net stands only along the NW side and the NE end.
-const TURF_FENCE = [[-FU, 3.5], [-FU, FN1], [FU, FN1], [FU, 0.3], [-FU, 0.3]].map(([u, n]) => field.at(u, n))
-const TURF_NET = [[-FU, FN1], [FU, FN1], [FU, 0.3]].map(([u, n]) => field.at(u, n))
+// Green ball-stop net with a low mesh fence at its foot all the way round the turf, open only at the south corner of
+// the SW end where the path from the school arrives. Too tall to jump, unlike `sportsFence`.
+export const turfNet = [[-FU, 3.5], [-FU, FN1], [FU, FN1], [FU, 0.3], [-FU, 0.3]].map(([u, n]) => field.at(u, n))
 // Wooden floodlight masts found from their orthophoto shadows, with the centre of the field each one lights.
 const FIELD_MASTS: [u: number, n: number, aimN: number][] = [[-16, 58.5, 27], [39, 30, 27], [39, 0.8, 0], [39.7, -31.6, -25], [-39.7, -16, -25], [-16, -57.3, -25]]
 // The school's boarded futsal pitch (OSM way 1458255444) behind the main block's north-west corner.
@@ -128,7 +127,6 @@ export const sportsFence: [number, number][][] = [
   WEST_GATE_LEAF_N,
   WEST_GATE_LEAF_S,
   NORTH_GATE_LEAF_OPEN,
-  TURF_FENCE,
   FUTSAL_BOARDS,
 ]
 
@@ -568,7 +566,7 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   }
 
   // 3. Chain-link fences & open gates (instanced posts/rails + 1 merged chain-link mesh tinted per fence by vertex
-  // colour): the track's 2.0 m galvanised perimeter, and Lapinniemi's green turf fence and dark ball-stop net.
+  // colour): the track's 2.0 m galvanised perimeter, and Lapinniemi's green turf fence and ball-stop net.
   const fenceH = 2.0
   const meshPos: number[] = [], meshUv: number[] = [], meshCol: number[] = [], meshIdx: number[] = []
   const addFenceChain = (pts: [number, number][], isGateLeaf = false, h = fenceH, post = 0x9aa3a8, link = 0xffffff) => {
@@ -610,8 +608,8 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   addFenceChain(WEST_GATE_LEAF_N, true)
   addFenceChain(WEST_GATE_LEAF_S, true)
   addFenceChain(NORTH_GATE_LEAF_OPEN, true)
-  addFenceChain(TURF_FENCE, false, 1.1, 0x2c4433, 0x5f9a66)
-  addFenceChain(TURF_NET, false, 6.5, 0x2c4433, 0x34423a)
+  addFenceChain(turfNet, false, 1.1, 0x1f5a35, 0x2fd464)
+  addFenceChain(turfNet, false, 6.5, 0x1f5a35, 0x2fd464)
 
   const linkGeo = new THREE.BufferGeometry()
   linkGeo.setAttribute('position', new THREE.Float32BufferAttribute(meshPos, 3))

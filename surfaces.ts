@@ -9,7 +9,7 @@ import {bridgeHeight,deckHeight,deckHit} from './bridge.js'
 import {crossingBlocked,streamRails,streamY} from './crossings.js'
 import {iceHeight} from './iceTrack.js'
 import {ICE_LEVEL,pierHeight,pierWalkable} from './pier.js'
-import {sportsFence,sportsGrass,sportsPaving,sportsSolids} from './sports.js'
+import {sportsFence,sportsGrass,sportsPaving,sportsSolids,turfNet} from './sports.js'
 import {sawmillFences,sawmillSolids} from './sawmill.js'
 import {lots} from './roads.js'
 import {barrier,contact,type Hit} from './collide.js'
@@ -124,6 +124,7 @@ for(const footprint of [...town.buildings.filter(b=>!roofs.has(b[1])).map(b=>b[2
 for(const {line,width} of streamRails)mark(line,low,width)
 for(const deck of pierWalkable)mark(deck,pavement)
 for(const seg of sportsFence)mark(seg,low,.6)
+mark(turfNet,solid,.6)
 for(const seg of sawmillFences)mark(seg,low,.3)
 for(const poly of [...sportsSolids,...sawmillSolids])mark(poly,solid)
 // Green marks freezable water under roads. Blue distinguishes the higher

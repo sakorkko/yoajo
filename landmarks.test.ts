@@ -5,7 +5,8 @@ import {landmarkModels,landmarks,modelAt} from './landmarks.js'
 import './placement.js'
 import {coast} from './rides.js'
 import {setWinter} from './season.js'
-import {groundHeight} from './surfaces.js'
+import {turfNet} from './sports.js'
+import {cover,groundHeight} from './surfaces.js'
 import town from './town.js'
 
 test('every landmark has a model, and its footprints are on the map and its own',()=>{
@@ -63,4 +64,11 @@ test("a car gets into Lapinniemi school's courtyard under the walkway's roof, an
 test("Kuksa's pump roof is open to drive under",()=>{
   setWinter(false)
   expect(through('Neste Tervakuksa',[-11.6,-10],[-11.6,22])).toBeGreaterThanOrEqual(1)
+})
+
+test("the net round Lapinniemi school's pitch stops a car on every side, even in a jump, and is open at the path",()=>{
+  setWinter(false)
+  const stops=([a,b]:number[],[c,d]:number[])=>{const x=(a+c)/2,z=(b+d)/2;return cover(x,z,groundHeight(x,z)+4)==='solid'}
+  expect(turfNet.slice(1).map((p,i)=>stops(turfNet[i],p))).toEqual([true,true,true,true])
+  expect(stops(turfNet[0],turfNet.at(-1)!)).toBe(false)
 })

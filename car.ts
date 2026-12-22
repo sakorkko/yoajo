@@ -39,10 +39,11 @@ function batchMeshes(group: THREE.Group) {
   }
 }
 
-// The player's cars, models/r32.sculta and models/w124.sculta, share one set of materials: their paint,
+// The player's cars, models/r32.sculta, w124.sculta and felicia.sculta, share one set of materials: their paint,
 // glass and lamp materials become the game's clearcoat, night glass and lit lamps. The wheel_* groups
 // pivot at the hubs. Plates sit on each model's rear recess, in glb space.
-const plates = { r32: [0, .484, 2.242], w124: [0, .728, 2.482] } as const
+const plates = { r32: [0, .484, 2.242], w124: [0, .728, 2.482], felicia: [0, .706, 1.856] } as const
+const frontPlates = { r32: undefined, w124: [0, .428, -2.17], felicia: [0, .428, -1.992] } as const
 const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
 const paint = new THREE.MeshPhysicalMaterial({
   roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .105, envMapIntensity: 1.45,
@@ -63,13 +64,13 @@ const glass = new THREE.MeshPhysicalMaterial({
 export const brakes = lit('#ff0827')
 const swaps: Record<string, THREE.Material> = { paint, glass, taillight: brakes, headlight: lit('#ecfbff'), indicator: lit('#ff9a2e'), tailcore: lit('#c8101e') }
 
-// Nitrous burns blue out of the exhausts, whose ends these are in glb space. The two cars share the flame.
-const exhausts = { r32: [[-.515, .262, 2.25]], w124: [[-.47, .268, 2.52], [-.526, .268, 2.52]] } as const
+// Nitrous burns blue out of the exhausts, whose ends these are in glb space. The cars share the flame.
+const exhausts = { r32: [[-.515, .262, 2.25]], w124: [[-.47, .268, 2.52], [-.526, .268, 2.52]], felicia: [[-.48, .236, 1.87]] } as const
 const burning = uniform(0)
 const flame = new THREE.MeshBasicNodeMaterial({ name: 'flames', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
 const along = positionGeometry.z, flicker = sin(time.mul(71)).mul(.5).add(sin(time.mul(113))).mul(.1).add(1)
 flame.positionNode = positionGeometry.mul(vec3(1, 1, burning.mul(flicker)))
-flame.colorNode = mix(vec3(.75, .9, 1.6), vec3(.08, .22, 1.5), smoothstep(0, .45, along)).mul(smoothstep(.1, .9, abs(normalView.z))).mul(along.oneMinus()).mul(burning).mul(1.6)
+flame.colorNode = mix(vec3(.75, .9, 1.6), vec3(.08, .22, 1.5), smoothstep(0, .45, along)).mul(smoothstep(0, .55, abs(normalView.z))).mul(along.oneMinus()).mul(burning).mul(1.6)
 const plume = new THREE.ConeGeometry(1, 1, 20, 8, true).rotateX(Math.PI / 2).translate(0, 0, .5)
 
 export function createCar(model: keyof typeof plates, group: THREE.Group): RideModel {
@@ -102,15 +103,16 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(.5, .11), new THREE.MeshBasicMaterial({ map: plateMap, toneMapped: false }))
   plate.position.fromArray(plates[model])
   group.add(plate)
-  if (model === 'w124') {
+  const at = frontPlates[model]
+  if (at) {
     const front = plate.clone()
-    front.position.set(0, .428, -2.17)
+    front.position.fromArray(at)
     front.rotation.y = Math.PI
     group.add(front)
   }
   const flames = exhausts[model].map(at => {
     const mesh = new THREE.Mesh(plume, flame)
-    mesh.position.fromArray(at); mesh.scale.set(.06, .06, .85)
+    mesh.position.fromArray(at); mesh.scale.set(.075, .075, .95)
     mesh.visible = false
     group.add(mesh)
     return mesh
@@ -120,7 +122,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     animate(v, frame) {
       burning.value = THREE.MathUtils.damp(burning.value, +(v.boost && frame.mounted), 14, frame.dt)
       for (const mesh of flames) mesh.visible = burning.value > .02
-      turnWheels(wheels, v, frame, .34)
+      turnWheels(wheels, v, frame, wheels[0].position.y)
       wheelie(group, wheels[2].position, liftOf(v) * .215)
     },
     camera(camera, v, view) {

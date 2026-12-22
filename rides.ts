@@ -300,11 +300,17 @@ const sled:Ride={
 }
 // The bus keeps the wheelie.
 const fast:Ride={...car,nos:true,words:{...car.words,prompt:'promptCar',controls:'controlsCar',shift:'nos'}}
-export type RideName='coupe'|'w124'|'trike'|'bus'|'heli'|'skidoo'|'lynx'|'potkuri'
+export type RideName='coupe'|'w124'|'felicia'|'trike'|'bus'|'heli'|'skidoo'|'lynx'|'potkuri'
 export const rides:Record<RideName,Ride>={
   // 250 km/h, on five gears.
   coupe:{...fast,step:motorised({...saloon,fade:.05,air:.00104},.76),gears:[50,5],pro:specs.coupe},
   w124:{...fast,pro:specs.w124},
+  // 150 km/h, and shorter and narrower than the others.
+  felicia:{
+    ...fast,discs:body(1.86,.8,5),height:1.8,box:{w:.86,nose:1.96,tail:1.86},
+    spray:{...spray,tail:[.58,1.98]},shadow:[.93,.82],
+    step:motorised({...saloon,push:8,air:.0023,hw:.72,front:1.2},.7),gears:[30,5],pro:specs.felicia,
+  },
   trike:{
     discs:[[-.41,.56],[.1,.26],[.4,.2],[.76,.2]],height:1.9,box:{w:.56,nose:.97,tail:.97},door:.1,
     pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:7,spin:.92},

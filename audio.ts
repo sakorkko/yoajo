@@ -7,7 +7,7 @@ const finite = (value: number, fallback = 0) => Number.isFinite(value) ? value :
 const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, finite(value, lo)))
 const clamp01 = (value: number) => clamp(value, 0, 1)
 
-export type VehicleKind = 'coupe' | 'w124' | 'trike' | 'bus' | 'heli' | 'skidoo' | 'lynx' | 'potkuri'
+export type VehicleKind = 'coupe' | 'w124' | 'felicia' | 'trike' | 'bus' | 'heli' | 'skidoo' | 'lynx' | 'potkuri'
 export type SurfaceKind = 'road' | 'snow' | 'grass' | 'ice' | 'solid'
 export type WeatherSample = { wind: number, fog: number }
 export type EngineState = {
@@ -75,20 +75,24 @@ const studs = () => {
 // A straight-six that engine-sounds.ts plays from a recording of it idling: rpm at idle and flat out, the firings a second
 // to look for in the recording and the rpm it stands for, how quickly the revs follow, and how muffled the cabin is (0–1).
 export type RecordedEngine = { file: string, idle: number, top: number, pace: number, recordedAt: number, glide: number, volume: number, muffled: number }
+// An automatic, which slurs its shifts. The Felicia borrows its voice, turbo and all.
+const diesel: RecordedEngine = { file: 'w124-idle', idle: 630, top: 4700, pace: 28, recordedAt: 700, glide: 7, volume: .62, muffled: .2 }
+const wheeze = { low: 700, high: 2600, whistle: .1, escape: sigh, level: .6 }
 export const recorded: Partial<Record<VehicleKind, RecordedEngine>> = {
   coupe: { file: 'coupe-idle', idle: 750, top: 7400, pace: 37.5, recordedAt: 750, glide: 22, volume: .52, muffled: .2 },
-  // An automatic, which slurs its shifts.
-  w124: { file: 'w124-idle', idle: 630, top: 4700, pace: 28, recordedAt: 700, glide: 7, volume: .62, muffled: .2 },
+  w124: diesel,
+  felicia: diesel,
   // Its engine is at the far end of the coach.
   bus: { file: 'bus-idle', idle: 600, top: 2400, pace: 30, recordedAt: 600, glide: 5, volume: .5, muffled: .4 },
 }
-const trims: Record<VehicleKind, number> = { coupe: .94, w124: .95, trike: .98, bus: .92, skidoo: 1.06, lynx: 1.04, heli: 0, potkuri: 1 }
+const trims: Record<VehicleKind, number> = { coupe: .94, w124: .95, felicia: .95, trike: .98, bus: .92, skidoo: 1.06, lynx: 1.04, heli: 0, potkuri: 1 }
 
 // The whistle's pitch from off boost to full (Hz) and its level, then how the boost escapes as the throttle shuts, and
 // how loud.
 const turbos: Partial<Record<VehicleKind, { low: number, high: number, whistle: number, escape: typeof flutter, level: number }>> = {
   coupe: { low: 570, high: 2250, whistle: .06, escape: flutter, level: .9 },
-  w124: { low: 700, high: 2600, whistle: .1, escape: sigh, level: .6 },
+  w124: wheeze,
+  felicia: wheeze,
   bus: { low: 480, high: 1750, whistle: .09, escape: sigh, level: .5 },
   skidoo: { low: 900, high: 3300, whistle: .035, escape: flutter, level: .7 },
   lynx: { low: 800, high: 2900, whistle: .035, escape: flutter, level: .7 },

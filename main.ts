@@ -211,7 +211,7 @@ function registerLamps(group:T.Object3D){
 }
 registerLamps(bus.group)
 fadeAll(bus.group)
-async function buildCar(name:'r32'|'w124'){
+async function buildCar(name:'r32'|'w124'|'felicia'){
   const built=createCar(name,await loadCar(name) as T.Group)
   light.rig(name,built.group)
   return built
@@ -223,6 +223,7 @@ async function buildSled(name:'skidoo'|'lynx',trackWidth:number){
 const builders:Record<RideName,()=>Promise<RideModel>>={
   coupe:()=>buildCar('r32'),
   w124:()=>buildCar('w124'),
+  felicia:()=>buildCar('felicia'),
   trike:async()=>createTrike(),
   bus:async()=>bus,
   heli:async()=>(await import('./heli.js')).createHeli(),

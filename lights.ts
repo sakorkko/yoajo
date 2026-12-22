@@ -9,6 +9,7 @@ import type {Contact} from './trails.js'
 const lampsAt={
   r32:{head:[.52,.631,-2.1],tail:[.556,.76,2.18]},
   w124:{head:[.58,.69,-2.2],tail:[.62,.68,2.62]},
+  felicia:{head:[.58,.64,-1.92],tail:[.62,.7,1.87]},
 }
 
 /** The lamps of buildings, which `lighting` shows a few at a time: a light in the scene costs every pixel on the screen, however far off it is. Add to these, never to the scene. */

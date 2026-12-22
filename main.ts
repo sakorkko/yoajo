@@ -23,6 +23,7 @@ import {nearby} from './nearby.js'
 import type {Input,Ride,RideName} from './rides.js'
 import type {RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
+import {addPeople} from './peopleModel.js'
 import {trials} from './trials.js'
 import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
@@ -160,7 +161,7 @@ function draw(){attachNear(camera.position);renderer.render(scene,camera)}
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
-const herd=addReindeer(scene,models.reindeer)
+const herd=addReindeer(scene,models.reindeer),townspeople=addPeople(scene,models['kick-sled'])
 // The trials' gates and ghost come after this: they stay lit by day.
 fadeAll(scene)
 const trial=trials(scene,move)
@@ -755,7 +756,7 @@ function render(dt:number){
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         stepWalk(walker,step,{forward,right:steer,sprint:shift,jump:slide},v)
-        drivers.step(step,v,nearest,walker.pos)
+        drivers.step(step,v,nearest,walker.pos,townspeople.crossing)
       }
       const road=nearest(walker.pos.x,walker.pos.z)
       el('street').textContent=streetName(walker.pos,road)
@@ -766,7 +767,7 @@ function render(dt:number){
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         travelled+=drive(step,input)
-        drivers.step(step,v,nearest)
+        drivers.step(step,v,nearest,undefined,townspeople.crossing)
         herd.step(step,v,nearest)
       }
       if(wasAirborne&&!v.airborne&&!muted)audio?.thump(.65)
@@ -775,6 +776,7 @@ function render(dt:number){
       hud(engine)
       if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
     }
+    townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars)
   }else if(!dragging)orbit+=dt*.23
   trial.update(dt,v,camera)
   const locked=Boolean(trial.target())

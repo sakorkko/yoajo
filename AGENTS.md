@@ -28,6 +28,11 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 - `mode.ts` owns which overlay is open (garage, map or photo), the held keys and the horn. Ask `mode.open` and `mode.held()`, never the DOM, and open or close through it, so every transition cleans up alike.
 
+## People
+
+- `people.ts` builds the network of footways, kerbside paths and road edges that the townspeople walk, and moves them without a scene; `peopleModel.ts` draws them. A carriageway is crossed only on a link marked `cross`. A new zebra on a side road goes in `zebras` in `townProps.ts`, which both the paint and the walkers read.
+- Nobody is ever hurt: people leap clear, or tumble, get up and walk on, and they never slow a vehicle.
+
 ## World data
 
 - Roads, buildings, river and parking come from OpenStreetMap through `town.json`; terrain is the NLS 10 m elevation model embedded in `elevation.ts`. Both carry attribution in `public/credits.txt`, so keep it current when adding data or assets.

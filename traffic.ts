@@ -231,12 +231,14 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     reset,
     roster():VehicleKind[]{syncSeason();return cars.map(c=>c.bus?'bus':c.plough?'plough':'car')},
     plough(){syncSeason();const c=ploughSlot?.car;return c?{x:c.mesh.position.x,y:c.mesh.position.y,z:c.mesh.position.z,angle:c.angle,half:c.half,width:c.width,active:on&&c.plough}:undefined},
+    // The cars on the road, for those who cross it.
+    get cars():readonly Car[]{return on?cars:[]},
     // Switched off, the cars are hidden and neither move nor collide.
     toggle(value:boolean){
       on=value;reset()
       for(const car of cars)car.mesh.visible=on
     },
-    step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,y:number,z:number}){
+    step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,y:number,z:number},crossing:readonly {x:number,y:number,z:number}[]=[]){
       if(!on)return
       syncSeason()
       remaining=Math.max(0,remaining-dt)
@@ -250,6 +252,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         const damping=Math.exp(-5*dt)
         kickX*=damping;kickZ*=damping;spin*=damping
       }
+      const afoot=foot?[foot,...crossing]:crossing
       for(const car of cars){
         const {cruise,mesh}=car
         const gap=T.MathUtils.euclideanModulo(car.ahead!.u-car.u,loop)
@@ -269,7 +272,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
           const across=dx*Math.cos(car.angle)+dz*Math.sin(car.angle)
           if(along>0&&Math.abs(across)<car.width+room.side+.05)clearance=Math.min(clearance,along-car.half-room.gap)
         }
-        if(foot&&Math.abs(foot.y-mesh.position.y)<3){
+        for(const foot of afoot)if(Math.abs(foot.y-mesh.position.y)<3){
           const dx=foot.x-mesh.position.x,dz=foot.z-mesh.position.z
           if(dx*dx+dz*dz<28**2){
             const along=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)

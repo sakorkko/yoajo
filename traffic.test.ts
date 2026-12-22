@@ -79,6 +79,14 @@ test('traffic meets the tail boom of a landed helicopter, not only its cabin', (
   expect(vehicle.speed).toBe(0)
 })
 
+test('traffic stops for someone on a crossing', () => {
+  const t = traffic(new T.Scene(), [new T.Group()]), car = t.cars[0], { x, y, z } = car.mesh.position
+  const ahead = (d: number) => ({ x: x + Math.sin(car.angle) * d, y, z: z - Math.cos(car.angle) * d })
+  for (let i = 0; i < 1200; i++) t.step(1 / 120, vehicle, nearest, undefined, [ahead(20)])
+  expect(car.speed).toBeLessThan(.1)
+  expect(Math.hypot(car.mesh.position.x - x, car.mesh.position.z - z)).toBeLessThan(20 - car.half - 1)
+})
+
 test('reindeer herds stay small, on outer roads, and solid in both seasons', () => {
   const total = reindeerHerds.reduce((sum, h) => sum + h.members.length, 0)
   expect(total).toBeGreaterThan(0)

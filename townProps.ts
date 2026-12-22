@@ -268,7 +268,7 @@ const signs: [road: string, at: number[], side: number[], face: Face, text: stri
   ['Itäpuolentie', [1090, 528], east, 'street', 'Marjamiehentie'],
 ]
 // Zebras over the side roads, with a sign for each direction.
-const zebras: [road: string, at: number[]][] = [
+export const zebras: [road: string, at: number[]][] = [
   ['Siltatie', [-203, 24]],
   ['Purotie', [-621, -85]],
   ['Paakkolantie', [-248, 471]],

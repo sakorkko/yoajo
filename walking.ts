@@ -44,7 +44,7 @@ export function createWalker():Walker{
 
 type Parked=Pick<Vehicle,'pos'|'angle'|'ride'>
 // Offset from the nearest point of the parked vehicle's footprint.
-function carOffset(x:number,z:number,v:Parked){
+export function carOffset(x:number,z:number,v:Parked){
   const dx=x-v.pos.x,dz=z-v.pos.z
   const c=Math.cos(v.angle),s=Math.sin(v.angle)
   const {w,nose,tail,boom}=v.ride.box

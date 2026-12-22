@@ -6,8 +6,8 @@ type Update=Record<Lang,readonly [title:string,...changes:string[]]>
 export const latest='2026-12-23'
 const updates:Update[]=[
   {
-    fi:['23.12. Felicia ja näppäinohje','Škoda Felicia vuodelta 1996 talliin','Näppäinohje, jonka saa näkyviin ja piiloon (K)','Uutta-luettelo valikossa','Peli yrittää uudelleen, jos jonkin tiedoston lataus katkeaa'],
-    en:['23 Dec: Felicia and a key guide','A 1996 Škoda Felicia in the garage','A key guide you can show and hide (K)','This list, in the menu','The game tries again when a download fails'],
+    fi:['23.12. Felicia ja näppäinohje','Škoda Felicia vuodelta 1996 talliin','Jokainen auto muistaa oman värinsä','Näppäinohje, jonka saa näkyviin ja piiloon (K)','Uutta-luettelo valikossa','Peli yrittää uudelleen, jos jonkin tiedoston lataus katkeaa'],
+    en:['23 Dec: Felicia and a key guide','A 1996 Škoda Felicia in the garage','Each car remembers its own colour','A key guide you can show and hide (K)','This list, in the menu','The game tries again when a download fails'],
   },
   {
     fi:['22.12. Nitro ja jarrutusjäljet','Autoihin nitro (Shift), jonka säiliö täyttyy itsestään; se korvaa autojen keulimisen','Kytkin (Ctrl tai E), jarrutus vasemmalla jalalla ja ajotuntuman säätimet (J)','Oikeista renkaista äänitetyt luisuäänet ja renkaanjäljet tiehen','Turboäänet kaikkiin moottoreihin','Viiantieltä pääsee Lehmikummuntielle uuden asuinalueen läpi','Vanha puusilta Jurvanojan yli'],

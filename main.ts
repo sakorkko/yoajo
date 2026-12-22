@@ -182,7 +182,7 @@ const bus=playableBus(coaches,brakes)
 // Rides that are built; the rest load on first use.
 const built:Partial<Record<RideName,RideModel>>={bus}
 const rideNames=Object.keys(rides) as RideName[]
-let paintColor='#4a4e53',model:RideModel=bus,rideName:RideName='bus',pendingRide:RideName='coupe'
+let repaint:(()=>void)|undefined,paintColor='#4a4e53',model:RideModel=bus,rideName:RideName='bus',pendingRide:RideName='coupe'
 function setPaint(color:string){
   paintColor=color
   for(const m of Object.values(built))m.setPaint?.(color)
@@ -291,6 +291,7 @@ function applyRide(name:RideName){
     if(m)m.group.visible=id===name
     el(id).setAttribute('aria-pressed',String(id===name))
   }
+  repaint?.()
   const {options,wide,nos}=v.ride
   el('nosBar').toggleAttribute('hidden',!nos)
   for(const id of ['paint','neon'] as const)el(id).hidden=(el(id).previousElementSibling as HTMLElement).hidden=!options.includes(id)
@@ -542,7 +543,8 @@ el('camera').onclick=()=>{
   }
 }
 
-function palette(id:string,colors:[Key,string][],pick:(color:string)=>void){
+// Fills a row of swatches and picks the one kept under `key`, or else `first`. Returns what picks it again when the key changes.
+function palette(id:string,colors:[Key,string][],pick:(color:string)=>void,key=()=>'yoajo.'+id,first=():string|null=>null){
   for(const [name,value] of colors){
     const swatch=document.createElement('button')
     swatch.style.backgroundColor=value
@@ -550,17 +552,21 @@ function palette(id:string,colors:[Key,string][],pick:(color:string)=>void){
     swatch.onclick=()=>{
       pick(value)
       for(const b of el(id).children)b.setAttribute('aria-pressed',String(b===swatch))
-      localStorage.setItem('yoajo.'+id,name)
+      localStorage.setItem(key(),name)
     }
     el(id).append(swatch)
     if(value===GOLD){swatch.hidden=true;whenFound('gnomes',()=>{swatch.hidden=false})}
   }
   apply(el(id))
-  const saved=localStorage.getItem('yoajo.'+id)
   const swatches=[...el(id).children] as HTMLElement[]
-  ;(swatches.find((s,i)=>colors[i][0]===saved&&!s.hidden)??swatches[0]).click()
+  const restore=()=>{
+    const saved=localStorage.getItem(key())??first();(swatches.find((s,i)=>colors[i][0]===saved&&!s.hidden)??swatches[0]).click()
+  }
+  restore()
+  return restore
 }
-palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#e21041'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD]],setPaint)
+// Each ride keeps its own colour. The Felicia starts out red, the others in the colour they once shared.
+repaint=palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#cc0a0c'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD]],setPaint,()=>'yoajo.paint.'+rideName,()=>rideName==='felicia'?'Cherry':localStorage.getItem('yoajo.paint'))
 palette('neon',[['Ice','#00f5ff'],['Pink','#ff128d'],['Violet','#8722ff'],['Lime','#78ff1f'],['Ember','#ff4016'],['White','#edf4ff'],['Off','#000000']],light.tint)
 el('tune').onclick=el('done').onclick=()=>mode.toggle('garage')
 

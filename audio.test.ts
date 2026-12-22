@@ -28,7 +28,6 @@ test('each ground vehicle has distinct firing pitch and character', () => {
   expect(coupe.clatter).toBe(0)
   expect(coupe.blowoff).toBe(true)
 
-  expect(w124.clatter).toBeGreaterThan(0)
   expect(w124.blowoff).toBe(false)
 
   expect(trike.crankHz).toBeCloseTo(trike.fireHz * 2, 5)
@@ -36,7 +35,6 @@ test('each ground vehicle has distinct firing pitch and character', () => {
   expect(trike.turboScale).toBe(0)
 
   expect(bus.fireHz).toBeLessThan(w124.fireHz)
-  expect(bus.clatterHz).toBeLessThan(w124.clatterHz)
   expect(bus.blowoff).toBe(false)
 
   expect(skidoo.fireHz).toBeGreaterThan(lynx.fireHz)
@@ -44,25 +42,26 @@ test('each ground vehicle has distinct firing pitch and character', () => {
   expect(lynx.sledChar).toBe(1)
 })
 
-test('surfaceMix separates studded winter tyres, snow crunch and summer tyre roar', () => {
-  const summerRoad = surfaceMix('road', false, 20, 0, false)
-  const winterRoad = surfaceMix('road', true, 20, 0, false)
-  const winterRoadFast = surfaceMix('road', true, 35, 0, false)
-  const ice = surfaceMix('ice', true, 20, 0, false)
-  const snow = surfaceMix('snow', true, 20, .3, true)
+test('rolling has at most one texture over it, and every surface its own', () => {
+  const textures = (...args: Parameters<typeof surfaceMix>) => { const { studs, crunch } = surfaceMix(...args); return [studs > 0, crunch > 0] }
+  expect(textures('road', false, 20, 0, false)).toEqual([false, false])
+  expect(textures('road', true, 20, 0, false)).toEqual([true, false])
+  expect(textures('ice', true, 20, 0, false)).toEqual([true, false])
+  expect(textures('snow', true, 20, 0, false)).toEqual([false, true])
+})
 
-  expect(summerRoad.stud).toBe(0)
-  expect(summerRoad.crunch).toBe(0)
-  expect(summerRoad.roadBody).toBeGreaterThan(0)
-
-  expect(winterRoad.stud).toBeGreaterThan(0)
-  expect(winterRoad.crunch).toBe(0)
-  expect(winterRoadFast.studHz).toBeGreaterThan(winterRoad.studHz)
-  expect(ice.stud).toBeGreaterThan(winterRoad.stud)
-
-  expect(snow.crunch).toBeGreaterThan(0)
-  expect(snow.stud).toBe(0)
-  expect(snow.squeal).toBe(0)
+test('tyres skid only when they slide: a screech on summer asphalt, a scrape on anything else', () => {
+  const skid = (...args: Parameters<typeof surfaceMix>) => { const { screech, scrape } = surfaceMix(...args); return [screech > 0, scrape > 0] }
+  for (const winter of [false, true]) expect(skid('road', winter, 20, .19, false)).toEqual([false, false])
+  expect(skid('road', false, 20, .4, false)).toEqual([true, false])
+  expect(skid('road', true, 20, .4, false)).toEqual([false, true])
+  expect(skid('ice', true, 20, .4, false)).toEqual([false, true])
+  expect(skid('grass', false, 20, .4, false)).toEqual([false, true])
+  // The handbrake skids on a straight, but not at a standstill; wheels spin there.
+  expect(skid('road', false, 20, 0, true)).toEqual([true, false])
+  expect(skid('road', false, 0, 0, true)).toEqual([false, false])
+  expect(skid('road', false, 0, .3, false)).toEqual([true, false])
+  expect(surfaceMix('road', false, 20, .5, true).roll).toBeLessThan(surfaceMix('road', false, 20, 0, false).roll)
 })
 
 test('weatherMix drives blizzard wind and fog low-pass without affecting summer', () => {

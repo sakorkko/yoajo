@@ -1,5 +1,5 @@
 // The default sound: the vehicles stay synthesised (audio.ts), and ElevenLabs recordings from public/sounds add the
-// world around them (wind, the snowplough, reindeer, knocks), the helicopter's hover and the snowmobiles' idle. The classic style is audio.ts alone, behind the same
+// world around them (wind, the snowplough, reindeer, snowbanks), the helicopter's hover and the snowmobiles' idle. The classic style is audio.ts alone, behind the same
 // interface. Each file is fetched and decoded the first time its layer is heard; until then the layer is silent.
 import { createAudio, type EngineState } from './audio.js'
 import { output } from './volume.js'
@@ -11,7 +11,6 @@ const clamp = (v: number, lo = 0, hi = 1) => Number.isFinite(v) ? Math.min(hi, M
 export type Cues = {
   x: number, z: number, angle: number
   bank: number // deepest snowbank clip of either front corner, 0 when clear
-  crash: number // speed lost against something solid this frame, m/s
   deer: readonly { x: number, z: number }[]
   plough?: { x: number, z: number, active: boolean }
 }
@@ -49,7 +48,7 @@ export function seamless(take: Pcm[], fade: number) {
 }
 
 type Webkit = typeof globalThis & { webkitAudioContext?: typeof AudioContext }
-const shots = ['bump', 'bank', 'reindeer']
+const shots = ['bank', 'reindeer']
 
 // Starts both graphs from a browser gesture (or on a given context for offline measurement).
 export function createSamples(context?: BaseAudioContext, base = './sounds/') {
@@ -125,7 +124,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     source.start()
   }
 
-  let prefetched = false, bank = 0, bankAt = -9, crashAt = -9, deerAt = -9
+  let prefetched = false, bank = 0, bankAt = -9, deerAt = -9
 
   function update(state: SampleState) {
     const { rpm, speed, muted, vehicle, weather, sled, cues } = state
@@ -166,7 +165,6 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
       // Edge triggers with cooldowns, so a held state never machine-guns a one-shot.
       if (cues.bank > 0 && !bank && now - bankAt > .6) { bankAt = now; shot('bank', .35 + .45 * clamp(Math.abs(speed) / 14)) }
       bank = cues.bank
-      if (cues.crash > 1.5 && now - crashAt > .35) { crashAt = now; shot('bump', .25 + .65 * clamp(cues.crash / 9) ** .7) }
       let nearest = Infinity, pan = 0
       for (const d of cues.deer) {
         const a = around(d.x, d.z)

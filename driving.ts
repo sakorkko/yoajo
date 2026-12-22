@@ -47,16 +47,14 @@ export type Vehicle={
   height:number
   // How deep each front corner ploughs into a snowbank.
   clip:{left:number,right:number}
-  // Most speed a hit against something solid took off since main.ts last cleared it, for the bump sound.
-  impact:number
   // The snowmobiles' engine speed, and whether they run on snow or grass.
   rpm:number,soft:boolean
   // Set while the ride is driven the pro way.
   pro?:Spec
 }
-export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},impact:0,rpm:.15,soft:false}
+export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},rpm:.15,soft:false}
 function rest(v:Vehicle){
-  v.speed=v.steer=v.slip=v.lift=v.vy=v.dip=v.height=v.impact=v.clip.left=v.clip.right=0
+  v.speed=v.steer=v.slip=v.lift=v.vy=v.dip=v.height=v.clip.left=v.clip.right=0
 }
 // Swaps the ride at a standstill, wherever the vehicle is.
 export function mount(ride:Ride){

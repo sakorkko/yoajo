@@ -57,7 +57,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
   recover(p,(x,z)=>blocked(x,z,oldAngle,v,p.y))
   const x=p.x,z=p.z,d=v.speed*dt,dir=v.angle-v.slip
   const hit=move(p,d*Math.sin(dir),-d*Math.cos(dir),(x,z)=>vehicleHit(x,z,v.angle,v,p.y),true)
-  const step=Math.sign(d)*Math.hypot(p.x-x,p.z-z),was=Math.abs(v.speed)
+  const step=Math.sign(d)*Math.hypot(p.x-x,p.z-z)
   if(hit){
     if(hit.dx||hit.dz){
       v.speed=Math.sign(d)*Math.hypot(hit.dx,hit.dz)/dt
@@ -74,7 +74,6 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
       v.slip=v.lift=0
       v.speed=Math.abs(v.speed)>4?-Math.sign(v.speed)*Math.min(1.6,Math.abs(v.speed)*.09):0
     }
-    v.impact=Math.max(v.impact,was-Math.abs(v.speed))
   }
   v.km+=Math.abs(step)*.001
 

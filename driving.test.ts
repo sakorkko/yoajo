@@ -377,18 +377,17 @@ test('clipping a winter snowbank slows the car and nudges yaw toward the bank',(
   expect(cold.dAngle).toBeGreaterThan(warm.dAngle+.005)
 })
 
-test('switching to a snowmobile or the helicopter off a snowbank forgets the clip and the hit',()=>{
+test('switching to a snowmobile or the helicopter off a snowbank forgets the clip',()=>{
   const p=point(230,kerbOffset(230,1)-.25)
   for(const ride of [rides.skidoo,rides.heli]){
     mount(rides.coupe)
     vehicle.pos.set(p.x,groundHeight(p.x,p.z),p.z)
-    vehicle.angle=heading(230);vehicle.speed=18;vehicle.impact=5
+    vehicle.angle=heading(230);vehicle.speed=18
     run(.1)
     expect(vehicle.clip.right).toBeGreaterThan(.05)
     mount(ride)
     run(.1,{gas:true})
     expect(vehicle.clip).toEqual({left:0,right:0})
-    expect(vehicle.impact).toBe(0)
   }
 })
 

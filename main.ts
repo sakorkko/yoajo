@@ -543,7 +543,7 @@ const atlas=el<HTMLCanvasElement>('atlas')
 atlas.height=Math.round(atlas.width*region.h/region.w)
 const help=el('description')
 put(help,'mapHint')
-const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Nelostie',-830,150],['Itäpuolentie',1560,-1850]] as const
+const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850]] as const
 // The radar's static layer, a metre per pixel and 800 m across, drawn again when the marker nears its edge. So most
 // updates only blit it and draw the marker. The radar shows 220 m around.
 const radarBg=document.createElement('canvas'),radarAt={x:Infinity,z:0}

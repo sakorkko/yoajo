@@ -293,6 +293,21 @@ test('driving east along Viiantie reaches the sawmill entrance',()=>{
   expect(onGrass(vehicle.pos.x,vehicle.pos.z)).toBe(false)
 })
 
+test('one can drive from Viiantie to Lehmikummuntie on asphalt',()=>{
+  const viiantie=town.roads.find(([,name])=>name==='Viiantie')![2],end=String(viiantie.at(-1))
+  const lehmikummuntie=town.roads.find(([,name,coords])=>name==='Lehmikummuntie'&&coords.some(p=>String(p)===end))![2]
+  place(2051.3,357.1)
+  const p=vehicle.pos
+  for(const [x,z] of [...viiantie.filter(([,z])=>z>380),...lehmikummuntie.slice(0,lehmikummuntie.findIndex(p=>String(p)===end)).reverse()])
+    for(let left=20;Math.hypot(x-p.x,z-p.z)>6;left-=.1){
+      const off=Math.atan2(x-p.x,p.z-z)-vehicle.angle
+      run(.1,{gas:vehicle.speed<12,steer:Math.max(-1,Math.min(1,3*Math.atan2(Math.sin(off),Math.cos(off))))})
+      if(left<0||onGrass(p.x,p.z))throw Error(`Off the road or stuck at ${p.x.toFixed()}, ${p.z.toFixed()} on the way to ${x}, ${z}`)
+    }
+  expect(vehicle.road?.street.name).toBe('Lehmikummuntie')
+  expect(p.x).toBeLessThan(1570)
+})
+
 test('the fire station hose tower stops the car',()=>{
   vehicle.pos.set(1584,groundHeight(1584,-1119.8),-1119.8);vehicle.angle=-Math.PI/2
   run(6,{gas:true})

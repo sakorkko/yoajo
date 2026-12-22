@@ -6,7 +6,7 @@ import { drop } from './levels.js'
 import { boxAlong, type Solid } from './collide.js'
 import { groundHeight, onGrass } from './surfaces.js'
 import { bridgeHeight } from './bridge.js'
-import { carriageway, causeway, roads, type Profile } from './roads.js'
+import { carriageway, causeway, lehmikummuntieEast, roads, type Profile } from './roads.js'
 import type { models as loaded } from './models.js'
 import { only } from './season.js'
 import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
@@ -41,11 +41,11 @@ const styles = {
 }
 
 // The side roads by name, ways of one profile joined end to end; the causeway's are under 'causeway' and those of
-// Paakkolantie beside its raised path under 'Paakkolantie pohjoinen'.
+// Paakkolantie beside its raised path under 'Paakkolantie pohjoinen'. Lehmikummuntie's unlit stretch is 'Lehmikummuntie itäinen'.
 type Line = { coords: [x: number, z: number][], profile: Profile }
 const lines: Record<string, Line[]> = {}
 for (const { kind, name, coords, profile } of roads) {
-  if (name && kind !== 'footway') (lines[profile === causeway ? 'causeway' : profile.walk ? name + ' pohjoinen' : name] ??= []).push({ coords, profile })
+  if (name && kind !== 'footway') (lines[profile === causeway ? 'causeway' : profile.walk ? name + ' pohjoinen' : profile === lehmikummuntieEast ? name + ' itäinen' : name] ??= []).push({ coords, profile })
 }
 for (const group of Object.values(lines)) {
   for (let i = 0; i < group.length; i++) {
@@ -124,6 +124,9 @@ const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: 
   Annalantie: ['grey', north, 40, 0.8],
   Hermannintie: ['wood', north, 45, 0.8],
   Tervolahovi: ['wood', north, 45, 0.8],
+  Marjamiehentie: ['wood', north, 45, 0.8],
+  Kiviahontie: ['wood', east, 45, 0.8],
+  Karpalopolku: ['wood', east, 45, 0.8],
 }
 // Guard rails on both sides of the causeway's two halves (Itäpuolentie's bridge and underpass rails are built in crossings.ts).
 const guarded: [road: string, from: number[], to: number[]][] = [
@@ -266,6 +269,9 @@ const signs: [road: string, at: number[], side: number[], face: Face, text: stri
   ['Keskustie', [901, 936], west, 'street', 'Lainranta'],
   ['Keskustie', [939, 1096], west, 'street', 'Hermannintie'],
   ['Itäpuolentie', [1090, 528], east, 'street', 'Marjamiehentie'],
+  ['Lehmikummuntie', [1390, 474], south, 'street', 'Kiviahontie'],
+  ['Lehmikummuntie itäinen', [1735, 650], south, 'street', 'Kiviahontie'],
+  ['Lehmikummuntie itäinen', [1840, 697], north, 'street', 'Viiantie'],
 ]
 // Zebras over the side roads, with a sign for each direction.
 export const zebras: [road: string, at: number[]][] = [

@@ -33,6 +33,8 @@ const trunk=make(regional,{half:4.4,shoulder:.6,verge:2.5,tint:[.92,.94,.97],ran
 export const carriageway=make(trunk,{half:3.1,shoulder:.3,dashes:undefined,lines:[2.6,2.6]})
 // Keskustie south of its last edge lines: narrower, pale and unpainted.
 const keskustieSouth=make(regional,{half:3.1,shoulder:.25,tint:[1.35,1.32,1.27],ragged:.08,paint:0})
+// Lehmikummuntie through the forest east of its lamps, where no line is painted.
+export const lehmikummuntieEast=make(regional,{rank:4.6,shoulder:.3,paint:0})
 // D: residential street: no kerb, shoulder or markings, only a worn edge the grass grows over.
 const residential:Profile={half:2.4,shoulder:.2,verge:1.5,surface:'asphalt',tint:[1.6,1.53,1.36],edge:worn,ragged:.12,rank:4,paint:0}
 const street=(width:number,change:Partial<Profile>={})=>make(residential,{half:width/2,...change})
@@ -62,7 +64,7 @@ const named:Record<string,Profile>={
   Paakontie:make(lane,{half:2.25}),Romsinvaara:make(lane,{half:2.5,tint:[2.6,2,1.5]}),Asevelitie:lane,
   Paakkolantie:make(regional,{tint:[1.15,1.14,1.12],dashes:[3,12],lines:[3.1,3.1]}),Asemantie:street(6,{tint:mid}),Purotie:street(5,{tint:mid}),Konepajantie:street(5.6,{tint:mid}),
   Kuusikontie:make(lane,{half:3}),Tuunivaarantie:make(lane,{half:2.4}),Kaasilantie:make(lane,{half:2}),
-  Annalantie:street(5.2,{tint:mid}),Lainranta:street(4.6,{tint:[1,1,1]}),Hermannintie:street(4.5,{tint:[1,1,1]}),Marjamiehentie:street(5.2,{tint:mid}),Tervolahovi:street(5,{tint:[1.5,1.45,1.35]}),
+  Annalantie:street(5.2,{tint:mid}),Lainranta:street(4.6,{tint:[1,1,1]}),Hermannintie:street(4.5,{tint:[1,1,1]}),Marjamiehentie:street(5.2,{tint:mid}),Kiviahontie:street(5.6,{tint:mid}),Tervolahovi:street(5,{tint:[1.5,1.45,1.35]}),
 }
 // C: the causeway to the bridge, whose lanes run on over it, and Siltatie east of the roundabout.
 export const causeway=make(regional,{half:3.2,shoulder:.3,verge:.8,tint:[1.05,1.05,1.03],lines:[3.05,0],walk:2.8})
@@ -79,6 +81,7 @@ export function profile(way:Way):Profile{
   const [kind,name,coords,surface]=way
   if(legs.has(way))return name==='Keskustie'&&coords[0][1]<314?ring:leg
   if(name==='Keskustie'&&coords[0][1]>600)return keskustieSouth
+  if(name==='Lehmikummuntie'&&coords[0][0]>1500)return lehmikummuntieEast
   if(kind==='trunk_link')return carriageway
   if(name==='Siltatie')return coords[0][0]<-600?siltatieWest:coords[0][0]<900?causeway:siltatie
   if(name==='Paakkolantie'&&coords[0][1]<30)return paakkolantie
@@ -121,6 +124,29 @@ const yards:{surface:'asphalt'|'gravel',coords:[number,number][]}[]=[
   {surface:'gravel',coords:[[1158,900],[1165,902],[1170,920],[1176,930],[1173,942],[1176,948],[1174,962],[1152,964],[1143,950],[1142,938],[1157,936]]},
   {surface:'gravel',coords:[[1250,570],[1277,581],[1268,598],[1257,606],[1250,624],[1243,622],[1236,612],[1232,600],[1244,588]]},
   {surface:'gravel',coords:[[703,973.5],[713,969],[722,962],[737,975],[738,983],[724,996],[716,990],[710,985],[704,986]]},
+  // The yards off Marjamiehentie, Kiviahontie and the streets beyond it, from the orthophoto too.
+  {surface:'asphalt',coords:[[1432,650],[1446,653],[1446,671],[1431,670]]},
+  {surface:'asphalt',coords:[[1358,773],[1378,769],[1388,768],[1394,775],[1388,779],[1362,781]]},
+  {surface:'asphalt',coords:[[1449,823],[1474,829],[1473,834],[1458,832],[1456,848],[1446,848],[1447,835]]},
+  {surface:'asphalt',coords:[[1544,786],[1556,786],[1558,796],[1545,797]]},
+  {surface:'asphalt',coords:[[1621.5,964],[1628,964],[1632,976],[1626,981],[1628,996],[1622,996],[1621.5,978]]},
+  {surface:'gravel',coords:[[1380,622],[1385,614],[1392,607],[1394.5,613],[1394,622],[1388,628]]},
+  {surface:'gravel',coords:[[1503,621],[1510,622.5],[1526.5,625.5],[1525.5,633.5],[1514,633],[1508,640],[1503,640]]},
+  {surface:'gravel',coords:[[1565,638],[1577,639],[1579,645],[1577,660],[1573,660],[1573,646],[1564,641]]},
+  {surface:'gravel',coords:[[1694,656],[1699,656],[1698,668],[1700,675],[1694,679]]},
+  {surface:'gravel',coords:[[1790,702],[1798,703],[1805,719],[1822,722],[1823,728],[1808,729],[1806,745],[1799,746],[1799,727],[1787,725.5],[1787,712]]},
+  {surface:'gravel',coords:[[1729,765],[1736,765],[1741,770],[1744,773],[1738,780],[1728,791],[1723,789],[1729,779]]},
+  {surface:'gravel',coords:[[1780,800],[1785,798],[1789,799],[1788,807],[1784,813],[1778,817],[1776,816],[1781.5,808]]},
+  {surface:'gravel',coords:[[1753,819],[1757,822],[1745,838],[1742,841],[1739,840],[1744,835],[1749.5,826]]},
+  {surface:'gravel',coords:[[1789,884],[1794,880],[1801,883],[1802,891.5],[1814,891.5],[1811,896],[1797,895],[1790,901]]},
+  {surface:'gravel',coords:[[1821.5,931],[1833,931],[1833,939],[1821.5,940]]},
+  {surface:'gravel',coords:[[1536,891],[1548,889.5],[1549,893],[1539,898],[1537,912],[1527,914],[1525.5,905],[1514,903],[1515,898.5],[1536,897]]},
+  {surface:'gravel',coords:[[1561,940],[1567,932],[1570,935],[1562,949],[1556,960],[1550,960],[1556,952],[1561,946]]},
+  {surface:'gravel',coords:[[1670,960],[1674,960],[1681,973],[1676,977]]},
+  {surface:'gravel',coords:[[1368,885],[1374,885],[1388,891],[1397,896],[1392,901],[1385,897],[1376,892],[1370,892]]},
+  {surface:'gravel',coords:[[1404,889],[1414,891],[1424,896],[1429,901],[1443,909],[1432,910],[1426,908],[1424,914],[1419,908],[1420,899],[1405,895]]},
+  {surface:'gravel',coords:[[1410,949],[1420,953],[1430,948],[1436,951],[1428,958],[1414,957]]},
+  {surface:'gravel',coords:[[1379,966],[1393,961],[1394,966],[1385,976],[1380,978],[1380,990],[1372,990],[1372,977],[1379,975]]},
 ]
 // Car parks: the K-Market's is fresh black asphalt, those by Urheilukuja and Viiantie are gravel, and so are the sawmill's outer yards.
 export const lots=[...town.parking.map((coords,i)=>({coords,profile:i===4?make(yard,{tint:[.5,.5,.52]}):i===11||i===12?make(yard,{surface:'gravel',tint:lane.tint}):yard})),

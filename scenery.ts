@@ -1,6 +1,5 @@
 import {altitude} from './elevation.js'
 import * as T from 'three/webgpu'
-import {paint,point,heading} from './stage.js'
 import type {Solid} from './collide.js'
 import type {models as loaded} from './models.js'
 import type * as driving from './driving.js'
@@ -43,11 +42,7 @@ export function scenery(scene:T.Scene,models:typeof loaded,bays:Bay[]){
   const batches=new Map<number,Map<T.BufferGeometry,[T.Matrix4,number][]>>(), dummy=new T.Object3D(), up=new T.Vector3(0,1,0)
   const tint=new T.Color()
   const structure=new T.MeshStandardMaterial({roughness:.72})
-  const steel=0x7d8a93
   let origin:T.Vector3,angle:number,section:number,scale=1
-  function at(s:number,o:number){
-    origin=point(s,o);angle=heading(s);section=Math.floor(s/240);scale=1
-  }
   function record(geometry:T.BufferGeometry,color:number){
     dummy.position.multiplyScalar(scale).applyAxisAngle(up,-angle).add(origin)
     dummy.scale.multiplyScalar(scale);dummy.updateMatrix()
@@ -60,31 +55,16 @@ export function scenery(scene:T.Scene,models:typeof loaded,bays:Bay[]){
     dummy.position.set(x,y,z);dummy.rotation.set(tilt,-angle,roll,'YXZ')
     dummy.scale.set(w,h,d);record(geometry,color)
   }
-  const block=(...args:Parameters<typeof part> extends [unknown,...infer A]?A:never)=>part(box,...args)
-  function sign(x:number,y:number,z:number,w:number,h:number,map:T.Texture,rot=0){
-    const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,side:T.DoubleSide}))
-    m.position.set(x,y,z).applyAxisAngle(up,-angle).add(origin)
-    m.rotation.y=rot-angle;scene.add(m)
-  }
   const modelMaterial=new Map(fleet.flatMap(([name])=>models[name].map(p=>[p.geometry,p.material])))
   for(const bay of bays){
     origin=new T.Vector3(bay.x,altitude(bay.x,bay.z)-.695,bay.z)
     ;({angle,section}=bay);scale=1
-    block(-1.39,.012,0,.074,.016,4.92,0xbdbcb6)
+    part(box,-1.39,.012,0,.074,.016,4.92,0xbdbcb6)
     if(!bay.car)continue
     ;({angle,scale}=bay.car)
     // Parked, the lamps are off: only traffic draws the lit lenses.
     for(const {geometry,material} of models[bay.car.model])if(!material.name.endsWith('glow'))part(geometry,0,0,0,1,1,1,material.name==='paint'?bay.car.paint:0xffffff)
   }
-  // The pharmacy pylon stands behind Keskustie's east footway.
-  at(315,-11)
-  block(0,2.1,0,.24,4.2,.26,steel)
-  block(0,4.3,0,3.8,1.18,.24,0x29394d)
-  sign(0,4.3,.13,3.8,1.18,paint(768,240,(c,w,h)=>{
-    c.fillStyle='#168354';c.fillRect(0,0,w,h)
-    c.fillStyle='white';c.font='800 150px Barlow';c.textAlign='center'
-    c.fillText('APTEEKKI',w/2,170,w-50)
-  }))
   for(const batch of batches.values())for(const [geometry,instances] of batch){
     const mesh=new T.InstancedMesh(geometry,modelMaterial.get(geometry)??structure,instances.length)
     instances.forEach(([matrix,color],i)=>{

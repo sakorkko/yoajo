@@ -140,10 +140,12 @@ a{color:inherit}
 #atlas{display:block;width:min(100%,49vh);margin:auto;cursor:crosshair;border-radius:8px}
 #description{color:var(--accent);margin:8px 0 0;min-height:1.6em;text-align:center}
 .help{margin:10px 0 0}
+#secrets{margin:14px 0 0;font-size:13px;font-weight:600;color:#b1bac1}
 #garage{position:fixed;max-height:95vh;overflow:auto;left:var(--pad);top:50%;transform:translateY(-50%);width:min(325px,36vw);backdrop-filter:blur(12px)}
 #rides{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:12px 0}
 #rides button{background:#1b2b42;color:white;padding:10px 0;font-weight:800;border-radius:6px}
 #lynx{grid-column:1/-1}
+#lynx:has(+:not([hidden])){grid-column:span 2}
 #rides button[aria-pressed=true]{color:#0a1422;background:var(--accent)}
 #garage p{margin:18px 0 8px}
 #garage div:not(.label){display:flex;gap:7px}
@@ -151,6 +153,12 @@ a{color:inherit}
 #garage div:not(.label) button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
 #done{margin:28px 0 0}
 #touch{display:none}
+#flash{position:fixed;inset:0;z-index:2;background:#e2fff4;opacity:0;pointer-events:none}
+#say{position:fixed;z-index:3;top:17%;left:50%;width:max-content;max-width:88vw;transform:translate(-50%,-8px);padding:11px 20px;border-radius:11px;background:#0b1124e6;border:1px solid #56fff066;font-size:17px;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .4s,transform .4s}
+#say.on{opacity:1;transform:translate(-50%,0)}
+#say b{color:var(--accent)}
+/* Clear of the trial's timer and arrow. */
+#hud:has(#trial:not([hidden]))~#say{top:62%}
 [hidden]{display:none!important}
 /* English chosen: index.html's Finnish text stays hidden until i18n.ts relabels it. */
 .relabel [data-i18n]{visibility:hidden}
@@ -217,7 +225,7 @@ a{color:inherit}
 @media(max-width:375px){
 }
 @media(max-width:550px){
- .sheet{flex-direction:column}.sheet>*{display:contents}#place{order:1;margin-top:16px}#settings{order:2}#race{order:3}
+ .sheet{flex-direction:column}.sheet>*{display:contents}#place{order:1;margin-top:16px}#settings{order:2}#race{order:3}#secrets{order:4}
  #atlas{width:min(100%,34vh)}.choice,#volume{width:172px}
  #trial:not(.done){gap:0 7px;padding:6px 6px 6px 10px;font-size:11px;letter-spacing:.7px;max-width:calc(100% - 16px)}
  #trial:not(.done) #trialTime{font-size:25px}
@@ -226,6 +234,7 @@ a{color:inherit}
  #garage{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));left:calc(12px + env(safe-area-inset-left));width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));max-height:48dvh;transform:none;padding:10px 8px}
  #garage #rides{grid-template-columns:repeat(4,1fr);margin:6px 0;gap:5px}
  #garage #lynx{grid-column:span 2}
+ #garage #potkuri{grid-column:1/-1}
  #garage div:not(.label){display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;padding:4px;margin:0 -4px}
  #garage div:not(.label)::-webkit-scrollbar{display:none}
  #garage div:not(.label) button{flex:0 0 40px;width:40px;height:40px}
@@ -240,6 +249,7 @@ a{color:inherit}
  #garage h1{display:none}
  #garage #rides{grid-template-columns:repeat(4,1fr);margin:6px 0}
  #garage #lynx{grid-column:span 2}
+ #garage #potkuri{grid-column:1/-1}
  #garage p{margin:6px 0 4px}
  #garage div:not(.label){gap:4px}
  #done{margin-top:10px}

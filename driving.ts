@@ -51,7 +51,7 @@ export type Vehicle={
   skid:number
   // Whether a hit is what set them sliding, until they roll again.
   knocked:boolean
-  // The snowmobiles' engine speed, and whether they run on snow or grass.
+  // The snowmobiles' engine speed, or how far through a kick (0-1) the kick-sled's rider is, and whether a snowmobile runs on snow or grass.
   rpm:number,soft:boolean
   // Set while the ride is driven the pro way.
   pro?:Spec

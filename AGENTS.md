@@ -34,6 +34,12 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `people.ts` builds the network of footways, kerbside paths and road edges that the townspeople walk, and moves them without a scene; `peopleModel.ts` draws them. A carriageway is crossed only on a link marked `cross`. A new zebra on a side road goes in `zebras` in `townProps.ts`, which both the paint and the walkers read.
 - Nobody is ever hurt: people leap clear, or tumble, get up and walk on, and they never slow a vehicle.
 
+## Secrets
+
+- `eggs.ts` runs the hidden extras, one module each, and says what they are given every frame; the tub (`bath.ts`) and the kick-sled ride are wired in `main.ts`. `secrets.ts` keeps which are found: call `find` and `say`, and unlock with `whenFound`.
+- To see Joulupukki at once, open the page with `?joulupukki` on a winter night. Clear `yoajo.secrets` in localStorage to start over.
+- Secrets add no lights to the scene, since that recompiles every material: use emissive or additive materials. Keep them away from the churchyard.
+
 ## World data
 
 - Roads, buildings, river and parking come from OpenStreetMap through `town.json`; terrain is the NLS 10 m elevation model embedded in `elevation.ts`. Both carry attribution in `public/credits.txt`, so keep it current when adding data or assets.

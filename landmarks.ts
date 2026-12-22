@@ -9,6 +9,8 @@ export type Landmark={
   covers?:string[],
   /** Footprints of roofs on posts that the model draws. One can go under them, so only their posts, in `solids`, collide. */
   roofs?:string[],
+  /** One can walk in: the walls are among `solids`, and the footprints do not collide. */
+  open?:boolean,
   lights?:{at:[x:number,y:number,z:number],color:number,intensity:number,distance:number,decay:number}[],
   /** Boxes to collide with outside the footprints, by centre, width along X and depth along Y. A car can jump over a low one. */
   solids?:[x:number,y:number,width:number,depth:number,low?:boolean][],
@@ -291,7 +293,15 @@ const records={
     ],
   },
   'kaasila-aitta':{at:['Kaasilantie, aitta']},
-  'kaasila-lato':{at:['Kaasilantie, lato']},
+  'kaasila-lato':{
+    at:['Kaasilantie, lato'],open:true,
+    lights:[{at:[3.6,2.5,1.7],color:0xffb35c,intensity:9,distance:9,decay:1.5}], // the lantern
+    solids:[
+      [3.15,.6,5.2,.2],[3.15,5.45,5.2,.2],[5.65,3.02,.2,5], // long walls and the east gable
+      [.65,1.4,.2,1.6],[.65,4.65,.2,1.7], // west gable, clear of the doorway for a walker's shoulders
+      [4.2,4.75,2.6,1.2,true], // hay
+    ],
+  },
   tervolahovi:{
     at:['Tervolahovi'],
     lights:[{at:[8,-5.4,2.8],color:0xffc27a,intensity:26,distance:16,decay:1.6}], // entrance
@@ -344,7 +354,7 @@ export const landmarks:Record<LandmarkModel,Landmark>=records
 export const landmarkModels=Object.keys(records) as LandmarkModel[]
 
 /** The footprints one can go under, by name. */
-export const roofs=new Set(landmarkModels.flatMap(model=>landmarks[model].roofs??[]))
+export const roofs=new Set(landmarkModels.flatMap(model=>[...landmarks[model].roofs??[],...landmarks[model].open?landmarks[model].at:[]]))
 
 /** The model placed by each named footprint, or undefined for a footprint that another one's model covers. */
 export const modelAt=new Map<string,LandmarkModel|undefined>()

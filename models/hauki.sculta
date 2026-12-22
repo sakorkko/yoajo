@@ -1,0 +1,8 @@
+# The ice fisher's catch (fisherman.ts): a 1.5 m pike hanging by its jaw from the origin, tail down, belly towards -Y.
+def ball(rx, ry, rz, x, y, z) = sphere(1, segs=16, rings=10) | scale(rx, ry, rz) | move(x, y, z) | smooth(60)
+body = revolve([(0,-1.36),(0.03,-1.34),(0.05,-1.22),(0.1,-1.0),(0.128,-0.7),(0.12,-0.42),(0.095,-0.27),(0.06,-0.14),(0.04,-0.03),(0,0)], segs=24) | scale(0.68, 1.05, 1) | smooth(60) | mat("pike", color=(0.23, 0.28, 0.12), roughness=0.3)
+belly = revolve([(0,-1.2),(0.05,-1.12),(0.09,-1.0),(0.115,-0.7),(0.108,-0.42),(0.06,-0.2),(0,-0.15)], segs=24) | scale(0.68, 1.05, 1) | move(0, -0.035, 0) | smooth(60) | mat("belly", color=(0.80, 0.76, 0.56), roughness=0.35)
+spots = union([ball(0.006, 0.03, 0.017, 0.083-0.04*abs(0.33-i*0.085), 0.045*((i*5)%3-1)+0.02, -0.32-i*0.085) for i in range(9)]) | mirror(x) | mat("spots", color=(0.62, 0.62, 0.30), roughness=0.4)
+def fin(p, z) = extrude2d(p, -0.006, 0.006) | rot(90, 0, 90) | move(0, 0, z)
+eyes = ball(0.012, 0.018, 0.018, 0.052, 0.045, -0.16) | mirror(x) | mat("eyes", color=(0.95, 0.75, 0.2), roughness=0.2)
+fins = union([fin([(0, 0.06), (0.2, -0.1), (0, -0.05), (-0.2, -0.1)], -1.36), fin([(0.07, 0.1), (0.21, -0.03), (0.17, -0.13), (0.06, -0.1)], -1.06), fin([(-0.07, 0.08), (-0.2, -0.04), (-0.16, -0.13), (-0.06, -0.1)], -1.08), fin([(-0.1, 0.05), (-0.23, -0.07), (-0.1, -0.05)], -0.68)]) | mat("fins", color=(0.50, 0.24, 0.09), roughness=0.45)

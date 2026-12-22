@@ -1,7 +1,8 @@
-# Grey log barn in the pasture by Kaasilantie, seen from Itäpuolentie: bare logs with gaps, crossed corners and a patched board roof. Origin at the footprint's corner, +X towards the road, ridge along X.
+# Grey log barn in the pasture by Kaasilantie, seen from Itäpuolentie: bare logs with gaps, crossed corners and a patched board roof. One can walk in at the west gable, over old hay. Origin at the footprint's corner, +X towards the road, ridge along X.
 def log(m) = m | mat("logs", color=(0.36,0.35,0.33), roughness=0.96)
 def log2(m) = m | mat("logs_pale", color=(0.46,0.45,0.42), roughness=0.96)
-def gap(m) = m | mat("inside", color=(0.05,0.05,0.05), roughness=1)
+def hay(m) = m | mat("dry_hay", color=(0.50,0.40,0.20), roughness=1)
+def iron(m) = m | mat("lantern", color=(0.30,0.07,0.05), roughness=0.5)
 def shingle(m) = m | mat("roof", color=(0.24,0.24,0.25), roughness=0.92)
 def shingle2(m) = m | mat("roof_patches", color=(0.40,0.40,0.41), roughness=0.9)
 def stone(m) = m | mat("stones", color=(0.42,0.42,0.41), roughness=0.95)
@@ -13,10 +14,16 @@ def y0(k) = max(0.55, 3.02-(3.60-k*H)/0.553)
 def lx(k,y,o) = box(5.7+o,0.13,H-0.025,at=(3.15,y,0.12+k*H),rot=(0,(k%3-1)*0.25,0))
 def ly(k,x,o) = box(0.13,(3.02-y0(k))*2+o,H-0.025,at=(x,3.02+(k%2)*0.03,0.12+k*H+H/2),rot=((k*5%3-1)*0.35,0,0))
 def courses(ks) = union([lx(k,0.6,(k*7%4)*0.09) for k in ks] + [lx(k,5.45,(k*5%4)*0.09) for k in ks] + [ly(k,0.65,0.62+(k*5%4)*0.09) for k in ks] + [ly(k,5.65,0.62+(k*3%4)*0.09) for k in ks])
-logs = log(union([courses([0,1,3,4,6,7,9,10,12,13])] + [ly(k,x,0) for (k,x) in [(14,0.65),(15,0.65),(17,0.65),(18,0.65),(20,0.65),(14,5.65),(16,5.65),(17,5.65),(19,5.65),(20,5.65)]]))
-logs_pale = log2(union([courses([2,5,8,11])] + [ly(k,x,0) for (k,x) in [(16,0.65),(19,0.65),(15,5.65),(18,5.65)]]))
-inside = gap(alongx([(0.62,0),(5.42,0),(5.42,2.4),(3.02,3.68),(0.62,2.4)],0.68,5.62))
-doorway = gap(box(0.06,1.3,1.75,at=(0.56,3.0,1.1)))
+_door = box(1,1.3,1.86,at=(0.65,3.0,1.05))
+logs = log(union([courses([0,1,3,4,6,7,9,10,12,13])] + [ly(k,x,0) for (k,x) in [(14,0.65),(15,0.65),(17,0.65),(18,0.65),(20,0.65),(14,5.65),(16,5.65),(17,5.65),(19,5.65),(20,5.65)]]) | cut(_door))
+logs_pale = log2(union([courses([2,5,8,11])] + [ly(k,x,0) for (k,x) in [(16,0.65),(19,0.65),(15,5.65),(18,5.65)]]) | cut(_door))
+jambs = log2(union([box(0.17,0.09,1.9,at=[(0.65,2.33,1.06),(0.65,3.67,1.06)]), box(0.19,1.45,0.1,at=(0.65,3.0,2.02))]))
+# Hay on the ground and heaped in the back corner, and a storm lantern on a beam (its light is in landmarks.ts).
+floor = hay(box(4.9,4.7,0.25,at=(3.15,3.02,-0.195)))
+heap = hay(union([sphere(1,segs=16,rings=10) | scale(a,b,c) | rot(0,0,r) | move(x,y,-0.1) for (a,b,c,x,y,r) in [(1.0,0.75,1.0,4.7,4.75,8),(0.9,0.6,0.65,3.6,4.9,-6),(0.5,0.6,0.6,5.15,4.0,0)]]) | cut(box(9,9,2,at=(3,3,-1.25))) | cut(box(9,2,4,at=(3,6.4,0))) | cut(box(2,9,4,at=(6.6,3,0))) | smooth(70))
+beam = log2(box(0.12,4.9,0.13,at=(3.9,3.02,2.3)))
+lantern = iron(union([cyl(0.07,0.05,segs=12,at=(3.9,2.5,1.72)), cone(0.075,0.03,0.07,segs=12,at=(3.9,2.5,1.93)), tube([(3.9,2.43,1.75),(3.9,2.4,1.9),(3.9,2.5,2.24),(3.9,2.6,1.9),(3.9,2.57,1.75)],r=0.006)]))
+flame = cyl(0.045,0.15,segs=12,at=(3.9,2.5,1.82)) | mat("lantern_glass", color=(1,0.75,0.4), emissive=(1.8,1.0,0.32))
 sills = stone(box(0.55,0.5,0.7,at=[(0.7,0.6,-0.25),(5.6,0.6,-0.25),(0.7,5.4,-0.25),(5.6,5.4,-0.25),(3.1,0.6,-0.25),(3.1,5.4,-0.25)]))
 
 # Roof boards side by side down each slope, some paler and some slipped.

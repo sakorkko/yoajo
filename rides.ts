@@ -167,6 +167,19 @@ const pedals:Roll=(v,dt,{gas,brake,hand},{speed,grass,slide,combo,steering})=>{
   return [steering*Math.sign(v.speed)*Math.min(speed*.39,1.52),0]
 }
 
+// The kick-sled's rider pushes during the first `KICK` of each kick and glides through the rest. What the runners run on
+// sets how freely: `still` and `fast` are the drag at a standstill and what it gains with the square of the speed.
+export const KICK=.4
+const kicks:Roll=(v,dt,{gas,brake,hand,shift},{speed,grass,ice,slide,steering})=>{
+  const [still,fast,top]=ice?[.1,.002,8.1]:grass?[1.1,.1,6]:winter?[.22,.012,6]:[.9,.1,6]
+  const pushing=gas&&!brake&&!hand,hurry=shift?1.25:1
+  if(pushing||v.rpm){const next=v.rpm+dt*(.85+.06*speed)*hurry;v.rpm=next<1?next:pushing?next-1:0}
+  const push=brake?(v.speed>0?-3:v.speed>-1?-2:0):pushing&&v.rpm<KICK?1.8/KICK*hurry*Math.max(0,1-v.speed/(top*hurry)):0
+  v.speed+=push*dt
+  v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),(still+speed*speed*fast+(hand?ice?1.7:3.6:0))*dt)
+  return [steering*Math.sign(v.speed)*Math.min(speed*.55,1.7)*(1+slide*.5),steering*Math.min(ice?.4:.1,speed*(ice?.07:.02))]
+}
+
 // In pro.ts the handbrake opens the clutch too.
 const freed=(v:Vehicle,i:Input)=>i.clutch||!!v.pro&&i.hand
 // The easy handling, or pro.ts's while the vehicle carries a spec.
@@ -277,7 +290,7 @@ const sled:Ride={
 }
 // The bus keeps the wheelie.
 const fast:Ride={...car,nos:true,words:{...car.words,prompt:'promptCar',controls:'controlsCar',shift:'nos'}}
-export type RideName='coupe'|'w124'|'trike'|'bus'|'heli'|'skidoo'|'lynx'
+export type RideName='coupe'|'w124'|'trike'|'bus'|'heli'|'skidoo'|'lynx'|'potkuri'
 export const rides:Record<RideName,Ride>={
   // 250 km/h, on five gears.
   coupe:{...fast,step:motorised({...saloon,fade:.05,air:.00104},.76),gears:[50,5],pro:specs.coupe},
@@ -306,4 +319,12 @@ export const rides:Record<RideName,Ride>={
   },
   skidoo:sled,
   lynx:{...sled},
+  potkuri:{
+    discs:body(.98,.3,4),height:1.9,box:{w:.28,nose:1.05,tail:.82},door:-.4,skis:[.75,.2],
+    pivot:1.7,room:{gap:3.4,hold:4,side:1.1},knock:{max:7,spin:.92},
+    squash:.4,options:[],bulbHorn:true,
+    words:{resume:'resumeRide',prompt:'promptKick',controls:'controlsKick',shift:'run',hand:'brake',on:'getOn',off:'getOff'},
+    step:wheeled(kicks,.6,2,6,true),
+    engine:(v,{gas})=>({rpm:Math.min(1,kmh(v)/36),gear:1,label:'P',throttle:gas&&v.rpm<KICK}),
+  },
 }

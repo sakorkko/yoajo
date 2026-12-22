@@ -22,11 +22,11 @@ scultaMaterial.roughnessNode=pbrAttr.x
 scultaMaterial.metalnessNode=pbrAttr.y
 scultaMaterial.emissiveNode=attribute<'vec3'>('glow','vec3')
 // Snow settles on everything but the player's rides, which take a copy made before it does.
-const rideMaterial=scultaMaterial.clone()
+export const rideMaterial=scultaMaterial.clone()
 // Nor on the vehicles' windows, the only parts this smooth.
 frost(scultaMaterial,upturned.mul(step(.1,pbrAttr.x)))
 
-const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow'])
+const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow','dry_hay'])
 const noKeep=new Set<string>()
 function canBake(m:Material,keep:Set<string>):m is MeshStandardMaterial{
   const s=m as MeshStandardMaterial
@@ -217,6 +217,13 @@ const props=[
   'tractor',
   'bale-stack',
   'maitolaituri',
+  'joulupukki',
+  'lahja',
+  'pilkki',
+  'hauki',
+  'ufo',
+  'kemijoen-hirvio',
+  'tonttu',
 ] as const
 const names=[...props,...landmarkModels]
 /** Every model but the player's rides, by the name of its models/*.sculta. */

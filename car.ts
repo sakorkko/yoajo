@@ -46,9 +46,13 @@ const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ 
 const paint = new THREE.MeshPhysicalMaterial({
   roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .105, envMapIntensity: 1.45,
 })
-function setPaint(hexString: THREE.ColorRepresentation) {
-  paint.color.set(hexString)
-  paint.emissive.copy(paint.color).multiplyScalar(.115)
+/** The paint that all the garden gnomes give: real metal, unlike the others. */
+export const GOLD = '#ffb62e'
+function setPaint(color: THREE.ColorRepresentation) {
+  const gold = color === GOLD
+  paint.color.set(color)
+  paint.metalness = gold ? .92 : .36
+  paint.emissive.copy(paint.color).multiplyScalar(gold ? .2 : .115)
 }
 setPaint('#246dff')
 const glass = new THREE.MeshPhysicalMaterial({
@@ -271,7 +275,7 @@ export function createTrike():RideModel{
   }
   pedal(0)
   return {
-    group,contacts:tyres(wheels,.05),setPaint:color=>frame.color.set(color),
+    group,contacts:tyres(wheels,.05),setPaint(color){frame.color.set(color);frame.metalness=color===GOLD?.8:0;frame.roughness=color===GOLD?.28:.52},
     animate(v,frame){
       const {travelled,input:{gas,brake,hand,shift},honking,dt}=frame
       const lift=liftOf(v)

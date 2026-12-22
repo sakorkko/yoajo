@@ -188,6 +188,24 @@ const skins=[0xe3b596,0xd9a585,0xeac3a6,0xe3b596,0xd9a585,0xeac3a6,0xe0ad8c,0xc4
 const furs=[0xc0702c,0x1d1b1b,0x8d8a86]
 const some=<V>(list:V[],seed:number,salt:number)=>list[Math.floor((seed*salt)%1*list.length)]
 
+type Pose={yaw?:number,legL?:number,legR?:number,kneeL?:number,kneeR?:number,armL?:number,armR?:number,elbowL?:number,elbowR?:number,tilt?:number,head?:number,girth?:number,spread?:number,lit?:number}
+/** One person to pose by hand, in the given colours and dressed for the season; `group` goes in the scene or on a vehicle. Positive angles swing a limb forward, and a negative knee bends it. Hips are .9 m up. */
+export function someone({coat,trousers,hat,skin=0xe3b596,hair=0x6b4a2c,beard=false}:{coat:number,trousers:number,hat:number,skin?:number,hair?:number,beard?:boolean}){
+  const group=new T.Group(),looks=[crowd(figure(Kit.winter),1),crowd(figure(Kit.summer),1)]
+  group.add(...looks.map(l=>l.mesh))
+  return {
+    group,
+    pose(x:number,y:number,z:number,{yaw=0,legL=0,legR=0,kneeL=0,kneeR=0,armL=0,armR=0,elbowL=0,elbowR=0,tilt=0,head=0,girth=1,spread=.07,lit=0}:Pose){
+      const kit=1+2**(winter?Kit.winter:Kit.summer)+2**Kit.longs+(beard?2**Kit.beard:0)
+      looks.forEach((look,i)=>{
+        look.begin()
+        if(+winter===i)look.push(x,y,z,yaw,legL,legR,kneeL,kneeR,armL,armR,elbowL,elbowR,tilt,head,girth,spread,coat,trousers,hat,skin,hair,kit,lit,1)
+        look.end()
+      })
+    },
+  }
+}
+
 /** Adds the townspeople to the scene; `sled` is the kick-sled's model. */
 export function addPeople(scene:T.Scene,sled:{geometry:T.BufferGeometry,material:T.Material}[]){
   const town=createPeople(),{people,near}=town

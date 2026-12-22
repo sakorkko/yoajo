@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {exp,float,fract,instancedBufferAttribute,mix,mx_noise_float,positionLocal,positionWorld,reflectVector,sin,smoothstep,time,transformNormalToView,uv,vec2,vec3,vec4} from 'three/tsl'
+import {exp,float,fract,instancedBufferAttribute,mix,mx_noise_float,positionLocal,positionWorld,reflectVector,sin,smoothstep,time,transformNormalToView,uniform,uv,vec2,vec3,vec4} from 'three/tsl'
 import {windSpeed} from './atmosphere.js'
 import type {Solid} from './collide.js'
 import {altitude} from './elevation.js'
@@ -12,7 +12,9 @@ import {snow} from './season.js'
 const YAW=-.3174,X=2042.6,Z=-2125.2
 const TUB_Y=altitude(X,Z)-drop.land+.05
 /** A point of the palju model on the map. */
-const at=(a:number,b:number)=>[X+a*Math.cos(YAW)-b*Math.sin(YAW),Z-a*Math.sin(YAW)-b*Math.cos(YAW)] as const
+export const at=(a:number,b:number)=>[X+a*Math.cos(YAW)-b*Math.sin(YAW),Z-a*Math.sin(YAW)-b*Math.cos(YAW)] as const
+/** For bath.ts: the tub's middle on its slabs, where the bather sits, how far they have settled in (0 to 1), which thickens the steam, and their knees. */
+export const tub={x:X,y:TUB_Y,z:Z},seat={x:X-.12,z:Z+.5,yaw:-.1},settled=uniform(0),knees=new T.Group()
 const rack=[2044.83,-2124.66,1.2534] as const,sled=[2042,-2131.1,-.93] as const
 
 export const paljuSolids:Solid[]=[
@@ -74,8 +76,19 @@ export function addPalju(scene:T.Scene,models:typeof loaded){
   steam.positionNode=puffs.xyz.add(vec3(windSpeed.mul(life).mul(.8).add(sin(time.add(puffs.w.mul(40))).mul(life).mul(.12)),life.mul(1.25),0))
   steam.scaleNode=life.mul(.95).add(.45)
   const wisp=mx_noise_float(vec3(positionWorld.xy.mul(3.2).sub(vec2(0,time.mul(.7))),puffs.w.mul(20))).mul(.5).add(.6)
-  steam.colorNode=vec4(.62,.6,.6,smoothstep(.5,.05,uv().sub(.5).length()).mul(wisp).mul(smoothstep(0,.2,life)).mul(float(1).sub(life)).mul(mix(.14,.3,snow)))
+  steam.colorNode=vec4(.62,.6,.6,smoothstep(.5,.05,uv().sub(.5).length()).mul(wisp).mul(smoothstep(0,.2,life)).mul(float(1).sub(life)).mul(mix(.14,.3,snow)).mul(settled.mul(.35).add(1)))
   const sprite=new T.Sprite(steam)
   sprite.count=14;sprite.frustumCulled=false
   scene.add(sprite)
+
+  // The bather's knees, bent out of the water: thighs from the seat and shins down to the far side.
+  const skin=new T.MeshStandardMaterial({color:0xdfae91,roughness:.45,emissive:0x1c120d})
+  for(const s of [-1,1])for(const [z,lean] of [[.17,-.95],[-.17,.8]]){
+    const bone=new T.Mesh(new T.CapsuleGeometry(.068,.4,6,14).translate(0,-.2,0).rotateX(lean),skin)
+    bone.position.set(s*.13,.985,z*.05-.12)
+    knees.add(bone)
+  }
+  knees.position.set(seat.x,TUB_Y,seat.z-.42);knees.rotation.y=-seat.yaw
+  knees.visible=false
+  scene.add(knees)
 }

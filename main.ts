@@ -8,7 +8,7 @@ import {setWinter,winter} from './season.js'
 import {day,daylight,fadeAll,setDay} from './daytime.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
-import {brakes,createCar,createTrike} from './car.js'
+import {brakes,createCar,createTrike,GOLD} from './car.js'
 import {bays,graves,guardRails,streetLamps,trees,yardProps} from './placement.js'
 import {addNature} from './nature.js'
 import {ground,landCover,townBounds,bounds} from './stage.js'
@@ -29,6 +29,13 @@ import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
 import {addGraves} from './graves.js'
 import {addPalju,paljuFlue} from './palju.js'
+import {bath} from './bath.js'
+import {addEggs} from './eggs.js'
+import {hush} from './eggSounds.js'
+import {drop} from './santa.js'
+import {createPotkuri} from './potkuri.js'
+import {has,whenFound} from './secrets.js'
+import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
 import {lighting} from './lights.js'
@@ -165,6 +172,7 @@ await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
 const herd=addReindeer(scene,models.reindeer),townspeople=addPeople(scene,models['kick-sled'])
+const eggs=addEggs(scene,models,move)
 // The trials' gates and ghost come after this: they stay lit by day.
 fadeAll(scene)
 const trial=trials(scene,move)
@@ -219,6 +227,7 @@ const builders:Record<RideName,()=>Promise<RideModel>>={
   heli:async()=>(await import('./heli.js')).createHeli(),
   skidoo:()=>buildSled('skidoo',.42),
   lynx:()=>buildSled('lynx',.381),
+  potkuri:async()=>createPotkuri(models),
 }
 const rideLoads=new Map<RideName,Promise<void>>()
 async function buildRide(name:RideName,warm:boolean){
@@ -302,6 +311,7 @@ async function selectRide(name:RideName){
   el(name).removeAttribute('aria-busy')
 }
 for(const name of rideNames)el(name).onclick=()=>selectRide(name)
+whenFound('sled',()=>el('potkuri').hidden=false)
 function selectLivery(green:boolean){
   bus.livery(green)
   put(el('livery'),green?'green':'cream')
@@ -323,7 +333,7 @@ volumeSlider.value=String(getVolume())
 volumeSlider.oninput=()=>setVolume(Number(volumeSlider.value))
 world.addEventListener('click',()=>{if(mode.open!=='photo'&&el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)el('hudToggle').click()})
 function copyLamp(from:T.PointLight|T.SpotLight|undefined,to:T.PointLight|T.SpotLight){
-  to.intensity=(from?.intensity??0)*(1-(to instanceof T.SpotLight?.95:1)*daylight.value)
+  to.intensity=(from?.intensity??0)*(1-(to instanceof T.SpotLight?.95:1)*daylight.value)*abduction.power
   if(!from)return
   to.color.copy(from.color);to.distance=from.distance;to.decay=from.decay
   from.getWorldPosition(to.position)
@@ -381,7 +391,7 @@ const mode=createMode({
     else audio?.horn(!!v.ride.bulbHorn,false)
   },
   stopHorn:()=>audio?.stopHorn(),
-  leave(){exitPointerLock();audio?.silence();lastMap=-1},
+  leave(){exitPointerLock();audio?.silence();abduction.stop();radioState();lastMap=-1},
 })
 photoBtn.onclick=mode.photo
 // The default sound adds recorded surroundings to the synthesised vehicles; the map panel switches to the classic,
@@ -413,7 +423,7 @@ function updateHints(){
     el('dial').hidden=true
     put(el('resume'),'resumeWalk')
     put(el('prompt'),'promptWalk')
-    el('prompt').hidden=false
+    el('prompt').hidden=bath.on
     put(el('controls'),'controlsWalk')
     el('horn').hidden=true
     put(shiftBtn,'run')
@@ -433,31 +443,34 @@ function canLeave(){
   return !v.airborne&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
 }
 function updateActionHint(){
-  const ready=walker.active?canEnterCar(walker,v):canLeave()
+  const tub=walker.active&&(bath.on||bath.near(walker)),ready=tub||(walker.active?canEnterCar(walker,v):canLeave())
   const hint=el('hint'),footBtn=el('foot')
   const show=ready&&!mode.open
   hint.hidden=!show
   if(show){
-    const label=v.ride.words[walker.active?'on':'off']
+    const label=tub?bath.on?'getUp':'bathe':v.ride.words[walker.active?'on':'off']
     if(hint.dataset.i18n!==label)put(hint,label)
   }
   footBtn.hidden=!ready
-  const foot=walker.active?'in':'out'
+  const foot=walker.active&&!bath.on?'in':'out'
   if(footBtn.dataset.i18n!==foot)put(footBtn,foot)
 }
 function board(force=false){
   if(!enterCar(walker,v,force))return
+  bath.leave(walker)
   mode.clean();orbit=0;updateHints()
 }
 function toggleFoot(){
-  if(walker.active)board()
+  if(bath.on){bath.leave(walker);updateHints()}
+  else if(walker.active&&bath.near(walker)){mode.clean();bath.enter(walker);updateHints()}
+  else if(walker.active)board()
   else if(canLeave()&&exitCar(walker,v)){
     mode.clean();started=true;updateHints()
   }
 }
 el('foot').onclick=toggleFoot
 const initialRide=(localStorage.getItem('yoajo.ride')||'coupe') as RideName
-const startName:RideName=rideNames.includes(initialRide)?initialRide:'coupe'
+const startName:RideName=rideNames.includes(initialRide)&&(initialRide!=='potkuri'||has('sled'))?initialRide:'coupe'
 pendingRide=startName
 await ensureRide(startName,false)
 applyRide(startName)
@@ -488,13 +501,14 @@ if(import.meta.hot){
   })
 }
 function radioState(){
-  radio?.setPlaying(music&&!muted&&mode.open!=='map')
+  radio?.setPlaying(music&&!muted&&mode.open!=='map'&&!abduction.dead)
   el('radio').setAttribute('aria-pressed',String(music&&!muted))
   el('air').hidden=!music||muted
 }
 function sound(){
   muted=!muted
   drivers.shout.muted=muted
+  hush(muted)
   if(muted)audio?.stopHorn()
   el('sound').setAttribute('aria-pressed',String(!muted))
   el('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14')
@@ -510,6 +524,7 @@ el('radio').onclick=()=>{
 }
 el('sound').onclick=sound
 el('camera').onclick=()=>{
+  if(bath.on)return
   if(walker.active){
     walker.view=(walker.view+1)%2
     walker.pitch=T.MathUtils.clamp(walker.pitch,walker.view?-1.2:-.85,walker.view?1.2:.55)
@@ -529,12 +544,14 @@ function palette(id:string,colors:[Key,string][],pick:(color:string)=>void){
       localStorage.setItem('yoajo.'+id,name)
     }
     el(id).append(swatch)
+    if(value===GOLD){swatch.hidden=true;whenFound('gnomes',()=>{swatch.hidden=false})}
   }
   apply(el(id))
   const saved=localStorage.getItem('yoajo.'+id)
-  ;(el(id).children[Math.max(0,colors.findIndex(([name])=>name===saved))] as HTMLElement).click()
+  const swatches=[...el(id).children] as HTMLElement[]
+  ;(swatches.find((s,i)=>colors[i][0]===saved&&!s.hidden)??swatches[0]).click()
 }
-palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#e21041'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738']],setPaint)
+palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#e21041'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD]],setPaint)
 palette('neon',[['Ice','#00f5ff'],['Pink','#ff128d'],['Violet','#8722ff'],['Lime','#78ff1f'],['Ember','#ff4016'],['White','#edf4ff'],['Off','#000000']],light.tint)
 el('tune').onclick=el('done').onclick=()=>mode.toggle('garage')
 
@@ -740,18 +757,23 @@ const worldWeather=()=>{
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
   cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name
 function hud({rpm,label}:ReturnType<Ride['engine']>){
-  if(lastMap<0||Math.abs(lastMap-v.km)>.00025||v.ride.flies&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target());lastMap=v.km}
+  if(lastMap<0||Math.abs(lastMap-v.km)>.00025||v.ride.flies&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target()??drop.at);lastMap=v.km}
   el('street').textContent=v.height?t('airborne'):streetName(v.pos,v.road!)
   el('odo').textContent=decimal(v.km,2)+' KM'
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
   el('gear').textContent=label
   el('speed').textContent=String(Math.round(Math.abs(v.speed)*3.6)).padStart(3,'0')
 }
+let dead=false
+function secrets(dt:number){
+  eggs({dt,p:walker.active?walker.pos:v.pos,v,walker,camera,photo:mode.open==='photo',honking:!walker.active&&!muted&&mode.held('KeyH'),racing:!!trial.target()})
+  if(dead!==abduction.dead){dead=abduction.dead;radioState()}
+}
 function render(dt:number){
-  if(mode.open==='photo'){photoMode?.update(dt);draw();return}
+  if(mode.open==='photo'){photoMode?.update(dt);secrets(dt);draw();return}
   const {held}=mode,gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=held('Space')
   const steer=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),shift=held('ShiftLeft','ShiftRight')
-  const input:Input=walker.active?coast:{gas,brake,hand:slide,clutch:held('ControlLeft','ControlRight','KeyE'),steer,shift}
+  const input:Input=walker.active||abduction.dead?coast:{gas,brake,hand:slide,clutch:held('ControlLeft','ControlRight','KeyE'),steer,shift}
   const tuning=mode.open==='garage',mounted=!walker.active
   const wasAirborne=v.airborne
   let travelled=0,driven=0,engine=v.ride.engine(v,input)
@@ -760,13 +782,14 @@ function render(dt:number){
       const forward=Number(gas)-Number(brake)
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
-        stepWalk(walker,step,{forward,right:steer,sprint:shift,jump:slide},v)
+        if(bath.on)bath.step(walker,step)
+        else stepWalk(walker,step,{forward,right:steer,sprint:shift,jump:slide},v)
         drivers.step(step,v,nearest,walker.pos,townspeople.crossing)
       }
       const road=nearest(walker.pos.x,walker.pos.z)
       el('street').textContent=streetName(walker.pos,road)
       const mapKey=walker.distance+walker.yaw*4
-      if(lastMap<0||Math.abs(lastMap-mapKey)>.12){drawMap(el<HTMLCanvasElement>('radar'));lastMap=mapKey}
+      if(lastMap<0||Math.abs(lastMap-mapKey)>.12){drawMap(el<HTMLCanvasElement>('radar'),false,drop.at);lastMap=mapKey}
     }else{
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
@@ -822,7 +845,7 @@ function render(dt:number){
   const {idle}=v.ride
   if(!tuning&&(mounted||idle)){
     const volume=(mounted?1:idle!)*Math.min(1,4.7/camera.position.distanceTo(p))
-    audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slip:v.slip,gear:engine.gear,muted,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
+    audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slip:v.slip,gear:engine.gear,muted:muted||abduction.dead,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
@@ -833,6 +856,7 @@ function render(dt:number){
   const skidding=v.ride.smokes&&mounted&&!tuning&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
   sky.update(camera,dt);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
   drivers.draw(v,focus)
+  if(!tuning)secrets(dt)
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
   syncLamps()

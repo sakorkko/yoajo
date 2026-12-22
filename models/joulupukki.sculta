@@ -1,0 +1,41 @@
+# Joulupukki in his sleigh, for the sky (santa.ts). Z-up metres, front towards +Y, runners at Z=0; the traces start at (±0.3, 1.5, 0.55).
+def red(m) = m | mat("sleigh", color=(0.55, 0.05, 0.05), roughness=0.45)
+def gold(m) = m | mat("gilt", color=(0.95, 0.66, 0.22), metallic=0.3, roughness=0.35, emissive=(0.35, 0.2, 0.04))
+def suit(m) = m | mat("suit", color=(0.70, 0.04, 0.05), roughness=0.9, emissive=(0.09, 0.004, 0.005))
+def fur(m) = m | mat("fur", color=(0.93, 0.92, 0.88), roughness=0.95, emissive=(0.12, 0.12, 0.12))
+def skin(m) = m | mat("skin", color=(0.86, 0.60, 0.48), roughness=0.8)
+def black(m) = m | mat("boots", color=(0.05, 0.05, 0.06), roughness=0.6)
+def sack(m) = m | mat("sack", color=(0.45, 0.32, 0.18), roughness=0.98)
+def lamp(m) = m | mat("lantern", color=(1, 0.85, 0.5), emissive=(2.4, 1.5, 0.5))
+def ball(rx, ry, rz, x, y, z) = sphere(1, segs=16, rings=10) | scale(rx, ry, rz) | move(x, y, z) | smooth(60)
+def side(p, x0, x1) = extrude2d(p, x0, x1) | rot(90, 0, 90)
+
+# Runners with a full curl at the front.
+_run = tube([(0.46, -1.35, 0.06), (0.46, 0.9, 0.04), (0.46, 1.35, 0.12), (0.46, 1.62, 0.38), (0.46, 1.6, 0.68), (0.46, 1.38, 0.76), (0.46, 1.28, 0.6)], r=0.03) | smooth(60)
+runners = gold(_run | mirror(x))
+_struts = union([tube([(0.46, y, 0.06), (0.4, y, 0.42)], r=0.022) for y in [-1.0, -0.2, 0.65]])
+struts = gold(_struts | mirror(x))
+# The tub: high back, low waist and a dashboard that rolls forward.
+_profile = [(-1.2, 0.42), (0.8, 0.4), (1.2, 0.62), (1.34, 0.98), (1.24, 1.0), (1.05, 0.78), (0.6, 0.72), (-0.2, 0.78), (-0.7, 1.02), (-1.1, 1.4), (-1.42, 1.62), (-1.46, 1.5), (-1.3, 0.95)]
+tub = red(union([side(_profile, 0.5, 0.56), side(_profile, -0.56, -0.5), box(1.1, 2.0, 0.06, at=(0, -0.2, 0.43)), box(1.08, 0.06, 1.05, at=(0, -1.22, 0.98), rot=(14, 0, 0)), box(1.08, 0.06, 0.62, at=(0, 1.12, 0.72), rot=(-28, 0, 0)), box(1.0, 0.5, 0.3, at=(0, -0.25, 0.6))]))
+_trim = tube([(0.53, 1.29, 1.0), (0.53, 1.05, 0.8), (0.53, 0.6, 0.735), (0.53, -0.2, 0.795), (0.53, -0.7, 1.035), (0.53, -1.1, 1.415), (0.53, -1.43, 1.63)], r=0.028) | smooth(60)
+trim = gold(_trim | mirror(x) | add(cyl(0.03, 1.1, segs=10, axis=x, at=[(0, -1.44, 1.62), (0, 1.29, 1.0)])))
+
+# The old man himself, reins in hand.
+belly = suit(union([ball(0.3, 0.27, 0.34, 0, -0.22, 1.0), ball(0.25, 0.2, 0.26, 0, -0.26, 1.28)]) | smooth(60))
+_arm = tube([(0.24, -0.24, 1.38), (0.36, 0.0, 1.18), (0.24, 0.26, 1.2)], r=0.085) | smooth(60)
+arms = suit(_arm | mirror(x))
+_leg = tube([(0.14, -0.1, 0.84), (0.17, 0.35, 0.86), (0.17, 0.5, 0.6)], r=0.105) | smooth(60)
+legs = suit(_leg | mirror(x))
+boots = black(union([ball(0.1, 0.17, 0.09, x, 0.58, 0.52) for x in [-0.17, 0.17]] + [torus(0.285, 0.035, segs=24, rings=8) | scale(1, 0.9, 1) | move(0, -0.22, 0.99)] + [ball(0.065, 0.075, 0.06, x, 0.32, 1.2) for x in [-0.23, 0.23]]))
+cuffs = fur(union([ball(0.1, 0.05, 0.1, x, 0.22, 1.2) for x in [-0.25, 0.25]] + [torus(0.29, 0.05, segs=24, rings=8) | scale(1, 0.92, 1) | move(0, -0.22, 0.78)] + [torus(0.13, 0.05, segs=20, rings=8) | move(0, -0.24, 1.5)]))
+face = skin(union([ball(0.13, 0.13, 0.15, 0, -0.2, 1.63), ball(0.03, 0.035, 0.03, 0, -0.06, 1.63)]))
+beard = fur(union([ball(0.14, 0.1, 0.2, 0, -0.12, 1.46), ball(0.1, 0.06, 0.05, 0, -0.08, 1.57), torus(0.125, 0.04, segs=20, rings=8) | rot(-12, 0, 0) | move(0, -0.21, 1.71), ball(0.05, 0.05, 0.05, 0.05, -0.56, 1.78)]))
+hat = suit(tube([(0, -0.22, 1.74), (0, -0.27, 1.86), (0.02, -0.4, 1.9), (0.05, -0.54, 1.8)], r=0.085) | smooth(60))
+bag = sack(union([ball(0.42, 0.36, 0.46, 0, -0.82, 1.12), ball(0.2, 0.16, 0.2, 0.05, -0.78, 1.6)]) | smooth(60))
+def gift(m, r, g, b, n) = m | mat("gift_"+n, color=(r, g, b), roughness=0.5)
+gift_a = gift(box(0.26, 0.26, 0.24, at=(-0.24, -0.72, 1.6), rot=(8, 14, 20)), 0.12, 0.35, 0.62, "blue")
+gift_b = gift(box(0.2, 0.3, 0.2, at=(0.3, -0.7, 1.55), rot=(-10, -12, 35)), 0.16, 0.5, 0.22, "green")
+_lan = cyl(0.055, 0.16, segs=8, at=(0.62, 1.2, 0.92))
+lanterns = lamp(_lan | mirror(x))
+lantern_caps = gold(cone(0.08, 0.02, 0.07, segs=8, at=(0.62, 1.2, 1.03)) | mirror(x))

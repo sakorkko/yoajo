@@ -7,7 +7,7 @@ const finite = (value: number, fallback = 0) => Number.isFinite(value) ? value :
 const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, finite(value, lo)))
 const clamp01 = (value: number) => clamp(value, 0, 1)
 
-export type VehicleKind = 'coupe' | 'w124' | 'trike' | 'bus' | 'heli' | 'skidoo' | 'lynx'
+export type VehicleKind = 'coupe' | 'w124' | 'trike' | 'bus' | 'heli' | 'skidoo' | 'lynx' | 'potkuri'
 export type SurfaceKind = 'road' | 'snow' | 'grass' | 'ice' | 'solid'
 export type WeatherSample = { wind: number, fog: number }
 export type EngineState = {
@@ -81,7 +81,7 @@ export const recorded: Partial<Record<VehicleKind, RecordedEngine>> = {
   // Its engine is at the far end of the coach.
   bus: { file: 'bus-idle', idle: 600, top: 2400, pace: 30, recordedAt: 600, glide: 5, volume: .5, muffled: .4 },
 }
-const trims: Record<VehicleKind, number> = { coupe: .94, w124: .95, trike: .98, bus: .92, skidoo: 1.06, lynx: 1.04, heli: 0 }
+const trims: Record<VehicleKind, number> = { coupe: .94, w124: .95, trike: .98, bus: .92, skidoo: 1.06, lynx: 1.04, heli: 0, potkuri: 1 }
 
 // The whistle's pitch from off boost to full (Hz) and its level, then how the boost escapes as the throttle shuts, and
 // how loud.
@@ -258,6 +258,9 @@ export function createAudio(context?: BaseAudioContext) {
   const bumps = filter(audio, 'lowpass', 32, .6, gain(audio, 8, belt.gain))
   const runners = filter(audio, 'bandpass', 820, 1.2, gain(audio, .24, track))
   for (const layer of [rollers, bumps, runners]) noise.connect(layer)
+  const scrape = gain(audio, 0, mix), scuff = gain(audio, 0, mix)
+  const steel = filter(audio, 'bandpass', 900, .9, scrape)
+  for (const layer of [steel, filter(audio, 'lowpass', 420, .7, scuff)]) noise.connect(layer)
   noise.start()
 
   const shiftBuffer = soundBuffer(audio, 0.16, (t, random) => {
@@ -276,7 +279,7 @@ export function createAudio(context?: BaseAudioContext) {
   }
   let previousGear: number | undefined
   let previousVehicle: VehicleKind | undefined
-  let pressure = 0, escaping = false
+  let pressure = 0, escaping = false, scuffing = false
   let previousTime = audio.currentTime
 
   function update({ rpm, speed, throttle, slip, gear, muted, vehicle, surface, winter, weather, sled }: EngineState) {
@@ -318,7 +321,7 @@ export function createAudio(context?: BaseAudioContext) {
     const target = muted || !turbo ? 0 : load * clamp01((rev - .16) * 1.36)
     pressure += (target - pressure) * (1 - Math.exp(-dt * (load ? 4 : 7)))
     previousGear = gear
-    if (kind !== 'heli' && !loading.has(name) && audio.audioWorklet) {
+    if (kind !== 'heli' && kind !== 'potkuri' && !loading.has(name) && audio.audioWorklet) {
       loading.add(name)
       // A lost connection gets another try.
       loadEngine(name, recorded[kind]).catch(() => setTimeout(() => loading.delete(name), 5000))
@@ -340,7 +343,16 @@ export function createAudio(context?: BaseAudioContext) {
     if (turbo) to(turbine.frequency, turbo.low + (turbo.high - turbo.low) * pressure, load ? .12 : .21)
     to(spool.gain, turbo ? turbo.whistle * pressure ** 1.6 : 0, .09)
 
-    const wheeled = !isSled && kind !== 'heli'
+    // The kick-sled's steel hisses on ice, sweeps over snow and grates on bare ground; each kick is a scuff of the boot.
+    const kicking = kind === 'potkuri', bare = !winter
+    to(steel.frequency, (bare ? 1500 : surface === 'ice' ? 3100 : 900) + 110 * velocity, .08)
+    to(scrape.gain, kicking ? clamp01(velocity / 6) ** .7 * (bare ? 1 : surface === 'ice' ? .22 : .4) : 0, .07)
+    if (kicking && load && !scuffing && !muted) {
+      scuff.gain.setTargetAtTime(.9, now, .025)
+      scuff.gain.setTargetAtTime(0, now + .09, .07)
+    }
+    scuffing = load > 0
+    const wheeled = !isSled && !kicking && kind !== 'heli'
     const sm = surfaceMix(surface ?? 'road', winter ?? true, speed)
     const level = (param: AudioParam, value: number, rate: number) => to(param, wheeled ? value : 0, rate)
     to(rumble.frequency, sm.rollHz, .13)

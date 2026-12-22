@@ -34,6 +34,13 @@ button:hover,#radio[aria-pressed=true]{color:var(--accent)}
 svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
 nav,#gps,#dial,#hint,#prompt,#touch,#fs-hint{position:absolute}
 #fps{position:absolute;top:calc(var(--pad) + env(safe-area-inset-top));left:calc(var(--pad) + env(safe-area-inset-left));font-size:11px;font-variant-numeric:tabular-nums;opacity:.65;text-shadow:0 1px 3px #000}
+#tuner{position:absolute;z-index:2;top:calc(var(--pad) + 22px);left:var(--pad);width:330px;max-height:calc(100% - 2*var(--pad) - 250px);overflow-y:auto;padding:10px 12px;border-radius:9px;background:#0b1124e6;border:1px solid #56fff066;font-size:12px;pointer-events:auto}
+#tuner[hidden]{display:none}
+#tuner p{margin:0 0 4px;color:#bdcada;font-size:12px;line-height:1.3}
+#tuner label{display:grid;grid-template-columns:142px 1fr 36px;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
+#tuner output{text-align:right}
+#tuner input{width:100%;height:24px;margin:0;accent-color:var(--accent)}
+#tuner button{margin:4px 14px 0 0;padding:4px 0;font-size:12px}
 nav{top:calc(var(--pad) + env(safe-area-inset-top))}
 nav{display:flex;right:calc(var(--pad) + env(safe-area-inset-right));gap:7px}
 nav button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:43px;height:43px;border:1px solid #c9eeff38;border-radius:9px;backdrop-filter:blur(10px)}

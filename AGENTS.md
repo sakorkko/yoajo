@@ -23,6 +23,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 - `rides.ts` describes every ride without models or the page: footprint, handling, engine, snow spray and hint wording. The vehicle carries it as `v.ride`; read a fact from there instead of asking which ride it is.
 - The visible half is a `RideModel` (`rideModel.ts`), built in `car.ts` (cars and trike), `bus.ts`, `heli.ts` and `skidoo.ts`. `main.ts` picks the builder; its comment lists what a new ride needs.
+- `tune` in `pro.ts` holds the multipliers that the panel on J (`tuning.ts`) sets while driving. To keep values someone copied from it, multiply them into the constants they scale and leave `tune` at 1.
 
 ## Player mode
 

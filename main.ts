@@ -37,6 +37,7 @@ import {trails} from './trails.js'
 import {createSnowFx} from './snowfx.js'
 import * as driving from './driving.js'
 import {body as felt} from './pro.js'
+import './tuning.js'
 import {canEnterCar,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest}=driving
 import {altitude} from './elevation.js'
@@ -109,7 +110,9 @@ const canFullscreen=!iphone&&Boolean((fsDoc.fullscreenEnabled&&fsRoot.requestFul
 const isFullscreen=()=>Boolean(fsDoc.fullscreenElement||fsDoc.webkitFullscreenElement)
 const isStandalone=()=>standaloneQuery.matches||(navigator as {standalone?:boolean}).standalone===true
 function syncFs(){
-  const hide=!touch||isStandalone()||isFullscreen()
+  // A browser closes the tab on Ctrl+W, the clutch and the gas, unless a full-screen page asks for the key.
+  if(isFullscreen())(navigator as {keyboard?:{lock?(keys:string[]):Promise<void>}}).keyboard?.lock?.(['KeyW']).catch(()=>{})
+  const hide=!touch&&!canFullscreen||isStandalone()||isFullscreen()
   fsBtn.hidden=hide
   if(hide)fsHint.hidden=true
 }
@@ -669,7 +672,7 @@ function press(code:string){
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
 })
-const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle'}
+const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle',KeyJ:'tuning'}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
   if(mode.open==='map'){if(e.code==='KeyM')mode.show();return}
@@ -686,11 +689,13 @@ window.addEventListener('keydown',e=>{
   }
   if(shortcuts[e.code]){
     e.preventDefault();el(shortcuts[e.code]).click()
-  }else if(e.code.startsWith('Shift')||['KeyW','KeyS','KeyA','KeyD','Space','KeyH'].includes(e.code)||e.code.startsWith('Arrow')){
+  }else if(e.code.startsWith('Shift')||e.code.startsWith('Control')||['KeyW','KeyS','KeyA','KeyD','KeyE','Space','KeyH'].includes(e.code)||e.code.startsWith('Arrow')){
     e.preventDefault();press(e.code)
   }
 })
 window.addEventListener('keyup',e=>mode.release(e.code))
+// Outside full screen the browser at least asks before it closes the tab.
+window.addEventListener('beforeunload',e=>{if(mode.held('ControlLeft','ControlRight')&&!walker.active)e.preventDefault()})
 // A clicked button would keep focus, and Space (the handbrake) would press it again.
 document.addEventListener('mousedown',e=>{if(e.target instanceof Element&&e.target.closest('button'))e.preventDefault()})
 for(const b of document.querySelectorAll<HTMLElement>('[data-key]')){
@@ -746,7 +751,7 @@ function render(dt:number){
   if(mode.open==='photo'){photoMode?.update(dt);draw();return}
   const {held}=mode,gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),slide=held('Space')
   const steer=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),shift=held('ShiftLeft','ShiftRight')
-  const input:Input=walker.active?coast:{gas,brake,hand:slide,steer,shift}
+  const input:Input=walker.active?coast:{gas,brake,hand:slide,clutch:held('ControlLeft','ControlRight','KeyE'),steer,shift}
   const tuning=mode.open==='garage',mounted=!walker.active
   const wasAirborne=v.airborne
   let travelled=0,driven=0,engine=v.ride.engine(v,input)

@@ -4,12 +4,12 @@ import {body,grounds,ride,specs} from './pro.js'
 const v={speed:0,slip:0,angle:0,steer:0}
 beforeEach(()=>{
   Object.assign(v,{speed:0,slip:0,angle:0,steer:0})
-  Object.assign(body,{yaw:0,wheel:0,ax:0,ay:0,hands:0,foot:0,sway:0})
+  Object.assign(body,{yaw:0,wheel:0,ax:0,ay:0,hands:0,foot:0,sway:0,crank:0,open:false,kick:0})
 })
-function run(seconds:number,on:keyof typeof grounds,{gas=false,brake=false,hand=false,input=0},car='coupe'){
+function run(seconds:number,on:keyof typeof grounds,{gas=false,brake=false,hand=false,clutch=false,input=0},car='coupe'){
   let widest=0
   for(let t=0;t<seconds;t+=1/120){
-    ride(v,specs[car]!,grounds[on],{gas,brake,hand,input},1/120)
+    ride(v,specs[car]!,grounds[on],{gas,brake,hand,clutch,input},1/120)
     widest=Math.max(widest,Math.abs(v.slip))
   }
   return widest
@@ -115,4 +115,28 @@ test('the R32 tops out near 250 km/h',()=>{
   run(90,'summer',{gas:true})
   expect(v.speed*3.6).toBeGreaterThan(243)
   expect(v.speed*3.6).toBeLessThan(257)
+})
+test('the brake against the throttle tightens a drift and keeps its angle',()=>{
+  const [free,braked]=[false,true].map(brake=>{
+    v.angle=v.slip=0;roll(16)
+    run(2,'winter',{gas:true,input:1})
+    run(.6,'winter',{gas:true,brake,input:1})
+    const from=v.angle-v.slip
+    run(.5,'winter',{gas:true,brake,input:1})
+    return {radius:v.speed*.5/(v.angle-v.slip-from),slip:v.slip}
+  })
+  expect(braked!.radius).toBeLessThan(free!.radius*.9)
+  expect(braked!.slip).toBeGreaterThan(free!.slip-.05)
+})
+test('the clutch frees the wheels, and let back in with revs it breaks the tail loose',()=>{
+  roll(8)
+  run(1,'summer',{gas:true,clutch:true})
+  expect(v.speed).toBeLessThan(8)
+  const [plain,kicked]=[8,22].map(crank=>{
+    v.slip=0;roll(8);Object.assign(body,{yaw:0,kick:0,open:false})
+    run(.4,'summer',{gas:true,clutch:true,input:1})
+    body.crank=crank
+    return run(1,'summer',{gas:true,input:1})
+  })
+  expect(kicked!).toBeGreaterThan(plain!+.15)
 })

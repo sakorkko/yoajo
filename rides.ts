@@ -11,8 +11,8 @@ import {bankDepth,blocked,cover,groundHeight,region,vehicleHit} from './surfaces
 // it is. Lengths are metres from the ride's origin; rideModel.ts describes the visible half.
 const {clamp,damp,smoothstep}=MathUtils
 
-export type Input={gas:boolean,brake:boolean,hand:boolean,steer:number,shift:boolean}
-export const coast:Input={gas:false,brake:false,hand:false,steer:0,shift:false}
+export type Input={gas:boolean,brake:boolean,hand:boolean,clutch:boolean,steer:number,shift:boolean}
+export const coast:Input={gas:false,brake:false,hand:false,clutch:false,steer:0,shift:false}
 
 type Spray={rate:number,gas:number,back:number,kick:number,fan:number,lift:number,wide:number,life:number,size:number,alpha:number,tail:readonly [y:number,z:number]}
 export type Ride={
@@ -36,10 +36,14 @@ export type Ride={
   // Footprint of the contact shadow, as a share of a car's.
   shadow?:readonly [number,number]
   smokes?:boolean
+  // Shift gives nitrous instead of a wheelie.
+  nos?:boolean
   // How far a landing squashes the body.
   squash:number
   options:readonly ('paint'|'neon'|'livery')[]
   bulbHorn?:boolean
+  // For rides with a clutch: km/h to each gear, and how many.
+  gears?:readonly [span:number,count:number]
   // The pro handling, for rides that have it.
   pro?:Spec
   // Volume of the engine left idling for a walker; without it a parked ride is silent.
@@ -99,7 +103,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
 
 // Rears up while Shift is held.
 function rear(v:Vehicle,dt:number,{shift,brake}:Input){
-  const raised=shift&&!brake&&v.speed>1
+  const raised=shift&&!v.ride.nos&&!brake&&v.speed>1
   v.lift=damp(v.lift,raised?1:0,raised?4:6,dt)
 }
 
@@ -112,7 +116,7 @@ const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=
   v.steer=damp(v.steer,i.steer,10,dt)
   const ground=cover(p.x,p.z,p.y),grass=ground==='grass'||ground==='snow',ice=ground==='ice'
   rear(v,dt,i)
-  const combo=i.shift&&i.hand&&!i.brake
+  const combo=i.shift&&!v.ride.nos&&i.hand&&!i.brake
   const momentum=smoothstep(v.speed,from,to)
   const slide=combo||handSlides&&i.hand?momentum:0
   const steering=v.steer*(1-v.lift*(.78-.66*slide))
@@ -143,9 +147,9 @@ function clip(v:Vehicle,speed:number,soft:boolean,{hw,front}:Motor){
   return Math.max(left,right)*(1.35+speed*.18)*(soft?.4:1)
 }
 
-const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand},{speed,grass,ice,slide,combo,steering})=>{
+const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand,shift},{speed,grass,ice,slide,combo,steering})=>{
   const bankDrag=clip(v,speed,grass,m)
-  const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:m.push-speed*m.fade):0
+  const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:m.push-speed*m.fade+(shift&&v.ride.nos?6:0)):0
   const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
   const drag=(hand?handDrag:.84)+speed*speed*m.air+(grass?1.2+speed*.19:0)+bankDrag
   v.speed=clamp(v.speed+push*(ice?.45:1)*dt,-9,75)
@@ -163,11 +167,16 @@ const pedals:Roll=(v,dt,{gas,brake,hand},{speed,grass,slide,combo,steering})=>{
   return [steering*Math.sign(v.speed)*Math.min(speed*.39,1.52),0]
 }
 
+// In pro.ts the handbrake opens the clutch too.
+const freed=(v:Vehicle,i:Input)=>i.clutch||!!v.pro&&i.hand
 // The easy handling, or pro.ts's while the vehicle carries a spec.
 function motorised(m:Motor,limit:number):Ride['step']{
   const easy=wheeled(motor(m),limit,3,12,true)
   return (v,dt,i)=>{
-    const step=v.pro?pro(v,v.pro,dt,i,m):easy(v,dt,i)
+    // With the clutch in, the engine revs by itself and the wheels roll.
+    if(freed(v,i)){const {gear,span}=inGear(v,true);felt.crank=damp(felt.crank,i.gas?(gear*span+5)/3.6:0,i.gas?6:3,dt)}
+    else if(!v.pro)felt.crank=Math.abs(v.speed)
+    const step=v.pro?pro(v,v.pro,dt,i,m):easy(v,dt,i.clutch?{...i,gas:false,brake:i.brake&&v.speed>0}:i)
     if(i.hand)v.knocked=false
     return step
   }
@@ -183,7 +192,7 @@ function pro(v:Vehicle,spec:Spec,dt:number,i:Input,m:Motor){
   const speed=Math.abs(v.speed),ground=cover(p.x,p.z,p.y)
   rear(v,dt,i)
   const drag=clip(v,speed,ground==='grass'||ground==='snow',m),nudge=(v.clip.right-v.clip.left)*Math.min(1,speed/12)*1.4
-  proStep(v,spec,grounds[ground==='road'||ground==='solid'?winter?'winter':'summer':ground],{...i,input:i.steer,lift:v.lift,drag,nudge},dt)
+  proStep(v,spec,grounds[ground==='road'||ground==='solid'?winter?'winter':'summer':ground],{...i,nos:i.shift&&v.ride.nos,input:i.steer,lift:v.lift,drag,nudge},dt)
   v.skid=felt.skid
   const before=v.speed,step=advance(v,dt,angle)
   // advance changes the speed only on a hit, which also knocks the spin out of the car.
@@ -235,11 +244,14 @@ function fly(v:Vehicle,dt:number,{gas,brake,hand,steer,shift}:Input){
 }
 
 const kmh=(v:Vehicle)=>Math.round(Math.abs(v.speed)*3.6)
-// `span` km/h to each of `gears`.
-const geared=(span:number,gears:number):Ride['engine']=>(v,{gas})=>{
-  // The gearbox follows the driven wheels, so it shifts up for a spinning pair.
-  const km=kmh(v),turning=km+wheelspin(v)*3.6,gear=Math.min(gears,1+Math.floor(turning/span))
-  return {rpm:Math.min(1,(turning+.158*(span+5))/(gear*span+5)),gear,label:(v.pro?felt.wheel:v.speed)<0?'R':km?String(gear):'N',throttle:gas}
+// The gearbox follows the driven wheels, so it shifts up for a spinning pair, but not for an engine on the clutch.
+function inGear(v:Vehicle,clutch:boolean){
+  const [span,count]=v.ride.gears!,turning=kmh(v)+(clutch?0:wheelspin(v)*3.6)
+  return {span,turning,gear:Math.min(count,1+Math.floor(turning/span))}
+}
+const geared:Ride['engine']=(v,i)=>{
+  const clutch=freed(v,i),km=kmh(v),{span,turning,gear}=inGear(v,clutch),rpm=((clutch?felt.crank*3.6:turning)+.158*(span+5))/(gear*span+5)
+  return {rpm:Math.min(1,clutch?Math.max(.158,rpm):rpm),gear,label:(v.pro?felt.wheel:v.speed)<0?'R':km?String(gear):'N',throttle:i.gas}
 }
 
 // Overlapping discs give rounded bumpers and a narrow front wheel on the trike.
@@ -251,8 +263,8 @@ const car:Ride={
   discs:body(2.15,.9,5),height:1.9,box:{w:.97,nose:2.22,tail:2.22},door:.1,
   pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
   spray,shadow:[1,1],smokes:true,squash:.6,options:['paint','neon'],
-  words:{resume:'resumeDrive',prompt:'promptCar',controls:'controlsCar',shift:'lift',hand:'hb',on:'getIn',off:'getOut'},
-  step:motorised(saloon,.76),engine:geared(33,6),
+  words:{resume:'resumeDrive',prompt:'promptBus',controls:'controlsBus',shift:'lift',hand:'hb',on:'getIn',off:'getOut'},
+  step:motorised(saloon,.76),gears:[33,6],engine:geared,
 }
 const sled:Ride={
   discs:body(1.55,.59,5),height:1.9,box:{w:.59,nose:1.6,tail:1.6},door:.1,skis:[1,.52],
@@ -263,11 +275,13 @@ const sled:Ride={
   step:carve,
   engine:(v,{gas,brake,hand})=>({rpm:v.rpm,gear:1,label:v.speed<0?'R':'D',throttle:!hand&&(brake?v.speed<0:gas)}),
 }
+// The bus keeps the wheelie.
+const fast:Ride={...car,nos:true,words:{...car.words,prompt:'promptCar',controls:'controlsCar',shift:'nos'}}
 export type RideName='coupe'|'w124'|'trike'|'bus'|'heli'|'skidoo'|'lynx'
 export const rides:Record<RideName,Ride>={
   // 250 km/h, on five gears.
-  coupe:{...car,step:motorised({...saloon,fade:.05,air:.00104},.76),engine:geared(50,5),pro:specs.coupe},
-  w124:{...car,pro:specs.w124},
+  coupe:{...fast,step:motorised({...saloon,fade:.05,air:.00104},.76),gears:[50,5],pro:specs.coupe},
+  w124:{...fast,pro:specs.w124},
   trike:{
     discs:[[-.41,.56],[.1,.26],[.4,.2],[.76,.2]],height:1.9,box:{w:.56,nose:.97,tail:.97},door:.1,
     pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:7,spin:.92},

@@ -306,6 +306,26 @@ const records={
     ],
   },
   'tervolahovi-varasto':{at:['Tervolahovi, varasto']},
+  // Lapinniemi's village school of 1875, a timber house beside Tervolahovi.
+  kivikoulu:{
+    at:['Vanha koulu, Keskustie'],
+    lights:[{at:[-3,9.3,3],color:0xffd09a,intensity:24,distance:16,decay:1.6}], // porch
+    solids:[
+      [-1.1,9.3,2.2,4.2],[-3.4,9.3,2.4,2.6,true], // porch and steps
+      [11.1,8.75,2.6,2.7],[11,6.6,1,1.4,true],[24.65,9.3,5.1,1.6], // back entrance, its steps and the short east wing
+      [-3,-6.5,.12,.12], // flagpole
+    ],
+  },
+  'hovi-etelahalli':{
+    at:['Keskustie, eteläinen halli'],
+    lights:[
+      {at:[-2,-3,3.2],color:0xffd9a0,intensity:60,distance:26,decay:1.6}, // globe lamp
+      {at:[-.6,9.5,2],color:0xffe0b0,intensity:16,distance:12,decay:1.6}, // entrance
+    ],
+    solids:[
+      [7.25,29.15,2.7,3.5],[-2,-3,.12,.12],[-2.2,15.7,.9,3.1,true], // fuel shed, globe lamp and bike rack
+    ],
+  },
 } satisfies Record<string,Landmark>
 
 export type LandmarkModel=keyof typeof records

@@ -25,7 +25,7 @@ const low='#ff0040'
 // canvas and read back on the first query after its last mark, so land nobody visits costs next to nothing.
 // A read back takes a millisecond or so: stamp obstacles in batches.
 const side=256
-type Tile={x:number,z:number,marks:(()=>void)[],pixels?:Uint8ClampedArray}
+type Tile={x:number,z:number,marks:(()=>void)[],pixels?:Uint8Array}
 const tiles=new Map<number,Tile>()
 const canvas=document.createElement('canvas')
 canvas.width=canvas.height=2*side
@@ -53,7 +53,14 @@ function read(tile:Tile){
   c.clearRect(0,0,canvas.width,canvas.height)
   c.setTransform(2,0,0,2,-2*tile.x,-2*tile.z)
   for(const draw of tile.marks)draw()
-  return c.getImageData(0,0,canvas.width,canvas.height).data
+  // All that is ever asked of a pixel fits in a byte, a quarter of what the canvas gives: from the lowest bit the kind
+  // of ground (3 bits), firmly solid, green and which band blue is in (2 bits).
+  const {data}=c.getImageData(0,0,canvas.width,canvas.height),pixels=new Uint8Array(data.length/4)
+  for(let i=0,k=0;i<pixels.length;i++,k+=4){
+    const red=data[k],blue=data[k+2]
+    pixels[i]=red+32>>6|(red>224?8:0)|(data[k+1]>127?16:0)|(blue>96?96:blue>64?64:blue>0?32:0)
+  }
+  return pixels
 }
 
 function mark(coords:number[][],value:number|string,width=0,add=false){
@@ -165,22 +172,21 @@ function surface(x:number,z:number,y?:number){
   const tile=tiles.get(tileKey(Math.floor(x/side),Math.floor(z/side)))
   if(!tile)return grass
   const pixels=tile.pixels??=read(tile)
-  const i=4*(Math.floor((z-tile.z)*2)*canvas.width+Math.floor((x-tile.x)*2))
+  const pixel=pixels[Math.floor((z-tile.z)*2)*canvas.width+Math.floor((x-tile.x)*2)],green=pixel&16,blue=pixel>>5
   // Over open river a jump can start well above ICE_LEVEL. Keep elevated roads and decks intact.
-  const blue=pixels[i+2]
-  if(beneath&&!winter&&pixels[i+1]>127)return solid
-  if(winter&&pixels[i+1]>127){
+  if(beneath&&!winter&&green)return solid
+  if(winter&&green){
     // The river polygon continues beneath the solid fills that carry roads over it.
     if(culvert(x,z,0,6,true)){
       if(y!==undefined&&y<=ICE_LEVEL)return solid
-    }else if(y!==undefined&&y<=ICE_LEVEL||beneath||pixels[i]>224&&bridgeHeight(x,z,y)===undefined){
-      if(blue>96)return altitude(x,z)-drop.land>streamY?grass:streamIce
+    }else if(y!==undefined&&y<=ICE_LEVEL||beneath||pixel&8&&bridgeHeight(x,z,y)===undefined){
+      if(blue===3)return altitude(x,z)-drop.land>streamY?grass:streamIce
       return ice
     }
   }
   // Rails, fences and parked cars use the low bits of blue. Keep buildings and water solid.
-  if(blue>0&&blue<=64&&y!==undefined&&y>(bridgeHeight(x,z,y)??altitude(x,z)-.7)+2.5)return grass
-  return Math.round(pixels[i]/64)*64
+  if(blue===1&&y!==undefined&&y>(bridgeHeight(x,z,y)??altitude(x,z)-.7)+2.5)return grass
+  return (pixel&7)*64
 }
 export function onStream(x:number,z:number,y?:number){return surface(x,z,y)===streamIce}
 export function onGrass(x:number,z:number){return surface(x,z)===grass&&!contact(x,z,0,false)}

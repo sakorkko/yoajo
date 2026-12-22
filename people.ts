@@ -170,9 +170,9 @@ export type Passing={mesh:{position:Spot},angle:number,speed:number,half:number}
 const reach=170
 // Where people are: the middle and radius of each area and how many are out there. The first are on the main street's own paths.
 const areas:[name:string,x:number,z:number,r:number,count:number][]=[
-  ['main street',1160,-450,330,48],['shops',1190,-520,80,12],['sale',1235,-790,100,9],['school',1360,-540,75,10],
-  ['tervolahovi',765,745,130,6],['health centre',1190,-190,110,6],['churches',890,110,150,5],['lukio',1560,-930,170,5],
-  ['station',-260,470,200,3],['kaisajoki',-560,890,170,3],['outer',1200,-300,2500,18],
+  ['main street',1160,-450,330,14],['shops',1190,-520,80,4],['sale',1235,-790,100,3],['school',1360,-540,75,3],
+  ['tervolahovi',765,745,130,3],['health centre',1190,-190,110,2],['churches',890,110,150,2],['lukio',1560,-930,170,2],
+  ['station',-260,470,200,1],['kaisajoki',-560,890,170,1],['outer',1200,-300,2500,5],
 ]
 
 /** Puts the townspeople out. `step` moves those near `focus`; `crossing` lists who is out on a carriageway, for the traffic to yield to. */

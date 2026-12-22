@@ -198,6 +198,8 @@ export function addReindeer(scene: T.Scene, parts: { geometry: T.BufferGeometry;
     step(dt: number, v: driving.Vehicle, nearest: typeof driving.nearest) {
       let dirty = false, animDirty = false
       const p = v.pos
+      // One mesh holds the herds all over the map, so the camera alone would never cull it.
+      mesh.visible = deer.some(d => Math.hypot(d.x - p.x, d.z - p.z) < 400)
       for (let i = 0; i < deer.length; i++) {
         const d = deer[i]
         const { herd, m } = d

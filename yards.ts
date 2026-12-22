@@ -224,47 +224,33 @@ export function placeYardProps(){
   return props
 }
 
-// Draw the clutter: the snowmobiles instanced, everything else merged into one mesh per season.
+// Draw the clutter by squares of the map, so that only what is near gets drawn: the snowmobiles instanced, everything
+// else in a square merged into one mesh per season.
 export function addYards(scene:T.Scene,models:typeof loaded,props:YardProp[]){
-  const tint=new T.Color()
-  const seasonGeos:[T.BufferGeometry[],T.BufferGeometry[]]=[[],[]]
-  let sharedMat:T.Material|undefined
-  for(const [name,winter] of Object.entries(clutter)){
-    const items=props.filter(p=>p.model===name)
-    if(!items.length)continue
-    for(const {geometry,material} of models[name as Clutter]){
-      // The detailed snowmobile is instanced; the rest is light enough to merge.
-      if(name==='parked-snowmobile'){
-        const mesh=new T.InstancedMesh(geometry,material,items.length)
-        for(let i=0;i<items.length;i++){
-          mesh.setMatrixAt(i,items[i].matrix)
-          if(material.name==='paint')mesh.setColorAt(i,tint.setHex(items[i].paint??0xffffff))
-        }
-        mesh.computeBoundingSphere()
-        mesh.castShadow=mesh.receiveShadow=true
-        mesh.matrixAutoUpdate=false
-        if(winter)only(mesh,true)
-        scene.add(mesh)
-        continue
-      }
-      sharedMat??=material
-      const dst=seasonGeos[+winter]
-      for(const {matrix} of items){
-        const g=geometry.index?geometry.toNonIndexed():geometry.clone()
-        g.applyMatrix4(matrix)
-        dst.push(g)
-      }
-    }
+  const tint=new T.Color(),squares=new Map<string,YardProp[]>()
+  for(const p of props){
+    const {12:x,14:z}=p.matrix.elements,key=`${Math.floor(x/200)},${Math.floor(z/200)},${p.winter}`
+    const square=squares.get(key)
+    if(square)square.push(p);else squares.set(key,[p])
   }
-  for(const [isWinter,list] of [[false,seasonGeos[0]],[true,seasonGeos[1]]] as const){
-    if(!list.length||!sharedMat)continue
-    const merged=mergeGeometries(list)
-    for(const g of list)g.dispose()
-    merged.computeBoundingSphere()
-    const mesh=new T.Mesh(merged,sharedMat)
+  function show(mesh:T.Mesh,winter:boolean){
     mesh.castShadow=mesh.receiveShadow=true
     mesh.matrixAutoUpdate=false
-    if(isWinter)only(mesh,true)
+    if(winter)only(mesh,true)
     scene.add(mesh)
+  }
+  for(const square of squares.values()){
+    const [{winter}]=square,sleds=square.filter(p=>p.model==='parked-snowmobile'),light=square.filter(p=>p.model!=='parked-snowmobile')
+    if(sleds.length)for(const {geometry,material} of models['parked-snowmobile']){
+      const mesh=new T.InstancedMesh(geometry,material,sleds.length)
+      sleds.forEach(({matrix,paint},i)=>{
+        mesh.setMatrixAt(i,matrix)
+        if(material.name==='paint')mesh.setColorAt(i,tint.setHex(paint??0xffffff))
+      })
+      show(mesh,winter)
+    }
+    if(!light.length)continue
+    const parts=light.flatMap(({model,matrix})=>models[model].map(({geometry})=>(geometry.index?geometry.toNonIndexed():geometry.clone()).applyMatrix4(matrix)))
+    show(new T.Mesh(mergeGeometries(parts),models[light[0].model][0].material),winter)
   }
 }

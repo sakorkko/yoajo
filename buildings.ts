@@ -5,6 +5,7 @@ import town from './town.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {night} from './daytime.js'
+import {buildingLights} from './lights.js'
 import {frost,snow} from './season.js'
 import {houses,type Look} from './houses.js'
 import {landmarks,modelAt} from './landmarks.js'
@@ -351,7 +352,7 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
       for(const {at:[a,b,c],color,intensity,distance,decay} of landmarks[model].lights??[]){
         const light=new T.PointLight(color,intensity,distance,decay)
         light.position.set(a,c,-b).applyAxisAngle(new T.Vector3(0,1,0),yaw).add(new T.Vector3(x,y0,z))
-        scene.add(light)
+        buildingLights.push(light)
       }
     }
     if(modelAt.has(name))continue // drawn by the model above, or by the one that covers it
@@ -366,7 +367,7 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
     const road=nearest(cx,cz)
     const [rx,rz]=road.position!
     const close=road.distance<150
-    const key=`${Math.floor(cx/150)}:${Math.floor(cz/150)}`
+    const key=`${Math.floor(cx/300)}:${Math.floor(cz/300)}`
     if(!chunks.has(key))chunks.set(key,{surfaces:new Map(),trim:[]})
     chunk=chunks.get(key)!
     const groundMin=Math.min(...points.map(([x,z])=>altitude(x,z)-drop.land))

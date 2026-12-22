@@ -17,12 +17,12 @@ const run=(seconds:number,focus:{x:number,z:number},each=()=>{},cars:Passing[]=[
 const centre={x:1165,z:-440},astray=(p:typeof people[0])=>p.astray
 
 test('people start on walkable ground, most of them in the centre',()=>{
-  expect(people.length).toBeGreaterThan(80)
-  expect(people.length).toBeLessThan(150)
+  expect(people.length).toBeGreaterThan(30)
+  expect(people.length).toBeLessThan(55)
   for(const p of people)expect(walkable(p.x,p.z),`${p.x} ${p.z}`).toBe(true)
   const within=(x:number,z:number,r:number)=>people.filter(p=>Math.hypot(p.x-x,p.z-z)<r).length
-  expect(within(centre.x,centre.z,250)).toBeGreaterThan(25)
-  expect(within(765,745,130)).toBeGreaterThan(2)
+  expect(within(centre.x,centre.z,250)).toBeGreaterThan(10)
+  expect(within(765,745,130)).toBeGreaterThan(1)
 })
 
 test.for([['winter',true],['summer',false]] as const)('in %s they stay off the carriageway but to cross, and out of walls',([,cold])=>{

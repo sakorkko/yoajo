@@ -90,6 +90,8 @@ export function scenery(scene:T.Scene,models:typeof loaded,bays:Bay[]){
     instances.forEach(([matrix,color],i)=>{
       mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tint.setHex(color))
     })
-    mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)
+    // A parked car's painted body throws its whole shadow; the detail inside and under it would only cost.
+    const material=modelMaterial.get(geometry)
+    mesh.castShadow=!material||material.name==='paint';mesh.receiveShadow=true;scene.add(mesh)
   }
 }

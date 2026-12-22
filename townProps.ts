@@ -143,8 +143,8 @@ const guards = guarded.map(([road, from, to]) => {
 // Where a piece of street furniture stands, which way it is turned and the batch it is drawn in.
 type Spot = { foot: THREE.Vector3, yaw: number, chunk: number | string }
 const yAxis = new THREE.Vector3(0, 1, 0)
-const beside = (s: number, offset: number, rotate = 0): Spot => ({ foot: point(s, offset), yaw: rotate - heading(s), chunk: Math.floor(s / 150) })
-const chunkAt = (x: number, z: number) => `${Math.floor(x / 250)},${Math.floor(z / 250)}`
+const beside = (s: number, offset: number, rotate = 0): Spot => ({ foot: point(s, offset), yaw: rotate - heading(s), chunk: Math.floor(s / 300) })
+const chunkAt = (x: number, z: number) => `${Math.floor(x / 500)},${Math.floor(z / 500)}`
 // On the ground beside a side road, local -x towards (x, z) turned a quarter left of the direction (u, w).
 const besideRoad = ({ x, z, u, w }: ReturnType<typeof along>, turn: number): Spot =>
   ({ foot: new THREE.Vector3(x, groundHeight(x, z, undefined, false), z), yaw: Math.atan2(-u * turn, -w * turn), chunk: chunkAt(x, z) })

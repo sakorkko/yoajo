@@ -11,6 +11,9 @@ const lampsAt={
   w124:{head:[.58,.69,-2.2],tail:[.62,.68,2.62]},
 }
 
+/** The lamps of buildings, which `lighting` shows a few at a time: a light in the scene costs every pixel on the screen, however far off it is. Add to these, never to the scene. */
+export const buildingLights:T.PointLight[]=[]
+
 export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T.MeshStandardNodeMaterial[],coupes:Partial<Record<keyof typeof lampsAt,T.Object3D>>={}){
   const glow=paint(128,128,c=>{
     const radial=c.createRadialGradient(64,64,0,64,64,64)
@@ -47,6 +50,10 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   for(const material of paving)material.emissiveNode=spill.mul(diffuseColor.rgb).mul(1.12).mul(night)
   const lights=Array.from({length:3},()=>{
     const light=new T.PointLight(0xffc285,0,27,2)
+    scene.add(light);return light
+  })
+  const near=Array.from({length:4},()=>{
+    const light=new T.PointLight()
     scene.add(light);return light
   })
   const shade=paint(128,128,c=>{
@@ -146,6 +153,14 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
         const p=lamps[top[i]]
         lights[i].position.copy(p)
         lights[i].intensity=155*(1-daylight.value)*T.MathUtils.smoothstep(29-focus.distanceTo(p),0,13)
+      }
+      const order=buildingLights.map(light=>({light,d:light.position.distanceTo(focus)})).sort((a,b)=>a.d-b.d)
+      for(const [i,shown] of near.entries()){
+        const {light,d}=order[i]
+        shown.position.copy(light.position);shown.color.copy(light.color)
+        shown.distance=light.distance;shown.decay=light.decay
+        // Dark by the time the next one off takes its place.
+        shown.intensity=light.intensity*(1-daylight.value)*T.MathUtils.smoothstep(order[near.length].d-d,0,6)
       }
       red.opacity=braking?.9:.38
       for(const {tail} of rigs)tail.intensity=braking?4:1.2

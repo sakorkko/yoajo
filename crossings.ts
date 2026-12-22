@@ -6,6 +6,7 @@ import {boxAlong,type Deck,type Solid} from './collide.js'
 import {ICE_LEVEL} from './pier.js'
 import town from './town.js'
 import {railwayHeight} from './railway.js'
+import {buildingLights} from './lights.js'
 
 // Local 2D frame along a straight road/path crossing: `s` runs northbound along (ux, uz), `o` runs east along (ex, ez).
 type Frame={cx:number,cz:number,ux:number,uz:number,ex:number,ez:number}
@@ -418,7 +419,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   for(const o of [-2.2,2.2])addBox(under,0,o,uCeil-.02,.24,.04,1.6,led)
   const tunnelLight=new T.PointLight(0xffdfb0,7,14,1.8)
   tunnelLight.position.set(under.cx,uCeil-.58,under.cz)
-  scene.add(tunnelLight)
+  buildingLights.push(tunnelLight)
 
   // === 4. BEAM BRIDGES OVER KAISAJOKI ===
   for(const {f,half,wide,piers,legs,pickets,top,tint,dashes,line,paint} of beams){

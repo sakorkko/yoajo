@@ -62,7 +62,7 @@ const named:Record<string,Profile>={
   Paakontie:make(lane,{half:2.25}),Romsinvaara:make(lane,{half:2.5,tint:[2.6,2,1.5]}),Asevelitie:lane,
   Paakkolantie:make(regional,{tint:[1.15,1.14,1.12],dashes:[3,12],lines:[3.1,3.1]}),Asemantie:street(6,{tint:mid}),Purotie:street(5,{tint:mid}),Konepajantie:street(5.6,{tint:mid}),
   Kuusikontie:make(lane,{half:3}),Tuunivaarantie:make(lane,{half:2.4}),Kaasilantie:make(lane,{half:2}),
-  Annalantie:street(5.2,{tint:mid}),Lainranta:street(4.6,{tint:[1,1,1]}),Hermannintie:street(4.5,{tint:[1,1,1]}),Marjamiehentie:street(5.2,{tint:mid}),
+  Annalantie:street(5.2,{tint:mid}),Lainranta:street(4.6,{tint:[1,1,1]}),Hermannintie:street(4.5,{tint:[1,1,1]}),Marjamiehentie:street(5.2,{tint:mid}),Tervolahovi:street(5,{tint:[1.5,1.45,1.35]}),
 }
 // C: the causeway to the bridge, whose lanes run on over it, and Siltatie east of the roundabout.
 export const causeway=make(regional,{half:3.2,shoulder:.3,verge:.8,tint:[1.05,1.05,1.03],lines:[3.05,0],walk:2.8})

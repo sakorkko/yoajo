@@ -123,6 +123,7 @@ const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: 
   Museotie: ['grey', west, 40, 0.8],
   Annalantie: ['grey', north, 40, 0.8],
   Hermannintie: ['wood', north, 45, 0.8],
+  Tervolahovi: ['wood', north, 45, 0.8],
 }
 // Guard rails on both sides of the causeway's two halves (Itäpuolentie's bridge and underpass rails are built in crossings.ts).
 const guarded: [road: string, from: number[], to: number[]][] = [

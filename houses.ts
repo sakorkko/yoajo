@@ -300,4 +300,48 @@ export const houses:Record<number,Look>={
   499:['shed','siding',0xa79a86,0x5b5a5c,0xd9d5ca,3.6,.3],
   512:['shed','siding',0x9a3b31,0x5f6a72,0xeeeae2,4,.3],
   522:['shed','siding',0x8a342e,0xa3b2ba,0xeeeae2,3.2,.35],
+  // The row houses by Annalantie: red ones east of Keskustie, cream ones with their garages west of it
+  767:['home','siding',0x8f3630,0x3c434c,0xf0ece4,2.8,.25],
+  772:['home','siding',0x8f3630,0x3c434c,0xf0ece4,2.8,.25],
+  800:['shed','siding',0xe6dfc6,0x3d4146,0xefeadc,2.7,.3],
+  802:['shed','siding',0xe6dfc6,0x3d4146,0xefeadc,2.7,.3],
+  803:['home','siding',0xe6dfc6,0x3d4146,0x8a7f6c,2.8,.3],
+  806:['shed','siding',0xe6dfc6,0x3d4146,0xefeadc,2.7,.3],
+  809:['home','siding',0xe6dfc6,0x3d4146,0x8a7f6c,2.8,.3],
+  810:['home','siding',0x8f3630,0x3c434c,0xf0ece4,2.8,.25],
+  811:['home','siding',0xe6dfc6,0x3d4146,0x8a7f6c,2.8,.3],
+  813:['home','siding',0x8f3630,0x3c434c,0xf0ece4,2.8,.25],
+  815:['home','siding',0x8f3630,0x3c434c,0xf0ece4,2.8,.25],
+  816:['shed','siding',0xe6dfc6,0x3d4146,0xefeadc,2.7,.3],
+  819:['home','siding',0xe6dfc6,0x3d4146,0x8a7f6c,2.8,.3],
+  820:['home','siding',0xe6dfc6,0x3d4146,0x8a7f6c,2.8,.3],
+  823:['shed','siding',0xe6dfc6,0x3d4146,0xefeadc,2.7,.3],
+  824:['shed','siding',0xe6dfc6,0x3d4146,0xefeadc,2.7,.3],
+  // Museotie and Annalantie
+  768:['home','siding',0xdcc68c,0x9c5148,0xf0ece2,2.9,.28],
+  786:['shed','siding',0xd9bd74,0xc4c9cc,0xefe9d8,3,.25],
+  789:['shed','siding',0xd9bd74,0x4a5058,0xefe9d8,2.5,.25],
+  795:['home','siding',0xd5dadb,0x43474c,0xf1f2f0,3.4,.6],
+  797:['home','siding',0x4a4f4b,0xbf6a45,0xe9e6de,3.2,.5],
+  799:['shed','siding',0x687064,0xbf6a45,0xe4e4de,3.2,.5],
+  807:['shed','siding',0xe9eae8,0x3f474d,0xf2f2f0,3,.45],
+  812:['home','siding',0xe9eae8,0x3f474d,0xf2f2f0,3,.4],
+  818:['shed','siding',0xe6dcb4,0xa2564b,0xf2eee2,2.7,.35],
+  821:['home','siding',0xe6dcb4,0xa2564b,0xf2eee2,2.9,.4],
+  827:['shed','siding',0x8a342c,0x4a3f3b,0xf0ece4,2.8,.3],
+  // Keskustie, Hermannintie, Itäpuolentie and Marjamiehentie: roofs from the orthophoto
+  788:['home','siding',0xe2dccb,0xdedcd6,0xf2f0ea,2.9,.2], // walls guessed
+  798:['shed','siding',0xa8aaa8,0xbcbdbc,0xd8d8d4,3.4,.2], // walls guessed
+  849:['shed','siding',0x8f3a30,0xd2d6d8,0xefeae0,3.4,.25], // walls guessed
+  851:['shop','plaster',0xe8e6e0,0x7a5b4e,0xf0ede6,3.4,.2],
+  854:['civic','plaster',0xb9b6ac,0x6a7074,0xd8d6cf,3.2,.05], // walls guessed
+  855:['shed','siding',0xc9ccc9,0xb4b7b8,0xe4e4e0,4,.15], // walls guessed
+  871:['shed','siding',0x9aa79f,0x8d9a96,0xdfe2de,3.4,.35], // walls guessed
+  872:['home','siding',0xe0d6bb,0x9a9ea0,0xf2efe6,2.8,.3], // walls guessed
+  874:['home','siding',0xe0d6bb,0x9a9ea0,0xf2efe6,2.8,.3], // walls guessed
+  876:['shed','siding',0xdccf9f,0xa8574c,0xf0ece2,2.7,.35], // walls guessed
+  879:['home','siding',0xe0d6bb,0x9a9ea0,0xf2efe6,2.8,.3], // walls guessed
+  881:['shed','siding',0xdccf9f,0xa8574c,0xf0ece2,2.7,.35], // walls guessed
+  882:['home','siding',0xdcdedb,0x57524f,0xf2f2f0,2.8,.35],
+  883:['home','siding',0xdcdedb,0x57524f,0xf2f2f0,2.8,.35],
 }

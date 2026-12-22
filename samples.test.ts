@@ -30,7 +30,7 @@ test('tyres skid by surface, only past ordinary cornering or on the handbrake', 
 })
 
 test('a teleport in the middle of a slide cuts its sound', async () => {
-  const rate = 8000, audio = new OfflineAudioContext(1, 2 * rate, rate), take = audio.createBuffer(1, rate, rate)
+  const rate = 48000, audio = new OfflineAudioContext(1, 1.4 * rate, rate), take = audio.createBuffer(1, rate, rate)
   take.getChannelData(0).forEach((_, i, data) => data[i] = Math.sin(i))
   audio.decodeAudioData = async () => take
   // The helicopter's engine is a recording, so with only the skid to load there is nothing else to hear.
@@ -40,9 +40,10 @@ test('a teleport in the middle of a slide cuts its sound', async () => {
     cues: { x: 0, z: 0, angle: 0, bank: 0, deer: [], tyres: true, skid, hand: false },
   })
   step(.6)
-  for (let t = .1; t < 1.9; t += .1) audio.suspend(t).then(() => {
-    if (t > .95 && t < 1.05) sounds.silence()
-    step(t < .95 ? .6 : 0)
+  // Frames of a fast display, the first of them at once.
+  for (let i = 1; i < 190; i++) audio.suspend(i / 144).then(() => {
+    if (i === 144) sounds.silence()
+    step(i < 144 ? .6 : 0)
     audio.resume()
   })
   await new Promise(done => setTimeout(done))
@@ -50,5 +51,5 @@ test('a teleport in the middle of a slide cuts its sound', async () => {
   vi.unstubAllGlobals()
   const loudest = (from: number, to: number) => Math.max(...out.slice(from * rate, to * rate).map(Math.abs))
   expect(loudest(.7, .95)).toBeGreaterThan(.001)
-  expect(loudest(1.1, 1.3)).toBeLessThan(.01 * loudest(.7, .95))
+  expect(loudest(1.04, 1.3)).toBeLessThan(.01 * loudest(.7, .95))
 })

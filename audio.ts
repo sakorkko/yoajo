@@ -366,6 +366,7 @@ export function createAudio(context?: BaseAudioContext) {
     for (const controls of engines.values()) controls.get('active')!.setValueAtTime(0, now)
     valve.gain.cancelScheduledValues(now)
     valve.gain.setTargetAtTime(0, now, .01)
+    spool.gain.setTargetAtTime(0, now, .01)
     master.gain.setTargetAtTime(0, now, 0.024)
   }
 

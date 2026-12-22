@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { firings } from './firings.js'
-import { flutter, sigh, surfaceMix, weatherMix } from './audio.js'
+import { createAudio, flutter, sigh, surfaceMix, weatherMix } from './audio.js'
 
 test('rolling has at most one texture over it, and every surface its own', () => {
   const textures = (...args: Parameters<typeof surfaceMix>) => { const { studs, crunch } = surfaceMix(...args); return [studs > 0, crunch > 0] }
@@ -50,4 +50,20 @@ test('a shut throttle flutters slower and softer, longer after more boost, and b
 test('a sigh is one breath, longer on a lift than on an upshift', () => {
   const [lift] = sigh(1, false), [shift] = sigh(1, true)
   expect(lift.hold + lift.fade).toBeGreaterThan(3 * (shift.hold + shift.fade))
+})
+
+test('the whistle does not outlive a change of ride', async () => {
+  const rate = 48000, audio = new OfflineAudioContext(1, 1.6 * rate, rate), sounds = createAudio(audio)
+  const step = (vehicle: 'w124' | 'trike', throttle: boolean) => sounds.update({ rpm: throttle ? 1 : 0, speed: 0, throttle, slip: 0, gear: 1, muted: false, vehicle, winter: false })
+  step('w124', true)
+  for (let i = 1; i < 90; i++) audio.suspend(i / 60).then(() => {
+    if (i === 60) sounds.silence()
+    // The garage is open for a while.
+    if (i < 60) step('w124', true)
+    else if (i > 66) step('trike', false)
+    audio.resume()
+  })
+  const out = (await audio.startRendering()).getChannelData(0), loudest = (from: number, to: number) => Math.max(...out.slice(from * rate, to * rate).map(Math.abs))
+  expect(loudest(.8, 1)).toBeGreaterThan(.001)
+  expect(loudest(1.12, 1.4)).toBeLessThan(.02 * loudest(.8, 1))
 })

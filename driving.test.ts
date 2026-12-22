@@ -507,6 +507,10 @@ test('only a slide skids: not a turn on the ice, a tight slow turn, reversing or
     if(!vehicle.knocked)expect(vehicle.skid).toBeLessThanOrEqual(.2)
   }
   expect(hit).toBe(true);expect(slid).toBeGreaterThan(.2)
+  // A wall met in the air is a knock too, even for a car that took off sliding.
+  wall(true);vehicle.pos.y++;vehicle.airborne=true;vehicle.skid=.35
+  for(let t=0;t<.4&&!vehicle.knocked;t+=1/120)drive(1/120,coast)
+  expect(vehicle.airborne&&vehicle.knocked).toBe(true)
 })
 
 test('gravel lanes are loose and streets are not',()=>{

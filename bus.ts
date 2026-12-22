@@ -77,7 +77,10 @@ export function coach(logo:HTMLImageElement,green:boolean){
     bus.add(mesh)
   }
   const parts:T.BufferGeometry[]=[]
-  const metal=new T.MeshStandardMaterial({vertexColors:true})
+  // The painted panels lie 2 mm off the body and a centimetre under the wheels, less than the depth buffer can tell apart
+  // down the road, so the body is pushed back in depth and the wheels are pulled forward.
+  const shell=new T.MeshStandardMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:8})
+  const metal=new T.MeshStandardMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-8})
   function part(geo:T.BufferGeometry,x:number,y:number,z:number,color:T.ColorRepresentation){
     geo.translate(x,y,z)
     const rgb=new T.Color(color)
@@ -105,7 +108,7 @@ export function coach(logo:HTMLImageElement,green:boolean){
       bus.add(wheel)
     }
   }
-  bus.add(new T.Mesh(mergeGeometries(parts),metal))
+  bus.add(new T.Mesh(mergeGeometries(parts),shell))
   return bus
 }
 
@@ -116,7 +119,7 @@ export function playableBus(coaches:T.Group[],brakes:T.Material):RideModel&{live
   group.add(body)
   const wheels=body.children.filter(m=>m.name==='wheel').sort((a,b)=>a.position.z-b.position.z)
   const struts:T.Mesh[]=[]
-  const head=new T.MeshBasicMaterial({color:0xffffed})
+  const head=new T.MeshBasicMaterial({color:0xffffed,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-8})
   for(const s of [-1,1]){
     const lamp=new T.SpotLight(0xffeed2,240,65,.48,.78,1.35)
     lamp.position.set(s*.88,.94,-6.06)

@@ -49,16 +49,16 @@ export type Vehicle={
   clip:{left:number,right:number}
   // The angle at which the tyres of a ride on wheels slide over the ground, next to 0 while they roll.
   skid:number
-  // Seconds left of being knocked aside by a hit.
-  knock:number
+  // Whether a hit is what set them sliding, until they roll again.
+  knocked:boolean
   // The snowmobiles' engine speed, and whether they run on snow or grass.
   rpm:number,soft:boolean
   // Set while the ride is driven the pro way.
   pro?:Spec
 }
-export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knock:0,rpm:.15,soft:false}
+export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false}
 function rest(v:Vehicle){
-  v.speed=v.steer=v.slip=v.skid=v.knock=v.lift=v.vy=v.dip=v.height=v.clip.left=v.clip.right=0
+  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.clip.left=v.clip.right=0
 }
 // Swaps the ride at a standstill, wherever the vehicle is.
 export function mount(ride:Ride){

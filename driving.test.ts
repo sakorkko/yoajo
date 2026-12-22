@@ -8,6 +8,7 @@ import {blocked,cover,groundHeight,obstacle,onGrass,onGravel,onStream,ploughed,p
 import './placement.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter} from './season.js'
+import {field} from './sports.js'
 import town from './town.js'
 
 function run(seconds:number,input:Partial<Input>={}){
@@ -473,11 +474,14 @@ test('only a slide skids: not a turn on the ice, a tight slow turn, reversing or
   }
   const river=(speed:number,pro=false)=>{
     mount(rides.coupe);if(pro)vehicle.pro=rides.coupe.pro
-    vehicle.pos.set(x,groundHeight(x,z),z);vehicle.angle=Math.atan2(x1-x0,z0-z1);vehicle.speed=speed
+    vehicle.pos.set(x,groundHeight(x,z),z);vehicle.angle=Math.atan2(x1-x0,z0-z1)
+    // A step at a standstill stops the last run's spin.
+    drive(1/120,coast);vehicle.speed=speed
   }
   const wall=(pro=false)=>{
     mount(rides.coupe);if(pro)vehicle.pro=rides.coupe.pro
-    vehicle.pos.set(178,groundHeight(178,410),410);vehicle.angle=.35;vehicle.speed=15
+    vehicle.pos.set(178,groundHeight(178,410),410);vehicle.angle=.32
+    drive(1/120,coast);vehicle.speed=15
   }
   obstacle(185,400,10,60)
   river(18);expect(go({gas:true,steer:1})).toBe(0)
@@ -489,17 +493,26 @@ test('only a slide skids: not a turn on the ice, a tight slow turn, reversing or
   river(20);go({hand:true,steer:1},1);const slip=vehicle.slip
   while(vehicle.slip*slip>0){go({gas:true,steer:-1},.02);expect(vehicle.skid).toBeGreaterThan(0)}
   wall();expect(go({gas:true})).toBe(0)
-  wall(true);go({gas:true});expect(vehicle.knock).toBeGreaterThan(0)
   river(2.5,true);expect(go({gas:true,steer:1},.5)).toBeLessThan(.2)
   river(-4,true);expect(go({brake:true,steer:1},.5)).toBeLessThan(.2)
   // Spun past sideways the car travels backwards, and still slides.
   river(24,true);for(let t=0;t<4&&vehicle.speed>0;t+=.1)go({hand:true,steer:1},.1)
   expect(vehicle.speed).toBeLessThan(0)
   expect(vehicle.skid).toBeGreaterThan(.3)
+  // Scraping along the wall turns the pro car's tyres aside as well, but unheard until they roll again.
+  wall(true)
+  let hit=false,slid=0
+  for(let t=0;t<4;t+=1/120){
+    drive(1/120,{...coast,gas:true});hit||=vehicle.knocked;slid=Math.max(slid,vehicle.skid)
+    if(!vehicle.knocked)expect(vehicle.skid).toBeLessThanOrEqual(.2)
+  }
+  expect(hit).toBe(true);expect(slid).toBeGreaterThan(.2)
 })
 
 test('gravel lanes are loose and streets are not',()=>{
   const loose=(name:string)=>{const [x,z]=town.roads.find(way=>way[1]===name)![2][1];return onGravel(x,z)}
   expect(['Romsinvaara','Kaasilantie'].map(loose)).toEqual([true,true])
   expect(['Hakalantie','Konepajantie'].map(loose)).toEqual([false,false])
+  // The school's gravel field and the turf beside it.
+  expect([-25,25].map(n=>{const [x,z]=field.at(20,n);return onGravel(x,z)})).toEqual([true,false])
 })

@@ -64,7 +64,7 @@ const GATE_APRON_POLY: [number, number][] = [
 // Lapinniemen koulu's fields (OSM ways 849570030 and 1458255448, NLS orthophoto, Street View Jul 2022). Origin
 // mid-way along their shared side, +u NE: the artificial-turf pitch (70 x 50 m markings) lies at n 0.3..54.3,
 // the unfenced gravel field at n -51..0.
-const field = frame(1352.55, -676.2, 0.7276, -0.6862)
+export const field = frame(1352.55, -676.2, 0.7276, -0.6862)
 const FU = 37.5, FN0 = -51, FN1 = 54.3
 // Green ball-stop net with a low mesh fence at its foot all the way round the turf, open only at the south corner of
 // the SW end where the path from the school arrives. Too tall to jump, unlike `sportsFence`.
@@ -88,8 +88,12 @@ export const sportsPaving: [number, number][][] = [
   GATE_APRON_POLY,
   YARD_POLY,
   MAIN_YARD_POLY,
-  rect(field, -FU, FU, FN0, FN1),
+  rect(field, -FU, FU, 0, FN1),
   rect(futsal, -10.45, 10.45, -6, 6),
+]
+// The gravel field and the playground's sand.
+export const sportsGravel: [number, number][][] = [
+  rect(field, -FU, FU, FN0, 0),
   PLAYGROUND,
 ]
 export const sportsGrass: [number, number][][] = [

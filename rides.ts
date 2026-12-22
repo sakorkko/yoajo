@@ -75,7 +75,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
       v.speed=Math.abs(v.speed)>4?-Math.sign(v.speed)*Math.min(1.6,Math.abs(v.speed)*.09):0
     }
   }
-  v.knock=hit?.4:Math.max(0,v.knock-dt)
+  v.knocked=!!hit&&v.skid<=.2||v.knocked&&(!!hit||v.skid>.2)
   v.km+=Math.abs(step)*.001
 
   const floor=groundHeight(p.x,p.z,p.y,!!v.ride.skis)
@@ -166,7 +166,10 @@ const pedals:Roll=(v,dt,{gas,brake,hand},{speed,grass,slide,combo,steering})=>{
 // The easy handling, or pro.ts's while the vehicle carries a spec.
 function motorised(m:Motor,limit:number):Ride['step']{
   const easy=wheeled(motor(m),limit,3,12,true)
-  return (v,dt,i)=>v.pro?pro(v,v.pro,dt,i,m):easy(v,dt,i)
+  return (v,dt,i)=>{
+    if(i.hand)v.knocked=false
+    return v.pro?pro(v,v.pro,dt,i,m):easy(v,dt,i)
+  }
 }
 function pro(v:Vehicle,spec:Spec,dt:number,i:Input,m:Motor){
   const p=v.pos,angle=v.angle
@@ -180,10 +183,10 @@ function pro(v:Vehicle,spec:Spec,dt:number,i:Input,m:Motor){
   rear(v,dt,i)
   const drag=clip(v,speed,ground==='grass'||ground==='snow',m),nudge=(v.clip.right-v.clip.left)*Math.min(1,speed/12)*1.4
   proStep(v,spec,grounds[ground==='road'||ground==='solid'?winter?'winter':'summer':ground],{...i,input:i.steer,lift:v.lift,drag,nudge},dt)
+  v.skid=felt.skid
   const before=v.speed,step=advance(v,dt,angle)
   // advance changes the speed only on a hit, which also knocks the spin out of the car.
   if(v.speed!==before){felt.yaw*=.3;felt.wheel=v.speed}
-  v.skid=felt.skid
   return step
 }
 

@@ -9,7 +9,7 @@ import {bridgeHeight,deckHeight,deckHit} from './bridge.js'
 import {crossingBlocked,streamRails,streamY} from './crossings.js'
 import {iceHeight} from './iceTrack.js'
 import {ICE_LEVEL,pierHeight,pierWalkable} from './pier.js'
-import {sportsFence,sportsGrass,sportsPaving,sportsSolids,turfNet} from './sports.js'
+import {sportsFence,sportsGrass,sportsGravel,sportsPaving,sportsSolids,turfNet} from './sports.js'
 import {sawmillFences,sawmillSolids} from './sawmill.js'
 import {lots,type Profile} from './roads.js'
 import {barrier,contact,type Hit} from './collide.js'
@@ -22,7 +22,7 @@ const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255
 const frozen=(type:number)=>type===ice||type===streamIce
 const low='#ff0040'
 // Loose paving is pavement with some green in it.
-const paving=({surface}:Profile)=>surface==='asphalt'?pavement:'rgb('+pavement+',64,0)'
+const loose='rgb('+pavement+',64,0)',paving=({surface}:Profile)=>surface==='asphalt'?pavement:loose
 // The map is a half-metre raster in square tiles. A tile keeps the marks that touch it, in order, and is drawn on the one
 // canvas and read back on the first query after its last mark, so land nobody visits costs next to nothing.
 // A read back takes a millisecond or so: stamp obstacles in batches.
@@ -102,7 +102,7 @@ for(const side of [-1,1]){
   mark(band(routeStart,ringEnd,()=>0,s=>side*(kerbed(s)&&paved(s,side)?outer(s,side):Math.min(kerbOffset(s,side),outer(s,side)))),street)
 }
 const mouth=(s:number)=>junctions.some(j=>Math.abs(s-j)<6)
-mark(band(1001,1249,()=>4,()=>4.9),pavement)
+mark(band(1001,1249,()=>4,()=>4.9),loose)
 mark(band(1001,1249,s=>mouth(s)?6.5:4.9,()=>6.5),grass)
 for(const [from,to] of [...islands.map(c=>[c-6,c+6]),[1272,ringEnd]])mark(band(from,to,s=>island(s),s=>-island(s)),kerb)
 // Guard rails along the embankment over the stream.
@@ -121,6 +121,7 @@ plinth.arc(ring.x,ring.z,1.25,0,Math.PI*2)
 stamp(plinth,[[ring.x,ring.z]],'rgb('+solid+',0,0)',0)
 for(const [bearing,nose] of arms.slice(1))mark(splitterOutline(bearing,nose),kerb)
 for(const area of sportsPaving)mark(area,pavement)
+for(const area of sportsGravel)mark(area,loose)
 for(const area of sportsGrass)mark(area,grass)
 for(const footprint of [...town.buildings.filter(b=>!roofs.has(b[1])).map(b=>b[2]),...town.churches])mark(footprint,solid)
 

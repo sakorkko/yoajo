@@ -57,10 +57,10 @@ const shots = ['bank', 'reindeer']
 // The recordings of skidding tyres: how loud each is in a full slide.
 const skids = { 'skid-corner': .79, 'skid-handbrake': .71, 'skid-ice': .71, 'skid-snow': .93 }
 
-// Which of them a surface plays, and how hard for tyres sliding at an angle (0-1). The first .2 is silent, and the
-// handbrake skids on a straight too. Summer grass is silent.
+// Which of them a surface plays, and how hard for tyres sliding at an angle (0-1). The first .2 is silent, and so is
+// a turn at parking pace; the handbrake skids on a straight too. Summer grass is silent.
 export function skidMix(surface: SurfaceKind, winter: boolean, angle: number, speed: number, hand: boolean): { sound?: keyof typeof skids, skid: number } {
-  const v = Math.abs(speed), skid = Math.max(clamp((angle - .2) / .3) * clamp(v / 4), hand ? .45 * clamp(v / 8) : 0)
+  const v = Math.abs(speed), skid = Math.max(clamp((angle - .2) / .3) * clamp((v - 5) / 5), hand ? .45 * clamp(v / 8) : 0)
   if (surface === 'snow' || surface === 'grass') return winter ? { sound: 'skid-snow', skid } : { skid: 0 }
   return { sound: winter ? 'skid-ice' : 'skid-corner', skid }
 }
@@ -141,7 +141,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     source.start()
   }
 
-  let prefetched = false, locked = false, bank = 0, bankAt = -9, deerAt = -9
+  let prefetched = false, locked = false, heldAt = -9, bank = 0, bankAt = -9, deerAt = -9
 
   function update(state: SampleState) {
     const { rpm, speed, muted, vehicle, weather, sled, cues } = state
@@ -166,8 +166,10 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     loop('hover', vehicle === 'heli' ? .47 + .39 * lift + (state.throttle ? .13 : 0) : 0, mix, .2, .94 + .1 * lift + (state.throttle ? .03 : 0))
 
     const { sound, skid } = skidMix(state.surface ?? 'road', state.winter ?? true, cues?.skid ?? 0, cues?.tyres ? speed : 0, !!cues?.hand)
-    // On asphalt a handbrake slide has its own sound, and keeps it until the tyres grip again.
-    locked = !!cues?.hand || locked && (cues?.skid ?? 0) > .2
+    // On asphalt a handbrake slide has its own sound, and keeps it until the tyres grip again. After a mere tap the tail
+    // takes a moment to step out.
+    if (cues?.hand) heldAt = now
+    locked = now - heldAt < .4 || locked && (cues?.skid ?? 0) > .2
     for (const [name, level] of Object.entries(skids)) {
       const on = name === (locked && sound === 'skid-corner' ? 'skid-handbrake' : sound) ? skid : 0
       loop(name, level * on ** .8, bite, on ? .05 : .09, .9 + .08 * skid + .07 * clamp(Math.abs(speed) / 20))
@@ -210,8 +212,8 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   function silence() {
     const now = audio.currentTime
     bank = 0
-    // At once, or a slide would sound on for a moment wherever a teleport puts the player.
-    for (const name of Object.keys(skids)) loops.get(name)?.gain.gain.cancelScheduledValues(now).setValueAtTime(0, now)
+    // Fast, or a slide would sound on for a moment wherever a teleport puts the player.
+    for (const name of Object.keys(skids)) loops.get(name)?.gain.gain.setTargetAtTime(0, now, .004)
     vehicles.silence()
     master.gain.setTargetAtTime(0, now, .024)
   }

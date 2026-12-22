@@ -83,8 +83,9 @@ mark(town.stream,solid)
 for(const {coords,profile} of lots)mark(coords,paving(profile))
 // A raised path lies under the carriageways, so that the mouths crossing it stay level.
 for(const {line:{profile:{walk}},rows} of outlines)if(walk)mark([...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()],kerb)
-// The outline can fold over itself in a sharp bend, so the centreline is stroked too.
-for(const {line:{profile},rows} of outlines){
+// Stacked as they are drawn, so that a gravel lane ends under the street it joins. The outline can fold over itself in a
+// sharp bend, so the centreline is stroked too.
+for(const {line:{profile},rows} of [...outlines].sort((a,b)=>a.line.level-b.line.level)){
   const {half,shoulder}=profile
   mark(rows.map(r=>[r.x,r.z]),paving(profile),2*half)
   mark([...rows.map(r=>at(r,r.w+shoulder)),...rows.map(r=>at(r,-r.w-shoulder)).reverse()],paving(profile))

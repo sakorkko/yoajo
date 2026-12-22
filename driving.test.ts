@@ -513,6 +513,8 @@ test('gravel lanes are loose and streets are not',()=>{
   const loose=(name:string)=>{const [x,z]=town.roads.find(way=>way[1]===name)![2][1];return onGravel(x,z)}
   expect(['Romsinvaara','Kaasilantie'].map(loose)).toEqual([true,true])
   expect(['Hakalantie','Konepajantie'].map(loose)).toEqual([false,false])
+  // Paakkolantie where a gravel lane joins it.
+  expect(onGravel(-377.6,775.5)).toBe(false)
   // The school's gravel field and the turf beside it.
   expect([-25,25].map(n=>{const [x,z]=field.at(20,n);return onGravel(x,z)})).toEqual([true,false])
 })

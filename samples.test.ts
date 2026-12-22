@@ -23,6 +23,7 @@ test('tyres skid by surface, only past ordinary cornering or on the handbrake', 
   expect(skidMix('road', false, 0, 20, true).skid).toBeGreaterThan(.4)
   expect(skidMix('road', false, .6, 0, true).skid).toBe(0)
   expect(skidMix('road', false, .6, 5, false).skid).toBe(0)
+  expect(skidMix('road', false, 0, 3, true).skid).toBe(0)
   expect(skidMix('ice', true, .5, 20, false).sound).toBe('skid-ice')
   expect(skidMix('grass', true, .5, 20, false).sound).toBe('skid-snow')
   expect(skidMix('grass', false, .5, 20, true).skid).toBe(0)

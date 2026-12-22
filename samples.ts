@@ -58,9 +58,9 @@ const shots = ['bank', 'reindeer']
 const skids = { 'skid-corner': .79, 'skid-handbrake': .71, 'skid-ice': .71, 'skid-snow': .93 }
 
 // Which of them a surface plays, and how hard for tyres sliding at an angle (0-1). The first .2 is silent, and so is
-// a turn at parking pace; the handbrake skids on a straight too. Summer grass is silent.
+// parking pace; the handbrake skids on a straight too. Summer grass is silent.
 export function skidMix(surface: SurfaceKind, winter: boolean, angle: number, speed: number, hand: boolean): { sound?: keyof typeof skids, skid: number } {
-  const v = Math.abs(speed), skid = Math.max(clamp((angle - .2) / .3) * clamp((v - 5) / 5), hand ? .45 * clamp(v / 8) : 0)
+  const v = Math.abs(speed), skid = Math.max(clamp((angle - .2) / .3) * clamp((v - 5) / 5), hand ? .45 * clamp((v - 3) / 5) : 0)
   if (surface === 'snow' || surface === 'grass') return winter ? { sound: 'skid-snow', skid } : { skid: 0 }
   return { sound: winter ? 'skid-ice' : 'skid-corner', skid }
 }

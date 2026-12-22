@@ -75,7 +75,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
       v.speed=Math.abs(v.speed)>4?-Math.sign(v.speed)*Math.min(1.6,Math.abs(v.speed)*.09):0
     }
   }
-  v.knocked=!!hit&&v.skid<=.2||v.knocked&&(!!hit||v.skid>.2)
+  v.knocked=!!hit&&v.skid<=.2||v.knocked&&(!!hit||v.airborne||v.skid>.2)
   v.km+=Math.abs(step)*.001
 
   const floor=groundHeight(p.x,p.z,p.y,!!v.ride.skis)
@@ -167,8 +167,9 @@ const pedals:Roll=(v,dt,{gas,brake,hand},{speed,grass,slide,combo,steering})=>{
 function motorised(m:Motor,limit:number):Ride['step']{
   const easy=wheeled(motor(m),limit,3,12,true)
   return (v,dt,i)=>{
+    const step=v.pro?pro(v,v.pro,dt,i,m):easy(v,dt,i)
     if(i.hand)v.knocked=false
-    return v.pro?pro(v,v.pro,dt,i,m):easy(v,dt,i)
+    return step
   }
 }
 function pro(v:Vehicle,spec:Spec,dt:number,i:Input,m:Motor){

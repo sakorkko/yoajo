@@ -2,7 +2,7 @@ import {put} from './i18n.js'
 import {chime} from './eggSounds.js'
 
 // Which of the town's secrets the player has found, kept for good. Each lives in a module of its own that eggs.ts runs.
-const all=['santa','bath','fisher','ufo','monster','sled','gnomes'] as const
+const all=['santa','bath','fisher','ufo','monster','sled','tractor','gnomes'] as const
 export const GNOMES=10
 export type Secret=typeof all[number]|`gnome${number}`
 const found=new Set((localStorage.getItem('yoajo.secrets')??'').split(',').filter(Boolean))

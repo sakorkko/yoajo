@@ -159,7 +159,8 @@ a{color:inherit}
 #rides{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:12px 0}
 #rides button{background:#1b2b42;color:white;padding:10px 0;font-weight:800;border-radius:6px}
 #lynx{grid-column:span 2}
-#lynx:has(+:not([hidden])){grid-column:auto}
+#lynx:has(~:not([hidden])){grid-column:auto}
+#potkuri:not([hidden])+#tractor{grid-column:1/-1}
 #rides button[aria-pressed=true]{color:#0a1422;background:var(--accent)}
 #garage p{margin:18px 0 8px}
 #garage div:not(.label){display:flex;gap:7px}
@@ -243,7 +244,8 @@ a{color:inherit}
  #garage{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));left:calc(12px + env(safe-area-inset-left));width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));max-height:48dvh;transform:none;padding:10px 8px}
  #garage #rides{grid-template-columns:repeat(4,1fr);margin:6px 0;gap:5px}
  #garage #lynx{grid-column:auto}
- #garage #potkuri{grid-column:1/-1}
+ #garage #potkuri,#garage #tractor{grid-column:1/-1}
+ #garage #potkuri:has(+:not([hidden])),#garage #potkuri:not([hidden])+#tractor{grid-column:span 2}
  #garage div:not(.label){display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;padding:4px;margin:0 -4px}
  #garage div:not(.label)::-webkit-scrollbar{display:none}
  #garage div:not(.label) button{flex:0 0 40px;width:40px;height:40px}
@@ -258,7 +260,8 @@ a{color:inherit}
  #garage h1{display:none}
  #garage #rides{grid-template-columns:repeat(4,1fr);margin:6px 0}
  #garage #lynx{grid-column:auto}
- #garage #potkuri{grid-column:1/-1}
+ #garage #potkuri,#garage #tractor{grid-column:1/-1}
+ #garage #potkuri:has(+:not([hidden])),#garage #potkuri:not([hidden])+#tractor{grid-column:span 2}
  #garage p{margin:6px 0 4px}
  #garage div:not(.label){gap:4px}
  #done{margin-top:10px}

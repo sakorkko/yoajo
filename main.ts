@@ -10,7 +10,7 @@ import {day,daylight,fadeAll,setDay} from './daytime.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
-import {bays,graves,guardRails,streetLamps,trees,yardProps} from './placement.js'
+import {bays,graves,guardRails,standTractor,streetLamps,trees,yardProps} from './placement.js'
 import {addNature} from './nature.js'
 import {ground,landCover,townBounds,bounds} from './stage.js'
 import {streets} from './streets.js'
@@ -35,7 +35,8 @@ import {addEggs} from './eggs.js'
 import {hush} from './eggSounds.js'
 import {drop} from './santa.js'
 import {createPotkuri} from './potkuri.js'
-import {has,whenFound} from './secrets.js'
+import {createTractor,parkTractor} from './tractor.js'
+import {find,has,whenFound,type Secret} from './secrets.js'
 import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
@@ -46,7 +47,7 @@ import {createSnowFx} from './snowfx.js'
 import * as driving from './driving.js'
 import {body as felt} from './pro.js'
 import './tuning.js'
-import {canEnterCar,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
+import {canEnterCar,carOffset,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest}=driving
 import {altitude} from './elevation.js'
 import {bridgeHeight} from './bridge.js'
@@ -163,6 +164,7 @@ scenery(scene,models,bays)
 addYards(scene,models,yardProps)
 addPalju(scene,models)
 addGraves(scene,graves)
+const tractor=parkTractor(scene,models)
 addSmoke(scene,[...chimneys,paljuFlue])
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)
@@ -230,6 +232,7 @@ const builders:Record<RideName,()=>Promise<RideModel>>={
   skidoo:()=>buildSled('skidoo',.42),
   lynx:()=>buildSled('lynx',.381),
   potkuri:async()=>createPotkuri(models),
+  tractor:async()=>createTractor(await loadCar('tractor') as T.Group,brakes),
 }
 const rideLoads=new Map<RideName,Promise<void>>()
 async function buildRide(name:RideName,warm:boolean){
@@ -291,6 +294,7 @@ function applyRide(name:RideName){
     if(m)m.group.visible=id===name
     el(id).setAttribute('aria-pressed',String(id===name))
   }
+  tractor.visible=name!=='tractor';standTractor(tractor.visible)
   repaint?.()
   const {options,wide,nos}=v.ride
   el('nosBar').toggleAttribute('hidden',!nos)
@@ -315,7 +319,9 @@ async function selectRide(name:RideName){
   el(name).removeAttribute('aria-busy')
 }
 for(const name of rideNames)el(name).onclick=()=>selectRide(name)
-whenFound('sled',()=>el('potkuri').hidden=false)
+// Rides that are in the garage only once they have been found in the town.
+const unlocked:Partial<Record<RideName,Secret>>={potkuri:'sled',tractor:'tractor'}
+for(const [name,secret] of Object.entries(unlocked))whenFound(secret,()=>el(name).hidden=false)
 function selectLivery(green:boolean){
   bus.livery(green)
   put(el('livery'),green?'green':'cream')
@@ -449,16 +455,29 @@ function updateHints(){
     put(el('handbrake'),words.hand)
   }
 }
+// What the walker can get into, the nearer of the player's own ride and the farm's tractor while it stands there.
+const parked={pos:tractor.position,angle:-tractor.rotation.y,ride:rides.tractor}
+const away=(ride:typeof parked)=>carOffset(walker.pos.x,walker.pos.z,ride).d
+const reachable=()=>[v,...tractor.visible?[parked]:[]].filter(ride=>canEnterCar(walker,ride)).sort((a,b)=>away(a)-away(b))[0]
+async function takeTractor(){
+  pendingRide='tractor'
+  await ensureRide('tractor')
+  if(reachable()!==parked)return
+  find('tractor')
+  applyRide('tractor')
+  v.pos.copy(parked.pos);v.angle=parked.angle
+  board(true)
+}
 function canLeave(){
   return !v.airborne&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
 }
 function updateActionHint(){
-  const tub=walker.active&&(bath.on||bath.near(walker)),ready=tub||(walker.active?canEnterCar(walker,v):canLeave())
+  const tub=walker.active&&(bath.on||bath.near(walker)),to=reachable(),ready=tub||(walker.active?to:canLeave())
   const hint=el('hint'),footBtn=el('foot')
   const show=ready&&!mode.open
   hint.hidden=!show
   if(show){
-    const label=tub?bath.on?'getUp':'bathe':v.ride.words[walker.active?'on':'off']
+    const label=tub?bath.on?'getUp':'bathe':to?to.ride.words.on:v.ride.words.off
     if(hint.dataset.i18n!==label)put(hint,label)
   }
   footBtn.hidden=!ready
@@ -473,14 +492,14 @@ function board(force=false){
 function toggleFoot(){
   if(bath.on){bath.leave(walker);updateHints()}
   else if(walker.active&&bath.near(walker)){mode.clean();bath.enter(walker);updateHints()}
-  else if(walker.active)board()
+  else if(walker.active)reachable()===parked?takeTractor().catch(console.error):board()
   else if(canLeave()&&exitCar(walker,v)){
     mode.clean();started=true;updateHints()
   }
 }
 el('foot').onclick=toggleFoot
 const initialRide=(localStorage.getItem('yoajo.ride')||'coupe') as RideName
-const startName:RideName=rideNames.includes(initialRide)&&(initialRide!=='potkuri'||has('sled'))?initialRide:'coupe'
+const startName:RideName=rideNames.includes(initialRide)&&(!unlocked[initialRide]||has(unlocked[initialRide]))?initialRide:'coupe'
 pendingRide=startName
 await ensureRide(startName,false)
 applyRide(startName)
@@ -825,6 +844,8 @@ function render(dt:number){
   trial.update(dt,v,camera)
   const locked=Boolean(trial.target())
   if(locked!==trialLocked){trialLocked=locked;photoBtn.disabled=locked}
+  // Loaded ahead, so that climbing in takes no wait.
+  if(walker.active&&tractor.visible&&walker.pos.distanceTo(tractor.position)<40)ensureRide('tractor').catch(()=>{})
   updateActionHint()
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)

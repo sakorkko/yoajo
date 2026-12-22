@@ -136,7 +136,8 @@ const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=
 // How deep each front corner, `hw` to the side and `front` ahead, is in a winter snowbank, and how hard that holds the
 // ride back, in m/s².
 // `fade` and `air` are what the push loses with speed and its square, which sets the top speed.
-type Motor={push:number,fade:number,air:number,turn:number,drift:number,hw:number,front:number}
+// `rough` is how much of the drag of soft ground and snowbanks it feels, all of it unless given.
+type Motor={push:number,fade:number,air:number,turn:number,drift:number,hw:number,front:number,rough?:number}
 function clip(v:Vehicle,speed:number,soft:boolean,{hw,front}:Motor){
   const {x,z}=v.pos,c=Math.cos(v.angle),s=Math.sin(v.angle)
   const depth=(side:number)=>{
@@ -148,10 +149,10 @@ function clip(v:Vehicle,speed:number,soft:boolean,{hw,front}:Motor){
 }
 
 const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand,shift},{speed,grass,ice,slide,combo,steering})=>{
-  const bankDrag=clip(v,speed,grass,m)
+  const rough=m.rough??1,bankDrag=clip(v,speed,grass,m)*rough
   const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:m.push-speed*m.fade+(v.boost?6:0)):0
   const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
-  const drag=(hand?handDrag:.84)+speed*speed*m.air+(grass?1.2+speed*.19:0)+bankDrag
+  const drag=(hand?handDrag:.84)+speed*speed*m.air+(grass?1.2+speed*.19:0)*rough+bankDrag
   v.speed=clamp(v.speed+push*(ice?.45:1)*dt,-9,75)
   v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
   const turn=steering*Math.sign(v.speed)*Math.min(speed*m.turn,v.ride.pivot,22/Math.max(1,speed))
@@ -281,6 +282,8 @@ const geared:Ride['engine']=(v,i)=>{
 const body=(l:number,r:number,n:number)=>Array.from({length:n+1},(_,i)=>[(l-r)*(2*i/n-1),r])
 const spray:Spray={rate:34,gas:1,back:0,kick:.16,fan:1.15,lift:1,wide:.2,life:1,size:.38,alpha:1,tail:[.68,2.35]}
 
+// 40 km/h on the road and nearly that across a field or through snow. Shift lifts the bucket, not the front wheels.
+const haul=motorised({push:5,fade:.37,air:.0004,turn:.25,drift:.3,hw:.9,front:1.3,rough:.25},.6)
 const saloon:Motor={push:9.3,fade:.1,air:.0027,turn:.217,drift:.33,hw:.82,front:1.35}
 const car:Ride={
   discs:body(2.15,.9,5),height:1.9,box:{w:.97,nose:2.22,tail:2.22},door:.1,
@@ -300,7 +303,7 @@ const sled:Ride={
 }
 // The bus keeps the wheelie.
 const fast:Ride={...car,nos:true,words:{...car.words,prompt:'promptCar',controls:'controlsCar',shift:'nos'}}
-export type RideName='coupe'|'w124'|'felicia'|'trike'|'bus'|'heli'|'skidoo'|'lynx'|'potkuri'
+export type RideName='coupe'|'w124'|'felicia'|'trike'|'bus'|'heli'|'skidoo'|'lynx'|'potkuri'|'tractor'
 export const rides:Record<RideName,Ride>={
   // 250 km/h, on five gears.
   coupe:{...fast,step:motorised({...saloon,fade:.05,air:.00104},.76),gears:[50,5],pro:specs.coupe},
@@ -342,5 +345,13 @@ export const rides:Record<RideName,Ride>={
     words:{resume:'resumeRide',prompt:'promptKick',controls:'controlsKick',shift:'run',hand:'brake',on:'getOn',off:'getOff'},
     step:wheeled(kicks,.6,2,6,true),
     engine:(v,{gas})=>({rpm:Math.min(1,kmh(v)/36),gear:1,label:'P',throttle:gas&&v.rpm<KICK}),
+  },
+  tractor:{
+    // From the linkage at the back to the rim of the bucket.
+    ...car,discs:Array.from({length:6},(_,i)=>[.82*i-1.25,1.14]),height:3,box:{w:1.13,nose:4,tail:2.4},door:-.3,
+    pivot:1.5,room:{gap:5.2,hold:5.8,side:1.2},
+    spray:{...spray,wide:.32,size:.55,tail:[.85,2.1]},shadow:[1.2,1.3],squash:.3,options:[],
+    words:{...car.words,prompt:'promptTractor',controls:'controlsTractor',shift:'bucket'},
+    step:(v,dt,i)=>haul(v,dt,{...i,shift:false}),gears:[10,4],
   },
 }

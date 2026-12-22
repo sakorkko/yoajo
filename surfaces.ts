@@ -12,7 +12,7 @@ import {ICE_LEVEL,pierHeight,pierWalkable} from './pier.js'
 import {sportsFence,sportsGrass,sportsGravel,sportsPaving,sportsSolids,turfNet} from './sports.js'
 import {sawmillFences,sawmillSolids} from './sawmill.js'
 import {lots,type Profile} from './roads.js'
-import {barrier,contact,type Hit} from './collide.js'
+import {barrier,contact,type Hit,type Solid} from './collide.js'
 import {winter} from './season.js'
 import type {Ride} from './rides.js'
 
@@ -160,12 +160,17 @@ for(const [,name,[[x,z],[u,v]]] of town.buildings){
   if(model)for(const [a,b,width,depth,low] of landmarks[model].solids??[])obstacle(x+a*cos-b*sin,z-a*sin-b*cos,width,depth,-yaw,low)
 }
 // Oriented solid boxes that exist only while `winter` is true (parked snowmobiles, snow piles).
-const winterBoxes:{x:number,z:number,hw:number,hd:number,c:number,s:number}[]=[]
-export function winterObstacle(x:number,z:number,width:number,depth:number,angle=0){
-  winterBoxes.push({x,z,hw:width/2,hd:depth/2,c:Math.cos(angle),s:Math.sin(angle)})
+type Box={x:number,z:number,hw:number,hd:number,c:number,s:number}
+const box=([x,z,width,depth,angle=0]:Solid):Box=>({x,z,hw:width/2,hd:depth/2,c:Math.cos(angle),s:Math.sin(angle)})
+const winterBoxes:Box[]=[],movable=new Set<Box>()
+export function winterObstacle(...solid:Solid){winterBoxes.push(box(solid))}
+/** A solid box that comes and goes. The function it returns puts it there or takes it away. */
+export function movableObstacle(...solid:Solid){
+  const b=box(solid)
+  return (there:boolean)=>{there?movable.add(b):movable.delete(b)}
 }
-function winterHit(x:number,z:number,r:number):Hit|undefined{
-  for(const b of winterBoxes){
+function boxHit(boxes:Iterable<Box>,x:number,z:number,r:number):Hit|undefined{
+  for(const b of boxes){
     const dx=x-b.x,dz=z-b.z,lx=dx*b.c+dz*b.s,lz=-dx*b.s+dz*b.c
     const cx=Math.max(-b.hw,Math.min(b.hw,lx)),cz=Math.max(-b.hd,Math.min(b.hd,lz))
     const rx=lx-cx,rz=lz-cz,d2=rx*rx+rz*rz
@@ -247,7 +252,7 @@ export function disc(x:number,z:number,r:number,y?:number,height?:number,bank=In
   const above=frozen(type)||y!==undefined&&y>(bridgeHeight(x,z,y)??altitude(x,z)-.7)+2.5
   const hit=contact(x,z,r,above)??deckHit(x,z,r,y,height)
   if(hit)return hit
-  if(winter&&!above){const wh=winterHit(x,z,r);if(wh)return wh}
+  if(!above){const box=boxHit(movable,x,z,r)??(winter?boxHit(winterBoxes,x,z,r):undefined);if(box)return box}
   if(type>kerb||crossingBlocked(x,z,y,height,r)||bank<Infinity&&!frozen(type)&&groundHeight(x,z,y)>bank)return stop
 }
 

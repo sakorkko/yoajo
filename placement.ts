@@ -8,7 +8,7 @@
 import {churchSolids} from './churches.js'
 import {crossingSolids} from './crossings.js'
 import {nearest} from './driving.js'
-import {farmSolids} from './farm.js'
+import {farmSolids,tractorSolid} from './farm.js'
 import {kmarketBackSolids} from './kmarketBack.js'
 import {mastSolid} from './mast.js'
 import {graveSolids,placeGraves} from './graves.js'
@@ -18,7 +18,7 @@ import {parkCars} from './scenery.js'
 import {parkingLampSolids} from './sports.js'
 import {railwaySolids} from './railway.js'
 import {fishermanSolids} from './river.js'
-import {obstacle,region,winterObstacle} from './surfaces.js'
+import {movableObstacle,obstacle,region,winterObstacle} from './surfaces.js'
 import {placeLamps,placeRails} from './townProps.js'
 import {loadTrees} from './trees.js'
 import {placeYardProps} from './yards.js'
@@ -37,6 +37,10 @@ for(const {solid} of guardRails)if(solid)obstacle(...solid)
 for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...farmSolids])obstacle(...solid)
 for(const {car} of bays)if(car)obstacle(...car.solid)
 for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids])obstacle(...solid)
+
+// Takes the farm's tractor out of the way while the player has it.
+export const standTractor=movableObstacle(...tractorSolid)
+standTractor(true)
 
 export const graves=placeGraves()
 for(const solid of graveSolids(graves))obstacle(...solid)

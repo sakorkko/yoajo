@@ -17,12 +17,12 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `models.ts` merges each model into one geometry per material, so scenery can instance it. A material named `paint` is white in the model and tinted per instance (see `scenery.ts`).
 - A first line `# uses parts/<name>.sculta` puts that file of shared definitions before the model; preview such a model with `cat models/parts/car.sculta models/car-suv.sculta | pnpm exec sculta eval --scene --render preview.png --view quad -`.
 - Traffic lights the lenses named `headglow` and `tailglow` (`traffic.ts`); parked vehicles leave them out.
-- The player cars, `models/r32.sculta`, `w124.sculta` and `felicia.sculta`, keep their node trees instead: `car.ts` swaps their materials by name (`paint`, `glass`, lamp materials) and spins and steers the `wheel_*` groups, which are pivoted at the hubs.
+- The player cars, `models/r32.sculta`, `w124.sculta` and `felicia.sculta`, keep their node trees instead: `car.ts` swaps their materials by name (`paint`, `glass`, lamp materials) and spins and steers the `wheel_*` groups, which are pivoted at the hubs. `models/tractor.sculta` does the same for `tractor.ts`, loader included, and the farm shows it baked like any prop.
 
 ## Player rides
 
 - `rides.ts` describes every ride without models or the page: footprint, handling, engine, snow spray and hint wording. The vehicle carries it as `v.ride`; read a fact from there instead of asking which ride it is.
-- The visible half is a `RideModel` (`rideModel.ts`), built in `car.ts` (cars and trike), `bus.ts`, `heli.ts` and `skidoo.ts`. `main.ts` picks the builder; its comment lists what a new ride needs.
+- The visible half is a `RideModel` (`rideModel.ts`), built in `car.ts` (cars and trike), `bus.ts`, `heli.ts`, `skidoo.ts`, `potkuri.ts` and `tractor.ts`. `main.ts` picks the builder; its comment lists what a new ride needs.
 - `tune` in `pro.ts` holds the multipliers that the panel on J (`tuning.ts`) sets while driving. To keep values someone copied from it, multiply them into the constants they scale and leave `tune` at 1.
 
 ## Player mode
@@ -36,7 +36,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Secrets
 
-- `eggs.ts` runs the hidden extras, one module each, and says what they are given every frame; the tub (`bath.ts`) and the kick-sled ride are wired in `main.ts`. `secrets.ts` keeps which are found: call `find`, which only chimes (no messages on screen), and unlock with `whenFound`.
+- `eggs.ts` runs the hidden extras, one module each, and says what they are given every frame; the tub (`bath.ts`) and the kick-sled and tractor rides are wired in `main.ts`, where `unlocked` names the secret that puts a ride in the garage. `secrets.ts` keeps which are found: call `find`, which only chimes (no messages on screen), and unlock with `whenFound`.
 - To see Joulupukki at once, open the page with `?joulupukki` on a winter night. Clear `yoajo.secrets` in localStorage to start over.
 - Secrets add no lights to the scene, since that recompiles every material: use emissive or additive materials. Keep them away from the churchyard.
 
@@ -47,7 +47,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - Read the map through `town.ts`, which types the JSON's tuples.
 - Driving collides against a canvas raster of the map (`surfaces.ts`), which is why `driving.test.ts` runs in headless Chromium.
 - `placement.ts` places everything that stands on top of the map (trees, lamps, guard rails, parked cars, yard clutter) in one order and completes the collision world on import, before anything is drawn. A test that drives or walks through town imports it.
-- To add a solid prop, state its position and its box once, as plain data (`Solid` in `collide.ts`) in the module that draws it, and stamp it in `placement.ts`. Drawing code reads that data and never calls `obstacle()`. Parts of a modelled building go in `landmarks.ts` instead.
+- To add a solid prop, state its position and its box once, as plain data (`Solid` in `collide.ts`) in the module that draws it, and stamp it in `placement.ts`. Drawing code reads that data and never calls `obstacle()`. One that can leave, like the farm's tractor, is a `movableObstacle`. Parts of a modelled building go in `landmarks.ts` instead.
 - Modules that `placement.ts` imports take the loaded `models` as a parameter and import only their type: importing `models.ts` starts the downloads and needs the loading screen. Import cycles are bugs; `placement.test.ts` imports the once cyclic modules first.
 
 ## Style

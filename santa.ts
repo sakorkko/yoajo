@@ -3,7 +3,7 @@ import {abs,attribute,cameraPosition,cos,exp,float,fract,hash,instanceIndex,leng
 import {day} from './daytime.js'
 import {nearest} from './driving.js'
 import type {Egg,Models,Moment} from './eggs.js'
-import {bell} from './eggSounds.js'
+import {loop} from './eggSounds.js'
 import {altitude} from './elevation.js'
 import {winter} from './season.js'
 import {find} from './secrets.js'
@@ -149,7 +149,7 @@ export function addSanta(scene:T.Scene,models:Models):Egg{
   box.visible=shower.visible=false
   scene.add(team,box,shower)
 
-  let ring=0
+  let bells:AudioParam|undefined
   return now=>{
     const {dt,camera}=now,{x,y,z}=box.position,opened=santa.step(now),{flight:f,gift:g}=santa
     team.visible=!!f
@@ -157,13 +157,10 @@ export function addSanta(scene:T.Scene,models:Models):Egg{
       const t=performance.now()/1000
       team.position.set(f.x,f.y+Math.sin(t*1.1)*.7,f.z)
       team.rotation.set(Math.cos(t*1.1)*.03+Math.atan(f.climb/SPEED)*.7,-Math.atan2(f.dx,-f.dz),Math.sin(t*.7)*.05)
-      const near=1-camera.position.distanceTo(team.position)/300
-      // Before the first key or click the browser would save the bells up and play them all at once.
-      if((ring-=dt)<0&&near>0&&navigator.userActivation?.hasBeenActive){
-        ring=.13+(Math.random()<.2?.12:0)
-        bell(2050+Math.random()*750,.05*near*near,0,.28)
-      }
+      // The browser plays nothing before the first key or click.
+      if(navigator.userActivation?.hasBeenActive)bells??=loop('sleigh-bells')
     }
+    if(bells)bells.value=f?.5*Math.max(0,1-camera.position.distanceTo(team.position)/300)**2:0
     box.visible=!!g
     if(g){box.position.set(g.x,g.y,g.z);box.rotation.set(g.t<1?.12*Math.sin(g.t*g.time*1.7):0,g.t*5,0)}
     if(opened){shower.position.set(x,y,z);burst.value=0;shower.visible=true;find('santa')}

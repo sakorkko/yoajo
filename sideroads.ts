@@ -2,7 +2,8 @@ import * as T from 'three/webgpu'
 import {attribute,float,mix,mx_noise_float,normalMap,positionLocal,positionWorld,smoothstep,texture,uv,vec3} from 'three/tsl'
 import {snow,white} from './season.js'
 import {altitude} from './elevation.js'
-import {bridgeHeight} from './bridge.js'
+import {bridgeHeight,deckHeight} from './bridge.js'
+import {crossingHeight} from './crossings.js'
 import {lines,lots,type Rgb} from './roads.js'
 import {arms,bankGrid,outer,point,type ground,ring,ringEnd,routeStart,section} from './stage.js'
 
@@ -226,7 +227,7 @@ function bankClearance(x:number,z:number,self:number){
 }
 // How far inside something higher that hides it the point is: the main route, the bridge, a lot or another road.
 function depthUnder(x:number,z:number,self:number,level:number,rank:number){
-  if(bridgeHeight(x,z,rank<2?29:undefined)!==undefined)return 9
+  if((deckHeight(x,z)??crossingHeight(x,z,rank<2?29:undefined))!==undefined)return 9
   let depth=19-Math.hypot(x-ring.x,z-ring.z)
   if(level<2.99&&inLot(x,z))depth=Math.max(depth,.6)
   const list=cellAt(x,z)

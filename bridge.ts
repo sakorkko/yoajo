@@ -1,9 +1,10 @@
 import * as T from 'three/webgpu'
 import {altitude} from './elevation.js'
-import {crossingHeight} from './crossings.js'
+import {crossingDecks,crossingHeight} from './crossings.js'
+import {railwayDecks} from './railway.js'
+import type {Deck,Hit} from './collide.js'
 import {paint} from './stage.js'
 import town from './town.js'
-import {ICE_LEVEL} from './pier.js'
 import {waterMaterial} from './water.js'
 
 // OSM 207839484 runs west to east. Positive lateral offsets face downstream.
@@ -25,21 +26,52 @@ function deck(s:number){
   const t=(s-start)/(end-start)
   return west+(east-west)*t+1.8*Math.sin(Math.PI*t)+1.2*T.MathUtils.smoothstep(Math.min(s-start,(end-s)*1.5),0,21)
 }
-export const rails=[-3.99,3.99].map(o=>[start,end].map(s=>{
-  const {x,z}=at(s,o,0)
-  return [x,z]
-}))
+const siltatie:Deck={
+  x:x0,z:z0,ux,uz,from:start,to:end,left:-5.88,right:4.35,rails:[-5.87,-3.99,3.99],top:deck,depth:1.96,
+  piers:Array.from({length:22},(_,i)=>({s:Math.floor(i/2)*span/10,o:i%2?2.7:-2.7,along:1.68,across:2.1})),
+}
+const decks=[siltatie,...crossingDecks,...railwayDecks]
+// This far below a deck one still climbs onto it; from further down one passes beneath.
+const step=1.5
+const local=(d:Deck,x:number,z:number)=>[(x-d.x)*d.ux+(z-d.z)*d.uz,(z-d.z)*d.ux-(x-d.x)*d.uz]
 
-// Pier footprints, which stand in the ice when the river freezes.
-export const piers=Array.from({length:22},(_,i)=>[[-.84,-1.05],[.84,-1.05],[.84,1.05],[-.84,1.05]].map(([a,b])=>{
-  const {x,z}=at(Math.floor(i/2)*span/10+a,(i%2?2.7:-2.7)+b,0)
-  return [x,z]
-}))
-
+/** The surface of the bridge deck at a point, for whoever is at height `y` or, without it, for the ground's own traffic. */
+export function deckHeight(x:number,z:number,y?:number){
+  for(const d of decks){
+    const [s,o]=local(d,x,z)
+    if(s<d.from||s>d.to||o<d.left||o>d.right)continue
+    const top=d.top(s)
+    if(y===undefined?!d.aloft:y>top-step)return top+(d===siltatie&&o<-3.8?.16:0)
+  }
+}
 export function bridgeHeight(x:number,z:number,y?:number){
-  const s=(x-x0)*ux+(z-z0)*uz,o=(z-z0)*ux-(x-x0)*uz
-  if(s>=start&&s<=end&&o>=-5.8&&o<=4.5&&(y===undefined||y>ICE_LEVEL))return deck(s)+(o<-3.8?.16:0)
-  return crossingHeight(x,z,y)
+  return deckHeight(x,z,y)??crossingHeight(x,z,y)
+}
+
+/** What a disc meets of a bridge: its railings up on the deck, or its piers and too low a deck beneath it. */
+export function deckHit(x:number,z:number,r:number,y?:number,height=1.9):Hit|undefined{
+  for(const d of decks){
+    const [s,o]=local(d,x,z)
+    if(s<d.from-r||s>d.to+r||o<d.left-r||o>d.right+r)continue
+    const top=d.top(T.MathUtils.clamp(s,d.from,d.to))
+    const meet=(ds:number,off:number,reach:number,wall:boolean):Hit|undefined=>{
+      const l=Math.hypot(ds,off)
+      if(l<reach)return {nx:l?(ds*d.ux-off*d.uz)/l:-d.uz,nz:l?(ds*d.uz+off*d.ux)/l:d.ux,depth:reach-l,wall}
+    }
+    if(y===undefined?!d.aloft:y>top-step){
+      if(y===undefined||y<=top+2.5)for(const rail of d.rails){
+        const hit=meet(s-T.MathUtils.clamp(s,d.from,d.to),o-rail,r+.16,false)
+        if(hit)return hit
+      }
+    }else if(y!==undefined){
+      if(y+height>top-d.depth)return {nx:0,nz:0,depth:0}
+      for(const p of d.piers){
+        const a=s-p.s,b=o-p.o
+        const hit=meet(a-T.MathUtils.clamp(a,-p.along/2,p.along/2),b-T.MathUtils.clamp(b,-p.across/2,p.across/2),r,true)
+        if(hit)return hit
+      }
+    }
+  }
 }
 
 export function addBridge(scene:T.Scene,lamps:T.Vector3[],asphalt:T.Material){
@@ -93,10 +125,10 @@ export function addBridge(scene:T.Scene,lamps:T.Vector3[],asphalt:T.Material){
       for(let k=0;k<16;k++)box(a+k*step/16,o,base+(k%8?.73:.6),k%8?.022:.08,k%8?.92:1.2,k%8?.035:.1,white)
     }
   }
+  for(const {s,o,along,across} of siltatie.piers)box(s,o,-7,along,9.6,across,concrete)
   for(let i=0;i<=10;i++){
     const s=i*span/10
     box(s,-.68,-2.14,1.9,.61,9.7,concrete)
-    for(const side of [-1,1])box(s,side*2.7,-7,1.68,9.6,2.1,concrete)
     box(s,-.68,.006,.12,.02,8.92,0x303743)
   }
   for(let i=0;i<=bays;i++){

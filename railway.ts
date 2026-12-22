@@ -4,7 +4,7 @@ import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {paint} from './stage.js'
 import {frost} from './season.js'
-import type {Solid} from './collide.js'
+import type {Deck,Solid} from './collide.js'
 import town from './town.js'
 
 // The Oulu–Rovaniemi railway past Tervola station: the main line south to north, its siding and the yard track as in OSM.
@@ -57,15 +57,18 @@ const platforms=town.platforms.flatMap(line=>line.slice(1).map(([u,v],i)=>{
   return {x,z,ux:(u-x)/length,uz:(v-z)/length,length}
 }))
 const platformTop=.36-drop.land
-/** The height of a station platform, or of the bridge over Siltatie for whoever is up on it. */
-export function railwayHeight(x:number,z:number,y?:number){
+/** The bridges to stand on, for whoever is up there. */
+export const railwayDecks:Deck[]=decks.map(({x,z,ux,uz,half,left,right,piers,rows,y})=>({
+  x,z,ux,uz,from:-half-1.5,to:half+1.5,left,right,rails:[left+.1,right-.1],top:()=>y+.2,depth:1.45,aloft:true,
+  piers:piers.flatMap(s=>rows.map(o=>({s,o,along:.9,across:.9}))),
+}))
+/** The height of a station platform. */
+export function railwayHeight(x:number,z:number){
   if(x<-690||x>-480||z<-40||z>420)return
   for(const {x:a,z:b,ux,uz,length} of platforms){
     const s=(x-a)*ux+(z-b)*uz
     if(s>=0&&s<=length&&Math.abs((z-b)*ux-(x-a)*uz)<=1.2)return altitude(x,z)+platformTop
   }
-  const b=decks[0],s=(x-b.x)*b.ux+(z-b.z)*b.uz,o=(z-b.z)*b.ux-(x-b.x)*b.uz
-  if(y!==undefined&&y>b.y-1.5&&Math.abs(s)<b.half+2&&o>b.left&&o<b.right)return b.y+.2
 }
 
 // Masts of the overhead line every 55 m, on the east side but behind the platform and clear of the bridges.
@@ -73,10 +76,7 @@ const masts=main.filter((row,i)=>i%11===4&&!row.bridged).map(row=>{
   const out=platforms.some(p=>Math.hypot(p.x+p.ux*p.length/2-row.x,p.z+p.uz*p.length/2-row.z)<p.length/2+5)?5.4:3.1
   return {row,out,x:row.x+out*row.nx,z:row.z+out*row.nz}
 })
-export const railwaySolids:Solid[]=[
-  ...masts.map(({x,z}):Solid=>[x,z,.4,.4]),
-  ...decks.flatMap(b=>b.piers.flatMap(s=>b.rows.map((o):Solid=>[...spot(b,s,o),.9,.9]))),
-]
+export const railwaySolids=masts.map(({x,z}):Solid=>[x,z,.4,.4])
 
 export function addRailway(scene:T.Scene){
   // Ballast and sleepers are one repeating texture, 5.2 m across and two sleepers long.

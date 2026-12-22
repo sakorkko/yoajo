@@ -95,3 +95,11 @@ test('reindeer herds stay small, on outer roads, and solid in both seasons', () 
   setWinter(false)
   expect(deerContact(vehicle, dx, dz)).toBeTruthy()
 })
+
+test('traffic on the bridge passes over a car on the ice below', () => {
+  const t = traffic(new T.Scene(), [new T.Group()]), p = t.plough()!
+  vehicle.pos.set(p.x, p.y - 9, p.z)
+  vehicle.speed = 6
+  t.step(1 / 120, vehicle, nearest)
+  expect(vehicle.speed).toBe(6)
+})

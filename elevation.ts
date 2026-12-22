@@ -496,10 +496,13 @@ function terrain(x: number, z: number) {
   )
 }
 
-// Keskustie crosses the stream on an embankment over a culvert, and Paakkolantie and its path cross Kaisajoki on one; Itäpuolentie spans the stream on an open
+// Keskustie crosses the stream on an embankment over a culvert. Itäpuolentie spans the stream on an open
 // bridge with a separate west footbridge, so its profile still bridges the gap while the channel stays open.
-const fills = [[1077.6, -130.2, -.554, .8325, 23, 6.55], [-305, 586, .377, .926, 23, 9]]
+const fills = [[1077.6, -130.2, -.554, .8325, 23, 6.55]]
 const culverts = [...fills, [1286.5, -50.05, .3145, -.9493, 24, 15]]
+// The bridges over Kaisajoki: Paakkolantie's with its path's, and Nelostie's. The survey has the river there instead, so
+// the last number, estimated from the embankments, holds their roads up.
+const spans = [[-305, 586, .377, .926, 24.5, 9, 32.2], [-1275.65, 1030.8, .0898, .996, 19.5, 5, 34.8]]
 export function culvert(x: number, z: number, along = 0, across = 0, onlyFill = false) {
   return (onlyFill ? fills : culverts).some(([cx, cz, ux, uz, length, width]) =>
     Math.abs(ux * (x - cx) + uz * (z - cz)) < length + along && Math.abs(uz * (x - cx) - ux * (z - cz)) < width + across)
@@ -611,6 +614,14 @@ for (let j = 0; j < gh; j++) {
     if (cut > .01) open[row + i] = Math.min(open[row + i], 1 - cut)
   }
 }
+// The ground keeps its survey under the bridges' decks, up to their abutments.
+for (const [x, z, ux, uz, length] of spans) {
+  const i0 = Math.round((x - gx) / cell), j0 = Math.round((z - gz) / cell)
+  for (let j = j0 - 16; j <= j0 + 16; j++) for (let i = i0 - 16; i <= i0 + 16; i++) {
+    const dx = gx + i * cell - x, dz = gz + j * cell - z
+    if (Math.abs(ux * dx + uz * dz) < length - 8 && Math.abs(uz * dx - ux * dz) < 24) open[j * gw + i] = 0
+  }
+}
 // Soften the mask over a few metres, so grading eases out at the shore.
 for (const stride of [1, gw]) {
   const mask = open.slice()
@@ -655,10 +666,12 @@ function grade(lines: number[][][], core: (line: number) => number, stiffness: n
     // Sample the terrain, or the main route where its core holds, which is far more binding.
     const cores = points.map(([x, z]) => bilinear(held, x, z))
     const over = bridgeOver(n)
+    const deck = points.map(([x, z]) => spans.find(([cx, cz, ux, uz, length, width]) =>
+      Math.abs(ux * (x - cx) + uz * (z - cz)) < length + 8 && Math.abs(uz * (x - cx) - ux * (z - cz)) < width)?.[6])
     const weights = points.map(([x, z], m) => culvert(x, z) ? 0 : 1 + 1e4 * (over && underpass(x, z) ? 1 : cores[m]))
     // Ways under a metre long, and the cycle paths along the culvert's top, have too little to profile.
     if (weights.filter(Boolean).length < 2) return
-    const heights = smooth(points.map(([x, z], m) => cores[m] ? bilinear(p1, x, z) / bilinear(w1, x, z) : over && underpass(x, z) ? 33 : terrain(x, z)), weights, stiffness)
+    const heights = smooth(points.map(([x, z], m) => cores[m] ? bilinear(p1, x, z) / bilinear(w1, x, z) : over && underpass(x, z) ? 33 : deck[m] ?? terrain(x, z)), weights, stiffness)
     const edge2 = edge * edge
     for (let m = 0; m < points.length; m++) {
       const [x, z] = points[m], h = heights[m]

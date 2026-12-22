@@ -5,7 +5,7 @@ import {drop} from './levels.js'
 import {at,bankHeight,outlines} from './sideroads.js'
 import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,island,islands,ring,arms,polar,splitterOutline,mainBankHeight} from './stage.js'
 
-import {bridgeHeight,piers,rails} from './bridge.js'
+import {bridgeHeight,deckHeight,deckHit} from './bridge.js'
 import {crossingBlocked,streamRails,streamY} from './crossings.js'
 import {iceHeight} from './iceTrack.js'
 import {ICE_LEVEL,pierHeight,pierWalkable} from './pier.js'
@@ -68,7 +68,7 @@ function mark(coords:number[][],value:number|string,width=0,add=false){
   stamp(path,coords,typeof value==='string'?value:'rgb('+value+',0,0)',width,add)
 }
 
-// Roads and bridges take precedence over the water polygon.
+// Roads take precedence over the water polygon.
 mark(town.river,solid)
 mark(town.stream,solid)
 for(const {coords} of lots)mark(coords,pavement)
@@ -114,18 +114,15 @@ for(const area of sportsPaving)mark(area,pavement)
 for(const area of sportsGrass)mark(area,grass)
 for(const footprint of [...town.buildings.map(b=>b[2]),...town.churches])mark(footprint,solid)
 
-mark(town.bridge,pavement,8)
-for(const rail of rails)mark(rail,low,.7)
 for(const {line,width} of streamRails)mark(line,low,width)
 for(const deck of pierWalkable)mark(deck,pavement)
 for(const seg of sportsFence)mark(seg,low,.6)
 for(const seg of sawmillFences)mark(seg,low,.3)
 for(const poly of [...sportsSolids,...sawmillSolids])mark(poly,solid)
 // Green marks freezable water under roads. Blue distinguishes the higher
-// stream (128) from the river (0) and its bridge piers (255).
+// stream (128) from the river (0).
 mark(town.river,'#00ff00',0,true)
 mark(town.stream,'#00ff80',0,true)
-for(const pier of piers)mark(pier,'#0000ff',0,true)
 
 // Only placement.ts and tests call the two functions below.
 export function obstacle(x:number,z:number,width:number,depth:number,angle=0,short=false){
@@ -159,21 +156,24 @@ function winterHit(x:number,z:number,r:number):Hit|undefined{
   }
 }
 
-// In winter, down at water level, the frozen river is ice wherever no pier stands; above it the bridge keeps its surface.
+// In winter, down at water level, the frozen river is ice; above it the bridge keeps its surface.
 function surface(x:number,z:number,y?:number){
   if(!(x>=region.x&&x<region.x+region.w&&z>=region.z&&z<region.z+region.h))return solid
+  if(deckHeight(x,z,y)!==undefined)return pavement
+  // The raster knows nothing of the decks, so a road that runs onto one is drawn over the water below it.
+  const beneath=y!==undefined&&deckHeight(x,z)!==undefined
   const tile=tiles.get(tileKey(Math.floor(x/side),Math.floor(z/side)))
   if(!tile)return grass
   const pixels=tile.pixels??=read(tile)
   const i=4*(Math.floor((z-tile.z)*2)*canvas.width+Math.floor((x-tile.x)*2))
   // Over open river a jump can start well above ICE_LEVEL. Keep elevated roads and decks intact.
   const blue=pixels[i+2]
+  if(beneath&&!winter&&pixels[i+1]>127)return solid
   if(winter&&pixels[i+1]>127){
     // The river polygon continues beneath the solid fills that carry roads over it.
     if(culvert(x,z,0,6,true)){
       if(y!==undefined&&y<=ICE_LEVEL)return solid
-    }else if(y!==undefined&&y<=ICE_LEVEL||pixels[i]>224&&bridgeHeight(x,z,y)===undefined){
-      if(blue>208)return solid
+    }else if(y!==undefined&&y<=ICE_LEVEL||beneath||pixels[i]>224&&bridgeHeight(x,z,y)===undefined){
       if(blue>96)return altitude(x,z)-drop.land>streamY?grass:streamIce
       return ice
     }
@@ -216,14 +216,14 @@ export function groundHeight(x:number,z:number,y?:number,banks=true){
 }
 
 export function pointBlocked(x:number,z:number,y?:number){
-  return surface(x,z,y)>kerb||crossingBlocked(x,z,y)||!!contact(x,z,0,false)
+  return surface(x,z,y)>kerb||crossingBlocked(x,z,y)||!!deckHit(x,z,0,y,0)||!!contact(x,z,0,false)
 }
 
 const stop={nx:0,nz:0,depth:0}
 export function disc(x:number,z:number,r:number,y?:number,height?:number,bank=Infinity){
   const type=surface(x,z,y)
   const above=frozen(type)||y!==undefined&&y>(bridgeHeight(x,z,y)??altitude(x,z)-.7)+2.5
-  const hit=contact(x,z,r,above)
+  const hit=contact(x,z,r,above)??deckHit(x,z,r,y,height)
   if(hit)return hit
   if(winter&&!above){const wh=winterHit(x,z,r);if(wh)return wh}
   if(type>kerb||crossingBlocked(x,z,y,height,r)||bank<Infinity&&!frozen(type)&&groundHeight(x,z,y)>bank)return stop

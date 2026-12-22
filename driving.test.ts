@@ -104,6 +104,73 @@ test('Siltatie holds the car across the full span',()=>{
   expect(vehicle.pos.x).toBeGreaterThan(u+26)
 })
 
+// A pose on Siltatie's bridge, `s` metres from its west end and `o` to the right of the way east.
+function siltatie(s:number,o:number,y=99){
+  const [[x0,z0],[x1,z1]]=town.bridge,l=Math.hypot(x1-x0,z1-z0),ux=(x1-x0)/l,uz=(z1-z0)/l
+  const x=x0+s*ux-o*uz,z=z0+s*uz+o*ux
+  vehicle.pos.set(x,groundHeight(x,z,y),z)
+  vehicle.angle=Math.atan2(ux,-uz)
+  return {along:()=>(vehicle.pos.x-x0)*ux+(vehicle.pos.z-z0)*uz,across:()=>(vehicle.pos.z-z0)*ux-(vehicle.pos.x-x0)*uz}
+}
+
+test('the walkway on Siltatie carries a snowmobile both ways between its railings',()=>{
+  mount(rides.skidoo)
+  for(const winter of [true,false])for(const back of [false,true]){
+    setWinter(winter)
+    const on=siltatie(back?484:-3,-4.95)
+    if(back)vehicle.angle+=Math.PI
+    vehicle.speed=20
+    for(let i=0;i<3000;i++){vehicle.speed=20;drive(1/120,coast)}
+    expect(back?-on.along():on.along()).toBeGreaterThan(back?10:490)
+    // Steering into the outer railing does not lead off the edge.
+    const edge=siltatie(200,-4.95)
+    vehicle.angle-=.05;vehicle.speed=8
+    run(1)
+    expect(edge.across()).toBeGreaterThan(-5.88)
+    expect(vehicle.pos.y).toBeGreaterThan(35)
+  }
+})
+
+test('whoever is under Siltatie stays there: in a jump, up the bank and against a pier',()=>{
+  siltatie(120,0,27)
+  vehicle.pos.y=30
+  vehicle.airborne=true
+  run(1.5)
+  expect(vehicle.pos.y).toBeLessThan(28)
+  siltatie(30,0,27)
+  vehicle.angle+=Math.PI
+  run(5,{gas:true})
+  expect(vehicle.pos.y).toBeLessThan(34)
+  const by=siltatie(110,2.7,27)
+  vehicle.angle+=Math.PI;vehicle.speed=8
+  run(2)
+  expect(by.along()).toBeGreaterThan(96.3+.8+2)
+  mount(rides.heli)
+  siltatie(120,-12,27)
+  vehicle.pos.y=31;vehicle.angle+=Math.PI/2
+  run(3,{gas:true})
+  expect(vehicle.pos.y).toBeLessThan(32)
+})
+
+test.for([['Paakkolantie',-298,587.45,.395,-.9187,32],['its path',-310.1,581.25,.3952,-.9186,31],['Nelostie',-1275.65,1030.8,-.0898,-.996,34]] as const)('%s crosses Kaisajoki on a bridge that lets the ice through below',([name,x,z,ux,uz,top])=>{
+  mount(name==='its path'?rides.skidoo:rides.bus)
+  for(const way of [1,-1]){
+    vehicle.pos.set(x-way*45*ux,groundHeight(x-way*45*ux,z-way*45*uz),z-way*45*uz)
+    vehicle.angle=Math.atan2(way*ux,-way*uz)
+    let low=Infinity
+    for(let i=0;i<1100;i++){vehicle.speed=10;drive(1/120,coast);low=Math.min(low,vehicle.pos.y)}
+    expect(way*((vehicle.pos.x-x)*ux+(vehicle.pos.z-z)*uz)).toBeGreaterThan(40)
+    expect(low).toBeGreaterThan(top-1.6)
+  }
+  if(name==='Nelostie')return
+  mount(rides.coupe)
+  vehicle.pos.set(x+uz*30,27.1,z-ux*30)
+  vehicle.angle=Math.atan2(-uz,-ux)
+  for(let i=0;i<720;i++){vehicle.speed=10;drive(1/120,coast)}
+  expect((vehicle.pos.x-x)*-uz+(vehicle.pos.z-z)*ux).toBeGreaterThan(20)
+  expect(vehicle.pos.y).toBeLessThan(28)
+})
+
 test('holding the brake at a standstill reverses',()=>{
   run(1,{brake:true})
   expect(vehicle.speed).toBeLessThan(0)

@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {waterMaterial} from './water.js'
-import {boxAlong,type Solid} from './collide.js'
+import {boxAlong,type Deck,type Solid} from './collide.js'
 import {ICE_LEVEL} from './pier.js'
 import town from './town.js'
 import {railwayHeight} from './railway.js'
@@ -34,6 +34,21 @@ export const streamRails=[-1,1].flatMap(side=>[
   {line:[-1,1].map(end=>toWorld(stream,end*(streamSpan+.3),side*4.15)),width:.45},
   {line:[-1,1].map(end=>toWorld(foot,end*(footSpan+.2),side*1.72)),width:.3},
 ])
+
+// 3. The beam bridges over Kaisajoki, whose ends are OSM's: Paakkolantie's, the one of the path beside it, and Nelostie's
+//    Lampelan silta. Decks, railings and the road's two shore piers follow Street View; no photo shows below the others.
+const beams=[
+  {ends:[-307.7,610,-288.3,564.9],wide:4.4,piers:[-14,14],legs:[-2.3,2.3],pickets:false,tint:[1.15,1.14,1.12],dashes:[3,12],line:3.1,paint:.75},
+  {ends:[-319.5,603.1,-300.7,559.4],wide:2.2,piers:[-14,14],legs:[0],pickets:true,tint:[.98,.95,.93],dashes:[0,1],line:0,paint:0},
+  {ends:[-1273.9,1050.2,-1277.4,1011.4],wide:5.1,piers:[-10,10],legs:[-2.6,2.6],pickets:false,tint:[.92,.94,.97],dashes:[3,12],line:3.6,paint:.9},
+].map(({ends:[x,z,u,v],...rest})=>{
+  const f=frame(x,z,u,v),half=Math.hypot(u-x,v-z)/2
+  return {...rest,f,half,top:deckLine(f,half)}
+})
+export const crossingDecks=beams.map(({f,half,wide,piers,legs,top}):Deck=>({
+  x:f.cx,z:f.cz,ux:f.ux,uz:f.uz,from:-half,to:half,left:-wide,right:wide,rails:[.2-wide,wide-.2],top,depth:1.2,
+  piers:piers.flatMap(s=>legs.map(o=>({s,o,along:.8,across:.8}))),
+}))
 
 function deckLine(f:Frame,half:number){
   const a=altitude(...toWorld(f,-half,0))-drop.paving,b=altitude(...toWorld(f,half,0))-drop.paving
@@ -73,7 +88,7 @@ export const crossingSolids:Solid[]=[-1,1].flatMap(side=>[
 ])
 
 // Deck height for the stream road bridge, west footbridge, and the upper road deck over the Hakkauksentie underpass.
-// The railway's bridge and platforms answer here too.
+// The railway's platforms answer here too.
 // When `y` is below `underSplitY`, the underpass returns undefined so vehicles on the lower cycleway follow the tunnel floor.
 export function crossingHeight(x:number,z:number,y?:number){
   if(y!==undefined&&y<=ICE_LEVEL)return
@@ -85,7 +100,7 @@ export function crossingHeight(x:number,z:number,y?:number){
     const [us,uo]=toLocal(under,x,z)
     if(Math.abs(us)<=underBlend&&Math.abs(uo)<=5.0)return underDeck(us)
   }
-  return railwayHeight(x,z,y)
+  return railwayHeight(x,z)
 }
 
 // Two-level collision at the Hakkauksentie underpass: upper road railings stop traffic above, while lower tunnel
@@ -154,7 +169,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
 
   // Side-road asphalt buffer matching sideroads.ts vertex attributes so bridge decks blend seamlessly into Itäpuolentie & paths.
   const aPos:number[]=[],aUv:number[]=[],aCol:number[]=[],aLane:number[]=[],aMarks:number[]=[],aIdx:number[]=[]
-  function asphaltStrip(f:Frame,s0:number,s1:number,steps:number,half:number,yAt:(s:number)=>number,tint:[number,number,number],dashes:[number,number],edgeLine:number,paint:number,rag:number){
+  function asphaltStrip(f:Frame,s0:number,s1:number,steps:number,half:number,yAt:(s:number)=>number,tint:number[],dashes:number[],edgeLine:number,paint:number,rag:number){
     const cols=[-1,-.5,0,.5,1],n=cols.length
     const base=aPos.length/3
     for(let i=0;i<=steps;i++){
@@ -404,6 +419,31 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   const tunnelLight=new T.PointLight(0xffdfb0,7,14,1.8)
   tunnelLight.position.set(under.cx,uCeil-.58,under.cz)
   scene.add(tunnelLight)
+
+  // === 4. BEAM BRIDGES OVER KAISAJOKI ===
+  for(const {f,half,wide,piers,legs,pickets,top,tint,dashes,line,paint} of beams){
+    const mid=top(0),pitch=-Math.atan2(top(half)-top(-half),2*half),length=2*half+.6
+    asphaltStrip(f,-half-.6,half+.6,24,wide-.35,s=>top(s)+roadLift,tint,dashes,line,paint,0)
+    addBox(f,0,0,mid-.27,length,.5,2*wide-.1,concrete,0,pitch)
+    addBox(f,0,0,mid-.8,length,.8,1.3*wide,concreteDark,0,pitch)
+    for(const s of piers){
+      for(const o of legs)addBox(f,s,o,(24.8+top(s)-1.1)/2,.8,top(s)-1.1-24.8,.8,concrete)
+      addBox(f,s,0,top(s)-1,.9,.4,1.4*wide,concrete)
+    }
+    for(const end of [-1,1])addBox(f,end*(half+.1),0,top(end*half)-2.05,.8,4,2*wide,concreteDark)
+    for(const side of [-1,1]){
+      const o=side*(wide-.2)
+      addBox(f,0,o,mid-.2,length,.62,.4,concreteLight,0,pitch)
+      for(const [h,thick] of pickets?[[1.2,.07],[.24,.05]]:[[1.15,.1],[.93,.06],[.7,.06],[.47,.06],[.27,.06]])addBox(f,0,o,mid+h,2*half,thick,thick,galv,0,pitch)
+      const bays=Math.round(half)
+      for(let k=0;k<=bays;k++){
+        const s=(2*k/bays-1)*half
+        addBox(f,s,o,top(s)+.6,.08,1.12,.08,galv)
+        addBox(f,s,o,top(s)+.12,.2,.05,.2,galv)
+      }
+      if(pickets)for(let s=-half+.15;s<half;s+=.15)addBox(f,s,o,top(s)+.72,.02,.94,.02,galv)
+    }
+  }
 
   // Flush instanced meshes (boxes + W-beams), seamless asphalt decks, and embankment grass skirts.
   const boxGeo=new T.BoxGeometry()

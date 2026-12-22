@@ -129,9 +129,11 @@ const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: 
 const guarded: [road: string, from: number[], to: number[]][] = [
   ['causeway', [-88, -1], [220, 71]],
   ['causeway', [729, 245], [765, 258]],
-  // Over Kaisajoki, on Paakkolantie and on Nelostie.
-  ['Paakkolantie', [-270, 522], [-332, 668]],
-  ['Nelostie', [-1270, 1075], [-1279, 985]],
+  // Up to the bridges over Kaisajoki, on Paakkolantie and on Nelostie.
+  ['Paakkolantie', [-288.3, 564.9], [-270, 522]],
+  ['Paakkolantie', [-332, 668], [-307.7, 610]],
+  ['Nelostie', [-1270, 1075], [-1273.9, 1050.2]],
+  ['Nelostie', [-1277.4, 1011.4], [-1279, 985]],
 ]
 const guards = guarded.map(([road, from, to]) => {
   const { line, d } = locate(lines[road], from)

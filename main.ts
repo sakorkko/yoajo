@@ -724,8 +724,8 @@ document.addEventListener('visibilitychange',()=>{
   }
 })
 
-// Where things are around the player, for the sampled mix's panning and one-shots; classic ignores it.
-const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne,hand:mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
+// What the sampled mix pans, triggers and skids by; classic ignores it.
+const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked,hand:mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>{
   const fog=(scene.fog as T.FogExp2|null)?.density??.0046
   const wind=winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0

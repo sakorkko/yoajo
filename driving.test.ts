@@ -8,6 +8,7 @@ import {blocked,cover,groundHeight,obstacle,onGrass,onStream,ploughed,pointBlock
 import './placement.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter} from './season.js'
+import {skidMix} from './samples.js'
 import town from './town.js'
 
 function run(seconds:number,input:Partial<Input>={}){
@@ -462,4 +463,26 @@ test('the R32 pulls up to 250 km/h and no further, and fifth gear lasts until th
   const {rpm,gear}=rides.coupe.engine({...vehicle,speed:245/3.6},coast)
   expect(gear).toBe(5)
   expect(rpm).toBeLessThan(1)
+})
+
+test('only a slide skids: not a turn on the river ice, nor a scrape along a wall that turns the car aside',()=>{
+  let skid=0
+  const go=(input:Partial<Input>)=>{for(let t=0;t<1.5;t+=1/120){
+    drive(1/120,{...coast,...input})
+    const {pos:p,slip,speed,knocked}=vehicle
+    if(!knocked)skid=Math.max(skid,skidMix(cover(p.x,p.z,p.y),true,slip,speed,!!input.hand).skid)
+  }}
+  const [[x0,z0],[x1,z1]]=town.bridge,x=(x0+x1)/2-(z1-z0)/478*30,z=(z0+z1)/2+(x1-x0)/478*30
+  const river=()=>{mount(rides.coupe);vehicle.pos.set(x,groundHeight(x,z),z);vehicle.angle=Math.atan2(x1-x0,z0-z1);vehicle.speed=18}
+  river();go({gas:true,steer:1})
+  expect(Math.abs(vehicle.slip)).toBeGreaterThan(.3)
+  expect(skid).toBe(0)
+  mount(rides.coupe)
+  obstacle(185,400,10,60)
+  vehicle.pos.set(178,groundHeight(178,410),410);vehicle.angle=.35;vehicle.speed=15
+  go({gas:true})
+  expect(vehicle.knocked).toBe(true)
+  expect(skid).toBe(0)
+  river();go({hand:true,steer:1})
+  expect(skid).toBeGreaterThan(.5)
 })

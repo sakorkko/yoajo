@@ -75,6 +75,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
       v.speed=Math.abs(v.speed)>4?-Math.sign(v.speed)*Math.min(1.6,Math.abs(v.speed)*.09):0
     }
   }
+  v.knocked=!!hit||v.knocked&&Math.abs(v.slip)>.2
   v.km+=Math.abs(step)*.001
 
   const floor=groundHeight(p.x,p.z,p.y,!!v.ride.skis)

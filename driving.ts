@@ -47,12 +47,14 @@ export type Vehicle={
   height:number
   // How deep each front corner ploughs into a snowbank.
   clip:{left:number,right:number}
+  // A hit turned the slip aside, until the tyres roll straight again: that is no skid.
+  knocked:boolean
   // The snowmobiles' engine speed, and whether they run on snow or grass.
   rpm:number,soft:boolean
   // Set while the ride is driven the pro way.
   pro?:Spec
 }
-export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},rpm:.15,soft:false}
+export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},knocked:false,rpm:.15,soft:false}
 function rest(v:Vehicle){
   v.speed=v.steer=v.slip=v.lift=v.vy=v.dip=v.height=v.clip.left=v.clip.right=0
 }

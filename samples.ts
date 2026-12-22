@@ -7,11 +7,11 @@ import { output } from './volume.js'
 type Pcm = Float32Array<ArrayBuffer>
 const clamp = (v: number, lo = 0, hi = 1) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo
 
-// What the world around the player adds to the engine state: positions for panning and edge-triggered events.
+// What the sampled mix needs on top of the engine state: positions for panning, edge-triggered events and the tyres.
 export type Cues = {
   x: number, z: number, angle: number
   bank: number // deepest snowbank clip of either front corner, 0 when clear
-  tyres: boolean // the ride's tyres can skid and are on the ground
+  tyres: boolean // the ride's tyres can skid, are on the ground and weren't knocked aside
   hand: boolean // the handbrake is on
   deer: readonly { x: number, z: number }[]
   plough?: { x: number, z: number, active: boolean }
@@ -55,10 +55,12 @@ const shots = ['bank', 'reindeer']
 // The recordings of skidding tyres: how loud each is in a full slide.
 const skids = { 'skid-corner': .79, 'skid-handbrake': .71, 'skid-ice': .71, 'skid-snow': .93 }
 
-// Which of them a surface plays, and how hard the tyres slide (0-1). Cornering alone reaches a slip of about .2 without a
-// sound, and the handbrake skids on a straight too. Summer grass is silent.
+// Which of them a surface plays, and how hard the tyres slide (0-1). Cornering alone reaches a slip of .2, or .4 on ice,
+// without a sound, and so does turning on the spot or in reverse, where the slip is only the body's angle to its path. The
+// handbrake skids on a straight too. Summer grass is silent.
 export function skidMix(surface: SurfaceKind, winter: boolean, slip: number, speed: number, hand: boolean): { sound?: keyof typeof skids, skid: number } {
-  const v = Math.abs(speed), skid = Math.max(clamp((Math.abs(slip) - .2) / .3) * clamp(v / 4), hand ? .45 * clamp(v / 8) : 0)
+  const slide = clamp((Math.abs(slip) - (surface === 'ice' ? .4 : .2)) / .3) * clamp((speed - 5) / 4)
+  const skid = Math.max(slide, hand ? .45 * clamp(Math.abs(speed) / 8) : 0)
   if (surface === 'snow' || surface === 'grass') return winter ? { sound: 'skid-snow', skid } : { skid: 0 }
   return { sound: winter ? 'skid-ice' : 'skid-corner', skid }
 }
@@ -165,7 +167,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
 
     const { sound, skid } = skidMix(state.surface ?? 'road', state.winter ?? true, state.slip, cues?.tyres ? speed : 0, !!cues?.hand)
     // On asphalt a handbrake slide has its own sound, and keeps it until the tyres grip again.
-    locked = !!cues?.hand || locked && skid > 0
+    locked = !!cues?.hand || locked && Math.abs(state.slip) > .2
     for (const [name, level] of Object.entries(skids)) {
       const on = name === (locked && sound === 'skid-corner' ? 'skid-handbrake' : sound) ? skid : 0
       loop(name, level * on ** .8, bite, on ? .05 : .09, .9 + .08 * skid + .07 * clamp(Math.abs(speed) / 20))
@@ -208,6 +210,9 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   function silence() {
     const now = audio.currentTime
     bank = 0
+    locked = false
+    // Or the slide would sound on for a moment wherever the player resumes.
+    for (const name of Object.keys(skids)) loop(name, 0, bite, .02)
     vehicles.silence()
     master.gain.setTargetAtTime(0, now, .024)
   }

@@ -232,10 +232,10 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
       el('countdown').hidden=time>.8
       el('countdown').textContent=time<0?String(Math.ceil(-time)):t('go')
       if(done)return
-      // Hold the vehicle on the start line through the countdown; it may still rev.
+      // Hold the vehicle on the start line through the countdown, with a full bottle of nitrous; it may still rev.
       if(time<0){
         home??={pos:v.pos.clone(),angle:v.angle}
-        v.pos.copy(home.pos);v.angle=home.angle;v.speed=0
+        v.pos.copy(home.pos);v.angle=home.angle;v.speed=0;v.bottle=1;v.dry=false
         ghost.mesh.visible=false
       }else{
         recorder.push(time,v.pos.x,v.pos.y,v.pos.z,v.angle)

@@ -848,8 +848,14 @@ scene.traverseVisible(o=>{
 await renderer.compileAsync(scene,camera)
 for(const o of culled)o.frustumCulled=true
 for(const o of hidden)o.visible=false
-let last=performance.now()
+// The counter shows the last half second's frame rate and its longest frame, which tells a stutter from a low rate.
+let last=performance.now(),since=last,frames=0,longest=0
 function frame(now:number){
+  frames++;longest=Math.max(longest,now-last)
+  if(now-since>=500){
+    el('fps').textContent=`${Math.round(frames*1000/(now-since))} FPS · ${Math.round(longest)} ms`
+    since=now;frames=longest=0
+  }
   const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now
   if(mode.open!=='map')render(dt)
   requestAnimationFrame(frame)

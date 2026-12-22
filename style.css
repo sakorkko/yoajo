@@ -33,6 +33,7 @@ button{cursor:pointer;pointer-events:auto;font:inherit;color:inherit;border:0;ba
 button:hover,#radio[aria-pressed=true]{color:var(--accent)}
 svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
 nav,#gps,#dial,#hint,#prompt,#touch,#fs-hint{position:absolute}
+#fps{position:absolute;top:calc(var(--pad) + env(safe-area-inset-top));left:calc(var(--pad) + env(safe-area-inset-left));font-size:11px;font-variant-numeric:tabular-nums;opacity:.65;text-shadow:0 1px 3px #000}
 nav{top:calc(var(--pad) + env(safe-area-inset-top))}
 nav{display:flex;right:calc(var(--pad) + env(safe-area-inset-right));gap:7px}
 nav button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:43px;height:43px;border:1px solid #c9eeff38;border-radius:9px;backdrop-filter:blur(10px)}

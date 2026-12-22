@@ -215,3 +215,20 @@ seats = cloth(both(soft(480, 480, 140, 42) | rot(6, 0, 0) | move(335, 60, 460) |
 rearBench = cloth(soft(1240, 440, 160, 48) | move(0, -720, 480) | add(soft(1220, 130, 520, 50) | rot(20, 0, 0) | move(0, -1010, 770)) | add(both(soft(230, 76, 110, 32) | move(330, -1120, 1060))))
 trim = rubber(box(1120, 440, 16, at=(0, -1380, 950)) | add(both(box(24, 1900, 360, at=(724, -230, 700)))) | add(soft(1380, 400, 200, 56) | rot(-4, 0, 0) | move(0, 690, 800)) | add(soft(400, 160, 90, 32) | move(-335, 570, 896)) | add(soft(220, 760, 130, 28) | move(0, 200, 430)) | add(soft(240, 60, 60, 18) | move(0, 420, 1250)) | add(cyl(10, 130, segs=10, at=(0, 300, 600))))
 steering = rubber(torus(185, 14, segs=40, rings=8) | add(soft(190, 120, 42, 16) | add(box(340, 36, 14)) | add(box(36, 170, 14, at=(0, -90, 0)))) | rot(66, 0, 0) | move(-335, 420, 850))
+
+# A tube-shaped CD and cassette stereo on the rear bench. Lying flat it would hide behind the backrest and below the
+# windows, so it leans on the backrest with one end up between the headrests. Built around its own axis: x along
+# the tube, front towards +Y. The silver is only partly metallic, so it reads through the tint.
+def black(m) = m | mat("stereo", color=(.022,.023,.026), roughness=.5)
+def alloy(m) = m | mat("stereosilver", color=(.8,.81,.83), metallic=.35, roughness=.34)
+def paper(m) = m | mat("stereocone", color=(.05,.052,.057), roughness=.8)
+def propped(m) = m | rot(0, -50, 0) | rot(20, 0, 0) | move(-190, -842, 867)
+def speakers(r, y0, y1) = both(cyl(r, y1 - y0, axis=y, segs=32, at=(166, .5 * (y0 + y1), 0)))
+_cap = both(revolve([(86, 236), (117, 236), (123, 244), (123, 312), (112, 330), (96, 330), (90, 304), (86, 304)], segs=32) | rot(0, 90, 0))
+_face = cyl(121, 164, axis=x, segs=48) | intersect(box(200, 300, 200, at=(0, 120, 24)))
+_handle = tube([(-214, -20, 96), (-206, -20, 152), (-176, -20, 172), (176, -20, 172), (206, -20, 152), (214, -20, 96)], r=11)
+stereoBody = propped(black(cyl(114, 480, axis=x, segs=48) | add(box(420, 60, 130, at=(0, -92, -20)) | bevel(sharp, 12, 2)) | add(both(box(90, 150, 40, at=(150, 0, -104))))))
+stereoSilver = propped(alloy(_cap | add(_face) | add(speakers(80, 60, 118) | cut(speakers(67, 50, 130))) | add(_handle)
+  | add(both(cyl(26, 44, segs=16, at=(116, 20, 118)) | add(sphere(36, segs=16, rings=8) | scale(.6, 1, 1) | move(304, 0, 0))))))
+stereoCones = propped(paper(speakers(68, 60, 113) | add(both(cyl(90, 8, axis=x, segs=40, at=(304, 0, 0)))) | add(box(92, 20, 34, at=(0, 107, 50))) | add(box(120, 20, 5, at=(0, 113, 4))) | add(box(120, 20, 5, at=(0, 111, -34)))))
+stereoDisplay = propped(box(72, 20, 20, at=(0, 109, 51))) | mat("stereodisplay", color=(.75,.4,.1), roughness=.4)

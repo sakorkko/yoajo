@@ -344,6 +344,15 @@ setting('guide',guided,on=>{el('legend').hidden=!on;localStorage.setItem('yoajo.
 // A dot on the minimap and on What's new in the menu, until the newest update has been looked at.
 document.body.classList.toggle('unread',localStorage.getItem('yoajo.news')!==latest)
 el('news').ontoggle=()=>{localStorage.setItem('yoajo.news',latest);document.body.classList.remove('unread')}
+// A newer build has another name for its script. The button loads it and opens What's new.
+const build=document.querySelector('script[type=module]')!.getAttribute('src')!
+async function checkUpdate(){
+  const page=await fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():build,()=>build)
+  if(!page.includes(build))el('update').hidden=false
+}
+setInterval(checkUpdate,3e5)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()})
+el('update').onclick=()=>{location.hash='uutta';location.reload()}
 const volumeSlider=el('volume') as HTMLInputElement
 volumeSlider.value=String(getVolume())
 volumeSlider.oninput=()=>setVolume(Number(volumeSlider.value))
@@ -938,4 +947,8 @@ function frame(now:number){
   requestAnimationFrame(frame)
 }
 frame(last)
+if(location.hash==='#uutta'){
+  history.replaceState(null,'',location.pathname+location.search)
+  mode.show('map');(el('news') as HTMLDetailsElement).open=true;el('news').scrollIntoView()
+}
 finish()

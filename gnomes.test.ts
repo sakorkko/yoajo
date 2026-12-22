@@ -9,11 +9,12 @@ import {FOOT_RADIUS,footBlocked} from './walking.js'
 
 
 // Whether someone walks from a gnome's side to a road, by flooding half-metre steps around obstacles.
+// Looking up the road is the slow part, and whole metres are enough to find a strip four metres wide.
 function reachable(x:number,z:number){
   const seen=new Set(['0,0']),queue:[number,number][]=[[0,0]]
   for(const [i,j] of queue){
     const a=x+i/2,b=z+j/2,y=groundHeight(a,b)
-    if(nearest(a,b).distance<2)return true
+    if(i%2===0&&j%2===0&&nearest(a,b).distance<2)return true
     for(const [u,w] of [[i+1,j],[i-1,j],[i,j+1],[i,j-1]]){
       const key=`${u},${w}`,c=x+u/2,d=z+w/2
       if(seen.has(key)||Math.hypot(u,w)>240||footBlocked(c,d,y)||Math.abs(groundHeight(c,d,y)-y)>.6)continue

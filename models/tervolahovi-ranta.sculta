@@ -1,0 +1,170 @@
+# Tervolahovi's restaurant and rooms by the river, with the grill huts, hot tub deck, jetties and fountain of its yard.
+# Origin at the inner corner of the north wing (699.5, 763.2), +Y south along the entrance front, +X west to the river.
+# The ground falls from about -0.1 at the walls to -1.6 at the huts and -4.2 at the water line, X 37.
+def white(m) = m | mat("white", color=(0.86,0.87,0.88), roughness=0.6)
+def roof(m) = m | mat("roof_felt", color=(0.15,0.155,0.17), roughness=0.9)
+def boards(m) = m | mat("boards_slate", color=(0.20,0.23,0.27), roughness=0.85)
+def dark(m) = m | mat("boards_dark", color=(0.09,0.11,0.11), roughness=0.85)
+def pale(m) = m | mat("boards_pale", color=(0.60,0.62,0.60), roughness=0.85)
+def base(m) = m | mat("base_green", color=(0.29,0.32,0.28), roughness=0.95)
+def brick(m) = m | mat("brick", color=(0.47,0.20,0.13), roughness=0.95)
+def course(m) = m | mat("brick_course", color=(0.30,0.12,0.08), roughness=0.95)
+def paving(m) = m | mat("paving", color=(0.45,0.20,0.14), roughness=0.95)
+def glass(m) = m | mat("dim_glass", color=(0.10,0.13,0.17), emissive=(0.03,0.04,0.05), roughness=0.15)
+def lit(m) = m | mat("warm_window", color=(1,0.86,0.6), emissive=(0.95,0.62,0.24), roughness=0.3)
+def bulb(m) = m | mat("bulb", color=(1,1,1), emissive=(1,0.80,0.46))
+def violet(m) = m | mat("violet", color=(0.8,0.7,1), emissive=(0.62,0.34,1))
+def red(m) = m | mat("red_light", color=(1,0.1,0.1), emissive=(1,0.06,0.03))
+def black(m) = m | mat("black", color=(0.03,0.03,0.035), roughness=0.6)
+def steel(m) = m | mat("steel", color=(0.60,0.62,0.64), metallic=0.4, roughness=0.4)
+def deck(m) = m | mat("deck", color=(0.38,0.32,0.26), roughness=0.9)
+def gap(m) = m | mat("deck_gap", color=(0.17,0.14,0.11), roughness=0.95)
+def rail(m) = m | mat("rail_brown", color=(0.20,0.11,0.07), roughness=0.85)
+def log(m) = m | mat("log", color=(0.35,0.18,0.09), roughness=0.85)
+def logdark(m) = m | mat("log_dark", color=(0.17,0.085,0.045), roughness=0.9)
+def shingle(m) = m | mat("shingle", color=(0.055,0.058,0.07), roughness=0.95)
+def ridge(m) = m | mat("shingle_edge", color=(0.10,0.105,0.12), roughness=0.95)
+def stone(m) = m | mat("stone", color=(0.47,0.46,0.44), roughness=0.95)
+def drift(m) = m | mat("driftwood", color=(0.44,0.43,0.41), roughness=0.95)
+def rust(m) = m | mat("rust", color=(0.36,0.17,0.08), roughness=0.9)
+def thuja(m) = m | mat("thuja", color=(0.07,0.15,0.06), roughness=1)
+def water(m) = m | mat("spa_blue", color=(0.05,0.25,0.6), emissive=(0.05,0.28,1), roughness=0.05)
+def green(m) = m | mat("spa_green", color=(0.05,0.5,0.25), emissive=(0.03,0.75,0.25), roughness=0.05)
+
+def blk(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+def alongy(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+def alongx(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,90)
+# Things on a wall are drawn facing -Y; face() turns them: 0 north, 180 south, -90 the courtyard, 90 the river.
+def face(m,a,x,y,z) = m | rot(0,0,a) | move(x,y,z)
+
+# A wing with its ridge along X: walls to the eaves, and the roof over them.
+def wing(x0,x1,y0,y1,e,r) = alongx([(y0+0.2,-0.9),(y1-0.2,-0.9),(y1-0.2,e),((y0+y1)/2,r),(y0+0.2,e)],x0+0.2,x1-0.2)
+def pitch(y0,y1,e,r,t) = [(y0-0.45,e-0.2),((y0+y1)/2,r+0.02),(y1+0.45,e-0.2),(y1+0.45,e-0.2+t),((y0+y1)/2,r+0.02+t),(y0-0.45,e-0.2+t)]
+north = boards([wing(-6.7,11.9,-15.1,0,3,5.2), wing(-22.1,3.8,-17.9,-3.1,3.55,5.95)])
+south = dark([wing(-10.6,9.2,26.5,38.9,3,5), wing(-24.4,-4.9,30,42.5,3.5,5.5)])
+spine = dark([alongy([(2.2,-0.9),(11.9,-0.9),(11.9,2.75),(6.7,4.55),(2.2,2.8)],-1,28.4)])
+_roofs = [(-7.1,12.4,-15.1,0,3,5.2),(-22.6,4.3,-17.9,-3.1,3.55,5.95),(-11,9.7,26.5,38.9,3,5),(-24.9,-4.5,30,42.5,3.5,5.5)]
+roofs = roof([alongx(pitch(y0,y1,e,r,0.16),x0,x1) for (x0,x1,y0,y1,e,r) in _roofs]+[
+  alongy([(0.9,2.62),(6.7,4.6),(12.5,2.62),(12.5,2.78),(6.7,4.76),(0.9,2.78)],-6,31),
+  # The portal's roof runs back into the main one.
+  alongx([(6.2,4.15),(9.1,5.72),(12,4.15),(12,4.3),(9.1,5.87),(6.2,4.3)],-0.95,5.5),
+  alongx([(6.55,2.6),(11.65,2.6),(11.65,4.3),(9.1,5.7),(6.55,4.3)],2.3,5)])
+# Pale bargeboards on the gables and gutters along the eaves.
+trim = white([union([alongx(pitch(y0,y1,e-0.04,r-0.04,0.17),x0-0.05,x0), alongx(pitch(y0,y1,e-0.04,r-0.04,0.17),x1,x1+0.05)]) for (x0,x1,y0,y1,e,r) in _roofs]+
+  [box(x1-x0,0.08,0.16,at=[((x0+x1)/2,y0-0.49,e-0.16),((x0+x1)/2,y1+0.49,e-0.16)]) for (x0,x1,y0,y1,e,r) in _roofs]+
+  [blk(12.5,12.58,0.5,26.2,2.6,2.76)])
+bricks = brick([blk(-21.95,-13,-3.32,-3.22,-0.2,3.3), blk(-21.96,-21.86,-17.7,-3.25,-0.2,3.5),
+  blk(-24.26,-24.16,30.2,42.3,-0.2,3.4), blk(-24.2,-15,30.08,30.2,-0.2,3.3),
+  blk(2.08,2.25,3.8,14.6,-0.2,2.7), blk(2.08,2.25,20.2,22.1,-0.2,2.7), blk(11.88,12.02,12.5,12.9,-0.9,2.7), blk(11.88,11.98,12.9,17.4,-0.9,1.5), blk(11.88,12.02,23.5,24,-0.9,2.7)])
+courses = course([blk(-21.95,-13,-3.215,-3.2,z,z+0.03) for z in [0.1+i*0.24 for i in range(13)]]+[blk(-21.975,-21.96,-17.7,-3.25,z,z+0.03) for z in [0.1+i*0.24 for i in range(13)]]+
+  [blk(-24.275,-24.26,30.2,42.3,z,z+0.03) for z in [0.1+i*0.24 for i in range(13)]]+[blk(2.065,2.08,3.8,14.6,z,z+0.03) for z in [0.1+i*0.24 for i in range(11)]]+[blk(11.98,11.995,12.9,17.4,z,z+0.03) for z in [-0.7+i*0.2 for i in range(11)]])
+# Vertical boards, by slim battens
+battens = boards([blk(-12.8+i*0.4,-12.77+i*0.4,-3.32,-3.27,0.1,3.3) for i in range(16)]+[blk(-6.5+i*0.4,-6.47+i*0.4,-0.22,-0.16,0.1,2.8) for i in range(17)]+
+  [blk(11.88,11.94,0.4,12.4,0.6,2.0), blk(11.88,11.94,17.5,23.4,0.6,2.0)]+[blk(11.93,11.97,0.5+i*0.4,0.53+i*0.4,0.6,2.0) for i in range(30)]+[blk(11.93,11.97,17.7+i*0.4,17.73+i*0.4,0.6,2.0) for i in range(15)])
+gable = pale([blk(11.68,11.78,-14.8,-0.3,0.1,2.95), alongx([(-14.7,2.95),(-0.4,2.95),(-7.55,5.05)],11.68,11.78), alongx([(-17.4,3.55),(-3.6,3.55),(-10.5,5.8)],3.58,3.68)])
+plinth = base([blk(2.05,2.3,-0.1,3.8,-0.6,0.85), blk(2.05,2.3,14.6,26.6,-0.6,0.85), blk(11.85,12.0,0,12.5,-1.4,0.6), blk(11.85,12.0,17.4,28.3,-1.4,0.6), blk(11.6,11.82,-15,-0.1,-1.2,0.1), blk(8.9,9.08,28.4,38.8,-1.8,0.3)])
+
+# Windows: (turn, x, y, middle z, width, height, panes)
+_dark = [(-90,2.1,y,1.5,1.9,1.15,2) for y in [1.2,16.4,24.6]]+[(90,11.95,y,1.35,1.7,1.35,2) for y in [2.2,19.2]]+[(90,11.95,15,1.85,2.6,0.6,2),(90,11.95,22.3,1.6,1.4,0.6,1)]+[(90,11.78,y,1.45,1.5,1.3,2) for y in [-13.2,-9.6]]+[(90,9.02,36,1.3,1.6,1.2,2),(0,4,-14.9,1.6,1.6,1,2)]+[(0,x,-17.7,1.7,1.6,1,2) for x in [-19,-14,-9,-4]]+[(180,x,42.3,1.6,1.4,1.1,2) for x in [-21,-16,-11]]+[(0,x,30.2,1.6,1.4,1.1,2) for x in [-13.4]]+[(-90,-24.2,y,1.6,1.4,1.1,2) for y in [33,39.5]]
+_lit = [(-90,2.1,y,1.5,1.9,1.15,2) for y in [3,18.8]]+[(180,x,-3.3,1.75,1.7,1.1,2) for x in [-11.4,-9.2]]+[(90,11.95,y,1.35,1.7,1.35,2) for y in [5.4,8.6,11.2,26]]+[(90,11.78,y,1.45,1.5,1.3,2) for y in [-5.6,-2.6]]+[(90,9.02,32.3,1.3,1.6,1.2,2),(0,-7,26.7,1.5,1.4,1.1,2),(180,-3,38.7,1.5,1.4,1.1,2)]
+def frame(w,h,n) = union([blk(-w/2-0.08,w/2+0.08,-0.07,0.03,h/2,h/2+0.09), blk(-w/2-0.08,w/2+0.08,-0.1,0.03,-h/2-0.09,-h/2), blk(-w/2-0.08,-w/2,-0.07,0.03,-h/2,h/2), blk(w/2,w/2+0.08,-0.07,0.03,-h/2,h/2)]+[blk(-w/2+i*w/n-0.04,-w/2+i*w/n+0.04,-0.06,0,-h/2,h/2) for i in range(n)])
+frames = black([face(frame(w,h,n),a,x,y,z) for (a,x,y,z,w,h,n) in _dark+_lit])
+panes = glass([face(blk(-w/2,w/2,-0.035,0.02,-h/2,h/2),a,x,y,z) for (a,x,y,z,w,h,n) in _dark])
+litpanes = lit([face(blk(-w/2,w/2,-0.035,0.02,-h/2,h/2),a,x,y,z) for (a,x,y,z,w,h,n) in _lit]+[blk(2.02,2.06,8.25,9.05,0.35,1.95), blk(2.02,2.06,9.15,9.95,0.35,1.95)])
+doors = white([blk(1.98,2.1,7.7,8.25,0,2.1), blk(1.98,2.1,9.95,10.5,0,2.1), blk(1.98,2.1,7.7,10.5,1.95,2.15), blk(1.98,2.1,7.7,10.5,0,0.35), blk(1.98,2.1,9.05,9.15,0,2), blk(1.98,2.1,8.25,9.95,0.85,0.95), blk(1.98,2.1,8.25,9.95,1.4,1.46),
+  blk(-22.02,-21.9,-8,-6.9,-0.1,2.1), blk(11.75,11.85,-8.1,-7,0,2.15)])
+lights = bulb([cyl(0.16,0.08,segs=12,at=(0.6,9.1,2.92))]+[blk(-0.36,-0.3,y-0.06,y+0.06,1.45,1.75) for y in [3.6,0.7,14.6,19,23.4]]+
+  [sphere(0.24,segs=10,rings=6,at=p) for p in [(-9.5,20.5,3.75),(-13,-1,3.75),(-28,-2,3.75),(-28,26,3.75)]])
+
+# The entrance portal of white corrugated steel, and the canopy on clad posts either side of it
+portal = white([alongx([(6.5,0.45),(7.75,0.45),(7.75,3.2),(10.45,3.2),(10.45,0.45),(11.7,0.45),(11.7,4.25),(9.1,5.66),(6.5,4.25)],-0.72,-0.6),
+  blk(-0.7,2.1,6.5,6.6,0.45,4.2), blk(-0.7,2.1,11.6,11.7,0.45,4.2), blk(-0.7,1.2,7.65,7.75,0.45,3.2), blk(-0.7,1.2,10.45,10.55,0.45,3.2), blk(-0.7,2.1,7.75,10.45,3.15,3.22),
+  blk(-0.2,2.3,-0.1,6.5,2.32,2.62), blk(-0.2,2.3,11.7,26.7,2.32,2.62)]+
+  [blk(-0.75,-0.71,6.55+i*0.17,6.62+i*0.17,0.45,3.2) for i in range(7)]+[blk(-0.75,-0.71,10.5+i*0.17,10.57+i*0.17,0.45,3.2) for i in range(7)]+
+  [blk(-0.75,-0.71,6.55+i*0.17,6.62+i*0.17,3.2,4.25+(2.6-abs(6.58+i*0.17-9.1))*0.52) for i in range(30)]+
+  [blk(-0.28,0.12,y-0.24,y+0.24,0.4,2.34) for y in [3.6,0.7,14.6,19,23.4]]+[blk(1,1.3,y-0.2,y+0.2,0.4,2.34) for y in [2.8,15.6,20,24.4]]+
+  [cyl(0.045,6.4,segs=8,at=(-0.8,9.1,7.4))])
+feet = base([blk(-0.78,-0.4,6.45,7.8,-0.6,0.45), blk(-0.78,-0.4,10.4,11.75,-0.6,0.45)]+[blk(-0.15,-0.01,y-0.07,y+0.07,-0.5,0.4) for y in [3.6,0.7,14.6,19,23.4]])
+# The name in serifed capitals one unit tall: stems with feet, and the slanted and round strokes between them
+def stem(x) = box(0.14,1,0.03,at=(x,0.5,0.015))
+def foot(x,z) = box(0.3,0.05,0.03,at=(x,z,0.015))
+def slant(x0,z0,x1,z1,w) = extrude2d([(x0-w,z0),(x0+w,z0),(x1+w,z1),(x1-w,z1)],0,0.03)
+def serif_t() = union([stem(0.4), foot(0.4,0.025), box(0.8,0.07,0.03,at=(0.4,0.965,0.015)), box(0.05,0.2,0.03,at=[(0.025,0.88,0.015),(0.775,0.88,0.015)])])
+def serif_e() = union([stem(0.15), box(0.62,0.06,0.03,at=[(0.33,0.03,0.015),(0.33,0.97,0.015)]), box(0.4,0.06,0.03,at=(0.3,0.52,0.015)), box(0.05,0.2,0.03,at=[(0.62,0.1,0.015),(0.6,0.9,0.015)])])
+def ring(x,z,rx,rz) = pipe(1,0.74,0.03,segs=20) | scale(rx,rz,1) | move(x,z,0.015)
+def serif_r() = union([stem(0.15), foot(0.15,0.025), box(0.3,0.05,0.03,at=(0.2,0.975,0.015)), ring(0.33,0.74,0.29,0.26), slant(0.72,0,0.36,0.5,0.07), foot(0.74,0.025)])
+def serif_v() = union([slant(0.4,0,0.12,1,0.06), slant(0.42,0,0.7,1,0.035), foot(0.12,0.975), foot(0.7,0.975)])
+def serif_a() = union([slant(0.12,0,0.4,1,0.035), slant(0.7,0,0.42,1,0.06), foot(0.12,0.025), foot(0.7,0.025), box(0.36,0.05,0.03,at=(0.41,0.34,0.015))])
+def serif_l() = union([stem(0.15), foot(0.15,0.975), box(0.55,0.06,0.03,at=(0.29,0.03,0.015)), box(0.05,0.22,0.03,at=(0.56,0.11,0.015))])
+def serif_h() = union([stem(0.15), stem(0.7), foot(0.15,0.025), foot(0.15,0.975), foot(0.7,0.025), foot(0.7,0.975), box(0.5,0.06,0.03,at=(0.42,0.52,0.015))])
+def serif_i() = union([stem(0.15), foot(0.15,0.025), foot(0.15,0.975)])
+name = union([serif_t() | scale(0.52,0.58,1), serif_e() | scale(0.42,0.44,1) | move(0.47,0,0), serif_r() | scale(0.42,0.44,1) | move(0.82,0,0), serif_v() | scale(0.42,0.44,1) | move(1.2,0,0),
+  ring(0.45,0.5,0.45,0.52) | scale(0.42,0.44,1) | move(1.57,0,0), serif_l() | scale(0.42,0.44,1) | move(2.0,0,0), serif_a() | scale(0.42,0.44,1) | move(2.27,0,0), serif_h() | scale(0.42,0.44,1) | move(2.68,0,0),
+  ring(0.45,0.5,0.45,0.52) | scale(0.42,0.44,1) | move(3.09,0,0), serif_v() | scale(0.42,0.44,1) | move(3.5,0,0), serif_i() | scale(0.42,0.44,1) | move(3.88,0,0)])
+signs = black([blk(-0.84,-0.75,6.95,11.25,3.42,4.28), blk(-0.92,-0.75,10.55,10.95,2.35,3.05), blk(-0.78,-0.74,10.6,11.55,1.25,2.0)]+[blk(-1.0,-0.8,y-0.24,y+0.24,4.72,5.02) for y in [8.55,9.65]]+
+  [text("RAVINTOLA",size=0.42,depth=0.06) | rot(90,0,0) | rot(0,0,-90) | move(-0.1,3.2,2.84)])
+letters = mat(name | rot(90,0,0) | rot(0,0,-90) | move(-0.85,11.1,3.6), "sign_white", color=(1,1,1), emissive=(0.62,0.62,0.66))
+stop = red([cyl(0.13,0.04,segs=12,axis="x",at=(-0.94,10.75,2.85))])
+uplights = violet([blk(-0.83,-0.76,6.7,7.6,0.5,0.95), blk(-0.83,-0.76,10.6,11.5,0.5,0.95)])
+board = white([blk(-0.79,-0.75,6.65,7.65,1.15,2.0)])
+vents = steel([blk(x-0.4,x+0.4,y-0.4,y+0.4,z,z+0.9) for (x,y,z) in [(-8,-10.6,5.9),(5.6,-11,4.7),(5.6,-9.8,4.9),(-1,33,4.9),(6.3,13,4.4),(6.3,21,4.4)]]+[cyl(0.06,2.6,segs=6,at=[(-2,-10.5,7),(6.9,17,5)])]+[box(0.04,1.5,0.04,at=[(-2,-10.5,7.6),(-2,-10.5,8.1)])]+
+  [cyl(0.05,3.9,segs=8,at=[(-9.5,20.5,1.7),(-13,-1,1.7),(-28,-2,1.7),(-28,26,1.7)])])
+
+# The courtyard: brick paving, tubs of thuja and the fountain of rusty drums in its round of cobbles
+pave = paving([cyl(3.2,0.5,segs=28,at=(-1.6,9.1,-0.31)), blk(-1,2.2,-0.1,26.6,-0.5,-0.06)])
+_tubs = [(-3.8,5.6),(-4.4,12.8),(-12.6,5.2),(-12.8,12.4),(-7.6,3.6)]
+tubs = rust([cyl(0.62,0.95,segs=14,at=(x,y,0.12)) for (x,y) in _tubs]+[cyl(0.22,1.5,segs=12,at=(-22.2,11.6,0.6)), cyl(0.75,0.09,segs=18,at=[(-22.2,11.6,0.72),(-22.2,11.6,1.36)])])
+hedge = thuja([cone(0.46,0.36,1.0,segs=9,at=(x,y,1.05)) for (x,y) in _tubs]+[cone(0.36,0.06,0.75,segs=9,at=(x,y,1.9)) for (x,y) in _tubs])
+fountain = stone([pipe(3.6,3.3,0.8) | move(-22.2,11.6,-0.42), cyl(3.35,0.6,segs=32,at=(-22.2,11.6,-0.36)), pipe(1.75,1.4,0.9) | move(-22.2,11.6,-0.12)]+[icosphere(0.27,1) | scale(1.3,0.9,0.8) | move(-22.2+1.55*cos(a),11.6+1.55*sin(a),0.5) for a in [0.6,2.2,3.8,5.4]])
+
+# Railings: turned balusters between two rails, with a lamp on each post
+def run(x0,y0,x1,y1,z,n) = union([box(sqrt((x1-x0)*(x1-x0)+(y1-y0)*(y1-y0)),0.1,0.07,at=[(0,0,z+0.95),(0,0,z+0.14)]) | rot(0,0,atan2(y1-y0,x1-x0)*57.29578) | move((x0+x1)/2,(y0+y1)/2,0)]+
+  [cone(0.055,0.03,0.4,segs=5,at=(x0+(x1-x0)*(i+0.5)/n,y0+(y1-y0)*(i+0.5)/n,z+0.36)) for i in range(n)]+[cone(0.03,0.055,0.38,segs=5,at=(x0+(x1-x0)*(i+0.5)/n,y0+(y1-y0)*(i+0.5)/n,z+0.74)) for i in range(n)])
+D = -1.5
+T = -0.12
+_posts = [(34.2,13.5),(34.2,16.2),(34.2,18.9),(34.2,21.3),(34.2,25.1),(34.2,28.9),(34.2,32.7),(34.2,36.5),(30.2,13.5),(26.2,13.5),(29.7,36.5),(25.2,36.5)]
+_terrace = [(20.4,-1.8),(20.4,2.8),(20.4,7.4),(20.4,12),(16.2,12),(16.2,-1.8)]
+railings = rail([run(34.2,13.5,34.2,18.9,D,15), run(34.2,21.3,34.2,36.5,D,42), run(34.2,13.5,26.2,13.5,D,22), run(34.2,36.5,25.2,36.5,D,25),
+  run(20.4,-1.8,20.4,12,T,38), run(20.4,12,12.2,12,T,22), run(20.4,-1.8,12.2,-1.8,T,22)]+[box(0.13,0.13,1.2,at=(x,y,D+0.55)) for (x,y) in _posts]+[box(0.13,0.13,1.2,at=(x,y,T+0.55)) for (x,y) in _terrace]+
+  # Boarded skirts down to the bank
+  [blk(34.1,34.2,13.5,18.9,-4.2,D), blk(34.1,34.2,21.3,36.5,-4.2,D), blk(23,34.2,13.45,13.55,-4,D), blk(24,34.2,36.45,36.55,-4,D), blk(20.3,20.4,-1.8,12,-1.7,T), blk(12.2,20.4,11.95,12.05,-1.6,T), blk(12.2,20.4,-1.85,-1.75,-1.6,T)]+
+  # Stair rails down to the jetty, and the footbridge's from the building
+  [tube([(34.2,y,D+0.95),(37.6,y,-2.75)],r=0.05) for y in [18.95,21.25]]+[tube([(12.6,y,0.8),(16.2,y,0.7),(19.4,y,-0.65)],r=0.05) for y in [28.2,30]]+[box(0.11,0.11,1.3,at=[(16.2,28.2,0.1),(16.2,30,0.1),(19.4,28.2,-1.2),(19.4,30,-1.2),(37.6,18.95,-3.4),(37.6,21.25,-3.4)])])
+lamps = bulb([sphere(0.11,segs=8,rings=5,at=(x,y,D+1.28)) for (x,y) in _posts]+[sphere(0.1,segs=8,rings=5,at=(x,y,T+1.26)) for (x,y) in _terrace])
+decking = gap([blk(22,34.2,13.5,36.5,D-0.25,D-0.05), blk(12,20.4,-1.8,12,T-0.25,T-0.05), blk(12.2,16.2,28.1,30.1,-0.5,-0.13), blk(37.3,49.3,19.3,20.9,-4.12,-3.73), blk(46.3,49.3,17.7,22.5,-4.12,-3.73), blk(34.5,43,-16.6,-14.2,-4.12,-3.73)])
+planks = deck([blk(22+i*0.3,22.27+i*0.3,13.5,36.5,D-0.06,D) for i in range(40)]+[blk(12+i*0.3,12.27+i*0.3,-1.8,12,T-0.06,T) for i in range(28)]+[blk(12.2+i*0.3,12.47+i*0.3,28.1,30.1,-0.14,-0.08) for i in range(13)]+
+  [blk(16.4+i*0.45,16.8+i*0.45,28.2,30,-0.42-i*0.2,-0.34-i*0.2) for i in range(6)]+[blk(34.2+i*0.32,34.52+i*0.32,19,21.2,D-0.32-i*0.22,D-0.24-i*0.22) for i in range(10)]+
+  [blk(37.3+i*0.3,37.57+i*0.3,19.2,21,-3.75,-3.68) for i in range(30)]+[blk(46.3+i*0.3,46.57+i*0.3,17.7,22.5,-3.75,-3.68) for i in range(10)]+[blk(34.5+i*0.3,34.77+i*0.3,-16.6,-14.2,-3.75,-3.68) for i in range(28)]+
+  # Walks from the deck to the hut doors
+  [blk(20.6,22,16.3,17.9,D-0.12,D-0.01), blk(20.4,22,24.3,25.9,D-0.12,D-0.01), blk(19.2,22,28.2,30,D-0.12,D-0.01)])
+
+# A grill hut: log hexagon under a tall shingled roof, a gabled door porch towards +X, small windows, collar and flue
+def hut(m,x,y,z,a,s) = m | scale(s) | rot(0,0,a) | move(x,y,z)
+def hex(r,h,z) = cyl(r,h,segs=6,at=(0,0,z)) | rot(0,0,30)
+_huts = [(19,17.1,-1.45,0,1),(18.8,25.1,-1.45,0,1),(20.9,32.8,-1.5,-25,1.42)]
+_side = [(60*k) for k in range(1,6)]
+def all(m) = union([hut(m,x,y,z,a,s) for (x,y,z,a,s) in _huts])
+hutwalls = log(all(union([hex(1.86,1.5,0.6)]+[hex(1.885,0.12,0.12+i*0.17) for i in range(8)]+[blk(1.5,1.98,-0.62,0.62,0,1.75), alongx([(-0.72,1.75),(0.72,1.75),(0,2.42)],1.0,1.97)])))
+huttrim = logdark(all(union([box(0.17,0.17,1.4,at=(1.88,0,0.65)) | rot(0,0,30+k*60) for k in range(6)]+[blk(1.95,2.02,-0.42,0.42,0.05,1.68), alongx([(-0.95,1.5),(0,2.42),(0.95,1.5),(0.95,1.62),(0,2.56),(-0.95,1.62)],2.05,2.12)]+
+  [blk(1.6,1.68,-0.5,0.5,0.55,1.05) | rot(0,0,a) for a in _side])))
+hutdoor = log(all(blk(2.0,2.04,-0.36,0.36,0.08,1.62)))
+hutroof = shingle(all(union([cone(2.42,0.44,2.45,segs=6,at=(0,0,2.42)) | rot(0,0,30) | cut(blk(1.2,2.6,-0.66,0.66,0.9,1.72)), hex(0.44,0.55,3.85), alongx([(-0.95,1.6),(0,2.54),(0.95,1.6),(0.95,1.7),(0,2.66),(-0.95,1.7)],0.6,2.12)])))
+hutedge = ridge(all(union([hex(2.415-i*0.33,0.03,1.24+i*0.41) | cut(blk(1.2,2.6,-0.66,0.66,0.9,1.72)) for i in range(6)]+[hex(0.5,0.08,4.1)]+[cyl(0.028,3.1,segs=5) | rot(0,-38.9,0) | move(1.44,0,2.45) | rot(0,0,30+k*60) for k in range(6)])))
+hutflue = steel(all(union([cyl(0.13,0.6,segs=10,at=(0,0,4.4)), cone(0.24,0.05,0.1,segs=10,at=(0,0,4.8))])))
+hutglow = lit(all(union([blk(1.66,1.7,-0.38,0.38,0.64,0.96) | rot(0,0,a) for a in _side]+[alongx([(-0.14,1.1),(0.14,1.1),(0,1.4)],2.03,2.06)])))
+torches = bulb(all(cyl(0.05,0.24,segs=8,at=[(2.05,-0.56,1.2),(2.05,0.56,1.2)])))
+violets = violet([blk(33.98,34.08,13.6,18.8,D+0.03,D+0.07), blk(33.98,34.08,21.4,36.4,D+0.03,D+0.07), blk(28.72,28.76,18.3,20.4,D+0.72,D+0.76), blk(28.72,28.76,21.4,23.5,D+0.72,D+0.76)])
+
+# Spas, wood-fired tubs, log benches and the driftwood sculpture with its stones
+spas = log([blk(26.6,28.7,18.3,20.4,D,D+0.85), blk(26.6,28.7,21.4,23.5,D,D+0.85), cyl(0.95,1.05,segs=18,at=[(23.8,15.4,D+0.52),(24.8,27,D+0.52)])])
+spatrim = logdark([blk(28.7,29.2,18.2,23.6,D,D+0.3), cyl(1.4,0.3,segs=8,at=[(23.8,15.4,D+0.15),(24.8,27,D+0.15)]), cyl(0.97,0.06,segs=18,at=[(23.8,15.4,D+0.4),(24.8,27,D+0.4),(23.8,15.4,D+0.85),(24.8,27,D+0.85)])])
+spawater = water([blk(26.8,28.5,18.5,20.2,D+0.8,D+0.87), cyl(0.82,0.05,segs=16,at=(23.8,15.4,D+1.04))])
+spagreen = green([blk(26.8,28.5,21.6,23.3,D+0.8,D+0.87)])
+flues = black([cyl(0.08,2,segs=8,at=[(23.1,16.3,D+1),(24.1,27.9,D+1)])])
+benches = drift([blk(29,33,y,y+0.42,D+z-0.06,D+z+0.04) for (y,z) in [(29.6,0.45),(30.25,0.75),(30.7,0.75),(31.35,0.45),(33.2,0.45),(33.85,0.75),(34.3,0.75),(34.95,0.45)]]+[box(0.15,2.1,0.68,at=[(29.7,30.65,D+0.34),(32.4,30.65,D+0.34),(29.7,34.25,D+0.34),(32.4,34.25,D+0.34)])])
+sculpture = drift([cone(r*1.35,r*0.8,h,segs=7,at=(0,0,h/2)) | scale(1,0.7,1) | rot(t,u,t*3) | move(18.9+a,20.9+b,-1.75) for (a,b,h,r,t,u) in [(-0.1,0,2.2,0.42,4,3),(0.1,-0.5,2.2,0.36,14,8),(0,0.55,2.3,0.38,-13,5),(0.35,0.2,1.7,0.3,-9,24),(0.4,-0.6,1.5,0.27,30,20),(0.45,0.7,1.3,0.27,-38,18),(0.5,0,0.9,0.3,10,48),(-0.3,-0.8,1.7,0.28,24,-8),(-0.3,0.85,1.6,0.28,-26,-6)]])
+def rock(x,y,z,r) = icosphere(r,0) | scale(1.25,1,0.7) | rot(0,0,x*97+y*53) | move(x,y,z)
+_bank = [i for i in range(12)]+[19+i for i in range(35)]
+rocks = stone([union([rock(x+2.15*s*cos(k*0.45),y+2.15*s*sin(k*0.45),z-0.05,0.24+0.07*sin(k*2.3)) for k in range(1,14)]) for (x,y,z,a,s) in _huts]+[rock(18.9+0.95*cos(k*0.7),20.9+1.15*sin(k*0.7),-1.55,0.2+0.05*sin(k*3)) for k in range(9)]+
+  # The cobbled bank behind the huts
+  [rock(15.6+(i%3)*0.6,14.3+i*0.33,-0.72-(i%3)*0.24,0.32+0.07*sin(i*1.9)) for i in range(40)]+[rock(35.2+(i%3)*0.8,13.8+i*0.42,-3.9-(i%3)*0.15,0.38+0.1*sin(i*2.1)) for i in _bank])

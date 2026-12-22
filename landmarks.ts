@@ -282,6 +282,30 @@ const records={
   },
   'kaasila-aitta':{at:['Kaasilantie, aitta']},
   'kaasila-lato':{at:['Kaasilantie, lato']},
+  tervolahovi:{
+    at:['Tervolahovi'],
+    lights:[{at:[8,-5.4,2.8],color:0xffc27a,intensity:26,distance:16,decay:1.6}], // entrance
+    solids:[[6.7,-5.2,1.3,.9]], // fin
+  },
+  'tervolahovi-ranta':{
+    at:['Tervolahovi, rantarakennus'],
+    lights:[
+      {at:[-2.4,9.1,2.4],color:0xd9c4ff,intensity:42,distance:20,decay:1.6}, // entrance portal
+      {at:[-13,14,3.6],color:0xffd9a0,intensity:60,distance:28,decay:1.6}, // courtyard globes
+      {at:[22.2,21,-.1],color:0xff9a4a,intensity:34,distance:17,decay:1.6}, // torches at the grill huts
+      {at:[30.6,25,-.3],color:0xa050ff,intensity:60,distance:22,decay:1.6}, // LED strips on the deck
+    ],
+    solids:[
+      [-.4,7.1,.8,1.4],[-.4,11.1,.8,1.4], // portal
+      [-3.8,5.6,1.2,1.2,true],[-4.4,12.8,1.2,1.2,true],[-12.6,5.2,1.2,1.2,true],[-12.8,12.4,1.2,1.2,true],[-7.6,3.6,1.2,1.2,true], // tubs
+      [-22.2,11.6,3.4,3.4,true], // fountain
+      [-9.5,20.5,.12,.12],[-13,-1,.12,.12],[-28,-2,.12,.12],[-28,26,.12,.12], // globe lamps
+      [16.3,5.1,8.4,13.8],[15.8,29.1,7.2,2.1],[28.1,25,12.3,23.1],[35.8,20.1,3.4,2.4], // terrace, footbridge, hot tub deck and its stairs
+      [19,17.1,3.9,3.9],[18.8,25.1,3.9,3.9],[20.9,32.8,5.4,5.4],[19,20.9,1.6,2.4], // grill huts and driftwood
+      [42,20.1,9,1.8,true],[47.8,20.1,3,4.8,true],[38.8,-15.4,8.5,2.4,true], // jetties
+    ],
+  },
+  'tervolahovi-varasto':{at:['Tervolahovi, varasto']},
 } satisfies Record<string,Landmark>
 
 export type LandmarkModel=keyof typeof records

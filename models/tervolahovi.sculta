@@ -1,0 +1,52 @@
+# Tervolahovi's hall on Keskustie: a low brick building under a wide felt roof. Origin at its north-west corner (745.3, 787.5),
+# +Y east along the north wall, +X south. Drone photographs show the roof and the west end; the other walls are guessed from them.
+def brick(m) = m | mat("brick", color=(0.47,0.20,0.13), roughness=0.95)
+def course(m) = m | mat("brick_course", color=(0.27,0.11,0.075), roughness=0.95)
+def roof(m) = m | mat("roof_felt", color=(0.15,0.155,0.17), roughness=0.9)
+def seam(m) = m | mat("roof_seam", color=(0.11,0.115,0.13), roughness=0.9)
+def trim(m) = m | mat("trim", color=(0.62,0.62,0.58), roughness=0.7)
+def boards(m) = m | mat("boards_slate", color=(0.20,0.23,0.27), roughness=0.85)
+def fin(m) = m | mat("fin_green", color=(0.36,0.42,0.35), roughness=0.8)
+def base(m) = m | mat("base", color=(0.36,0.36,0.34), roughness=0.95)
+def paving(m) = m | mat("paving", color=(0.45,0.20,0.14), roughness=0.95)
+def black(m) = m | mat("black", color=(0.03,0.03,0.035), roughness=0.6)
+def steel(m) = m | mat("steel", color=(0.60,0.62,0.64), metallic=0.4, roughness=0.4)
+def glass(m) = m | mat("dim_glass", color=(0.10,0.13,0.17), emissive=(0.03,0.04,0.05), roughness=0.15)
+def lit(m) = m | mat("warm_window", color=(1,0.86,0.6), emissive=(0.95,0.62,0.24), roughness=0.3)
+def bulb(m) = m | mat("bulb", color=(1,1,1), emissive=(1,0.85,0.55))
+
+def blk(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+def alongy(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+# Things on a wall are drawn facing -Y; face() turns them: 0 west, 180 east, -90 north, 90 south.
+def face(m,a,x,y,z) = m | rot(0,0,a) | move(x,y,z)
+
+E = 3.2
+R = 4.9
+body = brick([alongy([(0.2,-0.9),(20.1,-0.9),(20.1,E),(10.15,R),(0.2,E)],0.2,36), alongy([(9.6,-0.9),(20.1,-0.9),(20.1,E),(10.15,R),(9.6,R-0.09)],-4.3,0.3), blk(6.2,6.5,-4.3,0.3,-0.9,3.9)])
+courses = course([blk(0.17,0.21,0.25,35.95,z,z+0.03) for z in [0.15+i*0.24 for i in range(12)]]+[blk(20.09,20.13,-4.25,35.95,z,z+0.03) for z in [0.15+i*0.24 for i in range(12)]]+
+  [blk(9.62,20.08,-4.33,-4.29,z,z+0.03) for z in [0.15+i*0.24 for i in range(12)]]+[blk(0.25,6.2,0.17,0.21,z,z+0.03) for z in [0.15+i*0.24 for i in range(12)]]+[blk(0.25,20.05,35.99,36.03,z,z+0.03) for z in [0.15+i*0.24 for i in range(12)]])
+plinth = base([blk(0.12,20.18,0.12,36.08,-1,0.05), blk(6.12,20.18,-4.38,0.3,-1,0.05)])
+slab = [(-0.4,E-0.12),(10.15,R+0.02),(20.7,E-0.12),(20.7,E+0.06),(10.15,R+0.2),(-0.4,E+0.06)]
+over = [(5.7,4.16),(10.15,R+0.02),(20.7,E-0.12),(20.7,E+0.06),(10.15,R+0.2),(5.7,4.34)]
+roofs = roof([alongy(slab,-0.4,36.6), alongy(over,-4.9,-0.4)])
+seams = seam([alongy([(-0.4,E+0.06),(10.15,R+0.2),(20.7,E+0.06),(20.7,E+0.08),(10.15,R+0.22),(-0.4,E+0.08)],y,y+0.08) for y in [2.5+i*3 for i in range(12)]])
+edges = trim([alongy(over,-4.96,-4.9), alongy(slab,36.6,36.66), blk(-0.48,-0.4,-0.4,36.6,E-0.14,E+0.02), blk(20.7,20.78,-4.9,36.6,E-0.14,E+0.02), alongy([(-0.4,E-0.12),(5.7,4.16),(5.7,4.34),(-0.4,E+0.06)],-0.46,-0.4)]+[cyl(0.05,3.2,segs=8,at=[(20.25,-4.2,1.5),(20.25,35.8,1.5),(0.05,35.8,1.5),(0.05,0.1,1.5)])])
+
+# Windows: (turn, x, y, middle z, width, height, panes)
+_dark = [(0,17.2,-4.3,1.7,1.7,1.1,2)]+[(-90,0.2,y,1.75,2,1.1,3) for y in [3.5,13.5,16.5,29.5,33]]+[(90,20.1,y,1.75,2,1.1,3) for y in [1,6,16,26,31]]+[(180,x,36,1.75,1.6,1.1,2) for x in [7.5,16]]
+_lit = [(0,12.8,-4.3,1.7,1.5,1.1,2)]+[(-90,0.2,y,1.75,2,1.1,3) for y in [6.5,9.5]]+[(90,20.1,y,1.75,2,1.1,3) for y in [11,21]]
+def frame(w,h,n) = union([blk(-w/2-0.08,w/2+0.08,-0.07,0.03,h/2,h/2+0.09), blk(-w/2-0.08,w/2+0.08,-0.1,0.03,-h/2-0.09,-h/2), blk(-w/2-0.08,-w/2,-0.07,0.03,-h/2,h/2), blk(w/2,w/2+0.08,-0.07,0.03,-h/2,h/2)]+[blk(-w/2+i*w/n-0.04,-w/2+i*w/n+0.04,-0.06,0,-h/2,h/2) for i in range(n)])
+frames = black([face(frame(w,h,n),a,x,y,z) for (a,x,y,z,w,h,n) in _dark+_lit])
+panes = glass([face(blk(-w/2,w/2,-0.05,0.02,-h/2,h/2),a,x,y,z) for (a,x,y,z,w,h,n) in _dark])
+litpanes = lit([face(blk(-w/2,w/2,-0.05,0.02,-h/2,h/2),a,x,y,z) for (a,x,y,z,w,h,n) in _lit]+[blk(7.15,7.95,-0.02,0.06,0.3,2), blk(8.1,8.9,-0.02,0.06,0.3,2)])
+
+# The entrance is set back beside a tall green fin that rises through the eave, on a brick forecourt
+porch = boards([blk(6.5,9.6,0.06,0.3,-0.2,4.2)])
+doors = trim([blk(7.05,7.15,-0.06,0.08,0,2.15), blk(7.95,8.1,-0.06,0.08,0,2.15), blk(8.9,9,-0.06,0.08,0,2.15), blk(7.05,9,-0.06,0.08,2,2.15), blk(7.05,9,-0.06,0.08,0,0.3), blk(7.15,8.9,-0.06,0.08,0.95,1.05), blk(20.05,20.17,28,29,-0.1,2.1), blk(3,3.95,35.95,36.1,-0.3,2)])
+pillar = fin([blk(6.1,7.3,-5.6,-4.75,-0.8,5.6)]+[blk(6.05+i*0.25,6.13+i*0.25,-5.65,-5.6,-0.4,5.6) for i in range(6)])
+cap = steel([blk(6.02,7.38,-5.7,-4.7,5.6,5.7), cyl(0.04,4.5,segs=8,at=(6.7,-5.2,7.9))]+[blk(x-0.4,x+0.4,y-0.4,y+0.4,z,z+0.8) for (x,y,z) in [(8.8,3.2,4.7),(13.5,20,4.4),(7,24,4.3),(12.4,8.6,4.6)]]+[cyl(0.14,1.1,segs=10,at=[(9,16,5.2),(12.6,28,5.1),(6.5,30.5,4.8)])]+
+  [cyl(0.05,2.6,segs=6,at=(10.4,12,6.2)), box(1.6,0.04,0.04,at=[(10.4,12,6.8),(10.4,12,7.3)])])
+stack = black([blk(8.3,9.1,26.6,27.4,4.4,6.2), blk(3.2,3.9,20.5,21.2,3.6,4.3)])
+pave = paving([blk(6.1,10.2,-7.4,0.2,-0.6,-0.17)])
+lamps = bulb([cyl(0.14,0.05,segs=12,at=[(8,-1.2,3.9),(8,-3.4,3.9)]), blk(19.4,19.65,-4.45,-4.3,2.3,2.5), blk(0.05,0.2,18.4,18.65,2.3,2.5), blk(20.1,20.25,28.4,28.65,2.3,2.5)])
+soffit = boards([blk(6.4,9.7,-4.3,0.2,3.93,3.99)])

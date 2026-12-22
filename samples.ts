@@ -1,5 +1,5 @@
 // The default sound: the vehicles stay synthesised (audio.ts), and ElevenLabs recordings from public/sounds add the
-// world around them (wind, the snowplough, reindeer, knocks) and the snowmobiles' idle. The classic style is audio.ts alone, behind the same
+// world around them (wind, the snowplough, reindeer, knocks), the helicopter's hover and the snowmobiles' idle. The classic style is audio.ts alone, behind the same
 // interface. Each file is fetched and decoded the first time its layer is heard; until then the layer is silent.
 import { createAudio, type EngineState } from './audio.js'
 import { output } from './volume.js'
@@ -145,6 +145,9 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
       // One-shots load a moment later, so they never compete with starting up.
       setTimeout(() => shots.forEach(load), 2500)
     }
+
+    const lift = clamp(rpm)
+    loop('hover', vehicle === 'heli' ? .47 + .39 * lift + (state.throttle ? .13 : 0) : 0, mix, .2, .94 + .1 * lift + (state.throttle ? .03 : 0))
 
     loop('wind', .55 * wind * Math.cos(wind * Math.PI / 2))
     loop('blizzard', .55 * wind * Math.sin(wind * Math.PI / 2))

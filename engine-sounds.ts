@@ -1,9 +1,10 @@
+import type { RecordedEngine } from './audio.js'
 import type { Firings } from './firings.js'
 
 // AudioWorklet globals aren't included in TypeScript's DOM library.
 declare const sampleRate: number
 declare class AudioWorkletProcessor {}
-declare function registerProcessor(name: string, processor: new (options: { processorOptions: Firings }) => AudioWorkletProcessor): void
+declare function registerProcessor(name: string, processor: new (options: { processorOptions: Recorded }) => AudioWorkletProcessor): void
 
 const tau = 2 * Math.PI
 const noise = () => Math.random() * 2 - 1
@@ -95,22 +96,25 @@ class Twin extends AudioWorkletProcessor {
 
 registerProcessor('skidoo', Twin)
 
-// The W124's diesel straight-six, from one recording of it idling: 630 rpm at idle, 4700 at the top. At idle the firings
-// play as recorded. Faster, six that match take over, one per cylinder at an even pace, and each rings on under the next.
-class Diesel extends AudioWorkletProcessor {
+type Recorded = RecordedEngine & Firings
+
+// A straight-six, three firings a revolution, from one recording of it idling. At idle the firings play as recorded.
+// Faster, six that match take over, one per cylinder at an even pace, and each rings on under the next.
+class Six extends AudioWorkletProcessor {
   static parameterDescriptors = ['active', 'rpm', 'load'].map(name => ({ name, automationRate: 'k-rate' }))
-  source: Firings
+  engine: Recorded
   voices: { at: number, rise: number, fall: number, over: boolean }[] = []
   wait = 0
   next = 0
   cylinder = 0
   active = 0
-  rpm = 630
+  rpm: number
   load = 0
 
-  constructor({ processorOptions }: { processorOptions: Firings }) {
+  constructor({ processorOptions }: { processorOptions: Recorded }) {
     super()
-    this.source = processorOptions
+    this.engine = processorOptions
+    this.rpm = processorOptions.idle
   }
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][], params: Record<string, Float32Array>) {
@@ -119,23 +123,22 @@ class Diesel extends AudioWorkletProcessor {
       this.active = 0
       return true
     }
-    const { take, starts, lengths, six } = this.source
-    const rpm = 630 + 4070 * clamp((params.rpm[0] - .158) / .842, 0, 1), load = clamp(params.load[0], 0, 1), out = outputs[0][0]
+    const { take, starts, lengths, six, idle, top, recordedAt, glide, volume } = this.engine
+    const rpm = idle + (top - idle) * clamp((params.rpm[0] - .158) / .842, 0, 1), load = clamp(params.load[0], 0, 1), out = outputs[0][0]
     for (let i = 0; i < out.length; i++) {
       this.active += (active - this.active) * (80 / sampleRate)
-      // The automatic slurs its shifts, so the engine glides to its new speed.
-      this.rpm += (rpm - this.rpm) * (7 / sampleRate)
-      this.load += (load - this.load) * (10 / sampleRate)
-      const rev = (this.rpm - 630) / 4070, up = clamp((this.rpm - 700) / 900, 0, 1)
+      this.rpm += (rpm - this.rpm) * (glide / sampleRate)
+      this.load += (load - this.load) * (12 / sampleRate)
+      const rev = (this.rpm - idle) / (top - idle), up = clamp((this.rpm / idle - 1.11) / 1.43, 0, 1)
       if (--this.wait <= 0) {
         this.next = (this.next + 1) % starts.length
         this.cylinder = (this.cylinder + 1) % 6
-        const recorded = lengths[this.next] * 700 / this.rpm, even = sampleRate * 20 / this.rpm * (1 + .006 * noise())
+        const recorded = lengths[this.next] * recordedAt / this.rpm, even = sampleRate * 20 / this.rpm * (1 + .006 * noise())
         this.wait += recorded + (even - recorded) * up
         for (const voice of this.voices) voice.over = true
         this.voices.push({ at: Math.random() < up * .96 ? six[this.cylinder] : starts[this.next], rise: 0, fall: 1, over: false })
       }
-      const pace = (this.rpm / 660) ** .24, rise = 1 / (sampleRate * (.003 - .0022 * up)), fall = 1 - 1 / (sampleRate * (.004 + .007 * up))
+      const pace = (this.rpm / idle / 1.05) ** .24, rise = 1 / (sampleRate * (.003 - .0022 * up)), fall = 1 - 1 / (sampleRate * (.004 + .007 * up))
       let sum = 0
       for (const voice of this.voices) {
         const at = Math.floor(voice.at), a = take[at] ?? 0, b = take[at + 1] ?? 0
@@ -144,11 +147,44 @@ class Diesel extends AudioWorkletProcessor {
         voice.rise = Math.min(1, voice.rise + rise)
         if (voice.over) voice.fall *= fall
       }
-      out[i] = .62 * this.active * (1 - .42 * up) * (.5 + .5 * rev + (.4 + 2.2 * rev) * this.load) * sum
+      out[i] = volume * this.active * (1 - .42 * up) * (.5 + .5 * rev + (.4 + 2.2 * rev) * this.load) * sum
     }
     this.voices = this.voices.filter(voice => voice.fall > .002)
     return true
   }
 }
 
-registerProcessor('diesel', Diesel)
+registerProcessor('six', Six)
+
+// The tricycle: a chain running over its sprocket while pedalled, and the freewheel ticking when it coasts.
+class Pedals extends AudioWorkletProcessor {
+  static parameterDescriptors = ['active', 'rpm', 'load'].map(name => ({ name, automationRate: 'k-rate' }))
+  pawl = band(3100, 420)
+  active = 0
+  load = 0
+  tooth = 0
+  link = 0
+  tick = 0
+  rattle = 0
+  chain = 0
+
+  process(_inputs: Float32Array[][], outputs: Float32Array[][], params: Record<string, Float32Array>) {
+    // Its dial is full at 36 km/h, and the wheel rolls 2.13 m a turn.
+    const turns = clamp(params.rpm[0], 0, 1) * 10 / 2.13, out = outputs[0][0]
+    for (let i = 0; i < out.length; i++) {
+      this.active += (params.active[0] - this.active) * (80 / sampleRate)
+      this.load += (params.load[0] - this.load) * (12 / sampleRate)
+      this.tooth += turns * 18 / sampleRate
+      this.link += turns * 14 / sampleRate
+      if (this.tooth >= 1) { this.tooth--; this.tick = (1 - this.load) * (.75 + .25 * Math.random()) }
+      if (this.link >= 1) { this.link--; this.rattle = this.load * (.6 + .4 * Math.random()) }
+      this.tick *= 1 - 900 / sampleRate
+      this.rattle *= 1 - 260 / sampleRate
+      this.chain += (noise() * this.rattle - this.chain) * .16
+      out[i] = this.active * (.15 * this.pawl(noise() * this.tick) + 1.1 * this.chain)
+    }
+    return true
+  }
+}
+
+registerProcessor('pedals', Pedals)

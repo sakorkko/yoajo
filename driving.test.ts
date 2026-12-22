@@ -450,3 +450,17 @@ test('one can drive from town to Kuksa, the school, Kaasilantie, Riiheläntie an
     }
   }
 })
+
+test('the R32 pulls up to 250 km/h and no further, and fifth gear lasts until there',()=>{
+  setWinter(false)
+  const after=(kmh:number)=>{
+    mount(rides.coupe);place(1185,-395);vehicle.speed=kmh/3.6
+    drive(1/120,{...coast,gas:true})
+    return vehicle.speed*3.6
+  }
+  expect(after(240)).toBeGreaterThan(240)
+  expect(after(256)).toBeLessThan(256)
+  const {rpm,gear}=rides.coupe.engine({...vehicle,speed:245/3.6},coast)
+  expect(gear).toBe(5)
+  expect(rpm).toBeLessThan(1)
+})

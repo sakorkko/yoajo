@@ -110,3 +110,9 @@ test('steering the other way as the car swings back carries it through the middl
   expect(at,'swings fastest after the middle').toBeLessThan(.05)
   expect(v.slip).toBeLessThan(-.6)
 })
+test('the R32 tops out near 250 km/h',()=>{
+  roll(60)
+  run(90,'summer',{gas:true})
+  expect(v.speed*3.6).toBeGreaterThan(243)
+  expect(v.speed*3.6).toBeLessThan(257)
+})

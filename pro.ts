@@ -3,12 +3,12 @@ import {MathUtils} from 'three/webgpu'
 // The pro handling: a two-axle rear-drive car with momentum of its own. Each axle can push only as hard as the weight
 // on it times the grip of the ground, shared between driving, braking and cornering, so the tail steps out under
 // power, on a lifted throttle or with the handbrake, and has to be caught with the steering.
-// Lengths in metres from the centre of mass, force in N, power in W, inertia in kg m².
-export type Spec={mass:number,inertia:number,front:number,rear:number,height:number,power:number,force:number,lock:number}
+// Lengths in metres from the centre of mass, force in N, power in W, inertia in kg m². `air` is the drag, in m/s² per (m/s)².
+export type Spec={mass:number,inertia:number,front:number,rear:number,height:number,power:number,force:number,lock:number,air:number}
 export const specs:Record<string,Spec>={
-  coupe:{mass:1400,inertia:2300,front:1.24,rear:1.38,height:.5,power:215e3,force:10500,lock:1.05},
-  w124:{mass:1500,inertia:2700,front:1.34,rear:1.46,height:.54,power:105e3,force:8200,lock:1},
-  bus:{mass:12500,inertia:13e4,front:3.6,rear:2.5,height:1.1,power:235e3,force:42e3,lock:.9},
+  coupe:{mass:1400,inertia:2300,front:1.24,rear:1.38,height:.5,power:215e3,force:10500,lock:1.05,air:.00043},
+  w124:{mass:1500,inertia:2700,front:1.34,rear:1.46,height:.54,power:105e3,force:8200,lock:1,air:.0018},
+  bus:{mass:12500,inertia:13e4,front:3.6,rear:2.5,height:1.1,power:235e3,force:42e3,lock:.9,air:.0018},
 }
 export type Ground={grip:number,bite:number,drag:number}
 export const grounds={
@@ -98,7 +98,7 @@ export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas,brake,hand,inp
   const pace=(into>0?(1.3+.8*fling)*into*(1-drift/(gas?.75+.5*fling:.5)):(1.2+.8*fling)*into*Math.abs(into))-(1-Math.abs(s.hands))*(gas?0:.5)
   const guide=Math.max(held,fling),home=course+MathUtils.lerp(-clamp(1.8*v.slip,-.5,.5),side*pace,guide)
   s.yaw-=(s.yaw-home)*Math.min(1,MathUtils.lerp(x>4?10*calm:0,16-9*fling,guide)*dt)
-  const speed=Math.hypot(x,y),loss=(drag+extra+speed*speed*.0018)*dt
+  const speed=Math.hypot(x,y),loss=(drag+extra+speed*speed*c.air)*dt
   const keep=speed>loss?1-loss/speed:0
   x*=keep;y*=keep
   if(!gas&&!brake&&speed<.15){v.speed=v.slip=0;return}

@@ -6,9 +6,12 @@ export type Firings = {
   six: number[] // starts of six firings that match each other, one per cylinder
 }
 
-export function firings(take: Float32Array, rate: number): Firings {
+// `pace` is how many firings a second to expect, which need not be exact.
+export function firings(recording: Float32Array, rate: number, pace: number): Firings {
+  // Every engine comes out equally loud.
+  const loudness = Math.sqrt(recording.reduce((sum, v) => sum + v * v, 0) / recording.length), take = recording.map(v => v * .1 / loudness)
   // A firing is a peak in the loudness of the knock, above the engine's hum.
-  const knock = new Float32Array(take.length), gap = Math.round(rate * .026), half = gap >> 1
+  const knock = new Float32Array(take.length), gap = Math.round(rate * .73 / pace), half = gap >> 1
   let hum = 0, loud = 0
   for (let i = 0; i < take.length; i++) {
     hum += (take[i] - hum) * .12
@@ -25,7 +28,7 @@ export function firings(take: Float32Array, rate: number): Firings {
 
   // Alike and lined up on each other, the six add up to a clear note when they follow closely. Trying a dozen as the
   // model finds as good a set as trying them all.
-  const span = Math.round(rate * .016)
+  const span = Math.round(rate * Math.min(.016, .45 / pace))
   const likeness = (a: number, b: number) => {
     let ab = 0, aa = 0, bb = 0
     for (let i = 0; i < span; i += 3) { ab += take[a + i] * take[b + i]; aa += take[a + i] ** 2; bb += take[b + i] ** 2 }

@@ -70,95 +70,17 @@ const studs = () => {
   }
 }
 
-export type EngineParams = {
-  fireHz: number
-  crankHz: number
-  intakeHz: number
-  mufflerHz: number
-  combustion: number
-  exhaust: number
-  clatterHz: number
-  clatterQ: number
-  clatter: number
-  flutterDepth: number
-  turboPitch: number
-  turboScale: number
-  blowoff: boolean
-  trim: number
-  sledChar: number
+// A straight-six that engine-sounds.ts plays from a recording of it idling: rpm at idle and flat out, the firings a second
+// to look for in the recording and the rpm it stands for, how quickly the revs follow, and how muffled the cabin is (0–1).
+export type RecordedEngine = { file: string, idle: number, top: number, pace: number, recordedAt: number, glide: number, volume: number, muffled: number }
+export const recorded: Partial<Record<VehicleKind, RecordedEngine>> = {
+  coupe: { file: 'coupe-idle', idle: 750, top: 7400, pace: 37.5, recordedAt: 750, glide: 22, volume: .52, muffled: .2 },
+  // An automatic, which slurs its shifts.
+  w124: { file: 'w124-idle', idle: 630, top: 4700, pace: 28, recordedAt: 700, glide: 7, volume: .62, muffled: .2 },
+  // Its engine is at the far end of the coach.
+  bus: { file: 'bus-idle', idle: 600, top: 2400, pace: 30, recordedAt: 600, glide: 5, volume: .5, muffled: .4 },
 }
-
-// Per-vehicle firing rates, filtering, diesel clatter and loudness trim.
-export function engineParams(vehicle: VehicleKind, rpm: number, throttle: boolean, shiftCut = 0, shiftPitch = 0): EngineParams {
-  const r = clamp01(rpm)
-  const rev = clamp01((r - .158) / .842)
-  const cut = clamp01(shiftCut)
-  const load = (throttle ? 1 : 0) * (1 - .8 * cut)
-  const pitch = 1 + finite(shiftPitch) * cut
-
-  if (vehicle === 'w124') {
-    // engine-sounds.ts plays the recorded diesel; these serve only while it loads.
-    const fireHz = 31.5 + 203.5 * rev
-    return {
-      fireHz, crankHz: fireHz / 3,
-      intakeHz: 300, mufflerHz: 235 + 245 * rev + 210 * load,
-      combustion: 0, exhaust: 0, clatterHz: 1200, clatterQ: 2, clatter: 0,
-      flutterDepth: 110, turboPitch: 0, turboScale: 0, blowoff: false, trim: .95, sledChar: 0,
-    }
-  }
-  if (vehicle === 'trike') {
-    const fireHz = 27 + 98 * rev
-    return {
-      fireHz, crankHz: fireHz * 2,
-      intakeHz: 340 + 480 * rev + 420 * load, mufflerHz: 460 + 560 * rev + 340 * load,
-      combustion: .068 + .028 * rev + .078 * load,
-      exhaust: .092 + .072 * load - .015 * rev,
-      clatterHz: 1320 + 480 * rev, clatterQ: 2.4,
-      clatter: .09 + .05 * load,
-      flutterDepth: 400, turboPitch: 0, turboScale: 0, blowoff: false, trim: .98, sledChar: 0,
-    }
-  }
-  if (vehicle === 'bus') {
-    const fireHz = (28 + 90 * rev) * pitch
-    return {
-      fireHz, crankHz: fireHz * .5,
-      intakeHz: 155 + 230 * rev + 260 * load, mufflerHz: 175 + 195 * rev + 180 * load,
-      combustion: .078 + .032 * rev + .088 * load,
-      exhaust: .12 + .082 * load - .02 * rev,
-      clatterHz: 960 + 340 * rev, clatterQ: 1.9,
-      clatter: .16 * (1.1 - .28 * rev + .32 * load),
-      flutterDepth: 210, turboPitch: .72, turboScale: .45, blowoff: false, trim: .92, sledChar: 0,
-    }
-  }
-  if (vehicle === 'skidoo' || vehicle === 'lynx') {
-    const lynx = vehicle === 'lynx'
-    const fireHz = r * (lynx ? 7300 : 8800) / 30
-    return {
-      fireHz: Math.max(24, fireHz), crankHz: Math.max(12, fireHz * .5),
-      intakeHz: 320 + 520 * rev + 420 * load, mufflerHz: 420 + 460 * rev + 320 * load,
-      combustion: 0, exhaust: 0,
-      clatterHz: 1200, clatterQ: 2, clatter: 0,
-      flutterDepth: 160, turboPitch: 1, turboScale: 0, blowoff: false, trim: lynx ? 1.04 : 1.06, sledChar: lynx ? 1 : 0,
-    }
-  }
-  if (vehicle === 'heli') {
-    return {
-      fireHz: 40, crankHz: 20, intakeHz: 240, mufflerHz: 240,
-      combustion: 0, exhaust: 0, clatterHz: 1200, clatterQ: 2, clatter: 0,
-      flutterDepth: 0, turboPitch: 1, turboScale: 0, blowoff: false, trim: 0, sledChar: 0,
-    }
-  }
-  // Coupe (R32): smooth turbo straight-six, 3 firings per crank rev.
-  const fireHz = (50 + 255 * rev) * pitch
-  return {
-    fireHz, crankHz: fireHz / 3,
-    intakeHz: 300 + 520 * rev + 680 * load, mufflerHz: 360 + 380 * rev + 280 * load,
-    combustion: .048 + .03 * rev + .09 * load,
-    exhaust: .09 + .085 * load - .028 * rev,
-    clatterHz: 1500, clatterQ: 2, clatter: 0,
-    flutterDepth: 110, turboPitch: 1, turboScale: 1, blowoff: true, trim: .94, sledChar: 0,
-  }
-}
+const trims: Record<VehicleKind, number> = { coupe: .94, w124: .95, trike: .98, bus: .92, skidoo: 1.06, lynx: 1.04, heli: 0 }
 
 export type SurfaceMix = { rollHz: number, roll: number, studs: number, crunchRate: number, crunch: number }
 
@@ -250,30 +172,11 @@ export function createAudio(context?: BaseAudioContext) {
   const drivetrain = filter(audio, 'peaking', 118, 1.15, lowCut)
   drivetrain.gain.value = 1.2
 
-  const combustion = gain(audio, 0, drivetrain)
-  const intake = filter(audio, 'lowpass', 440, 0.68, combustion)
-  const fire = oscillator(audio,
-    [0, 0.9, 0.36, 0.19, 0.07, -0.08, -0.045, -0.02],
-    [0, 0.22, 0.16, 0.12, 0.09, 0.05, 0.03, -0.02],
-    50, intake)
-  const exhaust = gain(audio, 0, drivetrain)
-  const muffler = filter(audio, 'lowpass', 460, 0.72, exhaust)
-  const crank = oscillator(audio, [0, 0.62, 0, 0.42, 0.09, 0.19], [0, 0.2, 0, 0.13, 0, 0.04], 16.7, muffler)
-
-  // Firing-rate-locked metallic pulse for diesel injection knock and single-cylinder bark.
-  const knockHarmonics = Array.from({ length: 49 }, (_, k) => k === 0 ? 0 : .42 / (1 + k * .045))
-  const knockPhase = Array.from({ length: 49 }, (_, k) => (k % 2 ? .31 : -.17) * k)
-  const clatter = gain(audio, 0, drivetrain)
-  const clatterBand = filter(audio, 'bandpass', 1650, 2.0, clatter)
-  const clatterOsc = oscillator(audio, knockHarmonics, knockPhase, 30, clatterBand)
-
   const noise = audio.createBufferSource()
   noise.buffer = soundBuffer(audio, 3.2, (_, random) => random)
   noise.loop = true
   const roll = gain(audio, 0, lowCut)
-  const intakeAir = gain(audio, 0, drivetrain)
   const rumble = filter(audio, 'lowpass', 150, .5, roll)
-  const boost = filter(audio, 'bandpass', 1300, 3.6, intakeAir)
   const spool = gain(audio, 0, mix)
   const turbine = oscillator(audio, [0, 1, .16], [0, 0, .08], 610, spool)
   noise.connect(filter(audio, 'lowpass', 22, .6, gain(audio, 740, turbine.detune)))
@@ -302,30 +205,25 @@ export function createAudio(context?: BaseAudioContext) {
     lfo.connect(gain(audio, ampDepth, windGust.gain))
     lfo.start()
   }
-  for (const layer of [rumble, boost, release, crunchBand, crunchMod, windBand]) noise.connect(layer)
-  // Slow, shared combustion fluctuations keep the crank, exhaust and knock in phase.
-  const flutterDepth = gain(audio, 110, fire.detune)
-  flutterDepth.connect(crank.detune)
-  flutterDepth.connect(clatterOsc.detune)
-  const flutter = filter(audio, 'lowpass', 13, .7, flutterDepth)
+  for (const layer of [rumble, release, crunchBand, crunchMod, windBand]) noise.connect(layer)
   const pipe = filter(audio, 'lowpass', 4100, .6, drivetrain)
-  // The W124 is heard from inside, lightly muffled by its cabin.
-  const boom = filter(audio, 'peaking', 95, .9, filter(audio, 'lowpass', 10500, .6, mix))
-  boom.gain.value = 1.2
-  const cabin = filter(audio, 'lowpass', 7000, .6, boom)
   // The engines that engine-sounds.ts makes, each loaded the first time it is driven.
   const engines = new Map<string, Map<string, AudioParam>>(), loading = new Set<string>()
-  async function loadEngine(name: 'skidoo' | 'diesel') {
+  async function loadEngine(name: string, engine?: RecordedEngine) {
     await audio.audioWorklet.addModule(enginesURL)
-    let processorOptions
-    if (name === 'diesel') {
-      const recording = await fetch('./sounds/w124-idle.mp3').then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b))
-      processorOptions = firings(recording.getChannelData(0), audio.sampleRate)
+    let to: AudioNode = name === 'skidoo' ? pipe : mix, processorOptions
+    if (engine) {
+      const take = await fetch(`./sounds/${engine.file}.mp3`).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b))
+      processorOptions = { ...engine, ...firings(take.getChannelData(0), audio.sampleRate, engine.pace) }
+      const treble = 16000 * (260 / 16000) ** engine.muffled
+      const boom = filter(audio, 'peaking', 95, .9, filter(audio, 'lowpass', treble * 1.5, .6, mix))
+      boom.gain.value = 6 * engine.muffled
+      to = filter(audio, 'lowpass', treble, .6, boom)
     }
-    const node = new AudioWorkletNode(audio, name, { numberOfInputs: 0, outputChannelCount: [1], processorOptions })
+    const node = new AudioWorkletNode(audio, engine ? 'six' : name, { numberOfInputs: 0, outputChannelCount: [1], processorOptions })
     const controls = new Map<string, AudioParam>()
     node.parameters.forEach((param, key) => controls.set(key, param))
-    node.connect(name === 'diesel' ? cabin : pipe)
+    node.connect(to)
     engines.set(name, controls)
   }
   // Rubber rolling over the idlers, with irregular bumps instead of a pitched belt tone.
@@ -335,7 +233,6 @@ export function createAudio(context?: BaseAudioContext) {
   const bumps = filter(audio, 'lowpass', 32, .6, gain(audio, 8, belt.gain))
   const runners = filter(audio, 'bandpass', 820, 1.2, gain(audio, .24, track))
   for (const layer of [rollers, bumps, runners]) noise.connect(layer)
-  noise.connect(flutter)
   noise.start()
 
   const shiftBuffer = soundBuffer(audio, 0.16, (t, random) => {
@@ -354,8 +251,6 @@ export function createAudio(context?: BaseAudioContext) {
   }
   let previousGear: number | undefined
   let previousVehicle: VehicleKind | undefined
-  let shiftUntil = 0
-  let shiftPitch = 0
   let pressure = 0
   let previousTime = audio.currentTime
 
@@ -364,7 +259,7 @@ export function createAudio(context?: BaseAudioContext) {
     const to = (param: AudioParam, value: number, rate: number) => param.setTargetAtTime(finite(value), now, rate)
     const kind: VehicleKind = vehicle ?? (sled ? 'skidoo' : 'coupe')
     const isSled = kind === 'skidoo' || kind === 'lynx'
-    const own = isSled ? 'skidoo' : kind === 'w124' ? 'diesel' : undefined
+    const name = isSled ? 'skidoo' : kind === 'trike' ? 'pedals' : kind
     const velocity = Math.abs(finite(speed))
     const safeRpm = clamp01(rpm)
     const rev = clamp01((safeRpm - .158) / .842)
@@ -373,19 +268,16 @@ export function createAudio(context?: BaseAudioContext) {
     if (previousVehicle !== undefined && kind !== previousVehicle) {
       previousGear = undefined
       pressure = 0
-      shiftUntil = 0
-      shiftPitch = 0
       valve.gain.cancelScheduledValues(now)
       to(valve.gain, 0, .01)
     }
     previousVehicle = kind
-    const shifting = !own && kind !== 'trike' && kind !== 'heli' && previousGear !== undefined && gear !== previousGear && velocity > 4 && now >= shiftUntil
+    const shifting = previousGear !== undefined && gear !== previousGear && velocity > 4, turbo = kind === 'coupe'
     const dt = Math.max(0, Math.min(.1, now - previousTime))
     previousTime = now
-    const params = engineParams(kind, safeRpm, throttle, shifting ? 1 : clamp01((shiftUntil - now) / 0.154), shiftPitch)
-    if (!muted && params.blowoff && pressure > .32 && (shifting || !load)) {
+    if (!muted && pressure > .32 && (shifting || !load)) {
       // Short bypass on a shift, longer flutter under sudden throttle lift.
-      const level = pressure * (shifting ? .17 : .32)
+      const level = pressure * (shifting ? .07 : .12)
       valve.gain.cancelScheduledValues(now)
       release.frequency.cancelScheduledValues(now)
       release.frequency.setValueAtTime(1750 + pressure * 1700, now)
@@ -397,28 +289,20 @@ export function createAudio(context?: BaseAudioContext) {
       }
       pressure *= shifting ? .49 : .12
     }
-    const target = muted || params.turboScale <= 0 ? 0 : load * clamp01((rev - .16) * 1.36)
+    const target = muted || !turbo ? 0 : load * clamp01((rev - .16) * 1.36)
     pressure += (target - pressure) * (1 - Math.exp(-dt * (load ? 4 : 7)))
-    if (shifting) {
-      shiftPitch = gear > previousGear! ? 0.039 : -0.032
-      shiftUntil = now + 0.154
-      if (!muted) thump(kind === 'bus' ? .68 : 1)
-    }
     previousGear = gear
-    const shiftCut = own ? 0 : clamp01((shiftUntil - now) / 0.154)
-    const ep = engineParams(kind, safeRpm, throttle, shiftCut, shiftPitch)
-
-    if (own && !loading.has(own) && audio.audioWorklet) {
-      loading.add(own)
+    if (kind !== 'heli' && !loading.has(name) && audio.audioWorklet) {
+      loading.add(name)
       // A lost connection gets another try.
-      loadEngine(own).catch(() => setTimeout(() => loading.delete(own), 5000))
+      loadEngine(name, recorded[kind]).catch(() => setTimeout(() => loading.delete(name), 5000))
     }
-    for (const [name, controls] of engines) {
-      controls.get('active')!.setValueAtTime(own === name && !muted ? 1 : 0, now)
-      if (own !== name) continue
+    for (const [key, controls] of engines) {
+      controls.get('active')!.setValueAtTime(key === name && !muted ? 1 : 0, now)
+      if (key !== name) continue
       controls.get('rpm')!.setValueAtTime(safeRpm, now)
       controls.get('load')!.setValueAtTime(load, now)
-      controls.get('character')?.setValueAtTime(ep.sledChar, now)
+      controls.get('character')?.setValueAtTime(kind === 'lynx' ? 1 : 0, now)
     }
 
     to(rollers.frequency, 130 + 235 * rolling, .12)
@@ -426,23 +310,8 @@ export function createAudio(context?: BaseAudioContext) {
     to(runners.frequency, (sled?.soft ? 720 : 1850) + 540 * rolling, .08)
     to(track.gain, isSled ? .06 * rolling * (1 + clamp01(Math.abs(finite(slip)) * 2.1)) : 0, .08)
 
-    to(fire.frequency, Math.max(12, ep.fireHz), 0.075)
-    to(crank.frequency, Math.max(8, ep.crankHz), 0.075)
-    to(clatterOsc.frequency, Math.max(12, ep.fireHz), 0.075)
-    to(flutterDepth.gain, ep.flutterDepth, 0.1)
-    to(intake.frequency, Math.max(80, ep.intakeHz), 0.13)
-    to(muffler.frequency, Math.max(80, ep.mufflerHz), 0.13)
-    to(clatterBand.frequency, Math.max(250, ep.clatterHz), 0.09)
-    to(clatterBand.Q, ep.clatterQ, 0.09)
-    to(combustion.gain, ep.combustion, 0.068)
-    // A plain tone only while the engine's own sound is still loading.
-    to(exhaust.gain, own && !engines.has(own) ? .085 + .07 * load : ep.exhaust, 0.061)
-    to(clatter.gain, ep.clatter, 0.065)
-
-    to(turbine.frequency, Math.max(120, (570 + 1680 * pressure) * (ep.turboPitch || 1)), load ? .12 : .21)
-    to(spool.gain, ep.turboScale * .026 * pressure ** 1.6, .09)
-    to(boost.frequency, 970 + pressure * 1860, .085)
-    to(intakeAir.gain, ep.turboScale * .165 * pressure ** 1.35, .074)
+    to(turbine.frequency, 570 + 1680 * pressure, load ? .12 : .21)
+    to(spool.gain, turbo ? .012 * pressure ** 1.6 : 0, .09)
 
     const wheeled = !isSled && kind !== 'heli'
     const sm = surfaceMix(surface ?? 'road', winter ?? true, speed)
@@ -458,7 +327,7 @@ export function createAudio(context?: BaseAudioContext) {
     to(wind.gain, windLevel * .62, .28)
     to(fogFilter.frequency, 18000 * (1350 / 18000) ** fogLevel, .22)
     const vol = isSled ? clamp01(sled?.volume ?? 1) : 1
-    to(master.gain, muted ? 0 : .14 * ep.trim * vol, .03)
+    to(master.gain, muted ? 0 : .14 * trims[kind] * vol, .03)
   }
 
   function silence() {
@@ -466,8 +335,6 @@ export function createAudio(context?: BaseAudioContext) {
     previousGear = undefined
     previousVehicle = undefined
     pressure = 0
-    shiftUntil = 0
-    shiftPitch = 0
     stopHorn()
     for (const controls of engines.values()) controls.get('active')!.setValueAtTime(0, now)
     valve.gain.cancelScheduledValues(now)

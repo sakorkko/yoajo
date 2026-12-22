@@ -129,7 +129,8 @@ const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=
 
 // How deep each front corner, `hw` to the side and `front` ahead, is in a winter snowbank, and how hard that holds the
 // ride back, in m/s².
-type Motor={push:number,turn:number,drift:number,hw:number,front:number}
+// `fade` and `air` are what the push loses with speed and its square, which sets the top speed.
+type Motor={push:number,fade:number,air:number,turn:number,drift:number,hw:number,front:number}
 function clip(v:Vehicle,speed:number,soft:boolean,{hw,front}:Motor){
   const {x,z}=v.pos,c=Math.cos(v.angle),s=Math.sin(v.angle)
   const depth=(side:number)=>{
@@ -142,10 +143,10 @@ function clip(v:Vehicle,speed:number,soft:boolean,{hw,front}:Motor){
 
 const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand},{speed,grass,ice,slide,combo,steering})=>{
   const bankDrag=clip(v,speed,grass,m)
-  const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:m.push-speed*.1):0
+  const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:m.push-speed*m.fade):0
   const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
-  const drag=(hand?handDrag:.84)+speed*speed*.0027+(grass?1.2+speed*.19:0)+bankDrag
-  v.speed=clamp(v.speed+push*(ice?.45:1)*dt,-9,50)
+  const drag=(hand?handDrag:.84)+speed*speed*m.air+(grass?1.2+speed*.19:0)+bankDrag
+  v.speed=clamp(v.speed+push*(ice?.45:1)*dt,-9,75)
   v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
   const turn=steering*Math.sign(v.speed)*Math.min(speed*m.turn,v.ride.pivot,22/Math.max(1,speed))
   return [turn*(grass?.78:1)*(1+slide*m.drift)+(v.clip.right-v.clip.left)*Math.sign(v.speed)*Math.min(1,speed/12)*.48,
@@ -227,22 +228,24 @@ function fly(v:Vehicle,dt:number,{gas,brake,hand,steer,shift}:Input){
 }
 
 const kmh=(v:Vehicle)=>Math.round(Math.abs(v.speed)*3.6)
-const geared:Ride['engine']=(v,{gas})=>{
+// `span` km/h to each of `gears`.
+const geared=(span:number,gears:number):Ride['engine']=>(v,{gas})=>{
   // The gearbox follows the driven wheels, so it shifts up for a spinning pair.
-  const km=kmh(v),turning=km+wheelspin(v)*3.6,gear=Math.min(6,1+Math.floor(turning/33))
-  return {rpm:Math.min(1,(turning+6)/(gear*33+5)),gear,label:(v.pro?felt.wheel:v.speed)<0?'R':km?String(gear):'N',throttle:gas}
+  const km=kmh(v),turning=km+wheelspin(v)*3.6,gear=Math.min(gears,1+Math.floor(turning/span))
+  return {rpm:Math.min(1,(turning+.158*(span+5))/(gear*span+5)),gear,label:(v.pro?felt.wheel:v.speed)<0?'R':km?String(gear):'N',throttle:gas}
 }
 
 // Overlapping discs give rounded bumpers and a narrow front wheel on the trike.
 const body=(l:number,r:number,n:number)=>Array.from({length:n+1},(_,i)=>[(l-r)*(2*i/n-1),r])
 const spray:Spray={rate:34,gas:1,back:0,kick:.16,fan:1.15,lift:1,wide:.2,life:1,size:.38,alpha:1,tail:[.68,2.35]}
 
+const saloon:Motor={push:9.3,fade:.1,air:.0027,turn:.217,drift:.33,hw:.82,front:1.35}
 const car:Ride={
   discs:body(2.15,.9,5),height:1.9,box:{w:.97,nose:2.22,tail:2.22},door:.1,
   pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
   spray,shadow:[1,1],smokes:true,squash:.6,options:['paint','neon'],
   words:{resume:'resumeDrive',prompt:'promptCar',controls:'controlsCar',shift:'lift',hand:'hb',on:'getIn',off:'getOut'},
-  step:motorised({push:9.3,turn:.217,drift:.33,hw:.82,front:1.35},.76),engine:geared,
+  step:motorised(saloon,.76),engine:geared(33,6),
 }
 const sled:Ride={
   discs:body(1.55,.59,5),height:1.9,box:{w:.59,nose:1.6,tail:1.6},door:.1,skis:[1,.52],
@@ -255,7 +258,8 @@ const sled:Ride={
 }
 export type RideName='coupe'|'w124'|'trike'|'bus'|'heli'|'skidoo'|'lynx'
 export const rides:Record<RideName,Ride>={
-  coupe:{...car,pro:specs.coupe},
+  // 250 km/h, on five gears.
+  coupe:{...car,step:motorised({...saloon,fade:.05,air:.00104},.76),engine:geared(50,5),pro:specs.coupe},
   w124:{...car,pro:specs.w124},
   trike:{
     discs:[[-.41,.56],[.1,.26],[.4,.2],[.76,.2]],height:1.9,box:{w:.56,nose:.97,tail:.97},door:.1,
@@ -269,7 +273,7 @@ export const rides:Record<RideName,Ride>={
     ...car,discs:body(6,1.3,16),height:3.5,box:{w:1.31,nose:6,tail:6},door:4.2,wide:true,
     pivot:.92,room:{gap:7.5,hold:8,side:1.4},
     spray:{...spray,rate:30,wide:.32,size:.58,tail:[.94,6.05]},shadow:undefined,squash:.25,options:['livery'],
-    step:motorised({push:5.8,turn:.098,drift:.86,hw:1.17,front:3.65},.88),pro:specs.bus,
+    step:motorised({push:5.8,fade:.1,air:.0027,turn:.098,drift:.86,hw:1.17,front:3.65},.88),pro:specs.bus,
   },
   heli:{
     // A round cabin with a thin tail boom.

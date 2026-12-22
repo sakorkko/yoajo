@@ -352,7 +352,12 @@ async function checkUpdate(){
 }
 setInterval(checkUpdate,3e5)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()})
-el('update').onclick=()=>{location.hash='uutta';location.reload()}
+el('update').onclick=async()=>{
+  // Models, pictures and sounds keep their names, and the browser would go on using its copies of them for ten minutes.
+  const files=performance.getEntriesByType('resource').filter(r=>r.name.startsWith(location.origin))
+  await Promise.allSettled(files.map(r=>fetch(r.name,{cache:'no-cache'}).then(r=>r.blob())))
+  location.hash='uutta';location.reload()
+}
 const volumeSlider=el('volume') as HTMLInputElement
 volumeSlider.value=String(getVolume())
 volumeSlider.oninput=()=>setVolume(Number(volumeSlider.value))

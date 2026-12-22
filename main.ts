@@ -2,7 +2,7 @@ import {finish,loaded} from './loading.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {loadCar,models} from './models.js'
-import {region,blocked,cover,groundHeight,onStream,piled} from './surfaces.js'
+import {region,blocked,cover,groundHeight,onStream,piled,onGravel} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
 import {day,daylight,fadeAll,setDay} from './daytime.js'
@@ -725,7 +725,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 
 // What the sampled mix pans, triggers and skids by; classic ignores it.
-const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne,skid:v.skid,hand:mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
+const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knock&&(winter||!onGravel(v.pos.x,v.pos.z)),skid:v.skid,hand:mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>{
   const fog=(scene.fog as T.FogExp2|null)?.density??.0046
   const wind=winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0

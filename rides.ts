@@ -75,6 +75,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
       v.speed=Math.abs(v.speed)>4?-Math.sign(v.speed)*Math.min(1.6,Math.abs(v.speed)*.09):0
     }
   }
+  v.knock=hit?.4:Math.max(0,v.knock-dt)
   v.km+=Math.abs(step)*.001
 
   const floor=groundHeight(p.x,p.z,p.y,!!v.ride.skis)
@@ -122,7 +123,7 @@ const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=
   const slip=clamp(v.slip+yaw*slide*dt,-limit,limit)
   v.slip=damp(slip,rollingSlip,grip,dt)
   // Only the handbrake breaks the tyres loose; they slide until the slip is back to what rolling gives.
-  v.skid=slide||v.skid&&Math.abs(v.slip)>Math.abs(rollingSlip)+.05?Math.abs(v.slip):0
+  v.skid=slide||v.skid&&Math.abs(v.slip-rollingSlip)>.05?Math.abs(v.slip):0
   if(!i.hand)v.angle-=clamp(slip-v.slip,-.53*dt,.53*dt)*momentum
   v.angle+=yaw*dt
   return advance(v,dt,oldAngle)
@@ -181,11 +182,8 @@ function pro(v:Vehicle,spec:Spec,dt:number,i:Input,m:Motor){
   proStep(v,spec,grounds[ground==='road'||ground==='solid'?winter?'winter':'summer':ground],{...i,input:i.steer,lift:v.lift,drag,nudge},dt)
   const before=v.speed,step=advance(v,dt,angle)
   // advance changes the speed only on a hit, which also knocks the spin out of the car.
-  const hit=v.speed!==before
-  if(hit){felt.yaw*=.3;felt.wheel=v.speed}
-  // Knocked aside by a hit, the tyres take a moment to roll straight again without skidding.
-  felt.knock=hit?.4:Math.max(0,felt.knock-dt)
-  v.skid=felt.knock?0:felt.skid
+  if(v.speed!==before){felt.yaw*=.3;felt.wheel=v.speed}
+  v.skid=felt.skid
   return step
 }
 

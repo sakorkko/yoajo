@@ -11,7 +11,7 @@ import {iceHeight} from './iceTrack.js'
 import {ICE_LEVEL,pierHeight,pierWalkable} from './pier.js'
 import {sportsFence,sportsGrass,sportsPaving,sportsSolids,turfNet} from './sports.js'
 import {sawmillFences,sawmillSolids} from './sawmill.js'
-import {lots} from './roads.js'
+import {lots,type Profile} from './roads.js'
 import {barrier,contact,type Hit} from './collide.js'
 import {winter} from './season.js'
 import type {Ride} from './rides.js'
@@ -21,6 +21,8 @@ export const region={x:-1400,z:-2700,w:4100,h:4100}
 const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255
 const frozen=(type:number)=>type===ice||type===streamIce
 const low='#ff0040'
+// Loose paving is pavement with some green in it.
+const paving=({surface}:Profile)=>surface==='asphalt'?pavement:'rgb('+pavement+',64,0)'
 // The map is a half-metre raster in square tiles. A tile keeps the marks that touch it, in order, and is drawn on the one
 // canvas and read back on the first query after its last mark, so land nobody visits costs next to nothing.
 // A read back takes a millisecond or so: stamp obstacles in batches.
@@ -54,11 +56,11 @@ function read(tile:Tile){
   c.setTransform(2,0,0,2,-2*tile.x,-2*tile.z)
   for(const draw of tile.marks)draw()
   // All that is ever asked of a pixel fits in a byte, a quarter of what the canvas gives: from the lowest bit the kind
-  // of ground (3 bits), firmly solid, green and which band blue is in (2 bits).
+  // of ground (3 bits), firmly solid, green, which band blue is in (2 bits) and loose.
   const {data}=c.getImageData(0,0,canvas.width,canvas.height),pixels=new Uint8Array(data.length/4)
   for(let i=0,k=0;i<pixels.length;i++,k+=4){
-    const red=data[k],blue=data[k+2]
-    pixels[i]=red+32>>6|(red>224?8:0)|(data[k+1]>127?16:0)|(blue>96?96:blue>64?64:blue>0?32:0)
+    const red=data[k],green=data[k+1],blue=data[k+2]
+    pixels[i]=red+32>>6|(red>224?8:0)|(green>127?16:green>31?128:0)|(blue>96?96:blue>64?64:blue>0?32:0)
   }
   return pixels
 }
@@ -78,13 +80,14 @@ function mark(coords:number[][],value:number|string,width=0,add=false){
 // Roads take precedence over the water polygon.
 mark(town.river,solid)
 mark(town.stream,solid)
-for(const {coords} of lots)mark(coords,pavement)
+for(const {coords,profile} of lots)mark(coords,paving(profile))
 // A raised path lies under the carriageways, so that the mouths crossing it stay level.
 for(const {line:{profile:{walk}},rows} of outlines)if(walk)mark([...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()],kerb)
 // The outline can fold over itself in a sharp bend, so the centreline is stroked too.
-for(const {line:{profile:{half,shoulder}},rows} of outlines){
-  mark(rows.map(r=>[r.x,r.z]),pavement,2*half)
-  mark([...rows.map(r=>at(r,r.w+shoulder)),...rows.map(r=>at(r,-r.w-shoulder)).reverse()],pavement)
+for(const {line:{profile},rows} of outlines){
+  const {half,shoulder}=profile
+  mark(rows.map(r=>[r.x,r.z]),paving(profile),2*half)
+  mark([...rows.map(r=>at(r,r.w+shoulder)),...rows.map(r=>at(r,-r.w-shoulder)).reverse()],paving(profile))
 }
 // The raised verge or path runs out to the route's outer edge behind a kerb line that opens across
 // side-street mouths (curving into them up to the stream); driveways and crossings there stay
@@ -164,16 +167,20 @@ function winterHit(x:number,z:number,r:number):Hit|undefined{
   }
 }
 
+function pixelAt(x:number,z:number){
+  const tile=tiles.get(tileKey(Math.floor(x/side),Math.floor(z/side)))
+  return tile?(tile.pixels??=read(tile))[Math.floor((z-tile.z)*2)*canvas.width+Math.floor((x-tile.x)*2)]:0
+}
+// Gravel or wood chips, under the snow in winter.
+export const onGravel=(x:number,z:number)=>pixelAt(x,z)>127
+
 // In winter, down at water level, the frozen river is ice; above it the bridge keeps its surface.
 function surface(x:number,z:number,y?:number){
   if(!(x>=region.x&&x<region.x+region.w&&z>=region.z&&z<region.z+region.h))return solid
   if(deckHeight(x,z,y)!==undefined)return pavement
   // The raster knows nothing of the decks, so a road that runs onto one is drawn over the water below it.
   const beneath=y!==undefined&&deckHeight(x,z)!==undefined
-  const tile=tiles.get(tileKey(Math.floor(x/side),Math.floor(z/side)))
-  if(!tile)return grass
-  const pixels=tile.pixels??=read(tile)
-  const pixel=pixels[Math.floor((z-tile.z)*2)*canvas.width+Math.floor((x-tile.x)*2)],green=pixel&16,blue=pixel>>5
+  const pixel=pixelAt(x,z),green=pixel&16,blue=pixel>>5&3
   // Over open river a jump can start well above ICE_LEVEL. Keep elevated roads and decks intact.
   if(beneath&&!winter&&green)return solid
   if(winter&&green){

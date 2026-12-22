@@ -22,9 +22,8 @@ type Motion={speed:number,slip:number,angle:number,steer:number}
 type Controls={gas:boolean,brake:boolean,hand:boolean,input:number,lift?:number,drag?:number,nudge?:number}
 
 // What the car carries over between steps besides its velocity: turning rate, rear wheel surface speed, felt
-// acceleration along and across the car, the driver's hands and foot, the angle the rear tyres slide at, and the seconds
-// left of a knock.
-export const body={skid:0,knock:0,yaw:0,wheel:0,ax:0,ay:0,hands:0,foot:0,sway:0}
+// acceleration along and across the car, the driver's hands and foot, and the angle the rear tyres slide at.
+export const body={skid:0,yaw:0,wheel:0,ax:0,ay:0,hands:0,foot:0,sway:0}
 // How much faster than the car the driven wheels turn, in m/s; it revs the engine past the road speed.
 export const wheelspin=(v:{speed:number,pro?:Spec})=>v.pro?Math.max(0,Math.abs(body.wheel)-Math.abs(v.speed)):0
 const {damp,clamp,smoothstep}=MathUtils

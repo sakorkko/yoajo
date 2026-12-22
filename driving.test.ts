@@ -4,7 +4,7 @@ import {advance,type Input} from './rides.js'
 import {body} from './pro.js'
 import {heading,kerbOffset,point,ring} from './stage.js'
 import {at,outlines} from './sideroads.js'
-import {blocked,cover,groundHeight,obstacle,onGrass,onStream,ploughed,pointBlocked,region} from './surfaces.js'
+import {blocked,cover,groundHeight,obstacle,onGrass,onGravel,onStream,ploughed,pointBlocked,region} from './surfaces.js'
 import './placement.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter} from './season.js'
@@ -485,12 +485,21 @@ test('only a slide skids: not a turn on the ice, a tight slow turn, reversing or
   river(18);expect(go({hand:true,steer:1})).toBeGreaterThan(.5)
   // The slide ends with the slip, though the ice keeps some in the turn.
   go({gas:true,steer:1},3);expect(vehicle.skid).toBe(0)
+  // Steered the other way it still has to slide all the way over.
+  river(20);go({hand:true,steer:1},1);const slip=vehicle.slip
+  while(vehicle.slip*slip>0){go({gas:true,steer:-1},.02);expect(vehicle.skid).toBeGreaterThan(0)}
   wall();expect(go({gas:true})).toBe(0)
-  wall(true);run(.6,{gas:true});expect(go({gas:true},.5)).toBeLessThan(.2)
+  wall(true);go({gas:true});expect(vehicle.knock).toBeGreaterThan(0)
   river(2.5,true);expect(go({gas:true,steer:1},.5)).toBeLessThan(.2)
   river(-4,true);expect(go({brake:true,steer:1},.5)).toBeLessThan(.2)
   // Spun past sideways the car travels backwards, and still slides.
   river(24,true);for(let t=0;t<4&&vehicle.speed>0;t+=.1)go({hand:true,steer:1},.1)
   expect(vehicle.speed).toBeLessThan(0)
   expect(vehicle.skid).toBeGreaterThan(.3)
+})
+
+test('gravel lanes are loose and streets are not',()=>{
+  const loose=(name:string)=>{const [x,z]=town.roads.find(way=>way[1]===name)![2][1];return onGravel(x,z)}
+  expect(['Romsinvaara','Kaasilantie'].map(loose)).toEqual([true,true])
+  expect(['Hakalantie','Konepajantie'].map(loose)).toEqual([false,false])
 })

@@ -12,7 +12,7 @@ const clamp = (v: number, lo = 0, hi = 1) => Number.isFinite(v) ? Math.min(hi, M
 export type Cues = {
   x: number, z: number, angle: number
   bank: number // deepest snowbank clip of either front corner, 0 when clear
-  tyres: boolean // the ride's tyres can skid and are on the ground
+  tyres: boolean // the ride has tyres to hear: on the ground, not on loose gravel and not knocked aside by a hit
   skid: number // the angle they slide at, radians
   hand: boolean // the handbrake is on
   deer: readonly { x: number, z: number }[]
@@ -210,9 +210,8 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   function silence() {
     const now = audio.currentTime
     bank = 0
-    locked = false
-    // Or the slide would sound on for a moment wherever the player resumes.
-    for (const name of Object.keys(skids)) loop(name, 0, bite, .02)
+    // At once, or a slide would sound on for a moment wherever a teleport puts the player.
+    for (const name of Object.keys(skids)) loops.get(name)?.gain.gain.cancelScheduledValues(now).setValueAtTime(0, now)
     vehicles.silence()
     master.gain.setTargetAtTime(0, now, .024)
   }

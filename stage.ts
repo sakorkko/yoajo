@@ -104,6 +104,8 @@ export function kerbOffset(s:number,side:number){
 const crossing=(s:number)=>crossings.some(c=>Math.abs(s-c)<1.7)
 export const paved=(s:number,side:number)=>crossing(s)||openings.some(([at,on,w,r])=>on===side&&!r&&Math.abs(s-at)<w)
 export const outer=(s:number,side:number)=>kerbed(s)?T.MathUtils.lerp(6.7,side>0?10.5:9.7,widening(s)):rural(s,side)?4.5:6.4
+// Where the path begins behind the kerbed street's verge and its gravel margin.
+export const pathEdge=(s:number,side:number)=>T.MathUtils.lerp(Math.min(99,kerbOffset(s,side))+.15,side>0?7.85:7.5,widening(s))
 export function island(s:number){
   let d=Infinity
   for(let i=0;i<islands.length;i++){

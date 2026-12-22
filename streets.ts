@@ -9,7 +9,7 @@ import {streetPlate,townProps,type GuardRail,type StreetLamp} from './townProps.
 import type {models as loaded} from './models.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
-import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,kerbed,mainBanks,mainVergeBank,outer,paint,paved,point,polar,ringEnd,routeStart,rural,setMainBanksBuilt,splitterOutline,widening} from './stage.js'
+import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,kerbed,mainBanks,mainVergeBank,outer,paint,paved,pathEdge,point,polar,ringEnd,routeStart,rural,setMainBanksBuilt,splitterOutline,widening} from './stage.js'
 
 // The main route and the roundabout, sampled densely enough to follow the graded ground, with the buildings,
 // street furniture and bridge along them. Returns the street lamps' positions.
@@ -47,8 +47,8 @@ export function streets(scene:T.Scene,models:typeof loaded,streetLamps:StreetLam
     const edges:[number,Shade][]=[[0,s>ringEnd-30?pavers:brick],[i-.15,granite],[i-.02,granite],[i+.02,1]]
     if(wild)edges.push([4,gravel])
     else if(kerbed(at)){
-      const t=widening(s),verge=T.MathUtils.lerp(k+.15,side>0?7.6:7.25,t),margin=T.MathUtils.lerp(k+.15,side>0?7.85:7.5,t)
-      edges.push([k-.02,granite],[k+.02,granite],[k+.15,paved(s,side)?1:0],[verge,gravel],[margin,side>0?.6:.85],[out-.3+.295*t,t<1?gravel:.8],[out-.005,.8])
+      const t=widening(s),verge=T.MathUtils.lerp(k+.15,side>0?7.6:7.25,t)
+      edges.push([k-.02,granite],[k+.02,granite],[k+.15,paved(s,side)?1:0],[verge,gravel],[pathEdge(s,side),side>0?.6:.85],[out-.3+.295*t,t<1?gravel:.8],[out-.005,.8])
     }
     else{
       const dropped=junctions.some(at=>Math.abs(s-at)<6)||crossings.some(at=>Math.abs(s-at)<3)

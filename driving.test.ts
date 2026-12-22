@@ -515,6 +515,10 @@ test('gravel lanes are loose and streets are not',()=>{
   expect(['Hakalantie','Konepajantie'].map(loose)).toEqual([false,false])
   // Paakkolantie where a gravel lane joins it.
   expect(onGravel(-377.6,775.5)).toBe(false)
+  // A service road hidden under the sawmill's gravel yard, a gravel path hidden under a car park, and the main street's verge
+  // beside its asphalt path.
+  expect([[2039,-341],[1214,-508]].map(([x,z])=>onGravel(x,z))).toEqual([true,false])
+  expect([5.6,9].map(o=>{const {x,z}=point(700,o);return onGravel(x,z)})).toEqual([true,false])
   // The school's gravel field and the turf beside it.
   expect([-25,25].map(n=>{const [x,z]=field.at(20,n);return onGravel(x,z)})).toEqual([true,false])
 })

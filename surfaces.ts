@@ -2,8 +2,8 @@ import town from './town.js'
 import {landmarks,modelAt,roofs} from './landmarks.js'
 import {altitude,culvert} from './elevation.js'
 import {drop} from './levels.js'
-import {at,bankHeight,outlines} from './sideroads.js'
-import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,island,islands,ring,arms,polar,splitterOutline,mainBankHeight} from './stage.js'
+import {at,bankHeight,lotLevel,outlines} from './sideroads.js'
+import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,pathEdge,island,islands,ring,arms,polar,splitterOutline,mainBankHeight} from './stage.js'
 
 import {bridgeHeight,deckHeight,deckHit} from './bridge.js'
 import {crossingBlocked,streamRails,streamY} from './crossings.js'
@@ -21,7 +21,7 @@ export const region={x:-1400,z:-2700,w:4100,h:4100}
 const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255
 const frozen=(type:number)=>type===ice||type===streamIce
 const low='#ff0040'
-// Loose paving is pavement with some green in it.
+// What is loose, or grass behind a kerb, has some green in it.
 const loose='rgb('+pavement+',64,0)',paving=({surface}:Profile)=>surface==='asphalt'?pavement:loose
 // The map is a half-metre raster in square tiles. A tile keeps the marks that touch it, in order, and is drawn on the one
 // canvas and read back on the first query after its last mark, so land nobody visits costs next to nothing.
@@ -80,15 +80,18 @@ function mark(coords:number[][],value:number|string,width=0,add=false){
 // Roads take precedence over the water polygon.
 mark(town.river,solid)
 mark(town.stream,solid)
-for(const {coords,profile} of lots)mark(coords,paving(profile))
 // A raised path lies under the carriageways, so that the mouths crossing it stay level.
 for(const {line:{profile:{walk}},rows} of outlines)if(walk)mark([...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()],kerb)
-// Stacked as they are drawn, so that a gravel lane ends under the street it joins. The outline can fold over itself in a
-// sharp bend, so the centreline is stroked too.
-for(const {line:{profile},rows} of [...outlines].sort((a,b)=>a.line.level-b.line.level)){
-  const {half,shoulder}=profile
-  mark(rows.map(r=>[r.x,r.z]),paving(profile),2*half)
-  mark([...rows.map(r=>at(r,r.w+shoulder)),...rows.map(r=>at(r,-r.w-shoulder)).reverse()],paving(profile))
+// Stacked as they are drawn, so that a gravel lane ends under the street it joins and a car park hides the lanes below it.
+// The outline can fold over itself in a sharp bend, so the centreline is stroked too.
+const stacked=[...outlines].sort((a,b)=>a.line.level-b.line.level)
+for(const under of [true,false]){
+  for(const {line:{level,profile},rows} of stacked)if(level<lotLevel===under){
+    const {half,shoulder}=profile
+    mark(rows.map(r=>[r.x,r.z]),paving(profile),2*half)
+    mark([...rows.map(r=>at(r,r.w+shoulder)),...rows.map(r=>at(r,-r.w-shoulder)).reverse()],paving(profile))
+  }
+  if(under)for(const {coords,profile} of lots)mark(coords,paving(profile))
 }
 // The raised verge or path runs out to the route's outer edge behind a kerb line that opens across
 // side-street mouths (curving into them up to the stream); driveways and crossings there stay
@@ -98,9 +101,12 @@ const along=(from:number,to:number,offset:(s:number)=>number)=>Array.from({lengt
   return [p.x,p.z]
 })
 const band=(from:number,to:number,inside:(s:number)=>number,outside:(s:number)=>number)=>[...along(from,to,inside),...along(from,to,outside).reverse()]
+const kerbAt=(s:number,side:number)=>Math.min(kerbOffset(s,side),outer(s,side))
 for(const side of [-1,1]){
   mark(band(routeStart,ringEnd,()=>0,s=>side*outer(s,side)),kerb)
-  mark(band(routeStart,ringEnd,()=>0,s=>side*(kerbed(s)&&paved(s,side)?outer(s,side):Math.min(kerbOffset(s,side),outer(s,side)))),street)
+  mark(band(routeStart,ringEnd,()=>0,s=>side*(kerbed(s)&&paved(s,side)?outer(s,side):kerbAt(s,side))),street)
+  // The verge is grass, then gravel.
+  mark(band(routeStart,ringEnd,s=>side*kerbAt(s,side),s=>side*(kerbed(s)&&!paved(s,side)?Math.max(kerbAt(s,side),Math.min(pathEdge(s,side),outer(s,side))):kerbAt(s,side))),'rgb(0,64,0)',0,true)
 }
 const mouth=(s:number)=>junctions.some(j=>Math.abs(s-j)<6)
 mark(band(1001,1249,()=>4,()=>4.9),loose)
@@ -173,7 +179,7 @@ function pixelAt(x:number,z:number){
   const tile=tiles.get(tileKey(Math.floor(x/side),Math.floor(z/side)))
   return tile?(tile.pixels??=read(tile))[Math.floor((z-tile.z)*2)*canvas.width+Math.floor((x-tile.x)*2)]:0
 }
-// Gravel or wood chips, under the snow in winter.
+// Gravel, wood chips or the main street's verge, under the snow in winter.
 export const onGravel=(x:number,z:number)=>pixelAt(x,z)>127
 
 // In winter, down at water level, the frozen river is ice; above it the bridge keeps its surface.

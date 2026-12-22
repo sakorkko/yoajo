@@ -21,7 +21,8 @@ export type EngineState = {
   surface?: SurfaceKind
   winter?: boolean
   weather?: WeatherSample
-  sled?: { soft: boolean, volume: number }
+  // `engine` (0-1) is the engine's share next to a recording of it idling.
+  sled?: { soft: boolean, volume: number, engine?: number }
 }
 
 type Webkit = typeof globalThis & { webkitAudioContext?: typeof AudioContext }
@@ -82,20 +83,25 @@ export const recorded: Partial<Record<VehicleKind, RecordedEngine>> = {
 }
 const trims: Record<VehicleKind, number> = { coupe: .94, w124: .95, trike: .98, bus: .92, skidoo: 1.06, lynx: 1.04, heli: 0 }
 
-// The whistle's pitch from off boost to full (Hz) and its level, and the level of the flutter as the throttle shuts.
-const turbos: Partial<Record<VehicleKind, { low: number, high: number, whistle: number, flutter?: number }>> = {
-  coupe: { low: 570, high: 2250, whistle: .06, flutter: .9 },
-  w124: { low: 700, high: 2600, whistle: .1 },
-  bus: { low: 480, high: 1750, whistle: .09 },
-  skidoo: { low: 900, high: 3300, whistle: .035, flutter: .7 },
-  lynx: { low: 800, high: 2900, whistle: .035, flutter: .7 },
+// The whistle's pitch from off boost to full (Hz) and its level, then how the boost escapes as the throttle shuts, and
+// how loud.
+const turbos: Partial<Record<VehicleKind, { low: number, high: number, whistle: number, escape: typeof flutter, level: number }>> = {
+  coupe: { low: 570, high: 2250, whistle: .06, escape: flutter, level: .9 },
+  w124: { low: 700, high: 2600, whistle: .1, escape: sigh, level: .6 },
+  bus: { low: 480, high: 1750, whistle: .09, escape: sigh, level: .5 },
+  skidoo: { low: 900, high: 3300, whistle: .035, escape: flutter, level: .7 },
+  lynx: { low: 800, high: 2900, whistle: .035, escape: flutter, level: .7 },
 }
 
 // Su-tu-tu-tu: the boost beating back through the compressor when the throttle shuts, slower and softer each time. An
-// upshift gives only the first two. Seconds from now, level (0-1) and length of each beat.
+// upshift gives only the first two. Seconds from now, level (0-1) and length of each beat, and how slowly it dies and falls.
 export function flutter(pressure: number, shifting: boolean) {
   return Array.from({ length: shifting ? 2 : 3 + Math.round(5 * pressure) }, (_, i) =>
-    ({ at: i && .04 + i * .066 + i * i * .003, level: pressure * .86 ** i, hold: i ? .022 : .05 }))
+    ({ at: i && .04 + i * .066 + i * i * .003, level: pressure * .86 ** i, hold: i ? .022 : .05, fade: .014, fall: .03 }))
+}
+// Suuu: the boost let out in one long breath, or a short one on an upshift.
+export function sigh(pressure: number, shifting: boolean) {
+  return [shifting ? { at: 0, level: pressure * .7, hold: .07, fade: .05, fall: .1 } : { at: 0, level: pressure, hold: .3, fade: .16, fall: .35 }]
 }
 
 export type SurfaceMix = { rollHz: number, roll: number, studs: number, crunchRate: number, crunch: number }
@@ -229,7 +235,7 @@ export function createAudio(context?: BaseAudioContext) {
   const engines = new Map<string, Map<string, AudioParam>>(), loading = new Set<string>()
   async function loadEngine(name: string, engine?: RecordedEngine) {
     await audio.audioWorklet.addModule(enginesURL)
-    let to: AudioNode = name === 'skidoo' ? pipe : mix, processorOptions
+    let to: AudioNode = name === 'skidoo' ? sledEngine : mix, processorOptions
     if (engine) {
       const take = await fetch(`./sounds/${engine.file}.mp3`).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b))
       processorOptions = { ...engine, ...firings(take.getChannelData(0), audio.sampleRate, engine.pace) }
@@ -246,6 +252,7 @@ export function createAudio(context?: BaseAudioContext) {
   }
   // Rubber rolling over the idlers, with irregular bumps instead of a pitched belt tone.
   const track = gain(audio, 0, drivetrain)
+  const sledEngine = gain(audio, 1, pipe)
   const belt = gain(audio, 1, track)
   const rollers = filter(audio, 'bandpass', 130, .85, belt)
   const bumps = filter(audio, 'lowpass', 32, .6, gain(audio, 8, belt.gain))
@@ -269,7 +276,7 @@ export function createAudio(context?: BaseAudioContext) {
   }
   let previousGear: number | undefined
   let previousVehicle: VehicleKind | undefined
-  let pressure = 0
+  let pressure = 0, escaping = false
   let previousTime = audio.currentTime
 
   function update({ rpm, speed, throttle, slip, gear, muted, vehicle, surface, winter, weather, sled }: EngineState) {
@@ -290,17 +297,20 @@ export function createAudio(context?: BaseAudioContext) {
       to(valve.gain, 0, .01)
     }
     previousVehicle = kind
-    const shifting = previousGear !== undefined && gear !== previousGear && velocity > 4, turbo = turbos[kind]
+    const shifting = previousGear !== undefined && gear > previousGear && velocity > 4, turbo = turbos[kind]
     const dt = Math.max(0, Math.min(.1, now - previousTime))
     previousTime = now
-    if (!muted && turbo?.flutter && pressure > .32 && (shifting || !load)) {
+    // Back on the throttle, the rest of it stays in.
+    if (escaping && load) { valve.gain.cancelScheduledValues(now); to(valve.gain, 0, .02); escaping = false }
+    if (!muted && turbo && pressure > .32 && (shifting || !load)) {
+      escaping = !load
       valve.gain.cancelScheduledValues(now)
       release.frequency.cancelScheduledValues(now)
-      for (const { at, level, hold } of flutter(pressure, shifting)) {
+      for (const { at, level, hold, fade, fall } of turbo.escape(pressure, !escaping)) {
         release.frequency.setValueAtTime(2900, now + at)
-        release.frequency.setTargetAtTime(1100, now + at, .03)
-        valve.gain.setTargetAtTime(turbo.flutter * level, now + at, .003)
-        valve.gain.setTargetAtTime(0, now + at + hold, .014)
+        release.frequency.setTargetAtTime(1100, now + at, fall)
+        valve.gain.setTargetAtTime(turbo.level * level, now + at, .003)
+        valve.gain.setTargetAtTime(0, now + at + hold, fade)
       }
       if (!load) pressure *= .12
     }
@@ -324,7 +334,8 @@ export function createAudio(context?: BaseAudioContext) {
     to(rollers.frequency, 130 + 235 * rolling, .12)
     to(bumps.frequency, 32 + 80 * rolling, .12)
     to(runners.frequency, (sled?.soft ? 720 : 1850) + 540 * rolling, .08)
-    to(track.gain, isSled ? .06 * rolling * (1 + clamp01(Math.abs(finite(slip)) * 2.1)) : 0, .08)
+    to(sledEngine.gain, sled?.engine ?? 1, .03)
+    to(track.gain, isSled ? .06 * (sled?.engine ?? 1) * rolling * (1 + clamp01(Math.abs(finite(slip)) * 2.1)) : 0, .08)
 
     if (turbo) to(turbine.frequency, turbo.low + (turbo.high - turbo.low) * pressure, load ? .12 : .21)
     to(spool.gain, turbo ? turbo.whistle * pressure ** 1.6 : 0, .09)

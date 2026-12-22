@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { firings } from './firings.js'
-import { flutter, surfaceMix, weatherMix } from './audio.js'
+import { flutter, sigh, surfaceMix, weatherMix } from './audio.js'
 
 test('rolling has at most one texture over it, and every surface its own', () => {
   const textures = (...args: Parameters<typeof surfaceMix>) => { const { studs, crunch } = surfaceMix(...args); return [studs > 0, crunch > 0] }
@@ -45,4 +45,9 @@ test('a shut throttle flutters slower and softer, longer after more boost, and b
   })
   expect(flutter(.4, false).length).toBeLessThan(beats.length)
   expect(flutter(1, true).length).toBe(2)
+})
+
+test('a sigh is one breath, longer on a lift than on an upshift', () => {
+  const [lift] = sigh(1, false), [shift] = sigh(1, true)
+  expect(lift.hold + lift.fade).toBeGreaterThan(3 * (shift.hold + shift.fade))
 })

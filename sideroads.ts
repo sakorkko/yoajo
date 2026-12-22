@@ -225,11 +225,13 @@ function bankClearance(x:number,z:number,self:number){
   }
   return clear
 }
+// Roads below this level run hidden under the car parks and yards they cross.
+export const lotLevel=2.99
 // How far inside something higher that hides it the point is: the main route, the bridge, a lot or another road.
 function depthUnder(x:number,z:number,self:number,level:number,rank:number){
   if((deckHeight(x,z)??crossingHeight(x,z,rank<2?29:undefined))!==undefined)return 9
   let depth=19-Math.hypot(x-ring.x,z-ring.z)
-  if(level<2.99&&inLot(x,z))depth=Math.max(depth,.6)
+  if(level<lotLevel&&inLot(x,z))depth=Math.max(depth,.6)
   const list=cellAt(x,z)
   if(list)for(let i=0;i<list.length;i++){
     const seg=list[i]

@@ -150,13 +150,13 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     const wind = clamp(weather?.wind ?? 0), haze = clamp(weather?.fog ?? 0)
     // A sled idles on its recording and hands over to the synthesised engine before the clutch bites at .43 rpm.
     const volume = clamp(sled?.volume ?? 1), rev = clamp((rpm - .17) / .2) * Math.PI / 2
-    let engine = volume
+    let engine = 1
     for (const name of ['skidoo', 'lynx']) {
       const on = name === vehicle
       loop(name + '-idle', on ? .55 * volume * Math.cos(rev) : 0, mix, on ? .06 : .015, clamp(rpm / .15, 1, 1.6))
       if (on && ready.has(name + '-idle')) engine *= Math.sin(rev)
     }
-    vehicles.update({ ...state, sled: sled && { ...sled, volume: engine }, weather: { wind: 0, fog: haze } })
+    vehicles.update({ ...state, sled: sled && { ...sled, engine }, weather: { wind: 0, fog: haze } })
     const now = audio.currentTime
     if (!prefetched) {
       prefetched = true

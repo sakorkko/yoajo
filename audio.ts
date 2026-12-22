@@ -1,3 +1,4 @@
+import { firings } from './firings.js'
 import { output } from './volume.js'
 import enginesURL from './engine-sounds.ts?worker&url'
 
@@ -96,7 +97,7 @@ export function engineParams(vehicle: VehicleKind, rpm: number, throttle: boolea
   const pitch = 1 + finite(shiftPitch) * cut
 
   if (vehicle === 'w124') {
-    // engine-sounds.ts makes the diesel; these serve only while it loads.
+    // engine-sounds.ts plays the recorded diesel; these serve only while it loads.
     const fireHz = 31.5 + 203.5 * rev
     return {
       fireHz, crankHz: fireHz / 3,
@@ -308,9 +309,25 @@ export function createAudio(context?: BaseAudioContext) {
   flutterDepth.connect(clatterOsc.detune)
   const flutter = filter(audio, 'lowpass', 13, .7, flutterDepth)
   const pipe = filter(audio, 'lowpass', 4100, .6, drivetrain)
-  // The engines that engine-sounds.ts makes, once it has loaded.
-  const engines: { name: string, controls: Map<string, AudioParam> }[] = []
-  let loading = false
+  // The W124 is heard from inside, lightly muffled by its cabin.
+  const boom = filter(audio, 'peaking', 95, .9, filter(audio, 'lowpass', 10500, .6, mix))
+  boom.gain.value = 1.2
+  const cabin = filter(audio, 'lowpass', 7000, .6, boom)
+  // The engines that engine-sounds.ts makes, each loaded the first time it is driven.
+  const engines = new Map<string, Map<string, AudioParam>>(), loading = new Set<string>()
+  async function loadEngine(name: 'skidoo' | 'diesel') {
+    await audio.audioWorklet.addModule(enginesURL)
+    let processorOptions
+    if (name === 'diesel') {
+      const recording = await fetch('./sounds/w124-idle.mp3').then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b))
+      processorOptions = firings(recording.getChannelData(0), audio.sampleRate)
+    }
+    const node = new AudioWorkletNode(audio, name, { numberOfInputs: 0, outputChannelCount: [1], processorOptions })
+    const controls = new Map<string, AudioParam>()
+    node.parameters.forEach((param, key) => controls.set(key, param))
+    node.connect(name === 'diesel' ? cabin : pipe)
+    engines.set(name, controls)
+  }
   // Rubber rolling over the idlers, with irregular bumps instead of a pitched belt tone.
   const track = gain(audio, 0, drivetrain)
   const belt = gain(audio, 1, track)
@@ -391,19 +408,12 @@ export function createAudio(context?: BaseAudioContext) {
     const shiftCut = own ? 0 : clamp01((shiftUntil - now) / 0.154)
     const ep = engineParams(kind, safeRpm, throttle, shiftCut, shiftPitch)
 
-    if (own && !loading && audio.audioWorklet) {
-      loading = true
-      audio.audioWorklet.addModule(enginesURL).then(() => {
-        for (const name of ['skidoo', 'diesel']) {
-          const node = new AudioWorkletNode(audio, name, { numberOfInputs: 0, outputChannelCount: [1] })
-          node.connect(pipe)
-          const controls = new Map<string, AudioParam>()
-          node.parameters.forEach((param, key) => controls.set(key, param))
-          engines.push({ name, controls })
-        }
-      }).catch(() => { loading = false })
+    if (own && !loading.has(own) && audio.audioWorklet) {
+      loading.add(own)
+      // A lost connection gets another try.
+      loadEngine(own).catch(() => setTimeout(() => loading.delete(own), 5000))
     }
-    for (const { name, controls } of engines) {
+    for (const [name, controls] of engines) {
       controls.get('active')!.setValueAtTime(own === name && !muted ? 1 : 0, now)
       if (own !== name) continue
       controls.get('rpm')!.setValueAtTime(safeRpm, now)
@@ -426,7 +436,7 @@ export function createAudio(context?: BaseAudioContext) {
     to(clatterBand.Q, ep.clatterQ, 0.09)
     to(combustion.gain, ep.combustion, 0.068)
     // A plain tone only while the engine's own sound is still loading.
-    to(exhaust.gain, own && !engines.length ? .085 + .07 * load : ep.exhaust, 0.061)
+    to(exhaust.gain, own && !engines.has(own) ? .085 + .07 * load : ep.exhaust, 0.061)
     to(clatter.gain, ep.clatter, 0.065)
 
     to(turbine.frequency, Math.max(120, (570 + 1680 * pressure) * (ep.turboPitch || 1)), load ? .12 : .21)
@@ -459,7 +469,7 @@ export function createAudio(context?: BaseAudioContext) {
     shiftUntil = 0
     shiftPitch = 0
     stopHorn()
-    for (const { controls } of engines) controls.get('active')!.setValueAtTime(0, now)
+    for (const controls of engines.values()) controls.get('active')!.setValueAtTime(0, now)
     valve.gain.cancelScheduledValues(now)
     valve.gain.setTargetAtTime(0, now, .01)
     master.gain.setTargetAtTime(0, now, 0.024)

@@ -1,7 +1,9 @@
+import type { Firings } from './firings.js'
+
 // AudioWorklet globals aren't included in TypeScript's DOM library.
 declare const sampleRate: number
 declare class AudioWorkletProcessor {}
-declare function registerProcessor(name: string, processor: typeof AudioWorkletProcessor): void
+declare function registerProcessor(name: string, processor: new (options: { processorOptions: Firings }) => AudioWorkletProcessor): void
 
 const tau = 2 * Math.PI
 const noise = () => Math.random() * 2 - 1
@@ -93,24 +95,23 @@ class Twin extends AudioWorkletProcessor {
 
 registerProcessor('skidoo', Twin)
 
-// The W124's indirect-injection diesel straight-six: three firings a revolution, 630 rpm at idle and 4700 at the top.
-// Every cylinder has its own strength and timing, which gives the idle its uneven beat.
+// The W124's diesel straight-six, from one recording of it idling: 630 rpm at idle, 4700 at the top. At idle the firings
+// play as recorded. Faster, six that match take over, one per cylinder at an even pace, and each rings on under the next.
 class Diesel extends AudioWorkletProcessor {
   static parameterDescriptors = ['active', 'rpm', 'load'].map(name => ({ name, automationRate: 'k-rate' }))
-  strengths = [1, .86, 1.09, .93, 1.12, .82]
-  timings = [1, 1.022, .985, 1.012, .978, 1.003]
-  pipe = [band(74, 95), band(146, 150), band(268, 260)]
-  block = [band(890, 620), band(1480, 900), band(2350, 1500)]
-  phase = 0
+  source: Firings
+  voices: { at: number, rise: number, fall: number, over: boolean }[] = []
+  wait = 0
+  next = 0
   cylinder = 0
-  timing = 1
   active = 0
-  rpm = .158
+  rpm = 630
   load = 0
-  strength = 0
-  pressure = 0
-  knock = 0
-  air = 0
+
+  constructor({ processorOptions }: { processorOptions: Firings }) {
+    super()
+    this.source = processorOptions
+  }
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][], params: Record<string, Float32Array>) {
     const active = clamp(params.active[0], 0, 1)
@@ -118,36 +119,34 @@ class Diesel extends AudioWorkletProcessor {
       this.active = 0
       return true
     }
-    const rpm = clamp(params.rpm[0], .1, 1.1), load = clamp(params.load[0], 0, 1), out = outputs[0][0]
+    const { take, starts, lengths, six } = this.source
+    const rpm = 630 + 4070 * clamp((params.rpm[0] - .158) / .842, 0, 1), load = clamp(params.load[0], 0, 1), out = outputs[0][0]
     for (let i = 0; i < out.length; i++) {
       this.active += (active - this.active) * (80 / sampleRate)
       // The automatic slurs its shifts, so the engine glides to its new speed.
-      this.rpm += (rpm - this.rpm) * (8 / sampleRate)
-      this.load += (load - this.load) * (14 / sampleRate)
-      const rev = clamp((this.rpm - .158) / .842, 0, 1)
-      if (this.phase >= 1) {
-        this.phase--
+      this.rpm += (rpm - this.rpm) * (7 / sampleRate)
+      this.load += (load - this.load) * (10 / sampleRate)
+      const rev = (this.rpm - 630) / 4070, up = clamp((this.rpm - 700) / 900, 0, 1)
+      if (--this.wait <= 0) {
+        this.next = (this.next + 1) % starts.length
         this.cylinder = (this.cylinder + 1) % 6
-        this.timing = this.timings[this.cylinder] * (1 + .012 * noise())
-        // Idle takes a little fuel; lifting off at speed cuts it and leaves the engine turning quietly.
-        const fuel = this.load + (1 - this.load) * Math.max(.26, .55 - 2.4 * rev)
-        this.strength = this.strengths[this.cylinder] * (1 + .09 * noise()) * fuel
-        this.pressure += this.strength
-        this.knock += this.strength
+        const recorded = lengths[this.next] * 700 / this.rpm, even = sampleRate * 20 / this.rpm * (1 + .006 * noise())
+        this.wait += recorded + (even - recorded) * up
+        for (const voice of this.voices) voice.over = true
+        this.voices.push({ at: Math.random() < up * .96 ? six[this.cylinder] : starts[this.next], rise: 0, fall: 1, over: false })
       }
-      this.pressure -= this.pressure * (420 / sampleRate)
-      this.knock -= this.knock * (2600 / sampleRate)
-      this.air += (noise() - this.air) * (3400 / sampleRate)
-      const push = this.pressure * .05
-      const exhaust = this.pipe[0](push) + .8 * this.pipe[1](push) + .55 * this.pipe[2](push)
-      const strike = this.knock * noise() * .3
-      const rattle = this.block[0](strike) + .9 * this.block[1](strike) + .6 * this.block[2](strike)
-      // One push a firing, over before the next begins, so a strong cylinder stands out at any speed.
-      const beat = this.strength * Math.exp(8 * (-Math.cos(tau * this.phase) - 1))
-      const body = (.3 + .35 * rev) * exhaust + (.3 + 2.1 * rev) * beat + (2 - .9 * rev) * rattle + (.4 + .9 * rev) * this.load * this.air * this.pressure
-      out[i] = this.active * .16 * body
-      this.phase += (630 + 4070 * rev) / 20 * this.timing / sampleRate
+      const pace = (this.rpm / 660) ** .24, rise = 1 / (sampleRate * (.003 - .0022 * up)), fall = 1 - 1 / (sampleRate * (.004 + .007 * up))
+      let sum = 0
+      for (const voice of this.voices) {
+        const at = Math.floor(voice.at), a = take[at] ?? 0, b = take[at + 1] ?? 0
+        sum += (a + (b - a) * (voice.at - at)) * voice.rise * voice.fall
+        voice.at += pace
+        voice.rise = Math.min(1, voice.rise + rise)
+        if (voice.over) voice.fall *= fall
+      }
+      out[i] = .62 * this.active * (1 - .42 * up) * (.5 + .5 * rev + (.4 + 2.2 * rev) * this.load) * sum
     }
+    this.voices = this.voices.filter(voice => voice.fall > .002)
     return true
   }
 }

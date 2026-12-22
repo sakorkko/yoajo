@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { firings } from './firings.js'
 import { engineParams, surfaceMix, weatherMix, type VehicleKind } from './audio.js'
 
 const vehicles: VehicleKind[] = ['coupe', 'w124', 'trike', 'bus', 'heli', 'skidoo', 'lynx']
@@ -59,4 +60,20 @@ test('weatherMix drives blizzard wind and fog low-pass without affecting summer'
   expect(fog.wind).toBe(0)
   expect(fog.fog).toBeCloseTo(1, 5)
   expect(fog.fog).toBeGreaterThan(blizzard.fog)
+})
+
+test('firings cuts a recording at every knock and lines up six that match', () => {
+  const rate = 48000, every = 1600, take = new Float32Array(rate * 3)
+  // Knocks that ring for a few milliseconds, every third one at another pitch.
+  for (let k = 0; k * every < take.length; k++) for (let i = 0; i < 900 && k * every + i < take.length; i++) {
+    take[k * every + i] = Math.exp(-i / 200) * Math.sin(i * (k % 3 ? .3 : .47))
+  }
+  const { starts, lengths, six } = firings(take, rate)
+  expect(starts.length).toBeGreaterThan(80)
+  for (const length of lengths) expect(Math.abs(length - every)).toBeLessThan(30)
+  expect(six.length).toBe(6)
+  for (const start of six) {
+    expect(Math.abs((start - six[0] + every / 2) % every - every / 2)).toBeLessThan(12)
+    expect(Math.round((start + 192) / every) % 3).not.toBe(0)
+  }
 })

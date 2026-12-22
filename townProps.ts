@@ -120,6 +120,9 @@ const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: 
   Lapinniementie: ['green', north, 40, 0.8],
   Jurvantie: ['green', south, 40, 0.8],
   Lukiontie: ['green', east, 40, 0.8],
+  Museotie: ['grey', west, 40, 0.8],
+  Annalantie: ['grey', north, 40, 0.8],
+  Hermannintie: ['wood', north, 45, 0.8],
 }
 // Guard rails on both sides of the causeway's two halves (Itäpuolentie's bridge and underpass rails are built in crossings.ts).
 const guarded: [road: string, from: number[], to: number[]][] = [
@@ -256,6 +259,10 @@ const signs: [road: string, at: number[], side: number[], face: Face, text: stri
   ['Itäpuolentie', [1939, -1703], east, 'street', 'Pelimanninkuja'],
   ['Itäpuolentie', [2024, -1824], east, 'street', 'Kaasilantie'],
   ['Itäpuolentie', [2323, -2133], east, 'street', 'Riiheläntie'],
+  ['Keskustie', [878, 609], west, 'street', 'Annalantie'],
+  ['Keskustie', [901, 936], west, 'street', 'Lainranta'],
+  ['Keskustie', [939, 1096], west, 'street', 'Hermannintie'],
+  ['Itäpuolentie', [1090, 528], east, 'street', 'Marjamiehentie'],
 ]
 // Zebras over the side roads, with a sign for each direction.
 const zebras: [road: string, at: number[]][] = [

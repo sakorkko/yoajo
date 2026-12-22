@@ -364,12 +364,12 @@ test('a pro drift on the river ice is held by the countersteer and straightens o
   expect(Math.abs(vehicle.slip)).toBeLessThan(.1)
 })
 
-test('one can drive from town to Kuksa, the school, Kaasilantie and Riiheläntie without leaving the road',()=>{
+test('one can drive from town to Kuksa, the school, Kaasilantie, Riiheläntie and Tervolahovi without leaving the road',()=>{
   const from=new Map<string,number[]>(),links=new Map<string,number[][]>(),open=[town.bridge[1]]
   for(const way of [town.bridge,...town.roads.filter(([kind])=>kind!=='cycleway'&&kind!=='footway').map(([,,coords])=>coords)])for(let i=1;i<way.length;i++)
     for(const [a,b] of [[way[i-1],way[i]],[way[i],way[i-1]]])links.set(String(a),[...links.get(String(a))??[],b])
   for(const a of open)for(const b of links.get(String(a))??[])if(!from.has(String(b))){from.set(String(b),a);open.push(b)}
-  for(const name of ['Neste Tervakuksa','Motelli Tervakuksa','Kaisajoen koulu, itätalo','Kaasilantie, talo','Riiheläntie, keltainen talo']){
+  for(const name of ['Neste Tervakuksa','Motelli Tervakuksa','Kaisajoen koulu, itätalo','Kaasilantie, talo','Riiheläntie, keltainen talo','Tervolahovi','Tervolahovi, rantarakennus','Keskustie, eteläinen halli']){
     const [x,z]=town.buildings.find(b=>b[1]===name)![2][0],away=([a,b]:number[])=>Math.hypot(a-x,b-z)
     let at=open.reduce((best,p)=>away(p)<away(best)?p:best)
     expect(away(at),name).toBeLessThan(60)

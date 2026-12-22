@@ -2,6 +2,8 @@ Yöajo – Tervola
 
 Finnish speech generated with eSpeak NG.
 Sampled sound effects (wind, snowplough, reindeer, snowbank, snowmobile idle, helicopter and the engines of the cars and the bus) generated with ElevenLabs.
+Tyre skids edited from Freesound recordings (CC0): 71739 and 76804 by audible-edge, 667729 by Nox_Sound and 450847 by kyles.
+https://freesound.org
 Night radio songs "Pakkasyö" (two versions) made with Suno.
 
 Lynx Shredder RE model based on BRP’s 2024 photos and specifications.

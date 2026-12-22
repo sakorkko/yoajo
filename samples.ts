@@ -1,7 +1,7 @@
-// The default sound: the vehicles stay synthesised (audio.ts), and ElevenLabs recordings from public/sounds add the
-// world around them (wind, the snowplough, reindeer, snowbanks), the helicopter's hover and the snowmobiles' idle. The classic style is audio.ts alone, behind the same
-// interface. Each file is fetched and decoded the first time its layer is heard; until then the layer is silent.
-import { createAudio, type EngineState } from './audio.js'
+// The default sound: the vehicles stay as audio.ts makes them, and recordings from public/sounds add the world around
+// them (wind, the snowplough, reindeer, snowbanks), skidding tyres, the helicopter's hover and the snowmobiles' idle. The
+// classic style is audio.ts alone, behind the same interface. Each file is fetched and decoded the first time its layer is heard; until then the layer is silent.
+import { createAudio, type EngineState, type SurfaceKind } from './audio.js'
 import { output } from './volume.js'
 
 type Pcm = Float32Array<ArrayBuffer>
@@ -11,6 +11,8 @@ const clamp = (v: number, lo = 0, hi = 1) => Number.isFinite(v) ? Math.min(hi, M
 export type Cues = {
   x: number, z: number, angle: number
   bank: number // deepest snowbank clip of either front corner, 0 when clear
+  tyres: boolean // the ride's tyres can skid and are on the ground
+  hand: boolean // the handbrake is on
   deer: readonly { x: number, z: number }[]
   plough?: { x: number, z: number, active: boolean }
 }
@@ -50,6 +52,17 @@ export function seamless(take: Pcm[], fade: number) {
 type Webkit = typeof globalThis & { webkitAudioContext?: typeof AudioContext }
 const shots = ['bank', 'reindeer']
 
+// The recordings of skidding tyres: how loud each is in a full slide.
+const skids = { 'skid-corner': .79, 'skid-handbrake': .71, 'skid-ice': .71, 'skid-snow': .93 }
+
+// Which of them a surface plays, and how hard the tyres slide (0-1). Cornering alone reaches a slip of about .2 without a
+// sound, and the handbrake skids on a straight too. Summer grass is silent.
+export function skidMix(surface: SurfaceKind, winter: boolean, slip: number, speed: number, hand: boolean): { sound?: keyof typeof skids, skid: number } {
+  const v = Math.abs(speed), skid = Math.max(clamp((Math.abs(slip) - .2) / .3) * clamp(v / 4), hand ? .45 * clamp(v / 8) : 0)
+  if (surface === 'snow' || surface === 'grass') return winter ? { sound: 'skid-snow', skid } : { skid: 0 }
+  return { sound: winter ? 'skid-ice' : 'skid-corner', skid }
+}
+
 // Starts both graphs from a browser gesture (or on a given context for offline measurement).
 export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   const AudioCtor = globalThis.AudioContext ?? (globalThis as Webkit).webkitAudioContext
@@ -73,6 +86,8 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   mix.release.value = .2
   const ploughPan = node(audio.createStereoPanner(), mix)
   const deerPan = node(audio.createStereoPanner(), mix)
+  // Opens as a slide grows, so it starts and ends softly.
+  const bite = node(audio.createBiquadFilter(), mix)
 
   const ready = new Map<string, AudioBuffer>()
   const pending = new Map<string, Promise<AudioBuffer>>()
@@ -124,7 +139,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     source.start()
   }
 
-  let prefetched = false, bank = 0, bankAt = -9, deerAt = -9
+  let prefetched = false, locked = false, bank = 0, bankAt = -9, deerAt = -9
 
   function update(state: SampleState) {
     const { rpm, speed, muted, vehicle, weather, sled, cues } = state
@@ -141,12 +156,21 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     const now = audio.currentTime
     if (!prefetched) {
       prefetched = true
-      // One-shots load a moment later, so they never compete with starting up.
-      setTimeout(() => shots.forEach(load), 2500)
+      // Short sounds load a moment later, so they never compete with starting up.
+      setTimeout(() => [...shots, ...Object.keys(skids)].forEach(load), 2500)
     }
 
     const lift = clamp(rpm)
     loop('hover', vehicle === 'heli' ? .47 + .39 * lift + (state.throttle ? .13 : 0) : 0, mix, .2, .94 + .1 * lift + (state.throttle ? .03 : 0))
+
+    const { sound, skid } = skidMix(state.surface ?? 'road', state.winter ?? true, state.slip, cues?.tyres ? speed : 0, !!cues?.hand)
+    // On asphalt a handbrake slide has its own sound, and keeps it until the tyres grip again.
+    locked = !!cues?.hand || locked && skid > 0
+    for (const [name, level] of Object.entries(skids)) {
+      const on = name === (locked && sound === 'skid-corner' ? 'skid-handbrake' : sound) ? skid : 0
+      loop(name, level * on ** .8, bite, on ? .05 : .09, .9 + .08 * skid + .07 * clamp(Math.abs(speed) / 20))
+    }
+    bite.frequency.setTargetAtTime(1600 + 9000 * skid, now, .06)
 
     loop('wind', .55 * wind * Math.cos(wind * Math.PI / 2))
     loop('blizzard', .55 * wind * Math.sin(wind * Math.PI / 2))

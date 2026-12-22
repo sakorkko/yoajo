@@ -8,7 +8,6 @@ import {blocked,cover,groundHeight,obstacle,onGrass,onStream,ploughed,pointBlock
 import './placement.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter} from './season.js'
-import {skidMix} from './samples.js'
 import town from './town.js'
 
 function run(seconds:number,input:Partial<Input>={}){
@@ -465,24 +464,33 @@ test('the R32 pulls up to 250 km/h and no further, and fifth gear lasts until th
   expect(rpm).toBeLessThan(1)
 })
 
-test('only a slide skids: not a turn on the river ice, nor a scrape along a wall that turns the car aside',()=>{
-  let skid=0
-  const go=(input:Partial<Input>)=>{for(let t=0;t<1.5;t+=1/120){
-    drive(1/120,{...coast,...input})
-    const {pos:p,slip,speed,knocked}=vehicle
-    if(!knocked)skid=Math.max(skid,skidMix(cover(p.x,p.z,p.y),true,slip,speed,!!input.hand).skid)
-  }}
+test('only a slide skids: not a turn on the ice, a tight slow turn, reversing or a scrape along a wall',()=>{
   const [[x0,z0],[x1,z1]]=town.bridge,x=(x0+x1)/2-(z1-z0)/478*30,z=(z0+z1)/2+(x1-x0)/478*30
-  const river=()=>{mount(rides.coupe);vehicle.pos.set(x,groundHeight(x,z),z);vehicle.angle=Math.atan2(x1-x0,z0-z1);vehicle.speed=18}
-  river();go({gas:true,steer:1})
-  expect(Math.abs(vehicle.slip)).toBeGreaterThan(.3)
-  expect(skid).toBe(0)
-  mount(rides.coupe)
+  const go=(input:Partial<Input>,seconds=1.5)=>{
+    let most=0
+    for(let t=0;t<seconds;t+=1/120){drive(1/120,{...coast,...input});most=Math.max(most,vehicle.skid)}
+    return most
+  }
+  const river=(speed:number,pro=false)=>{
+    mount(rides.coupe);if(pro)vehicle.pro=rides.coupe.pro
+    vehicle.pos.set(x,groundHeight(x,z),z);vehicle.angle=Math.atan2(x1-x0,z0-z1);vehicle.speed=speed
+  }
+  const wall=(pro=false)=>{
+    mount(rides.coupe);if(pro)vehicle.pro=rides.coupe.pro
+    vehicle.pos.set(178,groundHeight(178,410),410);vehicle.angle=.35;vehicle.speed=15
+  }
   obstacle(185,400,10,60)
-  vehicle.pos.set(178,groundHeight(178,410),410);vehicle.angle=.35;vehicle.speed=15
-  go({gas:true})
-  expect(vehicle.knocked).toBe(true)
-  expect(skid).toBe(0)
-  river();go({hand:true,steer:1})
-  expect(skid).toBeGreaterThan(.5)
+  river(18);expect(go({gas:true,steer:1})).toBe(0)
+  expect(Math.abs(vehicle.slip)).toBeGreaterThan(.3)
+  river(18);expect(go({hand:true,steer:1})).toBeGreaterThan(.5)
+  // The slide ends with the slip, though the ice keeps some in the turn.
+  go({gas:true,steer:1},3);expect(vehicle.skid).toBe(0)
+  wall();expect(go({gas:true})).toBe(0)
+  wall(true);run(.6,{gas:true});expect(go({gas:true},.5)).toBeLessThan(.2)
+  river(2.5,true);expect(go({gas:true,steer:1},.5)).toBeLessThan(.2)
+  river(-4,true);expect(go({brake:true,steer:1},.5)).toBeLessThan(.2)
+  // Spun past sideways the car travels backwards, and still slides.
+  river(24,true);for(let t=0;t<4&&vehicle.speed>0;t+=.1)go({hand:true,steer:1},.1)
+  expect(vehicle.speed).toBeLessThan(0)
+  expect(vehicle.skid).toBeGreaterThan(.3)
 })

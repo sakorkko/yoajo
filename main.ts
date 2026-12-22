@@ -833,7 +833,7 @@ function render(dt:number){
   const skidding=v.ride.smokes&&mounted&&!tuning&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
   sky.update(camera,dt);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
   drivers.draw(v,focus)
-  tracks.update(v,contacts,walker)
+  tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
   syncLamps()
   draw()

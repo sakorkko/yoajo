@@ -1,17 +1,18 @@
 import * as T from 'three/webgpu'
 import {abs,attribute,fract,fwidth,instanceIndex,length,max,mix,positionView,smoothstep,uniform,uv,vec2,vec3} from 'three/tsl'
-import {cover,groundHeight,ploughed} from './surfaces.js'
-import {only} from './season.js'
+import {cover,groundHeight,onGravel,ploughed} from './surfaces.js'
+import {wheelspin} from './pro.js'
+import {winter} from './season.js'
 import type {Vehicle} from './driving.js'
 import type {Ride} from './rides.js'
 import type {Walker} from './walking.js'
 
-// Tracks pressed into snow and scuffed on the river ice, in winter only. main.ts calls `update` once a frame
-// after moving the player. Every mark is a ground-hugging quad in one ring buffer, so the oldest go first;
+// Tracks pressed into snow and scuffed on the river ice, and the marks of skidding tyres on any other ground. main.ts
+// calls `update` once a frame after moving the player, with the handbrake in `hand`. The other season starts clean. Every mark is a ground-hugging quad in one ring buffer, so the oldest go first;
 // they fade with age, unlit and multiplied over whatever lights the snow, so they add no light to the scene.
 const N=16384,STEP=.5,LIFT=.03,PITCH=.0762
 export const TYRE=0,TRACK=1,SKI=2
-const FOOT=3
+const FOOT=3,SKID=4
 export type Contact=[x:number,z:number,width:number,kind:number]
 
 export function trails(scene:T.Scene){
@@ -31,14 +32,14 @@ export function trails(scene:T.Scene){
   const ski=q.mul(q).oneMinus().max(0).pow(2)
   const sole=(at:number,reach:number,wide:number)=>fall(.7,1,length(vec2(q.mul(wide),d.sub(at).div(reach))))
   const foot=max(sole(.64,.34,1),sole(.17,.17,1.2))
-  const shape=kind.lessThan(.5).select(tyre,kind.lessThan(1.5).select(track,kind.lessThan(2.5).select(ski,foot)))
+  const rubber=fall(.6,1,abs(q))
+  const shape=kind.greaterThan(3.5).select(rubber,kind.lessThan(.5).select(tyre,kind.lessThan(1.5).select(track,kind.lessThan(2.5).select(ski,foot))))
   const age=head.sub(instanceIndex.toFloat()).add(N-1).mod(N).div(N)
-  material.colorNode=vec3(.5,.58,.8)
+  material.colorNode=kind.greaterThan(3.5).select(vec3(.2,.19,.19),vec3(.5,.58,.8))
   material.opacityNode=shape.mul(mark.y).mul(fall(.55,1,age)).mul(fall(90,200,positionView.z.negate()))
   const mesh=new T.InstancedMesh(plane,material,N)
   mesh.count=0
   mesh.frustumCulled=false
-  only(mesh,true)
   scene.add(mesh)
 
   const m=new T.Matrix4()
@@ -57,14 +58,22 @@ export function trails(scene:T.Scene){
   }
   const press=(x:number,z:number,y:number)=>{
     const ground=cover(x,z,y)
-    return ground==='snow'||ploughed(x,z)==='main'?1:ground==='ice'?.55:0
+    return ground==='snow'||winter&&ploughed(x,z)==='main'?1:ground==='ice'?.55:0
+  }
+  // How dark a mark the sliding, locked or spinning rear tyres leave: rubber on asphalt, a scuff on anything looser.
+  const clamp=(x:number)=>Math.max(0,Math.min(1,x))
+  function skid(v:Vehicle,hand:boolean){
+    if(!v.ride.smokes||v.airborne||v.knocked)return 0
+    const speed=Math.abs(v.speed)
+    return Math.max(clamp((v.skid-.12)/.3)*clamp((speed-2)/4),hand?.8*clamp((speed-1)/3):0,clamp((wheelspin(v)-1.5)/5))
   }
 
   // Where each contact last left a mark, and how far along its trail that was.
   const last:({x:number,z:number,d:number}|undefined)[]=[]
-  let ride:Ride|undefined,stride=0,side=1
+  let ride:Ride|undefined,stride=0,side=1,cold=winter
   return {
-    update(v:Vehicle,contacts:Contact[],w:Walker){
+    update(v:Vehicle,contacts:Contact[],w:Walker,hand:boolean){
+      if(cold!==winter){cold=winter;next=mesh.count=last.length=0}
       if(w.active){
         const strength=w.grounded?press(w.pos.x,w.pos.z,w.pos.y):0
         if(!strength||w.distance<stride)stride=Math.max(stride,w.distance)
@@ -76,16 +85,17 @@ export function trails(scene:T.Scene){
         return
       }
       if(ride!==v.ride){ride=v.ride;last.length=0}
-      const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos
+      const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos,sliding=skid(v,hand)
       contacts.forEach(([lx,lz,width,type],i)=>{
         const x=p.x+lx*c-lz*s,z=p.z+lx*s+lz*c
         // A wheelie lifts the front contacts off the ground.
-        const strength=v.airborne||lz<0&&v.lift>.3?0:press(x,z,p.y)
+        const track=v.airborne||lz<0&&v.lift>.3?0:press(x,z,p.y)
+        const strength=track||(lz>0?sliding*(winter?.5:onGravel(x,z)?.45:cover(x,z,p.y)==='grass'?.55:.85):0)
         const t=last[i],gap=t?Math.hypot(x-t.x,z-t.z):Infinity
         if(!strength)last[i]=undefined
         else if(gap>8)last[i]={x,z,d:0}
         else if(gap>=STEP){
-          lay(t!.x,t!.z,x,z,p.y,width,type,strength,t!.d,t!.d+gap)
+          lay(t!.x,t!.z,x,z,p.y,width,track?type:SKID,strength,t!.d,t!.d+gap)
           t!.x=x;t!.z=z;t!.d=(t!.d+gap)%(PITCH*1000)
         }
       })

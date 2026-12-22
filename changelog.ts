@@ -1,0 +1,41 @@
+import type {Lang} from './i18n.js'
+
+// What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
+// `latest` changes with every update worth a dot on the minimap.
+type Update=Record<Lang,readonly [title:string,...changes:string[]]>
+export const latest='2026-12-23'
+const updates:Update[]=[
+  {
+    fi:['23.12. Näppäinohje ja Uutta','Näppäinohje, jonka saa näkyviin ja piiloon (K)','Uutta-luettelo valikossa','Peli yrittää uudelleen, jos jonkin tiedoston lataus katkeaa'],
+    en:['23 Dec: Key guide and what’s new','A key guide you can show and hide (K)','This list, in the menu','The game tries again when a download fails'],
+  },
+  {
+    fi:['22.12. Nitro ja jarrutusjäljet','Autoihin nitro (Shift), jonka säiliö täyttyy itsestään; se korvaa autojen keulimisen','Kytkin (Ctrl tai E), jarrutus vasemmalla jalalla ja ajotuntuman säätimet (J)','Oikeista renkaista äänitetyt luisuäänet ja renkaanjäljet tiehen','Turboäänet kaikkiin moottoreihin','Viiantieltä pääsee Lehmikummuntielle uuden asuinalueen läpi','Vanha puusilta Jurvanojan yli'],
+    en:['22 Dec: Nitro and skid marks','Nitrous in the cars (Shift), with a bottle that refills itself; it replaces their wheelie','A clutch (Ctrl or E), left-foot braking and handling sliders (J)','Skid sounds recorded from real tyres, and marks on the road','Turbo sounds for every engine','Viiantie now leads to Lehmikummuntie through a new neighbourhood','The old timber bridge over Jurvanoja'],
+  },
+  {
+    fi:['22.12. Päivänvalo ja kyläläiset','Päivän ja yön voi vaihtaa valikosta','Kyläläiset kävelevät, juttelevat ja odottavat bussia','Tervolahovi, Lapinniemen vanha koulu, Kaisajoen koulu, Tervakuksa ja Kaasilantien maatila','Sillat Kaisajoen yli ja kulkuväylä ison sillan alitse','R32, W124, moottorikelkat ja muu liikenne mallinnettu uudelleen','Uudet moottoriäänet ja selkeämpi valikko'],
+    en:['22 Dec: Daylight and townspeople','Switch between day and night in the menu','People walk, chat and wait for the bus','Tervolahovi, the old Lapinniemi school, Kaisajoki school, Tervakuksa and the farm on Kaasilantie','Bridges over Kaisajoki, and a way under the big bridge','The R32, the W124, the snowmobiles and the traffic remodelled','New engine sounds and a clearer menu'],
+  },
+  {
+    fi:['21.12. Pro-ajotuntuma ja talvisäät','Pro-ajotuntuma autoihin ja bussiin','Revontulet, lumimyräkät, sumu, lumivallit, aura-auto ja porot','Uusi aika-ajo, jossa voi ajaa omaa haamuaan vastaan','Kuvaustila (O) sekä suomen- ja englanninkielinen peli'],
+    en:['21 Dec: Pro handling and winter weather','Pro handling for the cars and the bus','Northern lights, blizzards, fog, snowbanks, a snowplough and reindeer','A new time trial, raced against your own ghost','Photo mode (O), and the game in Finnish and English'],
+  },
+  {
+    fi:['20.12. Lynx','Lynx Shredder RE toiseksi moottorikelkaksi'],
+    en:['20 Dec: Lynx','The Lynx Shredder RE as a second snowmobile'],
+  },
+  {
+    fi:['18.12. Talvi','Lumi, jäätynyt Kemijoki ja jäärata','Ski-Doo ja kopteri','Puut oikeilla paikoillaan','SEO, venesatama ja urheilukenttä'],
+    en:['18 Dec: Winter','Snow, a frozen Kemijoki and an ice track','The Ski-Doo and the helicopter','Trees where they really stand','SEO, the boat harbour and the sports field'],
+  },
+  {
+    fi:['17.12. Oikea Tervola','W124 ja jalan liikkuminen','Liikenneympyrä sekä keskustan rakennukset ja talot oikeiden mukaan'],
+    en:['17 Dec: The real Tervola','The W124, and getting out to walk','The roundabout, and the centre’s buildings and houses modelled on the real ones'],
+  },
+  {
+    fi:['16.12. Ensimmäinen julkaisu','Vapaata ajoa Tervolan yössä'],
+    en:['16 Dec: First release','Free roam through the Tervola night'],
+  },
+]
+export const news=(lang:Lang)=>updates.map(({[lang]:[title,...changes]})=>`<h3>${title}</h3><ul>${changes.map(c=>`<li>${c}</li>`).join('')}</ul>`).join('')

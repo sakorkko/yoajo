@@ -1,3 +1,4 @@
+import {latest} from './changelog.js'
 import {finish,loaded} from './loading.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
@@ -329,6 +330,12 @@ setting('traffic',withTraffic,setTraffic)
 setTraffic(withTraffic)
 // Hides everything but the touch controls, for screenshots and night cruising. On touch screens a tap on the view brings it back.
 setting('hudToggle',true,on=>el('hud').classList.toggle('off',!on))
+const guided=localStorage.getItem('yoajo.guide')==='true'
+el('legend').hidden=!guided
+setting('guide',guided,on=>{el('legend').hidden=!on;localStorage.setItem('yoajo.guide',String(on))})
+// A dot on the minimap and on What's new in the menu, until the newest update has been looked at.
+document.body.classList.toggle('unread',localStorage.getItem('yoajo.news')!==latest)
+el('news').ontoggle=()=>{localStorage.setItem('yoajo.news',latest);document.body.classList.remove('unread')}
 const volumeSlider=el('volume') as HTMLInputElement
 volumeSlider.value=String(getVolume())
 volumeSlider.oninput=()=>setVolume(Number(volumeSlider.value))
@@ -690,7 +697,7 @@ function press(code:string){
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
 })
-const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle',KeyJ:'tuning'}
+const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle',KeyK:'guide',KeyJ:'tuning'}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
   if(mode.open==='map'){if(e.code==='KeyM')mode.show();return}

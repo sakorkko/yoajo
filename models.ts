@@ -1,4 +1,4 @@
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
@@ -11,7 +11,13 @@ preloadTextures()
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 function glb(name:string){
   const url=`./models/${name}.glb`
-  return loader.loadAsync(url,download(url)).finally(()=>done(url))
+  // One file lost on the way would leave the loading screen up for good, so a failed one is asked for twice more.
+  const get=(tries:number):Promise<GLTF>=>loader.loadAsync(url,download(url)).catch(async error=>{
+    if(!tries)throw error
+    await new Promise(resolve=>setTimeout(resolve,1000))
+    return get(tries-1)
+  })
+  return get(2).finally(()=>done(url))
 }
 
 // One shared material for opaque solid-colour Sculta parts, with colour, roughness/metalness

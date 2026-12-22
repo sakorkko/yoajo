@@ -5,6 +5,7 @@ import {loadCar,models} from './models.js'
 import {region,blocked,cover,groundHeight,onStream,piled} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
+import {day,setDay} from './daytime.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike} from './car.js'
@@ -69,6 +70,13 @@ function attitude(p:T.Vector3,dx:number,dz:number,skis?:readonly [number,number]
 import town from './town.js'
 
 const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
+// Wires a menu setting: a switch, or a choice of two where `on` means the first option. `set` runs when the player changes it.
+function setting(id:string,on:boolean,set:(on:boolean)=>void){
+  const [first,second]=el(id).querySelectorAll('input')
+  if(second)second.checked=!on
+  first.checked=on
+  el(id).onchange=()=>set(first.checked)
+}
 // iOS Safari ignores user-scalable=no and still triggers pinch and double-tap zoom on rapid taps.
 const block=(e:Event)=>e.preventDefault()
 for(const ev of ['gesturestart','gesturechange','dblclick'])document.addEventListener(ev,block,{passive:false})
@@ -84,8 +92,8 @@ document.addEventListener('touchend',e=>{
   if(!rapid||!e.cancelable)return
   e.preventDefault()
   const t=e.changedTouches[0]
-  const btn=(e.target as Element|null)?.closest<HTMLElement>('button:not([data-key])')
-  if(btn&&t&&Math.hypot(t.clientX-tapX,t.clientY-tapY)<12&&document.elementFromPoint(t.clientX,t.clientY)?.closest('button')===btn)btn.click()
+  const tappable='button:not([data-key]),label',btn=(e.target as Element|null)?.closest<HTMLElement>(tappable)
+  if(btn&&t&&Math.hypot(t.clientX-tapX,t.clientY-tapY)<12&&document.elementFromPoint(t.clientX,t.clientY)?.closest(tappable)===btn)btn.click()
 },{passive:false})
 
 const fsBtn=el('fs'),fsHint=el('fs-hint')
@@ -248,12 +256,10 @@ function setHandling(on:boolean){
   localStorage.setItem('yoajo.handling',on?'pro':'easy')
   v.pro=on?v.ride.pro:undefined
   felt.yaw=felt.ax=felt.ay=0;felt.wheel=v.speed
-  put(el('handling'),on?'handlingPro':'handlingEasy')
-  el('handling').setAttribute('aria-pressed',String(on))
-  el('handling').hidden=!v.ride.pro
+  el<HTMLFieldSetElement>('handling').disabled=!v.ride.pro
   trial.ride(rideName+(v.pro?'.pro':''),model.group)
 }
-el('handling').onclick=()=>setHandling(!pro)
+setting('handling',!pro,easy=>setHandling(!easy))
 function applyRide(name:RideName){
   audio?.silence()
   const landing=v.ride.flies&&!rides[name].flies
@@ -295,23 +301,17 @@ el('livery').onclick=()=>selectLivery(localStorage.getItem('yoajo.green')!=='tru
 selectLivery(localStorage.getItem('yoajo.green')==='true')
 function setTraffic(on:boolean){
   drivers.toggle(on)
-  el('traffic').setAttribute('aria-pressed',String(on))
-  put(el('traffic'),on?'trafficOn':'trafficOff')
   localStorage.setItem('yoajo.traffic',String(on))
 }
-el('traffic').onclick=()=>setTraffic(el('traffic').getAttribute('aria-pressed')!=='true')
-setTraffic(localStorage.getItem('yoajo.traffic')!=='false')
+const withTraffic=localStorage.getItem('yoajo.traffic')!=='false'
+setting('traffic',withTraffic,setTraffic)
+setTraffic(withTraffic)
 // Hides everything but the touch controls, for screenshots and night cruising. On touch screens a tap on the view brings it back.
-function setHud(on:boolean){
-  el('hud').classList.toggle('off',!on)
-  el('hudToggle').setAttribute('aria-pressed',String(on))
-  put(el('hudToggle'),on?'hudOn':'hudOff')
-}
-el('hudToggle').onclick=()=>setHud(el('hud').classList.contains('off'))
+setting('hudToggle',true,on=>el('hud').classList.toggle('off',!on))
 const volumeSlider=el('volume') as HTMLInputElement
 volumeSlider.value=String(getVolume())
 volumeSlider.oninput=()=>setVolume(Number(volumeSlider.value))
-world.addEventListener('click',()=>{if(mode.open!=='photo'&&el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)setHud(true)})
+world.addEventListener('click',()=>{if(mode.open!=='photo'&&el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)el('hudToggle').click()})
 function copyLamp(from:T.PointLight|T.SpotLight|undefined,to:T.PointLight|T.SpotLight){
   to.intensity=from?.intensity??0
   if(!from)return
@@ -387,14 +387,11 @@ function ensureAudio(){
 function setSounds(old:boolean){
   classic=old
   localStorage.setItem('yoajo.sounds',style())
-  el('sounds').setAttribute('aria-pressed',String(!old))
-  put(el('sounds'),old?'soundsClassic':'soundsSampled')
   if(!audio)return
   audio.silence();audio=undefined
   ensureAudio()
 }
-el('sounds').onclick=()=>setSounds(!classic)
-setSounds(classic)
+setting('sounds',!classic,fresh=>setSounds(!fresh))
 let lastMap=-1,lockReleasedAt=0,squat=0,lean=0,rocking=0
 
 function exitPointerLock(){
@@ -644,13 +641,11 @@ function setSeason(on:boolean){
   // Summer has no ice, so whoever is out on the river goes back to the road.
   const p=walker.active?walker.pos:v.pos,stranded=!on&&cover(p.x,p.z,p.y)==='ice'
   setWinter(on)
-  el('season').setAttribute('aria-pressed',String(on))
-  put(el('season'),on?'winter':'summer')
   if(stranded)move(v.pos.x,v.pos.z)
 }
-el('season').onclick=()=>setSeason(!winter)
-el('lang').onclick=()=>{setLang(lang==='fi'?'en':'fi');drawMap(atlas,true)}
-setSeason(winter)
+setting('season',winter,setSeason)
+setting('daytime',!day,night=>setDay(!night))
+setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
 el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
 el('resume').onclick=el('pause').onclick=el('gps').onclick=()=>mode.toggle('map')

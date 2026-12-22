@@ -169,13 +169,11 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   if(turnChevrons.instanceColor)turnChevrons.instanceColor.needsUpdate=true
   scene.add(turnChevrons)
   const ghost=createGhostMesh(scene),recorder=createRecorder(),ghostPose:Pose={x:0,y:0,z:0,angle:0}
-  const splitEl=el('trialSplit'),ghostBtn=el('ghostToggle'),navEl=el('trialNav')
+  const splitEl=el('trialSplit'),ghostBox=el('ghost').querySelector('input')!,navEl=el('trialNav')
   let ride='',active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
   let runSplits:number[]=[],savedSplits:number[]|undefined,savedSamples:number[]|undefined
-  let showGhost=localStorage.getItem('yoajo.ghost')!=='false'
-  const syncGhost=()=>{ghostBtn.setAttribute('aria-pressed',String(showGhost));put(ghostBtn,showGhost?'ghostOn':'ghostOff')}
-  ghostBtn.onclick=()=>{showGhost=!showGhost;localStorage.setItem('yoajo.ghost',String(showGhost));syncGhost();if(!showGhost)ghost.mesh.visible=false}
-  syncGhost()
+  ghostBox.checked=localStorage.getItem('yoajo.ghost')!=='false'
+  ghostBox.onchange=()=>{localStorage.setItem('yoajo.ghost',String(ghostBox.checked));if(!ghostBox.checked)ghost.mesh.visible=false}
   const key=()=>`yoajo.best.${route.slug}.${ride}`
   const ghostKey=()=>`yoajo.ghost.${route.slug}.${ride}`
   const best=()=>Number(localStorage.getItem(key()))||0
@@ -242,7 +240,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
       }else{
         recorder.push(time,v.pos.x,v.pos.y,v.pos.z,v.angle)
         const duration=savedSamples?(savedSamples.length/4-1)*GHOST_STEP:-1
-        if(showGhost&&savedSamples&&time<=duration&&sampleGhost(savedSamples,time,ghostPose)){
+        if(ghostBox.checked&&savedSamples&&time<=duration&&sampleGhost(savedSamples,time,ghostPose)){
           ghost.mesh.position.set(ghostPose.x,ghostPose.y+.028,ghostPose.z)
           ghost.mesh.rotation.y=-ghostPose.angle
           ghost.mesh.visible=true

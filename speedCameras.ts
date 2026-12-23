@@ -6,11 +6,11 @@ import {addPoliceVan,policeVan} from './policeVan.js'
 import {snow} from './season.js'
 import {groundHeight} from './surfaces.js'
 
-// Nelostie's speed cameras. Each measures speed with loops sawn into the lane that comes
-// towards it, shortly before its post, and flashes at whoever drives over them too fast. The other lane is free, but not for the police's van, which measures both.
+// Nelostie's speed cameras. Each measures speed with loops sawn into both lanes, shortly before its post,
+// and flashes at whoever drives over them too fast, whichever way.
 // Without a `limit` it is 80 km/h, and without a `street` it is Nelostie. The one in the police's `van` has a lens low down.
 export type SpeedCamera={x:number,z:number,heading:number,road:number,limit?:number,street?:string,van?:boolean}
-/** Posts, with the compass heading in degrees of the traffic they face and how far to its left the middle of the road is. */
+/** Posts, with the compass heading in degrees of the traffic whose front they see and how far to its left the middle of the road is. */
 export const speedCameras:SpeedCamera[]=[
   {x:-896,z:46,heading:43,road:7.5},
   {x:-309,z:-959,heading:198.9,road:6.3},
@@ -25,7 +25,7 @@ export const lens=({x,z,heading,van}:SpeedCamera)=>{
 }
 
 type Place={x:number,z:number}
-// Metres along the watched way and to its right from the middle of the loops.
+// Metres along that way and to its right from the middle of the loops.
 function from({x,z,heading,road}:SpeedCamera,p:Place){
   const a=heading*Math.PI/180,u=Math.sin(a),w=-Math.cos(a),dx=p.x-x,dz=p.z-z
   return [dx*u+dz*w+LOOPS,dz*u-dx*w+road] as const
@@ -37,7 +37,7 @@ export function caught(before:Place,after:Place,speed:number,cameras=[...speedCa
   return cameras.find(camera=>{
     if(kmh<=(camera.limit??LIMIT))return
     const [s]=from(camera,before),[t,o]=from(camera,after)
-    return s<0!==t<0&&o>(camera.van?-LANE:0)&&o<LANE
+    return s<0!==t<0&&Math.abs(o)<LANE
   })
 }
 
@@ -62,7 +62,10 @@ export function addSpeedCameras(scene:T.Scene,models:typeof loaded){
       }
       index.push(i,i+1,i+2,i+2,i+1,i+3)
     }
-    for(const s of [-2,1]){cut(s-.6,.9,s-.6,2.7);cut(s+.6,.9,s+.6,2.7);cut(s-.6,.9,s+.6,.9);cut(s-.6,2.7,s+.6,2.7);cut(s,2.7,s,3.9)}
+    for(const lane of [1,-1])for(const s of [-2,1]){
+      const near=.9*lane,far=2.7*lane
+      cut(s-.6,near,s-.6,far);cut(s+.6,near,s+.6,far);cut(s-.6,near,s+.6,near);cut(s-.6,far,s+.6,far);cut(s,far,s,3.9*lane)
+    }
   }
   const cuts=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(at,3)).setIndex(index)
   cuts.setAttribute('normal',new T.Float32BufferAttribute(at.map((_,i)=>+(i%3===1)),3))

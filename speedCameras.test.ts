@@ -5,7 +5,7 @@ import {policeVan,vanSolid,vanSpots} from './policeVan.js'
 import {caught,LIMIT,speedCameras} from './speedCameras.js'
 import {cover,groundHeight,pointBlocked} from './surfaces.js'
 
-test('each speed camera stands clear of Nelostie and flashes over 80 km/h, in the lane it faces',()=>{
+test('each speed camera stands clear of Nelostie and flashes over 80 km/h in either lane',()=>{
   for(const camera of speedCameras){
     const a=camera.heading*Math.PI/180,on=(s:number,right=1.8)=>({x:camera.x+Math.sin(a)*s+Math.cos(a)*(right-camera.road),z:camera.z-Math.cos(a)*s+Math.sin(a)*(right-camera.road)})
     const before=on(-12.5),after=on(-11.5)
@@ -15,8 +15,9 @@ test('each speed camera stands clear of Nelostie and flashes over 80 km/h, in th
     expect(nearest(camera.x,camera.z).distance).toBeGreaterThan(5.5)
     expect(caught(before,after,80/3.6)).toBeUndefined()
     expect(caught(before,after,81/3.6)).toBe(camera)
-    // In the other lane, beside the road or past the loops there is nothing to run over.
-    expect(caught(on(-12.5,-1.8),on(-11.5,-1.8),30)).toBeUndefined()
+    expect(caught(on(-11.5,-1.8),on(-12.5,-1.8),30)).toBe(camera)
+    // Beside the road or past the loops there is nothing to run over.
+    expect(caught(on(-12.5,-6),on(-11.5,-6),30)).toBeUndefined()
     expect(caught({x:before.x+30,z:before.z},{x:after.x+30,z:after.z},30)).toBeUndefined()
     expect(caught(after,on(-10),30)).toBeUndefined()
   }
@@ -40,7 +41,6 @@ test('the police van stands clear of the road wherever it is, and flashes over t
     expect(nearest(before.x,before.z).distance,`${street} ${x} ${z}`).toBeCloseTo(1.6,0)
     expect(caught(before,after,limit/3.6,vanSpots)).toBeUndefined()
     expect(caught(before,after,(limit+1)/3.6,vanSpots)).toBe(camera)
-    // The other lane counts too, in either direction, but not the land beyond it.
     expect(caught(on(-11.5,-1.6),on(-12.5,-1.6),40,vanSpots)).toBe(camera)
     expect(caught(on(-11.5,-6),on(-12.5,-6),40,vanSpots)).toBeUndefined()
   }

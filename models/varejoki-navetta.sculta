@@ -1,0 +1,68 @@
+# uses parts/farm.sculta
+# The dairy barn by Varejoki: a cowhouse along X with a hall across its north end and another out of its far side. Origin at the footprint's north-west corner; +Y runs east along the north hall, +X south.
+# Seen from Löylyvaarantie: the north hall's road side and gable, the east hall's doors and road side, the cowhouse's yard side and the crib of corrugated steel. The sides towards the river are guessed; the slurry pit is known from above.
+def old(m) = m | mat("bare_boards", color=(0.36,0.23,0.17), roughness=0.95)
+def grey(m) = m | mat("grey_wood", color=(0.60,0.57,0.52), roughness=0.95)
+def raw(m) = m | mat("raw_boards", color=(0.62,0.44,0.25), roughness=0.92)
+def brick(m) = m | mat("chimney", color=(0.50,0.27,0.21), roughness=0.92)
+def slurry(m) = m | mat("slurry", color=(0.30,0.21,0.16), roughness=0.95)
+
+# North hall: X 0..11.8, Y 0..33.7. Cowhouse: Y 11.2..23.3, X 11..56.4. East hall: X 24.7..36.6, Y 22..46.9.
+W = 11.8
+NL = 33.7
+E = 4.6
+R = 6.4
+C = 11.2
+CW = 12.1
+CE = 3.0
+CR = 5.6
+X0 = 11
+CL = 45.4
+F = 4.0
+G = 5.9
+EL = 24.9
+def cow(m) = across(m,CW,X0,C)
+def east_hall(m) = m | move(24.7,22,0)
+_past = block(-2,14,-2,2.4,0,8)
+walls = red(union([hall(W,NL,E,R,0.3), east_hall(hall(W,EL,F,G,0.3)), cow(hall(CW,CL,CE,CR,0.3))]))
+boards = reddark(union([hallboards(W,NL,E,R,0.3,0.22), cow(hallboards(CW,CL,CE,CR,0.3,0.24))] +
+  [block(24.67,36.63,24+i*0.3,24.03+i*0.3,0.3,F) for i in range(76)] + [block(24.9+i*0.3,24.93+i*0.3,46.8,46.93,0.3,rise(24.7,36.5,F,G,24.9+i*0.3)-0.03) for i in range(39)]))
+# The paint has worn off high up in the gables.
+bare = old(union([alongy([(0.3,E),(W-0.3,E),(W/2,R-0.05)],-0.035,NL+0.035), east_hall(alongy([(0.3,F),(W-0.3,F),(W/2,G-0.05)],EL-0.1,EL+0.045))]))
+plinth = concrete(union([block(0.04,W-0.04,0.04,NL-0.04,-1.8,0.3), block(X0,X0+CL-0.04,C+0.04,C+CW-0.04,-1.8,0.3), block(24.74,36.46,23,46.86,-1.8,0.3), block(25.2,36,46.8,50.5,-1.8,0.04)]))
+roof = tin(union([hallroof(W,NL,E,R,0.6), east_hall(hallroof(W,EL,F,G,0.6)), cow(hallroof(CW,CL,CE,CR,0.55))]))
+roof_ribs = tinrib(union([hallribs(W,NL,E,R,0.6,0.55), east_hall(hallribs(W,EL,F,G,0.6,0.55)), cow(hallribs(CW,CL,CE,CR,0.55,0.55) | cut(_past))]))
+trims = white(union([halltrims(W,NL,E,R,0.6), east_hall(halltrims(W,EL,F,G,0.6) | cut(block(-1,13,-1,0.4,0,3.6))), cow(halltrims(CW,CL,CE,CR,0.55) | cut(_past))]))
+chimney = brick(union([block(21.7,22.9,16.8,17.7,5.3,6.8), block(21.6,23.0,16.7,17.8,6.8,6.92)]))
+flue = dark(union([cyl(0.28,1.3,segs=12,at=(43.3,17.25,CR+0.6)), cyl(0.42,0.08,segs=12,at=(43.3,17.25,CR+1.3))]) | smooth(40))
+
+# The cowhouse's windows and doors, lit for the evening milking.
+_w = [14.5,17.5,20.5,27.4,30.4,33.4,36.4,42.6,45.6,48.6,51.6,54.4]
+_e = [14.5,18.0,21.5,39.5,43.0,46.5,50.0,53.5]
+frames = white(union([south(frame(1.4,0.8,2,0.1),C,x,1.5,1.4) for x in _w] + [north(frame(1.4,0.8,2,0.1),C+CW,x,1.5,1.4) for x in _e] + [north(frame(1.4,0.8,2,0.1) | rot(0,0,-90),0,0,0,0) | move(X0+CL,y,1.5) for y in [13.6,20.9]] +
+  [west(frame(1.6,0.8,2,0.1),24.66,y,2.3,1.6) for y in [28.5,35.5,42.5]] + [south(frame(2.2,0.65,2,0.1),0,6.9,4.55,2.2)]))
+panes = lit(union([south(pane(1.4,0.8),C,x,1.5,1.4) for x in _w] + [north(pane(1.4,0.8),C+CW,x,1.5,1.4) for x in _e] + [north(pane(1.4,0.8) | rot(0,0,-90),0,0,0,0) | move(X0+CL,y,1.5) for y in [13.6,20.9]] + [west(pane(1.6,0.8),24.66,y,2.3,1.6) for y in [28.5,35.5,42.5]]))
+panes_dark = glass(union([south(pane(2.2,0.65),-0.02,6.9,4.55,2.2)] + [block(-0.05,0.02,y,y+0.75,2.35,2.85) for y in [16.4,17.5,18.6]] + [block(-0.05,0.02,29.6,30.0,2.3,2.8)]))
+cow_doors = grey(union([block(23.4,25.6,C-0.07,C+0.02,0.1,2.4), block(39.2,40.2,C-0.07,C+0.02,0.1,2.2), block(X0+CL-0.02,X0+CL+0.07,16.0,18.4,0.1,2.6)]))
+
+# The north hall's doors on the road side: a pair in bare diagonal boards on a grey rail, and red ones that slide on another.
+_d0 = 2.4
+_d1 = 6.8
+def diag(y,z,l,a) = box(0.03,l,0.13) | rot(a,0,0) | move(-0.16,y,z)
+barn_door = raw(block(-0.12,-0.02,_d0,_d1,0.1,3.4))
+door_boards = old(union([block(-0.13,-0.1,_d0+0.05,_d1-0.05,0.35+i*0.24,0.37+i*0.24) for i in range(13)]))
+door_frame = grey(union([block(-0.17,-0.1,y,y+0.14,0.1,3.45) for y in [_d0,4.46,4.62,_d1-0.14]] + [block(-0.17,-0.1,_d0,_d1,z,z+0.14) for z in [0.1,1.0,3.31]] + [diag(3.5,2.2,2.8,49), diag(5.7,2.2,2.8,-49), block(-0.16,-0.02,1.2,9.6,3.55,3.68)]))
+red_doors = reddark(union([block(-0.09,-0.02,15.2,20.8,0.2,0.28), block(-0.09,-0.02,15.2,20.8,3.6,3.68), block(-0.09,-0.02,15.2,25.4,3.72,3.8)] + [block(-0.07,-0.02,15.2+i*0.28,15.24+i*0.28,0.2,3.6) for i in range(21)]))
+hatch = dark(union([block(-0.1,0,15.3,16.3,0.15,1.5)]))
+# The east hall's two open doors.
+openings = dark(union([block(32.2,35.4,46.88,46.95,0.1,3.4), block(25.7,30.7,46.88,46.95,0.1,3.4)]))
+opening_frames = white(union([block(x,x+0.14,46.88,46.99,0.1,3.54) for x in [32.06,35.4,25.56,30.7]] + [block(32.06,35.54,46.88,46.99,3.4,3.54), block(25.56,30.84,46.88,46.99,3.4,3.54)]))
+lamps = lamp(union([box(0.3,0.2,0.16,at=(24.5,C-0.12,2.75)), box(0.2,0.3,0.16,at=(X0+CL+0.12,17.2,2.85)), box(0.4,0.2,0.16,at=(31.45,47.05,3.8)), box(0.2,0.4,0.16,at=(-0.12,11.5,4.1))]))
+
+# The crib of corrugated steel at the north hall's end, on posts that reach over it.
+crib = steel(union([block(4.56,10.24,34.46,40.14,0.7+i*0.52,1.18+i*0.52) for i in range(6)]))
+crib_gaps = tinrib(block(4.62,10.18,34.52,40.08,0.6,3.8))
+crib_posts = grey(union([box(0.14,0.14,6.2,at=(x,y,1.7)) for (x,y) in [(4.48,34.4),(7.4,34.4),(10.32,34.4),(4.48,40.2),(7.4,40.2),(10.32,40.2),(4.48,37.3),(10.32,37.3)]] + [block(4.4,10.4,y-0.05,y+0.05,4.6,4.72) for y in [34.4,37.3,40.2]] + [block(x-0.05,x+0.05,34.3,40.3,4.72,4.84) for x in [4.48,7.4,10.32]]))
+# The slurry pit beside the cowhouse, full to just below its rim, with its brown crust.
+pit = concrete(pipe(6.3,6.05,2.6,segs=48) | move(46.1,29.9,-0.4) | smooth(20))
+crust = slurry(cyl(6.1,1.8,segs=48,at=(46.1,29.9,-0.45)))

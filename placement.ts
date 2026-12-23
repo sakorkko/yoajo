@@ -8,7 +8,7 @@
 import {churchSolids} from './churches.js'
 import {crossingSolids} from './crossings.js'
 import {nearest} from './driving.js'
-import {farmSolids,tractorAt} from './farm.js'
+import {farmCars,farmSolids,tractorAt} from './farm.js'
 import {kmarketBackSolids} from './kmarketBack.js'
 import {mastSolid} from './mast.js'
 import {graveSolids,placeGraves} from './graves.js'
@@ -45,7 +45,7 @@ for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwayS
 for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,...speedCameraSolids])obstacle(...solid)
 
 /** Every vehicle that stands in the town for the player to take. */
-export const vehicles=[...bays.flatMap(({car})=>car??[]),paljuSled].map(found)
+export const vehicles=[...bays.flatMap(({car})=>car??[]),...farmCars,paljuSled].map(found)
 export const tractor=found(tractorAt)
 function found(spot:Spot){
   const p=parked(spot.name,spot)

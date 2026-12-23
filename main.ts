@@ -160,7 +160,7 @@ photo.src='./paakontie.avif'
 landPhoto.src='./maa.avif'
 stripPhoto.src='./strips.avif'
 // Reversed depth keeps far windows from flickering through the walls a few centimetres behind them.
-const renderer=new T.WebGPURenderer({canvas:world,antialias:true,reversedDepthBuffer:true})
+const renderer=new T.WebGPURenderer({canvas:world,antialias:true,alpha:false,reversedDepthBuffer:true})
 const initRenderer=renderer.init()
 await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),signArt.decode(),plantArt.decode(),document.fonts.load('800 14px Barlow'),document.fonts.load('14px Liikenne'),initRenderer])
 await loaded(.8,'planting')

@@ -361,7 +361,8 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     const strength = (auroraOverride ?? auroraEnvelope(at)) * now.aurora
     auroraLevel.value = strength
     fog.color.copy(now.horizon)
-    fog.density = now.fog
+    // Bad weather lies low: from up in the air the land shows through it.
+    fog.density = T.MathUtils.lerp(now.fog, Math.min(now.fog, .0042), .8 * T.MathUtils.smoothstep(camera.position.y, 50, 140))
     // One light is moon and sun: it sets, moves across the sky and rises again halfway through the switch.
     const lamp = k < .5 ? dark : bright
     offset.copy(k < .5 ? moonAt : sunny)

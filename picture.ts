@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {texture} from 'three/tsl'
 import {Upscale} from './fsr.js'
 import {graphics,look as chosen,scale} from './graphics.js'
-import {createPasses,develop,developed,film,looks,shutter} from './look.js'
+import {createPasses,develop,developed,discard,film,keep,looks,shutter} from './look.js'
 
 // How the scene becomes the picture on the screen: drawn, as large as FSR wants it; developed into the picture style; enlarged and
 // sharpened by FSR; and last the film's grain, at the screen's own size. A step that is off isn't there, and in the game's own style
@@ -13,15 +13,18 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
   // The small picture, in the screen's colours, which FSR is made for.
   const small=new T.RenderTarget(1,1,{depthBuffer:false}),size=new T.Vector2(),passes=createPasses(scene,camera),full=renderer.getDrawingBufferSize.bind(renderer)
   const pipeline=(node:T.Node)=>Object.assign(new T.RenderPipeline(renderer,node),{outputColorTransform:false})
-  let built='',first:T.RenderPipeline|undefined,last:T.RenderPipeline|undefined
+  let built='',from:T.PassNode|undefined,first:T.RenderPipeline|undefined,last:T.RenderPipeline|undefined
   const look=()=>chosen.style==='own'?undefined:looks[chosen.style]
   // The camcorder's picture is smaller than any that FSR starts from.
   const part=()=>look()?.tape?1:scale()
   function build(){
     const style=look(),enlarge=part()<1,contacts=graphics.shadows!=='off',glow=graphics.glow==='on',key=[chosen.style,enlarge,contacts,glow].join()
     if(key===built)return
-    built=key;first?.dispose();last?.dispose();first=last=undefined
-    const print=style&&develop(style,passes.from(style),camera,contacts,glow),sharp=enlarge?new Upscale(texture(small.texture)) as unknown as T.Node<'vec4'>:print
+    built=key;first?.dispose();last?.dispose();first=last=undefined;discard()
+    const drawn=style&&passes.from(style)
+    if(from!==drawn)from?.renderTarget.dispose()
+    from=drawn
+    const print=style&&drawn&&develop(style,drawn,camera,contacts,glow),sharp=enlarge?keep(new Upscale(texture(small.texture))) as unknown as T.Node<'vec4'>:print
     if(enlarge&&print)first=pipeline(print)
     if(sharp)last=pipeline(style?film(style,sharp):sharp)
   }

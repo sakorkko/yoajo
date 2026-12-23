@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,agxToneMapping,clamp,convertToTexture,dot,float,fract,length,luminance,max,min,mix,mrt,neutralToneMapping,output,pass,perspectiveDepthToViewZ,positionWorld,rand,sRGBTransferOETF,saturation,screenSize,smoothstep,time,uniform,uv,vec2,vec3,vec4,velocity} from 'three/tsl'
+import {Fn,agxToneMapping,clamp,convertToTexture,dot,float,fract,length,luminance,max,min,mix,mrt,neutralToneMapping,output,pass,perspectiveDepthToViewZ,positionWorld,rand,reference,sRGBTransferOETF,saturation,screenSize,smoothstep,time,uniform,uv,vec2,vec3,vec4,velocity} from 'three/tsl'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
 import {bloom as spreading} from 'three/addons/tsl/display/BloomNode.js'
 import {dof} from 'three/addons/tsl/display/DepthOfFieldNode.js'
@@ -56,11 +56,16 @@ export const looks:Record<Exclude<Style,'own'>,Look>={
 
 const byLight=([summer,winter,night,kaamos]:ByLight)=>mix(mix(kaamos,night,moonlight),mix(summer,winter,snow),daylight)
 const colour=(c:RGB)=>vec3(...c)
+/** The effects with pictures of their own on the graphics card. */
+const made:{dispose():void}[]=[]
+export const keep=<N extends {dispose():void}>(node:N)=>{made.push(node);return node}
+/** Frees what was made for the style before. */
+export const discard=()=>{for(const node of made.splice(0))node.dispose()}
 
 /** Dark where things meet, 1 in the open, fading out by 80 m. Drawn at half size, then smoothed with 16 samples that keep to the surface they lie on. */
 function contact(scene:T.PassNode,camera:T.PerspectiveCamera){
-  const depth=scene.getTextureNode('depth'),far=(at:T.Node<'vec2'>)=>perspectiveDepthToViewZ(depth.sample(at).r,float(camera.near),float(camera.far)).negate()
-  const raw=ao(depth,null as unknown as T.Node,camera)
+  const depth=scene.getTextureNode('depth'),far=(at:T.Node<'vec2'>)=>perspectiveDepthToViewZ(depth.sample(at).r,reference('near','float',camera),reference('far','float',camera)).negate()
+  const raw=keep(ao(depth,null as unknown as T.Node,camera))
   raw.resolutionScale=.5;raw.radius.value=1.1;raw.thickness.value=1.5;raw.samples.value=12
   const map=raw.getTextureNode()
   return Fn(()=>{
@@ -102,19 +107,19 @@ export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,co
     light=light.mul(mix(vec3(.09,.1,.14),vec3(1),shade))
   }
   let frame:T.Node<'vec4'>=vec4(light,1)
-  if(look.temporal&&moved)frame=steadied(convertToTexture(frame),depth,moved,camera) as unknown as T.Node<'vec4'>
-  if(look.motion&&moved)frame=motionBlur(convertToTexture(frame),moved.xy.mul(vec2(.25,-.25)),float(9))
-  if(look.focus)frame=dof(frame,scene.getViewZNode(),float(9),float(300),float(1.3)) as unknown as T.Node<'vec4'>
+  if(look.temporal&&moved)frame=keep(steadied(keep(convertToTexture(frame)),depth,moved,camera)) as unknown as T.Node<'vec4'>
+  if(look.motion&&moved)frame=motionBlur(keep(convertToTexture(frame)),moved.xy.mul(vec2(.25,-.25)),float(9))
+  if(look.focus)frame=keep(dof(keep(convertToTexture(frame)),scene.getViewZNode(),float(9),float(300),float(1.3))) as unknown as T.Node<'vec4'>
   let picture:T.Node<'vec3'>=frame.rgb
   if(look.bloom&&glow){
-    const spread=spreading(seen,1,.55,look.tape?.9:1)
+    const spread=keep(spreading(seen,1,.55,look.tape?.9:1))
     spread.smoothWidth.value=.6
     if(look.halation)spread.bloomTintColors=[[1.5,.45,.18],[1.4,.55,.25],[1.1,.8,.6],[1,.9,.8],[1,.95,.9]].map(c=>new T.Vector3(...c))
     picture=picture.add(spread.rgb.min(40).mul(byLight(look.bloom)))
   }
   const out=uv().sub(.5)
   if(look.tape){
-    const whole=convertToTexture(vec4(picture,1)),r2=dot(out,out),at=out.mul(mix(1,r2.mul(.16).add(.92),developed)).add(.5).toVar()
+    const whole=keep(convertToTexture(vec4(picture,1))),r2=dot(out,out),at=out.mul(mix(1,r2.mul(.16).add(.92),developed)).add(.5).toVar()
     const read=(x:number)=>whole.sample(at.add(vec2(x,0))).rgb
     // Tape keeps the brightness sharp and smears the colour to the right.
     const sharp=read(0),blurred=read(-.003).add(read(-.006)).add(read(-.01)).add(sharp).div(4)

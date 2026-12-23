@@ -121,18 +121,21 @@ export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,co
     picture=blurred.add(luminance(sharp).sub(luminance(blurred))).max(0)
   }
   return Fn(()=>{
-    const plain=sRGBTransferOETF(clamp((look.temporal?frame.rgb:seen.rgb).mul(shutter),0,1)) as T.Node<'vec3'>,c=picture.mul(colour(look.tint)).toVar()
+    const plain=sRGBTransferOETF(clamp((look.temporal?frame.rgb:seen.rgb).mul(shutter),0,1)) as T.Node<'vec3'>
+    // Film bleaches strong colours and turns bright green to yellow, but northern lights, tail lamps, neon and the glow under the
+    // car must keep their hue: these are only dimmed towards white's brightness, and take no other colour from the look. By day only the strongest.
+    const c=picture.toVar(),top=max(c.r,c.g,c.b,1e-4).toVar(),strong=top.sub(min(c.r,c.g,c.b)).div(top).smoothstep(mix(.35,.6,daylight),mix(.7,.95,daylight)).mul(mix(.92,.65,daylight)).toVar()
+    const exposure=byLight(look.exposure).mul(shutter),lamp=c.mul(top.mul(exposure).negate().exp().oneMinus().div(top)).toVar()
+    c.mulAssign(colour(look.tint))
     const green=clamp(c.g.sub(max(c.r,c.b)).div(max(c.g,1e-4)).mul(2.2),0,1)
     c.assign(mix(c,luminance(c).mul(vec3(1.08,1.02,.6)),green.mul(look.olive)))
-    c.mulAssign(smoothstep(.25,.95,length(out.mul(vec2(1.25,1)))).mul(look.vignette).oneMinus())
-    // AgX bleaches strong colours as film does, but tail lamps, neon and northern lights must keep theirs.
-    const top=max(c.r,c.g,c.b),strong=top.sub(min(c.r,c.g,c.b)).div(max(top,1e-4)).smoothstep(.6,.95).mul(.65).toVar(),exposure=byLight(look.exposure).mul(shutter)
-    c.assign(sRGBTransferOETF(mix(vec3(look.tone(c,exposure) as T.Node<'vec3'>),vec3(neutralToneMapping(c,exposure) as T.Node<'vec3'>),strong)))
+    const edge=smoothstep(.25,.95,length(out.mul(vec2(1.25,1)))).mul(look.vignette).oneMinus()
+    c.assign(sRGBTransferOETF(mix(vec3(look.tone(c.mul(edge),exposure) as T.Node<'vec3'>),lamp.mul(edge),strong)))
     c.assign(mix(c,c.mul(c).mul(c.mul(-2).add(3)),byLight(look.contrast)))
     // The sky's blue lies too thick in the shade by day; a camera sees it greyer.
-    c.assign(saturation(c,byLight(look.saturation).mul(mix(1,mix(.3,1,smoothstep(.05,.55,luminance(c))),daylight))))
+    c.assign(saturation(c,byLight(look.saturation).mul(mix(1,mix(.12,1,smoothstep(.05,.55,luminance(c))),daylight))))
     const l=luminance(c).toVar(),dark=l.oneMinus().mul(l.oneMinus()).mul(smoothstep(0,.25,l))
-    c.addAssign(colour(look.shadows).mul(dark).mul(2).add(colour(look.lights).mul(l.mul(l)).mul(1.4)))
+    c.addAssign(colour(look.shadows).mul(dark).mul(2).add(colour(look.lights).mul(l.mul(l)).mul(strong.oneMinus()).mul(1.4)))
     c.assign(mix(colour(look.black),vec3(1),c))
     return vec4(mix(plain,c,developed),1)
   })()

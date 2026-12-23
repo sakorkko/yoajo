@@ -401,7 +401,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
       if(!on)return
       syncSeason()
       for(const car of all){
-        show(car,near(car.mesh.position,focus,460))
+        show(car,near(car.mesh.position,focus,car.trip?460:240))
         for(const lamp of car.rear)lamp.material=car.brake>0?braking:lit
       }
     },

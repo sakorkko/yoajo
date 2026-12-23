@@ -16,13 +16,11 @@ const setting=<C extends string>(s:Setting<C>)=>s
 export const settings={
   // The names are FSR's own; `scale` below has the numbers.
   fsr:setting({name:'fsr',weight:'heavy',choices:{off:'off',ultra:'ultra',quality:'quality',balanced:'balanced',performance:'performance'},low:'quality',medium:'off',high:'off'}),
+  // One size of map for all, since a smaller one saves next to nothing and changing it breaks three.js's bindings.
   shadows:setting({
-    name:'shadows',weight:'heavy',choices:{off:'off',soft:'normal',sharp:'sharp'},low:'off',medium:'soft',high:'sharp',
-    apply({sun:{shadow}},choice){
-      // The light goes on casting them, unseen: one that casts none would recompile every material.
-      shadow.autoUpdate=choice!=='off';shadow.intensity=+shadow.autoUpdate
-      shadow.mapSize.setScalar(choice==='sharp'?2048:1024)
-    },
+    name:'shadows',weight:'heavy',choices:{off:'off',on:'on'},low:'off',medium:'on',high:'on',
+    // The light goes on casting them, unseen: one that casts none would recompile every material.
+    apply({sun:{shadow}},choice){shadow.autoUpdate=choice==='on';shadow.intensity=+shadow.autoUpdate},
   }),
   plants:setting({
     name:'plants',weight:'heavy',choices:{off:'off',near:'nearby',full:'all'},low:'off',medium:'near',high:'full',

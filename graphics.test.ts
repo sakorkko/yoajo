@@ -1,5 +1,5 @@
 import {beforeEach,expect,test} from 'vitest'
-import {automatic,choose,chooseAutomatic,choosePreset,createJudge,graphics,judging,names,preset,presets,restore,settings} from './graphics.js'
+import {automatic,choose,chooseAutomatic,choosePreset,chooseStyle,createJudge,graphics,judging,look,names,preset,presets,restore,settings} from './graphics.js'
 
 beforeEach(()=>{for(const key of ['yoajo.graphics','yoajo.graphics.auto','yoajo.perf'])localStorage.removeItem(key);restore()})
 
@@ -22,11 +22,11 @@ test('changing one setting makes a mix of one’s own, and changing it back the 
 })
 
 test('both a preset and a mix are there on the next visit',()=>{
-  choosePreset('low');Object.assign(graphics,{shadows:'sharp'});restore()
+  choosePreset('low');Object.assign(graphics,{shadows:'on'});restore()
   expect(preset()).toBe('low')
   choose('plants','full')
   const mix={...graphics}
-  Object.assign(graphics,{plants:'off',shadows:'sharp'});restore()
+  Object.assign(graphics,{plants:'off',shadows:'on'});restore()
   expect(graphics).toEqual(mix)
 })
 
@@ -80,4 +80,11 @@ test('what the player chooses ends the judging and stands',()=>{
   expect([automatic,judging]).toEqual([false,false])
   restore()
   expect([preset(),automatic,judging]).toEqual(['high',false,false])
+})
+
+test('a picture style is the player’s own choice, which no preset touches',()=>{
+  expect(look.style).toBe('natural')
+  chooseStyle('noir');choosePreset('low');chooseAutomatic();chooseStyle('gone')
+  expect(look.style).toBe('noir')
+  expect(localStorage.getItem('yoajo.style')).toBe('noir')
 })

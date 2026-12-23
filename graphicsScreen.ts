@@ -26,6 +26,14 @@ function row(name:Key,choices:readonly (readonly [string,Key])[],pick:(value:str
   return radios(choice,name,choices,pick)
 }
 
+type Pass={timestampWrites?:{beginningOfPassWriteIndex?:number}}
+/** What three.js leaves out of its types. */
+type Clock={
+  trackTimestamp:boolean
+  initTimestampQuery(type:string,uid:string,pass:Pass):void
+  copyFramebufferToTexture(texture:T.Texture,pass:object,part:T.Vector4):void
+  get(pass:object):{descriptor?:Pass}
+}
 const corners=['off','small','graph'] as const
 export function createGraphicsScreen(renderer:T.WebGPURenderer){
   const showPreset=radios(el('preset'),'preset',[['auto','auto'],...presets.map(p=>[p,p] as const),['own','own']],value=>{
@@ -59,7 +67,16 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
   apply(el('graphics'));show();place()
 
   // The GPU's own clock runs only while the screen is open or the preset being judged, since each query takes a little time itself.
-  const clock=renderer.backend as T.Backend&{trackTimestamp?:boolean},timed=renderer.hasFeature('timestamp-query')
+  const clock=renderer.backend as unknown as Clock,timed=renderer.hasFeature('timestamp-query')
+  // three.js hands every pass the same record of where to write its times, and a pass that a copy of the picture cuts in two
+  // begins anew: the drawing of the scene came out as next to nothing.
+  const {initTimestampQuery:begin,copyFramebufferToTexture:copy}=clock
+  clock.initTimestampQuery=(type,uid,pass)=>{begin.call(clock,type,uid,pass);if(pass.timestampWrites)pass.timestampWrites={...pass.timestampWrites}}
+  clock.copyFramebufferToTexture=(texture,pass,part)=>{
+    const {descriptor}=clock.get(pass)
+    if(descriptor?.timestampWrites)descriptor.timestampWrites={...descriptor.timestampWrites,beginningOfPassWriteIndex:undefined}
+    copy.call(clock,texture,pass,part)
+  }
   const figures=Object.fromEntries((['average','slowest','cpu','gpu','size','calls','triangles'] as const).map(name=>[name,el('graphics').querySelector<HTMLElement>(`[data-figure=${name}]`)!]))
   const judge=createJudge()
   let open=false,cpu=0,gpu=0,asked=false,written=0,drawn=0

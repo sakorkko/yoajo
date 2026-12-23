@@ -121,7 +121,7 @@ export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,co
     picture=blurred.add(luminance(sharp).sub(luminance(blurred))).max(0)
   }
   return Fn(()=>{
-    const plain=vec3(sRGBTransferOETF(clamp((look.temporal?frame.rgb:seen.rgb).mul(shutter),0,1))),c=picture.mul(colour(look.tint)).toVar()
+    const plain=sRGBTransferOETF(clamp((look.temporal?frame.rgb:seen.rgb).mul(shutter),0,1)) as T.Node<'vec3'>,c=picture.mul(colour(look.tint)).toVar()
     const green=clamp(c.g.sub(max(c.r,c.b)).div(max(c.g,1e-4)).mul(2.2),0,1)
     c.assign(mix(c,luminance(c).mul(vec3(1.08,1.02,.6)),green.mul(look.olive)))
     c.mulAssign(smoothstep(.25,.95,length(out.mul(vec2(1.25,1)))).mul(look.vignette).oneMinus())

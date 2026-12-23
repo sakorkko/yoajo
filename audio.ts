@@ -116,15 +116,15 @@ export function sigh(pressure: number, shifting: boolean) {
 
 export type SurfaceMix = { rollHz: number, roll: number, studs: number, crunchRate: number, crunch: number }
 
-// The tyres' sound: one low rolling rumble with at most one texture over it, studs ticking on winter asphalt and ice or
-// snow crunching. Sliding makes no sound of its own.
+// The tyres' sound in winter: one low rolling rumble with at most one texture over it, studs ticking on asphalt and ice or
+// snow crunching. Sliding makes no sound of its own. In summer samples.ts plays recordings instead (tyres.ts).
 export function surfaceMix(surface: SurfaceKind, winter: boolean, speed: number): SurfaceMix {
   const velocity = Math.abs(finite(speed))
   const rolling = clamp01((velocity - .45) / 39) ** .72
   const snowy = surface === 'snow' || (winter && surface === 'grass')
   const icy = winter && surface === 'ice'
   const soft = snowy || surface === 'grass'
-  const roll = rolling * (icy ? .3 : soft ? .42 : winter ? .5 : .6)
+  const roll = winter ? rolling * (icy ? .3 : soft ? .42 : .5) : 0
   return {
     rollHz: (soft ? 120 : 150) + 70 * rolling, roll,
     studs: winter && !soft ? rolling * (icy ? .12 : .075) : 0,

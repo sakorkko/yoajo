@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { createWeatherSound, mix, type Air } from './weatherSound.js'
 
-const calm: Air = { rain: 0, wet: 0, wind: .2, x: 0, z: 0, height: 0, roof: false, tyres: 0, night: 1 }
+const calm: Air = { rain: 0, wet: 0, wind: .2, x: 0, z: 0, height: 0, roof: false, tyres: 0, paved: 1, night: 1 }
 
 test('calm weather has only birds, and rain and wind silence them', () => {
   const { 'night-birds': birds, ...rest } = mix(calm, 1)

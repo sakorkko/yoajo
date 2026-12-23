@@ -218,5 +218,5 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
   const near=layer(size,REACH,66000,false,sow,share),far=layer(2*size,FAR,24000,true,sowRows,()=>1)
   const turf=addTurf(group,{grows,onVerge,kindAt,noise:patch},under)
   /** Keeps the plants round the camera sown. Hiding `group` stops that. `patient` spreads a new place over many frames. */
-  return {group,sowNear(eye:T.Vector3,patient:boolean){if(group.visible){near(eye,patient);far(eye,patient);turf(eye,patient?4:2)}}}
+  return {group,tall:(x:number,z:number)=>thick[kindAt(x,z)]>.5,sowNear(eye:T.Vector3,patient:boolean){if(group.visible){near(eye,patient);far(eye,patient);turf(eye,patient?4:2)}}}
 }

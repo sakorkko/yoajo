@@ -114,7 +114,7 @@ function siltatie(s:number,o:number,y=99){
   return {along:()=>(vehicle.pos.x-x0)*ux+(vehicle.pos.z-z0)*uz,across:()=>(vehicle.pos.z-z0)*ux-(vehicle.pos.x-x0)*uz}
 }
 
-test('the walkway on Siltatie carries a snowmobile both ways between its railings',()=>{
+test('the walkway on Siltatie carries a snowmobile both ways beside its railing',()=>{
   mount(rides.skidoo)
   for(const winter of [true,false])for(const back of [false,true]){
     setWinter(winter)
@@ -130,6 +130,15 @@ test('the walkway on Siltatie carries a snowmobile both ways between its railing
     expect(edge.across()).toBeGreaterThan(-5.88)
     expect(vehicle.pos.y).toBeGreaterThan(35)
   }
+})
+
+test('a car climbs the low kerb onto the walkway on Siltatie and stops at the outer railing',()=>{
+  const on=siltatie(200,-1.5)
+  vehicle.angle-=.15
+  for(let i=0;i<480;i++){vehicle.speed=10;drive(1/120,coast)}
+  expect(on.across()).toBeLessThan(-4)
+  expect(on.across()).toBeGreaterThan(-5.75)
+  expect(on.along()).toBeGreaterThan(225)
 })
 
 test('whoever is under Siltatie stays there: in a jump, up the bank and against a pier',()=>{

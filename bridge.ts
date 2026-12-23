@@ -25,8 +25,10 @@ function deck(s:number){
   const t=(s-start)/(end-start)
   return west+(east-west)*t+1.8*Math.sin(Math.PI*t)+1.2*T.MathUtils.smoothstep(Math.min(s-start,(end-s)*1.5),0,21)
 }
+// Only a low kerb parts the walkway from the lanes, as on the real bridge; the guard rails are on the outer railings.
+const kerb=-3.64,rise=.16
 const siltatie:Deck={
-  x:x0,z:z0,ux,uz,from:start,to:end,left:-5.88,right:4.35,rails:[-5.87,-3.99,3.99],top:deck,depth:1.96,
+  x:x0,z:z0,ux,uz,from:start,to:end,left:-5.88,right:4.35,rails:[-5.75,4.1],top:deck,depth:1.96,
   piers:Array.from({length:22},(_,i)=>({s:Math.floor(i/2)*span/10,o:i%2?2.7:-2.7,along:1.68,across:2.1})),
 }
 const decks=[siltatie,...crossingDecks,...railwayDecks]
@@ -40,7 +42,7 @@ export function deckHeight(x:number,z:number,y?:number){
     const [s,o]=local(d,x,z)
     if(s<d.from||s>d.to||o<d.left||o>d.right)continue
     const top=d.top(s)
-    if(y===undefined?!d.aloft:y>top-climb(d))return top+(d===siltatie&&o<-3.8?.16:0)
+    if(y===undefined?!d.aloft:y>top-climb(d))return top+(d===siltatie&&o<kerb?rise:0)
   }
 }
 export function bridgeHeight(x:number,z:number,y?:number){
@@ -83,7 +85,7 @@ export function addBridge(scene:T.Scene,lamps:T.Vector3[],asphalt:T.Material){
 
   const angle=-Math.atan2(uz,ux)
   const batches=new Map<number,T.Matrix4[]>(),obj=new T.Object3D()
-  const concrete=0x9ea5ae,metal=0xa8b5c3,blue=0x39536a,white=0xe9ebe8
+  const concrete=0x9ea5ae,metal=0xa8b5c3,blue=0x39536a,steel=0xb3bebc
   function box(s:number,o:number,h:number,w:number,d:number,b:number,color:number,slope=0){
     obj.position.copy(at(s,o,deck(s)+h))
     obj.rotation.set(0,angle,slope,'YXZ')
@@ -92,11 +94,12 @@ export function addBridge(scene:T.Scene,lamps:T.Vector3[],asphalt:T.Material){
     batches.get(color)!.push(obj.matrix.clone())
   }
   const pos:number[]=[],uv:number[]=[],colors:number[]=[],indices:number[]=[]
-  function band(a:number,b:number,l:number,r:number,h:number,tint:number){
+  // A strip of the deck between two offsets; `drop` lowers its right edge.
+  function band(a:number,b:number,l:number,r:number,h:number,tint:number,drop=0){
     const i=pos.length/3
-    for(const s of [a,b])for(const offset of [l,r]){
-      pos.push(...at(s,offset,deck(s)+h).toArray())
-      uv.push(s/7.4,offset/7.4+.5)
+    for(const s of [a,b])for(const [offset,down] of [[l,0],[r,drop]]){
+      pos.push(...at(s,offset,deck(s)+h-down).toArray())
+      uv.push(s/7.4,(offset+down)/7.4+.5)
       colors.push(tint,tint,tint)
     }
     indices.push(i,i+1,i+2,i+1,i+3,i+2)
@@ -104,24 +107,27 @@ export function addBridge(scene:T.Scene,lamps:T.Vector3[],asphalt:T.Material){
   const sections=180,step=(end-start)/sections
   for(let i=0;i<sections;i++){
     const a=start+i*step,b=a+step,s=(a+b)/2,slope=Math.atan2(deck(b)-deck(a),step)
-    band(a,b,-3.84,4.35,0,1)
-    band(a,b,-5.88,-3.84,.16,1.55)
+    band(a,b,kerb,4.35,0,1)
+    band(a,b,-5.88,kerb-.2,rise,1.55)
+    band(a,b,kerb-.2,kerb,rise,3.8)
+    band(a,b,kerb,kerb,rise,4.2,rise)
     for(const side of [-1,1]){
       band(a,b,side*3.47,side*3.6,.012,8)
       if(i%3===0)band(a,b,0,.14,.012,7.5)
-      box(s,side*3.99,.1,step+.02,.21,.33,concrete,slope)
-      box(s,side*3.99,.62,step+.02,.26,.11,white,slope)
-      for(const d of [a,s])box(d,side*4.06,.35,.09,.6,.09,white)
-      if(i%3===0)box(s,side*3.928,.74,.18,.11,.015,0xffcf67)
       box(s,side*3.1,-1.23,step+.025,1.36,.41,blue,slope)
       box(s,side*3.1,-1.89,step+.025,.14,.84,metal,slope)
     }
     if(i>2&&i<sections-3)box(s,-.79,-.29,step+.02,.55,10.36,concrete,slope)
-    // White railings along both outer edges: posts, a top and a bottom rail, and upright bars between them.
-    for(const [o,base] of [[-5.87,.16],[4.22,0]]){
-      box(s,o,base+1.2,step+.02,.08,.1,white,slope)
-      box(s,o,base+.26,step+.02,.05,.06,white,slope)
-      for(let k=0;k<16;k++)box(a+k*step/16,o,base+(k%8?.73:.6),k%8?.022:.08,k%8?.92:1.2,k%8?.035:.1,white)
+    // Galvanised railings along both outer edges: posts, a top and a bottom rail, upright bars between them, and on the
+    // inside a guard rail's two folds with the groove between.
+    for(const [o,base,inward] of [[-5.87,rise,1],[4.22,0,-1]]){
+      box(s,o,base+.03,step+.02,.06,.26,concrete,slope)
+      box(s,o,base+1.2,step+.02,.08,.1,steel,slope)
+      box(s,o,base+.26,step+.02,.05,.06,steel,slope)
+      for(const h of [.51,.69])box(s,o+inward*.12,base+h,step+.02,.11,.07,steel,slope)
+      box(s,o+inward*.09,base+.6,step+.02,.1,.04,steel,slope)
+      if(i%3===0)box(s,o+inward*.12,base+.6,.1,.07,.03,0xffcf67)
+      for(let k=0;k<16;k++)box(a+k*step/16,o,base+(k%8?.73:.6),k%8?.022:.08,k%8?.92:1.2,k%8?.035:.1,steel)
     }
   }
   for(const {s,o,along,across} of siltatie.piers)box(s,o,-7,along,9.6,across,concrete)

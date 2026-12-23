@@ -1,0 +1,18 @@
+# uses parts/farm.sculta
+# The woodshed behind the yard on Kuurnantie: the aerial photo shows only its brown roof, the open front with split birch is a guess. Origin at the west corner; the front is on the +Y side, towards the yard.
+def plank(m) = m | mat("planks", color=(0.40,0.34,0.28), roughness=0.96)
+def felt(m) = m | mat("felt", color=(0.36,0.29,0.27), roughness=0.97)
+def birch(m) = m | mat("log_ends", color=(0.68,0.55,0.38), roughness=0.95)
+W = 4.5
+D = 4.0
+def tilt(y) = 2.05+y*0.17
+walls = plank(union([block(0.05+i*0.15,0.18+i*0.15,0,0.05,-0.1,tilt(0)) for i in range(30)] + [block(0,0.05,0.05+i*0.15,0.18+i*0.15,-0.1,tilt(i*0.15)) for i in range(26)] + [block(W-0.05,W,0.05+i*0.15,0.18+i*0.15,-0.1,tilt(i*0.15)) for i in range(26)]))
+inside = dark(union([block(0.05,W-0.05,0.05,0.09,-0.4,2.0), block(0.05,0.09,0.05,D-0.05,-0.4,2.05), block(W-0.09,W-0.05,0.05,D-0.05,-0.4,2.05), block(0.05,W-0.05,0.05,D-0.05,-0.8,0.03)]))
+posts = plank(union([block(x-0.07,x+0.07,D-0.14,D,-0.8,tilt(D)) for x in [0.07,W/2,W-0.07]] + [block(0,W,D-0.12,D-0.02,tilt(D)-0.18,tilt(D)-0.02)]))
+roof = felt(alongx([(-0.35,tilt(-0.35)),(D+0.45,tilt(D+0.45)),(D+0.45,tilt(D+0.45)+0.09),(-0.35,tilt(-0.35)+0.09)],-0.3,W+0.3))
+edge = plank(union([block(-0.33,W+0.33,D+0.43,D+0.47,tilt(D+0.45)-0.12,tilt(D+0.45)+0.1), alongx([(-0.35,tilt(-0.35)-0.1),(D+0.47,tilt(D+0.47)-0.1),(D+0.47,tilt(D+0.47)+0.1),(-0.35,tilt(-0.35)+0.1)],-0.34,-0.3), alongx([(-0.35,tilt(-0.35)-0.1),(D+0.47,tilt(D+0.47)-0.1),(D+0.47,tilt(D+0.47)+0.1),(-0.35,tilt(-0.35)+0.1)],W+0.3,W+0.34)]))
+wood = birch(union([cyl(0.09,0.34,segs=6,axis=y,at=[(0.2+i*0.185,2.9,0.14+k*0.18) for i in range(11)]) for k in range(10)] + [cyl(0.09,0.34,segs=6,axis=y,at=[(2.45+i*0.185,2.5,0.14+k*0.18) for i in range(11)]) for k in range(7)]))
+wood_back = dark(union([block(0.12,2.16,0.2,2.8,0.03,1.8), block(2.36,W-0.12,0.2,2.4,0.03,1.3)]))
+# The chopping block out in front, with some split pieces round it.
+chopping = birch(union([cyl(0.26,0.75,segs=10,at=(3.2,5.4,0.1))] + [box(0.14,0.4,0.12,at=(x,y,0.03),rot=(0,0,r)) for (x,y,r) in [(2.7,5.1,20),(2.6,5.6,75),(3.7,5.7,130),(3.6,5.0,50),(3.0,5.95,95),(2.85,5.3,150)]]))
+axe = dark(union([box(0.04,0.22,0.09,at=(3.2,5.4,0.52)), tube([(3.2,5.3,0.54),(3.2,4.75,0.85)],r=0.018,segs=6)]))

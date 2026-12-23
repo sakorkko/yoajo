@@ -1,0 +1,7 @@
+# A plank table with a bench on each side, long side along X. Ground at Z = 0.
+def plank(m) = m | mat("planks", color=(0.56,0.42,0.29), roughness=0.9)
+def beam(m) = m | mat("beams", color=(0.42,0.31,0.21), roughness=0.92)
+top = plank(box(1.8,0.135,0.045,at=[(0,-0.3+i*0.15,0.74) for i in range(5)]))
+seats = plank(box(1.8,0.12,0.045,at=[(0,-0.76,0.45),(0,-0.62,0.45),(0,0.62,0.45),(0,0.76,0.45)]))
+def trestle(x) = union([box(0.05,1.62,0.1,at=(x,0,0.375)), box(0.05,0.72,0.1,at=(x,0,0.665)), box(0.05,0.1,0.98,at=(x,-0.37,0.28),rot=(-28,0,0)), box(0.05,0.1,0.98,at=(x,0.37,0.28),rot=(28,0,0))])
+legs = beam(union([trestle(-0.65),trestle(0.65)]))

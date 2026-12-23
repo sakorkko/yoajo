@@ -6,7 +6,7 @@ import {loadCar,models} from './models.js'
 import {region,world as everywhere,blocked,inside,cover,groundHeight,onStream,piled,onGravel} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
-import {day,daylight,fadeAll,setDay} from './daytime.js'
+import {day,daylight,fadeAll,moonlight,setTime,time,times} from './daytime.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
@@ -444,6 +444,9 @@ function copyLamp(from:T.PointLight|T.SpotLight|undefined,to:T.PointLight|T.Spot
   if(from instanceof T.SpotLight&&to instanceof T.SpotLight){
     to.angle=from.angle;to.penumbra=from.penumbra
     from.target.getWorldPosition(to.target.position)
+    // Without a moon to drive by the headlights are on full beam.
+    const full=1-moonlight.value
+    to.distance*=1+2*full;to.decay*=1-.25*full;to.target.position.y+=.75*full
   }
 }
 function syncLamps(){
@@ -503,24 +506,10 @@ const mode=createMode({
   leave(){exitPointerLock();audio?.silence();abduction.stop();radioState();lastMap=-1},
 })
 photoBtn.onclick=mode.photo
-// The default sound adds recorded surroundings to the synthesised vehicles; the map panel switches to the classic,
-// all-synthesised one. Each style is created on first use, and switching silences the one left behind.
+// Created on the player's first input: browsers allow no sound before one.
 type Sound=ReturnType<typeof createSamples>
-let classic=localStorage.getItem('yoajo.sounds')==='classic'
-const style=()=>classic?'classic':'sampled',sounds:{classic?:Promise<Sound>,sampled?:Promise<Sound>}={}
-function ensureAudio(){
-  if(audio)return Promise.resolve(audio)
-  const s=style()
-  return (sounds[s]??=classic?import('./audio.js').then(m=>m.createAudio()):import('./samples.js').then(m=>m.createSamples())).then(a=>s===style()?audio=a:a)
-}
-function setSounds(old:boolean){
-  classic=old
-  localStorage.setItem('yoajo.sounds',style())
-  if(!audio)return
-  audio.silence();audio=undefined
-  ensureAudio()
-}
-setting('sounds',!classic,fresh=>setSounds(!fresh))
+let audioLoad:Promise<Sound>|undefined
+const ensureAudio=()=>audioLoad??=import('./samples.js').then(m=>audio=m.createSamples())
 let lastMap=-1,lockReleasedAt=0,squat=0,lean=0,rocking=0,rush=0
 
 function exitPointerLock(){
@@ -882,7 +871,7 @@ function setSeason(on:boolean){
   if(stranded)move(v.pos.x,v.pos.z)
 }
 setting('season',winter,setSeason)
-setting('daytime',!day,night=>{setDay(!night);repicture()})
+el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=times[i]===time;input.onchange=()=>{setTime(times[i]);repicture()}})
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
 el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
@@ -959,7 +948,7 @@ document.addEventListener('visibilitychange',()=>{
   }
 })
 
-// What the sampled mix pans, triggers and skids by; classic ignores it.
+// What samples.ts pans, triggers and skids by.
 const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked&&(winter||!onGravel(v.pos.x,v.pos.z)),skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>{
   const fog=(scene.fog as T.FogExp2|null)?.density??.0046
@@ -1085,7 +1074,7 @@ function render(dt:number){
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
-  softbox.intensity=(tuning?135:42)*(1-.8*daylight.value);softbox.distance=8
+  softbox.intensity=(tuning?135:42*(.2+.8*moonlight.value))*(1-.8*daylight.value);softbox.distance=8
   flashSpeeders(dt,v,softbox)
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sky.offset)

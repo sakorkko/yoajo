@@ -353,6 +353,23 @@ test('one can drive the loop: up Itäpuolentie, over the dam and back down Nelos
   expect(deck).toBeGreaterThan(41)
 },45_000)
 
+test('one can drive from Nelostie at Loue to the yard at the end of Kuurnantie, to Harjulantie, the beach and the island',()=>{
+  const way=(road:string)=>town.roads.filter(([,name])=>name===road).flatMap(([,,coords])=>coords),p=vehicle.pos
+  place(8064,-6830.8);vehicle.angle=Math.PI/2
+  // Not at full speed: Louentie is short and uneven.
+  follow([...way('Louentie').filter(([x])=>x>8064&&x<8437).flatMap(([x,z],i,all)=>i?[[(x+all[i-1][0])/2,(z+all[i-1][1])/2],[x,z]]:[[x,z]]),...way('Kuurnantie')])
+  p.set(8574,groundHeight(8574,-6500),-6500);vehicle.angle=3.4;vehicle.speed=3
+  follow([[8568,-6489.6],[8556,-6479.7]])
+  p.set(8465,groundHeight(8465,-6573),-6573);vehicle.angle=-2;vehicle.speed=5
+  follow(way('Harjulantie').slice(1))
+  // The track runs over a dry neck between two arms of the river, whose water is at 28.2 m.
+  p.set(8574,groundHeight(8574,-6507),-6507);vehicle.angle=2;vehicle.speed=5
+  follow(town.roads.find(([,,c])=>c[0][0]===8571.4&&c.length===7)![2].slice(1))
+  expect(p.x).toBeGreaterThan(8720)
+  for(const [x,z] of [[8590,-6530],[8620,-6489.5],[8640,-6487],[8720,-6540]])expect([pointBlocked(x,z,groundHeight(x,z)),groundHeight(x,z)>29]).toEqual([false,true])
+  expect(pointBlocked(8640,-6560,groundHeight(8640,-6560))).toBe(true)
+})
+
 test("the dams' railings and walls keep a car on their decks",()=>{
   // From the middle of a deck at full throttle into its side, square on and at a slant: where the car ends up, and how high.
   const ram=(x:number,z:number,angle:number)=>{

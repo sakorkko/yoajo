@@ -37,6 +37,10 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `nearby.ts` attaches what stands within 731 m. During the fall it sends 1.5 MB a frame, since a whole new place in one frame stops the screen for half a second.
 - Depth is reversed (`main.ts`), 1 at the camera and 0 far away. A `vertexNode` that pins something to the far plane must follow `renderer.reversedDepthBuffer`, as the sky does.
 
+## Time of day
+
+- `daytime.ts` holds the three times of day. Kaamos is a night: `day` is false and `night` is 1, so what is lit at night is lit in it. Its darkness is one uniform, `moonlight`, and `atmosphere.ts` scales every weather's night look by it, so a new weather needs no kaamos look. What gives off moonlit colour of its own (`emissiveNode`, unlit and sprite materials) must multiply it by `moonlight`, or by `airlight` from `lights.ts` if lamps and headlights should light it.
+
 ## Player mode
 
 - `mode.ts` owns which overlay is open (garage, map or photo), the held keys and the horn. Ask `mode.open` and `mode.held()`, never the DOM, and open or close through it, so every transition cleans up alike.
@@ -58,11 +62,12 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `town.json` holds one entry per line. A building's last element is its id, which keys the looks in `houses.ts`: never renumber or reuse one, and give a new building the next unused id. Delete the look of a house that gets a model. Houses seen only from the air are listed in `roofs.json` by kind and roof colour instead, and `houses.ts` invents their walls.
 - `signs.json` holds the road signs, a post per line, and `signs.ts` explains its format and draws them. A post finds its own spot beside the road. Signs that belong to a structure, like a zebra or a gantry, are put up with `signpost` where that is built.
 - `roadside.json` holds what runs along the roads: `marks` (a centre line's kind at a point, painted by `sideroads.ts`), `rails` (guard rails) and `power` (power lines), both placed by `townProps.ts`, `dark` (stretches without street lamps) and `across` (lamps on the other side of the road).
-- `ditches.ts` sinks a ditch into `altitude` beside every road whose profile in `roads.ts` has a `ditch` depth. `kuksa.ts` draws the Kuksa junction.
+- `ditches.ts` sinks a ditch into `altitude` beside every road whose profile in `roads.ts` has a `ditch` depth. `kuksa.ts` draws the Kuksa junction. `crossings` in `ditches.ts` are the level crossings, where the railway lies flush with the road.
+- `kuurna.ts` holds what stands loose at the end of Kuurnantie, its bare ground and its tree belts.
 - `crossings.ts` holds every small bridge and, in `dams`, the two decks at Ossauskoski. `Deck.walk` is the part of a deck raised as a walkway.
 - `speedCameras.ts` places Nelostie's speed cameras and flashes them. A flash borrows `main.ts`'s `softbox` lamp for a moment, since a light of its own would cost every frame.
 - `plants.ts` sows the grass, flowers and bushes on all green ground around the camera, the same ones each time, and coarser rows of them out to the haze. `vegetation.json` says what grows where, an area per line: its kind (a key of `thick`) and its outline, a later area on top of an earlier one. Ground outside them is a yard, the floor of a wood or rough grass.
-- `strips.ts` holds the land along the roads out of the town (`strips.json`, `strips.avif`), in legs that `legs` in it lists: Lehmikummuntie and Kivalontie, and the loop over the dam at Ossauskoski. Ground, woods and photo are measured along each road instead of on the town's grids. `altitude`, `inside` and `trees` hand over to it past `EDGE` in the east and `TOP` in the north.
+- `strips.ts` holds the land along the roads out of the town (`strips.json`, `strips.avif`), in legs that `legs` in it lists: Lehmikummuntie and Kivalontie, the loop over the dam at Ossauskoski, and Kuurnantie in Loue. A leg's `base` is the middle of its data and its road, unless `road.line` states the road apart, as Kuurnantie's does to leave room for the island. Ground, woods and photo are measured along each road instead of on the town's grids. `altitude`, `inside` and `trees` hand over to it past `EDGE` in the east and `TOP` in the north.
 - Read the map through `town.ts`, which types the JSON's tuples.
 - Driving collides against a canvas raster of the map (`surfaces.ts`), which is why `driving.test.ts` runs in headless Chromium.
 - `placement.ts` places everything that stands on top of the map (trees, lamps, guard rails, parked cars, yard clutter) in one order and completes the collision world on import, before anything is drawn. A test that drives or walks through town imports it.

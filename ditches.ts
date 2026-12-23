@@ -72,17 +72,20 @@ for(const {id,coords,profile:{half,shoulder,ditch}} of lines){
 
 /** Where the railway to Rovaniemi passes under Ossauksentie, and its way there. */
 export const underpass={x:14455.4,z:-8302.7,ux:.9763,uz:-.2163,bed:45.8}
-/** Louesaarentie's level crossing, where the rails lie flush with the road, and the railway's way there. */
-export const crossing={x:7564.6,z:-6390.3,ux:.8678,uz:-.4969}
+/** The level crossings of Louesaarentie and Louentie, where the rails lie flush with the road, the railway's way there and how far along it the road reaches. */
+export const crossings=[{x:7564.6,z:-6390.3,ux:.8678,uz:-.4969,clear:4},{x:8372.6,z:-6847.3,ux:.8685,uz:-.4957,clear:7.5}]
 const across=(at:{x:number,z:number,ux:number,uz:number},x:number,z:number)=>
   [Math.abs((x-at.x)*at.ux+(z-at.z)*at.uz),Math.abs((z-at.z)*at.ux-(x-at.x)*at.uz)]
 /** How deep the ditch is at a point, 0 outside one. */
 export function ditch(x:number,z:number){
-const [s,o]=across(underpass,x,z),[t,q]=across(crossing,x,z)
+  const [s,o]=across(underpass,x,z)
   // The survey runs the road's embankment on under the bridge, so it is dug out for the railway.
   if(s<45&&o<22)return Math.max(0,stripAltitude(x,z)-45.2-Math.max(0,o-9.5)*1.15)
   // Beside the road the rails lie lower than the survey's coarse ground.
-  if(t<30&&q<6)return .6*smoothstep(4,6,t)*smoothstep(30,18,t)*smoothstep(6,3.5,q)
+  for(const at of crossings){
+    const [t,q]=across(at,x,z)
+    if(t<30&&q<6)return .6*smoothstep(at.clear,at.clear+2,t)*smoothstep(30,18,t)*smoothstep(6,3.5,q)
+  }
   const list=dug.at(x,z)
   let out=END,depth=0
   if(list)for(let i=0;i<list.length;i++){

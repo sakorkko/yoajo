@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {beforeAll,expect,test,vi} from 'vitest'
 
 vi.mock('./secrets.js',()=>({find:vi.fn()}))
-import {passTime,setDay} from './daytime.js'
+import {passTime,setTime} from './daytime.js'
 import {mount,nearest,place,rides,vehicle} from './driving.js'
 import type {Models} from './eggs.js'
 import './placement.js'
@@ -14,7 +14,7 @@ import {createWalker} from './walking.js'
 
 const moves:number[][]=[]
 let ufo:ReturnType<typeof addUfo>
-beforeAll(()=>{setDay(false);ufo=addUfo(new T.Scene(),{ufo:[]} as unknown as Models,(x,z)=>{moves.push([x,z]);place(x,z);abduction.stop()})})
+beforeAll(()=>{setTime('night');ufo=addUfo(new T.Scene(),{ufo:[]} as unknown as Models,(x,z)=>{moves.push([x,z]);place(x,z);abduction.stop()})})
 // Seconds under the light, or wherever the vehicle is.
 function pass(seconds:number,racing=false){
   for(let t=0;t<seconds;t+=1/60)ufo({dt:1/60,p:vehicle.pos,v:vehicle,walker:createWalker(),camera:new T.PerspectiveCamera(),photo:false,honking:false,racing})
@@ -51,9 +51,9 @@ test('the engine stays dead only as long as the light holds the car',()=>{
   pass(1);place(0,0);pass(.1)
   expect(abduction).toMatchObject({dead:false,power:1})
   // So does the day.
-  under();pass(1);setDay(true);passTime(2);pass(.1)
+  under();pass(1);setTime('day');passTime(2);pass(.1)
   expect(abduction).toMatchObject({dead:false,power:1})
-  setDay(false);passTime(2);pass(3.7)
+  setTime('kaamos');passTime(2);pass(3.7)
   expect(moves).toHaveLength(1);expect(find).toHaveBeenCalledWith('ufo')
   expect(abduction).toMatchObject({dead:false,power:1})
   under();pass(5)

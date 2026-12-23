@@ -100,7 +100,6 @@ export const developed=uniform(1)
 /** The scene in the look's colours, ready for the screen but without its grain. `contacts` and `glow` say whether to spend time on shade and bloom. */
 export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,contacts:boolean,glow:boolean):T.Node<'vec4'>{
   const seen=scene.getTextureNode(),depth=scene.getTextureNode('depth'),moved=scene.getMRT()?scene.getTextureNode('moved'):null
-  // The picture as it was drawn. A pass that adds to it, such as reflections, goes in here, before the shade and the lens.
   let light:T.Node<'vec3'>=clamp(seen.rgb,0,60)
   if(look.ao&&contacts){
     // Lamps and what glows keep their light.
@@ -148,6 +147,9 @@ export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,co
   })()
 }
 
+/** The scene in the game's own colours, as three.js draws it to the screen. */
+export const bare=(scene:T.PassNode)=>vec4(sRGBTransferOETF(clamp(scene.getTextureNode().rgb.mul(shutter),0,1)) as T.Node<'vec3'>,1)
+
 /** What the film lays over a finished picture, a grain to a pixel and a half of the screen. */
 export const film=(look:Look,picture:T.Node<'vec4'>)=>Fn(()=>{
   const c=picture.toVar(),cell=uv().mul(screenSize).div(look.tape?2.5:1.5).floor(),speck=rand(fract(cell.mul(.00731).add(fract(time.mul(7.13))))).sub(.5)
@@ -173,7 +175,7 @@ export function createPasses(scene:T.Scene,camera:T.PerspectiveCamera){
   const solid=Fn((_:unknown,builder:T.NodeBuilder)=>float(builder.material.transparent?0:1))(),blend=new T.BlendMode(T.MaterialBlending)
   rich.setMRT(mrt({output,moved:vec4(motion,0,solid)}).setBlendMode('moved',blend))
   return {
-    from:(look:Look)=>look.temporal||look.motion?rich:look.tape?tape:plain,
+    from:(look?:Look)=>look?.temporal||look?.motion?rich:look?.tape?tape:plain,
     follow(){camera.updateMatrixWorld();before.value.copy(now.value);now.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)},
   }
 }

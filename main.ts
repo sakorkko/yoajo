@@ -3,7 +3,7 @@ import {finish,loaded} from './loading.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {loadCar,models} from './models.js'
-import {region,world as everywhere,blocked,inside,cover,groundHeight,onStream,piled,footing,onDeck,onVerge} from './surfaces.js'
+import {region,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,piled,footing,onDeck,onVerge} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
 import {daylight,fadeAll,night,setTime,time,times} from './daytime.js'
@@ -66,6 +66,7 @@ import {rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
 import {addMist} from './mist.js'
 import {mirrors} from './wetness.js'
+import {createMirror,flat} from './mirror.js'
 import {createSnowFx} from './snowfx.js'
 import {createRain} from './rain.js'
 import {createSpray} from './spray.js'
@@ -75,7 +76,7 @@ import './tuning.js'
 import {canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest}=driving
 import {altitude} from './elevation.js'
-import {bridgeHeight} from './bridge.js'
+import {bridgeHeight,deckHeight} from './bridge.js'
 const grade=(x:number,z:number,y:number)=>{
   if(cover(x,z,y)==='ice')return groundHeight(x,z,y)
   const bridge=bridgeHeight(x,z,y)
@@ -205,9 +206,26 @@ scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpd
 // The far corners of a wide view lie well past camera.far.
 const attachNear=nearby(scene,()=>1.7*sight())
 const arrival=createArrival(el('space'),streetLamps.map(lamp=>lamp.foot))
-const picture=createPicture(renderer,scene,camera)
 // Draws the trains, once they are loaded.
 let drawTrains=()=>{}
+// The mirror lies in the river for whoever stands above it or looks out over it, and else in the road ahead.
+const slope=new T.Vector3(0,1,0),ahead=new T.Vector3()
+let mirrorY=Infinity
+for(const m of [floor.lawn,floor.land])flat.add(m)
+plants.group.traverse(o=>{if(o instanceof T.Mesh)flat.add(o.material)})
+const reflections=createMirror(renderer,scene,camera,sky.sun,(at,up)=>{
+  const {x,y,z}=walker.active?walker.pos:v.pos
+  camera.getWorldDirection(ahead).setY(0).normalize()
+  const eye=camera.position,bridge=deckHeight(x,z,y)!==undefined
+  const river=[0,8,18,30].some(d=>onRiver(eye.x+ahead.x*d,eye.z+ahead.z*d))&&(bridge||cover(eye.x,eye.z)!=='road')
+  const near=groundHeight(x,z,y),far=groundHeight(x+ahead.x*22,z+ahead.z*22,y),level=river?27.04:near+.02
+  const steep=river||Math.abs(far-near)>2.5?0:(far-near)/22,jump=Math.abs(level-mirrorY)>1.5
+  mirrorY=jump?level:mirrorY+(level-mirrorY)*.35
+  up.copy(slope.lerp(new T.Vector3(-ahead.x*steep,1,-ahead.z*steep).normalize(),jump?1:.08).normalize())
+  at.set(x,mirrorY,z)
+  return river
+})
+const picture=createPicture(renderer,scene,camera,reflections)
 function draw(){
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
   const eye=arrival.on?v.pos:camera.position

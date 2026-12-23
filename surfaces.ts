@@ -271,6 +271,7 @@ function surface(x:number,z:number,y?:number){
   return type>kerb?pixel&48?solid:built:type
 }
 export function onStream(x:number,z:number,y?:number){return surface(x,z,y)===streamIce}
+export const onRiver=(x:number,z:number)=>!!(pixelAt(x,z)&16)
 export function onGrass(x:number,z:number){return surface(x,z)===grass&&!contact(x,z,0)}
 /** The grass between the main street's kerb and its path. */
 export const onVerge=(x:number,z:number)=>surface(x,z)===kerb&&onGravel(x,z)

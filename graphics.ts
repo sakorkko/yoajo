@@ -22,6 +22,8 @@ export const settings={
     // The light goes on casting them, unseen: one that casts none would recompile every material.
     apply({sun:{shadow}},choice){shadow.autoUpdate=choice==='on';shadow.intensity=+shadow.autoUpdate},
   }),
+  // mirror.ts says what the two kinds are.
+  mirrors:setting({name:'mirrors',weight:'moderate',choices:{off:'off',ssr:'on',both:'sharp'},low:'off',medium:'ssr',high:'ssr'}),
   plants:setting({
     name:'plants',weight:'moderate',choices:{off:'off',near:'nearby',full:'all'},low:'off',medium:'near',high:'full',
     apply({plants},choice){plants.group.visible=choice!=='off';plants.grow(choice==='full')},

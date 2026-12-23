@@ -199,6 +199,12 @@ addSmoke(scene,[...chimneys,paljuFlue])
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
+// Looks to compare, a prototype: ?look=<name>, or L in the game.
+let look:ReturnType<typeof import('./look.js').createLook>|undefined
+const looking=async(name='')=>{look??=(await import('./look.js')).createLook(renderer,scene,camera);look.choose(name)}
+const wanted=new URLSearchParams(location.search).get('look')
+if(wanted)await looking(wanted)
+else addEventListener('keydown',function first(e){if(e.code==='KeyL'){removeEventListener('keydown',first);looking().catch(console.error)}})
 // The far corners of a wide view lie well past camera.far.
 const attachNear=nearby(scene,1.7*camera.far)
 const arrival=createArrival(el('space'),streetLamps.map(lamp=>lamp.foot))
@@ -207,7 +213,7 @@ let drawTrains=()=>{}
 function draw(){
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
   const eye=arrival.on?v.pos:camera.position
-  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);drawTrains();renderer.render(scene,camera)
+  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);drawTrains();if(look)look.draw();else renderer.render(scene,camera)
 }
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
@@ -1144,9 +1150,9 @@ scene.traverseVisible(o=>{
   if(seen.has(key))return
   seen.add(key);o.frustumCulled=false;culled.push(o)
 })
-await renderer.compileAsync(scene,camera)
+await (look?look.compile():renderer.compileAsync(scene,camera))
 // The shadows' pipelines are only made by drawing them.
-renderer.render(scene,camera)
+if(look)look.draw();else renderer.render(scene,camera)
 for(const o of culled)o.frustumCulled=true
 for(const o of hidden)o.visible=false
 // The counter shows the last half second's frame rate and its longest frame, which tells a stutter from a low rate.

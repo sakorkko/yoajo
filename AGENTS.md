@@ -15,7 +15,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - Sculta is Z-up and the `.glb` is Y-up: Sculta +Y becomes game −Z. Model vehicles with the front towards +Y.
 - To add a modelled building, add `models/<name>.sculta` and one record keyed `<name>` in `landmarks.ts`: the footprint names it is placed by, the other footprints it draws, its lights, and `solids` for anything a car should hit outside those footprints. Origin is the footprint's first vertex, Sculta +Y along its first edge. Other props go in the `props` list in `models.ts`. Read either as `models.<name>`.
 - `models.ts` merges each model into one geometry per material, so scenery can instance it. A material named `paint` is white in the model and tinted per instance (see `scenery.ts`).
-- A first line `# uses parts/<name>.sculta` puts that file of shared definitions before the model; preview such a model with `cat models/parts/car.sculta models/car-suv.sculta | pnpm exec sculta eval --scene --render preview.png --view quad -`.
+- A first line `# uses parts/<name>.sculta` puts that file of shared definitions before the model, and may name several; preview such a model with `cat models/parts/car.sculta models/car-suv.sculta | pnpm exec sculta eval --scene --render preview.png --view quad -`.
 - Traffic lights the lenses named `headglow` and `tailglow` (`traffic.ts`); parked vehicles leave them out.
 - The player cars, `models/r32.sculta`, `w124.sculta` and `felicia.sculta`, keep their node trees instead: `car.ts` swaps their materials by name (`paint`, `glass`, lamp materials) and spins and steers the `wheel_*` groups, which are pivoted at the hubs. `models/tractor.sculta` does the same for `tractor.ts`, loader included, and the farm shows it baked like any prop. So do the cars of the parking bays (`parkedCar.ts`, wheels from `hub` in `parts/car.sculta`) and `parked-snowmobile.sculta` (`skidoo.ts`) once someone drives them.
 
@@ -26,6 +26,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `tune` in `pro.ts` holds the multipliers that the panel on J (`tuning.ts`) sets while driving. To keep values someone copied from it, multiply them into the constants they scale and leave `tune` at 1.
 
 - `drift.ts` scores slides without the page. `driftHud.ts` shows the score beside the car, keeps each season's best and is off in trials.
+- `network.ts` holds the lanes traffic drives, its trips and their gaps, and `stops`, the points where it must wait. `traffic.ts` drives and draws every vehicle, in town and out.
 - Every vehicle standing in the town can be driven. The module that draws it states a `Spot` (`parked.ts`), and adds to its `drawn` what hides that copy; `placement.ts` lists it in `vehicles`. A `Parked` is that vehicle, or a garage ride, wherever it stands: `take`, `leave` and `putBack` move it, its obstacle and the town's copy together. `current` in `main.ts` is the one the player has.
 - Only a `GarageName` has a button in the garage and is remembered as the player's own ride. Vehicles from the town are back in their places after a reload, or once the garage gives another ride.
 

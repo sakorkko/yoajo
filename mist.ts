@@ -18,7 +18,7 @@ import {mist,rain,wet,wind} from './weather.js'
 // object but a term in every material's fog, so it has no edges where it meets the ground, a car or a tree.
 
 // A map of the land with a cell every CELL metres: how high the cold air stands there and how readily mist gathers, 0 to 1.
-const CELL=24,cols=Math.ceil(world.w/CELL),rows=Math.ceil(world.h/CELL)
+const CELL=40,cols=Math.ceil(world.w/CELL),rows=Math.ceil(world.h/CELL)
 // What gathers mist, for the kinds of vegetation.json. Unlisted land is rough grass.
 const damp:Record<string,number>={crop:.95,meadow:1,wet:1,scrub:.75,lawn:.45,bare:.35},ROUGH=.65
 function lie(trees:Tree[]){
@@ -40,29 +40,25 @@ function lie(trees:Tree[]){
   for(const water of [town.river,town.stream,...waters.map(w=>w.coords)]){trace(water);c.fill();c.lineWidth=16;c.stroke()}
   const {data}=c.getImageData(0,0,cols,rows),wood=new Float32Array(cols*rows)
   for(const {x,z,r} of trees)wood[Math.floor((z-world.z)/CELL)*cols+Math.floor((x-world.x)/CELL)]+=r*r*3/CELL**2
-  let height=new Float32Array(cols*rows),gathers=new Float32Array(cols*rows),known=new Float32Array(cols*rows)
+  let height=new Float32Array(cols*rows),gathers=new Float32Array(cols*rows),land:number[]=[]
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
     const x=world.x+(i+.5)*CELL,z=world.z+(j+.5)*CELL,k=j*cols+i
     if(!(x>bounds.x&&x<bounds.x+bounds.w&&z>bounds.z&&z<bounds.z+bounds.h||legs.some(l=>{const [u,w]=l.turned?[z,x]:[x,z];return u>l.from&&u<l.to&&Math.abs(w-across(l,u))<HALF})))continue
-    known[k]=1;height[k]=altitude(x,z)-drop.land
+    land.push(k);height[k]=altitude(x,z)-drop.land
     gathers[k]=data[4*k]/255*(1-.65*Math.min(1,wood[k]))
   }
   // Cold air runs together: it lies level over hollows and leaves the tops of the rises bare. The blur also carries both out past the edge of the land.
-  for(let pass=0;pass<3;pass++){
-    const [h,g,n]=[height,gathers,known]
-    height=new Float32Array(cols*rows);known=new Float32Array(cols*rows)
+  for(let pass=0;pass<2;pass++){
+    const [h,g,from]=[height,gathers,land],sum=new Float32Array(cols*rows)
+    height=new Float32Array(cols*rows);land=[]
     if(!pass)gathers=new Float32Array(cols*rows)
-    for(let j=1;j<rows-1;j++)for(let i=1;i<cols-1;i++){
-      const k=j*cols+i
-      let sum=0,high=0,much=0
-      for(let b=-cols;b<=cols;b+=cols)for(let a=-1;a<=1;a++){
-        const w=n[k+a+b]*(a?1:2)*(b?1:2)
-        sum+=w;high+=w*h[k+a+b];much+=w*g[k+a+b]
-      }
-      if(!sum)continue
-      height[k]=high/sum;known[k]=1
-      if(!pass)gathers[k]=much/sum
+    for(const k of from)for(let b=-cols;b<=cols;b+=cols)for(let a=-1;a<=1;a++){
+      const to=k+a+b,w=(a?1:2)*(b?1:2)
+      if(!sum[to])land.push(to)
+      sum[to]+=w;height[to]+=w*h[k]
+      if(!pass)gathers[to]+=w*g[k]
     }
+    for(const k of land){height[k]/=sum[k];if(!pass)gathers[k]/=sum[k]}
   }
   const half=new Uint16Array(2*cols*rows)
   for(let k=0;k<cols*rows;k++){half[2*k]=T.DataUtils.toHalfFloat(height[k]);half[2*k+1]=T.DataUtils.toHalfFloat(gathers[k])}

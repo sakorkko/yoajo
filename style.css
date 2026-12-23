@@ -367,6 +367,7 @@ dialog summary:hover,details[open]>summary{color:var(--accent)}
  #town{display:none}
 }
 @media(max-height:460px){
+ #loading{place-content:end start;padding:0 0 calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
  dialog{--gap:10px}dialog .row{min-height:44px}
  dialog[open]{grid-template-columns:300px minmax(0,1fr) auto}
  .card{padding:10px;gap:6px}#town{display:none}

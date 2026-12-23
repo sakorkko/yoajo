@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {attribute,cameraPosition,cos,dFdx,dFdy,float,interleavedGradientNoise,mix,positionGeometry,positionViewDirection,screenCoordinate,sin,smoothstep,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
 import {altitude} from './elevation.js'
 import {ditch} from './ditches.js'
+import {inHedge} from './hedges.js'
 import {drop} from './levels.js'
 import {onRailway} from './railway.js'
 import {at,outlines} from './sideroads.js'
@@ -52,7 +53,7 @@ const tended=[...town.buildings.filter(([type])=>['school','public','hospital','
   const xs=c.map(p=>p[0]),zs=c.map(p=>p[1])
   return {x0:Math.min(...xs)-25,x1:Math.max(...xs)+25,z0:Math.min(...zs)-25,z1:Math.max(...zs)+25}
 })
-const grows=(x:number,z:number)=>onGrass(x,z)&&!onRailway(x,z)
+const grows=(x:number,z:number)=>onGrass(x,z)&&!onRailway(x,z)&&!inHedge(x,z)
 // Plants a square metre. Where nobody has outlined anything it is a `yard` near a house, the `floor` of a wood by trees, or else `rough`.
 const thick:Record<string,number>={kept:.01,lawn:.045,yard:.045,meadow:1.4,crop:1.5,wet:1.5,scrub:.9,rough:1.2,floor:.6,bare:0},STEP=.8
 // How much of a square's plants stand, by its least distance from the camera in squares.
@@ -216,7 +217,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
   }
   // The buffers hold the most that any place needs: about 60,000 plants and 21,000 rows. A full one would cut off the outermost squares.
   const near=layer(size,REACH,66000,false,sow,share),far=layer(2*size,FAR,24000,true,sowRows,()=>1)
-  const turf=addTurf(group,{grows,onVerge,kindAt,noise:patch},under)
+  const turf=addTurf(group,{grows,onVerge:(x,z)=>onVerge(x,z)&&!inHedge(x,z),kindAt,noise:patch},under)
   /** Keeps the plants round the camera sown. Hiding `group` stops that. `patient` spreads a new place over many frames. */
   return {group,tall:(x:number,z:number)=>thick[kindAt(x,z)]>.5,sowNear(eye:T.Vector3,patient:boolean){if(group.visible){near(eye,patient);far(eye,patient);turf(eye,patient?4:2)}}}
 }

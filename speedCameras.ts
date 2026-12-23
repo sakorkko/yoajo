@@ -7,7 +7,7 @@ import {snow} from './season.js'
 import {groundHeight} from './surfaces.js'
 
 // Nelostie's speed cameras. Each measures speed with loops sawn into the lane that comes
-// towards it, shortly before its post, and flashes at whoever drives over them too fast. The other lane is free.
+// towards it, shortly before its post, and flashes at whoever drives over them too fast. The other lane is free, but not for the police's van, which measures both.
 // Without a `limit` it is 80 km/h, and without a `street` it is Nelostie. The one in the police's `van` has a lens low down.
 export type SpeedCamera={x:number,z:number,heading:number,road:number,limit?:number,street?:string,van?:boolean}
 /** Posts, with the compass heading in degrees of the traffic they face and how far to its left the middle of the road is. */
@@ -37,7 +37,7 @@ export function caught(before:Place,after:Place,speed:number,cameras=[...speedCa
   return cameras.find(camera=>{
     if(kmh<=(camera.limit??LIMIT))return
     const [s]=from(camera,before),[t,o]=from(camera,after)
-    return s<0!==t<0&&o>0&&o<LANE
+    return s<0!==t<0&&o>(camera.van?-LANE:0)&&o<LANE
   })
 }
 

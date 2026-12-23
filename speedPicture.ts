@@ -27,8 +27,9 @@ export function createSpeedPicture(renderer:T.WebGPURenderer,drawn:(camera:T.Per
     camera.position.copy(lens(post))
     // Less than the flash one sees, which would burn the driver's face out.
     flash.position.copy(camera.position);flash.distance=70;flash.intensity=1300
-    // At the windscreen, in a frame that just holds the front.
-    look.set(pos.x+Math.sin(angle)*box.nose*.45,pos.y+box.tall*.56,pos.z-Math.cos(angle)*box.nose*.45)
+    // At the windscreen, in a frame that just holds the front, or at the rear window of one that drives away.
+    const u=Math.sin(angle),w=-Math.cos(angle),end=u*(camera.position.x-pos.x)+w*(camera.position.z-pos.z)>0?box.nose*.45:-box.tail*.45
+    look.set(pos.x+u*end,pos.y+box.tall*.56,pos.z+w*end)
     camera.lookAt(look)
     const wide=Math.max(box.w*2.85,box.tall*1.95)
     camera.fov=2*Math.atan(wide*H/W/2/camera.position.distanceTo(look))*180/Math.PI

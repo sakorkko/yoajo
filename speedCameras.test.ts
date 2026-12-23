@@ -40,6 +40,8 @@ test('the police van stands clear of the road wherever it is, and flashes over t
     expect(nearest(before.x,before.z).distance,`${street} ${x} ${z}`).toBeCloseTo(1.6,0)
     expect(caught(before,after,limit/3.6,vanSpots)).toBeUndefined()
     expect(caught(before,after,(limit+1)/3.6,vanSpots)).toBe(camera)
-    expect(caught(on(-12.5,-1.6),on(-11.5,-1.6),40,vanSpots)).toBeUndefined()
+    // The other lane counts too, in either direction, but not the land beyond it.
+    expect(caught(on(-11.5,-1.6),on(-12.5,-1.6),40,vanSpots)).toBe(camera)
+    expect(caught(on(-11.5,-6),on(-12.5,-6),40,vanSpots)).toBeUndefined()
   }
 })

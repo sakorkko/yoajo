@@ -23,7 +23,7 @@ export const settings={
     apply({sun:{shadow}},choice){shadow.autoUpdate=choice==='on';shadow.intensity=+shadow.autoUpdate},
   }),
   // mirror.ts says what the two kinds are.
-  mirrors:setting({name:'mirrors',weight:'moderate',choices:{off:'off',ssr:'on',both:'sharp'},potato:'off',low:'off',medium:'ssr',high:'ssr'}),
+  mirrors:setting({name:'mirrors',weight:'moderate',choices:{off:'off',ssr:'normal',both:'finest'},potato:'off',low:'off',medium:'ssr',high:'ssr'}),
   plants:setting({
     name:'plants',weight:'moderate',choices:{off:'off',near:'nearby',full:'all'},potato:'off',low:'off',medium:'near',high:'full',
     apply({plants},choice){plants.group.visible=choice!=='off';plants.grow(choice==='full')},
@@ -44,10 +44,11 @@ export const styles={natural:'styleNatural',own:'styleOwn',cinema:'styleCinema',
 export type Style=keyof typeof styles
 const isStyle=(name:string|null):name is Style=>name!==null&&name in styles
 const saved=localStorage.getItem('yoajo.style')
-/** The picture style, and whether bars make the picture as wide as a cinema's. */
-export const look={style:isStyle(saved)?saved:'natural' as Style,bars:localStorage.getItem('yoajo.bars')==='true'}
+/** The picture style, whether bars make the picture as wide as a cinema's, and whether what is far or right in front of the lens is out of focus. */
+export const look={style:isStyle(saved)?saved:'natural' as Style,bars:localStorage.getItem('yoajo.bars')==='true',focus:localStorage.getItem('yoajo.focus')==='true'}
 export function chooseStyle(name:string){if(isStyle(name))localStorage.setItem('yoajo.style',look.style=name)}
 export function chooseBars(on:boolean){look.bars=on;localStorage.setItem('yoajo.bars',String(on))}
+export function chooseFocus(on:boolean){look.focus=on;localStorage.setItem('yoajo.focus',String(on))}
 
 const KEY='yoajo.graphics',FOUND='yoajo.graphics.auto',OLD='yoajo.perf'
 const choicesOf=(preset:Preset)=>Object.fromEntries(names.map(name=>[name,settings[name][preset]])) as Choices

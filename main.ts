@@ -28,7 +28,8 @@ import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
 import {createMode} from './mode.js'
-import {connect,graphics,sight} from './graphics.js'
+import {connect,graphics,look,sight} from './graphics.js'
+import {focusOn} from './focus.js'
 import {createPicture} from './picture.js'
 import {createGraphicsScreen} from './graphicsScreen.js'
 import {nearby} from './nearby.js'
@@ -230,10 +231,14 @@ const reflections=createMirror(renderer,scene,camera,sky.sun,(at,up)=>{
   return river
 })
 const picture=createPicture(renderer,scene,camera,reflections)
+/** How much room someone on foot takes, for the focus. */
+const WALKER={w:.4,nose:.4,tail:.4,tall:1.9}
 function draw(){
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
   const eye=arrival.on?v.pos:camera.position
-  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);drawTrains();picture.draw(arrival.landed)
+  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);drawTrains()
+  if(look.focus)focusOn(camera,walker.active&&mode.open!=='garage'?{pos:walker.pos,angle:walker.facing,box:WALKER}:{pos:v.pos,angle:v.angle,box:v.ride.box},mode.open==='garage'||mode.open==='photo'?mode.open:'road',arrival.landed)
+  picture.draw(arrival.landed)
 }
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]

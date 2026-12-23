@@ -2,11 +2,11 @@ import * as T from 'three/webgpu'
 import {Fn,agxToneMapping,clamp,convertToTexture,dot,float,fract,length,luminance,max,min,mix,mrt,neutralToneMapping,output,pass,perspectiveDepthToViewZ,positionWorld,rand,reference,sRGBTransferOETF,saturation,screenSize,smoothstep,time,uniform,uv,vec2,vec3,vec4,velocity} from 'three/tsl'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
 import {bloom as spreading} from 'three/addons/tsl/display/BloomNode.js'
-import {dof} from 'three/addons/tsl/display/DepthOfFieldNode.js'
 import {motionBlur} from 'three/addons/tsl/display/MotionBlur.js'
 import TRAANode from 'three/addons/tsl/display/TRAANode.js'
 import type {Style} from './graphics.js'
 import {daylight,night} from './daytime.js'
+import {soften} from './focus.js'
 import {snow} from './season.js'
 
 // The picture styles: how each one develops the light of the scene into a picture, and what its lens and film add. picture.ts
@@ -35,7 +35,7 @@ type Look={
   /** The camcorder's lens and tape: a bulging picture with coarse pixels and smeared colour. */
   tape?:boolean
   /** What only the best computers can draw. */
-  temporal?:boolean;motion?:boolean;focus?:boolean
+  temporal?:boolean;motion?:boolean
 }
 const natural:Look={
   tone:agxToneMapping,exposure:[1.5,1.3,1.7,1.55],tint:[1.03,1,.95],saturation:[1.06,1.05,1.02,1.16],olive:.4,contrast:[.4,.6,.2,.35],
@@ -51,7 +51,7 @@ export const looks:Record<Exclude<Style,'own'>,Look>={
     shadows:[-.02,.002,.022],lights:[-.008,0,.012],bloom:[.06,.06,.22,.14],grain:.03,vignette:.38},
   camcorder:{...natural,tone:neutralToneMapping,exposure:[2,1.6,1.8,1.9],tint:[1.06,1.03,.88],saturation:[.88,.85,.95,.95],olive:.15,contrast:[.15,.1,.05,.1],
     shadows:[0,.008,.008],lights:[0,0,0],black:[.05,.05,.055],ao:0,bloom:[.2,.2,.55,.38],grain:.1,vignette:.12,tape:true},
-  all:{...natural,temporal:true,motion:true,focus:true},
+  all:{...natural,temporal:true,motion:true},
 }
 
 // In the evening both the sky and the lamps are lit, the lamps at three quarters.
@@ -93,14 +93,16 @@ function steadied(...[frame,depth,moved,camera]:ConstructorParameters<typeof TRA
   return node
 }
 
+const lens=(scene:T.PassNode,frame=scene.getTextureNode())=>keep(soften(frame,scene.getTextureNode('depth'),scene.renderTarget.samples))
+
 /** Photo mode's exposure. */
 export const shutter=uniform(1)
 /** How far the picture has turned from the game's own colours to the style's, 0 to 1. The dive's pictures are in the game's own. */
 export const developed=uniform(1)
-/** The scene in the look's colours, ready for the screen but without its grain. `contacts` and `glow` say whether to spend time on shade and bloom. */
-export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,contacts:boolean,glow:boolean):T.Node<'vec4'>{
+/** The scene in the look's colours, ready for the screen but without its grain. `contacts`, `glow` and `focus` say whether to spend time on shade, bloom and a lens that blurs. */
+export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,contacts:boolean,glow:boolean,focus:boolean):T.Node<'vec4'>{
   const seen=scene.getTextureNode(),depth=scene.getTextureNode('depth'),moved=scene.getMRT()?scene.getTextureNode('moved'):null
-  let light:T.Node<'vec3'>=clamp(seen.rgb,0,60)
+  let light:T.Node<'vec3'>=clamp(focus&&!look.temporal?lens(scene).rgb:seen.rgb,0,60)
   if(look.ao&&contacts){
     // Lamps and what glows keep their light.
     const lit=smoothstep(.7,1.6,luminance(light)).mul(daylight.oneMinus())
@@ -110,7 +112,8 @@ export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,co
   let frame:T.Node<'vec4'>=vec4(light,1)
   if(look.temporal&&moved)frame=keep(steadied(keep(convertToTexture(frame)),depth,moved,camera)) as unknown as T.Node<'vec4'>
   if(look.motion&&moved)frame=motionBlur(keep(convertToTexture(frame)),moved.xy.mul(vec2(.25,-.25)),float(9))
-  if(look.focus)frame=keep(dof(keep(convertToTexture(frame)),scene.getViewZNode(),float(9),float(300),float(1.3))) as unknown as T.Node<'vec4'>
+  // After the smoothing over time, which would take a blurred picture for one that moved.
+  if(look.temporal&&focus)frame=lens(scene,keep(convertToTexture(frame)))
   let picture:T.Node<'vec3'>=frame.rgb
   if(look.bloom&&glow){
     const spread=keep(spreading(seen,1,.55,look.tape?.9:1))
@@ -148,7 +151,7 @@ export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,co
 }
 
 /** The scene in the game's own colours, as three.js draws it to the screen. */
-export const bare=(scene:T.PassNode)=>vec4(sRGBTransferOETF(clamp(scene.getTextureNode().rgb.mul(shutter),0,1)) as T.Node<'vec3'>,1)
+export const bare=(scene:T.PassNode,focus:boolean)=>vec4(sRGBTransferOETF(clamp((focus?lens(scene):scene.getTextureNode()).rgb.mul(shutter),0,1)) as T.Node<'vec3'>,1)
 
 /** What the film lays over a finished picture, a grain to a pixel and a half of the screen. */
 export const film=(look:Look,picture:T.Node<'vec4'>)=>Fn(()=>{

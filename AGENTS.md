@@ -9,6 +9,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - The page has no test hooks into the scene. To check a visual change, run `pnpm dev`, then in the page `import('/driving.ts')` and call `place(x, z)` to teleport the car.
 - `graphics.ts` describes every graphics setting in one record, `settings`, and the screen (`graphicsScreen.ts`) lists them by itself. Read `graphics.<name>` where it is needed. The picture style and the bars are in `look`, and no preset changes them.
 - `picture.ts` turns the scene into the screen's picture: scene, style (`look.ts`), FSR (`fsr.ts`), grain. With the game's own style, FSR off and nothing to mirror, only the renderer draws. Draw a picture on the side with `beside`, so that nothing compiles.
+- `focus.ts` is the depth of field: `soften` blurs the scene for `look.ts`, and `main.ts` tells `focusOn` before each drawing what the player looks at. `FAR`, `NEAR` and `POSED` set how strong it is.
 - The style "All effects" draws into another kind of target than the rest, so every shader is built twice; `keepReady` in `main.ts` does that in the background.
 - A `ByLight` in `look.ts` has a value for a summer day, a winter day, night and evening.
 - Never change the size of the shadow map or `castShadow` while the game runs.

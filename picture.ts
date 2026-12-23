@@ -25,14 +25,14 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
     return vec4(floor(texture(small.texture,cell.add(.5).div(many)).rgb.mul(5).add(interleavedGradientNoise(cell))).div(5),1)
   }
   function build(mirrors:boolean){
-    const potato=graphics.fsr==='potato',style=look(),enlarge=part()<1,contacts=graphics.shadows!=='off',glow=graphics.glow==='on',key=[chosen.style,enlarge,potato,contacts,glow,!style&&mirrors].join()
+    const potato=graphics.fsr==='potato',style=look(),enlarge=part()<1,contacts=graphics.shadows!=='off',glow=graphics.glow==='on',key=[chosen.style,enlarge,potato,contacts,glow,chosen.focus,!style&&mirrors].join()
     if(key===built)return
     built=key;aside?.dispose();aside=undefined;first?.dispose();last?.dispose();first=last=undefined;discard()
-    const drawn=style||enlarge||mirrors?passes.from(style):undefined
+    const drawn=style||enlarge||mirrors||chosen.focus?passes.from(style):undefined
     if(from!==drawn)from?.renderTarget.dispose()
     from=drawn
     if(!drawn)return
-    const print=style?develop(style,drawn,camera,contacts,glow):bare(drawn),sharp=potato?squares():enlarge?keep(new Upscale(texture(small.texture))) as unknown as T.Node<'vec4'>:print
+    const print=style?develop(style,drawn,camera,contacts,glow,chosen.focus):bare(drawn,chosen.focus),sharp=potato?squares():enlarge?keep(new Upscale(texture(small.texture))) as unknown as T.Node<'vec4'>:print
     if(enlarge)first=pipeline(print)
     last=pipeline(style&&!potato?film(style,sharp):sharp)
   }

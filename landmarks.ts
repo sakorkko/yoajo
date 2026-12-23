@@ -362,6 +362,29 @@ const records={
       [7.25,29.15,2.7,3.5],[-2,-3,.12,.12],[-2.2,15.7,.9,3.1,true], // fuel shed, globe lamp and bike rack
     ],
   },
+  // The dam at Ossauskoski. crossings.ts draws the decks its road runs on, their railings and the station's forecourt.
+  ossauskoski:{
+    at:['Ossauskosken voimalaitos'],
+    lights:[
+      {at:[-7.8,20,9.2],color:0xffd9a0,intensity:70,distance:26,decay:1.6},{at:[-7.8,60,9.2],color:0xffd9a0,intensity:70,distance:26,decay:1.6}, // over the road
+      {at:[-1.6,-1,9.5],color:0xffd9a0,intensity:45,distance:20,decay:1.6}, // forecourt
+    ],
+    solids:[[14,85.8,40,5],[45.9,-1,12.2,1.2]], // log flume and tailrace wall
+  },
+  'ossauskoski-tulvapato':{
+    at:['Ossauskosken säännöstelypato'],
+    lights:[
+      {at:[1.6,26.9,3.6],color:0xffd9a0,intensity:45,distance:24,decay:1.6},{at:[1.6,67.5,3.6],color:0xffd9a0,intensity:45,distance:24,decay:1.6},{at:[1.6,87.5,3.6],color:0xffd9a0,intensity:45,distance:24,decay:1.6},
+    ],
+    solids:[[10.8,5.7,4,3.6],[30,5.8,36,3.2],[24,108.7,48.6,3.2]], // tank and the walls beside the gates
+  },
+  'ossauskoski-kytkinkentta':{
+    at:['Ossauskosken kytkinkenttä'],
+    solids:[
+      [18.5,-41,.3,76.4],[20.3,37,.3,77.6],[62,75,81,.4],[101,34,.3,80],[99.3,-43,.3,76],[58,-80,81,.4], // fence
+      [30,-20,.24,.24],
+    ],
+  },
 } satisfies Record<string,Landmark>
 
 export type LandmarkModel=keyof typeof records

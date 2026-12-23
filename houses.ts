@@ -398,4 +398,10 @@ export const houses:Record<number,Look>={
   1078:['shed','siding',0x85292a,0x6e767b,0xeeeae2,2.2,.4],
   1041:['home','siding',0xc9cdcf,0x50565c,0xf2f2f0,2.8,.22],
   1040:['shed','siding',0xc9cdcf,0x50565c,0xf2f2f0,2.6,.22],
+  // The dam at Ossauskoski: sheds by the log flume, then the office and workshop hall with its annexes
+  1941:['shed','siding',0xc9ccc8,0x8b9092,0xb4b8b6,2.6,.04],
+  1942:['shed','siding',0xc9ccc8,0x8b9092,0xb4b8b6,2.6,.04],
+  1943:['civic','siding',0xc4cad0,0x474c55,0xe9ebea,3.6,.03],
+  1944:['civic','siding',0xc4cad0,0x474c55,0xe9ebea,5.6,.02],
+  1945:['shed','siding',0xc4cad0,0x474c55,0xe9ebea,3.2,.03],
 }

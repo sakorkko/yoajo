@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {float,mix,mx_noise_float,positionWorld,smoothstep,vec3} from 'three/tsl'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {waterMaterial} from './water.js'
@@ -7,7 +8,7 @@ import {ICE_LEVEL} from './pier.js'
 import town from './town.js'
 import {railwayHeight} from './railway.js'
 import {buildingLights} from './lights.js'
-import {frost,upturned} from './season.js'
+import {frost,snow,upturned} from './season.js'
 import {spans as nelostie,waters} from './strips.js'
 
 // Local 2D frame along a straight road/path crossing: `s` runs northbound along (ux, uz), `o` runs east along (ex, ez).
@@ -40,13 +41,13 @@ export const streamRails=[-1,1].flatMap(side=>[
 
 // 3. The beam bridges over Kaisajoki, whose ends are OSM's: Paakkolantie's, the one of the path beside it, and Nelostie's
 //    Lampelan silta. Decks, railings and the road's two shore piers follow Street View; no photo shows below the others.
-//    Then Nelostie's over Varejoki and Vaajoki, on the way to Loue.
+//    Then the rest on the roads out of town, but for the two dams, the only spans over 80 m.
 const trunk={wide:5.1,legs:[-2.6,2.6],pickets:false,tint:[.92,.94,.97],dashes:[3,12],line:3.6,paint:.9}
 const beams=[
   {ends:[-307.7,610,-288.3,564.9],wide:4.4,piers:[-14,14],legs:[-2.3,2.3],pickets:false,tint:[1.15,1.14,1.12],dashes:[3,12],line:3.1,paint:.75},
   {ends:[-319.5,603.1,-300.7,559.4],wide:2.2,piers:[-14,14],legs:[0],pickets:true,tint:[.98,.95,.93],dashes:[0,1],line:0,paint:0},
   {...trunk,ends:[-1273.9,1050.2,-1277.4,1011.4],piers:[-10,10]},
-  ...nelostie.map(({x,z,ux,uz,half})=>({...trunk,ends:[x-ux*half,z-uz*half,x+ux*half,z+uz*half],piers:half>15?[-10,10]:[]})),
+  ...nelostie.filter(({half})=>half<40).map(({x,z,ux,uz,half})=>({...trunk,ends:[x-ux*half,z-uz*half,x+ux*half,z+uz*half],piers:half>15?[-10,10]:[]})),
 ].map(({ends:[x,z,u,v],...rest})=>{
   const f=frame(x,z,u,v),half=Math.hypot(u-x,v-z)/2
   return {...rest,f,half,top:deckLine(f,half)}
@@ -55,7 +56,34 @@ const beams=[
 //    deck is measured from the orthophoto; what holds it up and its railings are guessed.
 const timber={f:frame(1408.5,-221,1415.5,-212.8),half:5.4,wide:1.5}
 const timberTop=deckLine(timber.f,timber.half)
-export const crossingDecks=[...beams.map(({f,half,wide,piers,legs,top}):Deck=>({
+// 5. The two dams at Ossauskoski, whose concrete decks carry the road: the power station's and the flood dam's. The river is
+//    held up on their left. On the right a walkway runs behind a kerb and `rails` stand, but for the station's own wall.
+//    What rises out of the water below them is in models/ossauskoski*.sculta.
+const dams=[
+  {ends:[15291.9,-8032.6,15440,-8030.4],wide:4.5,kerb:3.25,rails:[[0,17.4],[112,148.1]],down:9},
+  {ends:[16161.7,-8214.2,16262.8,-8197.2],wide:4.4,kerb:3.1,rails:[[0,102.5]],down:13},
+].map(({ends:[x,z,u,v],rails,...rest})=>{
+  const f=frame(x,z,u,v),half=Math.hypot(u-x,v-z)/2
+  return {...rest,f,half,top:deckLine(f,half),rails:rails.map(([a,b])=>[a-half,Math.min(half,b-half)])}
+})
+const [station]=dams
+// The station's forecourt beside its deck, high over the yard: from, to, and how far out it reaches. It runs on into the recess
+// at the entrance, behind the station's west wall at `wall`.
+const court={from:17.4-station.half,to:40.6-station.half,wall:30.4-station.half,out:27}
+/** The walkways lie this far above the decks. */
+const rise=.16
+const courtRails=[[court.from,station.wide],[court.from,court.out],[court.wall,court.out]].map(([s,o])=>toWorld(station.f,s,o-.15))
+const between=(line:[number,number][],width:number)=>line.slice(1).map(([x,z],i)=>boxAlong({x:line[i][0],z:line[i][1]},{x,z},width,Math.hypot(x-line[i][0],z-line[i][1]),true))
+// At each corner of the decks a guard rail flares out to meet the one along the embankment.
+const flares=dams.flatMap(({f,half,wide})=>[-1,1].flatMap(end=>[-1,1].map(side=>[toWorld(f,end*half,side*(wide-.15)),toWorld(f,end*(half+5.6),side*4.8)])))
+// Lamps along the embankment east of the station.
+const damLamps=[[15424,-8025.4],[15452,-8024.4],[15482.4,-8025.4],[15511.8,-8028.5],[15542.1,-8033.7],[15572.7,-8041.3],[15601.2,-8051.3]]
+export const crossingDecks=[...dams.map(({f,half,wide,kerb,top,down}):Deck=>({
+  x:f.cx,z:f.cz,ux:f.ux,uz:f.uz,from:-half,to:half,left:-wide,right:wide,rails:[.15-wide],walk:[kerb,wide],top,depth:down,piers:[],
+})),{
+  x:station.f.cx,z:station.f.cz,ux:station.f.ux,uz:station.f.uz,from:court.from,to:court.to,left:station.wide,right:court.out,
+  rails:[],top:s=>station.top(s)+rise,depth:9,piers:[],
+} satisfies Deck,...beams.map(({f,half,wide,piers,legs,top}):Deck=>({
   x:f.cx,z:f.cz,ux:f.ux,uz:f.uz,from:-half,to:half,left:-wide,right:wide,rails:[.2-wide,wide-.2],top,depth:1.2,
   piers:piers.flatMap(s=>legs.map(o=>({s,o,along:.8,across:.8}))),
 })),{
@@ -93,12 +121,17 @@ const underPosts=(side:number)=>{
 const underLamp=(side:number)=>toWorld(under,2.35,side*11.5)
 
 const spans=(posts:T.Vector3[],width:number,length:number)=>posts.slice(1).map((post,i)=>boxAlong(posts[i],post,width,length))
-export const crossingSolids:Solid[]=[-1,1].flatMap(side=>[
+export const crossingSolids:Solid[]=[-1,1].flatMap((side):Solid[]=>[
   ...[-1,1].flatMap(dir=>[...spans(roadPosts(side,dir),.45,4),...spans(footPosts(side,dir),.3,3.2)]),
   // Only clear of the lower cycleway; inside |s| < underBlend two-level `crossingBlocked` handles upper rails.
   ...spans(underPosts(side),.45,4.1).filter((_,i)=>Math.abs(-27.2+i*3.885+1.94)>underBlend-.5),
   [...underLamp(side),.35,.35],
-])
+]).concat(
+  dams.flatMap(({f,wide,rails})=>rails.flatMap(([a,b])=>between([toWorld(f,a,wide-.15),toWorld(f,b,wide-.15)],.3))),
+  between(courtRails,.3),
+  flares.flatMap(line=>between(line,.4)),
+  damLamps.map(([x,z]):Solid=>[x,z,.24,.24]),
+)
 
 // Deck height for the stream road bridge, west footbridge, and the upper road deck over the Hakkauksentie underpass.
 // The railway's platforms answer here too.
@@ -139,7 +172,7 @@ export function crossingBlocked(x:number,z:number,y?:number,height=1.9,r=0){
 // Build the stream bridge, its separate west footbridge, the stream water surface, and the Hakkauksentie underpass.
 export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Material,lawn:T.Material){
   const batches=new Map<number,T.Matrix4[]>(),obj=new T.Object3D()
-  const concrete=0x8a8d87,concreteLight=0x979a93,concreteDark=0x737772
+  const concrete=0x8a8d87,concreteLight=0x979a93,concreteDark=0x737772,dam=0x8b877c,damLight=0xa19d92
   const planks=[0x84705a,0x6f5d4a,0x927e66],log=0x4d4033
   const sage=0x8fa38e,galv=0xa7afb2,postGrey=0x767f83,led=0xfff2d8
 
@@ -240,10 +273,15 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   water.receiveShadow=true
   scene.add(water)
 
-  // The rivers by Nelostie, out of reach of any bridge lamps.
-  const wild=waterMaterial(1e5,1e5,1,0,70,2,true)
+  // The rivers by the roads out of town, out of reach of any bridge lamps. They freeze over, but for the 300 m below each
+  // dam, where the water runs too fast; its edge is ragged.
+  const wild=waterMaterial(1e5,1e5,1,0,70,2,true),rapid=waterMaterial(1e5,1e5,1,0,70,2,true),{x,z}=positionWorld
+  const thaw=snow.mul(smoothstep(-7650,-7720,z.add(mx_noise_float(positionWorld.xz.mul(.03)).mul(40)).add(smoothstep(15800,15900,x).mul(190))))
+  rapid.colorNode=mix(rapid.colorNode as T.Node<'vec3'>,vec3(.018,.03,.042),thaw)
+  rapid.roughnessNode=mix(rapid.roughnessNode as T.Node<'float'>,float(.25),thaw)
   for(const {coords,level} of waters){
-    const river=new T.Mesh(new T.ShapeGeometry(new T.Shape(coords.map(([x,z])=>new T.Vector2(x,-z)))),wild)
+    const below=level<40&&coords.some(([x,z])=>x>15200&&x<16400&&z<-7900)
+    const river=new T.Mesh(new T.ShapeGeometry(new T.Shape(coords.map(([x,z])=>new T.Vector2(x,-z)))),below?rapid:wild)
     river.rotation.x=-Math.PI/2;river.position.y=level-.53;river.receiveShadow=true
     scene.add(river)
   }
@@ -442,6 +480,19 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   tunnelLight.position.set(under.cx,uCeil-.58,under.cz)
   buildingLights.push(tunnelLight)
 
+  // A steel railing along a deck, of bars at some heights and thicknesses, with or without pickets.
+  const pipes=[[1.15,.1],[.93,.06],[.7,.06],[.47,.06],[.27,.06]]
+  function railing(f:Frame,from:number,to:number,o:number,top:(s:number)=>number,bars:number[][],pickets:boolean){
+    const mid=(from+to)/2,pitch=-Math.atan2(top(to)-top(from),to-from),bays=Math.round((to-from)/2)
+    for(const [h,thick] of bars)addBox(f,mid,o,top(mid)+h,to-from,thick,thick,galv,0,pitch)
+    for(let k=0;k<=bays;k++){
+      const s=from+(to-from)*k/bays
+      addBox(f,s,o,top(s)+.6,.08,1.12,.08,galv)
+      addBox(f,s,o,top(s)+.12,.2,.05,.2,galv)
+    }
+    if(pickets)for(let s=from+.15;s<to;s+=.15)addBox(f,s,o,top(s)+.72,.02,.94,.02,galv)
+  }
+
   // === 4. BEAM BRIDGES OVER KAISAJOKI ===
   for(const {f,half,wide,piers,legs,pickets,top,tint,dashes,line,paint} of beams){
     const mid=top(0),pitch=-Math.atan2(top(half)-top(-half),2*half),length=2*half+.6
@@ -456,18 +507,52 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
     for(const side of [-1,1]){
       const o=side*(wide-.2)
       addBox(f,0,o,mid-.2,length,.62,.4,concreteLight,0,pitch)
-      for(const [h,thick] of pickets?[[1.2,.07],[.24,.05]]:[[1.15,.1],[.93,.06],[.7,.06],[.47,.06],[.27,.06]])addBox(f,0,o,mid+h,2*half,thick,thick,galv,0,pitch)
-      const bays=Math.round(half)
-      for(let k=0;k<=bays;k++){
-        const s=(2*k/bays-1)*half
-        addBox(f,s,o,top(s)+.6,.08,1.12,.08,galv)
-        addBox(f,s,o,top(s)+.12,.2,.05,.2,galv)
-      }
-      if(pickets)for(let s=-half+.15;s<half;s+=.15)addBox(f,s,o,top(s)+.72,.02,.94,.02,galv)
+      railing(f,-half,half,o,top,pickets?[[1.2,.07],[.24,.05]]:pipes,pickets)
     }
   }
 
-  // === 5. TIMBER BRIDGE OVER JURVANOJA ===
+  // === 5. THE DAMS AT OSSAUSKOSKI ===
+  for(const {f,half,wide,kerb,rails,top,down} of dams){
+    const mid=top(0),pitch=-Math.atan2(top(half)-top(-half),2*half),walk=(s:number)=>top(s)+rise
+    // The bare concrete is paler than any asphalt and has no paint.
+    const middle={...f,cx:f.cx+(kerb-wide)/2*f.ex,cz:f.cz+(kerb-wide)/2*f.ez}
+    asphaltStrip(middle,-half,half,40,(kerb+wide)/2-.06,s=>top(s)+roadLift,[2.9,2.75,2.45],[0,1],0,0,0)
+    addBox(f,0,0,mid-.02-down/2,2*half,down,2*wide,dam,0,pitch)
+    addBox(f,0,(kerb+wide)/2,mid+rise/2,2*half,rise,wide-kerb,damLight,0,pitch)
+    addBox(f,0,.12-wide,mid+.04,2*half,.12,.3,damLight,0,pitch)
+    for(let s=-half+12.3;s<half;s+=20.2)addBox(f,s,(kerb-wide)/2,top(s)+.012,.14,.02,kerb+wide,postGrey)
+    railing(f,-half,half,.15-wide,top,pipes,false)
+    for(const [from,to] of rails)railing(f,from,to,wide-.15,walk,pipes,true)
+  }
+  {
+    const {f,wide,top}=station,{from,to,wall,out}=court,s=(from+to)/2,walk=(s:number)=>top(s)+rise
+    addBox(f,s,(wide+out)/2,walk(s)-4.5,to-from,9,out-wide,damLight)
+    railing(f,from,wall,out-.15,walk,pipes,true)
+    const west:Frame={...f,ux:f.ex,uz:f.ez,ex:-f.ux,ez:-f.uz}
+    railing(west,wide,out,.15-from,()=>walk(from),pipes,true)
+  }
+  for(const line of flares){
+    const [a,b]=line.map(([x,z])=>new T.Vector3(x,altitude(x,z)-drop.paving,z))
+    for(const t of [.4,.98]){
+      const foot=a.clone().lerp(b,t)
+      addBar(foot.clone().setY(foot.y-.5),foot.setY(foot.y+.7),.1,.1,postGrey)
+    }
+    a.y+=.6;b.y+=.6
+    addBeam(a,b)
+  }
+  for(const [i,[x,z]] of damLamps.entries()){
+    const y=i?altitude(x,z)-drop.land:station.top(station.half),[u,w]=damLamps[Math.min(i+1,damLamps.length-1)],[a,b]=damLamps[Math.max(i-1,0)],l=Math.hypot(u-a,w-b),out=[(w-b)/l,(a-u)/l]
+    const head=new T.Vector3(x+out[0]*1.5,y+8,z+out[1]*1.5)
+    addBar(new T.Vector3(x,y-.4,z),new T.Vector3(x,y+7.7,z),.14,.14,galv)
+    addBar(new T.Vector3(x,y+7.7,z),head,.08,.08,galv)
+    obj.position.copy(head).setY(head.y-.02);obj.rotation.set(0,Math.atan2(out[0],out[1]),0);obj.scale.set(.26,.12,.62);obj.updateMatrix()
+    batches.get(galv)!.push(obj.matrix.clone())
+    obj.position.y-=.07;obj.scale.set(.2,.03,.5);obj.updateMatrix()
+    batches.get(led)!.push(obj.matrix.clone())
+    lamps.push(head.setY(head.y-.12))
+  }
+
+  // === 6. TIMBER BRIDGE OVER JURVANOJA ===
   {
     const {f,half,wide}=timber,pitch=-Math.atan2(timberTop(half)-timberTop(-half),2*half),count=Math.round(2*half/.16)
     for(let i=0;i<count;i++){
@@ -493,7 +578,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   for(const [hex,matrices] of batches){
     const basic=hex===led
     const mat=basic?new T.MeshBasicMaterial({color:hex}):new T.MeshStandardMaterial({color:hex,roughness:hex===galv||hex===sage||hex===postGrey?.52:.86,metalness:hex===galv||hex===sage||hex===postGrey?.28:0})
-    if(planks.includes(hex))frost(mat,upturned.mul(.8))
+    if(planks.includes(hex)||hex===damLight)frost(mat,upturned.mul(.8))
     const mesh=new T.InstancedMesh(boxGeo,mat,matrices.length)
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m))
     mesh.receiveShadow=!basic;mesh.castShadow=!basic

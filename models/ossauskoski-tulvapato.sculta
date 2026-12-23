@@ -1,0 +1,55 @@
+# The flood dam of Ossauskoski: five gates between piers, beside and under its road. Origin at the north-west corner of the gatehouse,
+# +Y east along the road, whose middle is at X -5.2, and +X downstream. The deck lies at 0, the water above at -2.6 and below at -15.4.
+def concrete(m) = m | mat("concrete", color=(0.5,0.48,0.43), roughness=0.92)
+def stained(m) = m | mat("stained", color=(0.36,0.31,0.24), roughness=0.95)
+def pale(m) = m | mat("pale", color=(0.62,0.59,0.51), roughness=0.92)
+def shade(m) = m | mat("shade", color=(0.27,0.25,0.22), roughness=0.95)
+def white(m) = m | mat("white", color=(0.74,0.75,0.72), roughness=0.6)
+def steel(m) = m | mat("steel", color=(0.52,0.56,0.57), metallic=0.3, roughness=0.5)
+def gate(m) = m | mat("gate", color=(0.6,0.62,0.58), roughness=0.65)
+def dark(m) = m | mat("dark", color=(0.06,0.065,0.07), roughness=0.7)
+def lamp(m) = m | mat("lamp", color=(1,0.9,0.7), emissive=(1,0.8,0.5))
+def b(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# A profile in (x,z) drawn out along Y.
+def along(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
+_piers = [26.9,47.2,67.5,87.5]
+_bays = [(7.6,24.4),(29.4,44.7),(49.7,65),(70,85),(90,106.9)]
+
+# The gatehouse of board-marked concrete.
+house = pale(along([(0,-7),(8.8,-7),(8.8,2.9),(0,3.5)],0,7))
+fittings = dark(union([b(3.4,4.3,-0.08,0,1.4,2.1), b(-0.08,0,4.6,5.6,-0.1,2)]))
+tank = white(union([b(8.8,12.8,4,7.4,-0.8,2), b(-0.09,0,2.2,3.2,-0.1,2)]))
+
+# The piers: a round nose in the water above the dam, then under the road and out downstream, stepping down.
+piers = concrete(union([union([
+  along([(-9.6,-17),(26.2,-17),(26.2,-2.6),(19.4,-2.2),(19.4,0.6),(0.2,0.9),(0.2,-0.9),(-9.6,-0.9)],y-2.5,y+2.5),
+  cyl(2.5,17,segs=12,at=(-9.8,y,-8.6)),
+]) for y in _piers]))
+abutments = concrete(union([
+  # Their feet slope out into the river.
+  loft([(-17,[(3.4,7.2),(48.6,7.2),(48.6,13.2),(3.4,13.2)]),(0.4,[(3.4,7.2),(13,7.2),(13,7.5),(3.4,7.5)])]),
+  loft([(-17,[(3.4,101.3),(48.6,101.3),(48.6,107.3),(3.4,107.3)]),(0.4,[(3.4,107),(13,107),(13,107.3),(3.4,107.3)])]),
+  along([(-0.6,-17),(48.7,-17),(48.7,-9.5),(20,-4.6),(13,0.6),(-0.6,0.9)],4.2,7.4),
+  along([(-0.6,-17),(48.7,-17),(48.7,-9.5),(20,-4.6),(13,0.6),(-0.6,0.9)],107.1,110.3),
+]))
+tide = shade(union([b(0.3,26.3,y-2.54,y+2.54,-15.9,-12.6) for y in _piers] + [b(0.3,48.8,4.1,7.45,-15.9,-12.6), b(0.3,48.8,107,110.4,-15.9,-12.6)]))
+# On each pier the two white hoods over the gates' hoists, with a slot between.
+hoods = white(union([union([along([(3,0.7),(17.6,0.5),(17.6,2),(6,2.3),(3,1.1)],y+k*1.6-0.8,y+k*1.6+0.8) for k in [-1,1]]) for y in _piers] + [along([(3,0.7),(17.6,0.5),(17.6,2),(6,2.3),(3,1.1)],y-0.8,y+0.8) for y in [6.6,107.9]]))
+seams = shade(union([union([union([b(x,x+0.08,y+k*1.6-0.83,y+k*1.6+0.83,0.6,2.32) for x in [8.2,12.8]]) for k in [-1,1]]) for y in _piers]))
+
+# The gates: bowed leaves held by arms that turn on the piers, over a sill that slopes down to the river.
+leaf = [(1.9,-1.5),(2.5,-4),(2.6,-6.5),(2.2,-9),(1.4,-11.4)]
+leaves = gate(union([along(leaf+[(0.8,-11.4),(1.6,-9),(2,-6.5),(1.9,-4),(1.3,-1.5)],y0,y1) for (y0,y1) in _bays]))
+beams = steel(union([union([b(2.3,3.1,y0+0.1,y1-0.1,z,z+0.4) for z in [-2.6,-5,-7.5,-9.9]]) for (y0,y1) in _bays]))
+arms = gate(union([union([union([tube([(2.6,y,z),(15.4,y,-5)],r=0.36,segs=6) for z in [-2.6,-9.4]]) for y in [y0+1,y1-1]]) for (y0,y1) in _bays] + [union([b(14.6,16.2,y-0.95,y+0.95,-5.9,-4.1) for y in [y0+0.9,y1-0.9]]) for (y0,y1) in _bays]))
+sill = stained(union([along([(-8,-17),(14,-17),(14,-15.7),(8,-14.6),(3.4,-11.9),(1.2,-11.3),(-8,-11.3)],y0-0.2,y1+0.2) for (y0,y1) in _bays]))
+walkways = steel(union([b(0.9,1.9,y0,y1,-1.4,-1.3) for (y0,y1) in _bays] + [union([b(1.86,1.92,y0,y1,z,z+0.05) for z in [-0.8,-0.3]]) for (y0,y1) in _bays]))
+rails = steel(union([union([union([b(19.6,26,y+k*2.4-0.03,y+k*2.4+0.03,z,z+0.05) for z in [-1.9,-1.4]]) for k in [-1,1]]) for y in _piers] + [union([union([b(x,x+0.06,y+k*2.4-0.03,y+k*2.4+0.03,-2.5,-1.4) for x in [19.8,22.8,25.9]]) for k in [-1,1]]) for y in _piers]))
+
+# The white board in the water above the dam, for boats.
+board = white(b(-14.6,-14.5,57,59.2,0.4,5.2))
+board_legs = steel(union([b(-14.5,-14.4,y,y+0.12,-4,5.3) for y in [56.9,58,59.15]] + [tube([(-14.4,y,3.8),(-12,y,-3)],r=0.06,segs=6) for y in [57,59.1]]))
+
+# A lamp on a short post on every pier, and one on the house.
+posts = steel(union([b(1.2,1.32,y-0.06,y+0.06,0.8,4) for y in _piers]))
+lights = lamp(union([b(0.9,1.6,y-0.18,y+0.18,4,4.14) for y in _piers] + [b(-0.3,0,5,5.4,2.3,2.45)]))

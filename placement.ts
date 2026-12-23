@@ -13,7 +13,7 @@ import {kmarketBackSolids} from './kmarketBack.js'
 import {inBelts,islandCar,kuurnaSolids,kuurnaTrees} from './kuurna.js'
 import {mastSolid} from './mast.js'
 import {graveSolids,placeGraves} from './graves.js'
-import {hedgeSolids} from './nature.js'
+import {hedgeSolids} from './hedges.js'
 import {paljuSled,paljuSolids} from './palju.js'
 import {parked,type Spot} from './parked.js'
 import {parkCars} from './scenery.js'
@@ -25,6 +25,7 @@ import {placeLamps,placeMailboxes,placePower,placeRails,shelterSolids,styles,und
 import {crossingPosts} from './train.js'
 import {loadTrees} from './trees.js'
 import {speedCameraSolids} from './speedCameras.js'
+import {policeVan,vanSolid} from './policeVan.js'
 import {stripTrees} from './strips.js'
 import {placeYardProps} from './yards.js'
 
@@ -47,7 +48,7 @@ export const bays=[...parkCars(nearest),islandCar]
 
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
 for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...crossingPosts,...farmSolids,...kuurnaSolids])obstacle(...solid)
-for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,...speedCameraSolids,...shelterSolids])obstacle(...solid)
+for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,...speedCameraSolids,vanSolid(policeVan),...shelterSolids])obstacle(...solid)
 
 /** Every vehicle that stands in the town for the player to take. */
 export const vehicles=[...bays.flatMap(({car})=>car??[]),...farmCars,paljuSled].map(found)

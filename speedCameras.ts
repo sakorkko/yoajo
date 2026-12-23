@@ -2,19 +2,27 @@ import * as T from 'three/webgpu'
 import {color,exp,length,uniform,uv} from 'three/tsl'
 import type {Solid} from './collide.js'
 import type {models as loaded} from './models.js'
+import {addPoliceVan,policeVan} from './policeVan.js'
 import {snow} from './season.js'
 import {groundHeight} from './surfaces.js'
 
 // Nelostie's speed cameras. Each measures speed with loops sawn into the lane that comes
 // towards it, shortly before its post, and flashes at whoever drives over them too fast. The other lane is free.
-type SpeedCamera={x:number,z:number,heading:number,road:number}
+// Without a `limit` it is 80 km/h, and without a `street` it is Nelostie. The one in the police's `van` has a lens low down.
+export type SpeedCamera={x:number,z:number,heading:number,road:number,limit?:number,street?:string,van?:boolean}
 /** Posts, with the compass heading in degrees of the traffic they face and how far to its left the middle of the road is. */
 export const speedCameras:SpeedCamera[]=[
   {x:-896,z:46,heading:43,road:7.5},
   {x:-309,z:-959,heading:198.9,road:6.3},
 ]
 export const speedCameraSolids:Solid[]=speedCameras.map(({x,z})=>[x,z,.42,.42,3.5])
-const LIMIT=80,LOOPS=12,LANE=4.6
+export const LIMIT=80
+const LOOPS=12,LANE=4.6
+/** Where a camera looks and flashes from. */
+export const lens=({x,z,heading,van}:SpeedCamera)=>{
+  const a=heading*Math.PI/180,out=van?.12:.5
+  return new T.Vector3(x-Math.sin(a)*out,groundHeight(x,z,undefined,false)+(van?1.76:3.35),z+Math.cos(a)*out)
+}
 
 type Place={x:number,z:number}
 // Metres along the watched way and to its right from the middle of the loops.
@@ -23,16 +31,19 @@ function from({x,z,heading,road}:SpeedCamera,p:Place){
   return [dx*u+dz*w+LOOPS,dz*u-dx*w+road] as const
 }
 /** The camera whose loops a vehicle ran over between two places, if it was speeding. */
-export function caught(before:Place,after:Place,speed:number){
-  if(Math.round(Math.abs(speed)*3.6)<=LIMIT||Math.hypot(after.x-before.x,after.z-before.z)>15)return
-  return speedCameras.find(camera=>{
+export function caught(before:Place,after:Place,speed:number,cameras=[...speedCameras,policeVan]){
+  const kmh=Math.round(Math.abs(speed)*3.6)
+  if(Math.hypot(after.x-before.x,after.z-before.z)>15)return
+  return cameras.find(camera=>{
+    if(kmh<=(camera.limit??LIMIT))return
     const [s]=from(camera,before),[t,o]=from(camera,after)
     return s<0!==t<0&&o>0&&o<LANE
   })
 }
 
-/** Draws the cameras and returns what flashes them, called each frame after `lamp`, which the flash borrows, has got its everyday light. */
+/** Draws the cameras and returns what flashes them, called each frame after `lamp`, which the flash borrows, has got its everyday light. It returns the camera that has just flashed. */
 export function addSpeedCameras(scene:T.Scene,models:typeof loaded){
+  addPoliceVan(scene,models)
   const at:number[]=[],index:number[]=[]
   for(const camera of speedCameras){
     const {x,z,heading,road}=camera,a=heading*Math.PI/180,u=Math.sin(a),w=-Math.cos(a)
@@ -70,11 +81,11 @@ export function addSpeedCameras(scene:T.Scene,models:typeof loaded){
     const camera=airborne||height?undefined:caught(last,pos,speed)
     last.copy(pos)
     if(camera){
-      const a=camera.heading*Math.PI/180
-      flash.position.set(camera.x-Math.sin(a)*.5,groundHeight(camera.x,camera.z,undefined,false)+3.35,camera.z+Math.cos(a)*.5)
+      flash.position.copy(lens(camera))
       level.value=1
     }
     flash.visible=level.value>.004
     if(flash.visible){lamp.position.copy(flash.position);lamp.distance=70;lamp.intensity=3500*level.value}
+    return camera
   }
 }

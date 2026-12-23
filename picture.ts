@@ -15,14 +15,14 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
   // The small picture, in the screen's colours, which FSR is made for.
   const small=new T.RenderTarget(1,1,{depthBuffer:false}),size=new T.Vector2(),passes=createPasses(scene,camera),full=renderer.getDrawingBufferSize.bind(renderer)
   const pipeline=(node:T.Node)=>Object.assign(new T.RenderPipeline(renderer,node),{outputColorTransform:false})
-  let built='',from:T.PassNode|undefined,first:T.RenderPipeline|undefined,last:T.RenderPipeline|undefined
+  let built='',aside:T.RenderTarget|undefined,from:T.PassNode|undefined,first:T.RenderPipeline|undefined,last:T.RenderPipeline|undefined
   const look=()=>chosen.style==='own'?undefined:looks[chosen.style]
   // The camcorder's picture is smaller than any that FSR starts from.
   const part=()=>look()?.tape?1:scale()
   function build(mirrors:boolean){
     const style=look(),enlarge=part()<1,contacts=graphics.shadows!=='off',glow=graphics.glow==='on',key=[chosen.style,enlarge,contacts,glow,!style&&mirrors].join()
     if(key===built)return
-    built=key;first?.dispose();last?.dispose();first=last=undefined;discard()
+    built=key;aside?.dispose();aside=undefined;first?.dispose();last?.dispose();first=last=undefined;discard()
     const drawn=style||enlarge||mirrors?passes.from(style):undefined
     if(from!==drawn)from?.renderTarget.dispose()
     from=drawn
@@ -47,6 +47,15 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
       if(first)shrunk(()=>{const {x,y}=renderer.getDrawingBufferSize(size);small.setSize(x,y);renderer.setRenderTarget(small);first!.render();renderer.setRenderTarget(null)})
       last.render()
       if(mirrors)shrunk(()=>mirror.after(from!.renderTarget))
+    },
+    /** Draws the scene for another camera, into a target like the one it was last drawn into so that nothing has to compile. */
+    beside(camera:T.PerspectiveCamera,width:number,height:number){
+      aside??=from?.renderTarget.clone()??new T.RenderTarget(1,1,{type:T.HalfFloatType,samples:renderer.samples})
+      aside.setSize(width,height)
+      renderer.setRenderTarget(aside);renderer.setMRT(from?.getMRT()??null)
+      renderer.render(scene,camera)
+      renderer.setRenderTarget(null);renderer.setMRT(null)
+      return aside.texture
     },
     /** Gets the pipelines of all that stands in the scene ready. */
     async compile(){

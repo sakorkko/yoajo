@@ -23,11 +23,14 @@ const area=(p:number[][])=>p.reduce((sum,[x,z],i)=>{
 },0)/2
 
 // Houses face their nearest street, and only those near one get windows and doors.
-const streets:number[][][]=[route,...town.roads.filter(([kind])=>!['cycleway','footway','path','track'].includes(kind)).map(([,,line])=>line)]
+const streets=[route,...town.roads.filter(([kind])=>!['cycleway','footway','path','track'].includes(kind)).map(([,,line])=>line)].map((line:number[][])=>{
+  const xs=line.map(p=>p[0]),zs=line.map(p=>p[1])
+  return {line,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}
+})
 
 function nearest(x:number,z:number){
   let distance=Infinity,position
-  for(const line of streets)for(let i=1;i<line.length;i++){
+  for(const {line,x0,x1,z0,z1} of streets)if(Math.max(0,x0-x,x-x1)**2+Math.max(0,z0-z,z-z1)**2<distance)for(let i=1;i<line.length;i++){
     const [a,b]=line[i-1],[u,v]=line[i]
     const dx=u-a,dz=v-b
     const t=T.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1)

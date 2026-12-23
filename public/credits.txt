@@ -1,7 +1,7 @@
 Yöajo – Tervola
 
 Finnish speech generated with eSpeak NG.
-Sampled sound effects (wind, snowplough, reindeer, snowbank, snowmobile idle, helicopter and the engines of the cars and the bus) generated with ElevenLabs.
+Sampled sound effects (wind, snowplough, reindeer, snowbank, snowmobile idle, helicopter, the engines of the cars and the bus, and the driver's shout) generated with ElevenLabs.
 Tyre skids edited from Freesound recordings (CC0): 71739 and 76804 by audible-edge, 667729 by Nox_Sound and 450847 by kyles.
 Sleigh bells edited from Freesound recording 255104 by soundstack (CC0).
 https://freesound.org

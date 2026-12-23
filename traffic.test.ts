@@ -14,6 +14,8 @@ vi.mock('./models.js', () => {
     'car-van': part('paint'),
     'car-pickup': part('paint'),
     snowplough: [...part('paint'), ...part('beacon')],
+    'timber-lorry': part('paint'),
+    'timber-trailer': part('tailglow'),
     reindeer: part('coat'),
   } }
 })
@@ -21,7 +23,9 @@ vi.mock('./models.js', () => {
 import { mount, nearest, place, rides, vehicle } from './driving.js'
 import './placement.js'
 import { setWinter } from './season.js'
-import { traffic, trafficRoster } from './traffic.js'
+import { inside } from './surfaces.js'
+import { SIGHT, traffic, trafficRoster } from './traffic.js'
+import { ahead, locate, stops, trips } from './network.js'
 import { deerContact, reindeerHerds } from './nightlife.js'
 
 beforeEach(() => {
@@ -123,4 +127,112 @@ test('traffic on the bridge passes over a car on the ice below', () => {
   vehicle.speed = 6
   t.step(1 / 120, vehicle, nearest)
   expect(vehicle.speed).toBe(6)
+})
+
+// Those out on the roads outside the town, and whether two bodies stand in each other.
+type Traffic = ReturnType<typeof traffic>
+type Car = Traffic['cars'][number]
+const outside = (t: Traffic) => t.cars.filter(c => c.trip)
+const parts = (c: Car) => c.trailer ? [c, c.trailer] : [c]
+function overlap(a: ReturnType<typeof parts>[number], b: ReturnType<typeof parts>[number]) {
+  const dx = b.mesh.position.x - a.mesh.position.x, dz = b.mesh.position.z - a.mesh.position.z
+  if (Math.hypot(dx, dz) > a.half + b.half + 3) return false
+  return [a.angle, a.angle + Math.PI / 2, b.angle, b.angle + Math.PI / 2].every(way => {
+    const x = Math.cos(way), z = Math.sin(way)
+    const reach = (o: typeof a) => o.width * Math.abs(Math.cos(way - o.angle)) + o.half * Math.abs(Math.sin(way - o.angle))
+    return Math.abs(dx * x + dz * z) < reach(a) + reach(b)
+  })
+}
+const crashes = (t: Traffic) => t.cars.flatMap((a, i) => t.cars.slice(i + 1).filter(b => parts(a).some(p => parts(b).some(q => overlap(p, q)))))
+// Beside the road at a place, out of everyone's way.
+function watch(x: number, z: number) {
+  place(x, z)
+  vehicle.pos.x += Math.cos(vehicle.angle) * 25
+  vehicle.pos.z += Math.sin(vehicle.angle) * 25
+}
+
+test('outside the town vehicles keep to the right half of their road and to its surface', () => {
+  for (const [x, z] of [[4600, -5170], [14357, -8530], [8018, -6840], [-740, -90]]) {
+    const t = traffic(new T.Scene(), [new T.Group()])
+    watch(x, z)
+    let met = 0
+    for (let i = 0; i < 60 * 30; i++) {
+      t.step(1 / 30, vehicle, nearest)
+      if (i % 15) continue
+      for (const { mesh: { position: p }, angle, width, lane, u } of outside(t)) {
+        const road = nearest(p.x, p.z), { name, angle: way } = road.street
+        // Past the open land and in the mouths of side roads another road is nearest.
+        if (!inside(p.x, p.z, 200) || name !== 'Nelostie' && name !== 'Ossauksentie' || Math.abs(Math.sin(way - angle)) > .3) continue
+        const off = (p.x - road.x) * Math.cos(angle) + (p.z - road.z) * Math.sin(angle)
+        expect(road.distance + width).toBeLessThan(road.street.half + .4)
+        // A turn at a junction crosses the middle.
+        const turning = lane.limit[Math.round(u / 3)] < 14 || lane.limit[Math.round(u / 3) + 8] < 14
+        if (!turning) expect(off - width).toBeGreaterThan(0)
+        met++
+      }
+    }
+    expect(met).toBeGreaterThan(50)
+  }
+}, 30_000)
+
+test('they neither run into each other nor appear or vanish in sight, whether the player stands, races past or jumps elsewhere', () => {
+  const t = traffic(new T.Scene(), [new T.Group()]), { lane } = trips[0], far = 70
+  const known = new Map<Car, { x: number, z: number, d: number }>()
+  let jumped = true, passed = 0
+  const go = (seconds: number, move: (time: number) => void) => {
+    for (let i = 0; i < seconds * 30; i++) {
+      move(i / 30)
+      t.step(1 / 30, vehicle, nearest)
+      const now = new Set(outside(t)), { x, z } = vehicle.pos
+      for (const car of [...known.keys(), ...now]) {
+        const { x: a, z: b } = car.mesh.position, d = Math.hypot(a - x, b - z), before = known.get(car)
+        if (!jumped && (!before || !now.has(car) || Math.hypot(a - before.x, b - before.z) > 3)) {
+          if (before) expect(Math.hypot(before.x - x, before.z - z)).toBeGreaterThan(SIGHT)
+          if (now.has(car)) expect(d).toBeGreaterThan(SIGHT - 1)
+        }
+        if (before && before.d > 80 && d <= 80) passed++
+        if (now.has(car)) known.set(car, { x: a, z: b, d })
+        else known.delete(car)
+      }
+      jumped = false
+      if (i % 5 === 0) expect(crashes(t)).toEqual([])
+    }
+  }
+  for (const [x, z] of [[-740, -90], [16860, -7950]]) {
+    jumped = true
+    watch(x, z)
+    go(60, () => {})
+  }
+  // At 250 km/h up Nelostie, 60 m over the road as the helicopter would.
+  jumped = true
+  passed = 0
+  go(120, time => { locate(lane, 4000 + far * time, vehicle.pos); vehicle.pos.y += 60 })
+  expect(passed).toBeGreaterThan(8)
+}, 60_000)
+
+test('they wait behind a vehicle left in their lane and at a place in `stops`', () => {
+  const t = traffic(new T.Scene(), [new T.Group()])
+  watch(4600, -5170)
+  t.step(1 / 30, vehicle, nearest)
+  // Everyone within reach comes to stand, and drives on once the way is clear.
+  const [car] = outside(t).filter(c => c.lane.length - c.u > 2000), at = new T.Vector3()
+  const drive = (seconds: number) => { for (let i = 0; i < seconds * 30; i++) t.step(1 / 30, vehicle, nearest, undefined, [], left) }
+  let left: { pos: T.Vector3, ride: typeof rides.coupe }[] = []
+  locate(car.lane, car.u + 200, at)
+  left = [{ pos: at.clone(), ride: rides['car-suv'] }]
+  drive(25)
+  expect(car.speed).toBeLessThan(.1)
+  expect(ahead(car.lane, car.u, at.x, at.z, 2, 50)).toBeGreaterThan(car.half + left[0].ride.box.tail)
+  left = []
+  drive(2)
+  expect(car.speed).toBeGreaterThan(1)
+  locate(car.lane, car.u + 150, at)
+  const stop = { x: at.x, z: at.z, clear: 6 }
+  stops.add(stop)
+  drive(25)
+  expect(car.speed).toBeLessThan(.1)
+  expect(ahead(car.lane, car.u, at.x, at.z, 2, 50)).toBeGreaterThan(car.half + 5)
+  stops.delete(stop)
+  drive(3)
+  expect(car.speed).toBeGreaterThan(3)
 })

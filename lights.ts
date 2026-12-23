@@ -8,7 +8,7 @@ import {winter} from './season.js'
 import {air,wet} from './weather.js'
 
 // Right-hand headlamp and tail-lamp centres of each car the player can drive, in glb space.
-const lampsAt={
+export const lampsAt={
   r32:{head:[.52,.631,-2.1],tail:[.556,.76,2.18]},
   w124:{head:[.58,.69,-2.2],tail:[.62,.68,2.62]},
   felicia:{head:[.58,.64,-1.92],tail:[.62,.7,1.87]},

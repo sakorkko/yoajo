@@ -11,7 +11,7 @@ import type {Contact} from './trails.js'
 
 // The water that tyres throw off a wet road: a mist that hangs in the wake of the player's vehicle and of the traffic near the
 // camera, red by the tail lamps, and sheets of drops where a wheel runs through a puddle.
-type Traffic={mesh:{position:T.Vector3},half:number,width:number,angle:number,speed:number,cruise:number}
+type Traffic={mesh:{position:T.Vector3},half:number,width:number,angle:number,speed:number,brake:number}
 const NEAR=80,DROPS=2
 
 export function createSpray(scene:T.Scene){
@@ -65,10 +65,10 @@ export function createSpray(scene:T.Scene){
         const c=Math.cos(v.angle),s=Math.sin(v.angle),dir=v.angle-v.slip,way=Math.sign(v.speed),dx=Math.sin(dir)*way,dz=-Math.cos(dir)*way
         for(const [lx,lz] of contacts)wheel(v.pos.x+lx*c-lz*s,v.pos.z+lx*s+lz*c,v.pos.y,dx,dz,Math.sign(lx)*way,speed,dt,1,braking?.95:.6,lz>0)
       }
-      for(const {mesh:{position:p},half,width,angle,speed,cruise} of cars)if(p.distanceToSquared(camera.position)<NEAR*NEAR){
+      for(const {mesh:{position:p},half,width,angle,speed,brake} of cars)if(p.distanceToSquared(camera.position)<NEAR*NEAR){
         const dx=Math.sin(angle),dz=-Math.cos(angle)
         // The town's traffic is slow, and its spray is what one sees from behind, so it throws a little more.
-        for(const side of [-1,1])wheel(p.x-dx*half*.6-dz*side*width*.8,p.z-dz*half*.6+dx*side*width*.8,p.y,dx,dz,side,speed*1.3,dt,.8,speed<cruise*.7?.95:.6,true)
+        for(const side of [-1,1])wheel(p.x-dx*half*.6-dz*side*width*.8,p.z-dz*half*.6+dx*side*width*.8,p.y,dx,dz,side,speed*1.3,dt,.8,brake>0?.95:.6,true)
       }
     }
     flush()

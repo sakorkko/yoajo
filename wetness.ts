@@ -117,7 +117,7 @@ const smears=Fn(()=>{
   })
   return sum
 })
-type Traffic={mesh:{position:T.Vector3},half:number,width:number,angle:number,speed:number,cruise:number}
+type Traffic={mesh:{position:T.Vector3},half:number,width:number,angle:number,speed:number,brake:number}
 const REACH=150
 /** Adds the lamps' smears to the paving. Call it after `lighting`, and what it returns every frame; `spare` leaves them out. */
 export function mirrors(paving:T.MeshStandardNodeMaterial[],lamps:T.Vector3[],signs:T.PointLight[]){
@@ -142,7 +142,7 @@ export function mirrors(paving:T.MeshStandardNodeMaterial[],lamps:T.Vector3[],si
       }
       const {spray,box,flies}=v.ride
       if(spray&&!flies)pair(v.pos,v.angle,box.w*.7,spray.tail[0],box.nose,spray.tail[1],braking)
-      for(const {mesh,half,width,angle,speed,cruise} of cars)pair(mesh.position,angle,width*.78,.8,half,half,speed<cruise*.7)
+      for(const {mesh,half,width,angle,speed,brake} of cars)pair(mesh.position,angle,width*.78,.8,half,half,brake>0)
       if(dark){
         // The three nearest street lamps are lights of the scene and shine on the road by themselves.
         for(const p of lamps)add(p.x,p.y,p.z,sodium,155*dark*T.MathUtils.smoothstep(p.distanceTo(focus),16,29))

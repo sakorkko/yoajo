@@ -8,11 +8,10 @@ import {groundHeight} from './surfaces.js'
 // Nelostie's speed cameras. Each measures speed with loops sawn into the lane that comes
 // towards it, shortly before its post, and flashes at whoever drives over them too fast. The other lane is free.
 type SpeedCamera={x:number,z:number,heading:number,road:number}
-/** Posts, with the compass heading in degrees of the traffic they face and how far to its left the middle of the road is. The southernmost is made up: its warning is real, but the photos show no camera before the map ends. */
+/** Posts, with the compass heading in degrees of the traffic they face and how far to its left the middle of the road is. */
 export const speedCameras:SpeedCamera[]=[
   {x:-896,z:46,heading:43,road:7.5},
   {x:-309,z:-959,heading:198.9,road:6.3},
-  {x:-1287,z:880,heading:181.4,road:7},
 ]
 export const speedCameraSolids:Solid[]=speedCameras.map(({x,z})=>[x,z,.42,.42])
 const LIMIT=80,LOOPS=12,LANE=4.6

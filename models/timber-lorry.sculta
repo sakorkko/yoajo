@@ -1,0 +1,62 @@
+# uses parts/car.sculta parts/timber.sculta
+# A Finnish timber lorry, 6x4 on a 4800 mm wheelbase, loaded with pulpwood: 9250 x 2550 x 3900 mm. Sleeper cab with a steel headboard behind it,
+# two stake bunks and birch and pine logs. models/timber-trailer.sculta follows it.
+def ring(z, w, f, b) = level(z, w, f, b, 150, 60)
+front = 3180
+twin0 = -1500
+twin1 = -2870
+_arch = both(cyl(620, 700, axis=x, segs=24, at=(1060, front, 540)))
+
+# Cab: tall sleeper with a raked screen, a visor over it and a roof spoiler up to the load.
+_cab = canopy([ring(1010, 1235, 4560, 2180), ring(1090, 1245, 4590, 2180), ring(1500, 1248, 4600, 2180), ring(1950, 1248, 4590, 2180), ring(2450, 1235, 4500, 2185), ring(2900, 1205, 4350, 2200), ring(3180, 1130, 4170, 2230), ring(3300, 860, 3850, 2380)])
+_side = sideView([(4360, 1950), (4260, 2640), (4170, 2720), (3420, 2720), (3320, 2620), (3320, 1950), (3850, 1880), (4100, 1850), (4300, 1850)], -1400, 1400)
+_screen = frontView([(-1140, 1930), (1140, 1930), (1100, 2800), (-1100, 2800)], 3500, 5000)
+_under = box(3000, 4000, 400, at=(0, 3600, 910))
+cab = paint(_cab | cut(_under) | cut(_side) | cut(_screen) | cut(_arch))
+windows = glazing(_cab | move(0, -3400, 0), 2850) | move(0, 3400, 0)
+visor = trim(box(2200, 320, 26) | bevel(all, 8, 1) | rot(-18, 0, 0) | move(0, 4445, 2885))
+wipers = wiper(_cab | move(0, -1900, 0), -520, 2040, 900, 5, 2000, 3400) | add(wiper(_cab | move(0, -1900, 0), 520, 2040, 900, 5, 2000, 3400)) | move(0, 1900, 0)
+grille = trim(decal(_cab | move(0, -1900, 0), frontView([(-800, 1830), (800, 1830), (740, 1080), (-740, 1080)], 2300, 3000), 6) | move(0, 1900, 0) | cut(_under))
+slats = alloy(proud(_cab | move(0, -1900, 0), 16, 1500) | intersect(frontView([(-785, 1830), (785, 1830), (730, 1070), (-730, 1070)], 2300, 3000)) | intersect(union([box(1700, 1000, 24, at=(0, 2700, z)) for z in [1150, 1280, 1410, 1540, 1670, 1800]])) | move(0, 1900, 0))
+gaps = dark(proud(_cab | move(0, -3400, 0), 4, 1700) | intersect(both(box(300, 9, 1700, at=[(1240, 900, 1850), (1240, -160, 1950)])) | add(both(box(300, 1060, 9, at=(1240, 370, 1150))))) | move(0, 3400, 0) | cut(_arch) | cut(_under))
+handles = trim(both(box(40, 190, 40, at=(1262, 3440, 1780))))
+_bumper = canopy([ring(330, 1150, 4520, 3780), ring(410, 1240, 4590, 3780), ring(780, 1252, 4622, 3780), ring(1000, 1245, 4605, 3780), ring(1040, 1200, 4570, 3780)])
+bumper = paint(_bumper | cut(_arch))
+_flat = _bumper | move(0, -1900, 0)
+intake = trim(decal(_flat, frontView([(-620, 620), (620, 620), (560, 420), (-560, 420)], 2420, 3000), 12) | move(0, 1900, 0))
+headlamps = reflector(decal(_flat, both(frontView([(740, 960), (1210, 990), (1225, 800), (770, 780)], 2420, 3000)), 16) | move(0, 1900, 0))
+headglow = headglow(decal(_flat, both(disc(68, 880, 880, 2500, 3000) | add(disc(68, 1070, 885, 2500, 3000))), 24) | move(0, 1900, 0) | add(both(cyl(95, 14, axis=y, segs=16, at=[(300, 4530, 3140), (640, 4500, 3140)]))))
+turnLamps = amber(decal(_flat, both(box(70, 700, 130, at=(1200, 2500, 895))), 22) | move(0, 1900, 0))
+lip = trim(box(2100, 60, 110, at=(0, 4560, 345)) | bevel(all, 20, 1))
+roofLamps = chrome(both(cyl(112, 70, axis=y, segs=18, at=[(300, 4485, 3140), (640, 4455, 3140)]))) | add(steel(box(1900, 46, 46, at=(0, 4420, 3010)) | add(both(box(46, 120, 160, at=(840, 4340, 2980))))))
+fenders = trim(both(pipe(665, 622, 340, segs=24) | rot(0, 90, 0) | move(1075, front, 540)) | intersect(box(3000, 1400, 800, at=(0, front, 940))))
+steps = steel(both(box(160, 420, 24, at=[(1175, 3960, 470), (1190, 3960, 760)])))
+mirrors = trim(both(box(210, 130, 480) | bevel(all, 40, 1) | move(1395, 4380, 2380) | add(box(200, 120, 220) | bevel(all, 36, 1) | move(1395, 4380, 1960)))) | smooth(70)
+mirrorArms = trim(both(box(230, 40, 40, at=[(1270, 4330, 2560), (1270, 4330, 2060)])))
+skirts = paint(both(box(60, 1080, 620) | bevel(all, 20, 1) | move(1205, 1650, 760)))
+markers = amber(both(box(16, 90, 40, at=[(1238, 1900, 1000), (1238, 1300, 1000), (1262, -900, 1120), (1262, -3300, 1120)])))
+
+# Chassis with tanks, mudguards over the twin drive axles, and what hangs behind.
+chassis = dark(both(box(95, 8300, 290, at=(430, -400, 850))) | add(box(2000, 130, 130, at=[(0, front, 520), (0, twin0, 520), (0, twin1, 520)])) | add(cyl(230, 420, axis=y, segs=12, at=[(0, twin0, 520), (0, twin1, 520)])) | add(box(1600, 1900, 560, at=(0, 3500, 900))))
+tanks = alloy(both(box(560, 1300, 580, at=(890, 250, 740)) | bevel(all, 90, 2))) | add(steel(both(box(600, 40, 610, at=[(890, -120, 740), (890, 620, 740)]))))
+exhaust = chrome(cyl(75, 2300, segs=14, at=(1010, 2020, 2250)) | add(cyl(105, 900, segs=14, at=(1010, 2020, 1900))))
+mudguards = trim(both(pipe(620, 596, 640, segs=20) | rot(0, 90, 0) | move(925, twin0, 540)) | add(both(pipe(620, 596, 640, segs=20) | rot(0, 90, 0) | move(925, twin1, 540))) | intersect(box(3000, 3000, 560, at=(0, -2185, 1160))))
+flaps = rubber(box(640, 14, 560, at=[(-920, -3530, 620), (920, -3530, 620)]))
+rearBar = steel(box(2400, 100, 200, at=(0, -4500, 800))) | add(dark(box(260, 260, 260, at=(0, -4520, 760))))
+taillights = red(both(box(420, 24, 140, at=(900, -4558, 820))))
+tailglow = tailglow(both(box(180, 10, 110, at=(1000, -4573, 820))))
+tailTurn = amber(both(box(100, 10, 110, at=(830, -4573, 820))))
+plates = white(box(520, 12, 110, at=(0, -4554, 850)))
+
+# Headboard, and bunks with stakes that hold the load.
+headboard = steel(both(box(90, 90, 2650, at=(1180, 1880, 2350))) | add(box(2450, 80, 110, at=[(0, 1880, 3620), (0, 1880, 2500), (0, 1880, 1300)])) | add(box(40, 40, 2500, at=[(u, 1880, 2380) for u in [-800, -480, -160, 160, 480, 800]])))
+bunks = steel(both(box(90, 130, 2550, at=[(1215, y, 2380) for y in [1050, -950, -1750, -3750]])) | add(box(2520, 170, 170, at=[(0, y, 1160) for y in [1050, -950, -1750, -3750]])))
+
+
+pine = bark(logs(-1000, 5500, 3, 0) | add(logs(-1000, 5500, 3, 1)))
+birches = birch(logs(-1000, 5500, 3, 2))
+cutEnds = ends(-1000, 5500, 3)
+shade = inside(-1000, 5500)
+
+wheels = corners(tyre(522, 300, 315), 1075, [front], 522) | add(corners(tyre(522, 300, 300) | add(rubber(cyl(515, 280, axis=x, segs=20, at=(-335, 0, 0)))), 1085, [twin0, twin1], 522))
+rims = alloy(corners(revolve([(70, 176), (110, 170), (125, 120), (225, 112), (262, 140), (295, 150), (295, 100)], segs=20) | rot(0, 90, 0), 1075, [front], 522) | add(corners(revolve([(110, 120), (125, 20), (225, 30), (268, 140), (296, 146), (296, 0)], segs=20) | rot(0, 90, 0), 1085, [twin0, twin1], 522)))

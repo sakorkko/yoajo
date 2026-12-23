@@ -45,7 +45,7 @@ function within({coords:c}:Area,x:number,z:number){
 }
 const grows=(x:number,z:number)=>onGrass(x,z)&&!onRailway(x,z)
 // Plants a square metre. Where nobody has outlined anything it is a `yard` near a house, the `floor` of a wood by trees, or else `rough`.
-const thick:Record<string,number>={lawn:1.5,yard:1.5,meadow:1.4,crop:1.5,wet:1.5,scrub:.9,rough:1.2,floor:.6,bare:0},STEP=.8
+const thick:Record<string,number>={lawn:.045,yard:.045,meadow:1.4,crop:1.5,wet:1.5,scrub:.9,rough:1.2,floor:.6,bare:0},STEP=.8
 // How much of a square's plants stand, by its least distance from the camera in squares.
 const FULL=1.21,FEWER=.21,share=(d:number)=>Math.min(1,FULL-FEWER*d)
 
@@ -75,7 +75,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
   }
   // A plant of a kind of land. A negative sign is for what lies under the snow in winter, mown or harvested.
   function pick(land:string,x:number,z:number,h:(m:number)=>number):[kind:number,height:number,sign?:number]{
-    if(land==='lawn'||land==='yard')return h(7)<.03?[YELLOW,.2+.1*h(6),-1]:[GRASS,.08+.08*h(6),-1]
+    if(land==='lawn'||land==='yard')return [YELLOW,.2+.1*h(6),-1]
     if(land==='crop')return [GRASS,.5+.15*h(6),-1]
     if(land==='wet')return [SEDGE,.8+.6*h(6)]
     if(land==='scrub'&&h(8)<.2)return [h(9)<.6?WILLOW:BIRCH,1+2*h(6)**2]
@@ -93,19 +93,16 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
         const o=deep?.15+6.6*h(1)**1.25:.1+2.4*h(1),along=(h(2)-.5)*3
         const [px,pz]=at(row,side*(Math.max(row.w,half)+shoulder+(side>0&&walk?.2+walk:0)+o)),x=px-row.nz*along,z=pz+row.nx*along
         // Where nothing is dug the verge is mown, in front of houses and at junctions.
-        const mown=deep&&!ditch(x,z)&&o<5.3
-        if(mown&&h(5)>.3||!grows(x,z))continue
-        if(mown||o<.9||!deep)plant(x,z,seed,[patch(x*.09,z*.09,1)>.55?SEDGE:GRASS,.16+.2*h(6)])
+        if(deep&&!ditch(x,z)&&o<5.3||!grows(x,z))continue
+        if(o<.9||!deep)plant(x,z,seed,[patch(x*.09,z*.09,1)>.55?SEDGE:GRASS,.16+.2*h(6)])
         else if(o>4.6&&h(8)<.05&&patch(x*.05,z*.05,5)>.48)plant(x,z,seed,[h(9)<.6?WILLOW:BIRCH,1+1.5*h(6)])
         else plant(x,z,seed,wild(x,z,h))
       }
     }
     for(let a=0;a<size;a+=STEP)for(let b=0;b<size;b+=STEP){
       const seed=i*17.3+j*5.77+a*3.19+b*.0837,h=(m:number)=>hash(seed,m),x=i*size+a+STEP*h(1),z=j*size+b+STEP*h(2)
-      if(grows(x,z)){
-        const land=kindAt(x,z)
-        if(h(5)<thick[land]*STEP*STEP)plant(x,z,seed,pick(land,x,z,h))
-      }else if(onVerge(x,z))plant(x,z,seed,pick('lawn',x,z,h))
+      const land=grows(x,z)?kindAt(x,z):onVerge(x,z)?'lawn':'bare'
+      if(h(5)<thick[land]*STEP*STEP)plant(x,z,seed,pick(land,x,z,h))
     }
     // The ones that also stand from afar come first. Luck becomes the rank, so that the shader has shrunk just those that a square leaves out.
     plants.sort((a,b)=>a[7]-b[7]).forEach((p,n)=>p[7]=n/plants.length)
@@ -118,7 +115,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
       // Neither row of the cross may reach out over a road.
       if(![[0,0],[c,s],[-c,-s],[-s,c],[s,-c]].every(([u,w])=>grows(x+u,z+w)))continue
       const land=kindAt(x,z),[kind,height,sign=1]=pick(land,x,z,h)
-      if(thick[land])plants.push(x,altitude(x,z)-drop.land-.04,z,height,turn,kind,sign*(.8+.4*hash(seed,3)),hash(seed,4))
+      if(thick[land]>.1)plants.push(x,altitude(x,z)-drop.land-.04,z,height,turn,kind,sign*(.8+.4*hash(seed,3)),hash(seed,4))
     }
     return new Float32Array(plants)
   }
@@ -136,7 +133,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
     quad.setAttribute('spot',new T.InterleavedBufferAttribute(data,4,0));quad.setAttribute('look',new T.InterleavedBufferAttribute(data,4,4))
     quad.instanceCount=0
     const spot=attribute<'vec4'>('spot','vec4'),look=attribute<'vec4'>('look','vec4'),{x:turn,y:kind,z:signed,w:luck}=look,shade=signed.abs()
-    const leafy=kind.greaterThan(WILLOW-.5),low=kind.greaterThan(LOW-.5),flower=kind.greaterThan(SEDGE+.5),mown=spot.w.lessThan(.165)
+    const leafy=kind.greaterThan(WILLOW-.5),low=kind.greaterThan(LOW-.5),flower=kind.greaterThan(SEDGE+.5)
     // In winter half of the stalks stand out of the snow, dry, and the bushes are bare.
     const cell=mix(kind,leafy.select(kind.add(5),flower.select(float(9),float(8))),snow)
     const left=low.select(float(0),leafy.select(float(1),luck.lessThan(.55).and(signed.greaterThan(0)).select(flower.select(float(.85),float(.65)),float(0))))
@@ -145,19 +142,19 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
     const far=spot.xz.sub(cameraPosition.xz).length(),end=float(FULL).sub(luck).mul(size/FEWER).min(REACH)
     const there=rows?smoothstep(35,90,far).mul(smoothstep(FAR,FAR*.8,far)):smoothstep(end,end.mul(.6),far)
     const height=spot.w.mul(mix(1,left,snow)).mul(there.greaterThan(0).select(float(1),float(0)))
-    const natural=height.mul(leafy.select(float(1.1),flower.select(float(1.5),float(2.1)))),wide=rows?float(SPAN):mown.select(height.mul(6),natural)
+    const natural=height.mul(leafy.select(float(1.1),flower.select(float(1.5),float(2.1)))),wide=rows?float(SPAN):natural
     const p=positionGeometry,x=p.x.mul(cos(turn)).sub(p.z.mul(sin(turn))),z=p.x.mul(sin(turn)).add(p.z.mul(cos(turn)))
     const sway=sin(time.mul(1.7).add(spot.x.mul(.35)).add(spot.z.mul(.2)).add(luck.mul(2))).mul(p.y.mul(p.y)).mul(height).mul(.05)
     const material=new T.MeshLambertNodeMaterial({side:T.DoubleSide,alphaTest:.35,...cutout})
     material.positionNode=spot.xyz.add(vec3(x.mul(wide).add(sway),p.y.mul(height),z.mul(wide).add(sway.mul(.6))))
-    // Mown grass shows only the foot of the drawing, without its ears. A row repeats its plant.
-    const uv=attribute<'vec2'>('uv','vec2'),across=varying(rows?uv.x.mul(float(SPAN).div(natural.max(.8)).round().max(1)):uv.x),up=varying(uv.y.mul(mown.select(float(.45),float(1)))),place=varying(vec2(cell.mod(4),cell.div(4).floor()))
+    // A row repeats its plant.
+    const uv=attribute<'vec2'>('uv','vec2'),across=varying(rows?uv.x.mul(float(SPAN).div(natural.max(.8)).round().max(1)):uv.x),up=varying(uv.y),place=varying(vec2(cell.mod(4),cell.div(4).floor()))
     const inCell=(u:T.Node<'float'>)=>vec2(place.x.add(u.mul(.98).add(.01)).div(4),float(1).sub(place.y.add(1).sub(up.mul(.98).add(.01)).div(3)))
     // The steps are taken before the repeat, whose jumps would blur the seams.
     const smooth=inCell(across),drawn=rows?texture(map,inCell(across.fract())).grad(dFdx(smooth),dFdy(smooth)):texture(map,smooth)
     // Darker towards the ground, and a dust of snow on top of what stands in winter.
     const height01=varying(p.y),tone=varying(shade)
-    material.colorNode=mix(drawn.rgb.mul(height01.mul(.75).add(.5)).mul(tone).mul(varying(mown.select(vec3(.62,.72,.7),vec3(1,1,1)))),white,snow.mul(.22))
+    material.colorNode=mix(drawn.rgb.mul(height01.mul(.75).add(.5)).mul(tone),white,snow.mul(.22))
     material.opacityNode=drawn.a.mul(varying(there).greaterThan(interleavedGradientNoise(screenCoordinate.xy).add(varying(luck).mul(7)).fract()).select(float(1),float(0)))
     // Lit like the ground they stand on, and a little from where one looks, so that headlights catch them.
     material.normalNode=transformNormalToView(vec3(0,1,0)).add(positionViewDirection.mul(.55)).normalize()

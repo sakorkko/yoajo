@@ -1016,7 +1016,8 @@ function render(dt:number){
   const tuning=mode.open==='garage',mounted=!walker.active
   let travelled=0,driven=0,engine=v.ride.engine(v,input)
   if(!tuning){
-    const left=strays()
+    // Traffic stops for whoever is on the road, reindeer too.
+    const left=strays(),out=[...townspeople.crossing,...herd.deer]
     if(walker.active){
       radarScale=NEAR
       const forward=Number(gas)-Number(brake)
@@ -1024,7 +1025,7 @@ function render(dt:number){
         const step=Math.min(t,1/120)
         if(bath.on)bath.step(walker,step)
         else stepWalk(walker,step,{forward,right:steer,sprint:shift,jump:slide},v)
-        drivers.step(step,v,nearest,walker.pos,townspeople.crossing,left)
+        drivers.step(step,v,nearest,walker.pos,out,left)
       }
       const road=nearest(walker.pos.x,walker.pos.z)
       el('street').textContent=streetName(walker.pos,road)
@@ -1034,7 +1035,7 @@ function render(dt:number){
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         travelled+=drive(step,input)
-        drivers.step(step,v,nearest,undefined,townspeople.crossing,left)
+        drivers.step(step,v,nearest,undefined,out,left)
         herd.step(step,v,nearest)
       }
       driven=v.pro?felt.wheel*dt:travelled

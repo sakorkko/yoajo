@@ -214,6 +214,8 @@ const props=[
   'car-van',
   'car-pickup',
   'snowplough',
+  'timber-lorry',
+  'timber-trailer',
   'bench',
   'litter-bin',
   'ornament',

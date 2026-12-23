@@ -41,8 +41,8 @@ async function build(file) {
   const name = path.basename(file, '.sculta')
   const src = path.join('models', file)
   const dst = path.join(outDir, `${name}.glb`)
-  // Sculta has no import: a first line "# uses parts/car.sculta" puts that file's definitions in front.
-  const sources = [...fs.readFileSync(src, 'utf8').match(/^# uses (\S+)/)?.slice(1).map(part => path.join('models', part)) ?? [], src]
+  // Sculta has no import: a first line "# uses parts/car.sculta" puts the definitions of the files it names in front.
+  const sources = [...fs.readFileSync(src, 'utf8').match(/^# uses (.+)/)?.[1].split(' ').map(part => path.join('models', part)) ?? [], src]
   const srcMtime = Math.max(...sources.map(f => fs.statSync(f).mtimeMs), scriptMtime)
   if (fs.existsSync(dst) && fs.statSync(dst).mtimeMs >= srcMtime) return
   const tmp = path.join(outDir, `.${name}.${process.pid}.glb`)

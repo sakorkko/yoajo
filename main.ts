@@ -1229,7 +1229,10 @@ function showAll(){
   }
 }
 const putBack=showAll()
+// three.js waits for the next picture after every 8 ms of this, but not on a page that nobody sees. Here only the bar moves, which finds time anyway.
+Object.defineProperty(document,'hidden',{value:true,configurable:true})
 await picture.compile()
+Reflect.deleteProperty(document,'hidden')
 // The shadows' pipelines are only made by drawing them.
 picture.draw()
 const speedPicture=createSpeedPicture(renderer,picture.beside,sky.sun),keepShot=createAlbum()

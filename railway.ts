@@ -46,6 +46,10 @@ export const tracks=town.railway.map(coords=>{
     const end=rows.findIndex((r,j)=>j>i&&!r.bridged),a=rows[i-1],b=rows[end]
     for(let j=i;j<end;j++)rows[j].y=a.y+(b.y-a.y)*(rows[j].along-a.along)/(b.along-a.along)
   }
+  // Out of the town the survey sinks into the stream valleys, which the line crosses on a level bank: no steeper than 1 in 80.
+  const fall=(rows:Station[])=>{let y=-Infinity,at=0;return rows.map(r=>{y=Math.max(r.y,y-Math.abs(r.along-at)/80);at=r.along;return y})}
+  const south=fall(rows),north=fall(rows.toReversed()).reverse()
+  rows.forEach((r,i)=>r.y+=(Math.min(south[i],north[i])-r.y)*handover(r.x,r.z))
   const ys=rows.map(({x,z},i)=>{
     // The strips' survey is coarser, so there the bed runs smoother and stands clear of the ground.
     const out=handover(x,z),reach=2+Math.round(6*out),near=rows.slice(Math.max(0,i-reach),i+reach+1),mean=near.reduce((sum,r)=>sum+r.y,0)/near.length+.5*out

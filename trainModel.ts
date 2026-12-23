@@ -37,7 +37,7 @@ export async function addTrains(scene:T.Scene,renderer:T.WebGPURenderer,camera:T
   const soft=paint(128,128,c=>{
     const g=c.createRadialGradient(64,64,0,64,64,64)
     for(let i=0;i<=20;i++){
-      const r=i/20,level=255*((1-r)**2*(.12+.88*Math.exp(-r*11)))**(1/2.2)
+      const r=i/20,level=255*((1-r)**3*(.06+.94*Math.exp(-r*11)))**(1/2.2)
       g.addColorStop(r,`rgb(${level} ${level} ${level})`)
     }
     c.fillStyle=g;c.fillRect(0,0,128,128)
@@ -110,7 +110,7 @@ export async function addTrains(scene:T.Scene,renderer:T.WebGPURenderer,camera:T
       }else if(make==='coach')for(const x of [-1,1]){
         // The windows' light on the ground beside.
         flat(x*.16)
-        glow(at(x*4.2,-.42,0),0xffb469,.42*night,8,30,turn)
+        glow(at(x*3.5,-.3,0),0xffb469,.5*night,6,32,turn)
       }
       if(i===train.wagons.length-1)for(const x of [-1,1])halo(at(x*1.1,make==='coach'?4.1:1.35,-length/2+.2),way.clone().negate(),0xff1a10,.35+.65*night,1.1)
       const {x,y,z}=frame.position,pitch=frame.rotation.x

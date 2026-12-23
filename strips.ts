@@ -160,7 +160,8 @@ export function stripTrees(){
     const h=11+r(1)*7,kind=mixes[0][Math.floor(r(2)*4)]
     out.push({x,z,h,r:h*(.2+.06*r(3)),kind,near:false})
   }
-  for(const leg of legs)for(let u=leg.from,i=0;u<leg.to;u+=4.5,i++)for(const side of [-1,1])belt(leg,u+hash(i,side)*4,side*(OPEN+10+hash(side,i)*45))
+  // It is closer by Kuurnantie, whose lanes run right up to it.
+  for(const leg of legs)for(let u=leg.from,i=0;u<leg.to;u+=leg.way===leg.line?4.5:2,i++)for(const side of [-1,1])belt(leg,u+hash(i,side)*4,side*(OPEN+10+hash(side,i)*45))
   for(const leg of legs)for(const end of [leg.from,leg.to-34])for(let v=-OPEN;v<OPEN;v+=3.5)if(Math.abs(v)>9)belt(leg,end+hash(v,end)*32,v)
   return out
 }

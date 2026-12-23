@@ -1,0 +1,13 @@
+# Shared by the timber lorry and its trailer.
+def steel(m) = m | mat("steel", color=(.2, .215, .235), metallic=.6, roughness=.5) | smooth(35)
+def bark(m) = m | mat("bark", color=(.16, .105, .07), roughness=.92) | smooth(50)
+def birch(m) = m | mat("birch", color=(.42, .39, .35), roughness=.9) | smooth(50)
+def cutEnd(m) = m | mat("cut_wood", color=(.62, .43, .24), roughness=.85)
+
+# A pile of logs about y=v, in staggered rows of ten, each with its own length and thickness; `m` varies the pile. `share` picks the logs: every third one from it on.
+def rnd(i) = abs(sin(i * 12.9898) * 437.585) % 1
+def log(i, v, len, m, thin, over) = cyl(124 * (.8 + .22 * rnd(i * 3 + m)) - thin, len * (.95 + .05 * rnd(i * 7 + m)) + over, axis=y, segs=7, at=(-1100 + 235 * (i % 10) + 100 * (i // 10 % 2), v + 110 * (rnd(i * 5 + m) - .5), 1370 + 201 * (i // 10)))
+def logs(v, len, m, share) = union([log(3 * i + share, v, len, m, 0, 0) for i in range(36)])
+def ends(v, len, m) = cutEnd(union([log(i, v, len, m, 10, 14) for i in range(108)]))
+# What one sees between them.
+def inside(v, len) = dark(box(2080, len - 500, 1900, at=(0, v, 2330)))

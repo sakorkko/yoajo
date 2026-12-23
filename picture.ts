@@ -40,13 +40,18 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
   return {
     /** `landed` is how far a dive has come, 0 to 1: the style sets in on the way down. */
     draw(landed=1){
+      // `compile` leaves these set while it works.
+      const target=renderer.getRenderTarget(),mrt=renderer.getMRT()
+      renderer.setRenderTarget(null);renderer.setMRT(null)
       const mirrors=shrunk(()=>mirror.before())
       build(mirrors);shutter.value=renderer.toneMappingExposure;developed.value=landed
-      if(!last||!from){renderer.render(scene,camera);return}
-      passes.follow()
-      if(first)shrunk(()=>{const {x,y}=renderer.getDrawingBufferSize(size);small.setSize(x,y);renderer.setRenderTarget(small);first!.render();renderer.setRenderTarget(null)})
-      last.render()
-      if(mirrors)shrunk(()=>mirror.after(from!.renderTarget))
+      if(last&&from){
+        passes.follow()
+        if(first)shrunk(()=>{const {x,y}=renderer.getDrawingBufferSize(size);small.setSize(x,y);renderer.setRenderTarget(small);first!.render();renderer.setRenderTarget(null)})
+        last.render()
+        if(mirrors)shrunk(()=>mirror.after(from!.renderTarget))
+      }else renderer.render(scene,camera)
+      renderer.setRenderTarget(target);renderer.setMRT(mrt)
     },
     /** Draws the scene for another camera, into a target like the one it was last drawn into so that nothing has to compile. */
     beside(camera:T.PerspectiveCamera,width:number,height:number){
@@ -57,11 +62,13 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
       renderer.setRenderTarget(null);renderer.setMRT(null)
       return aside.texture
     },
-    /** Gets the pipelines of all that stands in the scene ready. */
-    async compile(){
+    /** Of the target that the scene is drawn into. */
+    samples:()=>from?.renderTarget.samples??renderer.samples,
+    /** Gets the pipelines of all that stands in the scene ready. What is to be drawn is settled when this returns, and the game may go on meanwhile. */
+    compile(){
       build(false)
-      if(from)await from.compileAsync(renderer)
-      else await renderer.compileAsync(scene,camera)
+      if(!from)return renderer.compileAsync(scene,camera)
+      return from.compileAsync(renderer)
     },
   }
 }

@@ -146,7 +146,8 @@ class Drawing extends T.StandardDrawingPipeline{
 
 /** Finds what the ground mirrors. picture.ts calls `before` and `after` around each drawing of the scene. `level` gives the mirror's plane, a point on it and its normal, and says whether it is a river's. */
 export function createMirror(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.PerspectiveCamera,sun:T.DirectionalLight,level:(at:T.Vector3,up:T.Vector3)=>boolean){
-  const tracing=both(search()),spreading=quad(spread())
+  // A picture with multisampling needs a shader of its own to read its depth.
+  const tracing=both(search()),tracingPlain=both(search()),spreading=quad(spread())
   const at=new T.Vector3(),up=new T.Vector3(0,1,0),wide=new T.Vector2(),x=new T.Vector3(),y=new T.Vector3(),z=new T.Vector3(),basis=new T.Matrix4(),old=new T.Color(),corner=new T.Vector3()
   let turn=0
   renderer.drawingPipeline=new Drawing()
@@ -206,11 +207,11 @@ export function createMirror(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.Pe
       return true
     },
     /** Searches the drawing for what the next one is to mirror. */
-    after({texture,depthTexture}:T.RenderTarget){
+    after({texture,depthTexture,samples}:T.RenderTarget){
       const p=camera.projectionMatrix.elements
       seen.value=texture;seenDepth.value=depthTexture!
       depths.value.set(p[10],p[14]);toView.value.copy(camera.matrixWorldInverse)
-      renderer.setRenderTarget(found);tracing.render(renderer)
+      renderer.setRenderTarget(found);(samples?tracing:tracingPlain).render(renderer)
       renderer.setRenderTarget(soft);spreading.render(renderer)
       renderer.setRenderTarget(null)
       lastView.value.copy(camera.matrixWorldInverse);lastLens.value.copy(camera.projectionMatrix)

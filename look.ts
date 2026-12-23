@@ -38,7 +38,7 @@ type Look={
   temporal?:boolean;motion?:boolean;focus?:boolean
 }
 const natural:Look={
-  tone:agxToneMapping,exposure:[1.5,1.3,1.7,1.55],tint:[1.03,1,.95],saturation:[1.06,1.05,1.02,1.04],olive:.4,contrast:[.4,.6,.2,.35],
+  tone:agxToneMapping,exposure:[1.5,1.3,1.7,1.55],tint:[1.03,1,.95],saturation:[1.06,1.05,1.02,1.16],olive:.4,contrast:[.4,.6,.2,.35],
   shadows:[-.004,0,.008],lights:[.012,.004,-.012],black:[0,0,0],ao:.85,bloom:[.05,.05,.16,.1],grain:.018,vignette:.16,
 }
 export const looks:Record<Exclude<Style,'own'>,Look>={

@@ -1200,29 +1200,44 @@ function render(dt:number){
   // A replay takes no second picture.
   if(speeding&&!replaying)speedPicture.take(speeding,softbox,v,model.phone).then(keepShot,console.error)
 }
-// Precompile one representative per unique material/instancing/shadow/vertex layout so every pipeline is ready without walking all 1,800 meshes.
+// One representative per unique material/instancing/shadow/vertex layout gets every pipeline ready without walking all 1,800 meshes.
 // Hidden meshes (the other rides, the walker) are shown for the warm-up too; otherwise their first appearance compiles for seconds.
-const culled:T.Object3D[]=[],seen=new Set<string>(),hidden:T.Object3D[]=[]
-// But for the plants if they are off: their shaders can wait until the player turns them on.
-scene.traverse(o=>{if(!o.visible&&!(o instanceof T.Light)&&(o!==plants.group||graphics.plants!=='off')){hidden.push(o);o.visible=true}})
-scene.traverseVisible(o=>{
-  const m=(o as T.Mesh).material as T.Material|undefined
-  if(!m||!o.frustumCulled)return
-  const key=[m.id,+('isInstancedMesh' in o),+o.receiveShadow,+o.castShadow,...Object.entries((o as T.Mesh).geometry.attributes).map(([name,{itemSize}])=>name+itemSize)].join(':')
-  if(seen.has(key))return
-  seen.add(key);o.frustumCulled=false;culled.push(o)
-})
+// Returns what puts all of them back.
+function showAll(){
+  const culled:T.Object3D[]=[],seen=new Set<string>(),hidden:T.Object3D[]=[]
+  // But for the plants if they are off: their shaders can wait until the player turns them on.
+  scene.traverse(o=>{if(!o.visible&&!(o instanceof T.Light)&&(o!==plants.group||graphics.plants!=='off')){hidden.push(o);o.visible=true}})
+  scene.traverseVisible(o=>{
+    const m=(o as T.Mesh).material as T.Material|undefined
+    if(!m||!o.frustumCulled)return
+    const key=[m.id,+('isInstancedMesh' in o),+o.receiveShadow,+o.castShadow,...Object.entries((o as T.Mesh).geometry.attributes).map(([name,{itemSize}])=>name+itemSize)].join(':')
+    if(seen.has(key))return
+    seen.add(key);o.frustumCulled=false;culled.push(o)
+  })
+  return ()=>{
+    for(const o of culled)o.frustumCulled=true
+    for(const o of hidden)o.visible=false
+  }
+}
+const putBack=showAll()
 await picture.compile()
 // The shadows' pipelines are only made by drawing them.
 picture.draw()
 const speedPicture=createSpeedPicture(renderer,picture.beside,sky.sun),keepShot=createAlbum()
 speedPicture.warm(speedCameras[0],softbox,v)
-for(const o of culled)o.frustumCulled=true
-for(const o of hidden)o.visible=false
+putBack()
+const ready=new Set([picture.samples()])
+// The style with all effects draws into another kind of target than the rest, and that takes every pipeline anew. They are made in the
+// background as soon as it is chosen, or else each new thing would stop the game on the road.
+function keepReady(){
+  if(ready.has(picture.samples()))return
+  ready.add(picture.samples())
+  const putBack=showAll();picture.compile().catch(console.error);putBack()
+}
 let last=performance.now()
 function frame(now:number){
   const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now
-  if(mode.open!=='map'){render(dt);graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on)}
+  if(mode.open!=='map'){render(dt);keepReady();graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on)}
   requestAnimationFrame(frame)
 }
 arrival.start(v.pos,v.angle,finish())

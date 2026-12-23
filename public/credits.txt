@@ -75,7 +75,7 @@ Road signs and where they stand: the road sign register of the Finnish Transport
 https://avoindata.suomi.fi/data/fi/dataset/liikennemerkkien-kirjasintyyppi
 Centre lines, guard rails and ditches: the road register of the Finnish Transport Infrastructure Agency (Väylävirasto), CC BY 4.0. Power lines from OpenStreetMap (ODbL 1.0) (roadside.json).
 Speed cameras on Nelostie: two from OpenStreetMap (ODbL 1.0) and their warning signs from Väylävirasto's road sign register, CC BY 4.0; their looks from Google Street View, July 2021, April 2025 and July 2025.
-The view from space (space-summer.avif, space-winter.avif): contains modified Copernicus Sentinel data 2023 and 2024 (Sentinel-2 L2A, 22 February 2023, 28 June and 7–8 August 2024), via the Element 84 Earth Search open data on AWS. Bands 4, 3 and 2 were cropped, resampled and color-adjusted.
+The view from space (space/summer-*.avif, space/winter-*.avif): contains modified Copernicus Sentinel data 2023 and 2024 (Sentinel-2 L2A, 22 February 2023, 28 June and 7–8 August 2024), via the Element 84 Earth Search open data on AWS. Bands 4, 3 and 2 were cropped, resampled and color-adjusted. Its details near the ground (the other pictures in space/): NLS Finland orthophoto via Kapsi, CC BY 4.0, reduced to differences in brightness.
 What grows where (vegetation.json) outlined on the NLS orthophoto via Kapsi, CC BY 4.0.
 The Kuksa junction (medians, lane arrows and wooden tower) estimated from Google Street View and the NLS orthophoto.
 

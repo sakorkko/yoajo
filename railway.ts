@@ -70,6 +70,11 @@ export function railwayHeight(x:number,z:number){
     if(s>=0&&s<=length&&Math.abs((z-b)*ux-(x-a)*uz)<=1.2)return altitude(x,z)+platformTop
   }
 }
+// The square metres under the ballast.
+const cell=(x:number,z:number)=>Math.round(x)*65536+Math.round(z),bed=new Set(tracks.flat().flatMap(({x,z,nx,nz})=>
+  [0,1,2,3,4].flatMap(s=>[-3,-2,-1,0,1,2,3].map(o=>cell(x+o*nx+s*nz,z+o*nz-s*nx)))))
+/** Whether the tracks or a platform keep anything from growing there. */
+export const onRailway=(x:number,z:number)=>bed.has(cell(x,z))||railwayHeight(x,z)!==undefined
 
 // Masts of the overhead line every 55 m, on the east side but behind the platform and clear of the bridges.
 const masts=main.filter((row,i)=>i%11===4&&!row.bridged).map(row=>{
@@ -82,7 +87,7 @@ export function addRailway(scene:T.Scene){
   // Ballast and sleepers are one repeating texture, 5.2 m across and two sleepers long.
   let seed=11
   const random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  const bed=new T.MeshStandardMaterial({roughness:.95,side:T.DoubleSide,map:paint(512,128,(c,w,h)=>{
+  const stones=new T.MeshStandardMaterial({roughness:.95,side:T.DoubleSide,map:paint(512,128,(c,w,h)=>{
     c.fillStyle='#5b5650';c.fillRect(0,0,w,h)
     for(let i=0;i<5200;i++){
       const g=60+random()*70|0
@@ -91,7 +96,7 @@ export function addRailway(scene:T.Scene){
     c.fillStyle='#98958c'
     for(const y of [18,82])c.fillRect(w*.26,y,w*.48,27)
   })})
-  frost(bed,float(.72))
+  frost(stones,float(.72))
   const steel=new T.MeshStandardMaterial({color:0x80807f,metalness:.5,roughness:.4,side:T.DoubleSide})
   const buffer=()=>({pos:[] as number[],uv:[] as number[],indices:[] as number[]})
   const ballast=buffer(),rails=buffer()
@@ -107,7 +112,7 @@ export function addRailway(scene:T.Scene){
     strip(ballast,rows,({x,z,nx,nz,y,bridged})=>[-2.6,-1.75,1.75,2.6].map((o,i)=>[o,i%3?y+.2:bridged?y+.02:Math.min(y+.1,altitude(x+o*nx,z+o*nz)-drop.land-.08)]))
     for(const o of [-.762,.762])strip(rails,rows,({y})=>[[o-.036,y+.19],[o-.036,y+.34],[o+.036,y+.34],[o+.036,y+.19]])
   }
-  for(const [b,material] of [[ballast,bed],[rails,steel]] as const){
+  for(const [b,material] of [[ballast,stones],[rails,steel]] as const){
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(b.pos,3))
     geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2))

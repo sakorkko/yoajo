@@ -16,7 +16,7 @@ import {hedgeSolids} from './nature.js'
 import {paljuSolids} from './palju.js'
 import {parkCars} from './scenery.js'
 import {parkingLampSolids} from './sports.js'
-import {railwaySolids} from './railway.js'
+import {onRailway,railwaySolids} from './railway.js'
 import {fishermanSolids} from './river.js'
 import {cover,inside,movableObstacle,obstacle,winterObstacle} from './surfaces.js'
 import {placeLamps,placeMailboxes,placePower,placeRails,underPowerLine} from './townProps.js'
@@ -25,7 +25,7 @@ import {stripTrees} from './strips.js'
 import {placeYardProps} from './yards.js'
 
 // The strips begin inside the town's ground, whose trees know nothing of their roads.
-export const trees=[...loadTrees().filter(({x,z})=>x<2690&&z>-2690||cover(x,z)!=='road'),...stripTrees()].filter(({x,z,h})=>(h<3||!underPowerLine(x,z))&&cover(x,z)!=='solid')
+export const trees=[...loadTrees().filter(({x,z})=>x<2690&&z>-2690||cover(x,z)!=='road'),...stripTrees()].filter(({x,z,h})=>(h<3||!underPowerLine(x,z))&&cover(x,z)!=='solid'&&!onRailway(x,z))
 // Trunks block; bushes stay drivable.
 for(const {x,z,kind} of trees)if(kind!=='bush'&&inside(x,z))obstacle(x,z,.46,.46)
 for(const solid of [...hedgeSolids,...churchSolids])obstacle(...solid)

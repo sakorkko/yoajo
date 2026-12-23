@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {attribute,float,mix,mx_noise_float,normalMap,positionLocal,positionWorld,smoothstep,texture,uv,vec3} from 'three/tsl'
 import {snow,white} from './season.js'
 import {altitude} from './elevation.js'
+import {across as roadAt,legAt,photoAt} from './strips.js'
 import {bridgeHeight,deckHeight} from './bridge.js'
 import {crossingHeight} from './crossings.js'
 import {lines,lots,type Rgb} from './roads.js'
@@ -414,6 +415,10 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
     for(const [name,data,n] of [['position',b.pos,3],['uv',b.uv,2],['color',b.colors,3],['lane',b.lane,4],['marks',b.marks,4]] as const)geo.setAttribute(name,new T.Float32BufferAttribute(data,n))
     if(key==='verge'){
       geo.setAttribute('bank',new T.Float32BufferAttribute(b.bank,1))
+      geo.setAttribute('photo',new T.Float32BufferAttribute(b.bank.flatMap((_,i)=>{
+        const x=b.pos[i*3],z=b.pos[i*3+2],leg=legAt(x,z)
+        return leg.turned?photoAt(leg,z,x-roadAt(leg,z)):photoAt(leg,x,z-roadAt(leg,x))
+      }),2))
       for(let i=0;i<b.indices.length;i+=3){
         const a=b.indices[i],c=b.indices[i+1],d=b.indices[i+2]
         if(Math.max(b.bank[a],b.bank[c],b.bank[d])>.001)vergeBanks.add(

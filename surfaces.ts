@@ -19,10 +19,10 @@ import type {Ride} from './rides.js'
 import {onStrip,waters} from './strips.js'
 
 // The box round all one can drive on, which is the ground less a rim, so that its edge stays out of sight. In the south
-// only the land along Paakkolantie is open. Strips run on along the roads to Kivalontie and Loue (strips.ts).
+// only the land along Paakkolantie is open. Strips run on along the roads to Kivalontie and round over the dam (strips.ts).
 export const region={x:-1400,z:-2700,w:4100,h:4580}
 // The whole world with the strips, in the same proportions, for the map.
-export const world={x:-2500,z:-7850,w:15050,h:15050*region.h/region.w}
+export const world={x:-2600,z:-11300,w:20200,h:20200*region.h/region.w}
 const open=[{...region,h:4100},{...region,x:-700,w:760}]
 /** Whether one can go there, `edge` metres or more from where the open land ends. */
 export const inside=(x:number,z:number,edge=0)=>open.some(b=>x>=b.x+edge&&x<b.x+b.w-edge&&z>=b.z+edge&&z<b.z+b.h-edge)||onStrip(x,z,edge)
@@ -88,7 +88,7 @@ function mark(coords:number[][],value:number|string,width=0,add=false){
 // Roads take precedence over the water polygon.
 mark(town.river,solid)
 mark(town.stream,solid)
-// The rivers by Nelostie never freeze over. Their shores are no walls, which would stand across the bridges.
+// The rivers outside the town never freeze over. Their shores are no walls, which would stand across the bridges.
 for(const {coords} of waters)mark(coords,`rgb(${solid},0,0)`)
 // A raised path lies under the carriageways, so that the mouths crossing it stay level.
 for(const {line:{profile:{walk}},rows} of outlines)if(walk)mark([...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()],kerb)

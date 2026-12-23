@@ -3,7 +3,7 @@ import {nearDitch} from './ditches.js'
 import {drop} from './levels.js'
 import * as T from 'three/webgpu'
 import {abs,attribute,float,int,ivec2,min,mix,positionLocal,positionWorld,smoothstep,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
-import {EDGE,HALF,TOP,across,legs,waters} from './strips.js'
+import {EDGE,HALF,TOP,legAt,legs,photoAt,spot,waters} from './strips.js'
 import {frost,snow,white} from './season.js'
 
 import town from './town.js'
@@ -129,8 +129,6 @@ export function point(s:number,o=0){
 export const townBounds={x:-527.936,z:-2460.805,w:2260,h:3010.5}
 // The ground mesh, on a 5 m grid that keeps the town's vertices where they were.
 export const bounds={x:-1502.936,z:-2800.46,w:4320,h:4800}
-// Posts along the strip's longer leg, every 10 m.
-const STEPS=Math.ceil((legs[0].to-legs[0].from)/10)+2
 export function landCover(photo:HTMLImageElement){
   // Downsampled aerial mask for the distant woodland outside the CHM tree data.
   const canvas=document.createElement('canvas')
@@ -298,22 +296,19 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   // Placed by world position, so that the road verges can fade into the same ground.
   const within=(b:typeof bounds)=>{const p=positionWorld.xz.sub(vec2(b.x,b.z)).div(vec2(b.w,b.h));return vec2(p.x,p.y.oneMinus())}
   const place=within(townBounds),{x:u,y:v}=place
-  // The strips' photo has a leg in each third, 2 m a pixel, laid along its road, whose course the vertices read from a texture.
-  const course=new T.DataTexture(new Float32Array(legs.flatMap(l=>Array.from({length:STEPS},(_,i)=>across(l,l.from+i*10)))),STEPS,legs.length,T.RedFormat,T.FloatType)
-  course.needsUpdate=true
-  const {x:east,z:south}=positionWorld,up=south.lessThan(TOP+1),second=east.greaterThanEqual(legs[0].to),leg=up.select(int(2),second.select(int(1),int(0)))
-  const turned=leg.equal(int(1)),run=turned.select(south,east).sub(up.select(float(legs[2].from),second.select(float(legs[1].from),float(legs[0].from))))
-  const step=run.div(10).clamp(0,STEPS-1.001),before=int(step),road=mix(textureLoad(course,ivec2(before,leg)).r,textureLoad(course,ivec2(before.add(1),leg)).r,step.fract())
-  const onPhoto=vertexStage(vec2(run.div(2*stripPhoto.width),float(1).sub(turned.select(east,south).sub(road).add(HALF).div(2*HALF).clamp(.002,.998).add(float(leg)).div(legs.length))))
-  const aerial=positionWorld.z.lessThan(TOP-4).or(positionWorld.x.greaterThan(EDGE+7)).select(texture(stripMap,onPhoto),
-    u.greaterThan(0).and(u.lessThan(1)).and(v.greaterThan(0)).and(v.lessThan(1)).select(texture(map,place),texture(landMap,within(bounds))))
+  const ofTown=u.greaterThan(0).and(u.lessThan(1)).and(v.greaterThan(0)).and(v.lessThan(1)).select(texture(map,place),texture(landMap,within(bounds)))
+  // On the strips' photo each vertex brings its own place.
+  const beyond=positionWorld.z.lessThan(TOP-4).or(positionWorld.x.greaterThan(EDGE+7)).select(texture(stripMap,attribute<'vec2'>('photo','vec2')),ofTown)
   const turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb
-  const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g))
-  // As dark and warm as the plants that plants.ts sows on it, so that it does not shine through between them.
-  const summer=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77)).mul(mix(vec3(1,1,1),vec3(.74,.76,.42),green))
-  // Snow shades a little with the photo, so woods and clearings still read from afar.
-  const cover=mix(summer,white.mul(aerial.g.mul(.4).add(.78)),snow)
-  landMaterial.colorNode=cover
+  function covered(aerial:typeof ofTown){
+    const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g))
+    // As dark and warm as the plants that plants.ts sows on it, so that it does not shine through between them.
+    const summer=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77)).mul(mix(vec3(1,1,1),vec3(.74,.76,.42),green))
+    // Snow shades a little with the photo, so woods and clearings still read from afar.
+    return mix(summer,white.mul(aerial.g.mul(.4).add(.78)),snow)
+  }
+  const cover=covered(beyond),stripMaterial=new T.MeshStandardNodeMaterial({roughness:1})
+  landMaterial.colorNode=covered(ofTown);stripMaterial.colorNode=cover
   // The 5 m grid would cut the stream's waterline into saw teeth and miss the ditches, so cells near those get a 1.25 m
   // grid instead. Where that grid meets a coarse cell it follows the shared edge, so no seam opens.
   const n=4,fine=new Uint8Array(sx*sz)
@@ -362,25 +357,29 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   const spread=(gap:number)=>[...new Set([...[4.5,5.5,6.5,7.5,8.5,9.5,11,14,28].flatMap(v=>[-v,v]),...Array.from({length:2*HALF/gap+1},(_,i)=>gap*i-HALF)])].sort((a,b)=>a-b)
   const posts=spread(20),dense=spread(5)
   for(const [n,leg] of legs.entries())for(let from=leg.from;from<leg.to;from+=240){
-    const position:number[]=[],index:number[]=[],to=Math.min(leg.to,from+240)
-    if(!n&&to<=EDGE)continue
-    const wet=n===2&&waters.some(w=>w.coords.some(([x,z])=>x>from-10&&x<to+10&&Math.abs(z-across(leg,x))<HALF)),line=wet?dense:posts,step=wet?4:10
-    for(let u=n?from:Math.max(EDGE,from);;u=Math.min(to,Math.floor(u/step)*step+step)){
+    const position:number[]=[],photo:number[]=[],index:number[]=[],own:boolean[]=[],to=Math.min(leg.to,from+240),start=leg.from===2700?Math.max(EDGE,from):from
+    if(to<=start)continue
+    let wet=false
+    for(let u=start;u<=to&&!wet;u+=12)for(let v=-HALF;v<=HALF&&!wet;v+=12){const [x,z]=spot(leg,u,v);wet=waters.some(w=>w.depth(x,z)>-8)}
+    const line=wet?dense:posts,step=wet?4:10
+    for(let u=start;;u=Math.min(to,Math.floor(u/step)*step+step)){
       const row=position.length/3
       for(const v of line){
-        const w=across(leg,u)+v,[a,b]=n===1?[w,u]:[u,n?Math.min(w,TOP):w]
-        // It starts under the edge of the town's ground.
-        position.push(a,altitude(a,b)-drop.land-((n?b===TOP:u===EDGE)?.4:0),b)
+        const [x,w]=spot(leg,u,v),z=n===2?Math.min(w,TOP):w,mine=legAt(x,z)===leg
+        // It starts under the edge of the town's ground, and runs in under the leg that is nearer.
+        position.push(x,altitude(x,z)-drop.land-(z===TOP||x===EDGE?.4:mine?0:.6),z)
+        photo.push(...photoAt(leg,u,v));own.push(mine)
       }
       if(row)for(let i=1;i<line.length;i++){
         const a=row-line.length+i-1,b=row+i-1
-        index.push(...n===1?[a,b,a+1,a+1,b,b+1]:[a,a+1,b,b,a+1,b+1])
+        if(own[a]||own[a+1]||own[b]||own[b+1])index.push(...leg.turned?[a,b,a+1,a+1,b,b+1]:[a,a+1,b,b,a+1,b+1])
       }
       if(u===to)break
     }
-    const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(position,3)).setIndex(index)
+    if(!index.length)continue
+    const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(position,3)).setAttribute('photo',new T.Float32BufferAttribute(photo,2)).setIndex(index)
     geometry.computeVertexNormals()
-    const tile=new T.Mesh(geometry,landMaterial)
+    const tile=new T.Mesh(geometry,stripMaterial)
     tile.receiveShadow=true;tile.matrixAutoUpdate=false
     scene.add(tile)
   }

@@ -694,17 +694,17 @@ const atlas=el<HTMLCanvasElement>('atlas')
 atlas.height=Math.round(atlas.width*region.h/region.w)
 const help=el('description')
 put(help,'mapHint')
-const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000],['Nelostie',4600,-5070],['Loue',7950,-6800]] as const
+const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000],['Nelostie',4600,-5070],['Loue',7950,-6800],['Itäpuolentie',7000,-3560],['Nelostie',11300,-7800],['Ossauksentie',15800,-7960]] as const
 // The strips' photo lies along their roads, so it goes on the map in slices, those within `reach` metres of a point.
 function drawStrip(c:CanvasRenderingContext2D,x:number,z:number,reach:number){
-  for(const [n,leg] of legs.entries()){
+  for(const leg of legs){
     c.save()
-    // The second leg runs south: there the picture's width goes down the map.
-    if(n===1)c.transform(0,1,1,0,0,0)
-    // The third one starts at the edge of the town's.
-    if(n===2){c.beginPath();c.rect(leg.from,TOP-2e4,2e4,2e4);c.clip()}
-    const at=n===1?z:x
-    for(let u=Math.max(n?leg.from:EDGE+5,Math.floor((at-reach)/20)*20);u<Math.min(leg.to,at+reach);u+=20)c.drawImage(stripPhoto,(u-leg.from)/2,n*HALF,10,HALF,u,across(leg,u+10)-HALF,20.5,2*HALF)
+    // Nelostie's leg starts at the edge of the town's picture.
+    if(leg===legs[2]){c.beginPath();c.rect(leg.from,TOP-2e4,2e4,2e4);c.clip()}
+    // Where a leg runs south, the picture's width goes down the map.
+    if(leg.turned)c.transform(0,1,1,0,0,0)
+    const at=leg.turned?z:x
+    for(let u=Math.max(leg.from===2700?EDGE+5:leg.from,Math.floor((at-reach)/20)*20);u<Math.min(leg.to,at+reach);u+=20)c.drawImage(stripPhoto,leg.column+(u-leg.from)/2,leg.row*HALF,10,HALF,u,across(leg,u+10)-HALF,20.5,2*HALF)
     c.restore()
   }
 }

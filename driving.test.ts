@@ -337,6 +337,22 @@ test('one can drive from town along Nelostie, over both rivers, to the shop in L
   expect([[3078,-4314],[4600,-5170],[4600,-4700]].map(([x,z])=>pointBlocked(x,z))).toEqual([true,false,true])
 })
 
+test('one can drive the loop: up Itäpuolentie, over the dam and back down Nelostie to Loue',()=>{
+  const way=(road:string)=>town.roads.filter(([kind,name])=>name===road&&kind!=='trunk_link').flatMap(([,,coords])=>coords)
+  const up=way('Itäpuolentie').filter(([x,z])=>x>2690&&z<-2000),dam=way('Ossauksentie'),[x,z]=dam[0],end=dam[dam.length-1]
+  const meet=up.findIndex(([a,b])=>Math.hypot(a-x,b-z)<1),back=way('Nelostie').filter(([a])=>a>8000&&a<end[0]).reverse()
+  place(2680,-2370);vehicle.angle=1.95
+  follow([...up.slice(0,meet+1),...dam.slice(0,-1)])
+  // The turn onto Nelostie is sharp.
+  vehicle.speed=5
+  follow([end])
+  vehicle.speed=3
+  follow(back)
+  // At the dam the river stands on one side and lies far below on the other.
+  const deck=groundHeight(15350,-8031.4)
+  expect(deck).toBeGreaterThan(41)
+})
+
 test('every side road is paved out to its edges, flares included',()=>{
   const {x:left,z:top,w,h}=region
   const bare=outlines.flatMap(({line,rows})=>rows.filter(row=>row.w>1).flatMap(row=>[-1,1].map(side=>at(row,side*(row.w-.3)))

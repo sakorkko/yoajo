@@ -20,14 +20,14 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
   // The camcorder's picture is smaller than any that FSR starts from.
   const part=()=>look()?.tape?1:scale()
   function build(mirrors:boolean){
-    const style=look(),enlarge=part()<1,contacts=graphics.shadows!=='off',glow=graphics.glow==='on',key=[chosen.style,enlarge,contacts,glow,!style&&mirrors].join()
+    const style=look(),enlarge=part()<1,contacts=graphics.shadows!=='off',glow=graphics.glow==='on',key=[chosen.style,enlarge,contacts,glow,chosen.focus,!style&&mirrors].join()
     if(key===built)return
     built=key;aside?.dispose();aside=undefined;first?.dispose();last?.dispose();first=last=undefined;discard()
-    const drawn=style||enlarge||mirrors?passes.from(style):undefined
+    const drawn=style||enlarge||mirrors||chosen.focus?passes.from(style):undefined
     if(from!==drawn)from?.renderTarget.dispose()
     from=drawn
     if(!drawn)return
-    const print=style?develop(style,drawn,camera,contacts,glow):bare(drawn),sharp=enlarge?keep(new Upscale(texture(small.texture))) as unknown as T.Node<'vec4'>:print
+    const print=style?develop(style,drawn,camera,contacts,glow,chosen.focus):bare(drawn,chosen.focus),sharp=enlarge?keep(new Upscale(texture(small.texture))) as unknown as T.Node<'vec4'>:print
     if(enlarge)first=pipeline(print)
     last=pipeline(style?film(style,sharp):sharp)
   }

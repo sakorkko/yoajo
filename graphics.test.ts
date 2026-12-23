@@ -1,5 +1,5 @@
 import {beforeEach,expect,test} from 'vitest'
-import {automatic,choose,chooseAutomatic,choosePreset,chooseStyle,createJudge,graphics,judging,look,names,preset,presets,restore,settings} from './graphics.js'
+import {automatic,choose,chooseAutomatic,chooseFocus,choosePreset,chooseStyle,createJudge,graphics,judging,look,names,preset,presets,restore,settings} from './graphics.js'
 
 beforeEach(()=>{for(const key of ['yoajo.graphics','yoajo.graphics.auto','yoajo.perf'])localStorage.removeItem(key);restore()})
 
@@ -87,4 +87,13 @@ test('a picture style is the player’s own choice, which no preset touches',()=
   chooseStyle('noir');choosePreset('low');chooseAutomatic();chooseStyle('gone')
   expect(look.style).toBe('noir')
   expect(localStorage.getItem('yoajo.style')).toBe('noir')
+})
+
+test('depth of field is off until the player turns it on, and leaves the preset and the style alone',()=>{
+  expect(look.focus).toBe(false)
+  choosePreset('medium');chooseStyle('film');chooseFocus(true)
+  expect([look.focus,look.style,preset()]).toEqual([true,'film','medium'])
+  choosePreset('low');chooseStyle('own')
+  expect(look.focus).toBe(true)
+  expect(localStorage.getItem('yoajo.focus')).toBe('true')
 })

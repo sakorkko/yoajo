@@ -1,6 +1,6 @@
 import type * as T from 'three/webgpu'
 import {graph,note,summary} from './frames.js'
-import {automatic,choose,chooseBars,chooseStyle,chooseAutomatic,choosePreset,createJudge,graphics,judging,look,names,preset,presets,scale,settings,styles} from './graphics.js'
+import {automatic,choose,chooseBars,chooseFocus,chooseStyle,chooseAutomatic,choosePreset,createJudge,graphics,judging,look,names,preset,presets,scale,settings,styles} from './graphics.js'
 import {apply,decimal,put,t,type Key} from './i18n.js'
 
 // The graphics screen: a panel beside the running game, with a row for each entry of graphics.ts and how the frames are
@@ -48,9 +48,10 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
     const {name:label,weight,choices}=settings[name],shown=row(label,Object.entries(choices) as [string,Key][],value=>{choose(name,value);show()},weight)
     return ()=>shown(graphics[name])
   })
+  const showFocus=row('focus',[['off','off'],['on','on']],value=>{chooseFocus(value==='on');show()},'slight')
   const showBars=row('bars',[['off','off'],['on','on']],value=>{chooseBars(value==='on');show()})
   function show(){
-    showStyle(look.style);showBars(look.bars?'on':'off');document.body.classList.toggle('bars',look.bars)
+    showStyle(look.style);showBars(look.bars?'on':'off');showFocus(look.focus?'on':'off');document.body.classList.toggle('bars',look.bars)
     const now=preset()??'own'
     showPreset(automatic?'auto':now);for(const row of rows)row()
     // The game's own style has no glow to spend time on.

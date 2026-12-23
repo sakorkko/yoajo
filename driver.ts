@@ -5,7 +5,7 @@ import {only} from './season.js'
 
 // Whoever drives the player's car: one of the townspeople's figures, seated once on the CPU with both hands on the
 // steering wheel. Only the arms are posed again, when the wheel has turned. In a speed camera's picture, and nowhere
-// else, the right hand holds a phone to the ear.
+// else, the hand towards the middle of the car holds a phone to the ear, clear of the windscreen's pillar.
 
 type Point=readonly [x:number,y:number,z:number]
 /** The hips and the middle of the steering wheel, in the ride's glb space. */
@@ -74,12 +74,12 @@ export function createDriver(ride:T.Group,{hips,wheel}:Seat){
 
   const lean=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),LEAN),seat=vec(hips),neck=new T.Vector3(0,1.5,0)
   // The head stays level and leans on the phone.
-  const nod=new T.Quaternion().setFromEuler(new T.Euler(-LEAN*.8,0,-.1))
+  const inner=hips[0]>0?-1:1,nod=new T.Quaternion().setFromEuler(new T.Euler(-LEAN*.8,0,-.1*inner))
   const onBody=(p:T.Vector3)=>{p.y-=.9;return p.multiplyScalar(SIZE).applyQuaternion(lean).add(seat)}
   const onHead=(p:T.Vector3)=>onBody(p.sub(neck).applyQuaternion(nod).add(neck))
   const arm=(side:number,to:T.Vector3,pole:T.Vector3)=>reach(onBody(new T.Vector3(side*.215,1.4,0)),to,pole,.27*SIZE,.305*SIZE)
   const leg=(side:number)=>reach(onBody(new T.Vector3(side*.092,.9,0)),seat.clone().add(new T.Vector3(side*.12,-.3,-.68)),new T.Vector3(0,1,-.3),.42*SIZE,.43*SIZE)
-  const calling=arm(1,onHead(new T.Vector3(.158,1.56,-.03)),new T.Vector3(.25,-1,-.5)),legs=[leg(-1),leg(1)]
+  const calling=arm(inner,onHead(new T.Vector3(.158*inner,1.56,-.03)),new T.Vector3(.25*inner,-1,-.5)),legs=[leg(-1),leg(1)]
   const steering=(side:number,turn:number)=>{
     const a=(side<0?2.75:.39)-turn
     return arm(side,hub.clone().addScaledVector(new T.Vector3(1,0,0),RIM*Math.cos(a)).addScaledVector(upright,RIM*Math.sin(a)).addScaledVector(column,.03),new T.Vector3(side*.35,-1,.1))
@@ -114,20 +114,20 @@ export function createDriver(ride:T.Group,{hips,wheel}:Seat){
   // What is seen in the picture, and what is seen at all other times instead.
   const call:T.Object3D[]=[],drive:T.Object3D[]=[]
   const arms=(['winter','summer'] as const).map(season=>{
-    const part=dressed(season),body=part(Limb.body,Limb.legL,Limb.legR,Limb.head),left=part(Limb.armL),right=part(Limb.armR),raised=part(Limb.armR),clothes=new T.Group()
+    const part=dressed(season),body=part(Limb.body,Limb.legL,Limb.legR,Limb.head),left=part(Limb.armL),right=part(Limb.armR),raised=part(inner>0?Limb.armR:Limb.armL),clothes=new T.Group()
     for(const p of [body,left,right])pose(p,steering(-1,0),steering(1,0))
     pose(raised,calling,calling)
     mesh(body.geometry,clothes);call.push(mesh(raised.geometry,clothes))
     const hands=[left,right].map(({geometry})=>mesh(geometry,clothes))
     // The bounds of these are those of their first pose.
     for(const hand of hands)hand.frustumCulled=false
-    drive.push(hands[1])
+    drive.push(hands[inner>0?1:0])
     driver.add(clothes);only(clothes,season==='winter')
     return [left,right]
   }).flat()
   const phone=new T.Mesh(new T.BoxGeometry(.018,.17,.08),new T.MeshStandardMaterial({color:0x9298a0,roughness:.5}))
-  phone.position.copy(onHead(new T.Vector3(.132,1.63,-.05)));phone.scale.setScalar(SIZE)
-  phone.quaternion.setFromEuler(new T.Euler(.35,.75,.12)).premultiply(nod).premultiply(lean)
+  phone.position.copy(onHead(new T.Vector3(.132*inner,1.63,-.05)));phone.scale.setScalar(SIZE)
+  phone.quaternion.setFromEuler(new T.Euler(.35,.75*inner,.12*inner)).premultiply(nod).premultiply(lean)
   driver.add(phone);call.push(phone)
   const hold=(on:boolean)=>{
     for(const o of call)o.visible=on

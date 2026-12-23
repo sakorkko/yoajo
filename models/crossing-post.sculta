@@ -1,0 +1,27 @@
+# uses parts/train.sculta
+# The post of a half-barrier crossing, in metres: the approaching driver looks along +Y at its front, and the boom, a model
+# of its own, turns about (-0.1, 0.3, 1.02) behind it. Lights: two red ones side by side and a white one below.
+def warn(m) = m | mat("post_yellow", color=(.85, .42, .02), roughness=.5)
+def edge(m) = m | mat("post_red", color=(.6, .02, .015), roughness=.5)
+def galv(m) = m | mat("post_galv", color=(.42, .45, .46), metallic=.45, roughness=.5) | smooth(30)
+foot = box(.5, .55, .5, z0=-.42) | bevel(vertical, .04, 1) | mat("post_concrete", color=(.38, .38, .36), roughness=.9)
+cabinet = galv(box(.36, .42, 1.05, z0=.06) | bevel(vertical, .03, 1) | add(box(.42, .48, .05, z0=1.1)))
+door = dark(box(.28, .01, .8, at=(0, -.212, .6)) | cut(box(.26, .1, .78, at=(0, -.212, .6))))
+mast = galv(cyl(.05, 2.5, segs=14, at=(.0, .1, 2.35)) | add(cyl(.03, .3, axis=y, segs=8, at=(0, 0, 3.02))) | add(cyl(.03, .15, axis=y, segs=8, at=(0, .02, 2.3))))
+bell = galv(revolve([(0, 3.62), (.05, 3.6), (.15, 3.66), (.17, 3.71), (.12, 3.77), (.04, 3.8), (0, 3.8)], segs=18) | move(0, .1, 0))
+_arm = box(1.1, .02, .15)
+_cross = _arm | rot(0, 32, 0) | add(_arm | rot(0, -32, 0))
+crossEdge = edge(_cross | move(0, -.1, 3.05))
+_in = box(1.05, .02, .09)
+cross = warn(_in | rot(0, 32, 0) | add(_in | rot(0, -32, 0)) | move(0, -.112, 3.05))
+# A rounded triangle, point down, with a hood over every light.
+_board = frontView([(-.33, 2.66), (.33, 2.66), (.43, 2.55), (.4, 2.4), (.13, 2.02), (-.13, 2.02), (-.4, 2.4), (-.43, 2.55)], -.1, -.06)
+board = dark(_board)
+rim = galv(frontView([(-.34, 2.68), (.34, 2.68), (.45, 2.56), (.42, 2.39), (.14, 2.0), (-.14, 2.0), (-.42, 2.39), (-.45, 2.56)], -.06, -.045))
+_hood = pipe(.122, .112, .18) | rot(90, 0, 0) | cut(box(.3, .3, .14, z0=-.2)) | move(0, -.18, 0)
+hoods = dark(both(_hood | move(.21, 0, 2.5)) | add(_hood | move(0, 0, 2.2)))
+# How high the wires over the track let a load be.
+plateEdge = edge(box(.62, .02, .3, at=(0, -.1, 1.76)))
+plate = warn(box(.57, .02, .25, at=(0, -.108, 1.76)))
+def _bar(x0, z0, w, h) = box(w, .01, h, at=(x0 + w / 2, -.121, 1.68 + z0 + h / 2))
+figures = dark(_bar(-.24, .14, .1, .025) | add([_bar(-.24, .075, .1, .025), _bar(-.24, 0, .1, .025), _bar(-.24, .075, .025, .09), _bar(-.165, 0, .025, .1), _bar(-.115, -.025, .025, .05), _bar(-.06, .05, .025, .115), _bar(-.06, .05, .11, .025), _bar(.01, 0, .025, .165), _bar(.09, 0, .025, .11), _bar(.145, 0, .025, .1), _bar(.2, 0, .025, .1), _bar(.09, .085, .135, .025)]))

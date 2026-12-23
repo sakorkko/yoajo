@@ -11,8 +11,8 @@ import {rinse} from './wetness.js'
 import town from './town.js'
 
 // The Oulu–Rovaniemi railway past Tervola station: the main line south to north, its siding and the yard track as in OSM.
-// Siltatie runs under it and Kaisajoki too. North of the town only what lies within sight of Nelostie is drawn, up to where
-// Ossauksentie crosses over it.
+// Siltatie runs under it and Kaisajoki too, and Ossauksentie over it. At either end it goes on until nobody can see it end, and
+// so it does past the edges of the drawn land.
 type Station={x:number,z:number,nx:number,nz:number,along:number,y:number,bridged:boolean}
 
 // The two bridges from OSM, south to north along the main line. `s` runs along a bridge from its middle and `o` to the
@@ -31,7 +31,8 @@ const smoothstep=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x
 const spot=({x,z,ux,uz}:Bridge,s:number,o:number):[number,number]=>[x+s*ux-o*uz,z+s*uz+o*ux]
 
 // A station every 5 m at the formation's height, which follows the graded survey but runs level over the bridges.
-const tracks=town.railway.map(coords=>{
+/** Every track as drawn, the main line first. */
+export const tracks=town.railway.map(coords=>{
   const rows:Station[]=[]
   let along=0
   for(let i=1;i<coords.length;i++){
@@ -46,6 +47,10 @@ const tracks=town.railway.map(coords=>{
     const end=rows.findIndex((r,j)=>j>i&&!r.bridged),a=rows[i-1],b=rows[end]
     for(let j=i;j<end;j++)rows[j].y=a.y+(b.y-a.y)*(rows[j].along-a.along)/(b.along-a.along)
   }
+  // Out of the town the survey sinks into the stream valleys, which the line crosses on a level bank: no steeper than 1 in 80.
+  const fall=(rows:Station[])=>{let y=-Infinity,at=0;return rows.map(r=>{y=Math.max(r.y,y-Math.abs(r.along-at)/80);at=r.along;return y})}
+  const south=fall(rows),north=fall(rows.toReversed()).reverse()
+  rows.forEach((r,i)=>r.y+=(Math.min(south[i],north[i])-r.y)*handover(r.x,r.z))
   const ys=rows.map(({x,z},i)=>{
     // The strips' survey is coarser, so there the bed runs smoother and stands clear of the ground.
     const out=handover(x,z),reach=2+Math.round(6*out),near=rows.slice(Math.max(0,i-reach),i+reach+1),mean=near.reduce((sum,r)=>sum+r.y,0)/near.length+.5*out
@@ -87,12 +92,10 @@ export const onRailway=(x:number,z:number)=>bed.has(cell(x,z))||railwayHeight(x,
 
 // Masts of the overhead line every 55 m, on the east side but behind the platform and clear of the bridges. Where a road
 // crosses over the line its wires hang low from the bridge instead.
-const masts=[main,...tracks.slice(3)].flatMap(track=>{
-  const low=track.find(r=>Math.hypot(r.x-underpass.x,r.z-underpass.z)<=2.6)
-  return track.filter((row,i)=>row===low||i%11===4&&!row.bridged&&!(low&&Math.abs(row.along-low.along)<14)).map(row=>({row,low:row===low}))
-}).map(({row,low})=>{
+const under=main.find(r=>Math.hypot(r.x-underpass.x,r.z-underpass.z)<=2.6)
+const masts=main.filter((row,i)=>row===under||i%11===4&&!row.bridged&&!(under&&Math.abs(row.along-under.along)<14)).map(row=>{
   const out=platforms.some(p=>Math.hypot(p.x+p.ux*p.length/2-row.x,p.z+p.uz*p.length/2-row.z)<p.length/2+5)?5.4:3.1
-  return {row,low,out,x:row.x+out*row.nx,z:row.z+out*row.nz}
+  return {row,low:row===under,out,x:row.x+out*row.nx,z:row.z+out*row.nz}
 })
 export const railwaySolids=masts.filter(m=>!m.low).map(({x,z}):Solid=>[x,z,.4,.4])
 

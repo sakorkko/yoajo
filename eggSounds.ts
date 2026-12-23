@@ -17,14 +17,14 @@ export function hush(on:boolean){
   muted=on
   if(context)master.gain.setTargetAtTime(+!on,context.currentTime,.03)
 }
-/** A bell-like note: `at` seconds from now, fading over `fade` seconds. */
-function bell(pitch:number,level:number,at=0,fade=.5){
+/** A bell-like note: `at` seconds from now, fading over `fade` seconds, through `to` if given. */
+export function bell(pitch:number,level:number,at=0,fade=.5,to?:AudioNode){
   const {audio,out}=ear(),from=audio.currentTime+at
   for(const [ratio,share] of [[1,1],[2.76,.35],[5.4,.12]]){
     const tone=audio.createOscillator(),gain=audio.createGain()
     tone.frequency.value=pitch*ratio
     gain.gain.setValueAtTime(0,from);gain.gain.linearRampToValueAtTime(level*share,from+.004);gain.gain.exponentialRampToValueAtTime(1e-4,from+fade)
-    tone.connect(gain).connect(out)
+    tone.connect(gain).connect(to??out)
     tone.start(from);tone.stop(from+fade)
   }
 }

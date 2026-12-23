@@ -1,0 +1,20 @@
+# Shared parts of the trains, in metres: Z-up, front towards +Y, origin between the rail heads at the vehicle's middle.
+def green(m) = m | mat("train_green", color=(.03, .4, .05), metallic=.1, roughness=.34) | smooth(30)
+def pale(m) = m | mat("train_pale", color=(.6, .61, .6), metallic=.1, roughness=.36) | smooth(30)
+def grey(m) = m | mat("train_grey", color=(.2, .205, .22), metallic=.25, roughness=.45) | smooth(30)
+def under(m) = m | mat("train_under", color=(.045, .05, .056), metallic=.2, roughness=.75) | smooth(30)
+def dark(m) = m | mat("train_dark", color=(.012, .013, .016), roughness=.7)
+def steel(m) = m | mat("train_steel", color=(.26, .27, .29), metallic=.6, roughness=.45) | smooth(30)
+def glass(m) = m | mat("train_glass", color=(.014, .02, .028), metallic=.3, roughness=.08) | smooth(30)
+# Windows with the lights on behind them, some with a blind half down; they go dark by day.
+def lit(m) = m | mat("train_lit", color=(.05, .06, .07), metallic=.2, roughness=.12, emissive=(1, .66, .33))
+def dim(m) = m | mat("train_dim", color=(.05, .06, .07), metallic=.2, roughness=.12, emissive=(.5, .3, .14))
+def both(m) = m | mirror(x)
+def ends(m) = m | mirror(y)
+# Outlines seen from the front, (x, z), and from the side, (y, z), as prisms through the vehicle.
+def frontView(poly, y0, y1) = extrude2d(poly, -y1, -y0) | rot(90, 0, 0)
+def sideView(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
+# The skin moved out by about d on every side of a body whose half width is w and half length l, for what is stuck on it.
+def proud(m, d, w, l) = m | move(0, 0, -2.6) | scale(1 + d / w, 1 + d / l, 1 + d / 1.8) | move(0, 0, 2.6)
+# Buffers and the coupling between two vehicles; l is how far out the buffer heads are.
+def buffers(l) = steel(ends(both(cyl(.075, .42, axis=y, segs=10, at=(.89, l - .3, 1.06)) | add(cyl(.225, .05, axis=y, segs=16, at=(.89, l - .025, 1.06)))) | add(box(.12, .5, .16, at=(0, l - .28, 1.0)))))

@@ -168,7 +168,7 @@ export function tinted(root:Object3D,color:number){
 
 // Sculta props built by `pnpm models` from models/*.sculta. Opaque solid-colour parts bake into the
 // shared vertex-attribute material; special named or transparent materials keep their own entry.
-async function load(name:string){
+export async function load(name:string){
   const {scene}=await glb(name)
   const parts=new Map<Material,BufferGeometry[]>()
   scene.updateMatrixWorld()

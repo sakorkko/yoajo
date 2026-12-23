@@ -32,6 +32,8 @@ import type {RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
 import {addPeople} from './peopleModel.js'
 import {trials} from './trials.js'
+import {stepTrains} from './train.js'
+import {trainSound} from './trainSound.js'
 import {drifting} from './driftHud.js'
 import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
@@ -200,10 +202,12 @@ scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpd
 // The far corners of a wide view lie well past camera.far.
 const attachNear=nearby(scene,1.7*camera.far)
 const arrival=createArrival(el('space'),streetLamps.map(lamp=>lamp.foot))
+// Draws the trains, once they are loaded.
+let drawTrains=()=>{}
 function draw(){
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
   const eye=arrival.on?v.pos:camera.position
-  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);renderer.render(scene,camera)
+  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);drawTrains();renderer.render(scene,camera)
 }
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
@@ -212,7 +216,7 @@ const herd=addReindeer(scene,models.reindeer),townspeople=addPeople(scene,models
 const eggs=addEggs(scene,models,move)
 // The trials' gates and ghost and the speed cameras' flash come after this: they stay lit by day.
 fadeAll(scene)
-const flashSpeeders=addSpeedCameras(scene,models)
+const flashSpeeders=addSpeedCameras(scene,models),hearTrains=trainSound()
 const trial=trials(scene,move),scoreDrift=drifting()
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
@@ -1016,8 +1020,13 @@ function render(dt:number){
   const tuning=mode.open==='garage',mounted=!walker.active
   let travelled=0,driven=0,engine=v.ride.engine(v,input)
   if(!tuning){
+    const left=strays()
+    for(const p of stepTrains(dt,v,walker,left,drivers.cars)){
+      p.leave(p.pos,p.angle)
+      p.model?.group.position.copy(p.pos)
+    }
     // Traffic stops for whoever is on the road, reindeer too.
-    const left=strays(),out=[...townspeople.crossing,...herd.deer]
+    const out=[...townspeople.crossing,...herd.deer]
     if(walker.active){
       radarScale=NEAR
       const forward=Number(gas)-Number(brake)
@@ -1111,7 +1120,7 @@ function render(dt:number){
   const skidding=v.ride.smokes&&mounted&&!tuning&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
   lightning(dt,camera);sky.update(camera,dt);carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
   drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,perf)
-  if(!tuning)secrets(dt)
+  if(!tuning){secrets(dt);hearTrains(dt,camera)}
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
   spray(v,contacts,drivers.cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
@@ -1157,3 +1166,4 @@ if(location.hash==='#uutta'){
   history.replaceState(null,'',location.pathname+location.search)
   mode.show('map');(el('news') as HTMLDetailsElement).open=true;el('news').scrollIntoView()
 }
+import('./trainModel.js').then(m=>m.addTrains(scene,renderer,camera)).then(drawn=>drawTrains=drawn).catch(console.error)

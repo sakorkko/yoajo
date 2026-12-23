@@ -1,4 +1,5 @@
 import {altitude,shore} from './elevation.js'
+import {detail} from './detail.js'
 import {nearDitch} from './ditches.js'
 import {drop} from './levels.js'
 import * as T from 'three/webgpu'
@@ -264,8 +265,8 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   }
   const map=makeAerial(photo),landMap=makeAerial(landPhoto),stripMap=makeAerial(stripPhoto)
   const {w,h,x,z}=bounds
-  // 5 m between vertices, fine enough to follow the banks the roads are graded into, and 20 m in the tiles away from
-  // roads and shores. The frustum-culled tiles share one vertex and normal buffer, so normals stay seamless at their edges.
+  // 5 m between vertices, fine enough to follow the banks beside the roads, and 20 m in the tiles away from roads and shores
+  // where the ground is no rougher than the 10 m survey. The frustum-culled tiles share one vertex and normal buffer, so normals stay seamless at their edges.
   const sx=w/5,sz=h/5,cells=48,cols=sx/cells,rows=sz/cells,stride=sx+1,far=4
   const near=new Set<number>()
   for(const line of [town.river,town.stream,town.route,...roads.map(r=>r.coords)])for(let i=1;i<line.length;i++){
@@ -275,6 +276,8 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
       if(tx<cols)near.add(Math.floor((az+(bz-az)*k/steps+dz-z)/5/cells)*cols+tx)
     }
   }
+  for(let i=0;i<cols*rows;i++)for(let k=0;k<144&&!near.has(i);k++)
+    if(Math.abs(detail(x+(i%cols*12+k%12+.5)*20,z+(Math.floor(i/cols)*12+Math.floor(k/12)+.5)*20))>.5)near.add(i)
   const stepOf=(tx:number,ty:number)=>near.has(ty*cols+tx)?1:far
   const pos=new T.BufferAttribute(new Float32Array(stride*(sz+1)*3),3)
   const tiles:{idx:number[],box:T.Box3}[]=[],at=new T.Vector3()
@@ -324,7 +327,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   }
   const cover=covered(beyond),stripMaterial=new T.MeshStandardNodeMaterial({roughness:1})
   landMaterial.colorNode=covered(ofTown);stripMaterial.colorNode=cover
-  // The 5 m grid would cut the stream's waterline into saw teeth and miss the ditches, so cells near those get a 1.25 m
+  // The 5 m grid would cut the stream's waterline into saw teeth and miss the bigger roads' ditches, so cells near those get a 1.25 m
   // grid instead. Where that grid meets a coarse cell it follows the shared edge, so no seam opens.
   const n=4,fine=new Uint8Array(sx*sz)
   for(let iz=0;iz<sz;iz++)for(let ix=0;ix<sx;ix++){
@@ -368,9 +371,9 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     tile.matrixAutoUpdate=false
     scene.add(tile)
   }
-  // The strips: rows across the road every 10 m with a post every 20 m, as surveyed, closer where it is graded into the land and all over by water.
-  const spread=(gap:number)=>[...new Set([...[4.5,5.5,6.5,7.5,8.5,9.5,11,14,28].flatMap(v=>[-v,v]),...Array.from({length:2*HALF/gap+1},(_,i)=>gap*i-HALF)])].sort((a,b)=>a-b)
-  const posts=spread(20),dense=spread(5)
+  // The strips: rows across the road every 5 m with a post every 10 m, closer beside it for its slopes and ditches and all over by water.
+  const spread=(gap:number)=>[...new Set([...[4.5,5.5,6.5,7.5,8.5,9.5,11,12.5,14,16,18,22,25,35].flatMap(v=>[-v,v]),...Array.from({length:2*HALF/gap+1},(_,i)=>gap*i-HALF)])].sort((a,b)=>a-b)
+  const posts=spread(10),dense=spread(5)
   // Whether water lies on the tile that starts at `from`.
   const isWet=(leg:Leg,from:number)=>{
     for(let u=from;u<=Math.min(leg.to,from+240);u+=12)for(let v=-HALF;v<=HALF;v+=12){const [x,z]=spot(leg,u,v);if(waters.some(w=>w.depth(x,z)>-8))return true}
@@ -384,7 +387,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     yield
     const before=wet&&from>leg.from&&isWet(leg,from-240),after=wet&&isWet(leg,from+240)
     yield
-    const line=wet?dense:posts,step=wet?4:10
+    const line=wet?dense:posts,step=wet?4:5
     for(let u=start;;u=Math.min(to,Math.floor(u/step)*step+step)){
       const row=position.length/3
       for(const v of line){

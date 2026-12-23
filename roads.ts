@@ -17,8 +17,8 @@ export type Profile={
   dashes?:[number,number],lines?:[left:number,right:number],paint:number,
   // Width of a raised path behind a .2 m kerb along the left of the way.
   walk?:number,
-  // How deep the ditches beside the way are.
-  ditch?:number,
+  // Whether it has ditches, whose banks nobody mows.
+  ditch?:boolean,
 }
 const make=(base:Profile,change:Partial<Profile>):Profile=>({...base,...change})
 
@@ -29,18 +29,18 @@ export const kurjentie=make(keskustie,{half:3.6})
 // The section north of the centre, from the stream to the roundabout.
 export const keskustieNorth=make(keskustie,{half:3.88,dashes:[3,9]})
 // B: regional road, gravel shoulders and mown grass.
-const regional:Profile={half:3.6,shoulder:.5,verge:2,surface:'asphalt',tint:[.9,.92,.95],edge:gritted,ragged:.03,rank:5,paint:.75,ditch:.6}
+const regional:Profile={half:3.6,shoulder:.5,verge:2,surface:'asphalt',tint:[.9,.92,.95],edge:gritted,ragged:.03,rank:5,paint:.75,ditch:true}
 // Nelostie: a trunk road whose asphalt runs on past its edge lines, with one-way carriageways either side of the medians at Kuksa.
-const trunk=make(regional,{half:4.4,shoulder:.6,verge:2.5,tint:[.92,.94,.97],rank:5.5,dashes:[3,12],lines:[3.6,3.6],paint:.9,ditch:.8})
+const trunk=make(regional,{half:4.4,shoulder:.6,verge:2.5,tint:[.92,.94,.97],rank:5.5,dashes:[3,12],lines:[3.6,3.6],paint:.9,ditch:true})
 // Its older, paler asphalt from Loue on to Peura.
 const trunkOld=make(trunk,{tint:[1.16,1.17,1.18]})
-export const carriageway=make(trunk,{ditch:.5,half:3.6,shoulder:.3,dashes:undefined,lines:[3.3,3.3]})
+export const carriageway=make(trunk,{half:3.6,shoulder:.3,dashes:undefined,lines:[3.3,3.3]})
 // Keskustie south of its last edge lines: narrower, pale and unpainted.
 const keskustieSouth=make(regional,{half:3.1,shoulder:.25,tint:[1.35,1.32,1.27],ragged:.08,paint:0})
 // Lehmikummuntie through the forest east of its lamps, where no line is painted.
 export const lehmikummuntieEast=make(regional,{rank:4.6,shoulder:.3,paint:0})
 // The regional road's gravel, from the forest east of the town to Kivalontie: wide, pale and dusty.
-export const gravelRoad=make(regional,{rank:4.6,half:3.7,shoulder:.5,surface:'gravel',tint:[2.75,2.3,1.75],edge:[2.2,1.85,1.3],ragged:.12,paint:0,ditch:.75})
+export const gravelRoad=make(regional,{rank:4.6,half:3.7,shoulder:.5,surface:'gravel',tint:[2.75,2.3,1.75],edge:[2.2,1.85,1.3],ragged:.12,paint:0})
 // D: residential street: no kerb, shoulder or markings, only a worn edge the grass grows over.
 const residential:Profile={half:2.4,shoulder:.2,verge:1.5,surface:'asphalt',tint:[1.6,1.53,1.36],edge:worn,ragged:.12,rank:4,paint:0}
 const street=(width:number,change:Partial<Profile>={})=>make(residential,{half:width/2,...change})
@@ -60,7 +60,7 @@ const itapuolentieNorth=make(regional,{tint:[1.42,1.38,1.31],dashes:[3,12],lines
 const ossauksentie=make(regional,{half:3.3,shoulder:.35,verge:1.6,tint:[1.45,1.4,1.33],ragged:.07,lines:[3.1,3.1],paint:.2}),ossauksentieNew=make(ossauksentie,{half:3.5,tint:[1.05,1.05,1.07],ragged:.03,lines:[3.25,3.25],paint:.5})
 const named:Record<string,Profile>={
   Ossauksentie:ossauksentie,Louentie:make(regional,{half:3,shoulder:.3,verge:1.6,tint:[1.35,1.31,1.25],ragged:.08,paint:0}),
-  Kätkävaarantie:make(regional,{half:2.75,shoulder:.3,tint:[1.3,1.28,1.24],ragged:.08,paint:0}),Liimatantie:make(regional,{half:2.4,shoulder:.3,verge:1.6,tint:[1.5,1.44,1.36],ragged:.1,paint:0,ditch:.45}),
+  Kätkävaarantie:make(regional,{half:2.75,shoulder:.3,tint:[1.3,1.28,1.24],ragged:.08,paint:0}),Liimatantie:make(regional,{half:2.4,shoulder:.3,verge:1.6,tint:[1.5,1.44,1.36],ragged:.1,paint:0}),
   Kivalontie:make(regional,{half:3.2,shoulder:.3,tint:[1.45,1.4,1.33],ragged:.08,paint:0}),
   Itäpuolentie:make(regional,{tint:[1.5,1.31,1.28],dashes:[3,9],lines:[3.35,3.35],paint:.45}),
   Lehmikummuntie:make(regional,{rank:4.6,shoulder:.3,lines:[3.3,3.3]}),
@@ -81,13 +81,13 @@ const named:Record<string,Profile>={
   Annalantie:street(5.2,{tint:mid}),Lainranta:street(4.6,{tint:[1,1,1]}),Hermannintie:street(4.5,{tint:[1,1,1]}),Marjamiehentie:street(5.2,{tint:mid}),Kiviahontie:street(5.6,{tint:mid}),Tervolahovi:street(5,{tint:[1.5,1.45,1.35]}),
 }
 // C: the causeway to the bridge, whose lanes run on over it, and Siltatie east of the roundabout.
-export const causeway=make(regional,{ditch:0,half:3.2,shoulder:.3,verge:.8,tint:[1.05,1.05,1.03],lines:[3.05,0],walk:2.8})
+export const causeway=make(regional,{ditch:false,half:3.2,shoulder:.3,verge:.8,tint:[1.05,1.05,1.03],lines:[3.05,0],walk:2.8})
 // Paakkolantie has such a path north of Asemantie too. West of it Siltatie's runs apart from the road.
-const paakkolantie=make(causeway,{half:3.3,walk:2.6,tint:[1.5,1.48,1.43],lines:undefined,paint:0,rank:4.5}),siltatieWest=make(causeway,{half:3.6,shoulder:.4,verge:2,walk:undefined,lines:[3.2,3.2],rank:4.7,ditch:.6})
-const siltatie=make(regional,{ditch:0,rank:4.7,half:3.7,shoulder:.3,dashes:[3,9]})
+const paakkolantie=make(causeway,{half:3.3,walk:2.6,tint:[1.5,1.48,1.43],lines:undefined,paint:0,rank:4.5}),siltatieWest=make(causeway,{half:3.6,shoulder:.4,verge:2,walk:undefined,lines:[3.2,3.2],rank:4.7,ditch:true})
+const siltatie=make(regional,{ditch:false,rank:4.7,half:3.7,shoulder:.3,dashes:[3,9]})
 // The one-way legs between the splitters, and what lies under the route's and the roundabout's own meshes:
 // the ring and the north arm's legs.
-const leg=make(regional,{ditch:0,half:3.1,shoulder:.3,verge:1.2}),ring=make(leg,{shoulder:0,verge:0,rank:9})
+const leg=make(regional,{ditch:false,half:3.1,shoulder:.3,verge:1.2}),ring=make(leg,{shoulder:0,verge:0,rank:9})
 const kinds:Record<string,Profile>={trunk,trunk_link:carriageway,secondary:ring,tertiary:regional,residential,unclassified:yard,service:yard,cycleway:path,footway}
 const legs=new Set(town.roads.filter(([kind,name,c])=>['Keskustie','Siltatie'].includes(name)&&c.every(([x,z])=>Math.hypot(x-929.6,z-314.1)<57)))
 

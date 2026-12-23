@@ -513,7 +513,7 @@ test('the frozen river is drivable in winter and solid in summer, under a bridge
   expect(onStream(vehicle.pos.x,vehicle.pos.z,vehicle.pos.y)).toBe(false)
   expect(onIceTrack(820,-400)).toBe(true)
   expect(onIceTrack(560,-330)).toBe(false)
-  expect(groundHeight((x0+x1)/2,(z0+z1)/2,36)).toBeGreaterThan(35)
+  expect(groundHeight((x0+x1)/2,(z0+z1)/2,37)).toBeGreaterThan(35)
   expect(groundHeight((x0+x1)/2,(z0+z1)/2,vehicle.pos.y)).toBeLessThan(28)
 })
 

@@ -52,8 +52,8 @@ export const tracks=town.railway.map(coords=>{
   const south=fall(rows),north=fall(rows.toReversed()).reverse()
   rows.forEach((r,i)=>r.y+=(Math.min(south[i],north[i])-r.y)*handover(r.x,r.z))
   const ys=rows.map(({x,z},i)=>{
-    // The strips' survey is coarser, so there the bed runs smoother and stands clear of the ground.
-    const out=handover(x,z),reach=2+Math.round(6*out),near=rows.slice(Math.max(0,i-reach),i+reach+1),mean=near.reduce((sum,r)=>sum+r.y,0)/near.length+.5*out
+    // The strips' ground is drawn coarser, so there the bed runs smoother and stands clear of it.
+    const out=handover(x,z),reach=2+Math.round(6*out),near=rows.slice(Math.max(0,i-reach),i+reach+1),mean=near.reduce((sum,r)=>sum+r.y,0)/near.length+.25*out
     // Under Ossauksentie the ground is dug lower than the bed, or its coarse triangles would show through the ballast.
     const y=Math.hypot(x-underpass.x,z-underpass.z)<60?Math.max(mean,underpass.bed):mean
     const crossing=crossings.find(at=>Math.hypot(x-at.x,z-at.z)<50)

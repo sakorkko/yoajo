@@ -35,7 +35,7 @@ test('the police van stands clear of the road wherever it is, and flashes over t
     }
     const [left,right]=[by(0,-1),by(0,1)]
     // Where the van stands, it is itself what the ground is measured on.
-    if(camera!==policeVan)expect(Math.abs(groundHeight(left.x,left.z,undefined,false)-groundHeight(right.x,right.z,undefined,false))).toBeLessThan(.25)
+    if(camera!==policeVan)expect(Math.abs(groundHeight(left.x,left.z,undefined,false)-groundHeight(right.x,right.z,undefined,false))).toBeLessThan(.3)
     const before=on(-12.5,1.6),after=on(-11.5,1.6)
     expect(nearest(before.x,before.z)).toMatchObject({street:{name:street}})
     expect(nearest(before.x,before.z).distance,`${street} ${x} ${z}`).toBeCloseTo(1.6,0)

@@ -476,13 +476,15 @@ const mode=createMode({
     },
     map:{
       enter(){
-        Object.assign(area,region)
-        // Out on the strip the map opens where the player is.
-        const p=walker.active?walker.pos:v.pos
-        area.x=Math.max(area.x,p.x-area.w*.6);area.z=Math.min(Math.max(area.z,p.z-area.h*.6),p.z-area.h*.4)
         put(help,'mapHint')
-        drawMap(atlas,true)
         dialog.showModal()
+        // The map opens around the player, as wide as the town's picture and within it, unless the player is out on a strip.
+        fitAtlas()
+        const p=walker.active?walker.pos:v.pos,scale=bounds.w/Math.max(atlas.width,atlas.height)
+        area.w=atlas.width*scale;area.h=atlas.height*scale
+        const around=(at:number,size:number,from:number,all:number)=>at<from||at>from+all?at-size/2:T.MathUtils.clamp(at-size/2,from,from+all-size)
+        showArea(around(p.x,area.w,bounds.x,bounds.w),around(p.z,area.h,bounds.z,bounds.h))
+        drawMap(atlas,true)
         radioState()
       },
       exit(){dialog.close();radioState()},
@@ -694,7 +696,24 @@ el('tune').onclick=el('done').onclick=()=>mode.toggle('garage')
 
 const area={...region}
 const atlas=el<HTMLCanvasElement>('atlas')
-atlas.height=Math.round(atlas.width*region.h/region.w)
+// The atlas has the screen's own pixels, so its lettering is drawn this many times larger.
+const sharp=()=>Math.min(devicePixelRatio,2)
+// Moves the map's corner to (x, z), or as near as keeps it on the world. What is wider than the world is centred.
+function showArea(x:number,z:number){
+  const keep=(at:number,size:number,from:number,all:number)=>size>all?from+(all-size)/2:T.MathUtils.clamp(at,from,from+all-size)
+  area.x=keep(x,area.w,everywhere.x,everywhere.w);area.z=keep(z,area.h,everywhere.z,everywhere.h)
+}
+// Gives the map its element's shape, with the same middle and scale as before.
+function fitAtlas(){
+  const w=Math.round(atlas.clientWidth*sharp()),h=Math.round(atlas.clientHeight*sharp())
+  if(!w||!h||w===atlas.width&&h===atlas.height)return
+  const {x,z,w:wide,h:high}=area,scale=wide/atlas.width
+  atlas.width=w;atlas.height=h
+  area.w=w*scale;area.h=h*scale
+  showArea(x+(wide-area.w)/2,z+(high-area.h)/2)
+  drawMap(atlas,true)
+}
+new ResizeObserver(fitAtlas).observe(atlas)
 const help=el('description')
 put(help,'mapHint')
 const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000],['Nelostie',4600,-5070],['Loue',7950,-6800]] as const
@@ -711,77 +730,86 @@ function drawStrip(c:CanvasRenderingContext2D,x:number,z:number,reach:number){
     c.restore()
   }
 }
-// The radar's static layer, a metre per pixel and 800 m across, drawn again when the marker nears its edge. So most
-// updates only blit it and draw the marker. The radar shows 220 m around.
-const radarBg=document.createElement('canvas'),radarAt={x:Infinity,z:0}
-radarBg.width=radarBg.height=800
+// The radar's static layer, a metre per pixel and 1200 m across, drawn again when the marker nears its edge. So most
+// updates only blit it and draw the marker. The radar shows more ground the faster one goes: `radarScale` pixels a metre.
+const NEAR=1.55,FAR=.8,radarBg=document.createElement('canvas'),radarAt={x:Infinity,z:0}
+radarBg.width=radarBg.height=1200
+let radarScale=NEAR
 function getRadarBg({x,z}:{x:number,z:number}){
-  if(Math.max(Math.abs(x-radarAt.x),Math.abs(z-radarAt.z))<180)return radarBg
+  if(Math.max(Math.abs(x-radarAt.x),Math.abs(z-radarAt.z))<300)return radarBg
   radarAt.x=x;radarAt.z=z
   const rc=radarBg.getContext('2d')!
   rc.setTransform(1,0,0,1,0,0)
-  rc.fillStyle='#080d1f';rc.fillRect(0,0,800,800)
-  rc.translate(400-x,400-z)
+  rc.fillStyle='#080d1f';rc.fillRect(0,0,1200,1200)
+  rc.translate(600-x,600-z)
   rc.globalAlpha=.28
   rc.drawImage(landPhoto,bounds.x,bounds.z,bounds.w,bounds.h)
   rc.drawImage(photo,townBounds.x,townBounds.z,townBounds.w,townBounds.h)
-  drawStrip(rc,x,z,600)
+  drawStrip(rc,x,z,800)
   rc.globalAlpha=1
   rc.lineJoin='round';rc.lineCap='round'
   for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
-    rc.lineWidth=11/1.55;rc.strokeStyle='#071423';rc.stroke(path)
-    rc.lineWidth=6/1.55;rc.strokeStyle=color;rc.stroke(path)
+    rc.lineWidth=8.5;rc.strokeStyle='#071423';rc.stroke(path)
+    rc.lineWidth=5;rc.strokeStyle=color;rc.stroke(path)
   }
   return radarBg
 }
 function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}){
   const c=canvas.getContext('2d')!,{width:w,height:h}=canvas
   const p=walker.active?walker.pos:v.pos,heading=walker.active?walker.yaw:v.angle
-  // Lines and lettering keep their size against the map however large it is drawn.
-  const scale=full?w/area.w:1.55,ink=full?atlas.width/area.w:scale
+  // Lettering and marks are sized by `scale`, in screen pixels.
+  const px=full?sharp():1,scale=full?w/area.w/px:radarScale
   c.save()
   c.fillStyle='#080d1f';c.fillRect(0,0,w,h)
   if(full){
-    c.scale(scale,scale);c.translate(-area.x,-area.z)
+    c.scale(scale*px,scale*px);c.translate(-area.x,-area.z)
     c.globalAlpha=.65
     c.drawImage(landPhoto,bounds.x,bounds.z,bounds.w,bounds.h)
     c.drawImage(photo,townBounds.x,townBounds.z,townBounds.w,townBounds.h)
-    drawStrip(c,area.x+area.w/2,area.z+area.h/2,area.h)
+    drawStrip(c,area.x+area.w/2,area.z+area.h/2,Math.max(area.w,area.h)/2+HALF)
     c.globalAlpha=1
     c.lineJoin='round';c.lineCap='round'
     for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
-      c.lineWidth=6/ink;c.strokeStyle='#071423';c.stroke(path)
-      c.lineWidth=3/ink;c.strokeStyle=color;c.stroke(path)
+      c.lineWidth=6/scale;c.strokeStyle='#071423';c.stroke(path)
+      c.lineWidth=3/scale;c.strokeStyle=color;c.stroke(path)
     }
   }else{
     c.translate(w*.5,h*.57);c.rotate(-heading);c.scale(scale,scale)
     c.translate(-p.x,-p.z)
-    c.drawImage(getRadarBg(p),radarAt.x-400,radarAt.z-400)
+    c.drawImage(getRadarBg(p),radarAt.x-600,radarAt.z-600)
   }
   if(full){
-    c.fillStyle='white';c.font='800 '+19/ink+'px Barlow'
-    c.lineWidth=4/ink;c.strokeStyle='#111d25'
-    for(const [name,x,z] of labels){c.strokeText(name,x,z);c.fillText(name,x,z)}
-    for(const [name,x,z] of [[t('keskustieBridge'),1078,-130],[t('kemijokiBridge'),475,158],[t('churches'),798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393],['Veljekset Vaara',1963,-337]] as const){
-      c.fillStyle='#ff5191';c.beginPath();c.arc(x,z,7/ink,0,Math.PI*2);c.stroke();c.fill()
-      c.font='800 '+15/ink+'px Barlow';c.fillStyle='#ffafcd';c.strokeText(name,x+17,z+7);c.fillText(name,x+17,z+7)
+    c.lineWidth=4/scale;c.strokeStyle='#111d25'
+    const written:number[][]=[]
+    // Writes a name unless it would run into one already there.
+    const write=(name:string,size:number,x:number,z:number)=>{
+      c.font='800 '+size/scale+'px Barlow'
+      const right=x+c.measureText(name).width,top=z-size/scale
+      if(written.some(([l,t,r,b])=>x<r&&right>l&&top<b&&z>t))return
+      written.push([x,top,right,z]);c.strokeText(name,x,z);c.fillText(name,x,z)
     }
+    for(const [name,x,z] of [[t('keskustieBridge'),1078,-130],[t('kemijokiBridge'),475,158],[t('churches'),798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393],['Veljekset Vaara',1963,-337]] as const){
+      c.fillStyle='#ff5191';c.beginPath();c.arc(x,z,6/scale,0,Math.PI*2);c.stroke();c.fill()
+      c.fillStyle='#ffafcd';write(name,14,x+11/scale,z+5/scale)
+    }
+    c.fillStyle='white'
+    for(const [name,x,z] of labels)write(name,16,x,z)
   }
   if(target){
-    c.beginPath();c.arc(target.x,target.z,17/ink,0,Math.PI*2)
-    c.lineWidth=5/ink;c.strokeStyle='#56fff0';c.stroke()
-    c.beginPath();c.arc(target.x,target.z,6/ink,0,Math.PI*2)
+    c.beginPath();c.arc(target.x,target.z,17/scale,0,Math.PI*2)
+    c.lineWidth=5/scale;c.strokeStyle='#56fff0';c.stroke()
+    c.beginPath();c.arc(target.x,target.z,6/scale,0,Math.PI*2)
     c.fillStyle='white';c.fill()
   }
   // Where the player's vehicle stands.
   for(const {pos,angle} of [...walker.active?[v]:[],...strays().filter(p=>owned(p.name))]){
     c.save()
-    c.translate(pos.x,pos.z);c.rotate(angle);c.scale(1/ink,1/ink)
+    c.translate(pos.x,pos.z);c.rotate(angle);c.scale(1/scale,1/scale)
     c.fillStyle='#56fff0';c.strokeStyle='#171526';c.lineWidth=4
     c.fillRect(-7,-13,14,26);c.strokeRect(-7,-13,14,26)
     c.restore()
   }
-  c.translate(p.x,p.z);c.rotate(heading);c.scale(1/ink,1/ink)
+  c.translate(p.x,p.z);c.rotate(heading);c.scale(1/scale,1/scale)
   c.beginPath();c.moveTo(0,-24);c.lineTo(17,17);c.lineTo(0,11);c.lineTo(-17,17);c.closePath()
   c.lineWidth=6;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ff418b';c.fill()
   c.restore()
@@ -794,35 +822,64 @@ function move(x:number,z:number,reverse=false){
   orbit=0
   mode.show()
 }
+// Shows `by` times as much, with the ground at (u, w) of the map staying where it is.
+function zoomMap(by:number,u:number,w:number){
+  const x=area.x+u*area.w,z=area.z+w*area.h
+  const wide=T.MathUtils.clamp(area.w*by,225,Math.max(everywhere.w,everywhere.h*area.w/area.h))
+  area.h*=wide/area.w;area.w=wide
+  showArea(x-u*area.w,z-w*area.h)
+}
+// Dragging moves the map and two fingers zoom it. The click that ends either one goes nowhere.
+const fingers=new Map<number,{x:number,y:number}>()
+let dragged=false,pressed={x:0,y:0}
+atlas.onpointerdown=e=>{
+  if(!fingers.size){dragged=false;pressed={x:e.clientX,y:e.clientY}}
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  atlas.setPointerCapture(e.pointerId)
+}
+function mapDrag(e:PointerEvent){
+  const from=fingers.get(e.pointerId)
+  if(from){
+    const r=atlas.getBoundingClientRect(),other=[...fingers].find(([id])=>id!==e.pointerId)?.[1]
+    dragged||=!!other||Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)>6
+    if(dragged){
+      if(other){
+        const gap=(p:{x:number,y:number})=>Math.max(20,Math.hypot(p.x-other.x,p.y-other.y))
+        zoomMap(gap(from)/gap({x:e.clientX,y:e.clientY}),(other.x-r.left)/r.width,(other.y-r.top)/r.height)
+      }else showArea(area.x-(e.clientX-from.x)/r.width*area.w,area.z-(e.clientY-from.y)/r.height*area.h)
+      from.x=e.clientX;from.y=e.clientY
+      put(help,'mapHint');drawMap(atlas,true)
+    }
+  }
+  atlas.classList.toggle('dragging',dragged&&!!from)
+  mapPointer(e)
+}
+atlas.onlostpointercapture=e=>{fingers.delete(e.pointerId);atlas.classList.remove('dragging')}
 function mapPointer(e:MouseEvent){
   const r=atlas.getBoundingClientRect()
   const u=(e.clientX-r.left)/r.width,w=(e.clientY-r.top)/r.height
   const x=area.x+u*area.w,z=area.z+w*area.h
-  if(e.type==='wheel'){
-    e.preventDefault()
-    area.w=T.MathUtils.clamp(area.w*Math.exp((e as WheelEvent).deltaY*.0015),225,everywhere.w)
-    area.h=area.w*region.h/region.w
-    area.x=T.MathUtils.clamp(x-u*area.w,everywhere.x,everywhere.x+everywhere.w-area.w)
-    area.z=T.MathUtils.clamp(z-w*area.h,everywhere.z,everywhere.z+everywhere.h-area.h)
-  }
+  if(e.type==='wheel'){e.preventDefault();zoomMap(Math.exp((e as WheelEvent).deltaY*.0015),u,w)}
+  if(dragged&&(e.type==='click'||fingers.size))return
   const dest=nearest(x,z)
   const open=!blocked(x,z,dest.street.angle,v)
   if(open){dest.x=x;dest.z=z}
   if(e.type==='click'){
-    // The map as it is now, drawn sharp enough to fill the screen.
+    // The camera dives into the map as it is now.
     const picture=document.createElement('canvas')
-    picture.width=Math.round(Math.max(innerWidth,innerHeight*area.w/area.h));picture.height=Math.round(picture.width*area.h/area.w)
+    picture.width=atlas.width;picture.height=atlas.height
     drawMap(picture,true,dest)
     trial.quit()
     move(dest.x,dest.z)
     if(open)v.pos.set(x,groundHeight(x,z),z)
-    arrival.start(v.pos,v.angle,{picture,box:r,area:{...area}})
+    arrival.start(v.pos,v.angle,{picture,area:{...area}})
     return
   }
   put(help,dest.distance>6&&open?'near':'teleport',dest.street.name,Math.round(Math.hypot(dest.x-(walker.active?walker.pos.x:v.pos.x),dest.z-(walker.active?walker.pos.z:v.pos.z))))
   drawMap(atlas,true,dest)
 }
-atlas.onclick=atlas.onpointermove=atlas.onwheel=mapPointer
+atlas.onclick=atlas.onwheel=mapPointer
+atlas.onpointermove=mapDrag
 atlas.onpointerleave=()=>{put(help,'mapHint');drawMap(atlas,true)}
 function setSeason(on:boolean){
   // Summer has no ice, so whoever is out on the river goes back to the road.
@@ -921,8 +978,10 @@ const worldWeather=()=>{
 
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
   cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name
-function hud({rpm,label}:ReturnType<Ride['engine']>){
-  if(lastMap<0||Math.abs(lastMap-v.km)>.00025||v.ride.flies&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target()??drop.at);lastMap=v.km}
+function hud({rpm,label}:ReturnType<Ride['engine']>,dt:number){
+  const scale=T.MathUtils.damp(radarScale,T.MathUtils.lerp(NEAR,FAR,T.MathUtils.smoothstep(Math.abs(v.speed),8,50)),2.5,dt),zooms=Math.abs(scale-radarScale)>.0005
+  radarScale=scale
+  if(lastMap<0||zooms||Math.abs(lastMap-v.km)>.00025||v.ride.flies&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target()??drop.at);lastMap=v.km}
   el('street').textContent=v.height?t('airborne'):streetName(v.pos,v.road!)
   el('odo').textContent=decimal(v.km,2)+' KM'
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
@@ -952,6 +1011,7 @@ function render(dt:number){
   if(!tuning){
     const left=strays()
     if(walker.active){
+      radarScale=NEAR
       const forward=Number(gas)-Number(brake)
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
@@ -973,7 +1033,7 @@ function render(dt:number){
       if(wasAirborne&&!v.airborne&&!muted)audio?.thump(.65)
       driven=v.pro?felt.wheel*dt:travelled
       engine=v.ride.engine(v,input)
-      hud(engine)
+      hud(engine,dt)
       if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
     }
     townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars)

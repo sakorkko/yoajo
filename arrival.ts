@@ -15,8 +15,8 @@ const CLOUDS=[24000,7000,2400]
 // The picture gives way to the game's own land between these heights: in the town from high up, and along the roads
 // out of it, where that land is a strip 640 m wide, once the strip fills the screen.
 const TOWN=[800,430],STRIP=[400,240]
-// The view the fall is drawn for, which is the chase camera's at rest, and how long the map takes to fill the screen.
-const FOV=54*Math.PI/180,GROW=650,END=8
+// The view the fall is drawn for, which is the chase camera's at rest.
+const FOV=54*Math.PI/180,END=8
 const {lerp,smoothstep,clamp}=T.MathUtils
 
 // A ragged bank of clouds: patches of noise in five sizes, each thinning out towards its edge.
@@ -38,11 +38,11 @@ function drawClouds(){
   return cloud
 }
 
-/** The map as it lies on the screen when the player picks a place: its picture, where it is and what it shows in metres. */
-export type Chart={picture:HTMLCanvasElement,box:DOMRect,area:{x:number,z:number,w:number,h:number}}
-type View={d:number,x:number,z:number,heading:number,left:number,top:number}
+/** The map that fills the screen when the player picks a place: its picture and what it shows in metres. */
+export type Chart={picture:HTMLCanvasElement,area:{x:number,z:number,w:number,h:number}}
+type View={d:number,x:number,z:number,heading:number}
 
-// The camera's fall to the vehicle, from space or from the map, which first grows to fill the screen. start() begins it,
+// The camera's fall to the vehicle, from space or from the map. start() begins it,
 // and draw() then shows each frame in place of the game's own draw, given the camera where the game wants it. hurry() is
 // for a player who already drives. The pictures are layers that the browser moves by itself (Web Animations), so
 // they glide on while the game is busy loading the new place.
@@ -51,15 +51,15 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     const el=parent.appendChild(document.createElement(tag));el.className=name
     return el
   }
-  const dusk=layer(space,'div','veil'),photo=layer(space,'div'),ground=layer(photo,'div')
+  const photo=layer(space,'div'),ground=layer(photo,'div')
   // Puts a canvas where it belongs in the world, whose unit is a metre.
   const lay=(canvas:HTMLCanvasElement,x:number,z:number,metres:number)=>{canvas.style.transform=`translate(${x}px,${z}px) scale(${metres})`}
   const squares=SQUARES.map(([px,x,z,w])=>{const el=layer(ground,'canvas');el.width=el.height=px;lay(el,x,z,w/px);return el})
   const near=NEAR.map(()=>layer(ground,'canvas'))
   const clouds=CLOUDS.map(()=>{const world=layer(photo,'div'),bank=layer(world,'canvas');bank.width=bank.height=1024;return {world,bank}})
-  const rim=layer(photo,'div','veil rim'),table=layer(space,'div')
+  const rim=layer(photo,'div','rim'),table=layer(space,'div')
   const cloud=drawClouds(),offset=new T.Vector3(),ahead=new T.Vector3(),rest=new T.Vector3(),up=new T.Vector3(0,1,0),settled=new T.Quaternion(),spot=new T.Vector3()
-  let films:Animation[]=[],view=(_:number):View=>({d:0,x:0,z:0,heading:0,left:0,top:0}),grow=0,length=0,high=0,low=0,run=0,aimed='',shown=''
+  let films:Animation[]=[],view=(_:number):View=>({d:0,x:0,z:0,heading:0}),length=0,high=0,low=0,run=0,aimed='',shown=''
 
   // Softens a canvas's edges into the coarser picture under it.
   function feather(c:CanvasRenderingContext2D,n:number){
@@ -139,37 +139,27 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       stop()
       if(!shown||shown!==aimed||matchMedia('(prefers-reduced-motion:reduce)').matches)return
       const w=innerWidth,h=innerHeight,focal=h/2/Math.tan(FOV/2),turned=-Math.atan2(Math.sin(angle),Math.cos(angle))
-      let from:View={d:100000*focal/Math.max(w,h),x:to.x,z:to.z,heading:turned+.9,left:w/2,top:h/2}
-      let first=from
-      grow=0;[high,low]=Math.max(Math.abs(to.x-region.x-region.w/2)-region.w/2,Math.abs(to.z-region.z-region.h/2)-region.h/2)<-500?TOWN:STRIP
+      let from:View={d:100000*focal/Math.max(w,h),x:to.x,z:to.z,heading:turned+.9}
+      ;[high,low]=Math.max(Math.abs(to.x-region.x-region.w/2)-region.w/2,Math.abs(to.z-region.z-region.h/2)-region.h/2)<-500?TOWN:STRIP
       if(chart){
-        const {box,area}=chart,full=Math.max(w/area.w,h/area.h),centre=(v:number,at:number,size:number,seen:number)=>clamp(v,at+seen/2,at+size-seen/2)
-        first={d:focal*area.w/box.width,x:area.x+area.w/2,z:area.z+area.h/2,heading:0,left:box.left+box.width/2,top:box.top+box.height/2}
-        from={d:focal/full,x:centre(to.x,area.x,area.w,w/full),z:centre(to.z,area.z,area.h,h/full),heading:0,left:w/2,top:h/2}
-        grow=GROW
-        const {picture}=chart
+        const {picture,area}=chart
+        from={d:focal*area.w/w,x:area.x+area.w/2,z:area.z+area.h/2,heading:0}
         picture.style.width=area.w+'px';picture.style.height=area.h+'px';picture.style.transform=`translate(${area.x}px,${area.z}px)`
         table.append(picture)
       }
-      const fall=900+285*Math.log(from.d/END)
-      length=grow+fall
+      length=900+285*Math.log(from.d/END)
       view=ms=>{
-        if(ms<grow){
-          const k=smoothstep(ms/grow,0,1)
-          return {d:first.d**(1-k)*from.d**k,x:lerp(first.x,from.x,k),z:lerp(first.z,from.z,k),heading:0,left:lerp(first.left,w/2,k),top:lerp(first.top,h/2,k)}
-        }
-        const k=smoothstep((ms-grow)/fall,0,1),d=from.d*(END/from.d)**k,off=(1-smoothstep(k,0,.6))*d/from.d
-        return {d,x:to.x+(from.x-to.x)*off,z:to.z+(from.z-to.z)*off,heading:lerp(from.heading,turned,1-(1-k)**2),left:w/2,top:h/2}
+        const k=smoothstep(ms/length,0,1),d=from.d*(END/from.d)**k,off=(1-smoothstep(k,0,.6))*d/from.d
+        return {d,x:to.x+(from.x-to.x)*off,z:to.z+(from.z-to.z)*off,heading:lerp(from.heading,turned,1-(1-k)**2)}
       }
       const times=Array.from({length:181},(_,n)=>n/180*length),views=times.map(view)
       const play=(el:Element,step:number,frame:(v:View,ms:number)=>Keyframe)=>{films.push(el.animate(views.filter((_,n)=>n%step===0).map((v,n)=>frame(v,times[n*step])),{duration:length,fill:'both'}))}
       const fade=(el:Element,opacity:(d:number,ms:number)=>number)=>play(el,4,(v,ms)=>({opacity:opacity(v.d,ms)}))
-      const world=(el:Element,height=0)=>play(el,1,v=>({transform:`translate(${v.left}px,${v.top}px) rotate(${-v.heading}rad) scale(${focal/Math.max(v.d-height,1)}) translate(${-v.x}px,${-v.z}px)`}))
+      const world=(el:Element,height=0)=>play(el,1,v=>({transform:`translate(${w/2}px,${h/2}px) rotate(${-v.heading}rad) scale(${focal/Math.max(v.d-height,1)}) translate(${-v.x}px,${-v.z}px)`}))
       world(ground);world(table)
-      fade(dusk,(_,ms)=>ms<grow?lerp(.6,1,smoothstep(ms/grow,0,.3)):0)
-      fade(photo,(d,ms)=>ms<grow?0:smoothstep(d,low,high))
+      fade(photo,d=>smoothstep(d,low,high))
       fade(rim,d=>smoothstep(d,8000,60000))
-      if(chart)fade(table,(_,ms)=>1-smoothstep((ms-grow)/fall,.06,.34))
+      if(chart)fade(table,(_,ms)=>1-smoothstep(ms/length,.06,.34))
       for(const [n,el] of squares.entries())if(n)fade(el,d=>1-smoothstep(d,SQUARES[n][5],SQUARES[n][4]))
       for(const [n,el] of near.entries())fade(el,d=>1-smoothstep(d,NEAR[n][3],NEAR[n][2]))
       for(const [n,{world:sky,bank}] of clouds.entries()){
@@ -186,8 +176,8 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       if(films.length&&ms>=length)stop()
       if(!films.length){draw();return}
       // The new place is first drawn when the pictures cover the screen.
-      if(ms<=grow*.35)return
-      const {d,x,z,heading}=view(Math.max(ms,grow)),upright=Math.min(300,view(grow).d*.6)
+      if(ms<=0)return
+      const {d,x,z,heading}=view(ms),upright=Math.min(300,view(0).d*.6)
       rest.copy(camera.position);settled.copy(camera.quaternion);offset.subVectors(rest,p)
       const close=offset.length(),left=clamp(Math.log(d/END)/Math.log(upright/END),0,1),tilt=1-smoothstep(left,0,1)
       // The last part, on which the camera tilts up, ends where the chase camera is, however far that is behind this vehicle.

@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,atan,cameraPosition,cameraViewMatrix,clamp,dot,float,floor,fract,length,materialColor,materialRoughness,max,mix,normalView,normalWorld,positionView,positionWorld,reflect,renderGroup,roughness,sin,smoothstep,texture,time,uniform,uniformArray,vec2,vec3,vec4} from 'three/tsl'
-import {daylight} from './daytime.js'
+import {night} from './daytime.js'
 import {snow,upturned,winter} from './season.js'
 import {rain,wet} from './weather.js'
 import type {Vehicle} from './driving.js'
@@ -127,7 +127,7 @@ export function mirrors(paving:T.MeshStandardNodeMaterial[],lamps:T.Vector3[],si
   return (camera:T.Camera,focus:T.Vector3,cars:readonly Traffic[],v:Vehicle,braking:boolean,spare:boolean)=>{
     n=0
     if(!winter&&!spare&&wet.value>0){
-      const {x,y,z}=camera.position,dark=1-daylight.value
+      const {x,y,z}=camera.position,dark=night.value
       camera.getWorldDirection(ahead)
       const add=(px:number,py:number,pz:number,color:T.Color,candela:number)=>{
         const dx=px-x,dy=py-y,dz=pz-z,d=Math.hypot(dx,dy,dz)

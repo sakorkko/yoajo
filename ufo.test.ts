@@ -53,7 +53,7 @@ test('the engine stays dead only as long as the light holds the car',()=>{
   // So does the day.
   under();pass(1);setTime('day');passTime(2);pass(.1)
   expect(abduction).toMatchObject({dead:false,power:1})
-  setTime('kaamos');passTime(2);pass(3.7)
+  setTime('night');passTime(2);pass(3.7)
   expect(moves).toHaveLength(1);expect(find).toHaveBeenCalledWith('ufo')
   expect(abduction).toMatchObject({dead:false,power:1})
   under();pass(5)

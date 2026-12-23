@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu'
-import {day,onDay,time} from './daytime.js'
+import {time} from './daytime.js'
 import {winter} from './season.js'
 import {region} from './surfaces.js'
-import {SQUARE,lay,type Chart} from './startMap.js'
+import {DUSK,SQUARE,lay,type Chart} from './startMap.js'
 
 // Squares of satellite photo from all of southern Lapland to the river valley, `public/space/<season>-<time>-<n>.avif`,
 // coloured like the game's own ground: pixels, west and north edge and width in metres, and the heights between which it fades in.
@@ -66,7 +66,6 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   }
   const photo=layer(space,'div'),ground=layer(photo,'div')
   const squares=SQUARES.map(([px,x,z,w])=>{const el=layer(ground,'canvas');el.width=el.height=px;lay(el,x,z,w/px);return el})
-  let plain:CanvasImageSource[]=squares
   const near=NEAR.map(()=>layer(ground,'canvas'))
   const clouds=CLOUDS.map(()=>{const world=layer(photo,'div'),bank=layer(world,'canvas');bank.width=bank.height=1024;return {world,bank}})
   const rim=layer(photo,'div','rim'),table=layer(space,'div')
@@ -75,11 +74,11 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   const cloud=drawClouds(),offset=new T.Vector3(),aim=new T.Vector3(),rest=new T.Vector3(),up=new T.Vector3(0,1,0),spot=new T.Vector3()
   let films:Animation[]=[],view=(_:number):View=>({d:0,x:0,z:0,heading:0}),length=0,high=0,low=0,run=0,aimed='',shown='',ready=Promise.resolve()
 
-  // Street lamps at night, on a canvas with (x, z) in its corner.
+  // Street lamps at night and in the evening, on a canvas with (x, z) in its corner.
   function light(c:CanvasRenderingContext2D,x:number,z:number,metres:number){
-    if(day)return
+    if(time==='day')return
     const size=Math.max(9/metres,1.2)
-    c.fillStyle='#ffb566';c.globalAlpha=metres>5?.35:.8
+    c.fillStyle='#ffb566';c.globalAlpha=(metres>5?.35:.8)*(time==='night'?1:.6)
     for(const lamp of lamps)c.fillRect((lamp.x-x)/metres-size/2,(lamp.z-z)/metres-size/2,size,size)
     c.globalAlpha=1
   }
@@ -90,15 +89,13 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     return ready
   }
   async function paint(look:string){
-    const pictures=`${winter?'winter':'summer'}-${day?'day':'night'}`,dark=time==='kaamos'
-    const images=await Promise.all(SQUARES.map((_,n)=>load(`${pictures}-${n}`)))
+    const season=winter?'winter':'summer'
+    const images=await Promise.all(SQUARES.map((_,n)=>load(`${season}-${time==='night'?'night':'day'}-${n}`)))
     if(look!==aimed)return
-    plain=dark?images:squares
     for(const [n,[px,x,z,w]] of SQUARES.entries()){
       const c=squares[n].getContext('2d')!
-      c.clearRect(0,0,px,px);c.drawImage(images[n],0,0);if(!dark)images[n].close()
-      // Kaamos is the night without its light, all but the lamps.
-      if(dark){c.fillStyle='#01030ae0';c.fillRect(0,0,px,px)}
+      c.clearRect(0,0,px,px);c.drawImage(images[n],0,0);images[n].close()
+      if(time==='evening'){c.fillStyle=DUSK[season];c.fillRect(0,0,px,px)}
       if(n){light(c,x,z,w/px);feather(c,px,px)}
     }
     for(const [n,{bank}] of clouds.entries()){
@@ -106,11 +103,11 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       c.globalCompositeOperation='source-over';c.clearRect(0,0,1024,1024)
       // The canvas is four times the clouds' height across.
       for(let i=0;i<5;i++){const a=n*2+i*2.5,r=256*(.35+i*.22);c.drawImage(cloud,320+Math.cos(a)*r,320+Math.sin(a)*r,384,384)}
-      c.globalCompositeOperation='source-atop';c.fillStyle=day?'#fff0':time==='night'?'#7690c4d8':'#0b0f17f0';c.fillRect(0,0,1024,1024)
+      c.globalCompositeOperation='source-atop';c.fillStyle=time==='day'?'#fff0':time==='night'?'#7690c4d8':winter?'#b7a6c8c0':'#f0c8a4b0';c.fillRect(0,0,1024,1024)
     }
     shown=look
   }
-  onDay(()=>void picture())
+  void picture()
   // Draws the aerial photo round (x, z), a tile a frame, and shows it when all of it is there.
   async function sharpen(x:number,z:number){
     const own=++run,[,bx,bz,bw]=SQUARES[2],scale=bw/SQUARES[2][0],tiles:[number,number,Promise<ImageBitmap>][]=[]
@@ -143,8 +140,8 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   }
   return {
     stop,picture,
-    /** Draws the satellite photo on a map whose unit is a metre, in Kaamos by the light of the night. */
-    under(c:CanvasRenderingContext2D){for(const [n,[,x,z,w]] of SQUARES.entries())c.drawImage(plain[n],x,z,w,w)},
+    /** Draws the satellite photo on a map whose unit is a metre. */
+    under(c:CanvasRenderingContext2D){for(const [n,[,x,z,w]] of SQUARES.entries())c.drawImage(squares[n],x,z,w,w)},
     get on(){return films.length>0},
     /** Dives to `to`, where the vehicle faces `angle`, from the `chart` on the screen. Without a dive the chart fades away. */
     start(to:{x:number,z:number},angle:number,{picture,area}:Chart){

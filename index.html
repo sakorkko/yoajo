@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <title>Yöajo • Tervola</title>
 <script>if(localStorage.getItem('yoajo.lang')==='en')document.documentElement.classList.add('relabel')
-document.write(`<link rel=preload as=image fetchpriority=high href=./space/${localStorage.getItem('yoajo.season')==='summer'?'summer':'winter'}-${localStorage.getItem('yoajo.time')==='day'?'day':'night'}-start.avif>`)</script>
+document.write(`<link rel=preload as=image fetchpriority=high href=./space/${localStorage.getItem('yoajo.season')==='summer'?'summer':'winter'}-${(localStorage.getItem('yoajo.time')??'night')==='night'?'night':'day'}-start.avif>`)</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="arriving">
@@ -64,7 +64,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
   </div>
   <div class="tools">
     <fieldset id="season" class="row" aria-label="Vuodenaika" data-i18n-aria="season"><span><span data-i18n="season">Vuodenaika</span></span><span class="choice"><label><input type="radio" name="season"><span data-i18n="winter">Talvi</span></label><label><input type="radio" name="season"><span data-i18n="summer">Kesä</span></label></span></fieldset>
-    <fieldset id="daytime" class="row" aria-label="Vuorokaudenaika" data-i18n-aria="daytime"><span><span data-i18n="daytime">Vuorokaudenaika</span></span><span class="choice three"><label><input type="radio" name="daytime"><span data-i18n="night">Yö</span></label><label><input type="radio" name="daytime"><span data-i18n="kaamos">Kaamos</span></label><label><input type="radio" name="daytime"><span data-i18n="day">Päivä</span></label></span></fieldset>
+    <fieldset id="daytime" class="row" aria-label="Vuorokaudenaika" data-i18n-aria="daytime"><span><span data-i18n="daytime">Vuorokaudenaika</span></span><span class="choice three"><label><input type="radio" name="daytime"><span data-i18n="night">Yö</span></label><label><input type="radio" name="daytime"><span data-i18n="evening">Ilta</span></label><label><input type="radio" name="daytime"><span data-i18n="day">Päivä</span></label></span></fieldset>
     <select id="weather" aria-label="Sää" data-i18n-aria="weather"></select>
     <details name="menu"><summary><svg viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M15 4.5v5M9 14.5v5"/></svg><span data-i18n="settings">Asetukset</span></summary><div class="panel">
       <fieldset id="handling" class="row" aria-label="Ajotuntuma" data-i18n-aria="handling"><span><span data-i18n="handling">Ajotuntuma</span><small data-i18n="handlingNote">Pro vain autoissa ja bussissa</small></span><span class="choice"><label><input type="radio" name="handling"><span data-i18n="easy">Helppo</span></label><label><input type="radio" name="handling"><span data-i18n="pro">Pro</span></label></span></fieldset>

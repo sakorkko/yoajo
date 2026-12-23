@@ -42,7 +42,9 @@ import {addYards} from './yards.js'
 import {addSigns} from './signs.js'
 import {addGraves} from './graves.js'
 import {addKuksa} from './kuksa.js'
-import {addSpeedCameras} from './speedCameras.js'
+import {addSpeedCameras,speedCameras} from './speedCameras.js'
+import {createSpeedPicture} from './speedPicture.js'
+import {createAlbum} from './album.js'
 import {addPalju,paljuFlue} from './palju.js'
 import {bath} from './bath.js'
 import {addEggs} from './eggs.js'
@@ -1136,7 +1138,7 @@ function render(dt:number){
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
   softbox.intensity=(tuning?135:42)*(1-.8*daylight.value);softbox.distance=8
-  flashSpeeders(dt,v,softbox)
+  const speeding=flashSpeeders(dt,v,softbox)
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sunward.copy(sky.offset))
   const contacts=model.contacts()
@@ -1154,6 +1156,8 @@ function render(dt:number){
     fallRain(camera,mounted&&!tuning&&view===2&&!arrival.on,dt,perf)
     draw()
   })
+  // A replay takes no second picture.
+  if(speeding&&!replaying)speedPicture.take(speeding,softbox,v,model.phone).then(keepShot,console.error)
 }
 // Precompile one representative per unique material/instancing/shadow/vertex layout so every pipeline is ready without walking all 1,800 meshes.
 // Hidden meshes (the other rides, the walker) are shown for the warm-up too; otherwise their first appearance compiles for seconds.
@@ -1169,6 +1173,8 @@ scene.traverseVisible(o=>{
 await renderer.compileAsync(scene,camera)
 // The shadows' pipelines are only made by drawing them.
 renderer.render(scene,camera)
+const speedPicture=createSpeedPicture(renderer,scene,sky.sun),keepShot=createAlbum()
+speedPicture.warm(speedCameras[0],softbox,v)
 for(const o of culled)o.frustumCulled=true
 for(const o of hidden)o.visible=false
 // The counter shows the last half second's frame rate and its longest frame, which tells a stutter from a low rate.

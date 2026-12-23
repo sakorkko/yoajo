@@ -299,7 +299,9 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   const ofTown=u.greaterThan(0).and(u.lessThan(1)).and(v.greaterThan(0)).and(v.lessThan(1)).select(texture(map,place),texture(landMap,within(bounds)))
   // On the strips' photo each vertex brings its own place.
   const beyond=positionWorld.z.lessThan(TOP-4).or(positionWorld.x.greaterThan(EDGE+7)).select(texture(stripMap,attribute<'vec2'>('photo','vec2')),ofTown)
-  const turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb
+  // The turf's own pattern again, small and askew, for the blades one sees close by. It averages 1, which is all that is left of it from afar.
+  const blades=texture(maps.grass_ground,vec2(positionWorld.x.mul(.8).add(positionWorld.z.mul(.45)),positionWorld.z.mul(.8).sub(positionWorld.x.mul(.45)))).g.div(.227).sub(1).mul(2.2).add(1).max(.2)
+  const turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb.mul(blades)
   function covered(aerial:typeof ofTown){
     const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g))
     // As dark and warm as the plants that plants.ts sows on it, so that it does not shine through between them.
@@ -395,7 +397,8 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     scene.add(tile)
   }
   const asphalt=new T.MeshStandardNodeMaterial({map:maps.asphalt,normalMap:maps['asphalt-n'],normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})
-  const lawn=new T.MeshStandardNodeMaterial({map:maps.grass_ground,roughness:1,side:T.DoubleSide,vertexColors:true})
+  const lawn=new T.MeshStandardNodeMaterial({roughness:1,side:T.DoubleSide,vertexColors:true})
+  lawn.colorNode=texture(maps.grass_ground,uv()).rgb.mul(blades)
   // Ploughed packed snow, darker in the wheel tracks, which lie about 1 and 2.5 m out from the centreline (u is offset/7.4+.6).
   const out=abs(uv().x.sub(.6).mul(7.4)),grain=texture(maps.grass_ground,positionWorld.xz.mul(.37)).g
   const rut=smoothstep(.5,.1,min(abs(out.sub(1)),abs(out.sub(2.5))))
@@ -403,5 +406,5 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   frost(lawn,float(.95))
   // Ploughed snow piles up on the main route's verges, tapered to zero at junctions and lips via the `bank` attribute.
   lawn.positionNode=positionLocal.add(vec3(0,snow.mul(attribute('bank','float')),0))
-  return {asphalt,lawn,land:landMaterial,cover,maps}
+  return {asphalt,lawn,land:landMaterial,cover,blades,maps}
 }

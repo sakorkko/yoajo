@@ -5,12 +5,14 @@ import { altitude } from './elevation.js'
 import { frost } from './season.js'
 import type { Solid } from './collide.js'
 
+/** More than anyone jumps over: up to the lowest of the churches' eaves. */
+export const churchHeight = 5
 // What a car hits outside the churches' footprints in town.json.
 export const churchSolids: Solid[] = [
-  [738.7, 110.2, 4.3, 1.9, -.012], // the big church's north porch
-  [714.0, 91.9, 2.7, 1.6, -.077], // the old church's south entrance hood and steps
+  [738.7, 110.2, 4.3, 1.9, 4.6, -.012], // the big church's north porch
+  [714.0, 91.9, 2.7, 1.6, 3, -.077], // the old church's south entrance hood and steps
   // The churchyard's gate pillars and low stone walls (the 7.2 m opening stays open for driving).
-  ...[[759.3, 13.4], [766.3, 1.1], [774.7, 1.1], [780.7, 11.4]].map(([px, w]): Solid => [px, 68.8 + (px - 770.5) * -.08, w, .9, -.08]),
+  ...[[759.3, 13.4, .75], [766.3, 1.1, 1.87], [774.7, 1.1, 1.87], [780.7, 11.4, .75]].map(([px, w, height]): Solid => [px, 68.8 + (px - 770.5) * -.08, w, .9, height, -.08]),
 ]
 
 const palette = {

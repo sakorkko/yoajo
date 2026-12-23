@@ -1,50 +1,115 @@
 type Position={x:number,z:number}
-type Edge=Position & {dx:number,dz:number,length2:number,radius:number,low:boolean}
 export type Hit={nx:number,nz:number,depth:number,wall?:boolean}
-/** A box to collide with, as surfaces.ts' `obstacle` takes it. A car can jump over a low one, and a square under half a metre is a round pole. */
-export type Solid=[x:number,z:number,width:number,depth:number,angle?:number,low?:boolean]
+/** A box to collide with, as surfaces.ts' `obstacle` takes it. Its height is that of what is drawn, above the ground it stands on. A square under half a metre is a round pole. */
+export type Solid=[x:number,z:number,width:number,depth:number,height:number,angle?:number]
 /**
  * A bridge's deck in its own frame: `s` metres from (x, z) along (ux, uz) and `o` metres to the right of that way. It
- * reaches from `from` to `to` and from `left` to `right`, with railings at the offsets `rails`. Whoever passes below has
+ * reaches from `from` to `to` and from `left` to `right`, with railings at some offsets, so high above it. Whoever passes below has
  * room up to `depth` under its surface `top`, clear of the `piers`. An `aloft` deck crosses a road that counts as the ground.
  * One climbs onto a deck from up to `step` below it, 1.5 m unless given. Between the offsets `walk` a walkway lies 16 cm higher.
  */
-export type Deck={x:number,z:number,ux:number,uz:number,from:number,to:number,left:number,right:number,rails:number[],top:(s:number)=>number,depth:number,piers:{s:number,o:number,along:number,across:number}[],aloft?:boolean,step?:number,walk?:[number,number]}
+export type Deck={x:number,z:number,ux:number,uz:number,from:number,to:number,left:number,right:number,rails:[offset:number,height:number][],top:(s:number)=>number,depth:number,piers:{s:number,o:number,along:number,across:number}[],aloft?:boolean,step?:number,walk?:[number,number]}
 /** A box centred between two points and turned along them. */
-export const boxAlong=(a:Position,b:Position,width:number,length:number,low=false):Solid=>[(a.x+b.x)/2,(a.z+b.z)/2,width,length,-Math.atan2(b.x-a.x,b.z-a.z),low]
+export const boxAlong=(a:Position,b:Position,width:number,length:number,height:number):Solid=>[(a.x+b.x)/2,(a.z+b.z)/2,width,length,height,-Math.atan2(b.x-a.x,b.z-a.z)]
 
-const cells=new Map<number,Edge[]>()
+/**
+ * What the edges of one solid share: its height over its `foot`, the ground at a point. A closed outline, `coords`, is as high
+ * all over as at its highest corner, while the top of a fence follows the ground. One `aloft` is in nobody's way who gives no height.
+ */
+export type Thing={height:number,foot:(x:number,z:number)=>number,coords?:number[][],level?:number,aloft?:boolean}
+type Edge=Position & {dx:number,dz:number,length2:number,radius:number,of:Thing}
+const cells=new Map<number,{edges:Edge[],blocks:Thing[]}>()
 const cell=(x:number)=>Math.floor(x/6)
+function around(xs:number[],zs:number[],pad:number){
+  const found=[]
+  for(let i=cell(Math.min(...xs)-pad);i<=cell(Math.max(...xs)+pad);i++)for(let j=cell(Math.min(...zs)-pad);j<=cell(Math.max(...zs)+pad);j++){
+    const key=i*1024+j
+    let at=cells.get(key)
+    if(!at)cells.set(key,at={edges:[],blocks:[]})
+    found.push(at)
+  }
+  return found
+}
 
 // Keep the original edges alongside the raster. Sub-pixel poles and fences can
 // disappear entirely in the canvas, and diagonal walls need a stable normal.
-export function barrier(x:number,z:number,u:number,w:number,radius:number,low:boolean){
-  const dx=u-x,dz=w-z,edge={x,z,dx,dz,length2:dx*dx+dz*dz,radius,low}
-  const pad=radius+1.3 // widest disc is the coach
-  for(let i=cell(Math.min(x,u)-pad);i<=cell(Math.max(x,u)+pad);i++){
-    for(let j=cell(Math.min(z,w)-pad);j<=cell(Math.max(z,w)+pad);j++){
-      const key=i*1024+j
-      let list=cells.get(key)
-      if(!list)cells.set(key,list=[])
-      list.push(edge)
-    }
-  }
+export function barrier(x:number,z:number,u:number,w:number,radius:number,of:Thing){
+  const dx=u-x,dz=w-z,edge={x,z,dx,dz,length2:dx*dx+dz*dz,radius,of}
+  for(const {edges} of around([x,u],[z,w],radius+1.3))edges.push(edge) // widest disc is the coach
+}
+/** A closed outline with walls all round. */
+export function block(coords:number[][],of:Thing){
+  of.coords=coords
+  coords.forEach(([x,z],i)=>{const [u,w]=coords.at(i-1)!;barrier(u,w,x,z,0,of)})
+  for(const {blocks} of around(coords.map(p=>p[0]),coords.map(p=>p[1]),0))blocks.push(of)
 }
 
-export function contact(x:number,z:number,r:number,above:boolean){
-  const list=cells.get(cell(x)*1024+cell(z))
-  if(!list)return
+const topOf=(of:Thing,x:number,z:number)=>(of.coords?of.level??=Math.max(...of.coords.map(([a,b])=>of.foot(a,b))):of.foot(x,z))+of.height
+// Rounding, and ground that rises along the way over a solid, must not put whoever stands on it inside.
+export const SLACK=.05
+// Whether someone `tall` whose feet are at height y passes over a solid at a point, or under the bridge it stands on.
+const passes=(of:Thing,x:number,z:number,y:number|undefined,tall:number)=>y===undefined?!!of.aloft:y>topOf(of,x,z)-SLACK||y+tall<of.foot(x,z)
+const nearest=(e:Edge,x:number,z:number)=>e.length2?Math.max(0,Math.min(1,((x-e.x)*e.dx+(z-e.z)*e.dz)/e.length2)):0
+// How far inside an outline a point is, or 0 outside it.
+function inset(coords:number[][],x:number,z:number){
+  let inside=false,d2=Infinity
+  coords.forEach(([a,b],i)=>{
+    const [c,d]=coords.at(i-1)!,dx=c-a,dz=d-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
+    if(b>z!==d>z&&x<a+(z-b)*dx/dz)inside=!inside
+    d2=Math.min(d2,(x-a-t*dx)**2+(z-b-t*dz)**2)
+  })
+  return inside?Math.sqrt(d2):0
+}
+
+/** The deepest edge a disc meets. With `y`, the height of its feet, it passes over what is lower. */
+export function contact(x:number,z:number,r:number,y?:number,tall=1.9){
+  const at=cells.get(cell(x)*1024+cell(z))
+  if(!at)return
   let hit:Hit|undefined
-  for(const e of list){
-    if(above&&e.low)continue
-    const a=x-e.x,b=z-e.z
-    const t=e.length2?Math.max(0,Math.min(1,(a*e.dx+b*e.dz)/e.length2)):0
-    const dx=a-e.dx*t,dz=b-e.dz*t,d2=dx*dx+dz*dz
-    if(d2>=(r+e.radius)**2)continue
+  for(const e of at.edges){
+    const t=nearest(e,x,z),dx=x-e.x-e.dx*t,dz=z-e.z-e.dz*t,d2=dx*dx+dz*dz
+    if(d2>=(r+e.radius)**2||passes(e.of,x-dx,z-dz,y,tall))continue
     const d=Math.sqrt(d2),depth=r+e.radius-d
-    if(!hit||depth>hit.depth)hit={nx:d?dx/d:1,nz:d?dz/d:0,depth,wall:!e.low&&e.length2>0}
+    // What is no higher than a fence gives way to a scrape.
+    if(!hit||depth>hit.depth)hit={nx:d?dx/d:1,nz:d?dz/d:0,depth,wall:e.of.height>2.2&&e.length2>0}
   }
   return hit
+}
+/** Whether someone at height y is clear of all that stands at a point which the raster of surfaces.ts, half a metre fine, calls built on. */
+export function clear(x:number,z:number,y:number,tall:number){
+  const at=cells.get(cell(x)*1024+cell(z))
+  if(!at)return false
+  const inside=at.blocks.filter(of=>inset(of.coords!,x,z)),over=(of:Thing)=>passes(of,x,z,y,tall)
+  // Outside them it is the blurred edge of something near, whose sides `contact` minds.
+  return inside.length?inside.every(over):at.edges.some(e=>{const t=nearest(e,x,z);return Math.hypot(x-e.x-e.dx*t,z-e.z-e.dz*t)<e.radius+.75&&over(e.of)})
+}
+
+/** What holds someone up in the air: how high, which way they lean off it (nx, nz), and whether they have room to stand there. */
+export type Rest={top:number,nx:number,nz:number,room:boolean}
+/** Adds a push off a solid whose nearest point is (dx, dz) away. */
+export function lean(rest:Rest,top:number,dx:number,dz:number){
+  const d2=dx*dx+dz*dz
+  rest.top=Math.max(rest.top,top)
+  if(d2){rest.nx+=dx/d2;rest.nz+=dz/d2}else rest.nx+=100
+}
+/** Adds to `rest` the solids under a disc of someone whose middle is at p. */
+export function support(rest:Rest,x:number,z:number,r:number,p:{x:number,y:number,z:number}){
+  const at=cells.get(cell(x)*1024+cell(z))
+  if(!at)return
+  for(const e of at.edges){
+    const t=nearest(e,x,z),u=e.x+e.dx*t,w=e.z+e.dz*t
+    if((x-u)**2+(z-w)**2>=(r+e.radius)**2)continue
+    const top=topOf(e.of,u,w)
+    if(top>p.y+SLACK)continue
+    const s=nearest(e,p.x,p.z),out=e.of.coords&&inset(e.of.coords,p.x,p.z)?-1:1
+    lean(rest,top,out*(p.x-e.x-e.dx*s),out*(p.z-e.z-e.dz*s))
+  }
+  for(const of of at.blocks){
+    const top=topOf(of,x,z)
+    if(top>p.y+SLACK||!inset(of.coords!,x,z))continue
+    rest.top=Math.max(rest.top,top)
+    rest.room||=inset(of.coords!,p.x,p.z)>.4
+  }
 }
 
 // Project each step onto the contact tangent. A second contact can close a

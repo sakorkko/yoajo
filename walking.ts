@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {disc,groundHeight,pointBlocked} from './surfaces.js'
+import {disc,groundHeight,perch,pointBlocked} from './surfaces.js'
 import type {Vehicle} from './driving.js'
 import {move,recover} from './collide.js'
 
@@ -42,6 +42,7 @@ export function createWalker():Walker{
   }
 }
 
+const feet=[[0,FOOT_RADIUS]]
 type Standing=Pick<Vehicle,'pos'|'angle'|'ride'>
 // Offset from the nearest point of the parked vehicle's footprint.
 export function carOffset(x:number,z:number,v:Standing){
@@ -139,7 +140,9 @@ export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing){
   const actualSpeed=dt>0?moved/dt:0
   w.speed=T.MathUtils.damp(w.speed,actualSpeed,moving?18:16,dt)
 
-  const gh=groundHeight(w.pos.x,w.pos.z,w.pos.y)
+  // A walker can stand on whatever they come down on.
+  const ground=groundHeight(w.pos.x,w.pos.z,w.pos.y)
+  const gh=Math.max(ground,w.pos.y>ground&&perch(w.pos,feet)?.top||ground)
   if(w.grounded){
     if(input.jump){
       w.vy=JUMP_SPEED
@@ -154,9 +157,8 @@ export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing){
   if(!w.grounded){
     w.vy-=GRAVITY*dt
     w.pos.y+=w.vy*dt
-    const land=groundHeight(w.pos.x,w.pos.z,w.pos.y)
-    if(w.vy<=0&&w.pos.y<=land){
-      w.pos.y=land;w.vy=0;w.grounded=true
+    if(w.vy<=0&&w.pos.y<=gh){
+      w.pos.y=gh;w.vy=0;w.grounded=true
     }
   }
   return moved

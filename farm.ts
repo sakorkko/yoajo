@@ -8,10 +8,10 @@ import type { Tree } from './trees.js'
 // What stands loose at the farms on Kaasilantie and by Varejoki; their buildings are in landmarks.ts. Kaasilantie's milk platform is where Street View
 // shows it and the bales where the orthophoto does. The photos' tractor in the yard is an older one of another make.
 type Prop = { prop: keyof typeof sizes, x: number, z: number, yaw: number }
-// Width, length and how far ahead of the origin the middle is, along each model's own axes.
+// Width, length, height and how far ahead of the origin the middle is, along each model's own axes.
 const sizes = {
-  'bale-stack': [6.4, 1.2, 0], maitolaituri: [1.5, 2.8, 0.5], bale: [1.2, 1.2, 0], 'silage-clamp': [8.6, 34.6, 0],
-  'slurry-tanker': [2.4, 7.4, 0.2], 'farm-trailer': [2.4, 6, 0.6], woodpile: [6, 4, 0],
+  'bale-stack': [6.4, 1.2, 2.3, 0], maitolaituri: [1.5, 2.8, 3, 0.5], bale: [1.2, 1.2, 1.2, 0], 'silage-clamp': [8.6, 34.6, 1.8, 0],
+  'slurry-tanker': [2.4, 7.4, 3.1, 0.2], 'farm-trailer': [2.4, 6, 1.85, 0.6], woodpile: [6, 4, 1.55, 0],
 }
 export const farmProps: Prop[] = [
   { prop: 'bale-stack', x: 1991.3, z: -1992, yaw: 0.916 },
@@ -32,8 +32,8 @@ export const farmProps: Prop[] = [
   { prop: 'silage-clamp', x: -1005.4, z: -4235.6, yaw: -1.247 },
 ]
 export const farmSolids = farmProps.map(({ prop, x, z, yaw }): Solid => {
-  const [width, length, ahead] = sizes[prop]
-  return [x - Math.sin(yaw) * ahead, z - Math.cos(yaw) * ahead, width, length, -yaw]
+  const [width, length, height, ahead] = sizes[prop]
+  return [x - Math.sin(yaw) * ahead, z - Math.cos(yaw) * ahead, width, length, height, -yaw]
 })
 export const tractorAt: Spot = { name: 'tractor', x: 1998.4, z: -1974.8, angle: -2.33, scale: 1, paint: 0xffffff, drawn: [] }
 // The birches in the yard by Varejoki and the round willow behind the house, from the orthophoto and Street View: [x, z, height, kind].

@@ -553,7 +553,7 @@ async function takeOver(next:Parked){
   switchLamps(model.group,false)
   if(owned(name))pendingRide=name
   applyRide(next)
-  v.pos.set(x,groundHeight(x,z,y),z);v.angle=angle;v.road=nearest(x,z)
+  v.pos.set(x,Math.max(y,groundHeight(x,z,y)),z);v.angle=angle;v.road=nearest(x,z)
   board(true)
 }
 function canLeave(){
@@ -599,7 +599,8 @@ const left=JSON.parse(localStorage.getItem('yoajo.place')??'null') as {x:number,
 if(left){
   const {x,y,z,angle}=left
   place(x,z,Math.cos(angle-nearest(x,z).street.angle)<0)
-  if(!blocked(x,z,angle,v,y)){v.pos.set(x,groundHeight(x,z,y),z);v.angle=angle;v.road=nearest(x,z)}
+  const ground=groundHeight(x,z,y)
+  if(!blocked(x,z,angle,v,ground)){v.pos.set(x,ground,z);v.angle=angle;v.road=nearest(x,z)}
 }
 const keepPlace=()=>localStorage.setItem('yoajo.place',JSON.stringify({...v.pos,angle:v.angle}))
 addEventListener('pagehide',keepPlace)

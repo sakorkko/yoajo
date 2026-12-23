@@ -4,7 +4,7 @@ import {advance,type Input} from './rides.js'
 import {body} from './pro.js'
 import {heading,kerbOffset,point,ring} from './stage.js'
 import {at,outlines} from './sideroads.js'
-import {blocked,cover,groundHeight,obstacle,onGrass,onGravel,onStream,ploughed,pointBlocked,region} from './surfaces.js'
+import {blocked,cover,fence,groundHeight,movableObstacle,obstacle,onGrass,onGravel,onStream,ploughed,pointBlocked,region} from './surfaces.js'
 import './placement.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter} from './season.js'
@@ -230,7 +230,7 @@ test('the stream passes below both open decks but not through the culvert or bri
 })
 
 test('a trunk between raster pixels stops a car but lets it reverse and turn away',()=>{
-  obstacle(120,400,.46,.46)
+  obstacle(120,400,.46,.46,8)
   vehicle.pos.set(120,groundHeight(120,406),406)
   vehicle.angle=0;vehicle.speed=10
   run(1,{gas:true})
@@ -243,7 +243,7 @@ test('a trunk between raster pixels stops a car but lets it reverse and turn awa
 })
 
 test('a shallow scrape keeps moving along the wall',()=>{
-  obstacle(185,400,10,60)
+  obstacle(185,400,10,60,4)
   vehicle.pos.set(178,groundHeight(178,410),410)
   vehicle.angle=.18;vehicle.speed=12
   run(1,{gas:true})
@@ -253,7 +253,7 @@ test('a shallow scrape keeps moving along the wall',()=>{
 })
 
 test('turning with the throttle held frees a stopped bumper from a trunk',()=>{
-  obstacle(150,400,.46,.46)
+  obstacle(150,400,.46,.46,8)
   vehicle.pos.set(150,groundHeight(150,406),406)
   vehicle.angle=0;vehicle.speed=10
   run(1,{gas:true})
@@ -674,7 +674,7 @@ test('only a slide skids: not a turn on the ice, a tight slow turn, reversing or
     vehicle.pos.set(178,groundHeight(178,410),410);vehicle.angle=.32
     drive(1/120,coast);vehicle.speed=15
   }
-  obstacle(185,400,10,60)
+  obstacle(185,400,10,60,4)
   river(18);expect(go({gas:true,steer:1})).toBe(0)
   expect(Math.abs(vehicle.slip)).toBeGreaterThan(.3)
   river(18);expect(go({hand:true,steer:1})).toBeGreaterThan(.5)
@@ -729,4 +729,58 @@ test('nitrous pushes until its bottle is empty, then waits for the key to come u
   expect(boosted).toBeGreaterThan(vehicle.speed+4)
   run(8)
   expect(vehicle.bottle).toBe(1)
+})
+
+// Throws the car north from 3 m south of z, `up` above the ground there and rising at 1 m/s, and gives where it is a second later.
+function leap(x:number,z:number,up:number){
+  vehicle.pos.set(x,groundHeight(x,z)+up,z+3)
+  vehicle.angle=0;vehicle.speed=16;vehicle.vy=1;vehicle.airborne=true
+  run(1)
+  return vehicle.pos.z-z
+}
+
+test('a jump clears a fence and a hedge above their tops and no lower',()=>{
+  fence([[210,400],[230,400]],1.4,.1)
+  obstacle(220,370,20,1.2,1.8)
+  for(const [z,height] of [[400,1.4],[370,1.8]]){
+    expect(leap(220,z,height+.2)).toBeLessThan(-5)
+    expect(leap(220,z,height-.4)).toBeGreaterThan(2)
+    expect(vehicle.speed).toBeLessThan(2)
+  }
+})
+
+test('a tree stops a car at the bumper and in the air, up to its top',()=>{
+  obstacle(250,400,.46,.46,8)
+  const ground=groundHeight(250,400)
+  expect([0,3,7.5,8.2].map(up=>blocked(250,402,0,vehicle,ground+up))).toEqual([true,true,true,false])
+})
+
+test('a car that comes down on a fence slides off beside it and drives on',()=>{
+  fence([[270,400],[290,400]],1.4,.1)
+  for(const [angle,off] of [[0,.3],[0,-1.5],[Math.PI/2,.1],[.7,.6]]){
+    vehicle.pos.set(280,groundHeight(280,400)+2.5,400+off)
+    vehicle.angle=angle;vehicle.speed=0;vehicle.vy=-2;vehicle.airborne=true
+    run(4)
+    const {x,y,z}=vehicle.pos
+    expect(Math.hypot(x-280,z-400-off)).toBeLessThan(3.2)
+    expect(y).toBeCloseTo(groundHeight(x,z),1)
+    expect(blocked(x,z,angle,vehicle,y)).toBe(false)
+    const free=Math.max(run(1.5,{gas:true}),-run(2.5,{brake:true}))
+    expect(free).toBeGreaterThan(2)
+  }
+})
+
+test('a car stands on a wide roof and slides off a parked one',()=>{
+  obstacle(310,400,7,7,2.6)
+  const drop=(x:number)=>{
+    vehicle.pos.set(x,groundHeight(x,400)+3.5,400);vehicle.angle=0;vehicle.speed=0;vehicle.vy=0;vehicle.airborne=true
+    run(4)
+    return vehicle.pos.y-groundHeight(vehicle.pos.x,vehicle.pos.z)
+  }
+  expect(drop(310)).toBeGreaterThan(2.4)
+  expect(vehicle.airborne).toBe(false)
+  expect(run(2,{gas:true})).toBeGreaterThan(5)
+  movableObstacle()([340.4,400,1.8,4.4,1.5])
+  expect(drop(340)).toBeCloseTo(0,1)
+  expect(Math.abs(vehicle.pos.x-340)).toBeLessThan(3)
 })

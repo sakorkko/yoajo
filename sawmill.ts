@@ -127,15 +127,16 @@ const poles:P[]=[
 
 const segments=(points:P[])=>points.slice(1).map((b,i)=>[points[i],b] as const)
 const sorterLength=Math.hypot(sorter[1][0]-sorter[0][0],sorter[1][1]-sorter[0][1])
-export const sawmillSolids:P[][]=[
-  ...halls.map(([,poly])=>poly),
-  ...piles.map(({x,z,ux,uz,length})=>rect(x,z,ux,uz,length,4.8)),
-  ...stacks.map(({x,z,ux,uz,length})=>rect(x,z,ux,uz,length,2.4)),
-  ...gates.flat().map(([x,z])=>rect(x,z,1,0,.4,.4)),
-  ...poles.map(([x,z])=>rect(x,z,1,0,.5,.5)),
-  rect((sorter[0][0]+sorter[1][0])/2,(sorter[0][1]+sorter[1][1])/2,(sorter[1][0]-sorter[0][0])/sorterLength,(sorter[1][1]-sorter[0][1])/sorterLength,sorterLength,2.6),
+/** Outlines to collide with and their heights: halls to their eaves. */
+export const sawmillSolids:[outline:P[],height:number][]=[
+  ...halls.map(([kind,poly]):[P[],number]=>[poly,looks[kind][0]]),
+  ...piles.map(({x,z,ux,uz,length,height}):[P[],number]=>[rect(x,z,ux,uz,length,4.8),height]),
+  ...stacks.map(({x,z,ux,uz,length,layers}):[P[],number]=>[rect(x,z,ux,uz,length,2.4),1.15*layers]),
+  ...gates.flat().map(([x,z]):[P[],number]=>[rect(x,z,1,0,.4,.4),2.4]),
+  ...poles.map(([x,z]):[P[],number]=>[rect(x,z,1,0,.5,.5),12]),
+  [rect((sorter[0][0]+sorter[1][0])/2,(sorter[0][1]+sorter[1][1])/2,(sorter[1][0]-sorter[0][0])/sorterLength,(sorter[1][1]-sorter[0][1])/sorterLength,sorterLength,2.6),1.6],
   // The silo, the bark heap and the infeed conveyor's low end.
-  rect(2180,-326,1,0,8,8),rect(2112,-262,1,0,15,15),rect(2050,-300.5,1,0,18,2.4),
+  [rect(2180,-326,1,0,8,8),19],[rect(2112,-262,1,0,15,15),6],[rect(2050,-300.5,1,0,18,2.4),3],
 ]
 
 type V=[number,number,number]

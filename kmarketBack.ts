@@ -21,10 +21,10 @@ export const kmarketBackLamps: [x: number, y: number, z: number][] = [
 
 // What a car hits: the lamp poles, the waste enclosure, the daycare's fence and gazebo and the south-side pylon.
 export const kmarketBackSolids: Solid[] = [
-  ...poles.map(([x, z]): Solid => [x, z, 0.21, 0.21]),
-  [1208.3, -459.4, 1.8, 10.6, -KMARKET_LOT_YAW],
-  [1181.0, -523.3, 1.6, 0.6, 0.05],
-  [1253.0, -523.2, 3.8, 3.8, 0],
-  [1245.7, -526.8, 0.5, 15.8, -0.19],
-  [1259.2, -515.2, 25.5, 0.5, 0.32],
+  ...poles.map(([x, z]): Solid => [x, z, 0.21, 0.21, 6.7]),
+  [1208.3, -459.4, 1.8, 10.6, 1.3, -KMARKET_LOT_YAW],
+  [1181.0, -523.3, 1.6, 0.6, 6, 0.05],
+  [1253.0, -523.2, 3.8, 3.8, 3.3],
+  [1245.7, -526.8, 0.5, 15.8, 1.14, -0.19],
+  [1259.2, -515.2, 25.5, 0.5, 1.14, 0.32],
 ]

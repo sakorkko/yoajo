@@ -9,8 +9,8 @@ export const MAST_X = 1098.4
 export const MAST_Z = -329.0
 export const MAST_Y = altitude(MAST_X, MAST_Z) - drop.land
 export const MAST_YAW = Math.atan2(1099.6 - 1096.6, -330.5 - -388.1)
-// The fenced base, turned with the mast; the hall's own footprint closes its NE corner.
-export const mastSolid: Solid = [1098.78, -329.87, 4.35, 5.5, -MAST_YAW]
+// The fenced base, as high as its fence, turned with the mast; the hall's own footprint closes its NE corner.
+export const mastSolid: Solid = [1098.78, -329.87, 4.35, 5.5, 1.95, -MAST_YAW]
 
 // Red obstruction lights as additive sprites, no real lights: the whip-top lamp flashes 40 times a minute and the
 // two at 18 m burn steady. Fog skips them and they never shrink below about a dozen pixels, so they read across town.

@@ -72,7 +72,7 @@ const platforms=town.platforms.flatMap(line=>line.slice(1).map(([u,v],i)=>{
 const platformTop=.36-drop.land
 /** The bridges to stand on, for whoever is up there. */
 export const railwayDecks:Deck[]=decks.map(({x,z,ux,uz,half,left,right,piers,rows,y})=>({
-  x,z,ux,uz,from:-half-1.5,to:half+1.5,left,right,rails:[left+.1,right-.1],top:()=>y+.2,depth:1.45,aloft:true,
+  x,z,ux,uz,from:-half-1.5,to:half+1.5,left,right,rails:[[left+.1,1.05],[right-.1,1.05]],top:()=>y+.2,depth:1.45,aloft:true,
   piers:piers.flatMap(s=>rows.map(o=>({s,o,along:.9,across:.9}))),
 }))
 /** The height of a station platform. */
@@ -96,7 +96,7 @@ const masts=main.filter((row,i)=>row===under||i%11===4&&!row.bridged&&!(under&&M
   const out=platforms.some(p=>Math.hypot(p.x+p.ux*p.length/2-row.x,p.z+p.uz*p.length/2-row.z)<p.length/2+5)?5.4:3.1
   return {row,low:row===under,out,x:row.x+out*row.nx,z:row.z+out*row.nz}
 })
-export const railwaySolids=masts.filter(m=>!m.low).map(({x,z}):Solid=>[x,z,.4,.4])
+export const railwaySolids=masts.filter(m=>!m.low).map(({x,z}):Solid=>[x,z,.4,.4,8.5])
 
 export function addRailway(scene:T.Scene){
   // Ballast and sleepers are one repeating texture, 5.2 m across and two sleepers long.

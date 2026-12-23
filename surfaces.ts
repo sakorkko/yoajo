@@ -1,19 +1,21 @@
 import town from './town.js'
-import {landmarks,modelAt,roofs} from './landmarks.js'
+import {landmarks,modelAt,roofHeights,roofs} from './landmarks.js'
 import {altitude,culvert} from './elevation.js'
 import {drop} from './levels.js'
 import {at,bankHeight,lotLevel,outlines} from './sideroads.js'
 import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,pathEdge,island,islands,ring,arms,polar,splitterOutline,mainBankHeight} from './stage.js'
 
-import {bridgeHeight,deckHeight,deckHit} from './bridge.js'
-import {crossingBlocked,streamRails,streamY} from './crossings.js'
+import {bridgeHeight,deckHeight,deckHit,decks} from './bridge.js'
+import {plan} from './buildings.js'
+import {churchHeight} from './churches.js'
+import {crossingBlocked,deckRails,streamRails,streamY} from './crossings.js'
 import {iceHeight} from './iceTrack.js'
 import {medians} from './kuksa.js'
 import {ICE_LEVEL,pierHeight,pierWalkable} from './pier.js'
-import {sportsFence,sportsGrass,sportsGravel,sportsPaving,sportsSolids,turfNet} from './sports.js'
+import {sportsFences,sportsGrass,sportsGravel,sportsPaving,sportsSolids,turfNet} from './sports.js'
 import {sawmillFences,sawmillSolids} from './sawmill.js'
 import {lots,type Profile} from './roads.js'
-import {barrier,contact,type Hit,type Solid} from './collide.js'
+import {barrier,block,clear,contact,lean,SLACK,support,type Hit,type Rest,type Solid,type Thing} from './collide.js'
 import {winter} from './season.js'
 import type {Ride} from './rides.js'
 import {onStrip,waters} from './strips.js'
@@ -26,9 +28,10 @@ export const world={x:-2600,z:-11300,w:20200,h:20200*region.h/region.w}
 export const open=[{...region,h:4100},{...region,x:-700,w:760}]
 /** Whether one can go there, `edge` metres or more from where the open land ends. */
 export const inside=(x:number,z:number,edge=0)=>open.some(b=>x>=b.x+edge&&x<b.x+b.w-edge&&z>=b.z+edge&&z<b.z+b.h-edge)||onStrip(x,z,edge)
-const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255
+const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255,built=256
 const frozen=(type:number)=>type===ice||type===streamIce
-const low='#ff0040'
+// Water is solid all the way up, unlike what is `built`, which one can be above. The town's own has some green in it.
+const wet='#ff0040'
 // What is loose, or grass behind a kerb, has some green in it.
 const loose='rgb('+pavement+',64,0)',paving=({surface}:Profile)=>surface==='asphalt'?pavement:loose
 // The map is a half-metre raster in tiles. A tile keeps the marks that may touch it, in order, and is drawn on the one
@@ -87,14 +90,14 @@ function read(tile:Tile){
   }
   if(!drawn)return blank
   // All that is ever asked of a pixel fits in a byte, a quarter of what the canvas gives: from the lowest bit the kind
-  // of ground (3 bits), firmly solid, green, which band blue is in (2 bits) and loose.
+  // of ground (3 bits), firmly solid, green, a river outside the town, the stream and loose.
   const data=new Uint32Array(c.getImageData(0,0,canvas.width,canvas.height).data.buffer),pixels=new Uint8Array(blank.length)
   for(let i=0,last=0,kind=0;i<pixels.length;i++){
     const rgba=data[i]
     // Neighbours are mostly alike.
     if(rgba!==last){
       const red=rgba&255,green=rgba>>8&255,blue=rgba>>16&255
-      last=rgba;kind=red+32>>6|(red>224?8:0)|(green>127?16:green===64?128:0)|(blue>96?96:blue>64?64:blue>0?32:0)
+      last=rgba;kind=red+32>>6|(red>224?8:0)|(green>127?16:green===64?128:0)|(blue%128?32:0)|(blue>96?64:0)
     }
     pixels[i]=kind
   }
@@ -102,20 +105,27 @@ function read(tile:Tile){
 }
 
 function mark(coords:number[][],value:number|string,width=0,add=false){
-  if(value===low||value===solid&&coords!==town.river&&coords!==town.stream){
-    for(let i=width?1:0;i<coords.length;i++){
-      const [x,z]=coords.at(i-1)!,[u,w]=coords[i]
-      barrier(x,z,u,w,width/2,value===low)
-    }
-  }
   stamp(coords,typeof value==='string'?value:'rgb('+value+',0,0)',width,add)
+}
+// What solids stand on: a bridge's deck or the ground.
+const foot=(x:number,z:number)=>bridgeHeight(x,z)??altitude(x,z)-drop.land
+function rail(line:number[][],width:number,of:Thing){for(let i=1;i<line.length;i++)barrier(line[i-1][0],line[i-1][1],line[i][0],line[i][1],width/2,of)}
+// Only placement.ts and tests call this and `obstacle`.
+/** A solid along a line, whose top follows the ground. */
+export function fence(line:number[][],height:number,width:number){
+  rail(line,width,{height,foot})
+  mark(line,solid,width)
+}
+function raise(coords:number[][],height:number){
+  block(coords,{height,foot})
+  mark(coords,solid)
 }
 
 // Roads take precedence over the water polygon.
 mark(town.river,solid)
 mark(town.stream,solid)
 // The rivers outside the town never freeze over. Their shores are no walls, which would stand across the bridges.
-for(const {coords} of waters)mark(coords,`rgb(${solid},0,0)`)
+for(const {coords} of waters)mark(coords,wet)
 // A raised path lies under the carriageways, so that the mouths crossing it stay level.
 for(const {line:{profile:{walk}},rows} of outlines)if(walk)mark([...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()],kerb)
 // Stacked as they are drawn, so that a gravel lane ends under the street it joins and a car park hides the lanes below it.
@@ -149,7 +159,7 @@ mark(band(1001,1249,()=>4,()=>4.9),loose)
 mark(band(1001,1249,s=>mouth(s)?6.5:4.9,()=>6.5),grass)
 for(const [from,to] of [...islands.map(c=>[c-6,c+6]),[1272,ringEnd]])mark(band(from,to,s=>island(s),s=>-island(s)),kerb)
 // Guard rails along the embankment over the stream.
-for(const [side,from] of [[1,750],[-1,800]])mark(along(from,865,()=>side*6.2),low,.75)
+for(const [side,from] of [[1,750],[-1,800]])fence(along(from,865,()=>side*6.2),.74,.75)
 // The roundabout: outer kerb, carriageway (out past the kerb line in the arms' mouths), the raised sett
 // apron, the central island (grass mound inside its kerb) and the statue's plinth; then the side arms' splitters.
 const circle=(r:number,from=0,to=360)=>Array.from({length:Math.ceil((to-from)/3)+1},(_,i)=>polar(Math.min(to,from+3*i),r))
@@ -158,62 +168,66 @@ mark(circle(19),street)
 for(const [,,mouth,half] of arms)mark([[ring.x,ring.z],...circle(21.5,mouth-half,mouth+half)],street)
 mark(circle(12.2),kerb)
 mark(circle(7.6),grass)
-barrier(ring.x,ring.z,ring.x,ring.z,1.25,false)
-stamp(circle(1.25),'rgb('+solid+',0,0)',0)
+barrier(ring.x,ring.z,ring.x,ring.z,1.25,{height:4.3,foot})
+mark(circle(1.25),solid)
 for(const [bearing,nose] of arms.slice(1))mark(splitterOutline(bearing,nose),kerb)
 for(const median of medians)mark(median,kerb)
 for(const area of sportsPaving)mark(area,pavement)
 for(const area of sportsGravel)mark(area,loose)
 for(const area of sportsGrass)mark(area,grass)
-for(const footprint of [...town.buildings.filter(b=>!roofs.has(b[1])).map(b=>b[2]),...town.churches])mark(footprint,solid)
+for(const building of town.buildings)if(!roofs.has(building[1]))raise(building[2],roofHeights.get(building[1])??plan(building).top)
+for(const footprint of town.churches)raise(footprint,churchHeight)
 
-for(const {line,width} of streamRails)mark(line,low,width)
+for(const {line,width,height} of streamRails)fence(line,height,width)
+// These stand over the path in the underpass, so the raster leaves them out.
+for(const {line,width,height} of deckRails)rail(line,width,{height,foot})
+for(const {x,z,ux,uz,from,to,rails,top,aloft} of decks)for(const [o,height] of rails)
+  rail([from,to].map(s=>[x+s*ux-o*uz,z+s*uz+o*ux]),.32,{height,aloft,foot:(u,w)=>top((u-x)*ux+(w-z)*uz)})
 for(const deck of pierWalkable)mark(deck,pavement)
-for(const seg of sportsFence)mark(seg,low,.6)
-mark(turfNet,solid,.6)
-for(const seg of sawmillFences)mark(seg,low,.3)
-for(const poly of [...sportsSolids,...sawmillSolids])mark(poly,solid)
+for(const [line,height] of sportsFences)fence(line,height,.6)
+fence(turfNet,6.5,.6)
+for(const line of sawmillFences)fence(line,2.1,.3)
+for(const [outline,height] of [...sportsSolids,...sawmillSolids])raise(outline,height)
 // Green marks freezable water under roads. Blue distinguishes the higher
 // stream (128) from the river (0).
 mark(town.river,'#00ff00',0,true)
 mark(town.stream,'#00ff80',0,true)
 
-// Only placement.ts and tests call the two functions below.
-export function obstacle(x:number,z:number,width:number,depth:number,angle=0,short=false){
+export function obstacle(...[x,z,width,depth,height,angle=0]:Solid){
   if(width===depth&&width<=.5){
-    barrier(x,z,x,z,width/2,short)
+    barrier(x,z,x,z,width/2,{height,foot})
     return
   }
   const s=Math.sin(angle),cos=Math.cos(angle)
-  mark([[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[
+  raise([[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[
     x+(i*width*cos-j*depth*s)/2,z+(i*width*s+j*depth*cos)/2,
-  ]),short?low:solid)
+  ]),height)
 }
 // The parts of modelled buildings outside their footprints. Sculta +Y runs along the footprint's first edge.
 for(const [,name,[[x,z],[u,v]]] of town.buildings){
   const model=modelAt.get(name),yaw=Math.atan2(x-u,z-v),sin=Math.sin(yaw),cos=Math.cos(yaw)
-  if(model)for(const [a,b,width,depth,low] of landmarks[model].solids??[])obstacle(x+a*cos-b*sin,z-a*sin-b*cos,width,depth,-yaw,low)
+  if(model)for(const [a,b,width,depth,height] of landmarks[model].solids??[])obstacle(x+a*cos-b*sin,z-a*sin-b*cos,width,depth,height,-yaw)
 }
 // Oriented solid boxes that come and go: vehicles, and those that are there only while `winter` is true (snow piles).
-type Box={x:number,z:number,hw:number,hd:number,c:number,s:number,cold:boolean}
-const box=([x,z,width,depth,angle=0]:Solid,cold:boolean):Box=>({x,z,hw:width/2,hd:depth/2,c:Math.cos(angle),s:Math.sin(angle),cold})
+type Box={x:number,z:number,hw:number,hd:number,c:number,s:number,foot:number,top:number,cold:boolean}
+const box=([x,z,width,depth,height,angle=0]:Solid,cold:boolean,under=foot(x,z)):Box=>({x,z,hw:width/2,hd:depth/2,c:Math.cos(angle),s:Math.sin(angle),foot:under,top:under+height,cold})
 const boxes=new Set<Box>()
 export function winterObstacle(...solid:Solid){boxes.add(box(solid,true))}
-/** For a solid that moves. The function it returns stands its box somewhere, there only in winter if `cold`, or takes it away. */
+/** For a solid that moves. The function it returns stands its box somewhere, there only in winter if `cold`, at the height `under` or on the ground, or takes it away. */
 export function movableObstacle(){
   let now:Box|undefined
-  return (solid?:Solid,cold=false)=>{
+  return (solid?:Solid,cold=false,under?:number)=>{
     if(now)boxes.delete(now)
-    now=solid&&box(solid,cold)
+    now=solid&&box(solid,cold,under)
     if(now)boxes.add(now)
   }
 }
-function boxHit(x:number,z:number,r:number):Hit|undefined{
+const across=(b:Box,x:number,z:number)=>(x-b.x)*b.c+(z-b.z)*b.s,lengthwise=(b:Box,x:number,z:number)=>(z-b.z)*b.c-(x-b.x)*b.s
+const clamp=(v:number,most:number)=>Math.max(-most,Math.min(most,v))
+function boxHit(x:number,z:number,r:number,y?:number,tall=1.9):Hit|undefined{
   for(const b of boxes){
-    if(b.cold&&!winter)continue
-    const dx=x-b.x,dz=z-b.z,lx=dx*b.c+dz*b.s,lz=-dx*b.s+dz*b.c
-    const cx=Math.max(-b.hw,Math.min(b.hw,lx)),cz=Math.max(-b.hd,Math.min(b.hd,lz))
-    const rx=lx-cx,rz=lz-cz,d2=rx*rx+rz*rz
+    if(b.cold&&!winter||y!==undefined&&(y>b.top-SLACK||y+tall<b.foot))continue
+    const lx=across(b,x,z),lz=lengthwise(b,x,z),rx=lx-clamp(lx,b.hw),rz=lz-clamp(lz,b.hd),d2=rx*rx+rz*rz
     if(d2>=r*r)continue
     const d=Math.sqrt(d2),ux=d?rx/d:1,uz=d?rz/d:0
     return {nx:ux*b.c-uz*b.s,nz:ux*b.s+uz*b.c,depth:r-d,wall:true}
@@ -233,7 +247,7 @@ function surface(x:number,z:number,y?:number){
   if(deckHeight(x,z,y)!==undefined)return pavement
   // The raster knows nothing of the decks, so a road that runs onto one is drawn over the water below it.
   const beneath=y!==undefined&&deckHeight(x,z)!==undefined
-  const pixel=pixelAt(x,z),green=pixel&16,blue=pixel>>5&3
+  const pixel=pixelAt(x,z),green=pixel&16
   // Over open river a jump can start well above ICE_LEVEL. Keep elevated roads and decks intact.
   if(beneath&&!winter&&green)return solid
   if(winter&&green){
@@ -241,16 +255,15 @@ function surface(x:number,z:number,y?:number){
     if(culvert(x,z,0,6,true)){
       if(y!==undefined&&y<=ICE_LEVEL)return solid
     }else if(y!==undefined&&y<=ICE_LEVEL||beneath||pixel&8&&bridgeHeight(x,z,y)===undefined){
-      if(blue===3)return altitude(x,z)-drop.land>streamY?grass:streamIce
+      if(pixel&64)return altitude(x,z)-drop.land>streamY?grass:streamIce
       return ice
     }
   }
-  // Rails, fences and parked cars use the low bits of blue. Keep buildings and water solid.
-  if(blue===1&&y!==undefined&&y>(bridgeHeight(x,z,y)??altitude(x,z)-.7)+2.5)return grass
-  return (pixel&7)*64
+  const type=(pixel&7)*64
+  return type>kerb?pixel&48?solid:built:type
 }
 export function onStream(x:number,z:number,y?:number){return surface(x,z,y)===streamIce}
-export function onGrass(x:number,z:number){return surface(x,z)===grass&&!contact(x,z,0,false)}
+export function onGrass(x:number,z:number){return surface(x,z)===grass&&!contact(x,z,0)}
 /** The grass between the main street's kerb and its path. */
 export const onVerge=(x:number,z:number)=>surface(x,z)===kerb&&onGravel(x,z)
 // What a point is, for handling: road (any paving), snow (unpaved ground in winter), grass, ice (the frozen river) or solid.
@@ -285,17 +298,39 @@ export function groundHeight(x:number,z:number,y?:number,banks=true){
 }
 
 export function pointBlocked(x:number,z:number,y?:number){
-  return surface(x,z,y)>kerb||crossingBlocked(x,z,y)||!!deckHit(x,z,0,y,0)||!!contact(x,z,0,false)||!!boxHit(x,z,.05)
+  return surface(x,z,y)>kerb||crossingBlocked(x,z,y)||!!deckHit(x,z,0,y,0)||!!contact(x,z,0,y,0)||!!boxHit(x,z,.05)
 }
 
 const stop={nx:0,nz:0,depth:0}
+/** What a disc meets, for someone at height y if given. */
 export function disc(x:number,z:number,r:number,y?:number,height?:number,bank=Infinity){
-  const type=surface(x,z,y)
-  const above=frozen(type)||y!==undefined&&y>(bridgeHeight(x,z,y)??altitude(x,z)-.7)+2.5
-  const hit=contact(x,z,r,above)??deckHit(x,z,r,y,height)
+  const hit=contact(x,z,r,y,height)??deckHit(x,z,r,y,height)??boxHit(x,z,r,y,height)
   if(hit)return hit
-  if(!above){const box=boxHit(x,z,r);if(box)return box}
-  if(type>kerb||crossingBlocked(x,z,y,height,r)||bank<Infinity&&!frozen(type)&&groundHeight(x,z,y)>bank)return stop
+  const type=surface(x,z,y)
+  if(type>kerb&&!(type===built&&y!==undefined&&clear(x,z,y,height??1.9))||crossingBlocked(x,z,y,height,r)||bank<Infinity&&!frozen(type)&&groundHeight(x,z,y)>bank)return stop
+}
+
+/**
+ * The highest solid under someone's discs, for whoever has left the ground, and how fast they slide off it, in m/s. They stay
+ * where their middle has room on it, but not on a vehicle.
+ */
+export function perch(p:{x:number,y:number,z:number},discs:readonly (readonly number[])[],angle=0){
+  const rest:Rest={top:-Infinity,nx:0,nz:0,room:false},dx=Math.sin(angle),dz=-Math.cos(angle)
+  for(const [offset,r] of discs){
+    const x=p.x+dx*offset,z=p.z+dz*offset
+    support(rest,x,z,r,p)
+    for(const b of boxes){
+      if(b.cold&&!winter||b.top>p.y+SLACK||Math.hypot(Math.max(0,Math.abs(across(b,x,z))-b.hw),Math.max(0,Math.abs(lengthwise(b,x,z))-b.hd))>=r)continue
+      // Off the nearest side.
+      let lx=across(b,p.x,p.z),lz=lengthwise(b,p.x,p.z)
+      if(b.hw-Math.abs(lx)<b.hd-Math.abs(lz))lz=0
+      else lx=0
+      lean(rest,b.top,lx*b.c-lz*b.s,lx*b.s+lz*b.c)
+    }
+  }
+  if(rest.top===-Infinity)return
+  const push=rest.room?0:2/Math.max(1,Math.hypot(rest.nx,rest.nz))
+  return {top:rest.top,nx:rest.nx*push,nz:rest.nz*push}
 }
 
 export function vehicleHit(x:number,z:number,angle:number,{ride}:{ride:Ride},y?:number){

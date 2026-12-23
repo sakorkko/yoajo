@@ -91,7 +91,7 @@ export const crossings:Crossing[]=([
   }):[]}
 })
 /** The posts that carry the barriers and the lights. */
-export const crossingPosts=crossings.flatMap(c=>c.posts.map(({x,z}):Solid=>[x,z,.45,.45]))
+export const crossingPosts=crossings.flatMap(c=>c.posts.map(({x,z}):Solid=>[x,z,.45,.45,3.8]))
 const WARN=30
 /** A vehicle of the traffic. */
 type Driver={mesh:{position:Position},angle:number,speed:number,half:number,trailer?:{half:number,back:number}}
@@ -203,7 +203,7 @@ function runCrossings(dt:number,v:Vehicle,slow:readonly Slow[]){
     c.down=MathUtils.clamp(c.down+(c.closed?c.lit>5?dt/9:0:-dt/7),0,1)
     for(const {x,z,angle,reach,solid} of c.posts){
       const mid=reach/2+.3
-      solid(c.down>.75?[x-Math.cos(angle)*mid,z-Math.sin(angle)*mid,reach-.4,.12,angle]:undefined)
+      solid(c.down>.75?[x-Math.cos(angle)*mid,z-Math.sin(angle)*mid,reach-.4,.12,1.1,angle]:undefined)
       // It never comes down on a car: whoever stands under it drives out first.
       if(c.down>.75&&vehicleHit(v.pos.x,v.pos.z,v.angle,v,v.pos.y))solid()
     }

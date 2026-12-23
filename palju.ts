@@ -22,8 +22,8 @@ export const paljuSled:Spot={name:'parked-snowmobile',x:2042,z:-2131.1,angle:.93
 
 export const paljuSolids:Solid[]=[
   // The round tub as three boxes, then its steps and stove.
-  ...([[0,0,1.9,.8],[0,0,.8,1.9],[0,0,1.4,1.4],[-1.33,.1,.7,.75],[0,1.55,.42,.7]] as const).map(([a,b,w,d]):Solid=>[...at(a,b),w,d,-YAW,true]),
-  [rack[0],rack[1],2.1,.78,-rack[2],true],
+  ...([[0,0,1.9,.8,1],[0,0,.8,1.9,1],[0,0,1.4,1.4,1],[-1.33,.1,.7,.75,.5],[0,1.55,.42,.7,2.9]] as const).map(([a,b,w,d,height]):Solid=>[...at(a,b),w,d,height,-YAW]),
+  [rack[0],rack[1],2.1,.78,1.9,-rack[2]],
 ]
 /** Where the stove's smoke leaves its flue. */
 export const paljuFlue:[number,number,number]=[at(0,1.7)[0],TUB_Y+2.86,at(0,1.7)[1]]

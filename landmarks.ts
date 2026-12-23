@@ -18,6 +18,7 @@ export type Landmark={
 
 // Keyed by model: models/<key>.sculta.
 const records={
+  'kuksa-torni':{at:['Kuksan torni']},
   'louen-sale':{
     at:['Louen Sale'],
     lights:[{at:[26.5,13,3.4],color:0xffe9b0,intensity:40,distance:22,decay:1.8},{at:[29,29,3.2],color:0xfff0d0,intensity:22,distance:16,decay:1.8}],

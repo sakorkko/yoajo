@@ -19,13 +19,13 @@ import {parkingLampSolids} from './sports.js'
 import {railwaySolids} from './railway.js'
 import {fishermanSolids} from './river.js'
 import {cover,inside,movableObstacle,obstacle,winterObstacle} from './surfaces.js'
-import {placeLamps,placeRails} from './townProps.js'
+import {placeLamps,placeMailboxes,placePower,placeRails,underPowerLine} from './townProps.js'
 import {loadTrees} from './trees.js'
 import {stripTrees} from './strips.js'
 import {placeYardProps} from './yards.js'
 
 // The strips begin inside the town's ground, whose trees know nothing of their roads.
-export const trees=[...loadTrees().filter(({x,z})=>x<2690&&z>-2690||cover(x,z)!=='road'),...stripTrees()]
+export const trees=[...loadTrees().filter(({x,z})=>x<2690&&z>-2690||cover(x,z)!=='road'),...stripTrees()].filter(({x,z,h})=>(h<3||!underPowerLine(x,z))&&cover(x,z)!=='solid')
 // Trunks block; bushes stay drivable.
 for(const {x,z,kind} of trees)if(kind!=='bush'&&inside(x,z))obstacle(x,z,.46,.46)
 for(const solid of [...hedgeSolids,...churchSolids])obstacle(...solid)
@@ -33,6 +33,9 @@ for(const solid of [...hedgeSolids,...churchSolids])obstacle(...solid)
 export const streetLamps=placeLamps()
 for(const {foot} of streetLamps)obstacle(foot.x,foot.z,.21,.21)
 export const guardRails=placeRails()
+export const power=placePower(),mailboxes=placeMailboxes()
+for(const {foot,yaw,kv} of power)for(const o of kv>100?[-4,4]:[0])obstacle(foot.x+Math.cos(yaw)*o,foot.z-Math.sin(yaw)*o,.4,.4)
+for(const {solid} of mailboxes)obstacle(...solid)
 export const bays=parkCars(nearest)
 
 for(const {solid} of guardRails)if(solid)obstacle(...solid)

@@ -8,6 +8,7 @@ import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,pathEdg
 import {bridgeHeight,deckHeight,deckHit} from './bridge.js'
 import {crossingBlocked,streamRails,streamY} from './crossings.js'
 import {iceHeight} from './iceTrack.js'
+import {medians} from './kuksa.js'
 import {ICE_LEVEL,pierHeight,pierWalkable} from './pier.js'
 import {sportsFence,sportsGrass,sportsGravel,sportsPaving,sportsSolids,turfNet} from './sports.js'
 import {sawmillFences,sawmillSolids} from './sawmill.js'
@@ -136,6 +137,7 @@ const plinth=new Path2D()
 plinth.arc(ring.x,ring.z,1.25,0,Math.PI*2)
 stamp(plinth,[[ring.x,ring.z]],'rgb('+solid+',0,0)',0)
 for(const [bearing,nose] of arms.slice(1))mark(splitterOutline(bearing,nose),kerb)
+for(const median of medians)mark(median,kerb)
 for(const area of sportsPaving)mark(area,pavement)
 for(const area of sportsGravel)mark(area,loose)
 for(const area of sportsGrass)mark(area,grass)

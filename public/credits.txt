@@ -72,6 +72,8 @@ Lehmikummuntie and Kivalontie east of the town (12 km): NLS Finland orthophoto v
 Nelostie north-east of the town to Loue (9 km): NLS Finland orthophoto via Kapsi (strips.avif), NLS 10 m elevation model (sheets S4244, S4422 and T4311) and Finnish Forest Centre canopy height model and forest resource grid for the same sheets (strips.json), CC BY 4.0, processed the same way. Roads, buildings, rivers and bridges from OpenStreetMap (ODbL 1.0). The shop, the filling stations and the roadside estimated from Google Street View, July 2021 and July 2026.
 Road signs and where they stand: the road sign register of the Finnish Transport Infrastructure Agency (Väylävirasto), CC BY 4.0, with the words on the guide signs read from Google Street View. Sign drawings (signs.webp) from Väylävirasto's model drawings; lettering converted from its typeface for road signs, CC0 1.0.
 https://avoindata.suomi.fi/data/fi/dataset/liikennemerkkien-kirjasintyyppi
+Centre lines, guard rails and ditches: the road register of the Finnish Transport Infrastructure Agency (Väylävirasto), CC BY 4.0. Power lines from OpenStreetMap (ODbL 1.0) (roadside.json).
+The Kuksa junction (medians, lane arrows and wooden tower) estimated from Google Street View and the NLS orthophoto.
 
 Three.js
 The MIT License

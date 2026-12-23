@@ -13,6 +13,7 @@ import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
 import { KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_YAW, KMARKET_LOT_Z, kmarketBackLamps } from './kmarketBack.js'
 import { farmLamp, farmProps } from './farm.js'
 import { signpost } from './signs.js'
+import roadside from './roadside.json' with { type: 'json' }
 import { addSports } from './sports.js'
 import { addSawmill } from './sawmill.js'
 import { MAST_X, MAST_Y, MAST_YAW, MAST_Z, beacons } from './mast.js'
@@ -70,9 +71,11 @@ function along({ coords }: Line, d: number, o: number) {
 // The line among these that passes nearest to a point, and how far along it does.
 function locate(group: Line[], [x, z]: number[]) {
   let best = Infinity, found = { line: group[0], d: 0 }
-  for (const line of group) for (let d = 0; d < measure(line); d++) {
-    const p = along(line, d, 0), distance = Math.hypot(x - p.x, z - p.z)
-    if (distance < best) { best = distance; found = { line, d } }
+  for (const line of group) for (let i = 1, before = 0; i < line.coords.length; i++) {
+    const [a, b] = line.coords[i - 1], u = line.coords[i][0] - a, w = line.coords[i][1] - b, length = Math.hypot(u, w)
+    const d = Math.min(length, Math.max(0, ((x - a) * u + (z - b) * w) / length)), distance = Math.hypot(x - a - u * d / length, z - b - w * d / length)
+    if (distance < best) { best = distance; found = { line, d: before + d } }
+    before += length
   }
   return found
 }
@@ -130,24 +133,11 @@ const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: 
   Kiviahontie: ['wood', east, 45, 0.8],
   Karpalopolku: ['wood', east, 45, 0.8],
 }
-// Guard rails on both sides of the causeway's two halves (Itäpuolentie's bridge and underpass rails are built in crossings.ts).
-const guarded: [road: string, from: number[], to: number[]][] = [
-  ['causeway', [-88, -1], [220, 71]],
-  ['causeway', [729, 245], [765, 258]],
-  // Up to the bridges over Kaisajoki, on Paakkolantie and on Nelostie.
-  ['Paakkolantie', [-288.3, 564.9], [-270, 522]],
-  ['Paakkolantie', [-332, 668], [-307.7, 610]],
-  ['Nelostie', [-1270, 1075], [-1273.9, 1050.2]],
-  ['Nelostie', [-1277.4, 1011.4], [-1279, 985]],
-  // And over Varejoki and Vaajoki, on the way to Loue.
-  ['Nelostie pohjoinen', [3018, -4298], [3046.8, -4325.7]],
-  ['Nelostie pohjoinen', [3068.1, -4345.9], [3100, -4373]],
-  ['Nelostie pohjoinen', [7150, -6277.6], [7185.6, -6301.9]],
-  ['Nelostie pohjoinen', [7218.2, -6324.9], [7255, -6350]],
-]
-const guards = guarded.map(([road, from, to]) => {
-  const { line, d } = locate(lines[road], from)
-  return { line, start: d, end: locate([line], to).d }
+// Guard rails along the state's roads, from the road register: on the right, 1, or left, -1, on the way from one point to the
+// other (Itäpuolentie's bridge and underpass rails are built in crossings.ts).
+const guards = (roadside.rails as [road: string, x: number, z: number, u: number, w: number, side: number][]).map(([road, x, z, u, w, side]) => {
+  const { line, d } = locate(Object.entries(lines).flatMap(([name, group]) => name.startsWith(road) || road === 'Siltatie' && name === 'causeway' || road === 'Nelostie' && name === 'Loue' ? group : []), [x, z]), end = locate([line], [u, w]).d
+  return { line, start: Math.min(d, end), end: Math.max(d, end), side: d < end ? side : -side }
 })
 
 // Where a piece of street furniture stands, which way it is turned and the batch it is drawn in.
@@ -203,7 +193,7 @@ export function placeLamps() {
     // One-way carriageways have them on their right, so that none stands on the median.
     const side = line.profile === carriageway ? 1 : facing(line, towards), length = measure(line)
     // Behind the guard rail where there is one.
-    const offset = (d: number) => side * (edge(line, side) + (guards.some(r => r.line === line && d > r.start - 3 && d < r.end + 3) ? Math.max(out, 1.1) : out))
+    const offset = (d: number) => side * (edge(line, side) + (guards.some(r => r.line === line && r.side === side && d > r.start - 3 && d < r.end + 3) ? Math.max(out, 1.1) : out))
     let before: StreetLamp | undefined
     for (let d = pole ? locate([line], pole).d % spacing : Math.min(spacing, length) / 2; d < length; d += spacing) {
       const spot = [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10].map(shift => along(line, d + shift, offset(d + shift)))
@@ -223,26 +213,69 @@ export type GuardRail = { foot: THREE.Vector3, beam?: [THREE.Vector3, THREE.Vect
  * side roads and dipping to the ground at loose ends. They too keep to grass that is clear, so the lamps come first. */
 export function placeRails() {
   const rails: GuardRail[] = []
-  for (const { line, start, end } of guards) {
-    for (const side of [-1, 1]) {
-      const posts: (THREE.Vector3 | undefined)[] = []
-      for (let d = start; d <= end; d += 4) {
-        const foot = [0.5, 1, 1.5, 2, 2.5].map(out => along(line, d, side * (edge(line, side) + out))).find(({ x, z }) => bridgeHeight(x, z) === undefined && onGrass(x, z))
-        posts.push(foot && new THREE.Vector3(foot.x, groundHeight(foot.x, foot.z, undefined, false), foot.z))
-      }
-      posts.forEach((foot, i) => {
-        const next = posts[i + 1]
-        if (!foot || !next && !posts[i - 1]) return
-        if (!next) { rails.push({ foot }); return }
-        const a = foot.clone(), b = next.clone()
-        a.y += posts[i - 1] ? 0.57 : 0.2
-        b.y += posts[i + 2] ? 0.57 : 0.2
-        const beam: GuardRail['beam'] = side < 0 ? [b, a] : [a, b]
-        rails.push({ foot, beam, solid: boxAlong(...beam, 0.4, 4.2, true) })
-      })
+  for (const { line, start, end, side } of guards) {
+    const posts: (THREE.Vector3 | undefined)[] = []
+    for (let d = start; d <= end; d += 4) {
+      const foot = [0.5, 1, 1.5, 2, 2.5].map(out => along(line, d, side * (edge(line, side) + out))).find(({ x, z }) => bridgeHeight(x, z) === undefined && onGrass(x, z))
+      posts.push(foot && new THREE.Vector3(foot.x, groundHeight(foot.x, foot.z, undefined, false), foot.z))
     }
+    posts.forEach((foot, i) => {
+      const next = posts[i + 1]
+      if (!foot || !next && !posts[i - 1]) return
+      if (!next) { rails.push({ foot }); return }
+      const a = foot.clone(), b = next.clone()
+      a.y += posts[i - 1] ? 0.57 : 0.2
+      b.y += posts[i + 2] ? 0.57 : 0.2
+      const beam: GuardRail['beam'] = side < 0 ? [b, a] : [a, b]
+      rails.push({ foot, beam, solid: boxAlong(...beam, 0.4, 4.2, true) })
+    })
   }
   return rails
+}
+
+// The power lines within sight of the roads, from OpenStreetMap, as their voltage in kilovolts and the points they run through.
+const powerLines = (roadside.power as number[][]).map(([kv, ...flat]) => ({ kv, coords: Array.from({ length: flat.length / 2 }, (_, i): [number, number] => [flat[2 * i], flat[2 * i + 1]]), profile: gravelRoad }))
+/** Whether a power line's cleared strip runs there. */
+export const underPowerLine = (x: number, z: number) => powerLines.some(({ kv, coords }) => coords.some(([u, w], i) => {
+  if (!i) return false
+  const [a, b] = coords[i - 1], width = kv > 100 ? 17 : 4.5
+  if (x < Math.min(a, u) - width || x > Math.max(a, u) + width || z < Math.min(b, w) - width || z > Math.max(b, w) + width) return false
+  const t = Math.min(1, Math.max(0, ((x - a) * (u - a) + (z - b) * (w - b)) / ((u - a) ** 2 + (w - b) ** 2)))
+  return Math.hypot(x - a - t * (u - a), z - b - t * (w - b)) < width
+}))
+// A pole, across whose line local x lies, and the one before it on the line.
+export type Pylon = Spot & { kv: number, before?: Pylon }
+/** Place the power lines' poles: wooden ones every 65 m, and the tall ones of the main grid's line further apart. */
+export function placePower() {
+  const poles: Pylon[] = []
+  for (const line of powerLines) {
+    const length = measure(line), count = Math.round(length / (line.kv > 100 ? 155 : 65))
+    let before: Pylon | undefined
+    for (let i = 0; i <= count; i++) {
+      const spot = [0, 4, -4, 8, -8, 12, -12].map(shift => along(line, Math.min(length, Math.max(0, i * length / count + shift)), 0)).find(({ x, z }) => onGrass(x, z))
+      if (!spot) continue
+      before = { ...besideRoad(spot, 1), kv: line.kv, before }
+      poles.push(before)
+    }
+  }
+  return poles
+}
+export type Mailboxes = Spot & { count: number, solid: Solid }
+/** Place the mailboxes: a rack of them beside a bigger road at the mouths of most lanes. */
+export function placeMailboxes() {
+  const racks: Mailboxes[] = []
+  const country = Object.values(lines).flat().filter(line => line.profile.ditch && line.profile !== carriageway)
+  for (const { kind, coords } of roads) if (['residential', 'unclassified', 'service'].includes(kind)) for (const mouth of [coords[0], coords.at(-1)!]) {
+    const luck = Math.abs(Math.sin(mouth[0] * 12.9898 + mouth[1] * 78.233) * 43758.5453) % 1, { line, d } = locate(country, mouth), road = along(line, d, 0)
+    if (luck > 0.6 || Math.hypot(road.x - mouth[0], road.z - mouth[1]) > 1.5 || racks.some(({ foot }) => Math.hypot(foot.x - mouth[0], foot.z - mouth[1]) < 60)) continue
+    for (const [shift, side] of [[8, 1], [-8, -1], [-8, 1], [8, -1]]) {
+      const spot = along(line, d + shift, side * (edge(line, side) + 1.1)), count = 2 + Math.floor(luck * 7)
+      if (d + shift < 0 || ![-1, 0, 1].every(o => onGrass(spot.x + spot.u * o, spot.z + spot.w * o))) continue
+      racks.push({ ...besideRoad(spot, side), count, solid: boxAlong(spot, { x: spot.x + spot.u * 0.01, z: spot.z + spot.w * 0.01 }, 0.4, count * 0.34) })
+      break
+    }
+  }
+  return racks
 }
 
 // Zebras over the side roads, with a sign for each direction.
@@ -282,7 +315,9 @@ function stripePaint() {
 }
 
 // Draw the street furniture, with the lamps and guard rails that placement.ts placed, and collect streetlight positions.
-export function townProps(scene: THREE.Scene, models: typeof loaded, streetLamps: StreetLamp[], guardRails: GuardRail[]) {
+/** What placement.ts has placed for this module to draw. */
+export type Furniture = { streetLamps: StreetLamp[], guardRails: GuardRail[], power: Pylon[], mailboxes: Mailboxes[] }
+export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLamps, guardRails, power, mailboxes }: Furniture) {
   const lamps: THREE.Vector3[]=[]
   const led = new THREE.MeshBasicMaterial({color:0xfff0d7})
   const box = new THREE.BoxGeometry(1, 1, 1)
@@ -454,6 +489,45 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, streetLamps
     const sag = [0, 0.25, 0.5, 0.75, 1].map(t => from.clone().lerp(to, t).setY(THREE.MathUtils.lerp(from.y, to.y, t) - 2.4 * t * (1 - t)))
     for (let i = 1; i < sag.length; i++) stretch(box, 0x15181a, sag[i - 1], sag[i], 0.03, 0.03)
   }
+  // A stay holds up the pole at either end of an overhead line.
+  for (const lamp of streetLamps) if (lamp.style === 'wood') {
+    const next = streetLamps.find(l => l.wire === lamp.foot), other = next ? next.foot : lamp.wire
+    if (!other || next && lamp.wire) continue
+    stand(lamp)
+    const away = lamp.foot.clone().sub(other).setY(0).setLength(3.2).add(lamp.foot)
+    if (onGrass(away.x, away.z)) stretch(box, 0x6d7476, away.setY(groundHeight(away.x, away.z, undefined, false)), lamp.foot.clone().setY(lamp.foot.y + 7.6), 0.025, 0.025)
+  }
+  for (const pole of power) {
+    const { kv, before } = pole, grid = kv > 100, height = grid ? 21 : 9.6, arms = grid ? [-8, 0, 8] : [-1.05, 0, 1.05]
+    stand(pole)
+    if (grid) {
+      for (const x of [-4, 4]) { cylinder(0x8f979a, x, height / 2, 0, 0.42, height, 0.42); block(0x807d72, x, 0.2, 0, 1, 0.6, 1) }
+      block(0x8f979a, 0, height, 0, 18, 0.5, 0.4)
+    } else {
+      cylinder(0x75695b, 0, height / 2, 0, 0.26, height + 0.6, 0.26)
+      block(0x6b6055, 0, height - 0.25, 0.14, 2.5, 0.14, 0.12)
+    }
+    // The conductors hang from strings of insulators on the grid's line and stand on them on the others.
+    for (const x of arms) cylinder(grid ? 0x59706a : 0x5a3b2c, x, height + (grid ? -1.3 : 0.02), grid ? 0 : 0.14, grid ? 0.2 : 0.1, grid ? 2.2 : 0.34, grid ? 0.2 : 0.1)
+    const on = ({ foot, yaw }: Pylon, x: number, y: number) => new THREE.Vector3(x, y, 0).applyAxisAngle(yAxis, yaw).add(foot)
+    if (grid) for (const x of [-4, 4]) stretch(box, 0x8f979a, on(pole, x, height - 10), on(pole, -x, height), 0.12, 0.12)
+    if (before) for (const x of arms) {
+      const [from, to] = [before, pole].map(p => on(p, x, height + (grid ? -2.4 : 0.18))), dip = from.distanceTo(to) ** 2 / (grid ? 4200 : 2600)
+      const sag = [0, 0.2, 0.4, 0.6, 0.8, 1].map(t => from.clone().lerp(to, t).add(new THREE.Vector3(0, -4 * dip * t * (1 - t), 0)))
+      for (let i = 1; i < sag.length; i++) stretch(box, 0x2a2e30, sag[i - 1], sag[i], grid ? 0.05 : 0.025, grid ? 0.05 : 0.025)
+    }
+  }
+  for (const rack of mailboxes) {
+    stand(rack)
+    const width = rack.count * 0.34
+    for (const side of [-1, 1]) block(0x6e6152, 0, 0.5, side * (width / 2 - 0.12), 0.09, 1.1, 0.09)
+    block(0x7b6d5c, 0, 1.02, 0, 0.36, 0.05, width)
+    for (let i = 0; i < rack.count; i++) {
+      const z = (i + 0.5) * 0.34 - width / 2, color = [0x2f5d3a, 0xd9d8d2, 0x3a3f43, 0x8c1f1c, 0xb9bdbf, 0x274a7a][(i * 5 + rack.count) % 6]
+      block(color, 0, 1.2, z, 0.38, 0.31, 0.27)
+      block(0x25282a, -0.195, 1.27, z, 0.01, 0.025, 0.19)
+    }
+  }
   for (const { foot, beam } of guardRails) {
     stand({ foot, yaw, chunk: chunkAt(foot.x, foot.z) })
     block(0x767f83, 0, 0.3, 0, 0.1, 0.7, 0.1)
@@ -487,8 +561,8 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, streetLamps
 
   // The gantries over Nelostie on either side of the junction at Kuksa, each arm carrying two plates over the lanes.
   for (const [spot, plates] of [
-    [[-787, -70], ['%^ROVANIEMI|4 E75', '%>TERVOLA|928']],
-    [[-700, -181], ['%^KEMI|4 E75', '%<TERVOLA|928']],
+    [[-774, -85], ['%^ROVANIEMI|4 E75', '%>TERVOLA|928']],
+    [[-700.6, -180.8], ['%^KEMI|4 E75', '%<TERVOLA|928']],
   ] as const) {
     const { line, d } = locate(lines.Nelostie.filter(line => line.profile === carriageway), [...spot])
     stand(besideRoad(along(line, d, edge(line, 1) + 2.4), 1))

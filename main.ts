@@ -10,8 +10,9 @@ import {day,daylight,fadeAll,setDay} from './daytime.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
-import {bays,graves,guardRails,standTractor,streetLamps,trees,yardProps} from './placement.js'
+import {bays,graves,guardRails,mailboxes,power,standTractor,streetLamps,trees,yardProps} from './placement.js'
 import {addNature} from './nature.js'
+import {addPlants} from './plants.js'
 import {EDGE,HALF,TOP,across,legs} from './strips.js'
 import {ground,landCover,townBounds,bounds} from './stage.js'
 import {streets} from './streets.js'
@@ -31,6 +32,7 @@ import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
 import {addSigns} from './signs.js'
 import {addGraves} from './graves.js'
+import {addKuksa} from './kuksa.js'
 import {addPalju,paljuFlue} from './palju.js'
 import {bath} from './bath.js'
 import {addEggs} from './eggs.js'
@@ -138,15 +140,16 @@ fsBtn.onclick=()=>{
 }
 fsHint.onclick=()=>fsHint.hidden=true
 const world=el<HTMLCanvasElement>('world'),dialog=el<HTMLDialogElement>('map'),garage=el('garage')
-const photo=new Image(),landPhoto=new Image(),stripPhoto=new Image(),logo=new Image(),signArt=new Image()
+const photo=new Image(),landPhoto=new Image(),stripPhoto=new Image(),logo=new Image(),signArt=new Image(),plantArt=new Image()
 logo.src='./salmela.webp'
 signArt.src='./signs.webp'
+plantArt.src='./plants.webp'
 photo.src='./paakontie.avif'
 landPhoto.src='./maa.avif'
 stripPhoto.src='./strips.avif'
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true})
 const initRenderer=renderer.init()
-await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),signArt.decode(),document.fonts.load('800 14px Barlow'),document.fonts.load('14px Liikenne'),initRenderer])
+await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),signArt.decode(),plantArt.decode(),document.fonts.load('800 14px Barlow'),document.fonts.load('14px Liikenne'),initRenderer])
 await loaded(.8,'planting')
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
@@ -163,10 +166,12 @@ const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,pho
 await loaded(.88,'paving')
 const paving=sideRoads(scene,floor)
 await loaded(.9,'placing')
-const lamps=streets(scene,models,streetLamps,guardRails,floor.asphalt,floor.lawn,paving[0])
+const lamps=streets(scene,models,{streetLamps,guardRails,power,mailboxes},floor.asphalt,floor.lawn,paving[0])
 scenery(scene,models,bays)
 addYards(scene,models,yardProps)
 addSigns(scene,signArt)
+const sowNear=addPlants(scene,trees,plantArt)
+addKuksa(scene,floor.maps.grass_ground)
 addPalju(scene,models)
 addGraves(scene,graves)
 const tractor=parkTractor(scene,models)
@@ -175,7 +180,7 @@ addSmoke(scene,[...chimneys,paljuFlue])
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
 const attachNear=nearby(scene,camera.far)
-function draw(){attachNear(camera.position);renderer.render(scene,camera)}
+function draw(){attachNear(camera.position);sowNear(camera.position);renderer.render(scene,camera)}
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)

@@ -1,5 +1,6 @@
 import town from './town.js'
 import { lines } from './roads.js'
+import { ditch } from './ditches.js'
 import { basinCut } from './pier.js'
 import { shoreOf } from './shore.js'
 import { handover, stripAltitude } from './strips.js'
@@ -600,10 +601,10 @@ function bilinear(grid: Float32Array, x: number, z: number) {
   return (grid[k] * (i + 1 - u) + grid[k + 1] * (u - i)) * (j + 1 - v) + (grid[k + gw] * (i + 1 - u) + grid[k + gw + 1] * (u - i)) * (v - j)
 }
 
-// Returns metres above the N2000 datum in stage coordinates, with the roads graded into the terrain.
+// Returns metres above the N2000 datum in stage coordinates, with the roads graded into the terrain and ditches beside them.
 export function altitude(x: number, z: number) {
   const share = handover(x, z)
-  return share === 1 ? stripAltitude(x, z) : share ? townAltitude(x, z) * (1 - share) + stripAltitude(x, z) * share : townAltitude(x, z)
+  return (share === 1 ? stripAltitude(x, z) : share ? townAltitude(x, z) * (1 - share) + stripAltitude(x, z) * share : townAltitude(x, z)) - ditch(x, z)
 }
 function townAltitude(x: number, z: number) {
   const u = (x - gx) / cell, v = (z - gz) / cell

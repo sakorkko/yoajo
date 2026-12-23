@@ -1,4 +1,5 @@
 import {altitude,shore} from './elevation.js'
+import {nearDitch} from './ditches.js'
 import {drop} from './levels.js'
 import * as T from 'three/webgpu'
 import {abs,attribute,float,int,ivec2,min,mix,positionLocal,positionWorld,smoothstep,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
@@ -312,10 +313,13 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   // Snow shades a little with the photo, so woods and clearings still read from afar.
   const cover=mix(summer,white.mul(aerial.g.mul(.4).add(.78)),snow)
   landMaterial.colorNode=cover
-    // The 5 m grid would cut the stream's waterline into saw teeth, so cells near its shore get a 1.25 m
+  // The 5 m grid would cut the stream's waterline into saw teeth and miss the ditches, so cells near those get a 1.25 m
   // grid instead. Where that grid meets a coarse cell it follows the shared edge, so no seam opens.
   const n=4,fine=new Uint8Array(sx*sz)
-  for(let iz=0;iz<sz;iz++)for(let ix=0;ix<sx;ix++)fine[iz*sx+ix]=+(shore(x+(ix+.5)*5,z+(iz+.5)*5)>-6)
+  for(let iz=0;iz<sz;iz++)for(let ix=0;ix<sx;ix++){
+    const cx=x+(ix+.5)*5,cz=z+(iz+.5)*5
+    fine[iz*sx+ix]=+(shore(cx,cz)>-6||nearDitch(cx,cz))
+  }
   const isFine=(ix:number,iz:number)=>ix>=0&&iz>=0&&ix<sx&&iz<sz&&fine[iz*sx+ix]===1
   const coarseY=(ix:number,iz:number)=>pos.getY(iz*stride+ix)
   const finePos:number[]=[],fineIdx:number[]=[],ids=new Map<number,number>()
@@ -354,7 +358,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     scene.add(tile)
   }
   // The strips: rows across the road every 10 m with a post every 20 m, as surveyed, closer where it is graded into the land and all over by water.
-  const spread=(gap:number)=>[...new Set([-28,-14,-9,-6,6,9,14,28,...Array.from({length:2*HALF/gap+1},(_,i)=>gap*i-HALF)])].sort((a,b)=>a-b)
+  const spread=(gap:number)=>[...new Set([...[4.5,5.5,6.5,7.5,8.5,9.5,11,14,28].flatMap(v=>[-v,v]),...Array.from({length:2*HALF/gap+1},(_,i)=>gap*i-HALF)])].sort((a,b)=>a-b)
   const posts=spread(20),dense=spread(5)
   for(const [n,leg] of legs.entries())for(let from=leg.from;from<leg.to;from+=240){
     const position:number[]=[],index:number[]=[],to=Math.min(leg.to,from+240)

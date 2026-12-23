@@ -5,6 +5,7 @@ import {altitude} from './elevation.js'
 import {bridgeHeight,deckHeight} from './bridge.js'
 import {crossingHeight} from './crossings.js'
 import {lines,lots,type Rgb} from './roads.js'
+import roadside from './roadside.json' with {type:'json'}
 import {arms,bankGrid,outer,point,type ground,ring,ringEnd,routeStart,section} from './stage.js'
 
 // Every road but the main route, as three stacked layers that follow the graded ground: a grass verge at the
@@ -152,9 +153,24 @@ export const outlines=lines.filter(l=>l.profile.rank<9).map(line=>{
   return {line,rows}
 })
 
+// The centre lines painted on the state's roads, from the Finnish Transport Infrastructure Agency's road register: from each
+// of these points on along its road, what is on the right half of the centre and what on the left. Two lines lie side by side;
+// a lone one comes first. d: 3 m dashes every 12 m, w: 9 m ones, a warning, s: solid, t: 1 m every 4 m, in the town, l: 3 m every 6 m,
+// between lanes, -: none. The other roads take their profile's.
+const strokes:Record<string,[length:number,pitch:number]>={'-':[0,12],d:[3,12],w:[9,12],s:[12,12],t:[1,4],l:[3,6]}
+const painted=new Map<typeof outlines[number],Map<number,string>>()
+for(const [x,z,code] of roadside.marks as [number,number,string][]){
+  let least=9,road:typeof outlines[number]|undefined,at=0
+  for(const o of outlines)if(o.line.profile.rank>=4.5)for(const [i,row] of o.rows.entries()){
+    const d=Math.hypot(row.x-x,row.z-z)
+    if(d<least){least=d;road=o;at=i}
+  }
+  if(road)painted.set(road,(painted.get(road)??new Map<number,string>()).set(at,code))
+}
+
 const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],lane:[] as number[],marks:[] as number[],bank:[] as number[],indices:[] as number[]})
 type Buffer=ReturnType<typeof buffer>
-const none=[0,1,99,0]
+const none=[0,0,99,0]
 
 // Smooth deterministic noise in [-1, 1] so snowbank heights match between the GPU shader and trail placement.
 const hash2=(i:number,j:number)=>{const s=Math.sin(i*127.1+j*311.7)*43758.5453123;return (s-Math.floor(s))*2-1}
@@ -286,14 +302,17 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
     to.pos.push(x,altitude(x,z)+lift,z);to.uv.push(x/8,z/8);to.colors.push(...color);to.lane.push(...lane);to.marks.push(...marks);to.bank.push(bank)
     return to.pos.length/3-1
   }
-  for(const {line,rows} of outlines){
-    const {id,profile,level}=line,{shoulder,verge,tint,edge,ragged,dashes,lines:edges,paint,walk=0,rank}=profile
+  for(const outline of outlines){
+    const {line,rows}=outline,{id,profile,level}=line,{shoulder,verge,tint,edge,ragged,dashes=[0,1],lines:edges,paint,walk=0,rank}=profile
+    // One pitch to a road, which its dashes are counted by.
+    const codes=painted.get(outline),pitch=codes?strokes[[...codes.values()].join('').match(/[dwtl]/)?.[0]??'d'][1]:dashes[1]
+    let halves=[codes?0:dashes[0]/pitch,0]
     // A strip between two stations, `cols` giving offset, lift, colour and attributes across it.
     type Column=[offset:number,lift:number,color:Rgb,lane:number[],marks?:number[],bank?:number]
-    function strip(to:Buffer,under:number,margin:number,cols:(row:typeof rows[0])=>Column[]){
+    function strip(to:Buffer,under:number,margin:number,cols:(row:typeof rows[0],i:number)=>Column[]){
       let last:number[]=[],hid:boolean[]=[]
       for(const [i,row] of rows.entries()){
-        const c=cols(row)
+        const c=cols(row,i)
         const depths=c.map(([o])=>row.double?9:depthUnder(...at(row,o),id,under,rank)),hidden=depths.map(d=>d>margin)
         // What is partly covered dips under its cover, so the two surfaces never share a height.
         const now=c.map(([o,lift,color,lane,marks,bank],j)=>vertex(to,...at(row,o),lift-Math.min(.04,Math.max(0,depths[j])*.08),color,lane,marks,bank))
@@ -302,11 +321,12 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
       }
     }
     const lift=-.704+.005*level
-    strip(layers[profile.surface],level,.5,row=>{
-      const {w,along,quiet}=row
+    strip(layers[profile.surface],level,.5,(row,i)=>{
+      const {w,along,quiet}=row,code=codes?.get(i)
+      if(code)halves=[...code].map(c=>c==='s'?1:strokes[c][0]/pitch)
       return [-1,-.5,0,.5,1].map((f):Column=>{
         const open=f&&joined(...at(row,Math.sign(f)*w),id),o=edges?.[f>0?0:1]
-        return [f*w,lift,tint,[f*w,w,along,open?0:ragged],[dashes?.[0]??0,dashes?.[1]??1,f&&!open&&o?o:99,profile.surface==='asphalt'?paint*quiet:rank>2?1:0]]
+        return [f*w,lift,tint,[f*w,w,along/pitch,open?0:ragged],[halves[0],halves[1],f&&!open&&o?o:99,profile.surface==='asphalt'?codes?paint:paint*quiet:rank>2?1:0]]
       })
     })
     // Causeway: a pale concrete kerb and the raised path behind it, on the left of the way, level across mouths.
@@ -370,7 +390,9 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   const dust=smoothstep(0,.16,margin.sub(noise.mul(.12)).sub(rag.mul(1.6))).oneMinus().mul(smoothstep(0,.02,rag)).mul(.7)
   const surface=grain.mul(tint).mul(broad.mul(.16).add(noise.mul(.07)).add(track.mul(.1)).add(1)).mul(mix(.5,1,cracks))
   const band=(d:T.Node<'float'>,width:number)=>{const f=d.fwidth().max(.004);return smoothstep(f.negate(),f,d.sub(width)).oneMinus().mul(float(width).div(f).clamp(0,1))}
-  const dash=band(lane.x.abs(),.05).mul(lane.z.div(marks.y).fract().mul(marks.y).lessThan(marks.x).select(1,0)).mul(marks.w)
+  // The centre's two halves, .1 m to each side where both are there.
+  const apart=marks.x.min(marks.y).greaterThan(.001).select(.1,0),half=(d:T.Node<'float'>,share:T.Node<'float'>)=>band(d.abs(),.05).mul(lane.z.fract().lessThan(share).select(1,0))
+  const dash=half(lane.x.add(apart),marks.x).max(half(lane.x.sub(apart),marks.y)).mul(marks.w)
   const line=band(across.sub(marks.z).abs(),.05).mul(rag.greaterThan(0).select(1,0)).mul(marks.w)
   const wear=smoothstep(-.9,.5,noise.add(fine).add(marks.w.mul(1.6)).sub(.9))
   // In winter the ways are ploughed to packed snow, darker in the wheel tracks.

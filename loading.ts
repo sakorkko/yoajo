@@ -24,7 +24,7 @@ const creep=setInterval(()=>{
 // Called from models.ts once the main bundle has finished downloading so textures overlap with
 // model downloads instead of starving the JS bundle over HTTP/2.
 export function preloadTextures(){
-  for(const file of ['paakontie.avif','maa.avif','strips.avif','salmela.webp','signs.webp','asphalt.avif','asphalt-n.avif','grass_ground.avif','asphalt-worn.avif','gravel.avif','gravel-packed.avif','gravel-n.avif','woodchips.avif','pine.avif','aspen.avif','pine-bark.avif','birch-bark.avif']){
+  for(const file of ['paakontie.avif','maa.avif','strips.avif','salmela.webp','signs.webp','plants.webp','asphalt.avif','asphalt-n.avif','grass_ground.avif','asphalt-worn.avif','gravel.avif','gravel-packed.avif','gravel-n.avif','woodchips.avif','pine.avif','aspen.avif','pine-bark.avif','birch-bark.avif']){
     const link=Object.assign(document.createElement('link'),{rel:'preload',as:'image',href:'./'+file})
     // TextureLoader requests in CORS mode; the preload has to match it to be reused.
     if(file.endsWith('.avif')&&file!=='paakontie.avif'&&file!=='maa.avif'&&file!=='strips.avif')link.crossOrigin='anonymous'

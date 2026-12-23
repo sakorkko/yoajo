@@ -15,6 +15,18 @@ test('a nudge breaks nothing, a knock loosens the front, and a crash tears it of
   expect(crash).toContain('bumper_f off')
   expect(crash).not.toContain('bumper_r')
 })
+test('past the limit nothing holds, and no light hit takes a wheel',()=>{
+  const wreck=names(new Map(),pole(29))
+  for(const name of ['wheel_fl','wheel_fr','screen_f','door_fl','door_fr','bonnet','grille'])expect(wreck).toContain(name+' off')
+  expect(wreck).not.toContain('wheel_rl off')
+  const worn=new Map<string,number>()
+  expect(Array.from({length:30},()=>names(worn,pole(9))).flat().some(name=>name.startsWith('wheel'))).toBe(false)
+})
+test('a hit on the side takes that side and leaves the other',()=>{
+  const side=names(new Map(),{at:[-.88,.55,0],push:[1,0],lost:21,tall:6,pole:true})
+  expect(side).toContain('door_fl off')
+  expect(side.some(name=>/^(door|mirror|pane)_?.*r( off)?$/.test(name))).toBe(false)
+})
 test('small hits add up, and each part gives way once to each degree',()=>{
   const worn=new Map<string,number>(),all=Array.from({length:12},()=>names(worn,pole(5))).flat()
   expect(all).toContain('bonnet')

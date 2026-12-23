@@ -61,8 +61,8 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Crashes
 
-- `advance` in `rides.ts` leaves a hit in `v.crash`: where, which way and how much speed it took. It never changes how the vehicle handles. The model shows it and clears it.
-- `damage.ts` sorts a hit without the page: `damaged` lists a car's parts, where they are and what they stand in m/s before they hang (`loose`) and come off (`off`), and `suffer` adds hits up. To make another car break, put its parts in groups and add its record there.
+- `advance` in `rides.ts` leaves a hit in `v.crash`: where, which way and how much speed it took. The model shows it and clears it. Handling stays the same until the car is a wreck, `v.broken`, which only limps (`LIMP` in `rides.ts`).
+- `damage.ts` sorts a hit without the page: `damaged` lists a car's parts, where they are and what they stand in m/s before they hang (`loose`) and come off (`off`), and `suffer` adds hits up. One hit of `WRECK` or more goes through the whole car. To make another car break, put its parts in groups and add its record there.
 - `crash.ts` shows it: `dent` moves the vertices near the hit, `wear` is how scratched each one is, panes crack, lamps go dark and chips fly. Everything it shows is on the car, hidden, from the start, so that it is compiled by the first crash.
 - `loose.ts` has the parts that hang or have come off in PhysX (`physx-js-webidl`), and nothing else. It loads when the car first drives, and until then a crash only dents. The land is a height field in tiles of 6 m under each part, with boxes from `solidsNear`.
 - `repair` of a `RideModel` makes it whole, parts on the road included. The garage, `move` in `main.ts` (back to the road, a trial, the map) and changing the ride call it. Damage is not saved.

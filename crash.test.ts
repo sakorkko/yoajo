@@ -23,12 +23,15 @@ test('a crash breaks the car and a repair makes everything whole, also what lies
   const whole=state(),v={ride:rides.w124,pos:car.position,angle:0,speed:5} as Vehicle
   wreck.update(v,1/60)
   await vi.waitFor(()=>{
-    wreck.repair();v.crash={x:1190,z:-355-v.ride.box.nose,dx:0,dz:1,lost:25,tall:6,pole:true};wreck.hit(v)
+    wreck.repair();v.crash={x:1190,z:-355-v.ride.box.nose,dx:0,dz:1,lost:30,tall:6,pole:true};wreck.hit(v)
     expect(parts.get('bonnet')!.group.parent).toBe(scene)
   },{timeout:10000,interval:100})
+  expect(wreck.update(v,1/60)).toBe(true)
   for(let i=0;i<30;i++)wreck.update(v,1/60)
+  expect(parts.get('wheel_fl')!.group.parent).toBe(scene)
   expect(parts.get('lamp_fl')!.group.visible).toBe(false)
   expect(state()).not.toEqual(whole)
   wreck.repair()
   expect(state()).toEqual(whole)
+  expect(wreck.update(v,1/60)).toBe(false)
 })

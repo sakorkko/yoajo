@@ -33,7 +33,7 @@ export function ring(count: number) {
  * each in the shader from what it was sent off with, its age in seconds and `t`, 0 to 1 over its life. `meta` is its size, a random
  * number, its opacity and one more of the caller's choice. Call `tick` before a frame's `emit`s and `flush` after them.
  */
-export function puffs(scene: T.Scene, count: number, look: (puff: Puff) => Look) {
+export function puffs(scene: T.Object3D, count: number, look: (puff: Puff) => Look) {
   const { nodes: [aSpawn, aVel, aMeta], add, flush } = ring(count)
   const uTime = uniform(0)
 

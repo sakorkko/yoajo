@@ -208,10 +208,16 @@ function inject(v:Vehicle,dt:number,i:Input){
 
 // In pro.ts the handbrake opens the clutch too.
 const freed=(v:Vehicle,i:Input)=>i.clutch||!!v.pro&&i.hand
+// How fast a wreck goes, in m/s.
+const LIMP=6
 // The easy handling, or pro.ts's while the vehicle carries a spec.
 function motorised(m:Motor,limit:number):Ride['step']{
   const easy=wheeled(motor(m),limit,3,12,true)
   return (v,dt,i)=>{
+    if(v.broken){
+      i={...i,shift:false,gas:i.gas&&v.speed<LIMP}
+      v.speed=damp(v.speed,clamp(v.speed,-3,LIMP),1.6,dt)
+    }
     if(v.ride.nos)inject(v,dt,i)
     // With the clutch in, the engine revs by itself and the wheels roll.
     if(freed(v,i)){const {gear,span}=inGear(v,true);felt.crank=damp(felt.crank,i.gas?(gear*span+5)/3.6:0,i.gas?6:3,dt)}

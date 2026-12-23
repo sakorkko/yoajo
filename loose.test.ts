@@ -1,5 +1,6 @@
 import {BoxGeometry,Group,Mesh,Quaternion,Scene,Vector3} from 'three/webgpu'
 import {expect,test} from 'vitest'
+import {damaged} from './damage.js'
 import {createLoose} from './loose.js'
 import {groundHeight} from './surfaces.js'
 
@@ -28,7 +29,7 @@ test('a part let go of falls on the ground and lies there',()=>{
 })
 test('a part on its hinge swings within its limits as the car drives, and the wind tears it off at speed',()=>{
   const {car,door}=set(),still=new Vector3()
-  loose.hang(car,door,24,new Vector3(-.838,.6,-.735),{axis:'y',from:0,to:1.15},still)
+  loose.hang(car,door,24,new Vector3(-.838,.6,-.735),{axis:'y',from:-1.15,to:0},still)
   let widest=0,speed=0
   const drive=()=>{speed=Math.min(speed+.1,8);car.position.z-=speed/60;widest=Math.max(widest,door.quaternion.angleTo(new Quaternion()))}
   expect(run(4,drive)).toEqual([])
@@ -37,4 +38,22 @@ test('a part on its hinge swings within its limits as the car drives, and the wi
   const pivot=new Vector3(-.838,.6,-.735)
   expect(pivot.clone().applyQuaternion(door.quaternion).add(door.position).distanceTo(pivot)).toBeLessThan(.05)
   loose.clear()
+})
+test('doors, bonnet and boot open away from the car and never swing into it',()=>{
+  // Each one's hinge, and the edge across from it, as in the model.
+  const edges={door_fl:[[-.838,.6,-.735],[-.838,.6,.29]],door_fr:[[.838,.6,-.735],[.838,.6,.29]],door_rl:[[-.84,.6,.292],[-.84,.6,1.17]],door_rr:[[.84,.6,.292],[.84,.6,1.17]],bonnet:[[0,.925,-.79],[0,.86,-1.9]],boot:[[0,.95,1.8],[0,.9,2.4]]}
+  for(const [name,[pivot,edge]] of Object.entries(edges)){
+    const {car}=set(),part=new Group(),{hinge,mass,at:[side]}=damaged.w124[name],away=(p:Vector3)=>side?(p.x-edge[0])*Math.sign(side):p.y-edge[1]
+    part.add(new Mesh(new BoxGeometry(.1,.1,.1).translate(...edge as [number,number,number])));car.add(part)
+    loose.hang(car,part,mass!,new Vector3(...pivot),hinge!,new Vector3())
+    let least=9,most=0,speed=0
+    run(5,()=>{
+      // Off and to a stop, so that it is thrown both ways.
+      speed=speed<9&&most<.9?speed+.15:Math.max(0,speed-.3);car.position.z-=speed/60
+      const out=away(new Vector3(...edge as [number,number,number]).applyQuaternion(part.quaternion).add(part.position))
+      if(part.parent===car&&out){least=Math.min(least,out);most=Math.max(most,out)}
+    })
+    expect(least,name).toBeGreaterThan(-.03);expect(most,name).toBeGreaterThan(.2)
+    loose.clear()
+  }
 })

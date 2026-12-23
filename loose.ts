@@ -76,14 +76,14 @@ export async function createLoose(){
     for(const s of solidsNear(west+TILE/2,north+TILE/2))put(block(size.set(s.width,s.height,s.depth)),new Vector3(s.x,s.foot+s.height/2,s.z),new Quaternion().setFromAxisAngle(normal.set(0,1,0),-s.angle))
     tiles.set(key,actors)
   }
-  function make(group:Object3D,mass:number,meets:number){
+  function make(group:Object3D,mass:number,is:number,meets:number){
     if(!parts.size){if(!tiles.size)group.getWorldPosition(origin).round();read(car0!,was,wasTurned);car.setGlobalPose(posed(was,wasTurned))}
     const box=new Box3()
     group.traverse(o=>{if('geometry' in o&&o.visible){const {geometry}=o as Object3D&{geometry:{computeBoundingBox():void,boundingBox:Box3|null}};geometry.computeBoundingBox();if(geometry.boundingBox)box.union(geometry.boundingBox)}})
     box.getSize(size);box.getCenter(middle)
     read(group,at,turn)
     const body=physics.createRigidDynamic(posed(at,turn)),least=Math.min(size.x,size.y,size.z)
-    shape(body,block(size),PART,meets,ground,middle)
+    shape(body,block(size),is,meets,ground,middle)
     statics.setMassAndUpdateInertia(body,mass)
     body.setAngularDamping(.35);body.setMaxDepenetrationVelocity(2.5);body.setMaxAngularVelocity(22);body.setSolverIterationCounts(8,2)
     scene.addActor(body)
@@ -94,17 +94,18 @@ export async function createLoose(){
   let car0:Object3D|undefined
   const axes={x:new Quaternion(),y:new Quaternion().setFromUnitVectors(new Vector3(1,0,0),new Vector3(0,1,0)),z:new Quaternion().setFromUnitVectors(new Vector3(1,0,0),new Vector3(0,0,1))}
   return {
-    /** Lets a part of `root`, the car that moves at `way`, swing on its hinge at `pivot`. */
+    /** Lets a part of `root`, the car that moves at `way`, swing on its hinge at `pivot`. It meets nothing, or a mirror torn off it would push it shut. */
     hang(root:Object3D,group:Object3D,mass:number,pivot:Vector3,{axis,from,to}:Hinge,way:Vector3){
       car0=root
-      const held:ReturnType<typeof make>&{joint?:InstanceType<Px['PxRevoluteJoint']>}=make(group,mass,0)
+      const held:ReturnType<typeof make>&{joint?:InstanceType<Px['PxRevoluteJoint']>}=make(group,mass,0,0)
       const joint=px.RevoluteJointCreate(physics,car,posed(pivot,axes[axis]),held.body,posed(pivot,axes[axis],other)),limit=new px.PxJointAngularLimitPair(from,to)
       limit.restitution=.35
       joint.setLimit(limit);joint.setRevoluteJointFlag(px.PxRevoluteJointFlagEnum.eLIMIT_ENABLED,true)
       held.joint=joint
-      // It springs open.
-      speed.set(0,0,0)[axis]=Math.abs(from)>to?-4:4
-      held.body.setLinearVelocity(vec(way));held.body.setAngularVelocity(vec(speed.applyQuaternion(turn)))
+      // It springs open, and a door, on its bent hinge, stays there.
+      if(axis==='y')held.body.setAngularDamping(2)
+      speed.set(0,0,0)[axis]=Math.abs(from)>to?-3.5:3.5
+      held.body.setLinearVelocity(vec(normal.crossVectors(speed,at.copy(held.middle).sub(pivot)).applyQuaternion(turn).add(way)));held.body.setAngularVelocity(vec(speed.applyQuaternion(turn)))
     },
     /** Lets go of a part, which flies off at `way` m/s, spinning by `spin`. */
     free(root:Object3D,group:Object3D,mass:number,way:Vector3,spin:Vector3){
@@ -112,7 +113,7 @@ export async function createLoose(){
       const old=parts.get(group)
       old?.joint?.release()
       if(old){scene.removeActor(old.body);old.body.release();parts.delete(group)}
-      const {body}=make(group,mass,CAR|PART|LAND)
+      const {body}=make(group,mass,PART,CAR|PART|LAND)
       body.setLinearVelocity(vec(way));body.setAngularVelocity(vec(spin))
       let top=root
       while(top.parent)top=top.parent

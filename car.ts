@@ -108,7 +108,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
   const parts = pieces(group, breakable ?? {}, materials)
   batchTree(group, materials, new Set([...wheels, seated, ...[...parts.values()].map(part => part.group)]))
   for (const wheel of wheels) {
-    batchTree(wheel, swaps)
+    if (!breakable) batchTree(wheel, swaps)
     wheel.rotation.order = 'YXZ'
   }
   // Glass that can break is in panes, and the wipers need the front and the rear one together.
@@ -160,12 +160,12 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     animate(v, frame) {
       if (v.crash) wreck?.hit(v)
       v.crash = undefined
-      wreck?.update(v, frame.dt)
       burning.value = THREE.MathUtils.damp(burning.value, +(v.boost && frame.mounted), 14, frame.dt)
       for (const mesh of flames) mesh.visible = burning.value > .02
       turnWheels(wheels, v, frame, wheels[0].position.y)
       update(v.steer, frame.mounted)
       wheelie(group, wheels[2].position, liftOf(v) * .215)
+      v.broken = !!wreck?.update(v, frame.dt)
       wipe(frame.dt, frame.mounted)
     },
     camera(camera, v, view) {

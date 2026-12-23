@@ -790,3 +790,11 @@ test('a car stands on a wide roof and slides off a parked one',()=>{
   expect(drop(340)).toBeCloseTo(0,1)
   expect(Math.abs(vehicle.pos.x-340)).toBeLessThan(3)
 })
+test('a wrecked car only limps, with either handling and whatever the nitrous',()=>{
+  for(const spec of [undefined,rides.w124.pro]){
+    mount(rides.w124);vehicle.pro=spec;place(1190,-355);vehicle.broken=true;vehicle.speed=20
+    for(let i=0;i<300;i++)drive(1/60,{...coast,gas:true,shift:true})
+    expect(vehicle.speed).toBeGreaterThan(1);expect(vehicle.speed).toBeLessThan(8)
+  }
+  mount(rides.w124);expect(vehicle.broken).toBe(false)
+})

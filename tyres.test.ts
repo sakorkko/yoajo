@@ -10,7 +10,8 @@ test('every ground has a sound of its own, louder with speed and silent at rest'
   expect(heard(at('gravel',20))).toEqual(['gravel'])
   expect(heard(at('grass',20))).toEqual(['turf'])
   expect(heard(at('grass',20,{tall:true}))).toEqual(['grass'])
-  for(const on of ['asphalt','gravel','grass'] as const){
+  for(const on of ['packed','snow','ice'] as const)expect(heard(at(on,20))).toEqual([on])
+  for(const on of ['asphalt','gravel','grass','packed','snow','ice'] as const){
     expect(heard(at(on,0))).toEqual([])
     const [slow,fast]=[8,30].map(v=>Math.hypot(...Object.values(at(on,v).level)))
     expect(fast).toBeGreaterThan(slow)

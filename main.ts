@@ -18,7 +18,7 @@ import {parked,reachable,type Parked} from './parked.js'
 import {createParkedCar} from './parkedCar.js'
 import {addNature} from './nature.js'
 import {addPlants} from './plants.js'
-import {overRails} from './ditches.js'
+import {ditch,overRails} from './ditches.js'
 import type {Wheels} from './tyres.js'
 import {ground,landCover,bounds} from './stage.js'
 import {streets} from './streets.js'
@@ -984,9 +984,11 @@ const inCabin=()=>view===2&&v.ride.words.on==='getIn'
 // What samples.ts pans, triggers and skids by.
 const rolling=(side:number):Wheels=>{
   const w=side*.8*v.ride.box.w,x=v.pos.x+w*Math.cos(v.angle),z=v.pos.z+w*Math.sin(v.angle),on=footing(x,z,v.pos.y)
-  return {on,tall:on==='grass'&&!onVerge(x,z)&&plants.tall(x,z)}
+  // A verge is mown, but for its ditch.
+  const mown=onVerge(x,z)||v.road!.distance<v.road!.street.edge&&!ditch(x,z)
+  return {on,tall:on==='grass'&&!mown&&plants.tall(x,z)}
 }
-const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked,wheels:winter||v.airborne?undefined:[rolling(-1),rolling(1)] as const,
+const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked,wheels:v.airborne?undefined:[rolling(-1),rolling(1)] as const,
   worn:!!v.road?.street.worn,wet:wet.value,deck:onDeck(v.pos.x,v.pos.z,v.pos.y),rails:overRails(v.pos.x,v.pos.z),roof:inCabin(),
   skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>({wind:winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0})

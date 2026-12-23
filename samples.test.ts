@@ -18,15 +18,15 @@ test('seamless trims padding, levels the take and wraps without a jump', () => {
 })
 
 test('tyres skid by surface, only past ordinary cornering or on the handbrake', () => {
-  expect(skidMix('road', 'asphalt', false, .19, 20, false).skid).toBe(0)
-  expect(skidMix('road', 'asphalt', false, .4, 20, false)).toEqual({ sound: 'skid-corner', skid: expect.closeTo(.667, 2) })
-  expect(skidMix('road', 'asphalt', false, 0, 20, true).skid).toBeGreaterThan(.4)
-  expect(skidMix('road', 'asphalt', false, .6, 0, true).skid).toBe(0)
-  expect(skidMix('road', 'asphalt', false, .6, 5, false).skid).toBe(0)
-  expect(skidMix('road', 'asphalt', false, 0, 3, true).skid).toBe(0)
-  expect(skidMix('ice', undefined, true, .5, 20, false).sound).toBe('skid-ice')
-  expect(skidMix('grass', undefined, true, .5, 20, false).sound).toBe('skid-snow')
-  expect(skidMix('road', 'gravel', false, .5, 20, false).sound).toBe('skid-gravel')
+  expect(skidMix('asphalt', .19, 20, false).skid).toBe(0)
+  expect(skidMix('asphalt', .4, 20, false)).toEqual({ sound: 'skid-corner', skid: expect.closeTo(.667, 2) })
+  expect(skidMix('asphalt', 0, 20, true).skid).toBeGreaterThan(.4)
+  expect(skidMix('asphalt', .6, 0, true).skid).toBe(0)
+  expect(skidMix('asphalt', .6, 5, false).skid).toBe(0)
+  expect(skidMix('asphalt', 0, 3, true).skid).toBe(0)
+  expect(skidMix('ice', .5, 20, false).sound).toBe('skid-ice')
+  expect(skidMix('snow', .5, 20, false).sound).toBe('skid-snow')
+  expect(skidMix('gravel', .5, 20, false).sound).toBe('skid-gravel')
 })
 
 test('a teleport in the middle of a slide cuts its sound', async () => {

@@ -1,14 +1,6 @@
 import { expect, test } from 'vitest'
 import { firings } from './firings.js'
-import { createAudio, flutter, sigh, surfaceMix } from './audio.js'
-
-test('rolling has at most one texture over it, and every surface its own', () => {
-  const textures = (...args: Parameters<typeof surfaceMix>) => { const { studs, crunch } = surfaceMix(...args); return [studs > 0, crunch > 0] }
-  expect(textures('road', false, 20)).toEqual([false, false])
-  expect(textures('road', true, 20)).toEqual([true, false])
-  expect(textures('ice', true, 20)).toEqual([true, false])
-  expect(textures('snow', true, 20)).toEqual([false, true])
-})
+import { createAudio, flutter, sigh } from './audio.js'
 
 test('firings cuts a recording at every knock and lines up six that match', () => {
   const rate = 48000, every = 1600, take = new Float32Array(rate * 3)

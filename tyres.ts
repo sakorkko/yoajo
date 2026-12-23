@@ -1,15 +1,15 @@
 import type {VehicleKind} from './audio.js'
 
-// How tyres sound on what they roll over in summer, without the page. samples.ts plays it from public/sounds; the winter's
-// tyres are in audio.ts. Each side of a vehicle is on its own ground and has one loop at a time, of the name given here.
+// How tyres sound on what they roll over, without the page. samples.ts plays it from public/sounds. Each
+// side of a vehicle is on its own ground and has one loop at a time, of the name given here.
 const {PI,cos,min,max,sin}=Math
 const clamp=(v:number,lo=0,hi=1)=>min(hi,max(lo,v))
 
-export type Ground='asphalt'|'gravel'|'grass'
+export type Ground='asphalt'|'gravel'|'grass'|'packed'|'snow'|'ice'
 /** What one side rolls on, and whether the grass there is long. */
 export type Wheels={on:Ground,tall:boolean}
 export type Rolling=Wheels&{speed:number,worn:boolean,wet:number,skid:number}
-export const rolls=['asphalt','gravel-slow','gravel','grass','turf'] as const
+export const rolls=['asphalt','gravel-slow','gravel','grass','turf','packed','snow','ice'] as const
 
 // What each vehicle's tyres make of it: how loud, how fast the recording runs and how much treble gets through. The others have none.
 type Voice={level:number,rate:number,treble:number}
@@ -21,7 +21,7 @@ export const voices:Partial<Record<VehicleKind,Voice>>={
 
 /** How loud each loop is on one side, how fast it runs and where the treble ends, in Hz. */
 export function rollMix({on,tall,speed,worn,wet,skid}:Rolling){
-  const v=Math.abs(speed),level:Record<typeof rolls[number],number>={asphalt:0,'gravel-slow':0,gravel:0,grass:0,turf:0}
+  const v=Math.abs(speed),level:Record<typeof rolls[number],number>={asphalt:0,'gravel-slow':0,gravel:0,grass:0,turf:0,packed:0,snow:0,ice:0}
   // A slide has a sound of its own, which the rolling makes room for.
   const free=1-.6*skid
   if(on==='asphalt'){
@@ -34,13 +34,18 @@ export function rollMix({on,tall,speed,worn,wet,skid}:Rolling){
     level['gravel-slow']=loud*cos(fast);level.gravel=loud*sin(fast)
     return {level,rate:.8+.35*clamp(v/33),treble:(2600+2600*clamp(v/33))*(1-.35*wet)}
   }
+  if(on==='packed'||on==='snow'||on==='ice'){
+    level[on]={packed:.5,snow:.6,ice:.42}[on]*clamp((v-.3)/26)**.6*free
+    return {level,rate:.8+.35*clamp(v/33),treble:{packed:1700,snow:1400,ice:1900}[on]*(1+clamp(v/33))}
+  }
   level[tall?'grass':'turf']=(tall?.6:.42)*clamp((v-.4)/22)**.7*free
   return {level,rate:.8+.35*clamp(v/28),treble:1800+1800*clamp(v/28)}
 }
 
-/** How often a second single stones hit the underside, or the ground's unevenness the wheels, for one side. */
+/** How often a second single stones hit the underside, studs the ice, or the ground's unevenness the wheels, for one side. */
 export function hitsOf({on,speed,skid}:Rolling,gas:boolean){
   const v=Math.abs(speed)
   return on==='gravel'?{sound:'stones',often:clamp((v-2)/20)*(1+1.2*Number(gas)+3*skid),level:.2+.3*clamp(v/25)} as const
+    :on==='ice'?{sound:'stones',often:9*clamp((v-1)/20),level:.03+.05*clamp(v/25)} as const
     :on==='grass'?{sound:'bumps',often:.3*clamp((v-1)/3)+.7*clamp(v/22),level:.08+.27*clamp(v/22)} as const:undefined
 }

@@ -1,7 +1,7 @@
 // The game's sound: audio.ts synthesises the vehicles, and recordings from public/sounds add the world around them (wind,
 // the snowplough, reindeer, snowbanks), skidding tyres, the helicopter's hover and the snowmobiles' idle. Each file is
 // fetched and decoded the first time its layer is heard; until then the layer is silent.
-import { createAudio, type EngineState, type SurfaceKind } from './audio.js'
+import { createAudio, type EngineState } from './audio.js'
 import { hitsOf, rollMix, rolls, voices, type Ground, type Wheels } from './tyres.js'
 import { output } from './volume.js'
 
@@ -13,7 +13,7 @@ export type Cues = {
   x: number, z: number, angle: number
   bank: number // deepest snowbank clip of either front corner, 0 when clear
   tyres: boolean // the ride has tyres to hear skid: on the ground and not knocked aside by a hit
-  wheels?: readonly [left: Wheels, right: Wheels] // what they roll on in summer, while on the ground
+  wheels?: readonly [left: Wheels, right: Wheels] // what they roll on, while on the ground
   worn: boolean, wet: number // the road's asphalt is old; how wet it is (0-1)
   deck: boolean, roof: boolean // on a bridge; the listener is inside the cabin
   rails?: number // metres past the middle of the railway, on a level crossing
@@ -63,12 +63,13 @@ const rows = { stones: 12, bumps: 8 }
 // The recordings of skidding tyres: how loud each is in a full slide.
 const skids = { 'skid-corner': .79, 'skid-handbrake': .71, 'skid-ice': .71, 'skid-snow': .93, 'skid-gravel': .8, 'skid-grass': .6 }
 
-// Which of them a surface plays, and how hard for tyres sliding at an angle (0-1). The first .2 is silent, and so is
+const skidOn: Record<Ground, keyof typeof skids> = { asphalt: 'skid-corner', gravel: 'skid-gravel', grass: 'skid-grass', packed: 'skid-ice', snow: 'skid-snow', ice: 'skid-ice' }
+
+// Which of them a ground plays, and how hard for tyres sliding at an angle (0-1). The first .2 is silent, and so is
 // parking pace; the handbrake skids on a straight too.
-export function skidMix(surface: SurfaceKind, ground: Ground | undefined, winter: boolean, angle: number, speed: number, hand: boolean): { sound: keyof typeof skids, skid: number } {
+export function skidMix(ground: Ground, angle: number, speed: number, hand: boolean): { sound: keyof typeof skids, skid: number } {
   const v = Math.abs(speed), skid = Math.max(clamp((angle - .2) / .3) * clamp((v - 5) / 5), hand ? .45 * clamp((v - 3) / 5) : 0)
-  if (winter) return { sound: surface === 'snow' || surface === 'grass' ? 'skid-snow' : 'skid-ice', skid }
-  return { sound: ground === 'gravel' ? 'skid-gravel' : ground === 'grass' ? 'skid-grass' : 'skid-corner', skid }
+  return { sound: skidOn[ground], skid }
 }
 
 // Starts the whole sound from a browser gesture (or on a given context for offline measurement).
@@ -165,13 +166,13 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   }
 
   let rolledAt = audio.currentTime, rails: number | undefined
-  function roll({ speed, vehicle, throttle, winter, muted, cues }: SampleState, skid: number) {
+  function roll({ speed, vehicle, throttle, muted, cues }: SampleState, skid: number) {
     const now = audio.currentTime, dt = clamp(now - rolledAt, 0, .1), voice = voices[vehicle ?? 'coupe']
     rolledAt = now
     cabin.frequency.setTargetAtTime(cues?.roof ? 1100 : 9000, now, .08)
     hollow.gain.setTargetAtTime(cues?.deck ? 7 : 0, now, .06)
     sides.forEach((side, i) => {
-      const wheels = !winter && voice && cues?.wheels?.[i]
+      const wheels = voice && cues?.wheels?.[i]
       const state = wheels && { ...wheels, speed, worn: cues.worn, wet: cues.wet, skid }, mix = state && rollMix(state)
       // The two sides run at rates of their own, so that together they never repeat.
       for (const name of rolls) loop(name, mix ? mix.level[name] * voice!.level * .71 : 0, side, .07, mix ? mix.rate * voice!.rate * (i ? 1.03 : .97) : 1, name + i)
@@ -182,7 +183,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     })
     // The front wheels thump over the railway, then the rear ones.
     const past = cues?.rails, v = Math.abs(speed)
-    if (!winter && voice && !muted && past !== undefined && rails !== undefined && past * rails < 0 && v > 2) {
+    if (voice && !muted && past !== undefined && rails !== undefined && past * rails < 0 && v > 2) {
       for (const at of [0, Math.min(.6, 2.7 / v)]) hit('bumps', .22 * voice.level, hollow, at)
     }
     rails = past
@@ -214,7 +215,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     const lift = clamp(rpm)
     loop('hover', vehicle === 'heli' ? .47 + .39 * lift + (state.throttle ? .13 : 0) : 0, mix, .2, .94 + .1 * lift + (state.throttle ? .03 : 0))
 
-    const { sound, skid } = skidMix(state.surface ?? 'road', cues?.wheels?.[0].on, state.winter ?? true, cues?.skid ?? 0, cues?.tyres ? speed : 0, !!cues?.hand)
+    const { sound, skid } = skidMix(cues?.wheels?.[0].on ?? 'asphalt', cues?.skid ?? 0, cues?.tyres ? speed : 0, !!cues?.hand)
     // On asphalt a handbrake slide has its own sound, and keeps it until the tyres grip again. After a mere tap the tail
     // takes a moment to step out.
     if (cues?.hand) heldAt = now

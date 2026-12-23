@@ -71,9 +71,10 @@ export function nearby(scene:T.Scene,reach:number){
       x=eye.x;z=eye.z
       queue=[...unbuilt].filter(p=>away(p)<reach+slack+ahead).sort((a,b)=>away(a)-away(b))
     }
-    // The land ahead is built for 2 ms a frame, and a whole new place for 6 behind the pictures of the fall. Otherwise all that is in reach is built now.
+    // The land ahead is built for 2 ms a frame, and a whole new place for 12 behind the pictures of the fall, which glide
+    // on by themselves. Otherwise all that is in reach is built now.
     let built=false
-    for(const t=performance.now();queue.length&&(performance.now()-t<(most<Infinity?6:2)||most===Infinity&&away(queue[0])<reach+slack);){
+    for(const t=performance.now();queue.length&&(performance.now()-t<(most<Infinity?12:2)||most===Infinity&&away(queue[0])<reach+slack);){
       const plot=queue[0],work=works.get(plot)??plot.build(),step=work.next()
       works.set(plot,work)
       if(!step.done)continue

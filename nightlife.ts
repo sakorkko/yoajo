@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { abs, attribute, cameraPosition, clamp, dot, float, fract, instancedBufferAttribute, mix, normalWorldGeometry, normalize, positionGeometry, positionLocal, positionWorld, sin, smoothstep, time, uv, vec3 } from 'three/tsl'
 import { windSpeed } from './atmosphere.js'
+import { moonlight } from './daytime.js'
 import { only } from './season.js'
 import { blocked, groundHeight } from './surfaces.js'
 import type * as driving from './driving.js'
@@ -45,7 +46,7 @@ export function addSmoke(scene: T.Scene, chimneys: [number, number, number][]) {
   const edge = smoothstep(0, .55, ndotv)
   const wisp = sin(hv.mul(7.5).sub(time.mul(1.1)).add(attr.x.mul(.3))).mul(.18).add(.82)
   const fade = smoothstep(0, .06, hv).mul(float(1).sub(smoothstep(.28, 1, hv)))
-  mat.colorNode = vec3(.78, .83, .92)
+  mat.colorNode = vec3(.78, .83, .92).mul(moonlight)
   mat.opacityNode = fade.mul(edge).mul(wisp).mul(.38)
 
   const mesh = new T.InstancedMesh(geo, mat, chimneys.length)

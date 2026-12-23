@@ -181,7 +181,9 @@ function resize(){
 }
 resize()
 window.addEventListener('resize',resize)
-const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,landPhoto,stripPhoto),addNature(scene,trees,landCover(landPhoto))])
+// Towards the sun or the moon.
+const sunward=new T.Vector3(0,1,0)
+const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,landPhoto,stripPhoto),addNature(scene,trees,landCover(landPhoto),sunward)])
 const moveMist=addMist(scene,trees)
 await loaded(.88,'paving')
 const paving=sideRoads(scene,floor)
@@ -1127,7 +1129,7 @@ function render(dt:number){
   softbox.intensity=(tuning?135:42*(.2+.8*moonlight.value))*(1-.8*daylight.value);softbox.distance=8
   flashSpeeders(dt,v,softbox)
   sky.sun.target.position.copy(focus)
-  sky.sun.position.copy(focus).add(sky.offset)
+  sky.sun.position.copy(focus).add(sunward.copy(sky.offset))
   const contacts=model.contacts()
   const skidding=v.ride.smokes&&mounted&&!tuning&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
   lightning(dt,camera);sky.update(camera,dt);carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)

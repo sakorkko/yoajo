@@ -215,6 +215,7 @@ const attachNear=nearby(scene,()=>1.7*sight())
 const arrival=createArrival(el('space'),streetLamps.map(lamp=>lamp.foot))
 // Draws the trains, once they are loaded.
 let drawTrains=()=>{}
+const trains=import('./trainModel.js').then(m=>m.addTrains(scene,camera))
 // The mirror lies in the river for whoever stands above it or looks out over it, and else in the road ahead.
 const slope=new T.Vector3(0,1,0),ahead=new T.Vector3()
 let mirrorY=Infinity
@@ -1228,6 +1229,7 @@ function showAll(){
     for(const o of hidden)o.visible=false
   }
 }
+await trains.then(drawn=>drawTrains=drawn,console.error)
 const putBack=showAll()
 // three.js waits for the next picture after every 8 ms of this, but not on a page that nobody sees. Here only the bar moves, which finds time anyway.
 Object.defineProperty(document,'hidden',{value:true,configurable:true})
@@ -1267,4 +1269,3 @@ if(location.hash==='#uutta'){
   history.replaceState(null,'',location.pathname+location.search)
   mode.show('map');(el('news') as HTMLDetailsElement).open=true;el('news').scrollIntoView()
 }
-import('./trainModel.js').then(m=>m.addTrains(scene,renderer,camera)).then(drawn=>drawTrains=drawn).catch(console.error)

@@ -199,12 +199,11 @@ addSmoke(scene,[...chimneys,paljuFlue])
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
-// Looks to compare, a prototype: ?look=<name>, or L in the game.
+// A look over the picture, loaded when `looking` first asks for one; '' takes it off. ?look=<name> opens the game in one.
 let look:ReturnType<typeof import('./look.js').createLook>|undefined
-const looking=async(name='')=>{look??=(await import('./look.js')).createLook(renderer,scene,camera);look.choose(name)}
+const looking=async(name:string)=>{look??=(await import('./look.js')).createLook(renderer,scene,camera);look.choose(name)}
 const wanted=new URLSearchParams(location.search).get('look')
 if(wanted)await looking(wanted)
-else addEventListener('keydown',function first(e){if(e.code==='KeyL'){removeEventListener('keydown',first);looking().catch(console.error)}})
 // The far corners of a wide view lie well past camera.far.
 const attachNear=nearby(scene,1.7*camera.far)
 const arrival=createArrival(el('space'),streetLamps.map(lamp=>lamp.foot))

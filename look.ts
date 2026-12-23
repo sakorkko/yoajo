@@ -8,8 +8,8 @@ import {traa} from 'three/addons/tsl/display/TRAANode.js'
 import {daylight,moonlight} from './daytime.js'
 import {snow} from './season.js'
 
-// Prototype: looks laid over the finished picture, to choose one from. ?look=<name> opens the game in one; L shows the list and
-// 0 to 6 switch. Without either this module is never loaded, and the game draws as before.
+// Looks laid over the finished picture: its light, colours and lens. main.ts loads this module when a look is first asked for;
+// until then the game draws straight to the screen.
 
 type RGB=readonly [r:number,g:number,b:number]
 /** A value for each light the game is seen in: a summer day, a winter day, a night and kaamos. */
@@ -41,7 +41,7 @@ const natural:Look={
   label:'Natural photo',tone:agxToneMapping,exposure:[1.5,1.3,1.7,2.1],tint:[1.03,1,.95],saturation:[1.06,1.05,1.02,1.05],olive:.4,contrast:[.4,.6,.2,.12],
   shadows:[-.004,0,.008],lights:[.012,.004,-.012],black:[0,0,0],ao:.85,bloom:[.05,.05,.16,.2],grain:.018,vignette:.16,
 }
-/** Every look by its name in ?look=, in the order of the number keys, with the label to show. */
+/** Every look by its name, with the label to show. */
 export const looks:Record<string,Look>={
   natural,
   cinema:{...natural,label:'Cinema',exposure:[1.4,1.2,1.65,2],tint:[1.07,1,.9],saturation:[1.02,1.05,1.02,1.05],olive:.6,contrast:[.65,.75,.35,.2],
@@ -74,7 +74,8 @@ function contact(scene:T.PassNode,camera:T.PerspectiveCamera){
   })()
 }
 
-const bars=uniform(0)
+/** 1 puts black bars above and below any look, for the 2.39:1 of cinema. */
+export const bars=uniform(0)
 /** Photo mode's exposure. */
 const shutter=uniform(1)
 function paint(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera){
@@ -112,18 +113,20 @@ function paint(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera){
     picture=blurred.add(luminance(sharp).sub(luminance(blurred))).max(0)
   }
   return Fn(()=>{
-    const c=picture.mul(colour(look.tint)).toVar()
+    // Film bleaches strong colours and turns bright green to yellow, but northern lights, tail lamps, neon and the glow under the
+    // car must keep their hue: these are only dimmed towards white's brightness, and take no other colour from the look. By day only the strongest.
+    const c=picture.toVar(),top=max(c.r,c.g,c.b,1e-4).toVar(),strong=top.sub(min(c.r,c.g,c.b)).div(top).smoothstep(mix(.35,.6,daylight),mix(.7,.95,daylight)).mul(mix(.92,.65,daylight)).toVar()
+    const exposure=byLight(look.exposure).mul(shutter),lamp=c.mul(top.mul(exposure).negate().exp().oneMinus().div(top)).toVar()
+    c.mulAssign(colour(look.tint))
     const green=clamp(c.g.sub(max(c.r,c.b)).div(max(c.g,1e-4)).mul(2.2),0,1)
     c.assign(mix(c,luminance(c).mul(vec3(1.08,1.02,.6)),green.mul(look.olive)))
-    c.mulAssign(smoothstep(.25,.95,length(out.mul(vec2(1.25,1)))).mul(look.vignette).oneMinus())
-    // AgX bleaches strong colours as film does, but tail lamps, neon and northern lights must keep theirs.
-    const top=max(c.r,c.g,c.b),strong=top.sub(min(c.r,c.g,c.b)).div(max(top,1e-4)).smoothstep(.6,.95).mul(.65).toVar(),exposure=byLight(look.exposure).mul(shutter)
-    c.assign(sRGBTransferOETF(mix(vec3(look.tone(c,exposure) as T.Node<'vec3'>),vec3(neutralToneMapping(c,exposure) as T.Node<'vec3'>),strong)))
+    const edge=smoothstep(.25,.95,length(out.mul(vec2(1.25,1)))).mul(look.vignette).oneMinus()
+    c.assign(sRGBTransferOETF(mix(vec3(look.tone(c.mul(edge),exposure) as T.Node<'vec3'>),lamp.mul(edge),strong)))
     c.assign(mix(c,c.mul(c).mul(c.mul(-2).add(3)),byLight(look.contrast)))
     // The sky's blue lies too thick in the shade by day; a camera sees it greyer.
-    c.assign(saturation(c,byLight(look.saturation).mul(mix(1,mix(.3,1,smoothstep(.05,.55,luminance(c))),daylight))))
+    c.assign(saturation(c,byLight(look.saturation).mul(mix(1,mix(.12,1,smoothstep(.05,.55,luminance(c))),daylight))))
     const l=luminance(c).toVar(),dark=l.oneMinus().mul(l.oneMinus()).mul(smoothstep(0,.25,l))
-    c.addAssign(colour(look.shadows).mul(dark).mul(2).add(colour(look.lights).mul(l.mul(l)).mul(1.4)))
+    c.addAssign(colour(look.shadows).mul(dark).mul(2).add(colour(look.lights).mul(l.mul(l)).mul(strong.oneMinus()).mul(1.4)))
     c.assign(mix(colour(look.black),vec3(1),c))
     // Grain sits in the middle tones, in clumps of a pixel and a half.
     const cell=uv().mul(screenSize).div(look.tape?2.5:1.5).floor(),speck=rand(fract(cell.mul(.00731).add(fract(time.mul(7.13))))).sub(.5)
@@ -133,7 +136,7 @@ function paint(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera){
   })()
 }
 
-/** Draws the scene in the look chosen last, or as the game always has. Settings need only `choose` and `looks`. */
+/** Draws the scene in the look chosen last, or as the game always has. Settings need only `choose`, `looks` and `bars`. */
 export function createLook(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.PerspectiveCamera){
   const plain=pass(scene,camera),tape=pass(scene,camera).setResolutionScale(.36)
   // The best look has no multisampling, since it smooths over time, and also notes how each surface moved.
@@ -160,28 +163,7 @@ export function createLook(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.Pers
       pipeline=new T.RenderPipeline(renderer,paint(looks[name],from(looks[name]),camera))
       pipeline.outputColorTransform=false
     }
-    const url=new URL(location.href)
-    if(name)url.searchParams.set('look',name);else url.searchParams.delete('look')
-    history.replaceState(null,'',url);show()
   }
-
-  const panel=document.createElement('div'),names=['',...Object.keys(looks)]
-  panel.style.cssText='position:absolute;z-index:3;top:calc(var(--pad) + 22px);left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:9px;background:#0b1124e6;border:1px solid #56fff066;font-size:12px;pointer-events:auto'
-  const button=(text:string,press:()=>void)=>{
-    const b=document.createElement('button');b.type='button';b.textContent=text;b.style.cssText='padding:4px 9px;border-radius:6px;white-space:nowrap'
-    b.onclick=()=>{press();b.blur()};panel.append(b);return b
-  }
-  const buttons=names.map((n,i)=>button(`${i} ${n?looks[n].label:'As now'}`,()=>choose(n)))
-  const wide=button('9 Bars',()=>{bars.value=1-bars.value;show()})
-  const show=()=>[...buttons,wide].forEach((b,i)=>b.style.background=(i<names.length?names[i]===name:bars.value)?'#56fff055':'transparent')
-  document.getElementById('hud')!.append(panel)
-  addEventListener('keydown',e=>{
-    const digit=e.code.startsWith('Digit')?+e.code[5]:-1
-    if(e.repeat)return
-    if(e.code==='KeyL')panel.hidden=!panel.hidden,panel.style.display=panel.hidden?'none':'flex'
-    else if(digit===9)wide.click()
-    else if(digit in names)choose(names[digit])
-  })
   return {
     choose,
     draw(){

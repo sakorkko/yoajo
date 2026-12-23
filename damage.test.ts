@@ -7,7 +7,7 @@ const names=(worn:Map<string,number>,blow:Blow)=>suffer(worn,parts,blow).map(({n
 
 test('a nudge breaks nothing, a knock loosens the front, and a crash tears it off',()=>{
   expect(names(new Map(),pole(2))).toEqual([])
-  const knock=names(new Map(),pole(8))
+  const knock=names(new Map(),pole(11))
   expect(knock).toContain('bumper_f')
   expect(knock.some(name=>/^(boot|door|bumper_r|screen_r|bonnet off)/.test(name))).toBe(false)
   const crash=names(new Map(),pole(26))

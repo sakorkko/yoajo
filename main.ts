@@ -1233,9 +1233,15 @@ const putBack=showAll()
 Object.defineProperty(document,'hidden',{value:true,configurable:true})
 await picture.compile()
 Reflect.deleteProperty(document,'hidden')
-// The shadows' pipelines are only made by drawing them.
+// The shadows' pipelines are only made by drawing them, one after the other. Told to collect promises, three.js makes them side by side
+// and leaves out what isn't ready, so draw twice.
+const backend=renderer.backend as typeof renderer.backend&{createRenderPipeline(object:unknown,made:Promise<void>[]|null):void},made:Promise<void>[]=[],speedPicture=createSpeedPicture(renderer,picture.beside,sky.sun),keepShot=createAlbum()
+const make=backend.createRenderPipeline.bind(backend)
+backend.createRenderPipeline=o=>make(o,made)
 picture.draw()
-const speedPicture=createSpeedPicture(renderer,picture.beside,sky.sun),keepShot=createAlbum()
+backend.createRenderPipeline=make
+await Promise.all(made)
+picture.draw()
 speedPicture.warm(speedCameras[0],softbox,v)
 putBack()
 const ready=new Set([picture.samples()])

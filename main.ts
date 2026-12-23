@@ -238,9 +238,9 @@ const picture=createPicture(renderer,scene,camera,reflections)
 const WALKER={w:.4,nose:.4,tail:.4,tall:1.9}
 function draw(){
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
-  const eye=arrival.on?v.pos:camera.position
-  const settled=attachNear(eye,arrival.on?1.5e6:Infinity)
-  plants.sowNear(eye,arrival.on);drawTrains()
+  const eye=arrival.on?v.pos:camera.position,pace=arrival.held?8:arrival.on?1:Infinity
+  const settled=attachNear(eye,pace)
+  plants.sowNear(eye,pace);drawTrains()
   if(look.focus)focusOn(camera,walker.active&&mode.open!=='garage'?{pos:walker.pos,angle:walker.facing,box:WALKER}:{pos:v.pos,angle:v.angle,box:v.ride.box},mode.open==='garage'||mode.open==='photo'?mode.open:'road',arrival.landed)
   picture.draw(arrival.landed)
   return settled

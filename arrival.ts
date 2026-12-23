@@ -131,7 +131,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       if(own!==run)return
       for(const {c,m,left,top} of sheets){c.globalCompositeOperation='overlay';c.drawImage(image,(i*TILE-left)/m,(j*TILE-top)/m,TILE/m,TILE/m)}
       image.close()
-      await new Promise(requestAnimationFrame)
+      if(!begin)await new Promise(requestAnimationFrame)
     }
     if(own!==run)return
     for(const {el,c,px,m,left,top} of sheets){c.globalCompositeOperation='source-over';light(c,left,top,m);feather(c,px,px);el.style.visibility=''}
@@ -149,6 +149,8 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     /** Draws the satellite photo on a map whose unit is a metre. */
     under(c:CanvasRenderingContext2D){for(const [n,[,x,z,w]] of SQUARES.entries())c.drawImage(squares[n],x,z,w,w)},
     get on(){return films.length>0},
+    /** Whether the first fall still waits. */
+    get held(){return !!begin},
     /** How far the fall has come from where the pictures give way, 0, to the vehicle, 1. */
     get landed(){return films.length?1-left:1},
     /** Dives to `to`, where the vehicle faces `angle`, from the `chart` on the screen. Without a dive the chart fades away.

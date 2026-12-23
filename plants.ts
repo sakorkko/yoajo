@@ -180,16 +180,16 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
     const span=Math.ceil(reach/side)+1,steps=Array.from({length:2*span+1},(_,n)=>n-span)
     const around=steps.flatMap(a=>steps.map(b=>({a,b,gap:Math.hypot(Math.max(0,Math.abs(a)-1),Math.max(0,Math.abs(b)-1))}))).filter(s=>s.gap*side<reach+side).sort((s,t)=>s.gap-t.gap)
     let sown=new Map<number,Float32Array>(),ci=Infinity,cj=0,next=0,was=now.value
-    return (eye:T.Vector3,patient:boolean)=>{
+    return (eye:T.Vector3,pace:number)=>{
       if(now.value!==was){was=now.value;ci=Infinity}
       const i=Math.floor(eye.x/side),j=Math.floor(eye.z/side)
-      // A whole new place takes hundreds of milliseconds, so it is sown for 4 ms a frame before any of it is drawn.
-      if(patient&&(i!==ci||j!==cj)){
+      // A whole new place takes hundreds of milliseconds, so it is sown for 4 ms a frame, times `pace`, before any of it is drawn.
+      if(pace<Infinity&&(i!==ci||j!==cj)){
         const t=performance.now()
         for(const {a,b,gap} of around){
           const k=key(i+a,j+b)
           if(gap*side>=was||sown.has(k))continue
-          if(performance.now()-t>4)return
+          if(performance.now()-t>4*pace)return
           sown.set(k,sow(i+a,j+b))
         }
       }
@@ -224,6 +224,6 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
     /** Has them grow all the way, or only close to the camera. */
     grow(far:boolean){nearEnd.value=far?REACH:REACH*.45;turfEnd.value=far?TURF:TURF/2;rowsEnd.value=far?FAR:0},
     tall:(x:number,z:number)=>thick[kindAt(x,z)]>.5,
-    sowNear(eye:T.Vector3,patient:boolean){if(group.visible){near(eye,patient);far(eye,patient);turf(eye,patient?4:2)}},
+    sowNear(eye:T.Vector3,pace:number){if(group.visible){near(eye,pace);far(eye,pace);turf(eye,pace<Infinity?4*pace:2)}},
   }
 }

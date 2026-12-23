@@ -31,7 +31,8 @@ function split(mesh:T.Mesh){
 
 // Takes the still meshes that are in the scene now, and what `later` was given, and returns a function that, given the
 // camera's position, keeps only those within `reach` metres attached, however far that is now. The renderer walks every object each frame, so land
-// out of sight would cost as much as land in view. That function says whether all of it is there yet. Attaching leaves `visible` alone, which the seasons use.
+// out of sight would cost as much as land in view. That function says whether all of it is there yet. With a `pace` it takes
+// many frames over it, with 1 so many that a picture above it glides on. Attaching leaves `visible` alone, which the seasons use.
 export function nearby(scene:T.Scene,distance:()=>number){
   let reach=distance()
   const slack=25,ahead=350,still:{mesh:T.Mesh,parent:T.Object3D,x:number,z:number,r:number}[]=[],large:T.Mesh[]=[]
@@ -60,11 +61,12 @@ export function nearby(scene:T.Scene,distance:()=>number){
   let queue:Plot[]=[]
   const unbuilt=new Set(plots),works=new Map<Plot,ReturnType<Plot['build']>>()
   // A mesh goes to the GPU the first time it is drawn. The frame it is attached in draws it even out of view, or a turn
-  // of the camera would send a whole wood at once. `most` bytes go in one call, the nearest first.
+  // of the camera would send a whole wood at once. The nearest go first.
   let x=Infinity,z=0,fresh:T.Mesh[]=[],waiting:{mesh:T.Mesh,parent:T.Object3D}[]=[]
   const sent=new WeakSet<T.BufferGeometry>()
   const weight=({geometry:g}:T.Mesh)=>sent.has(g)?0:Object.values(g.attributes).reduce((sum,a)=>sum+a.array.byteLength,g.index?.array.byteLength??0)
-  return (eye:T.Vector3,most=Infinity)=>{
+  return (eye:T.Vector3,pace=Infinity)=>{
+    const most=1.5e6*pace
     for(const mesh of fresh)mesh.frustumCulled=true
     fresh=[]
     const away=(s:{x:number,z:number,r:number})=>Math.hypot(s.x-x,s.z-z)-s.r,moved=Math.hypot(eye.x-x,eye.z-z)>=slack||reach!==distance()
@@ -72,10 +74,10 @@ export function nearby(scene:T.Scene,distance:()=>number){
       x=eye.x;z=eye.z;reach=distance()
       queue=[...unbuilt].filter(p=>away(p)<reach+slack+ahead).sort((a,b)=>away(a)-away(b))
     }
-    // The land ahead is built for 2 ms a frame, and a whole new place for 12 behind the pictures of the fall, which glide
-    // on by themselves. Otherwise all that is in reach is built now.
+    // The land ahead is built for 2 ms a frame, and a whole new place for 12 ms times `pace` behind the pictures of the fall,
+    // which glide on by themselves. Otherwise all that is in reach is built now.
     let built=false
-    for(const t=performance.now();queue.length&&(performance.now()-t<(most<Infinity?12:2)||most===Infinity&&away(queue[0])<reach+slack);){
+    for(const t=performance.now();queue.length&&(performance.now()-t<(pace<Infinity?12*pace:2)||pace===Infinity&&away(queue[0])<reach+slack);){
       const plot=queue[0],work=works.get(plot)??plot.build(),step=work.next()
       works.set(plot,work)
       if(!step.done)continue

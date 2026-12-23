@@ -52,6 +52,9 @@ import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
 import {lighting} from './lights.js'
 import {atmosphere,windSpeed} from './atmosphere.js'
+import {createLightning} from './lightning.js'
+import {createDrift} from './drift.js'
+import {shine} from './weather.js'
 import {trails} from './trails.js'
 import {addMist} from './mist.js'
 import {createSnowFx} from './snowfx.js'
@@ -224,7 +227,7 @@ function setPaint(color:string){
 }
 car.add(bus.group)
 scene.add(car)
-const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene)
+const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene),lightning=createLightning(scene,renderer),carried=createDrift(scene,chimneys)
 scene.add(person.group)
 const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving])
 // three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
@@ -1124,12 +1127,12 @@ function render(dt:number){
   sky.sun.position.copy(focus).add(sky.offset)
   const contacts=model.contacts()
   const skidding=v.ride.smokes&&mounted&&!tuning&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
-  sky.update(camera,dt);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
+  lightning(dt,camera);sky.update(camera,dt);carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
   drivers.draw(v,focus)
   if(!tuning)secrets(dt)
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
-  syncLamps()
+  syncLamps();shine(pool.spots)
   moveMist(dt,camera.position,p.y,pool.spots,drivers.cars)
   arrival.draw(camera,focus,scene.fog as T.FogExp2,draw)
 }

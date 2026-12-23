@@ -1,8 +1,9 @@
 import * as T from 'three/webgpu'
 import { acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, distance, dot, exp, float, floor, fwidth, fract, hash as scatter, instanceIndex, length, max, mix, mod, normalize, normalWorldGeometry, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
-import { daylight, passTime, share, skylight } from './daytime.js'
+import { clock, daylight, passTime, share, skylight } from './daytime.js'
 import { graphics } from './graphics.js'
-import { only, snow, winter } from './season.js'
+import { passSeason, snow, winter } from './season.js'
+import { filming, onward, wind as windOn } from './timelapse.js'
 import { airlight } from './lights.js'
 import { air, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, snowing, wet, wind as blow } from './weather.js'
 
@@ -145,6 +146,20 @@ function auroraEnvelope(t: number) {
   return T.MathUtils.smoothstep(wave, -.18, .72)
 }
 
+// The way of the sun or the moon by the clock, through places in the sky and the compass bearings in degrees where it rises and sets.
+function path(...stops: [at: number, place: T.Vector3 | number][]) {
+  const out = new T.Vector3(), points = stops.map(([at, place]) => {
+    if (typeof place === 'number') return { at, bearing: T.MathUtils.degToRad(place), height: -.07, away: 140 }
+    const away = place.length()
+    return { at, bearing: (Math.atan2(place.x, -place.z) + 2 * Math.PI) % (2 * Math.PI), height: Math.asin(place.y / away), away }
+  })
+  return (clock: number) => {
+    const n = points.slice(1, -1).filter(p => p.at < clock).length, a = points[n], b = points[n + 1], k = T.MathUtils.clamp((clock - a.at) / (b.at - a.at), 0, 1), { lerp } = T.MathUtils
+    const bearing = lerp(a.bearing, b.bearing, k), height = lerp(a.height, b.height, k), away = lerp(a.away, b.away, k)
+    return out.set(Math.sin(bearing) * Math.cos(height), Math.sin(height), -Math.cos(bearing) * Math.cos(height)).multiplyScalar(away)
+  }
+}
+
 // Shared weather wind speed uniform (bleeds along +X) for chimney smoke drift.
 export const windSpeed = uniform(.4)
 
@@ -152,9 +167,10 @@ export const windSpeed = uniform(.4)
 export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   // Towards the moon at night, and towards the sun by day: low in the south-west in winter, high in the south-east in summer.
   // In the evening it is down in the north-west in summer, and just above the horizon in winter.
-  const moonAt = new T.Vector3(-82, 29, 50), sunAt = { winter: new T.Vector3(-58, 29, 77), summer: new T.Vector3(45, 70, 56) }
-  const lowAt = { winter: new T.Vector3(-103, 13, 137), summer: new T.Vector3(-124, 26, -114) }, sunny = new T.Vector3()
-  const offset = moonAt.clone(), sunWay = uniform(new T.Vector3())
+  // On film they rise, cross the sky and set on their way from one place to the next.
+  const moonPath = path([-.5, 130], [0, new T.Vector3(-82, 29, 50)], [.25, 285])
+  const sunPath = { winter: path([.3, 150], [1, new T.Vector3(-58, 29, 77)], [2, new T.Vector3(-103, 13, 137)], [2.35, 228]), summer: path([.3, 40], [1, new T.Vector3(45, 70, 56)], [2, new T.Vector3(-124, 26, -114)], [2.35, 335]) }
+  const moonAt = moonPath(0), sunny = new T.Vector3(), offset = moonAt.clone(), sunWay = uniform(new T.Vector3()), moonWay = uniform(moonAt.clone().normalize())
   const auroraTint = { sky: new T.Color(0x6ad6a6), ground: new T.Color(0x679e8d) }
   const fog = new T.FogExp2(CLEAR_NIGHT.horizon.clone(), .0045)
   scene.fog = fog
@@ -167,7 +183,9 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const skyHorizon = uniform(CLEAR_NIGHT.horizon.clone())
   const gradient = mix(mix(vec3(.001, .002, .013), vec3(.009, .027, .093), exp(h.mul(-4))), skyHorizon, exp(h.mul(-16)))
 
-  const cell = d.mul(104)
+  // The stars wheel round from one night to the next.
+  const round = uniform(0), s = sin(round), c = cos(round)
+  const cell = vec3(d.x.mul(c).sub(d.z.mul(s)), d.y, d.x.mul(s).add(d.z.mul(c))).mul(104)
   const hash = fract(floor(cell).mul(vec3(.1031, .1030, .0973)))
   const seed = hash.add(dot(hash, hash.yzx.add(33.33)))
   const star = fract(seed.x.add(seed.y).mul(seed.z))
@@ -211,7 +229,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     .add(curtain(.215, .19, 1.9, .038, 5.4, .44))
   const aurora = auroraRaw.mul(north).mul(smoothstep(.045, .12, h)).mul(snow).mul(auroraLevel).mul(.56)
 
-  const dist = length(d.sub(vec3(moonAt.clone().normalize())))
+  const dist = length(d.sub(moonWay))
   const shine = vec3(.48, .70, 1)
   const halo = shine.mul(exp(dist.mul(-52)).mul(.36).add(exp(dist.mul(-7)).mul(.085))).mul(starVis.mul(.75).add(.25))
   const limb = fwidth(dist)
@@ -247,7 +265,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const body = broad(lump), heap = body.mul(.68).add(noiseAt(lump.mul(4.7).add(vec2(0, drift))).mul(.2)).add(noiseAt(lump.mul(10.3)).mul(.12))
   const level = mix(.95, .02, pile), heaped = smoothstep(level, level.add(.11), heap).mul(smoothstep(.0, .09, h)).mul(smoothstep(0, .05, pile))
   // Brighter where the cloud thins out towards the light, darker under its thick middle.
-  const lightAt = mix(vec2(moonAt.x, moonAt.z).mul(.0104), sunWay.xz, daylight)
+  const lightAt = mix(moonWay.xz.mul(1.047), sunWay.xz, daylight)
   const facing = clamp(body.sub(broad(lump.add(lightAt.mul(.35)))).mul(2.6), -.5, .5)
   const thick = smoothstep(level.add(.06), level.add(mix(.42, .75, pile)), heap)
   const crown = mix(mix(skyHorizon, vec3(.03, .045, .08), .45).add(shine.mul(exp(dist.mul(-3)).mul(.22)).mul(dark.oneMinus())), mix(skyHorizon, lightest, dark.mul(-1.6).add(.8).max(0)), daylight)
@@ -325,19 +343,18 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const snowfall = new T.Sprite(flakes)
   snowfall.count = MAX_FLAKES
   snowfall.frustumCulled = false
-  only(snowfall, true)
   scene.add(snowfall)
 
   // The weather as it is now, at each time of day.
   const cur = [toState(PRESETS.snow), toState(PRESETS.snow), toState(PRESETS.snow)]
-  let season = winter
+  let season = winter, filmed = false
   snapNext = true
   const target = toState(PRESETS.snow), now = toState(PRESETS.snow), bright = toState(PRESETS.snow)
   let mirrored = 0
   // Redraws what the world reflects when the light has changed enough to notice, into the same texture so no shader
   // changes. At night it is always the summer sky the game started with.
   function mirror(k: number) {
-    const look = k && k * (1 + +winter + now.sky.r + now.sky.b + now.sunI + now.cloudAlpha - now.gloom)
+    const look = k && k * (1 + snow.value + now.sky.r + now.sky.b + now.sunI + now.cloudAlpha - now.gloom)
     if (Math.abs(look - mirrored) < (share.evening % 1 || k % 1 ? .4 : .05) && (k || !mirrored)) return
     mirrored = look
     const drifted = drift.value, flashed = flash.value
@@ -345,7 +362,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     if (!k) drift.value = 0
     show(k ? now : CLEAR_NIGHT)
     auroraLevel.value = 0; probing.value = 1
-    groundTint.value.copy(now.ground).multiplyScalar(winter ? .75 : .45)
+    groundTint.value.copy(now.ground).multiplyScalar(.45 + .3 * snow.value)
     pmrem.fromScene(probe, 0, .1, 10, { size: 128, renderTarget: reflection })
     probing.value = 0; drift.value = drifted; flash.value = flashed
   }
@@ -362,23 +379,28 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const eye = new T.Vector3(), pace = new T.Vector3()
   let drop = 0, wind = 0, swayT = 0
   function update(camera: T.Camera, dt: number) {
-    passTime(dt)
+    const film = filming()
+    windOn(dt); passSeason(); passTime()
     const k = daylight.value
     weatherClock += dt
-    drift.value += dt * (.009 + Math.max(0, now.wind - .4) * .0035)
-    if (season !== winter) { season = winter; snapNext = true }
+    drift.value += dt * (film ? 12 : 1) * (.009 + Math.max(0, now.wind - .4) * .0035)
+    // A film that was cut short leaves the weather on its way.
+    snapNext = !film && (snapNext || filmed || season !== winter)
+    season = winter; filmed = film
     const forced = inSeason(weatherOverride) ?? pickedWeather()
     const { from, to, k: along } = forced ? { from: forced, to: forced, k: 0 } : sampleSchedule(weatherClock)
     ;(winter ? WINTER : SUMMER).forEach((states, i) => {
       mixState(states.get(from)!, states.get(to)!, along, target)
-      mixState(cur[i], target, snapNext ? 1 : 1 - Math.exp(-dt * (3 / TRANSITION)), cur[i])
+      mixState(cur[i], target, snapNext ? 1 : film ? onward(0, 1) : 1 - Math.exp(-dt * (3 / TRANSITION)), cur[i])
     })
     if (snapNext) wet.value = cur[0].rain
     snapNext = false
-    const dark = cur[0], place = winter ? 'winter' : 'summer'
+    const dark = cur[0]
     // How low the sun of the evening or the day is. At night it stays where it was.
     if (k) dusk.value = share.evening / k
-    sunny.lerpVectors(sunAt[place], lowAt[place], dusk.value)
+    sunny.lerpVectors(sunPath.summer(clock), sunPath.winter(clock), snow.value)
+    moonAt.copy(moonPath(clock > 2.4 ? clock - 3 : clock)); moonWay.value.copy(moonAt).normalize()
+    round.value = clock * Math.PI * 2 / 3
     mixState(cur[2], cur[1], dusk.value, bright)
     mixState(dark, bright, k, now)
     zenith.value.copy(bright.sky)
@@ -387,7 +409,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     bowWay.value.set(-sunny.x, -Math.hypot(sunny.x, sunny.z) * .38, -sunny.z).normalize()
     mirror(k)
     // It shows while the land is still wet and the sun is out again.
-    bow.value = winter ? 0 : k * T.MathUtils.smoothstep(wet.value, .5, .9) * T.MathUtils.smoothstep(now.stars, .3, .9) * (1 - T.MathUtils.smoothstep(now.rain, .02, .2))
+    bow.value = (1 - snow.value) * k * T.MathUtils.smoothstep(wet.value, .5, .9) * T.MathUtils.smoothstep(now.stars, .3, .9) * (1 - T.MathUtils.smoothstep(now.rain, .02, .2))
     const flashing = flash.value
     now.horizon.lerp(FLASH, flashing * .16)
     show(now)
@@ -399,18 +421,19 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     // Bad weather lies low: from up in the air the land shows through it.
     // Haze covers the edge of a short view.
     fog.density = Math.max(graphics.view === 'short' ? .0065 : 0, T.MathUtils.lerp(now.fog, Math.min(now.fog, .003), .8 * T.MathUtils.smoothstep(camera.position.y, 50, 140)))
-    // One light is moon and sun: it sets, moves across the sky and rises again halfway through the switch.
-    const lamp = k < .5 ? dark : bright
-    offset.copy(k < .5 ? moonAt : sunny)
+    // One light is moon and sun. It is dark while neither is up.
+    const risen = clock > .27 && clock < 2.4, lamp = risen ? bright : dark
+    offset.copy(risen ? sunny : moonAt)
+    const up = T.MathUtils.smoothstep(offset.y / offset.length(), 0, .07)
     // Daylight shows from further off where the shadows end. A low sun sees the land from the side, so its picture is wide and low.
-    const reach = k < .5 ? 42 : 64, tall = k > .5 && dusk.value > .5 ? 32 : reach
+    const reach = risen ? 64 : 42, tall = risen ? reach - 32 * dusk.value : reach
     if (sun.shadow.camera.right !== reach || sun.shadow.camera.top !== tall) {
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: tall, bottom: -reach })
       sun.shadow.camera.updateProjectionMatrix()
     }
-    sunlight.value.copy(lamp.moon).multiplyScalar(lamp.sunI * Math.abs(1 - 2 * k))
+    sunlight.value.copy(lamp.moon).multiplyScalar(lamp.sunI * up)
     // Only separate clouds cast shadows one can tell apart.
-    dapple.value = winter ? 0 : .72 * k * T.MathUtils.smoothstep(now.pile, .1, .5) * (1 - T.MathUtils.smoothstep(now.pile, .55, .85))
+    dapple.value = .72 * (1 - snow.value) * k * T.MathUtils.smoothstep(now.pile, .1, .5) * (1 - T.MathUtils.smoothstep(now.pile, .55, .85))
     fill.color.copy(now.sky)
     fill.groundColor.copy(now.ground)
     if (strength > 0) {
@@ -438,7 +461,8 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     snowing.value = now.snow
     haze.value = now.mist
     // Everything is soaked in half a minute and dries in three.
-    wet.value = T.MathUtils.clamp(wet.value + dt * (now.rain > .05 ? now.rain / 30 : -1 / 180), 0, 1)
+    if (film) wet.value = onward(wet.value, target.rain)
+    else wet.value = T.MathUtils.clamp(wet.value + dt * (now.rain > .05 ? now.rain / 30 : -1 / 180), 0, 1)
     snowSway.value = swayT
     snowDensity.value = now.snow
     snowSize.value = now.snowSize

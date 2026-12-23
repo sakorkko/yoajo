@@ -1,10 +1,10 @@
 import * as T from 'three/webgpu'
 import {cameraPosition,diffuseColor,distance,dot,exp,float,instancedBufferAttribute,materialColor,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,smoothstep,texture,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Vehicle} from './driving.js'
-import {fade,night} from './daytime.js'
+import {burning,fade,night} from './daytime.js'
 import {bounds,paint} from './stage.js'
 import type {Contact} from './trails.js'
-import {winter} from './season.js'
+import {snow} from './season.js'
 import {air,wet} from './weather.js'
 
 // Right-hand headlamp and tail-lamp centres of each car the player can drive, in glb space.
@@ -71,7 +71,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   const ring=inner.pow(4).mul(.26).div(varying(distance(cameraPosition,lampAt).mul(.012).add(1))).add(inner.pow(22).mul(.9))
   lampHalo.scaleNode=wide.mul(6)
   lampHalo.colorNode=materialColor.mul(texture(glow,off.mul(wide).add(.5).clamp(0,1)).a.mul(.75).add(ring.mul(murk)))
-  fade(lampHalo)
+  fade(lampHalo,varying(burning()))
   const halos=new T.Sprite(lampHalo)
   halos.count=lamps.length;halos.frustumCulled=false
   halos.matrixAutoUpdate=false;halos.updateMatrix()
@@ -79,7 +79,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   canvas.wrapS=canvas.wrapT=T.ClampToEdgeWrapping
   // Bake distant lamp pools into the paving and the grass beside it. Only nearby lamps need real-time specular.
   const spill=texture(canvas,vec2(positionLocal.x.sub(bounds.x).div(spillW),positionLocal.z.sub(bounds.z).div(spillH).oneMinus())).rgb
-  for(const material of paving)material.emissiveNode=spill.mul(diffuseColor.rgb).mul(1.12).mul(night)
+  for(const material of paving)material.emissiveNode=spill.mul(diffuseColor.rgb).mul(1.12).mul(burning())
   const lights=Array.from({length:3},()=>{
     const light=new T.PointLight(0xffc285,0,27,2)
     scene.add(light);return light
@@ -201,7 +201,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
         shown.intensity=light.intensity*night.value*T.MathUtils.smoothstep(order[near.length].d-d,0,6)
       }
       red.opacity=braking?.9:.38
-      for(const tail of tails)tail.intensity=(braking?4:1.2)*(1-.7*Math.max(1-night.value,winter?0:wet.value))
+      for(const tail of tails)tail.intensity=(braking?4:1.2)*(1-.7*Math.max(1-night.value,(1-snow.value)*wet.value))
     }
   }
 }

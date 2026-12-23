@@ -50,7 +50,7 @@ export function addFisherman(scene:T.Scene,models:Models):Egg{
   const pool=new T.Mesh(new T.PlaneGeometry(6,6).rotateX(-Math.PI/2),glow)
   pool.position.set(-.34,-.03,-.75)
   group.add(pool,body.group)
-  only(group,true)
+  only(group,true,2)
   scene.add(group)
 
   const laid=pike.clone()

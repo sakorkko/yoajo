@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {attribute,float,mix,mx_noise_float,normalMap,positionLocal,positionWorld,smoothstep,texture,uv,vec3} from 'three/tsl'
-import {snow,white} from './season.js'
+import {lying,snow,white} from './season.js'
 import {altitude} from './elevation.js'
 import {across as roadAt,legAt,photoAt} from './strips.js'
 import {bridgeHeight,deckHeight} from './bridge.js'
@@ -423,16 +423,16 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   const line=band(across.sub(marks.z).abs(),.05).mul(rag.greaterThan(0).select(1,0)).mul(marks.w)
   const wear=smoothstep(-.9,.5,noise.add(fine).add(marks.w.mul(1.6)).sub(.9))
   // In winter the ways are ploughed to packed snow, darker in the wheel tracks.
-  const ploughed=(summer:T.Node<'vec3'>)=>mix(summer,mix(vec3(.52,.54,.58),vec3(.3,.31,.33),track).mul(noise.mul(.15).add(fine.mul(.08)).add(1)),snow.mul(.85))
+  const ploughed=(summer:T.Node<'vec3'>)=>mix(summer,mix(vec3(.52,.54,.58),vec3(.3,.31,.33),track).mul(noise.mul(.15).add(fine.mul(.08)).add(1)),lying.mul(.85))
   const asphalt=material(ploughed(mix(mix(surface,vec3(.2,.17,.125),dust),vec3(.6,.585,.53),dash.max(line).mul(wear).clamp())),track.mul(-.06).add(.77),relief,1,.4)
   const stones=texture(loose,uv().mul(4.3)).rgb.div(vec3(.402,.381,.328)).mul(.1),bed=texture(packed,uv().mul(3.1)).rgb.div(vec3(.423,.366,.305)).mul(.118)
   const crown=smoothstep(.1,.5,across.add(noise.mul(.3))).oneMinus().mul(marks.w).mul(.45)
   const lanes=mix(stones,bed,track.mul(marks.w).mul(.8).add(noise.mul(.25)).clamp()).mul(tint).mul(broad.mul(.15).add(1))
   const gravel=material(ploughed(mix(lanes,vec3(.085,.085,.035),crown)),float(.95),grit,4.3,.8,1)
-  const wood=material(mix(texture(chips,uv().mul(5)).rgb.mul(2.6).mul(tint).mul(dim),white,snow.mul(.9)),float(1))
+  const wood=material(mix(texture(chips,uv().mul(5)).rgb.mul(2.6).mul(tint).mul(dim),white,lying.mul(.9)),float(1))
   const grass=texture(turf,uv().mul(1.35)).rgb.mul(blades).mul(broad.mul(.2).add(noise.mul(.12)).add(.86)).mul(vec3(.82,.95,.8)).mul(dim)
   const verges=new T.MeshStandardNodeMaterial({roughness:1,side:T.DoubleSide})
-  verges.colorNode=mix(mix(grass,white,snow),cover,smoothstep(-.4,.95,lane.x.add(noise.mul(.15))))
+  verges.colorNode=mix(mix(grass,white,lying),cover,smoothstep(-.4,.95,lane.x.add(noise.mul(.15))))
   // The plough leaves a bank along the verge, baked into `bank` so it tapers to zero across junctions.
   verges.positionNode=positionLocal.add(vec3(0,snow.mul(attribute('bank','float')),0))
   const materials={asphalt,gravel,chips:wood,verge:verges}

@@ -5,7 +5,7 @@ import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {murk} from './lights.js'
 import {roads} from './roads.js'
-import {winter} from './season.js'
+import {snow} from './season.js'
 import {bounds} from './stage.js'
 import {HALF,across,legs,waters} from './strips.js'
 import {cover,onGravel,world} from './surfaces.js'
@@ -162,8 +162,8 @@ export function addMist(scene:T.Scene,trees:Tree[]){
   }
   return (dt:number,at:T.Vector3,ground:number,lamps:readonly Lamp[],cars:readonly Car[],spare:boolean)=>{
     // A blizzard is as thick as winter fog, but it blows.
-    const cold=winter?T.MathUtils.smoothstep(haze.density,.0085,.011)*(1-T.MathUtils.smoothstep(wind.value,.3,.6)):0,low=Math.max(mist.value,cold)
-    murk.value=Math.max(mist.value,winter?T.MathUtils.smoothstep(haze.density,.007,.0125):0,.65*rain.value)
+    const cold=snow.value*T.MathUtils.smoothstep(haze.density,.0085,.011)*(1-T.MathUtils.smoothstep(wind.value,.3,.6)),low=Math.max(mist.value,cold)
+    murk.value=Math.max(mist.value,snow.value*T.MathUtils.smoothstep(haze.density,.007,.0125),.65*rain.value)
     // Winter fog is deeper and more even.
     thick.value=low<.002?0:mist.value*.055+cold*.05
     deep.value=3.6+3*mist.value+cold*6
@@ -187,7 +187,7 @@ export function addMist(scene:T.Scene,trees:Tree[]){
       }
       while(used<BEAMS)(lampAt.array[used++] as T.Vector4).w=0
     }
-    steam.value=winter?0:.36*daylight.value*T.MathUtils.smoothstep(wet.value,.15,.6)*(1-T.MathUtils.smoothstep(rain.value,.02,.2))
+    steam.value=(1-snow.value)*.36*daylight.value*T.MathUtils.smoothstep(wet.value,.15,.6)*(1-T.MathUtils.smoothstep(rain.value,.02,.2))
     wisps.visible=steam.value>.003
     if(!wisps.visible)return
     clock.value+=dt

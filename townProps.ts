@@ -417,7 +417,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     geometry.computeVertexNormals()
     const mesh = new THREE.Mesh(geometry, material)
     mesh.receiveShadow = true
-    only(mesh, false)
+    only(mesh, false, .1)
     scene.add(mesh)
   }
 
@@ -429,7 +429,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     geometry.setIndex([0, 1, 2, 1, 3, 2])
     geometry.computeVertexNormals()
     const mesh = new THREE.Mesh(geometry, zebra)
-    only(mesh, false)
+    only(mesh, false, .1)
     scene.add(mesh)
   }
 
@@ -680,7 +680,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
   addFlags(scene, models)
   for (const [key, { geometry, material, poses }] of batches) {
     const mesh = new THREE.InstancedMesh(geometry, material, poses.length)
-    if (key.startsWith('boats ')) only(mesh, false)
+    if (key.startsWith('boats ')) only(mesh, false, 2.5)
     for (let i = 0; i < poses.length; i++) {
       mesh.setMatrixAt(i, poses[i][0])
       mesh.setColorAt(i, white.setHex(poses[i][1]))

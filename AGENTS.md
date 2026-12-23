@@ -40,6 +40,12 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `tyres.ts` says how tyres sound on each ground, `footing` in `surfaces.ts` what a wheel is on, and `samples.ts` plays it, each side by itself. In winter every road is packed snow.
 - `weatherSound.ts` plays the summer's weather; the winter's wind is in `samples.ts` and `audio.ts`.
 
+## Time-lapse
+
+- `timelapse.ts` is the film that takes the world from one season, time of day or weather to the next. `roll(seconds)` before `setWinter`, `setTime` or `pickWeather` starts it, as the menu does, and `cut()` ends it; without a film all three are there at once, as for tests, `?weather=`, trials, a dive to another place and `prefers-reduced-motion`. It runs only while the game draws, so it plays once the menu closes. What changes goes there with `onward`, never with a timer of its own.
+- `winter` in `season.ts` is the season picked, which handling and collision follow at once. What is seen follows `snow`, which passes through all values between 0 and 1: never use it as an index or a switch without saying what happens on the way. `lying` and `patchy` are how much snow or ice lies at a place, in patches as it melts, and `turning` is 1 halfway. `only` shows an object in one season, and sinks it into the ground or swaps it halfway.
+- `clock` in `daytime.ts` always runs forwards, night 0, day 1, evening 2, and `path` in `atmosphere.ts` moves the sun and the moon by it. `burning` is `night` for lamps and windows that stand still, which go on and off one after another.
+
 ## Player rides
 
 - `rides.ts` describes every ride without models or the page: footprint, handling, engine, snow spray and hint wording. The vehicle carries it as `v.ride`; read a fact from there instead of asking which ride it is. `voice` names the engine in `audio.ts` it sounds like. `box.tall` is a ride's height for whoever jumps over it.
@@ -64,7 +70,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Time of day
 
-- `daytime.ts` holds the three times of day, night, evening and day. Shaders and scripts ask for one of its uniforms: `daylight`, 1 while the sky is the sun's (day and evening), or `night`, how much of a lamp or a glow is left to see (1 at night, 0.75 in the evening, 0 by day). What gives off moonlit colour of its own multiplies it by `moonlight`, the other half of `daylight`. `share` says how much of each time there is during a switch.
+- `daytime.ts` holds the three times of day, night, evening and day, and `clock`, which passes through them. Shaders and scripts ask for one of its uniforms: `daylight`, 1 while the sky is the sun's (day and evening), or `night`, how much of a lamp or a glow is left to see (1 at night, 0.75 in the evening, 0 by day). What gives off moonlit colour of its own multiplies it by `moonlight`, the other half of `daylight`. `share` says how much of each time there is during a switch.
 
 ## Player mode
 

@@ -2,13 +2,13 @@ import * as T from 'three/webgpu'
 import {abs,attribute,fract,fwidth,instanceIndex,length,max,mix,positionView,smoothstep,uniform,uv,vec2,vec3} from 'three/tsl'
 import {cover,groundHeight,onGravel,ploughed} from './surfaces.js'
 import {wheelspin} from './pro.js'
-import {winter} from './season.js'
+import {snow,winter} from './season.js'
 import type {Vehicle} from './driving.js'
 import type {Ride} from './rides.js'
 import type {Walker} from './walking.js'
 
 // Tracks pressed into snow and scuffed on the river ice, and the marks of skidding tyres on any other ground. main.ts
-// calls `update` once a frame after moving the player, with the handbrake in `hand`. The other season starts clean. Every mark is a ground-hugging quad in one ring buffer, so the oldest go first;
+// calls `update` once a frame after moving the player, with the handbrake in `hand`. As the season turns they fade, and the other one starts clean. Every mark is a ground-hugging quad in one ring buffer, so the oldest go first;
 // they fade with age, unlit and multiplied over whatever lights the snow, so they add no light to the scene.
 const N=16384,STEP=.5,LIFT=.03,PITCH=.0762
 export const TYRE=0,TRACK=1,SKI=2
@@ -20,7 +20,7 @@ export function trails(scene:T.Scene){
   const data=new T.InstancedBufferAttribute(new Float32Array(N*4),4)
   plane.setAttribute('trail',data)
   const material=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,blending:T.MultiplyBlending,premultipliedAlpha:true,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4})
-  const head=uniform(0)
+  const head=uniform(0),left=uniform(1)
   // Per mark: pattern, strength and the distance along the trail at its start and end (u runs across, v from end to start).
   const mark=attribute<'vec4'>('trail','vec4'),kind=mark.x
   // 1 up to `lo`, easing to 0 at `hi` (Metal leaves smoothstep with swapped edges undefined). Multisampling can
@@ -36,7 +36,7 @@ export function trails(scene:T.Scene){
   const shape=kind.greaterThan(3.5).select(rubber,kind.lessThan(.5).select(tyre,kind.lessThan(1.5).select(track,kind.lessThan(2.5).select(ski,foot))))
   const age=head.sub(instanceIndex.toFloat()).add(N-1).mod(N).div(N)
   material.colorNode=kind.greaterThan(3.5).select(vec3(.2,.19,.19),vec3(.5,.58,.8))
-  material.opacityNode=shape.mul(mark.y).mul(fall(.55,1,age)).mul(fall(90,200,positionView.z.negate()))
+  material.opacityNode=shape.mul(mark.y).mul(fall(.55,1,age)).mul(fall(90,200,positionView.z.negate())).mul(left)
   const mesh=new T.InstancedMesh(plane,material,N)
   mesh.count=0
   mesh.frustumCulled=false
@@ -73,7 +73,11 @@ export function trails(scene:T.Scene){
   let ride:Ride|undefined,stride=0,side=1,cold=winter
   return {
     update(v:Vehicle,contacts:Contact[],w:Walker,hand:boolean){
-      if(cold!==winter){cold=winter;next=mesh.count=last.length=0}
+      if(cold!==winter){
+        left.value=cold?snow.value:1-snow.value
+        if(left.value)return
+        left.value=1;cold=winter;next=mesh.count=last.length=0
+      }
       if(w.active){
         const strength=w.grounded?press(w.pos.x,w.pos.z,w.pos.y):0
         if(!strength||w.distance<stride)stride=Math.max(stride,w.distance)

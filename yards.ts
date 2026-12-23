@@ -239,7 +239,7 @@ export function addYards(scene:T.Scene,models:typeof loaded,props:YardProp[]){
   function show(mesh:T.Mesh,winter:boolean){
     mesh.castShadow=mesh.receiveShadow=true
     mesh.matrixAutoUpdate=false
-    if(winter)only(mesh,true)
+    if(winter)only(mesh,true,2.2)
     scene.add(mesh)
   }
   for(const square of squares.values()){

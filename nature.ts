@@ -5,7 +5,7 @@ import {addHedges} from './hedges.js'
 import {inTreeData, type Tree, type TreeKind} from './trees.js'
 import * as THREE from 'three/webgpu'
 import {abs,attribute,float,materialColor,mix,mx_noise_float,normalWorldGeometry,positionLocal,positionWorld,sin,smoothstep,time,uv,varying,vec3,vec4} from 'three/tsl'
-import {frost,snow,white} from './season.js'
+import {frost,snow,turning,white} from './season.js'
 import {gust,lean,wet,wind} from './weather.js'
 
 const tau = Math.PI * 2
@@ -112,7 +112,6 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
   // frosted tangle of twigs.
   const flat = smoothstep(.15, .75, abs(normalWorldGeometry.y)), clumps = mx_noise_float(positionWorld.mul(1.7))
   frost(foliage[0], flat.mul(.6).add(clumps.mul(.35)).add(.1).clamp(), white.mul(.9))
-  foliage[1].opacityNode = mix(float(1), smoothstep(-.05, .2, mx_noise_float(positionWorld.mul(2.3))), snow)
   frost(foliage[1], float(.92), mix(vec3(.17, .15, .14), white, flat.mul(.5).add(.25)))
   pineBark.repeat.y = 5
   birchBark.repeat.y = 5
@@ -138,7 +137,11 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
   // Rain darkens the leaves, and those that lie flat shine with it. A gust turns up their pale undersides.
   const soaked = mix(float(1), flat.mul(flat).mul(.55).add(.7), wet)
   foliage[0].colorNode = materialColor.mul(vec4(vec3(soaked), 1))
-  foliage[1].colorNode = materialColor.mul(vec4(mix(vec3(1), vec3(1.3, 1.32, 1.5), varying(blow.mul(flutter.mul(.5).add(.5)).mul(out))).mul(soaked), 1))
+  // The leaves come and go in tufts, each tree in its own time, and are yellow before they fall.
+  const when = root.x.mul(.37).add(root.z.mul(.73)).fract(), bare = varying(snow.mul(1.5).sub(when.mul(.5)).clamp())
+  foliage[1].opacityNode = smoothstep(-.05, .2, mx_noise_float(positionWorld.mul(2.3)).add(bare.oneMinus().mul(1.3)))
+  const yellow = mix(vec3(1), vec3(2.1, 1.25, .5), varying(turning.mul(when.mul(.5).add(.5))))
+  foliage[1].colorNode = materialColor.mul(vec4(mix(vec3(1), vec3(1.3, 1.32, 1.5), varying(blow.mul(flutter.mul(.5).add(.5)).mul(out))).mul(soaked).mul(yellow), 1))
   // Instances of a shared shape, each with its root.
   const rooted = (shape: THREE.BufferGeometry, placements: Placement[], ground: Map<Placement, number>) => {
     const geo = new THREE.BufferGeometry()

@@ -3,10 +3,10 @@ import {finish,loaded} from './loading.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {loadCar,models} from './models.js'
-import {region,world as everywhere,blocked,inside,cover,groundHeight,onStream,piled,onGravel} from './surfaces.js'
+import {region,world as everywhere,blocked,inside,cover,groundHeight,onStream,piled,footing,onDeck,onVerge} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
-import {day,daylight,fadeAll,moonlight,setTime,time,times} from './daytime.js'
+import {daylight,fadeAll,night,setTime,time,times} from './daytime.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
@@ -18,6 +18,8 @@ import {parked,reachable,type Parked} from './parked.js'
 import {createParkedCar} from './parkedCar.js'
 import {addNature} from './nature.js'
 import {addPlants} from './plants.js'
+import {ditch,overRails} from './ditches.js'
+import type {Wheels} from './tyres.js'
 import {ground,landCover,bounds} from './stage.js'
 import {streets} from './streets.js'
 import {sideRoads} from './sideroads.js'
@@ -57,7 +59,7 @@ import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
 import {buildingLights,lighting,shine} from './lights.js'
-import {atmosphere,windSpeed} from './atmosphere.js'
+import {atmosphere,pickWeather,pickedWeather,weatherKinds,windSpeed} from './atmosphere.js'
 import {createLightning} from './lightning.js'
 import {createWindborne} from './windborne.js'
 import {rain,strikes,wet,wind} from './weather.js'
@@ -450,16 +452,13 @@ volumeSlider.value=String(getVolume())
 volumeSlider.oninput=()=>setVolume(Number(volumeSlider.value))
 world.addEventListener('click',()=>{if(mode.open!=='photo'&&el('hud').classList.contains('off')&&matchMedia('(pointer:coarse)').matches)el('hudToggle').click()})
 function copyLamp(from:T.PointLight|T.SpotLight|undefined,to:T.PointLight|T.SpotLight){
-  to.intensity=(from?.intensity??0)*(1-(to instanceof T.SpotLight?.95:1)*daylight.value)*abduction.power
+  to.intensity=(from?.intensity??0)*(to instanceof T.SpotLight?.05+.95*night.value:night.value)*abduction.power
   if(!from)return
   to.color.copy(from.color);to.distance=from.distance;to.decay=from.decay
   from.getWorldPosition(to.position)
   if(from instanceof T.SpotLight&&to instanceof T.SpotLight){
     to.angle=from.angle;to.penumbra=from.penumbra
     from.target.getWorldPosition(to.target.position)
-    // Without a moon to drive by the headlights are on full beam.
-    const full=1-moonlight.value
-    to.distance*=1+2*full;to.decay*=1-.25*full;to.target.position.y+=.75*full
   }
 }
 function syncLamps(){
@@ -770,7 +769,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.scale(scale*px,scale*px);c.translate(-area.x,-area.z)
     land.draw(c,area,area.w/w)
     // Bright snow would drown the roads, and a summer night's woods are all but black.
-    c.fillStyle=day||winter?'#080d1f50':'#3a5a8028';c.fillRect(area.x,area.z,area.w,area.h)
+    c.fillStyle=time!=='night'||winter?'#080d1f50':'#3a5a8028';c.fillRect(area.x,area.z,area.w,area.h)
     drawClosed(c,area,px)
     c.lineJoin='round';c.lineCap='round'
     for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
@@ -895,9 +894,20 @@ function setSeason(on:boolean){
   // The yards' snowmobiles are put away for the summer, and so is all that was left on the ice.
   for(const p of strays())if(!on&&p.spot?.winter||icy(p.pos)){p.putBack();carry(p,false)}
   setWinter(on)
+  listWeathers()
   repicture()
   if(stranded)move(v.pos.x,v.pos.z)
 }
+const weather=el<HTMLSelectElement>('weather')
+function listWeathers(){
+  weather.replaceChildren(...[null,...weatherKinds()].map(kind=>{
+    const option=new Option('',kind??'',false,kind===pickedWeather())
+    put(option,kind??'changing')
+    return option
+  }))
+}
+listWeathers()
+weather.onchange=()=>pickWeather([null,...weatherKinds()][weather.selectedIndex])
 setting('season',winter,setSeason)
 el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=times[i]===time;input.onchange=()=>{setTime(times[i]);repicture()}})
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
@@ -978,8 +988,18 @@ document.addEventListener('visibilitychange',()=>{
   }
 })
 
+// A ride that is got into, not onto, has a roof.
+const inCabin=()=>view===2&&v.ride.words.on==='getIn'
 // What samples.ts pans, triggers and skids by.
-const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked&&(winter||!onGravel(v.pos.x,v.pos.z)),skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
+const rolling=(side:number):Wheels=>{
+  const w=side*.8*v.ride.box.w,x=v.pos.x+w*Math.cos(v.angle),z=v.pos.z+w*Math.sin(v.angle),on=footing(x,z,v.pos.y)
+  // A verge is mown, but for its ditch.
+  const mown=onVerge(x,z)||v.road!.distance<v.road!.street.edge&&!ditch(x,z)
+  return {on,tall:on==='grass'&&!mown&&plants.tall(x,z)}
+}
+const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked,wheels:v.airborne?undefined:[rolling(-1),rolling(1)] as const,
+  worn:!!v.road?.street.worn,wet:wet.value,deck:onDeck(v.pos.x,v.pos.z,v.pos.y),rails:overRails(v.pos.x,v.pos.z),roof:inCabin(),
+  skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>({wind:winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0})
 // The summer's weather has recordings of its own that go on around a walker too. They load once
 // a key has started the sound.
@@ -994,10 +1014,10 @@ function soundWeather(mounted:boolean){
   }
   const {x,z}=camera.position,at=mounted?v.pos:walker.pos
   weatherSound.update({
-    rain:rain.value,wet:wet.value,wind:wind.value,x,z,height:mounted?v.height:0,night:1-daylight.value,
-    // A ride that is got into, not onto, has a roof.
-    roof:mounted&&view===2&&v.ride.words.on==='getIn',
+    rain:rain.value,wet:wet.value,wind:wind.value,x,z,height:mounted?v.height:0,night:night.value,
+    roof:mounted&&inCabin(),
     tyres:mounted&&!v.airborne&&!v.ride.flies&&!v.ride.skis&&cover(at.x,at.z,at.y)==='road'?Math.abs(v.speed):0,
+    paved:[-1,1].filter(side=>rolling(side).on==='asphalt').length/2,
   })
 }
 
@@ -1136,7 +1156,7 @@ function render(dt:number){
   if(!still)soundWeather(mounted)
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
-  softbox.intensity=(tuning?135:42*(.2+.8*moonlight.value))*(1-.8*daylight.value);softbox.distance=8
+  softbox.intensity=(tuning?135:42)*(1-.8*daylight.value);softbox.distance=8
   flashSpeeders(dt,v,softbox)
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sky.offset)

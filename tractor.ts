@@ -3,6 +3,7 @@ import {tractorAt} from './farm.js'
 import {batchTree,scultaMaterial,type models} from './models.js'
 import {chase,followWheels,tyres,type RideModel} from './rideModel.js'
 import {groundHeight} from './surfaces.js'
+import {fitWipers,glassOf,screens} from './wipers.js'
 
 const {damp,smoothstep}=T.MathUtils
 
@@ -33,6 +34,7 @@ export function createTractor(group:T.Group,brakes:T.Material):RideModel{
   const part=(name:string)=>group.getObjectByName(name)!
   const wheels=['wheel_fl','wheel_fr','wheel_rl','wheel_rr'].map(part),[arms,bucket,liftRam,liftRod,tipRam,tipRod]=['arms','bucket','lift_ram','lift_rod','tilt_ram','tilt_rod'].map(part)
   const moving=new Set([...wheels,arms,bucket,liftRam,liftRod,tipRam,tipRod])
+  part('wipers').removeFromParent()
   batchTree(group,{tail:brakes,lens:new T.MeshBasicMaterial({color:0xffefd2,toneMapped:false})},moving)
   for(const o of moving)batchTree(o,{})
   for(const [parent,child] of [[liftRam,liftRod],[tipRam,tipRod],[arms,bucket],[arms,tipRam]])parent.attach(child)
@@ -49,11 +51,12 @@ export function createTractor(group:T.Group,brakes:T.Material):RideModel{
     ram.rotation.x=Math.atan2(w,u)-Math.atan2(b,a)
     rod.position.set(0,b*out,-a*out)
   }
-  const contacts=tyres(wheels,.46)
+  const contacts=tyres(wheels,.46),wipe=fitWipers(group,screens.tractor,glassOf(group.children as T.Mesh[]))
   let raised=0
   return {
     group,contacts,
     animate(v,{travelled,mounted,input,dt}){
+      wipe(dt,mounted)
       wheels.forEach((wheel,i)=>wheel.rotation.x-=travelled/(i>1?.85:.65))
       wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.52
       raised=damp(raised,mounted?input.shift?.95:.2:0,2.2,dt)

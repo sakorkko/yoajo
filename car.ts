@@ -1,8 +1,11 @@
 import * as THREE from 'three/webgpu'
-import { abs, mix, normalView, positionGeometry, sin, smoothstep, time, uniform, vec3 } from 'three/tsl'
+import { abs, materialEmissive, mix, normalView, positionGeometry, positionViewDirection, positionWorld, reflectVector, sin, smoothstep, time, uniform, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { batchTree } from './models.js'
+import { daylight, night } from './daytime.js'
+import { air, noiseAt } from './weather.js'
 import { bonnetOrChase, chase, followWheels, liftOf, turnWheels, tyres, wheelie, type RideModel } from './rideModel.js'
+import { fitWipers, glassOf, screens } from './wipers.js'
 
 function paintTexture(width: number, height: number, paint: (c: CanvasRenderingContext2D, w: number, h: number) => void) {
   const canvas = document.createElement('canvas')
@@ -45,9 +48,20 @@ function batchMeshes(group: THREE.Group) {
 const plates = { r32: [0, .484, 2.242], w124: [0, .728, 2.482], felicia: [0, .706, 1.856] } as const
 const frontPlates = { r32: undefined, w124: [0, .428, -2.17], felicia: [0, .428, -1.992] } as const
 const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
-const paint = new THREE.MeshPhysicalMaterial({
-  roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .105, envMapIntensity: 1.45,
+const paint = new THREE.MeshPhysicalNodeMaterial({
+  roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .07,
 })
+/** How shiny the wax on the paint is: 0 is none, 1 a show car. */
+const SHINE = .6
+// The scene's reflections are a smooth sky with nothing in front of it. The wax mirrors that sky down to a tree line
+// some 25 m off, which glides along the body as the car moves, and most where one looks along the panel.
+const up = reflectVector.y, seen = positionWorld.xz.add(reflectVector.xz.mul(25))
+const treetops = noiseAt(seen.div(7)).mul(.16).add(noiseAt(seen.div(19)).mul(.16)).add(.02)
+const mirrored = air.rgb.mul(mix(vec3(1), mix(vec3(.2, .27, .45), vec3(.13, .25, .45), daylight), smoothstep(.1, .6, up)))
+const grazing = normalView.dot(positionViewDirection).clamp(0, 1).oneMinus().pow(3)
+// By day only the paint's own glow fades, which `fade` would do to the mirrored sky too.
+paint.userData.fades = true
+paint.emissiveNode = materialEmissive.mul(night).add(mirrored.mul(smoothstep(treetops, treetops.add(.05), up)).mul(grazing.mul(.8).add(.16)).mul(SHINE))
 /** The paint that all the garden gnomes give: real metal, unlike the others. */
 export const GOLD = '#ffb62e'
 function setPaint(color: THREE.ColorRepresentation) {
@@ -81,6 +95,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     batchTree(wheel, swaps)
     wheel.rotation.order = 'YXZ'
   }
+  const wipe = fitWipers(group, screens[model], glassOf(group.children as THREE.Mesh[], model === 'r32' ? 'laminated' : 'tint'))
 
   const plateMap = paintTexture(512, 122, (c, w, h) => {
     const wash = c.createLinearGradient(0, 0, 0, h)
@@ -124,6 +139,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
       for (const mesh of flames) mesh.visible = burning.value > .02
       turnWheels(wheels, v, frame, wheels[0].position.y)
       wheelie(group, wheels[2].position, liftOf(v) * .215)
+      wipe(frame.dt, frame.mounted)
     },
     camera: bonnetOrChase(),
   }

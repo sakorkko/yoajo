@@ -12,12 +12,13 @@ export type Air={
   rain:number,wet:number,wind:number // as in weather.ts
   x:number,z:number,height:number // the listener, height in metres above the ground
   roof:boolean // inside a cabin
-  tyres:number // m/s of tyres rolling on a road, 0 for none
+  tyres:number // m/s of tyres rolling, 0 for none
+  paved:number // how much of them is on asphalt
   night:number
 }
 
 /** How loud each loop is. Drizzle hands over to rain and the breeze to the gale, so that no two of them are ever full. */
-export function mix({rain,wet,wind,height,roof,tyres,night}:Air,swell:number){
+export function mix({rain,wet,wind,height,roof,tyres,paved,night}:Air,swell:number){
   const pour=clamp((rain-.15)/.5)*PI/2,storm=clamp((wind-.55)/.4)*PI/2
   const near=1-.8*clamp(height/120),calm=clamp(1-rain*6)*clamp(1-(wind-.2)*5)
   return {
@@ -26,7 +27,7 @@ export function mix({rain,wet,wind,height,roof,tyres,night}:Air,swell:number){
     'rain-roof':roof?.3*rain**.8:0,
     breeze:.3*clamp((wind-.2)/.35)*cos(storm)*swell*near,
     gale:.5*sin(storm)*swell*near,
-    'wet-road':.34*wet*clamp((tyres-2)/28)**1.3,
+    'wet-road':.34*wet*paved*clamp((tyres-2)/28)**1.3,
     'night-birds':.1*calm*(.5+.5*night)*clamp(1-height/40),
   }
 }

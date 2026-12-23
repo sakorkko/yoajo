@@ -1,7 +1,8 @@
 // The game's sound: audio.ts synthesises the vehicles, and recordings from public/sounds add the world around them (wind,
 // the snowplough, reindeer, snowbanks), skidding tyres, the helicopter's hover and the snowmobiles' idle. Each file is
 // fetched and decoded the first time its layer is heard; until then the layer is silent.
-import { createAudio, type EngineState, type SurfaceKind } from './audio.js'
+import { createAudio, type EngineState } from './audio.js'
+import { hitsOf, rollMix, rolls, voices, type Ground, type Wheels } from './tyres.js'
 import { output } from './volume.js'
 
 type Pcm = Float32Array<ArrayBuffer>
@@ -11,7 +12,11 @@ const clamp = (v: number, lo = 0, hi = 1) => Number.isFinite(v) ? Math.min(hi, M
 export type Cues = {
   x: number, z: number, angle: number
   bank: number // deepest snowbank clip of either front corner, 0 when clear
-  tyres: boolean // the ride has tyres to hear: on the ground, not on loose gravel and not knocked aside by a hit
+  tyres: boolean // the ride has tyres to hear skid: on the ground and not knocked aside by a hit
+  wheels?: readonly [left: Wheels, right: Wheels] // what they roll on, while on the ground
+  worn: boolean, wet: number // the road's asphalt is old; how wet it is (0-1)
+  deck: boolean, roof: boolean // on a bridge; the listener is inside the cabin
+  rails?: number // metres past the middle of the railway, on a level crossing
   skid: number // the angle they slide at, radians
   hand: boolean // the handbrake is on
   deer: readonly { x: number, z: number }[]
@@ -52,16 +57,19 @@ export function seamless(take: Pcm[], fade: number) {
 
 type Webkit = typeof globalThis & { webkitAudioContext?: typeof AudioContext }
 const shots = ['bank', 'reindeer']
+// Rows of single hits: how many there are in each, a slot of equal length apiece.
+const rows = { stones: 12, bumps: 8 }
 
 // The recordings of skidding tyres: how loud each is in a full slide.
-const skids = { 'skid-corner': .79, 'skid-handbrake': .71, 'skid-ice': .71, 'skid-snow': .93 }
+const skids = { 'skid-corner': .79, 'skid-handbrake': .71, 'skid-ice': .71, 'skid-snow': .93, 'skid-gravel': .8, 'skid-grass': .6 }
 
-// Which of them a surface plays, and how hard for tyres sliding at an angle (0-1). The first .2 is silent, and so is
-// parking pace; the handbrake skids on a straight too. Summer grass is silent.
-export function skidMix(surface: SurfaceKind, winter: boolean, angle: number, speed: number, hand: boolean): { sound?: keyof typeof skids, skid: number } {
+const skidOn: Record<Ground, keyof typeof skids> = { asphalt: 'skid-corner', gravel: 'skid-gravel', grass: 'skid-grass', packed: 'skid-ice', snow: 'skid-snow', ice: 'skid-ice' }
+
+// Which of them a ground plays, and how hard for tyres sliding at an angle (0-1). The first .2 is silent, and so is
+// parking pace; the handbrake skids on a straight too.
+export function skidMix(ground: Ground, angle: number, speed: number, hand: boolean): { sound: keyof typeof skids, skid: number } {
   const v = Math.abs(speed), skid = Math.max(clamp((angle - .2) / .3) * clamp((v - 5) / 5), hand ? .45 * clamp((v - 3) / 5) : 0)
-  if (surface === 'snow' || surface === 'grass') return winter ? { sound: 'skid-snow', skid } : { skid: 0 }
-  return { sound: winter ? 'skid-ice' : 'skid-corner', skid }
+  return { sound: skidOn[ground], skid }
 }
 
 // Starts the whole sound from a browser gesture (or on a given context for offline measurement).
@@ -86,6 +94,16 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   const deerPan = node(audio.createStereoPanner(), mix)
   // Opens as a slide grows, so it starts and ends softly.
   const bite = node(audio.createBiquadFilter(), mix)
+  // The tyres: each side a little to its own side, both inside the cabin and hollow on a bridge.
+  const cabin = node(audio.createBiquadFilter(), mix), hollow = node(audio.createBiquadFilter(), cabin)
+  hollow.type = 'peaking'
+  hollow.frequency.value = 135
+  hollow.Q.value = 1.4
+  const sides = [-.4, .4].map(pan => {
+    const panner = node(audio.createStereoPanner(), hollow)
+    panner.pan.value = pan
+    return node(audio.createBiquadFilter(), panner)
+  })
 
   const ready = new Map<string, AudioBuffer>()
   const pending = new Map<string, Promise<AudioBuffer>>()
@@ -96,7 +114,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
         .then(decoded => {
           const take = [0, 1].map(c => decoded.getChannelData(Math.min(c, decoded.numberOfChannels - 1)))
           // One-shots keep their natural ending and are levelled by peak instead of RMS.
-          const data = shots.includes(name) ? level(trim(take), .9, true) : seamless(take, Math.round(audio.sampleRate * .05))
+          const data = name in rows ? take : shots.includes(name) ? level(trim(take), .9, true) : seamless(take, Math.round(audio.sampleRate * .05))
           const buffer = audio.createBuffer(2, data[0].length, audio.sampleRate)
           data.forEach((c, i) => buffer.copyToChannel(c, i))
           ready.set(name, buffer)
@@ -111,12 +129,12 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   // A loop's gain node exists from its first audible request, so levels set while it loads still apply.
   type Loop = { gain: GainNode, source?: AudioBufferSourceNode }
   const loops = new Map<string, Loop>()
-  function loop(name: string, level: number, to: AudioNode = mix, tc = .3, rate = 1) {
-    let l = loops.get(name)
+  function loop(name: string, level: number, to: AudioNode = mix, tc = .3, rate = 1, key = name) {
+    let l = loops.get(key)
     if (!l) {
       if (level <= 0) return
       const made: Loop = l = { gain: gain(to) }
-      loops.set(name, made)
+      loops.set(key, made)
       load(name).then(buffer => {
         const source = made.source = node(audio.createBufferSource(), made.gain)
         source.buffer = buffer
@@ -135,6 +153,40 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     source.buffer = buffer
     source.playbackRate.value = .94 + .12 * Math.random()
     source.start()
+  }
+  // One hit out of a row, any of them.
+  function hit(name: keyof typeof rows, level: number, to: AudioNode, at = 0) {
+    const buffer = ready.get(name)
+    if (!buffer) { load(name).catch(() => {}); return }
+    const g = gain(to, level), source = node(audio.createBufferSource(), g), slot = buffer.duration / rows[name]
+    source.onended = () => g.disconnect()
+    source.buffer = buffer
+    source.playbackRate.value = .8 + .4 * Math.random()
+    source.start(audio.currentTime + at, slot * Math.floor(rows[name] * Math.random()), slot)
+  }
+
+  let rolledAt = audio.currentTime, rails: number | undefined
+  function roll({ speed, vehicle, throttle, muted, cues }: SampleState, skid: number) {
+    const now = audio.currentTime, dt = clamp(now - rolledAt, 0, .1), voice = voices[vehicle ?? 'coupe']
+    rolledAt = now
+    cabin.frequency.setTargetAtTime(cues?.roof ? 1100 : 9000, now, .08)
+    hollow.gain.setTargetAtTime(cues?.deck ? 7 : 0, now, .06)
+    sides.forEach((side, i) => {
+      const wheels = voice && cues?.wheels?.[i]
+      const state = wheels && { ...wheels, speed, worn: cues.worn, wet: cues.wet, skid }, mix = state && rollMix(state)
+      // The two sides run at rates of their own, so that together they never repeat.
+      for (const name of rolls) loop(name, mix ? mix.level[name] * voice!.level * .71 : 0, side, .07, mix ? mix.rate * voice!.rate * (i ? 1.03 : .97) : 1, name + i)
+      if (!mix) return
+      side.frequency.setTargetAtTime(mix.treble * voice!.treble, now, .08)
+      const hits = hitsOf(state, throttle)
+      if (hits && !muted && Math.random() < hits.often * dt) hit(hits.sound, hits.level * voice!.level * (.4 + .6 * Math.random()), side)
+    })
+    // The front wheels thump over the railway, then the rear ones.
+    const past = cues?.rails, v = Math.abs(speed)
+    if (voice && !muted && past !== undefined && rails !== undefined && past * rails < 0 && v > 2) {
+      for (const at of [0, Math.min(.6, 2.7 / v)]) hit('bumps', .22 * voice.level, hollow, at)
+    }
+    rails = past
   }
 
   // Until when a silence keeps cutting skids short: its reset or teleport must not carry a slide along.
@@ -163,7 +215,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     const lift = clamp(rpm)
     loop('hover', vehicle === 'heli' ? .47 + .39 * lift + (state.throttle ? .13 : 0) : 0, mix, .2, .94 + .1 * lift + (state.throttle ? .03 : 0))
 
-    const { sound, skid } = skidMix(state.surface ?? 'road', state.winter ?? true, cues?.skid ?? 0, cues?.tyres ? speed : 0, !!cues?.hand)
+    const { sound, skid } = skidMix(cues?.wheels?.[0].on ?? 'asphalt', cues?.skid ?? 0, cues?.tyres ? speed : 0, !!cues?.hand)
     // On asphalt a handbrake slide has its own sound, and keeps it until the tyres grip again. After a mere tap the tail
     // takes a moment to step out.
     if (cues?.hand) heldAt = now
@@ -173,6 +225,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
       loop(name, level * on ** .8, bite, now < cut ? .004 : on ? .05 : .09, .9 + .08 * skid + .07 * clamp(Math.abs(speed) / 20))
     }
     bite.frequency.setTargetAtTime(1600 + 9000 * skid, now, .06)
+    roll(state, skid)
 
     loop('wind', .55 * wind * Math.cos(wind * Math.PI / 2))
     loop('blizzard', .55 * wind * Math.sin(wind * Math.PI / 2))

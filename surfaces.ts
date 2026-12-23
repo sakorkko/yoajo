@@ -241,6 +241,14 @@ function pixelAt(x:number,z:number){
 // Gravel, wood chips or the main street's verge, under the snow in winter.
 export const onGravel=(x:number,z:number)=>pixelAt(x,z)>127
 
+// What a wheel rolls on, for its sound. In winter every road is packed snow.
+export function footing(x:number,z:number,y?:number){
+  const type=surface(x,z,y),green=type===grass||type===kerb&&onGravel(x,z)
+  if(winter)return frozen(type)?'ice':green?'snow':'packed'
+  return green?'grass':type===pavement&&onGravel(x,z)&&!onDeck(x,z,y)?'gravel':'asphalt'
+}
+export const onDeck=(x:number,z:number,y?:number)=>deckHeight(x,z,y)!==undefined
+
 // In winter, down at water level, the frozen river is ice; above it the bridge keeps its surface.
 function surface(x:number,z:number,y?:number){
   if(!inside(x,z))return solid

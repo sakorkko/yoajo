@@ -58,17 +58,6 @@ function soundBuffer(audio: BaseAudioContext, duration: number, sample: (t: numb
   return buffer
 }
 
-// Single studs landing on a hard road.
-const studs = () => {
-  let tick = 0, ring = 0
-  return (_t: number, random: number) => {
-    if (Math.random() < .0035) tick = .3 + .7 * Math.random() ** 2
-    tick *= .97
-    ring += (tick * random - ring) * .55
-    return ring * 1.8
-  }
-}
-
 // A straight-six that engine-sounds.ts plays from a recording of it idling: rpm at idle and flat out, the firings a second
 // to look for in the recording and the rpm it stands for, how quickly the revs follow, and how muffled the cabin is (0–1).
 export type RecordedEngine = { file: string, idle: number, top: number, pace: number, recordedAt: number, glide: number, volume: number, muffled: number }
@@ -112,24 +101,6 @@ export function flutter(pressure: number, shifting: boolean) {
 // Suuu: the boost let out in one long breath, or a short one on an upshift.
 export function sigh(pressure: number, shifting: boolean) {
   return [shifting ? { at: 0, level: pressure * .7, hold: .07, fade: .05, fall: .1 } : { at: 0, level: pressure, hold: .3, fade: .16, fall: .35 }]
-}
-
-export type SurfaceMix = { rollHz: number, roll: number, studs: number, crunchRate: number, crunch: number }
-
-// The tyres' sound: one low rolling rumble with at most one texture over it, studs ticking on winter asphalt and ice or
-// snow crunching. Sliding makes no sound of its own.
-export function surfaceMix(surface: SurfaceKind, winter: boolean, speed: number): SurfaceMix {
-  const velocity = Math.abs(finite(speed))
-  const rolling = clamp01((velocity - .45) / 39) ** .72
-  const snowy = surface === 'snow' || (winter && surface === 'grass')
-  const icy = winter && surface === 'ice'
-  const soft = snowy || surface === 'grass'
-  const roll = rolling * (icy ? .3 : soft ? .42 : winter ? .5 : .6)
-  return {
-    rollHz: (soft ? 120 : 150) + 70 * rolling, roll,
-    studs: winter && !soft ? rolling * (icy ? .12 : .075) : 0,
-    crunchRate: 9 + 42 * rolling, crunch: snowy ? rolling * .2 : 0,
-  }
 }
 
 // Starts the vehicles' synthesised sound, which samples.ts plays under its recordings.
@@ -190,8 +161,6 @@ export function createAudio(audio: BaseAudioContext, out: AudioNode) {
   const noise = audio.createBufferSource()
   noise.buffer = soundBuffer(audio, 3.2, (_, random) => random)
   noise.loop = true
-  const roll = gain(audio, 0, lowCut)
-  const rumble = filter(audio, 'lowpass', 150, .5, roll)
   const spool = gain(audio, 0, mix)
   const turbine = oscillator(audio, [0, 1, .16], [0, 0, .08], 610, spool)
   noise.connect(filter(audio, 'lowpass', 22, .6, gain(audio, 740, turbine.detune)))
@@ -199,18 +168,7 @@ export function createAudio(audio: BaseAudioContext, out: AudioNode) {
   const release = filter(audio, 'bandpass', 2600, 1.6, valve)
   // The compressor sings through its own flutter.
   turbine.connect(gain(audio, .3, release))
-  const studding = gain(audio, 0, mix)
-  const ticking = audio.createBufferSource()
-  ticking.buffer = soundBuffer(audio, 4, studs())
-  ticking.loop = true
-  ticking.connect(studding)
-  ticking.start()
-  const crunch = gain(audio, 0, mix)
-  const crunchGate = gain(audio, .65, crunch)
-  const crunchBand = filter(audio, 'bandpass', 1200, 1.15, crunchGate)
-  const crunchDepth = gain(audio, 12, crunchGate.gain)
-  const crunchMod = filter(audio, 'lowpass', 20, .7, crunchDepth)
-  for (const layer of [rumble, release, crunchBand, crunchMod]) noise.connect(layer)
+  noise.connect(release)
   const pipe = filter(audio, 'lowpass', 4100, .6, drivetrain)
   // The engines that engine-sounds.ts makes, each loaded the first time it is driven.
   const engines = new Map<string, Map<string, AudioParam>>(), loading = new Set<string>()
@@ -324,14 +282,6 @@ export function createAudio(audio: BaseAudioContext, out: AudioNode) {
     scuffing = load > 0
     to(jet.gain, nos && !muted ? .42 : 0, nos ? .05 : .12)
     to(hiss.frequency, nos ? 4300 : 1800, .5)
-    const wheeled = !isSled && !kicking && kind !== 'heli'
-    const sm = surfaceMix(surface ?? 'road', winter ?? true, speed)
-    const level = (param: AudioParam, value: number, rate: number) => to(param, wheeled ? value : 0, rate)
-    to(rumble.frequency, sm.rollHz, .13)
-    level(roll.gain, sm.roll, .09)
-    level(studding.gain, sm.studs, .08)
-    to(crunchMod.frequency, sm.crunchRate, .09)
-    level(crunch.gain, sm.crunch, .075)
     const vol = isSled ? clamp01(sled?.volume ?? 1) : 1
     to(master.gain, muted ? 0 : .14 * trims[kind] * vol, .03)
   }

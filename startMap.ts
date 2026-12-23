@@ -11,6 +11,9 @@ export type Chart={picture:HTMLElement,area:Area}
 /** Lays a picture in that world: its corner, and the metres in each of its pixels. */
 export const lay=(el:HTMLElement,x:number,z:number,metres:number)=>{el.style.transform=`translate(${x}px,${z}px) scale(${metres})`}
 
+/** What is laid over the day's pictures to make them the evening's. */
+export const DUSK={summer:'#27181259',winter:'#17329170'}
+
 const WIDE=22000,PX=10,[west,north,size]=SQUARE,space=document.getElementById('space')!
 const picture=document.createElement('div')
 let film:Animation|undefined,marked=false,at={x:700,z:-400}
@@ -40,12 +43,18 @@ function mark({x,z,angle}:{x:number,z:number,angle:number}){
 }
 export async function openMap(){
   const saved=JSON.parse(localStorage.getItem('yoajo.place')??'null') as {x:number,z:number,angle:number}|null
+  const season=localStorage.getItem('yoajo.season')==='summer'?'summer':'winter',time=localStorage.getItem('yoajo.time')??'night'
   // A small picture comes at once, and the sharp one over it.
   for(const [name,px] of [['start',640],['2',2560]] as const){
     const land=add(new Image(px,px),west,north,size/px)
     land.fetchPriority='high'
     land.onload=()=>land.classList.add('seen')
-    land.src=`./space/${localStorage.getItem('yoajo.season')==='summer'?'summer':'winter'}-${localStorage.getItem('yoajo.time')==='day'?'day':'night'}-${name}.avif`
+    land.src=`./space/${season}-${time==='night'?'night':'day'}-${name}.avif`
+  }
+  // Kaamos is what the evening was before.
+  if(time==='evening'||time==='kaamos'){
+    const dusk=add(document.createElement('i'),west,north,size)
+    dusk.style.cssText+=`;width:1px;height:1px;background:${DUSK[season]}`
   }
   picture.id='chart'
   if(saved){at=saved;mark(saved)}
@@ -55,7 +64,7 @@ export async function openMap(){
   const {roads,route,first}:{roads:string,route:string,first:{x:number,z:number,angle:number}}=await (await fetch('./models/roads.json')).json()
   const el=document.createElement('canvas'),c=el.getContext('2d')!,pixel=1/scale()
   el.className='roads';el.width=el.height=size/PX
-  picture.insertBefore(add(el,west,north,PX),picture.children[2])
+  picture.insertBefore(add(el,west,north,PX),picture.querySelector('canvas'))
   c.scale(1/PX,1/PX);c.translate(-west,-north);c.lineJoin=c.lineCap='round'
   for(const [line,color] of [[roads,'#9babc9'],[route,'#54e6ef']] as const){
     const path=new Path2D(line)

@@ -18,15 +18,15 @@ test('seamless trims padding, levels the take and wraps without a jump', () => {
 })
 
 test('tyres skid by surface, only past ordinary cornering or on the handbrake', () => {
-  expect(skidMix('road', false, .19, 20, false).skid).toBe(0)
-  expect(skidMix('road', false, .4, 20, false)).toEqual({ sound: 'skid-corner', skid: expect.closeTo(.667, 2) })
-  expect(skidMix('road', false, 0, 20, true).skid).toBeGreaterThan(.4)
-  expect(skidMix('road', false, .6, 0, true).skid).toBe(0)
-  expect(skidMix('road', false, .6, 5, false).skid).toBe(0)
-  expect(skidMix('road', false, 0, 3, true).skid).toBe(0)
-  expect(skidMix('ice', true, .5, 20, false).sound).toBe('skid-ice')
-  expect(skidMix('grass', true, .5, 20, false).sound).toBe('skid-snow')
-  expect(skidMix('grass', false, .5, 20, true).skid).toBe(0)
+  expect(skidMix('asphalt', .19, 20, false).skid).toBe(0)
+  expect(skidMix('asphalt', .4, 20, false)).toEqual({ sound: 'skid-corner', skid: expect.closeTo(.667, 2) })
+  expect(skidMix('asphalt', 0, 20, true).skid).toBeGreaterThan(.4)
+  expect(skidMix('asphalt', .6, 0, true).skid).toBe(0)
+  expect(skidMix('asphalt', .6, 5, false).skid).toBe(0)
+  expect(skidMix('asphalt', 0, 3, true).skid).toBe(0)
+  expect(skidMix('ice', .5, 20, false).sound).toBe('skid-ice')
+  expect(skidMix('snow', .5, 20, false).sound).toBe('skid-snow')
+  expect(skidMix('gravel', .5, 20, false).sound).toBe('skid-gravel')
 })
 
 test('a teleport in the middle of a slide cuts its sound', async () => {
@@ -37,7 +37,7 @@ test('a teleport in the middle of a slide cuts its sound', async () => {
   vi.stubGlobal('fetch', async (url: string) => { if (!url.includes('skid-corner')) throw 0; return new Response('') })
   const sounds = createSamples(audio), step = (skid: number) => sounds.update({
     rpm: 0, speed: 20, throttle: false, slip: 0, gear: 1, muted: false, vehicle: 'heli', surface: 'road', winter: false,
-    cues: { x: 0, z: 0, angle: 0, bank: 0, deer: [], tyres: true, skid, hand: false },
+    cues: { x: 0, z: 0, angle: 0, bank: 0, deer: [], tyres: true, skid, hand: false, worn: false, wet: 0, deck: false, roof: false },
   })
   step(.6)
   // Frames of a fast display, the first of them at once.

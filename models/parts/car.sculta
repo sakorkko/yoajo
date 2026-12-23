@@ -64,7 +64,8 @@ def stalks(u, y, z) = trim(both(box(110, 60, 36, at=(u + 25, y + 10, z - 45))))
 def handles(m, spots) = proud(m, 26) | intersect(union([box(4000, 200, 34, at=(0, y, z)) for (y, z) in spots])) | cut(box(1300, 9000, 3000))
 def flaps(u, axles, r, w=210) = rubber(both(box(w, 12, 250, at=[(u, a - r - 52, 255) for a in axles])))
 # A wiper lying on the screen: a slab through the glass at height z, leaning by a degrees.
-def wiper(m, u, z, len, a, y0, y1) = trim(pane(proud(m, 8)) | intersect(box(len, y1 - y0, 15) | rot(0, a, 0) | move(u, (y0 + y1) / 2, z)))
+# traffic.ts and parkedCar.ts draw wipers that move in place of these. The build merges materials that look the same, so this one differs from trim.
+def wiper(m, u, z, len, a, y0, y1) = pane(proud(m, 8)) | intersect(box(len, y1 - y0, 15) | rot(0, a, 0) | move(u, (y0 + y1) / 2, z)) | mat("wiper", color=(.03, .032, .036), roughness=.6) | smooth(40)
 # A round driving lamp: housing, chrome rim and lens, facing forwards at (u, y, z) and mirrored.
 def auxLamps(r, u, v, z) = trim(both(cyl(r, 60, axis=y, segs=16, at=(u, v, z))))
 def auxRims(r, u, v, z) = chrome(both(cyl(r + 2, 12, axis=y, segs=16, at=(u, v + 32, z))))

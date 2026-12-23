@@ -4,7 +4,7 @@ import {advance,type Input} from './rides.js'
 import {body} from './pro.js'
 import {heading,kerbOffset,point,ring} from './stage.js'
 import {at,outlines} from './sideroads.js'
-import {blocked,cover,fence,groundHeight,movableObstacle,obstacle,onGrass,onGravel,onStream,ploughed,pointBlocked,region} from './surfaces.js'
+import {blocked,cover,fence,footing,groundHeight,movableObstacle,obstacle,onGrass,onGravel,onStream,ploughed,pointBlocked,region} from './surfaces.js'
 import './placement.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter} from './season.js'
@@ -714,6 +714,12 @@ test('gravel lanes are loose and streets are not',()=>{
   // beside its asphalt path.
   expect([[2039,-341],[1214,-508]].map(([x,z])=>onGravel(x,z))).toEqual([true,false])
   expect([5.6,9].map(o=>{const {x,z}=point(700,o);return onGravel(x,z)})).toEqual([true,false])
+  setWinter(false)
+  // For the tyres' sound that verge is grass, and a gravel road is asphalt on a bridge.
+  expect([0,5.6].map(o=>{const {x,z}=point(700,o);return footing(x,z)})).toEqual(['asphalt','grass'])
+  expect(footing(2039,-341)).toBe('gravel')
+  setWinter(true)
+  expect([footing(2039,-341),...[0,5.6].map(o=>{const {x,z}=point(700,o);return footing(x,z)})]).toEqual(['packed','packed','snow'])
   // The school's gravel field and the turf beside it.
   expect([-25,25].map(n=>{const [x,z]=field.at(20,n);return onGravel(x,z)})).toEqual([true,false])
 })

@@ -21,14 +21,16 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Weather
 
-- `weather.ts` holds the weather as uniforms, 0 to 1: `rain`, `wet`, `mist`, `wind`, `gloom` (dark clouds) and `flash`. `atmosphere.ts` sets them every frame from its presets, by night (`PRESETS`, `NIGHTS`) and by day (`DAY`, `DAYS`); `lightning.ts` sets `flash`. All else only reads them, so the parts agree. An effect stays in the scene and scales with them, and one that is at 0 is hidden or skips its work in an `If`.
-- `?weather=storm`, or `setWeather('storm')` from `atmosphere.ts` in the page, holds one kind: clear, breeze, rain, storm or mist in summer; clear, snow, blizzard or fog in winter.
+- `weather.ts` holds the weather as uniforms, 0 to 1: `rain`, `wet`, `mist`, `wind`, `gloom` (dark clouds) and `flash`. `atmosphere.ts` sets them every frame from its presets, by night (`PRESETS`, `NIGHTS`) and by day (`DAY`, `DAYS`), and `evening` in it makes the evening's looks from the day's, so a new weather needs none of its own; `lightning.ts` sets `flash`. All else only reads them, so the parts agree. An effect stays in the scene and scales with them, and one that is at 0 is hidden or skips its work in an `If`.
+- The menu's weather is `pickWeather` in `atmosphere.ts`, which remembers it; a kind the season lacks leaves the weather changing by itself. `?weather=storm` picks one for the visit, and `setWeather('storm')` in the page holds one over the pick: clear, breeze, rain, storm or mist in summer; clear, snow, blizzard or fog in winter.
 - Weather adds no lights. What flies in the air takes its light from `airlight(p)` in `lights.ts`: the sky's, the headlights' and the street lamps'. Particles go through `puffs.ts`; blotches come from `noiseAt`, or from `relief` in `wetness.ts` where scripts must read the same ones.
 - `mist.ts` owns `scene.fogNode`, the fog of every material: the even haze of `scene.fog` and the mist that lies low, from a map of the land's height and dampness. A material with `fog:false` has neither.
 - `wetness.ts`: a new road surface goes through `soak`, grass and bare land multiply their colour by `dim`, and paint or stone laid on a road goes through `rinse`. `puddle` tells scripts where water stands.
 - `rain.ts` keeps rain out from under bridge decks and the roofs on posts that `landmarks.ts` lists. `windborne.ts` is what the wind carries: leaves, pollen, dust and blowing snow. `spray.ts` is the water off the tyres.
 - `gust(p)` in `weather.ts` is how hard it blows at a place just now (`gustAt` for scripts), and all that the wind moves reads it. `cloth.ts` has the flags, shop banners, wires and moored boats, `water.ts` the waves. `people.ts` sends people home from rain and storm; the rest carry umbrellas or put up their hoods.
-- Glows and mist in the dark of kaamos come from `lampGlow` and `murk` in `lights.ts`. A material cut out by its picture's alpha takes `cutout` from `stage.ts`.
+- How far a lamp's light shows beside it in thick air is `murk` in `lights.ts`. A material cut out by its picture's alpha takes `cutout` from `stage.ts`.
+- `wipers.ts` holds every vehicle's wipers in `screens`; a new vehicle needs a record there and a `fitWipers` call. `snowing` in `weather.ts` is how thickly it snows. Fixed blades in a traffic model use the material `wiper`, whose colour must differ from `trim`, or the build merges the two.
+- `tyres.ts` says how tyres sound on each ground, `footing` in `surfaces.ts` what a wheel is on, and `samples.ts` plays it, each side by itself. In winter every road is packed snow.
 - `weatherSound.ts` plays the summer's weather; the winter's wind is in `samples.ts` and `audio.ts`.
 
 ## Player rides
@@ -47,7 +49,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 - `startMap.ts` is the map the page opens on while the game loads. `loading.ts` opens it before the main bundle is there, so it may import nothing heavy, and `index.html` preloads its first, small picture (`<season>-<time>-start.avif`, the last satellite square at 640 px). Its roads are `public/models/roads.json`, which `pnpm models` writes from `town.json`. `takeOff` hands the view it has come to over to the dive.
 - `arrival.ts` is the dive from a map to the vehicle: from the start's, or from the menu's when the player picks a place on it. Its pictures are layers in `#space` that Web Animations move, so they keep gliding while the game loads; the town itself takes over from 800 m. It draws in place of `draw` and hands the camera back as the game left it.
-- `public/space/` holds its pictures: three satellite squares per season and time of day, in the colours the game's own ground has from above, so a clear change to the ground's or the light's colours calls for new ones; and grey tiles (`<i>_<j>.avif`, 2048 m) of the aerial photo's brightness, which the satellite picture colours. New land needs its tiles, and `ROWS` in `arrival.ts` lists them.
+- `public/space/` holds its pictures: three satellite squares per season for the day and for the night. The evening is the day's under a tint, `DUSK` in `startMap.ts`, matched to the game's ground where the dive hands over. They have the colours the game's own ground has from above, so a clear change to the ground's or the light's colours calls for new ones; and grey tiles (`<i>_<j>.avif`, 2048 m) of the aerial photo's brightness, which the satellite picture colours. New land needs its tiles, and `ROWS` in `arrival.ts` lists them.
 - `land.ts` draws the land under the menu's map and the radar from the same pictures. Where a leg has no grey tiles yet, its strip of `strips.avif` stands in for them. The red over closed land follows `open` in `surfaces.ts` and `openings` in `strips.ts`, and `land.test.ts` holds it to `inside`.
 - `nearby.ts` attaches what stands within 731 m. During the fall it sends 1.5 MB a frame, since a whole new place in one frame stops the screen for half a second.
 - Land that repeats along the roads (strip ground, side roads, woods) goes to `later` in `nearby.ts` as plots, whose `build` generator yields every millisecond or so and makes the meshes when the camera comes near. Put first the plot that has every material of its kind: it is built at the start to compile the shaders.
@@ -55,7 +57,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Time of day
 
-- `daytime.ts` holds the three times of day. Kaamos is a night: `day` is false and `night` is 1, so what is lit at night is lit in it. Its darkness is one uniform, `moonlight`, and `atmosphere.ts` scales every weather's night look by it, so a new weather needs no kaamos look. What gives off moonlit colour of its own (`emissiveNode`, unlit and sprite materials) must multiply it by `moonlight`, or take its light from `airlight` in `lights.ts` if lamps and headlights should light it.
+- `daytime.ts` holds the three times of day, night, evening and day. Shaders and scripts ask for one of its uniforms: `daylight`, 1 while the sky is the sun's (day and evening), or `night`, how much of a lamp or a glow is left to see (1 at night, 0.75 in the evening, 0 by day). What gives off moonlit colour of its own multiplies it by `moonlight`, the other half of `daylight`. `share` says how much of each time there is during a switch.
 
 ## Player mode
 

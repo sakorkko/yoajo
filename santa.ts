@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {abs,attribute,cameraPosition,cos,exp,float,fract,hash,instanceIndex,length,modelWorldMatrix,positionGeometry,positionLocal,sin,smoothstep,time,uniform,uv,vec2,vec3,vec4} from 'three/tsl'
-import {day} from './daytime.js'
+import {time as hour} from './daytime.js'
 import {nearest} from './driving.js'
 import type {Egg,Models,Moment} from './eggs.js'
 import {loop} from './eggSounds.js'
@@ -39,7 +39,7 @@ export function createSanta(){
     /** Moves him and his present; returns true when the player opens it. */
     step({dt,p,v,walker,racing}:Omit<Moment,'camera'|'photo'|'honking'>){
       if(!winter)s.gift=drop.at=undefined
-      if(!winter||day||racing)s.flight=undefined
+      if(!winter||hour!=='night'||racing)s.flight=undefined
       else if(s.flight)fly(s.flight,dt,p,!!v.ride.flies&&!walker.active&&v.height>5)
       else if((s.wait-=dt)<0)s.flight=arrive(p,walker.active?walker.yaw:v.angle)
       const g=s.gift

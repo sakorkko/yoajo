@@ -3,6 +3,10 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {chase,followWheels,liftOf,turnWheels,tyres,type RideModel} from './rideModel.js'
 import {paint} from './stage.js'
+import {createWipers,fitWipers,screens} from './wipers.js'
+
+/** The wipers of the coaches in the traffic, which traffic.ts moves. */
+export const busWipers=createWipers(screens.bus)
 
 // Kutter coaches photographed in Tornio and Kemi. The lettering is redrawn.
 // https://commons.wikimedia.org/wiki/Category:Veljekset_Salmela
@@ -52,10 +56,6 @@ export function coach(logo:HTMLImageElement,green:boolean){
         window(12,21,488,192)
         if(end<0){
           rect(253,26,6,181,black)
-          for(const x of [104,342]){
-            c.save();c.translate(x,204);c.rotate(-.43)
-            rect(-2,-114,5,114,black);rect(-10,-142,7,92,black);c.restore()
-          }
         }else{
           for(let i=0;i<6;i++)rect(32+i*76,157,63,46,black,8)
         }
@@ -108,7 +108,9 @@ export function coach(logo:HTMLImageElement,green:boolean){
       bus.add(wheel)
     }
   }
-  bus.add(new T.Mesh(mergeGeometries(parts),shell))
+  const wipers=busWipers.mesh.clone()
+  wipers.name='wipers'
+  bus.add(wipers,new T.Mesh(mergeGeometries(parts),shell))
   return bus
 }
 
@@ -118,6 +120,9 @@ export function playableBus(coaches:T.Group[],brakes:T.Material):RideModel&{live
   const body=coaches[0].clone()
   group.add(body)
   const wheels=body.children.filter(m=>m.name==='wheel').sort((a,b)=>a.position.z-b.position.z)
+  // Its own wipers take the place of those that all coaches in the traffic share.
+  body.getObjectByName('wipers')!.visible=false
+  const wipe=fitWipers(body,screens.bus,new T.PlaneGeometry(2.3,.9).rotateY(Math.PI).translate(0,2.6,-6.002))
   const struts:T.Mesh[]=[]
   const head=new T.MeshBasicMaterial({color:0xffffed,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-8})
   for(const s of [-1,1]){
@@ -160,6 +165,7 @@ export function playableBus(coaches:T.Group[],brakes:T.Material):RideModel&{live
     animate(v,frame){
       turnWheels(wheels,v,frame,.52)
       wheelie(liftOf(v))
+      wipe(frame.dt,frame.mounted)
     },
     camera(camera,v,view){
       const {tuning,mode}=view,hood=!tuning&&mode===2,lift=liftOf(v)

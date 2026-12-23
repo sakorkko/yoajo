@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {cameraPosition,diffuseColor,distance,dot,exp,float,instancedBufferAttribute,materialColor,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,smoothstep,texture,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Vehicle} from './driving.js'
-import {daylight,fade,moonlight,night} from './daytime.js'
+import {fade,night} from './daytime.js'
 import {bounds,paint} from './stage.js'
 import type {Contact} from './trails.js'
 import {winter} from './season.js'
@@ -22,8 +22,6 @@ export const lampsAt={
 
 /** How thick the air is with drops, 0 to 1, in mist, winter fog or rain: how much of a lamp's light shows beside the lamp. mist.ts sets it. */
 export const murk=uniform(0)
-/** What the lamps near the camera give to thick fog around it, which shows when there is no moon. */
-export const lampGlow=new T.Color(0)
 
 /** The lamps of buildings, which `lighting` shows a few at a time: a light in the scene costs every pixel on the screen, however far off it is. Add to these, never to the scene. */
 export const buildingLights:T.PointLight[]=[]
@@ -148,7 +146,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
     return sprite
   })
   let puff=0,interval=0
-  const top=[0,0,0],glowing=new T.Color(),sodium=new T.Color(1,.6,.3).multiplyScalar(.035)
+  const top=[0,0,0]
   return {
     rig,
     tint(color:T.ColorRepresentation){
@@ -191,21 +189,19 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
         const p=lamps[top[i]]
         lights[i].position.copy(p)
         const share=T.MathUtils.smoothstep(29-focus.distanceTo(p),0,13)
-        lights[i].intensity=155*(1-daylight.value)*share
+        lights[i].intensity=155*night.value*share
         street[i].value.set(p.x,p.y,p.z,share)
       }
-      glowing.copy(lampLight.value).multiplyScalar(.012).lerp(sodium,top.reduce((sum,n)=>sum+T.MathUtils.smoothstep(60-focus.distanceTo(lamps[n]),0,45),0)/3)
-      lampGlow.lerp(glowing.multiplyScalar(T.MathUtils.smoothstep(murk.value,.65,1)),1-Math.exp(-dt))
       const order=buildingLights.map(light=>({light,d:light.position.distanceTo(focus)})).sort((a,b)=>a.d-b.d)
       for(const [i,shown] of near.entries()){
         const {light,d}=order[i]
         shown.position.copy(light.position);shown.color.copy(light.color)
         shown.distance=light.distance;shown.decay=light.decay
         // Dark by the time the next one off takes its place.
-        shown.intensity=light.intensity*(1-daylight.value)*T.MathUtils.smoothstep(order[near.length].d-d,0,6)
+        shown.intensity=light.intensity*night.value*T.MathUtils.smoothstep(order[near.length].d-d,0,6)
       }
       red.opacity=braking?.9:.38
-      for(const tail of tails)tail.intensity=(braking?4:1.2)*(1-.7*Math.max(daylight.value,winter?0:wet.value))
+      for(const tail of tails)tail.intensity=(braking?4:1.2)*(1-.7*Math.max(1-night.value,winter?0:wet.value))
     }
   }
 }

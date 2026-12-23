@@ -37,7 +37,7 @@ frost(scultaMaterial,upturned.mul(step(.1,pbrAttr.x)))
 scultaMaterial.colorNode=vec3(mix(1,dim,upturned))
 scultaMaterial.roughnessNode=mix(pbrAttr.x,pbrAttr.x.min(.4),damp.mul(upturned))
 
-const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow','dry_hay'])
+const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow','dry_hay','wiper'])
 const noKeep=new Set<string>()
 function canBake(m:Material,keep:Set<string>):m is MeshStandardMaterial{
   const s=m as MeshStandardMaterial

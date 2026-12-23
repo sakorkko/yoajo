@@ -193,7 +193,7 @@ wheelFR = wheel(1, axle) | group("wheel_fr", pivot=(hub, axle, radius))
 wheelRL = wheel(-1, -axle) | group("wheel_rl", pivot=(-hub, -axle, radius))
 wheelRR = wheel(1, -axle) | group("wheel_rr", pivot=(hub, -axle, radius))
 
-# Trim on the flanks: pull handles across black cups, mirrors on their sails, the wiper and the aerial.
+# Trim on the flanks: pull handles across black cups, mirrors on their sails and the aerial.
 def cup(y, z, u) = rubber(both(sphere(1, segs=24, rings=12) | scale(16, 46, 34) | move(u, y, z)))
 def grip(y, z, u) = chrome(both(box(18, 208, 25) | bevel(sharp, 7, 3) | move(u + 14, y, z) | add(box(22, 34, 27, at=(u + 8, y - 86, z)) | bevel(sharp, 5, 2)) | add(box(16, 24, 20, at=(u + 6, y + 90, z)))))
 handles = grip(-158, 790, 856) | add(grip(-1118, 812, 853)) | add(cup(-150, 790, 850)) | add(cup(-1110, 812, 847))
@@ -202,7 +202,6 @@ def lobe(x, a, b, c, d) = (x, [(-c, a), (-c, b), (-d, b + 14), (-d, a)])
 _mirror = loft([lobe(0, 634, 700, 936, 1000), lobe(16, 600, 690, 915, 1028), lobe(150, 594, 676, 914, 1034), lobe(172, 600, 656, 922, 1026)]) | subsurf(2) | rot(0, 90, 0) | move(828, -40, -4)
 mirrors = enamel(both(_mirror | add(box(40, 44, 40, at=(824, 620, 948)) | bevel(sharp, 10, 2))))
 mirrorGlass = chrome(both(frontView([(850, 930), (964, 926), (964, 1003), (850, 992)], 551, 556) | bevel(vertical, 12, 3)))
-wiper = rubber(tube([(60, 868, 946), (-40, 862, 962), (-330, 822, 964), (-600, 772, 940)], r=6) | add(tube([(-90, 850, 966), (-640, 756, 938)], r=4)) | add(cyl(18, 22, at=(60, 868, 946))))
 washerJets = rubber(both(box(14, 26, 10, at=(190, 800, 954)) | bevel(sharp, 3, 2)))
 cowl = rubber(sheet([[(-700, 780, 925), (-520, 850, 938), (-260, 896, 946), (0, 910, 949), (260, 896, 946), (520, 850, 938), (700, 780, 925)], [(-690, 745, 932), (-510, 812, 946), (-260, 856, 955), (0, 870, 958), (260, 856, 955), (510, 812, 946), (690, 745, 932)]], t=8))
 aerial = rubber(cone(9, 5, 40, segs=12) | rot(30, 0, 0) | move(-744, -1880, 964))

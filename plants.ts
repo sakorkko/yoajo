@@ -222,6 +222,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
   return {group,
     /** Has them grow all the way, or only close to the camera. */
     grow(far:boolean){nearEnd.value=far?REACH:REACH*.45;turfEnd.value=far?TURF:TURF/2;rowsEnd.value=far?FAR:0},
+    tall:(x:number,z:number)=>thick[kindAt(x,z)]>.5,
     sowNear(eye:T.Vector3,patient:boolean){if(group.visible){near(eye,patient);far(eye,patient);turf(eye,patient?4:2)}},
   }
 }

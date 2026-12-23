@@ -6,15 +6,15 @@ import {dof} from 'three/addons/tsl/display/DepthOfFieldNode.js'
 import {motionBlur} from 'three/addons/tsl/display/MotionBlur.js'
 import TRAANode from 'three/addons/tsl/display/TRAANode.js'
 import type {Style} from './graphics.js'
-import {daylight,moonlight} from './daytime.js'
+import {daylight,night} from './daytime.js'
 import {snow} from './season.js'
 
 // The picture styles: how each one develops the light of the scene into a picture, and what its lens and film add. picture.ts
 // draws them; `styles` in graphics.ts names them for the player.
 
 type RGB=readonly [r:number,g:number,b:number]
-/** A value for each light the game is seen in: a summer day, a winter day, a night and kaamos. */
-type ByLight=readonly [summer:number,winter:number,night:number,kaamos:number]
+/** A value for each light the game is seen in: a summer day, a winter day, a night and an evening. */
+type ByLight=readonly [summer:number,winter:number,night:number,evening:number]
 type Look={
   tone:(color:T.Node<'vec3'>,exposure:T.Node<'float'>)=>T.Node
   exposure:ByLight
@@ -38,23 +38,25 @@ type Look={
   temporal?:boolean;motion?:boolean;focus?:boolean
 }
 const natural:Look={
-  tone:agxToneMapping,exposure:[1.5,1.3,1.7,2.1],tint:[1.03,1,.95],saturation:[1.06,1.05,1.02,1.05],olive:.4,contrast:[.4,.6,.2,.12],
-  shadows:[-.004,0,.008],lights:[.012,.004,-.012],black:[0,0,0],ao:.85,bloom:[.05,.05,.16,.2],grain:.018,vignette:.16,
+  tone:agxToneMapping,exposure:[1.5,1.3,1.7,1.55],tint:[1.03,1,.95],saturation:[1.06,1.05,1.02,1.04],olive:.4,contrast:[.4,.6,.2,.35],
+  shadows:[-.004,0,.008],lights:[.012,.004,-.012],black:[0,0,0],ao:.85,bloom:[.05,.05,.16,.1],grain:.018,vignette:.16,
 }
 export const looks:Record<Exclude<Style,'own'>,Look>={
   natural,
-  cinema:{...natural,exposure:[1.4,1.2,1.65,2],tint:[1.07,1,.9],saturation:[1.02,1.05,1.02,1.05],olive:.6,contrast:[.65,.75,.35,.2],
-    shadows:[-.065,.016,.032],lights:[.055,.012,-.06],bloom:[.1,.08,.26,.3],grain:.03,vignette:.32},
-  film:{...natural,exposure:[1.7,1.4,1.8,2.2],tint:[1.15,1.01,.8],saturation:[1.12,1.08,1.15,1.15],olive:.45,contrast:[.35,.5,.2,.1],
-    shadows:[.014,.006,-.008],lights:[.03,.012,-.03],black:[.075,.058,.05],bloom:[.14,.12,.42,.5],halation:true,grain:.065,vignette:.25},
-  noir:{...natural,exposure:[1.2,1,1.6,2.1],tint:[.95,1,1.06],saturation:[.5,.5,.62,.7],olive:.3,contrast:[.8,.95,.45,.25],
-    shadows:[-.02,.002,.022],lights:[-.008,0,.012],bloom:[.06,.06,.22,.24],grain:.03,vignette:.38},
-  camcorder:{...natural,tone:neutralToneMapping,exposure:[2,1.6,1.8,2.4],tint:[1.06,1.03,.88],saturation:[.88,.85,.95,.95],olive:.15,contrast:[.15,.1,.05,0],
-    shadows:[0,.008,.008],lights:[0,0,0],black:[.05,.05,.055],ao:0,bloom:[.2,.2,.55,.6],grain:.1,vignette:.12,tape:true},
+  cinema:{...natural,exposure:[1.4,1.2,1.65,1.45],tint:[1.07,1,.9],saturation:[1.02,1.05,1.02,1.03],olive:.6,contrast:[.65,.75,.35,.55],
+    shadows:[-.065,.016,.032],lights:[.055,.012,-.06],bloom:[.1,.08,.26,.18],grain:.03,vignette:.32},
+  film:{...natural,exposure:[1.7,1.4,1.8,1.7],tint:[1.15,1.01,.8],saturation:[1.12,1.08,1.15,1.15],olive:.45,contrast:[.35,.5,.2,.3],
+    shadows:[.014,.006,-.008],lights:[.03,.012,-.03],black:[.075,.058,.05],bloom:[.14,.12,.42,.28],halation:true,grain:.065,vignette:.25},
+  noir:{...natural,exposure:[1.2,1,1.6,1.3],tint:[.95,1,1.06],saturation:[.5,.5,.62,.55],olive:.3,contrast:[.8,.95,.45,.7],
+    shadows:[-.02,.002,.022],lights:[-.008,0,.012],bloom:[.06,.06,.22,.14],grain:.03,vignette:.38},
+  camcorder:{...natural,tone:neutralToneMapping,exposure:[2,1.6,1.8,1.9],tint:[1.06,1.03,.88],saturation:[.88,.85,.95,.95],olive:.15,contrast:[.15,.1,.05,.1],
+    shadows:[0,.008,.008],lights:[0,0,0],black:[.05,.05,.055],ao:0,bloom:[.2,.2,.55,.38],grain:.1,vignette:.12,tape:true},
   all:{...natural,temporal:true,motion:true,focus:true},
 }
 
-const byLight=([summer,winter,night,kaamos]:ByLight)=>mix(mix(kaamos,night,moonlight),mix(summer,winter,snow),daylight)
+// In the evening both the sky and the lamps are lit, the lamps at three quarters.
+const dusk=daylight.mul(night).div(.75)
+const byLight=([summer,winter,dark,evening]:ByLight)=>mix(mix(dark,mix(summer,winter,snow),daylight),evening,dusk)
 const colour=(c:RGB)=>vec3(...c)
 /** The effects with pictures of their own on the graphics card. */
 const made:{dispose():void}[]=[]

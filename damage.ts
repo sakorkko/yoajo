@@ -13,19 +13,19 @@ export type Hinge={axis:'x'|'y'|'z',from:number,to:number,far?:true}
 export type Part={at:Place,reach:number,loose?:number,off?:number,hinge?:Hinge,mass?:number,kind?:'glass'|'lamp',on?:string}
 
 const both=(name:string,[x,y,z]:Place,part:(side:1|-1,letter:string)=>Omit<Part,'at'>)=>Object.fromEntries(([[-1,'l'],[1,'r']] as const).map(([side,letter])=>[name+letter,{at:[side*x,y,z],...part(side,letter)}] as const))
-const door=(side:1|-1):Omit<Part,'at'>=>({reach:.62,loose:8.5,off:19,mass:24,hinge:{axis:'y',from:side>0?-1.15:0,to:side>0?0:1.15}})
+const door=(side:1|-1):Omit<Part,'at'>=>({reach:.62,loose:8.5,off:19,mass:24,hinge:{axis:'y',from:side>0?-1.15:.06,to:side>0?-.06:1.15}})
 /** Another car gets a record here once its model has such groups. */
 export const damaged:Record<string,Record<string,Part>>={
   w124:{
-    bonnet:{at:[0,.86,-1.35],reach:.75,loose:7,off:25,mass:18,hinge:{axis:'x',from:0,to:1.05}},
-    boot:{at:[0,.88,2.15],reach:.6,loose:6.5,off:21,mass:16,hinge:{axis:'x',from:-1.25,to:0}},
+    bonnet:{at:[0,.86,-1.35],reach:.75,loose:7,off:19,mass:18,hinge:{axis:'x',from:.08,to:1.05}},
+    boot:{at:[0,.88,2.15],reach:.6,loose:6.5,off:21,mass:16,hinge:{axis:'x',from:-1.25,to:-.07}},
     ...both('door_f',[.82,.75,-.24],side=>door(side)),
     ...both('door_r',[.82,.75,.75],side=>door(side)),
     ...both('mirror_',[.93,.97,-.6],(_,l)=>({reach:.15,off:9,mass:1,on:'door_f'+l})),
     ...both('pane_f',[.7,1.12,-.1],(_,l)=>({reach:.35,loose:6,off:9.5,kind:'glass',on:'door_f'+l})),
     ...both('pane_r',[.7,1.12,.75],(_,l)=>({reach:.35,loose:6,off:9.5,kind:'glass',on:'door_r'+l})),
-    bumper_f:{at:[0,.38,-2],reach:.75,loose:5,off:15,mass:11,hinge:{axis:'z',from:-.1,to:.1,far:true}},
-    bumper_r:{at:[0,.39,2.4],reach:.75,loose:5,off:15,mass:11,hinge:{axis:'z',from:-.1,to:.1,far:true}},
+    bumper_f:{at:[0,.38,-2],reach:.75,loose:5,off:15,mass:11,hinge:{axis:'z',from:-.13,to:.13,far:true}},
+    bumper_r:{at:[0,.39,2.4],reach:.75,loose:5,off:15,mass:11,hinge:{axis:'z',from:-.13,to:.13,far:true}},
     plate_f:{at:[0,.43,-2.17],reach:.25,off:6,mass:.4,on:'bumper_f'},
     plate_r:{at:[0,.73,2.48],reach:.25,off:6,mass:.4,on:'boot'},
     grille:{at:[0,.66,-2.04],reach:.35,off:9,mass:2.5},

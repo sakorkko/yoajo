@@ -24,6 +24,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - A first line `# uses parts/<name>.sculta` puts that file of shared definitions before the model, and may name several; preview such a model with `cat models/parts/car.sculta models/car-suv.sculta | pnpm exec sculta eval --scene --render preview.png --view quad -`.
 - Traffic lights the lenses named `headglow` and `tailglow` (`traffic.ts`); parked vehicles leave them out.
 - The player cars, `models/r32.sculta`, `w124.sculta` and `felicia.sculta`, keep their node trees instead: `car.ts` swaps their materials by name (`paint`, `glass`, lamp materials) and spins and steers the `wheel_*` groups, which are pivoted at the hubs. `models/tractor.sculta` does the same for `tractor.ts`, loader included, and the farm shows it baked like any prop. So do the cars of the parking bays (`parkedCar.ts`, wheels from `hub` in `parts/car.sculta`) and `parked-snowmobile.sculta` (`skidoo.ts`) once someone drives them.
+- `models/w124.sculta` is also in parts, for crashes: each door, lid, bumper, lamp and pane is a group of its own with its pivot at the hinge, and behind them are frames, an engine bay and a boot. Keep new parts closed or shells, since one sees them from all sides once they lie on the road.
 
 ## Weather
 
@@ -51,6 +52,14 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `train.ts` moves the trains without a scene. Its `crossings` says which level crossings are closed, and it tells the traffic through `stops`. `trainModel.ts` draws the trains and barriers, loaded once the game has started, and `trainSound.ts` makes their sound.
 - Every vehicle standing in the town can be driven. The module that draws it states a `Spot` (`parked.ts`), and adds to its `drawn` what hides that copy; `placement.ts` lists it in `vehicles`. A `Parked` is that vehicle, or a garage ride, wherever it stands: `take`, `leave` and `putBack` move it, its obstacle and the town's copy together. `current` in `main.ts` is the one the player has.
 - Only a `GarageName` has a button in the garage and is remembered as the player's own ride. Vehicles from the town are back in their places after a reload, or once the garage gives another ride.
+
+## Crashes
+
+- `advance` in `rides.ts` leaves a hit in `v.crash`: where, which way and how much speed it took. It never changes how the vehicle handles. The model shows it and clears it.
+- `damage.ts` sorts a hit without the page: `damaged` lists a car's parts, where they are and what they stand in m/s before they hang (`loose`) and come off (`off`), and `suffer` adds hits up. To make another car break, put its parts in groups and add its record there.
+- `crash.ts` shows it: `dent` moves the vertices near the hit, `wear` is how scratched each one is, panes crack, lamps go dark and chips fly. Everything it shows is on the car, hidden, from the start, so that it is compiled by the first crash.
+- `loose.ts` has the parts that hang or have come off in PhysX (`physx-js-webidl`), and nothing else. It loads when the car first drives, and until then a crash only dents. The land is a height field in tiles of 6 m under each part, with boxes from `solidsNear`.
+- `repair` of a `RideModel` makes it whole, parts on the road included. The garage, `move` in `main.ts` (back to the road, a trial, the map) and changing the ride call it. Damage is not saved.
 
 ## Camera
 

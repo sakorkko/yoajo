@@ -76,6 +76,8 @@ export function contact(x:number,z:number,r:number,y?:number,tall=1.9){
   }
   return hit
 }
+/** The edges near a point, each a wall `radius` thick to both sides along (dx, dz) from (x, z), and at least all within 1.3 m. */
+export const edgesAt=(x:number,z:number):readonly Edge[]=>cells.get(cell(x)*1024+cell(z))?.edges??[]
 /** Whether someone at height y is clear of all that stands at a point which the raster of surfaces.ts, half a metre fine, calls built on. */
 export function clear(x:number,z:number,y:number,tall:number){
   const at=cells.get(cell(x)*1024+cell(z))

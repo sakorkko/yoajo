@@ -160,7 +160,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     animate(v, frame) {
       if (v.crash) wreck?.hit(v)
       v.crash = undefined
-      wreck?.update(frame.dt)
+      wreck?.update(v, frame.dt)
       burning.value = THREE.MathUtils.damp(burning.value, +(v.boost && frame.mounted), 14, frame.dt)
       for (const mesh of flames) mesh.visible = burning.value > .02
       turnWheels(wheels, v, frame, wheels[0].position.y)

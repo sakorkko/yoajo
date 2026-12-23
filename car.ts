@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu'
 import { abs, materialEmissive, mix, normalView, positionGeometry, positionViewDirection, positionWorld, reflectVector, sin, smoothstep, time, uniform, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createDriver, type Seat } from './driver.js'
+import { meshesOf, pieces } from './crash.js'
+import { damaged } from './damage.js'
 import { batchTree } from './models.js'
 import { daylight, night } from './daytime.js'
 import { air, noiseAt } from './weather.js'
@@ -53,6 +55,7 @@ const seats: Record<keyof typeof plates, Seat> = {
   w124: { hips: [-.37, .5, .06], wheel: [-.37, .88, -.3] },
   felicia: { hips: [-.335, .5, -.06], wheel: [-.335, .85, -.42] },
 }
+const tin = new THREE.MeshStandardMaterial({ color: '#8d9298', metalness: .6, roughness: .4 })
 const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
 const paint = new THREE.MeshPhysicalNodeMaterial({
   roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .07,
@@ -97,12 +100,16 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)
   const { group: seated, phone, update } = createDriver(group, seats[model])
-  batchTree(group, swaps, new Set([...wheels, seated]))
+  const parts = pieces(group, damaged[model] ?? {}, swaps)
+  batchTree(group, swaps, new Set([...wheels, seated, ...[...parts.values()].map(part => part.group)]))
   for (const wheel of wheels) {
     batchTree(wheel, swaps)
     wheel.rotation.order = 'YXZ'
   }
-  const wipe = fitWipers(group, screens[model], glassOf(group.children as THREE.Mesh[], model === 'r32' ? 'laminated' : 'tint'))
+  // Glass that can break is in panes, and the wipers need the front and the rear one together.
+  const panes = [...parts.values()].filter(({ on }) => !on).flatMap(({ group }) => meshesOf(group)).filter(({ material }) => material.name === 'tint')
+  const glass = panes.length ? mergeGeometries(['screen_f', 'screen_r'].map(name => meshesOf(parts.get(name)!.group)[0].geometry)) : glassOf(group.children as THREE.Mesh[], model === 'r32' ? 'laminated' : 'tint')
+  const wipe = fitWipers(group, screens[model], glass, panes.length ? panes : undefined)
 
   const plateMap = paintTexture(512, 122, (c, w, h) => {
     const wash = c.createLinearGradient(0, 0, 0, h)
@@ -122,16 +129,18 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     c.font = 'bold 98px sans-serif'
     c.fillText('YÖN-247', 282, 96, 420)
   })
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(.5, .11), new THREE.MeshBasicMaterial({ map: plateMap, toneMapped: false }))
-  plate.position.fromArray(plates[model])
-  group.add(plate)
-  const at = frontPlates[model]
-  if (at) {
-    const front = plate.clone()
-    front.position.fromArray(at)
-    front.rotation.y = Math.PI
-    group.add(front)
+  const face = new THREE.MeshBasicMaterial({ map: plateMap, toneMapped: false })
+  function plate(at: readonly number[], name: string) {
+    const front = at[2] < 0, geometry = new THREE.PlaneGeometry(.5, .11, 8, 2), back = geometry.clone().rotateY(Math.PI)
+    const holder = parts.get(name)?.group ?? group
+    for (const [side, material] of [[geometry, face], [back, tin]] as const) {
+      side.rotateY(front ? Math.PI : 0).translate(at[0], at[1], at[2])
+      holder.add(new THREE.Mesh(side, material))
+    }
   }
+  plate(plates[model], 'plate_r')
+  const at = frontPlates[model]
+  if (at) plate(at, 'plate_f')
   const flames = exhausts[model].map(at => {
     const mesh = new THREE.Mesh(plume, flame)
     mesh.position.fromArray(at); mesh.scale.set(.075, .075, .95)

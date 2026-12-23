@@ -26,7 +26,8 @@ import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
 import {createMode} from './mode.js'
-import {connect,graphics,pixelRatio,sight} from './graphics.js'
+import {connect,graphics,scale,sight} from './graphics.js'
+import {createUpscaler} from './fsr.js'
 import {createGraphicsScreen} from './graphicsScreen.js'
 import {nearby} from './nearby.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
@@ -176,7 +177,7 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,sight())
 function resize(){
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(pixelRatio())
+  renderer.setPixelRatio(Math.min(1.5,devicePixelRatio))
   renderer.setSize(innerWidth,innerHeight,false)
 }
 resize()
@@ -202,12 +203,13 @@ scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpd
 // The far corners of a wide view lie well past camera.far.
 const attachNear=nearby(scene,()=>1.7*sight())
 const arrival=createArrival(el('space'),streetLamps.map(lamp=>lamp.foot))
+const show=createUpscaler(renderer)
 // Draws the trains, once they are loaded.
 let drawTrains=()=>{}
 function draw(){
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
   const eye=arrival.on?v.pos:camera.position
-  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);drawTrains();renderer.render(scene,camera)
+  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);drawTrains();show(scene,camera,scale())
 }
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
@@ -416,7 +418,7 @@ function setTraffic(on:boolean){
 const withTraffic=localStorage.getItem('yoajo.traffic')!=='false'
 setting('traffic',withTraffic,setTraffic)
 setTraffic(withTraffic)
-connect({sun:sky.sun,camera,plants,resize})
+connect({sun:sky.sun,camera,plants})
 const graphicsScreen=createGraphicsScreen(renderer)
 el('toGraphics').onclick=()=>mode.show('graphics')
 function leaveGraphics(){mode.show('map');el('toGraphics').focus()}
@@ -1168,13 +1170,13 @@ scene.traverseVisible(o=>{
 })
 await renderer.compileAsync(scene,camera)
 // The shadows' pipelines are only made by drawing them.
-renderer.render(scene,camera)
+show(scene,camera,scale())
 for(const o of culled)o.frustumCulled=true
 for(const o of hidden)o.visible=false
 let last=performance.now()
 function frame(now:number){
   const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now
-  if(mode.open!=='map'){render(dt);graphicsScreen.frame(now,gap,performance.now()-start)}
+  if(mode.open!=='map'){render(dt);graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on)}
   requestAnimationFrame(frame)
 }
 arrival.start(v.pos,v.angle,finish())

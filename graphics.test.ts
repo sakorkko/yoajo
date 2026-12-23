@@ -1,7 +1,7 @@
 import {beforeEach,expect,test} from 'vitest'
-import {choose,choosePreset,graphics,names,preset,presets,restore,settings} from './graphics.js'
+import {automatic,choose,chooseAutomatic,choosePreset,createJudge,graphics,judging,names,preset,presets,restore,settings} from './graphics.js'
 
-beforeEach(()=>{localStorage.removeItem('yoajo.graphics');localStorage.removeItem('yoajo.perf');restore()})
+beforeEach(()=>{for(const key of ['yoajo.graphics','yoajo.graphics.auto','yoajo.perf'])localStorage.removeItem(key);restore()})
 
 test('a new player gets the full look, and every preset is told apart from the others',()=>{
   expect(preset()).toBe('high')
@@ -44,4 +44,40 @@ test('the old switch for light graphics becomes the low preset, once',()=>{
   expect(preset()).toBe('high')
   localStorage.setItem('yoajo.perf','false');restore()
   expect(preset()).toBe('high')
+})
+
+// Frames as they come on a machine that takes `ms` for one, by preset, with a hitch now and then.
+function drive(ms:Record<string,number>,seconds:number,driving=true,work=(gap:number)=>gap){
+  const judge=createJudge(),seen=[preset()]
+  for(let t=0,n=0;t<seconds*1000&&judging;n++){
+    const gap=n%50===49?180:ms[preset()!]
+    t+=gap;judge(gap,work(gap),driving)
+    if(preset()!==seen.at(-1))seen.push(preset())
+  }
+  return seen
+}
+test('the game finds the preset that a machine manages, and keeps it on the next visit',()=>{
+  expect(automatic&&judging).toBe(true)
+  expect(drive({high:16.7,medium:16.7,low:16.7},20)).toEqual(['high'])
+  for(const [ms,way] of [[{high:28,medium:17,low:17},['high','medium']],[{high:28,medium:24,low:17},['high','medium','low']],[{high:90,medium:50,low:30},['high','low']]] as const){
+    chooseAutomatic()
+    expect(drive(ms,60)).toEqual(way)
+    expect(judging).toBe(false)
+    restore()
+    expect([preset(),automatic,judging]).toEqual([way.at(-1),true,false])
+  }
+})
+
+test('neither the dive, a menu nor a browser that holds the frame rate at 30 counts against a machine',()=>{
+  expect(drive({high:70},20,false)).toEqual(['high'])
+  expect(judging).toBe(true)
+  expect(drive({high:33.3},20,true,()=>8)).toEqual(['high'])
+  expect(judging).toBe(false)
+})
+
+test('what the player chooses ends the judging and stands',()=>{
+  choosePreset('high')
+  expect([automatic,judging]).toEqual([false,false])
+  restore()
+  expect([preset(),automatic,judging]).toEqual(['high',false,false])
 })

@@ -1,6 +1,6 @@
 import type * as T from 'three/webgpu'
 import {graph,note,summary} from './frames.js'
-import {choose,choosePreset,graphics,names,preset,presets,settings} from './graphics.js'
+import {automatic,choose,chooseAutomatic,choosePreset,createJudge,graphics,judging,names,preset,presets,scale,settings} from './graphics.js'
 import {apply,decimal,put,t,type Key} from './i18n.js'
 
 // The graphics screen: a panel beside the running game, with a row for each entry of graphics.ts and how the frames are
@@ -28,9 +28,9 @@ function row(name:Key,choices:readonly (readonly [string,Key])[],pick:(value:str
 
 const corners=['off','small','graph'] as const
 export function createGraphicsScreen(renderer:T.WebGPURenderer){
-  const showPreset=radios(el('preset'),'preset',[...presets.map(p=>[p,p] as const),['own','own']],value=>{
+  const showPreset=radios(el('preset'),'preset',[['auto','auto'],...presets.map(p=>[p,p] as const),['own','own']],value=>{
     const to=presets.find(p=>p===value)
-    if(to)choosePreset(to)
+    if(to)choosePreset(to);else chooseAutomatic()
     show()
   })
   // One's own mix is what the rows make, so it is shown but not picked.
@@ -39,7 +39,12 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
     const {name:label,weight,choices}=settings[name],shown=row(label,Object.entries(choices) as [string,Key][],value=>{choose(name,value);show()},weight)
     return ()=>shown(graphics[name])
   })
-  function show(){showPreset(preset()??'own');for(const row of rows)row()}
+  function show(){
+    const now=preset()??'own'
+    showPreset(automatic?'auto':now);for(const row of rows)row()
+    // Which one the game has picked.
+    for(const input of el('preset').querySelectorAll('input'))input.classList.toggle('picked',automatic&&input.value===now)
+  }
 
   let corner=corners.find(c=>c===localStorage.getItem('yoajo.fps'))??'small'
   const box=el('fps'),[rate,longest]=box.children as HTMLCollectionOf<HTMLElement>,curve=box.querySelector('canvas')!
@@ -50,9 +55,10 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
   function place(){box.hidden=corner==='off';curve.hidden=corner!=='graph';showCorner(corner)}
   apply(el('graphics'));show();place()
 
-  // The GPU's own clock runs only while the screen is open, since each query takes a little time itself.
+  // The GPU's own clock runs only while the screen is open or the preset being judged, since each query takes a little time itself.
   const clock=renderer.backend as T.Backend&{trackTimestamp?:boolean},timed=renderer.hasFeature('timestamp-query')
   const figures=Object.fromEntries((['average','slowest','cpu','gpu','size','calls','triangles'] as const).map(name=>[name,el('graphics').querySelector<HTMLElement>(`[data-figure=${name}]`)!]))
+  const judge=createJudge()
   let open=false,cpu=0,gpu=0,asked=false,written=0,drawn=0
   const ms=(n:number)=>decimal(n,1)+' ms'
   function measure(work:number){
@@ -67,16 +73,18 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
     // What is left of a frame's time once the slower of the two is done. The screen's own rate hides it.
     el('spare').hidden=!gpu
     if(gpu)put(el('spare'),'spare',Math.max(0,Math.round(100*(1-Math.max(cpu,gpu)*now/1000))))
-    const texts={average:ms(mean),slowest:ms(slowest),cpu:ms(cpu),gpu:gpu?ms(gpu):'–',size:`${width} × ${height}`,calls:String(drawCalls),triangles:decimal(triangles/1e6,1)+' '+t('millions')}
+    const texts={average:ms(mean),slowest:ms(slowest),cpu:ms(cpu),gpu:gpu?ms(gpu):'–',size:`${Math.round(width*scale())} × ${Math.round(height*scale())}`,calls:String(drawCalls),triangles:decimal(triangles/1e6,1)+' '+t('millions')}
     for(const [name,text] of Object.entries(texts))figures[name].textContent=text
   }
   return {
-    enter(){el('graphics').hidden=false;open=true;cpu=gpu=written=0;clock.trackTimestamp=timed;el('preset').querySelector<HTMLElement>(':checked')?.focus()},
-    exit(){el('graphics').hidden=true;open=false;clock.trackTimestamp=false},
-    /** Takes a frame that came `gap` ms after the last one and for which this thread worked `work` ms. */
-    frame(now:number,gap:number,work:number){
+    enter(){el('graphics').hidden=false;open=true;cpu=gpu=written=0;show();el('preset').querySelector<HTMLElement>(':checked')?.focus()},
+    exit(){el('graphics').hidden=true;open=false},
+    /** Takes a frame that came `gap` ms after the last one and for which this thread worked `work` ms. `driving` is whether the player sees the plain game. */
+    frame(now:number,gap:number,work:number,driving:boolean){
       note(gap)
-      if(open)measure(work)
+      clock.trackTimestamp=timed&&(open||judging)
+      if(open||judging)measure(work)
+      if(judging)judge(gap,Math.max(work,gpu),driving)
       if(now-written>500){
         written=now
         if(open)write()

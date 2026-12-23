@@ -6,7 +6,7 @@ import type {Key} from './i18n.js'
 // it, from the start of loading on. The screen (graphicsScreen.ts) lists every entry by itself.
 
 /** What a setting can act on. main.ts states it once all of it is built. */
-export type Game={sun:DirectionalLight,camera:PerspectiveCamera,plants:{grow(far:boolean):void,group:{visible:boolean}},resize():void}
+export type Game={sun:DirectionalLight,camera:PerspectiveCamera,plants:{grow(far:boolean):void,group:{visible:boolean}}}
 export const presets=['low','medium','high'] as const
 export type Preset=typeof presets[number]
 /** `weight` says how much of a frame the setting takes at its most. */
@@ -14,10 +14,8 @@ type Setting<C extends string>=Record<Preset,NoInfer<C>>&{name:Key,weight:Key,ch
 const setting=<C extends string>(s:Setting<C>)=>s
 
 export const settings={
-  resolution:setting({
-    name:'resolution',weight:'heavy',choices:{half:'half',most:'most',full:'full'},low:'most',medium:'full',high:'full',
-    apply:({resize})=>resize(),
-  }),
+  // The names are FSR's own; `scale` below has the numbers.
+  fsr:setting({name:'fsr',weight:'heavy',choices:{off:'off',ultra:'ultra',quality:'quality',balanced:'balanced',performance:'performance'},low:'quality',medium:'off',high:'off'}),
   shadows:setting({
     name:'shadows',weight:'heavy',choices:{off:'off',soft:'normal',sharp:'sharp'},low:'off',medium:'soft',high:'sharp',
     apply({sun:{shadow}},choice){
@@ -40,7 +38,7 @@ export type SettingName=keyof typeof settings
 export const names=Object.keys(settings) as SettingName[]
 type Choices={[N in SettingName]:keyof (typeof settings)[N]['choices']}
 
-const KEY='yoajo.graphics',OLD='yoajo.perf'
+const KEY='yoajo.graphics',FOUND='yoajo.graphics.auto',OLD='yoajo.perf'
 const choicesOf=(preset:Preset)=>Object.fromEntries(names.map(name=>[name,settings[name][preset]])) as Choices
 /** The choice of every setting now. */
 export const graphics=choicesOf('high')
@@ -48,11 +46,14 @@ export const graphics=choicesOf('high')
 export const preset=()=>presets.find(p=>names.every(name=>graphics[name]===settings[name][p]))
 /** How many metres one sees. */
 export const sight=()=>graphics.view==='short'?280:430
-/** How many pixels to draw for one of the page's. */
-export const pixelRatio=()=>Math.min(1.5,devicePixelRatio)*{half:.5,most:.75,full:1}[graphics.resolution]
+/** How large to draw the scene that FSR enlarges, as a part of the canvas's width and height. */
+export const scale=()=>({off:1,ultra:.77,quality:.67,balanced:.59,performance:.5})[graphics.fsr]
 const holds=(name:SettingName,choice:unknown)=>typeof choice==='string'&&choice in settings[name].choices
 
-/** Reads what the player chose last time. A preset is kept by its name, so that it covers settings that come later too. */
+/** Whether the game picks the preset, and whether it is still finding out which. */
+export let automatic=false,judging=false
+const AUTO='auto'
+/** Reads what the player chose last time, or else what the game found this machine to manage. A preset is kept by its name, so that it covers settings that come later too. */
 export function restore(){
   const old=localStorage.getItem(OLD)
   // The switch these settings replaced.
@@ -60,9 +61,12 @@ export function restore(){
     if(old==='true'&&!localStorage.getItem(KEY))localStorage.setItem(KEY,'low')
     localStorage.removeItem(OLD)
   }
-  const saved=localStorage.getItem(KEY)??'high',known=presets.find(p=>p===saved)
+  const saved=localStorage.getItem(KEY)??AUTO,named=(name:string|null)=>presets.find(p=>p===name)
+  automatic=saved===AUTO
+  const known=named(automatic?localStorage.getItem(FOUND):saved)
+  judging=automatic&&!known
   Object.assign(graphics,choicesOf(known??'high'))
-  if(known)return
+  if(known||automatic)return
   const own:Record<string,unknown>=JSON.parse(saved)
   for(const name of names)if(holds(name,own[name]))Object.assign(graphics,{[name]:own[name]})
 }
@@ -72,11 +76,45 @@ let game:Game|undefined
 const tell=(name:SettingName)=>{if(game)(settings[name] as Setting<string>).apply?.(game,graphics[name])}
 /** Puts the choices into effect, now and whenever one changes. */
 export function connect(to:Game){game=to;names.forEach(tell)}
-function change(to:Partial<Record<SettingName,string>>){
+function put(to:Partial<Record<SettingName,string>>){
   const changed=names.filter(name=>holds(name,to[name])&&to[name]!==graphics[name])
   Object.assign(graphics,Object.fromEntries(changed.map(name=>[name,to[name]])))
-  localStorage.setItem(KEY,preset()??JSON.stringify(graphics))
   changed.forEach(tell)
+}
+function change(to:Partial<Record<SettingName,string>>){
+  automatic=judging=false
+  put(to)
+  localStorage.setItem(KEY,preset()??JSON.stringify(graphics))
 }
 export const choose=(name:SettingName,choice:string)=>change({[name]:choice})
 export const choosePreset=(to:Preset)=>change(choicesOf(to))
+/** Leaves the preset to the game, which starts from the full look and judges it anew. */
+export function chooseAutomatic(){
+  localStorage.setItem(KEY,AUTO);localStorage.removeItem(FOUND)
+  automatic=judging=true
+  put(choicesOf('high'))
+}
+
+// How long to let things calm down after loading, a dive or a change, and how long to watch after that, in ms.
+const CALM=1500,WATCH=2500
+/** Picks the preset from real frames, going down only and twice at most. Tell it of every frame while `judging`: how long after the
+ *  last one it came, how long the machine worked on it, and whether the player is out driving, since nothing else counts. */
+export function createJudge(){
+  let calm=0,gaps:number[]=[],busy=0,down=0
+  const again=()=>{calm=0;gaps=[];busy=0}
+  return (gap:number,work:number,driving:boolean)=>{
+    if(!driving||gap>1000){again();return}
+    if((calm+=gap)<CALM)return
+    gaps.push(gap);busy+=work
+    if(calm<CALM+WATCH)return
+    // Without the longest twentieth, which are hitches.
+    const steady=gaps.sort((a,b)=>a-b).slice(0,Math.ceil(gaps.length*.95)),mean=steady.reduce((sum,ms)=>sum+ms,0)/steady.length
+    // A browser that saves power holds even a fast machine at 30 frames a second.
+    const held=mean>32&&mean<35&&busy/gaps.length<.5*mean,now=presets.indexOf(preset()??'low')
+    again()
+    if(mean<20||held||!now||down===2){judging=false;localStorage.setItem(FOUND,presets[now]);return}
+    down++
+    const to=mean>40?'low':presets[now-1]
+    put(choicesOf(to));localStorage.setItem(FOUND,to)
+  }
+}

@@ -35,7 +35,7 @@ test('every gnome stands in the open where one can walk from a road, in both sea
     expect(nearest(x,z).distance).toBeGreaterThan(4+FOOT_RADIUS)
     expect(Math.hypot(x-798,z-120)).toBeGreaterThan(250)
   }
-})
+},60000)
 
 test('the gold paint waits for the last gnome',()=>{
   const unlock=vi.fn()

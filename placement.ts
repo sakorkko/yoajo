@@ -10,6 +10,7 @@ import {crossingSolids} from './crossings.js'
 import {nearest} from './driving.js'
 import {farmCars,farmSolids,farmTrees,inYard,tractorAt} from './farm.js'
 import {kmarketBackSolids} from './kmarketBack.js'
+import {inBelts,islandCar,kuurnaSolids,kuurnaTrees} from './kuurna.js'
 import {mastSolid} from './mast.js'
 import {graveSolids,placeGraves} from './graves.js'
 import {hedgeSolids} from './nature.js'
@@ -28,7 +29,7 @@ import {placeYardProps} from './yards.js'
 
 // The strips begin inside the town's ground, whose trees know nothing of their roads, and their own know nothing of the yards.
 // Past where one can go all counts as solid, and the trees there hide the edge of the land.
-export const trees=[...loadTrees(),...stripTrees().filter(({x,z})=>!inYard(x,z)),...farmTrees].filter(({x,z,h})=>(h<3||!underPowerLine(x,z))&&(!inside(x,z)||(x<2690&&z>-2690?cover(x,z)!=='solid':!['solid','road'].includes(cover(x,z))))&&!onRailway(x,z))
+export const trees=[...loadTrees(),...stripTrees().filter(({x,z})=>!inYard(x,z)&&!inBelts(x,z)),...farmTrees,...kuurnaTrees()].filter(({x,z,h})=>(h<3||!underPowerLine(x,z))&&(!inside(x,z)||(x<2690&&z>-2690?cover(x,z)!=='solid':!['solid','road'].includes(cover(x,z))))&&!onRailway(x,z))
 // Trunks block; bushes stay drivable.
 for(const {x,z,kind} of trees)if(kind!=='bush'&&inside(x,z))obstacle(x,z,.46,.46)
 for(const solid of [...hedgeSolids,...churchSolids])obstacle(...solid)
@@ -39,10 +40,10 @@ export const guardRails=placeRails()
 export const power=placePower(),mailboxes=placeMailboxes()
 for(const {foot,yaw,kv} of power)for(const o of kv>100?[-4,4]:[0])obstacle(foot.x+Math.cos(yaw)*o,foot.z-Math.sin(yaw)*o,.4,.4)
 for(const {solid} of mailboxes)obstacle(...solid)
-export const bays=parkCars(nearest)
+export const bays=[...parkCars(nearest),islandCar]
 
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
-for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...farmSolids])obstacle(...solid)
+for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...farmSolids,...kuurnaSolids])obstacle(...solid)
 for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,...speedCameraSolids,...shelterSolids])obstacle(...solid)
 
 /** Every vehicle that stands in the town for the player to take. */

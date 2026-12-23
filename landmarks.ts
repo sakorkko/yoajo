@@ -392,6 +392,28 @@ const records={
       [7.25,29.15,2.7,3.5],[-2,-3,.12,.12],[-2.2,15.7,.9,3.1,true], // fuel shed, globe lamp and bike rack
     ],
   },
+  // The yard and the beach at the end of Kuurnantie; what stands loose there is in kuurna.ts.
+  'kuurna-talo':{
+    at:['Kuurnantie, talo'],
+    lights:[{at:[-1.5,9.6,2.4],color:0xffc27a,intensity:16,distance:14,decay:1.6}], // porch
+    solids:[[-.45,8.5,1.9,2.4],[-1.7,8.5,.7,1.4,true],[9.5,4.1,3,2.9,true]], // porch, its steps and the terrace
+  },
+  'kuurna-piharakennus':{
+    at:['Kuurnantie, piharakennus'],
+    lights:[{at:[4.1,8,2.2],color:0xffc27a,intensity:12,distance:12,decay:1.6}], // sauna door
+    solids:[
+      [2.1,-.7,4.8,1.4],[4.9,7.1,1.2,.8,true], // firewood under the eave, and the step
+      [20.1,10.4,2.7,2.6],[14.5,13.3,2,1.8,true],[5.2,-8.8,2.4,3.6], // hut, swing and the covered pile
+    ],
+  },
+  'kuurna-autotalli':{
+    at:['Kuurnantie, autotalli'],
+    lights:[{at:[-1.2,3.65,2.6],color:0xffc27a,intensity:16,distance:14,decay:1.6}],
+    solids:[[-.6,-.7,.65,.7]], // bin
+  },
+  'kuurna-aitta':{at:['Kuurnantie, aitta']},
+  'kuurna-puuvaja':{at:['Kuurnantie, puuvaja'],solids:[[3.2,5.4,.6,.6,true]]}, // chopping block
+  'kuurna-ranta':{at:['Kuurnantie, rantakoppi']},
   // The dam at Ossauskoski. crossings.ts draws the decks its road runs on, their railings and the station's forecourt.
   ossauskoski:{
     at:['Ossauskosken voimalaitos'],

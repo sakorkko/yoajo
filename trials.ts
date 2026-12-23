@@ -174,14 +174,17 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   const splitEl=el('trialSplit'),ghostBox=el('ghost').querySelector('input')!,navEl=el('trialNav')
   let ride='',active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
   let runSplits:number[]=[],saved:SavedGhost={}
-  // A replay drives the player's vehicle along the best run. At the end it rolls to a stop before the player gets it back.
-  let replay=false,rolling=false
+  // A replay drives the player's vehicle along the best run, or the one before it. At the end it rolls to a stop before the player gets it back.
+  let replay=false,watched='',rolling=false
   ghostBox.checked=localStorage.getItem('yoajo.ghost')!=='false'
   ghostBox.onchange=()=>{localStorage.setItem('yoajo.ghost',String(ghostBox.checked));if(!ghostBox.checked)ghost.mesh.visible=false}
-  const key=()=>`yoajo.best.${route.slug}.${ride}`
-  const ghostKey=()=>`yoajo.ghost.${route.slug}.${ride}`
-  const best=()=>Number(localStorage.getItem(key()))||0
-  const load=():SavedGhost=>best()?decodeGhost(localStorage.getItem(ghostKey()),gates.length,best()):{}
+  // `run` is empty for the best run and '.old' for the one it beat.
+  const key=(run='')=>`yoajo.best.${route.slug}.${ride}${run}`
+  const ghostKey=(run='')=>`yoajo.ghost.${route.slug}.${ride}${run}`
+  const best=(run='')=>Number(localStorage.getItem(key(run)))||0
+  const load=(run=''):SavedGhost=>best(run)?decodeGhost(localStorage.getItem(ghostKey(run)),gates.length,best(run)):{}
+  // Recordings of slow laps were once cut short.
+  const watchable=(run='')=>!!best(run)&&(load(run).samples?.length??0)/4*GHOST_STEP>=best(run)-1
   function placeGate(m:ReturnType<typeof makeGate>,i:number){
     const g=gates[i]
     if(!g){m.group.visible=false;return}
@@ -203,14 +206,15 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   }
   function menu(){
     put(el('trialStart'),best()?'trialMenu':'trialMenuEmpty',route.name,clock(best()))
-    // Recordings of slow laps were once cut short.
-    el('replay').hidden=(load().samples?.length??0)/4*GHOST_STEP<best()-1||!best()
+    el('replay').hidden=!watchable()
+    el('replayOld').hidden=!watchable('.old')
+    put(el('replayOld'),'replayOld',clock(best('.old')))
   }
-  function start(again=false){
+  function start(again=false,run=''){
     const [x,z]=route.start,g=gates[0]
     begin(x,z,Math.cos(nearest(x,z).street.angle-Math.atan2(g.x-x,z-g.z))<0)
-    const old=best()
-    saved=load();replay=again;rolling=false
+    const old=best(run)
+    saved=load(run);replay=again;watched=run;rolling=false
     runSplits=[];recorder.reset();splitUntil=-1;splitEl.hidden=true;ghost.mesh.visible=false
     active=true;next=0;time=replay?0:-3;done=false;home=undefined;turnChevrons.visible=true
     show()
@@ -218,7 +222,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     el('countdown').hidden=true
     if(replay)put(el('trialName'),'replaying')
     else put(el('trialName'),'plain',route.name)
-    put(el('trialBest'),old?'best':'noBest',clock(old))
+    put(el('trialBest'),run?'previous':old?'best':'noBest',clock(old))
   }
   function quit(){
     active=rolling=false;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false
@@ -228,7 +232,8 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   }
   el('trialStart').onclick=()=>start()
   el('replay').onclick=()=>start(true)
-  el('retry').onclick=()=>{if(active)start(replay)}
+  el('replayOld').onclick=()=>start(true,'.old')
+  el('retry').onclick=()=>{if(active)start(replay,watched)}
   el('quit').onclick=quit
   return {
     // Best times are kept per ride, so switching rides ends a run.
@@ -285,11 +290,13 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
       headerMat.opacity=.78+.22*Math.sin(time*7)
       if(next===gates.length){
         done=true;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false;splitEl.hidden=true
-        const old=best(),record=!replay&&(!old||time<old)
+        const old=best(watched),record=!replay&&(!old||time<old)
         if(replay){rolling=true;time=old}
         if(record){
+          const beaten=localStorage.getItem(ghostKey())
           localStorage.setItem(key(),String(time))
           try{localStorage.setItem(ghostKey(),encodeGhost(time,runSplits,recorder.samples(),recorder.keys()))}catch{}
+          if(old&&beaten)try{localStorage.setItem(ghostKey('.old'),beaten);localStorage.setItem(key('.old'),String(old))}catch{}
         }
         if(!replay)put(el('trialName'),'finish',route.name)
         if(replay)put(el('trialBest'),'plain',route.name)

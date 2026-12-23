@@ -87,6 +87,18 @@ export const houses:Record<number,Look>={
   // Hannulantie
   107:['home','siding',0xc3d0c0,0x3d4247,0xf1f1ec,2.7,.25],
   108:['home','siding',0x9b866e,0x3a3c40,0xf0efe8,2.7,.28],
+  // Löylyvaarantie and Forssellintie, by Varejoki
+  2123:['home','siding',0x9ea39d,0xb4babd,0xe8e6de,4.8,.5],
+  2124:['shed','siding',0x8a857b,0xb4babd,0x8a857b,2.4,.35], // walls guessed
+  2125:['shed','siding',0x8a857b,0xb4babd,0x8a857b,2.4,.3], // walls guessed
+  2126:['shed','siding',0x8a857b,0xb4babd,0x8a857b,2.2,.3], // walls guessed
+  2127:['home','siding',0xe9e6da,0x8f978f,0xf2f0ea,2.8,.3],
+  2128:['home','siding',0xe9e6da,0x8f978f,0xf2f0ea,2.8,.3], // walls guessed
+  2132:['shed','siding',0x7d6a58,0x9aa8b2,0xe8e4da,3.4,.25],
+  2133:['shed','siding',0x84322b,0x6e5f5a,0xe8e4da,2.6,.35],
+  2138:['shed','siding',0x84322b,0xb4babd,0xe8e4da,3,.3], // walls guessed
+  2139:['shed','siding',0x84322b,0x8a8d8e,0xe8e4da,3,.3], // walls guessed
+  2153:['shed','siding',0x8a342c,0x55565a,0xe8e4da,2.3,.35],
   // Lehmikummuntie
   274:['home','plaster',0xdcc99f,0xb04a52,0x8c3034,2.8,.3],
   // The riverside shed below the big church

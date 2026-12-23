@@ -3,6 +3,7 @@ import { altitude } from './elevation.js'
 import { drop } from './levels.js'
 import type { Spot } from './parked.js'
 import town from './town.js'
+import type { Tree } from './trees.js'
 
 // What stands loose at the farms on Kaasilantie and by Varejoki; their buildings are in landmarks.ts. Kaasilantie's milk platform is where Street View
 // shows it and the bales where the orthophoto does. The photos' tractor in the yard is an older one of another make.
@@ -35,6 +36,14 @@ export const farmSolids = farmProps.map(({ prop, x, z, yaw }): Solid => {
   return [x - Math.sin(yaw) * ahead, z - Math.cos(yaw) * ahead, width, length, -yaw]
 })
 export const tractorAt: Spot = { name: 'tractor', x: 1998.4, z: -1974.8, angle: -2.33, scale: 1, paint: 0xffffff, drawn: [] }
+// The birches in the yard by Varejoki and the round willow behind the house, from the orthophoto and Street View: [x, z, height, kind].
+const yardTrees: [x: number, z: number, h: number, kind: Tree['kind']][] = [
+  [-1023.6, -4511, 15, 'birch'], [-1025.4, -4507.6, 13, 'birch'], [-1022.4, -4506.4, 11, 'birch'], [-1019.6, -4466.6, 14, 'birch'], [-1012.2, -4467.4, 15.5, 'birch'],
+  [-1046.6, -4464.4, 14, 'birch'], [-1062.5, -4431, 5.5, 'leafy'], [-1066, -4428, 9, 'birch'],
+]
+// The strips' invented woods keep out of the yard, where only those stand.
+export const inYard = (x: number, z: number) => x > -1070 && x < -952 && z > -4527 && z < -4415
+export const farmTrees = yardTrees.map(([x, z, h, kind]): Tree => ({ x, z, h, r: h * (kind === 'leafy' ? 0.5 : 0.23), kind, near: true }))
 // Cars standing at the farms by Varejoki, drawn with those of the parking bays.
 export const farmCars: (Spot & { name: 'car-estate' | 'car-suv' })[] = [
   { name: 'car-estate', x: -1040, z: -4467.3, angle: 1.35, scale: 1, paint: 0xe6e8ea, drawn: [] },

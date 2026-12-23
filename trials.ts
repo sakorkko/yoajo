@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {copyPicture,createCard} from './card.js'
 import {nearest,type Vehicle} from './driving.js'
 import {GHOST_STEP,createGhostMesh,createRecorder,decodeGhost,encodeGhost,formatSplit,keysAt,motionAt,sampleGhost,type Pose,type SavedGhost} from './ghost.js'
 import {body as felt} from './pro.js'
@@ -171,6 +172,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   if(turnChevrons.instanceColor)turnChevrons.instanceColor.needsUpdate=true
   scene.add(turnChevrons)
   const ghost=createGhostMesh(scene),recorder=createRecorder(),ghostPose:Pose={x:0,y:0,z:0,angle:0}
+  const card=createCard(),share=el('share')
   const splitEl=el('trialSplit'),ghostBox=el('ghost').querySelector('input')!,navEl=el('trialNav')
   let ride='',active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
   let runSplits:number[]=[],saved:SavedGhost={}
@@ -235,6 +237,12 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   el('replayOld').onclick=()=>start(true,'.old')
   el('retry').onclick=()=>{if(active)start(replay,watched)}
   el('quit').onclick=quit
+  share.onclick=async()=>{
+    const text=(id:string)=>el(id).textContent!,[name,pro]=ride.split('.')
+    const label=await copyPicture(card.draw({route:route.name,time:text('trialTime'),result:text('trialBest'),ride:[document.getElementById(name)?.textContent,pro&&t('pro')].filter(Boolean).join(' ')}))
+    const words=share.querySelector('span')!
+    put(words,label);setTimeout(()=>put(words,'share'),1500)
+  }
   return {
     // Best times are kept per ride, so switching rides ends a run.
     ride(name:string,group?:T.Object3D){ride=name;ghost.setRide(group);quit();menu()},
@@ -292,6 +300,8 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
         done=true;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false;splitEl.hidden=true
         const old=best(watched),record=!replay&&(!old||time<old)
         if(replay){rolling=true;time=old}
+        else card.snap(el('world') as HTMLCanvasElement)
+        share.hidden=replay
         if(record){
           const beaten=localStorage.getItem(ghostKey())
           localStorage.setItem(key(),String(time))

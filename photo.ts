@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {download, stamp} from './card.js'
 import {apply, decimal, put} from './i18n.js'
 
 export type PhotoDeps = {
@@ -18,16 +19,6 @@ const LOOK_SENS = .0042, TOUCH_LOOK = .005, TOUCH_PAN = .045
 const PINCH_FOV = .11, WHEEL_FOV = .028
 const FOV_MIN = 18, FOV_MAX = 100, ROLL_MAX = 45, EXP_MIN = .4, EXP_MAX = 2.4
 const {clamp, damp, degToRad} = T.MathUtils
-
-const stamp = () => {
-  const d = new Date(), p = (n: number) => String(n).padStart(2, '0')
-  return `yoajo-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`
-}
-const download = (blob: Blob, name: string) => {
-  const url = URL.createObjectURL(blob), a = document.createElement('a')
-  a.href = url; a.download = name; a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 
 export function createPhoto(deps: PhotoDeps) {
   const touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0

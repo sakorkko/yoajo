@@ -8,12 +8,14 @@ import {disc,groundHeight,inside} from './surfaces.js'
 import {zebras} from './townProps.js'
 import town from './town.js'
 import {carOffset} from './walking.js'
+import {rain,wind} from './weather.js'
 import type {Vehicle} from './driving.js'
 
 // The townspeople: where they can walk, who is out and what each does. peopleModel.ts draws them.
 type Spot={x:number,z:number}
 /** A place to walk through. `room` is how far to each side of it one can also walk. */
-export type Stop=Spot&{room:number,links:Link[]}
+export type Stop=Spot&{room:number,links:Link[],door?:Stop|null}
+// A stop's `door` is where a house beside it can be entered, once someone has looked for one, or null if there is none.
 /** `cross` marks the stretch over a carriageway: a zebra, or a path carried on over a side street's mouth. */
 type Link={to:Stop,cross:boolean}
 
@@ -165,7 +167,28 @@ export type Person=Spot&{
   /** Keeps to the middle of the way until the next stop. */
   narrow:boolean
   home:Spot,pace:number,speed:number,phase:number,size:number,with?:'dog'|'sled',lit:number,seed:number
+  /** The foulest weather they stay out in, 0 to 1. */
+  nerve:number
+  /** Has gone in from the weather. Nobody draws them then. */
+  indoors:boolean
+  /** Dressed for the rain, with the hood up. */
+  hooded:boolean
+  /** How far their umbrella is open, 0 to 1. */
+  cover:number
+  /** Which way they face at `home` if they stand there talking. */
+  chats?:number
+  /** The way to the nearest door, for whoever heads home. */
+  route:Stop[]
+  /** Was within sight a moment ago. Who was not can come and go unnoticed. */
+  seen:boolean
 }
+/** How much the weather drives people in, 0 to 1: by the rain, or by a storm in any season. */
+function foul(){
+  const t=Math.max(0,Math.min(1,(wind.value-.62)/.3))
+  return Math.max(rain.value,t*t*(3-2*t))
+}
+/** Whether someone is of the kind that carries an umbrella. The others put up their hood. */
+export const carries=(p:Person)=>p.size>.85&&!p.with&&p.seed*67%1<.68
 /** How a car in traffic looks to people: enough to tell when it is safe to cross. */
 export type Passing={mesh:{position:Spot},angle:number,speed:number,half:number}
 
@@ -179,13 +202,18 @@ const areas:[name:string,x:number,z:number,r:number,count:number][]=[
 
 /** Puts the townspeople out. `step` moves those near `focus`; `crossing` lists who is out on a carriageway, for the traffic to yield to. */
 export function createPeople(){
+  let bad=foul()
   let seed=20
   const random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
   const stops=network(),people:Person[]=[],crossing:Person[]=[],near:Person[]=[]
-  function add(s:Stop,does:Person['does'],x=s.x,z=s.z,yaw=random()*6.28){
+  function add(s:Stop,does:Person['does'],x=s.x,z=s.z,yaw=random()*6.28,luck?:number){
     const child=random()<(Math.hypot(x-1360,z+540)<130?.6:.14),size=child?.66+random()*.16:.94+random()*.12
     const p:Person={x,z,y:groundHeight(x,z),yaw,air:0,vx:0,vz:0,vy:0,does,t:random()*9,wait:0,from:s,to:s,crossing:false,astray:false,narrow:false,
-      home:{x,z},pace:1.12+random()*.46,speed:0,phase:random()*6.28,size,lit:0,seed:random()}
+      home:{x,z},pace:1.12+random()*.46,speed:0,phase:random()*6.28,size,lit:0,seed:random(),
+      nerve:0,indoors:false,hooded:false,cover:0,route:[],seen:false}
+    // Two who talk go in together, and nobody stands about in a storm.
+    p.nerve=luck===undefined?.1+.97*(p.seed*71%1):.3+.5*luck
+    if(does==='chat')p.chats=yaw
     if(does==='walk'&&!child&&random()<.24)p.with=random()<.6?'dog':'sled'
     light(p);people.push(p)
   }
@@ -198,7 +226,7 @@ export function createPeople(){
         const d=s.links[0].to,l=Math.hypot(d.x-s.x,d.z-s.z)||1,ux=(d.x-s.x)/l,uz=(d.z-s.z)/l
         const o=[1.3,-1.3,1.7,-1.7].find(o=>[-.45,.45].every(k=>walkable(s.x-uz*o+ux*k,s.z+ux*o+uz*k)))
         if(o){
-          for(const k of [-.45,.45])add(s,'chat',s.x-uz*o+ux*k,s.z+ux*o+uz*k,Math.atan2(-ux*k,uz*k))
+          for(const k of [-.45,.45])add(s,'chat',s.x-uz*o+ux*k,s.z+ux*o+uz*k,Math.atan2(-ux*k,uz*k),Math.abs(s.x*7.3)%1)
           n++;continue
         }
       }
@@ -211,7 +239,7 @@ export function createPeople(){
     let best=Infinity,road={x,z}
     for(let s=routeStart;s<ringEnd;s++){const p=point(s),d=Math.hypot(p.x-x,p.z-z);if(d<best){best=d;road=p}}
     const ux=(road.x-x)/best,uz=(road.z-z)/best,o=[.8,1.2,1.6,2,2.4,2.8].find(o=>walkable(x+ux*o,z+uz*o))
-    if(o)add(closest(x,z),'chat',x+ux*o,z+uz*o,Math.atan2(ux,-uz))
+    if(o)add(closest(x,z),'chat',x+ux*o,z+uz*o,Math.atan2(ux,-uz),Math.abs(x*7.3)%1)
   }
   function closest(x:number,z:number){
     let best=Infinity,stop=stops[0]
@@ -225,7 +253,64 @@ export function createPeople(){
     p.lit=Math.max(0,1-Math.sqrt(d)/19)**1.5
   }
   function act(p:Person,does:Person['does'],wait=0){p.does=does;p.t=0;p.wait=wait}
+  // The nearest wall of a house that one can walk straight up to from a stop.
+  function door(s:Stop){
+    if(s.door!==undefined)return s.door
+    s.door=null
+    let best=16
+    for(const [,,coords] of town.buildings)if(Math.hypot(coords[0][0]-s.x,coords[0][1]-s.z)<70)coords.forEach(([x,z],i)=>{
+      const [u,w]=coords[(i+1)%coords.length],l=(u-x)**2+(w-z)**2
+      if(l<9)return
+      const t=Math.max(.2,Math.min(.8,((s.x-x)*(u-x)+(s.z-z)*(w-z))/l)),dx=x+t*(u-x)-s.x,dz=z+t*(w-z)-s.z,d=Math.hypot(dx,dz)
+      if(d>=best||d<1.2)return
+      let to=0
+      while(to<d-.3&&walkable(s.x+dx/d*to,s.z+dz/d*to))to+=.3
+      // Something else stands before the wall.
+      if(to<d-1.1)return
+      best=d;to=Math.max(0,to-.45)
+      s.door={x:s.x+dx/d*to,z:s.z+dz/d*to,room:0,links:[{to:s,cross:false}]}
+    })
+    return s.door
+  }
+  // The stops from `s` to the nearest door, which comes last, or none if there is no house close by.
+  function wayHome(s:Stop){
+    const from=new Map<Stop,Stop|undefined>([[s,undefined]]),queue=[s]
+    for(let i=0;i<queue.length&&i<90;i++){
+      const at=queue[i],end=door(at)
+      if(end){
+        const way=[end]
+        for(let b:Stop|undefined=at;b&&b!==s;b=from.get(b))way.unshift(b)
+        return way
+      }
+      for(const {to} of at.links)if(!from.has(to)&&free(to.x,to.z)){from.set(to,at);queue.push(to)}
+    }
+    return []
+  }
+  const entered=(p:Person)=>p.to.links[0]?.to.door===p.to
+  // One more stop on the way in from the weather. False where no house is near.
+  function homewards(p:Person){
+    const s=p.to
+    if(!p.route.length||p.route[0]!==s.door&&!s.links.some(l=>l.to===p.route[0]))p.route=wayHome(s)
+    const to=p.route.shift()
+    if(!to)return false
+    p.from=s;p.to=to
+    p.crossing=p.narrow=false
+    if(s.links.some(l=>l.to===to&&l.cross))act(p,'look')
+    light(p)
+    return true
+  }
+  // Back out to where they were when the game began, for those whom nobody sees go there.
+  function putOut(p:Person){
+    const s=closest(p.home.x,p.home.z)
+    p.indoors=p.astray=p.crossing=p.narrow=false;p.route=[]
+    p.x=p.home.x;p.z=p.home.z;p.y=groundHeight(p.x,p.z);p.air=p.speed=0;p.from=p.to=s
+    if(p.chats!==undefined)p.yaw=p.chats
+    act(p,p.chats===undefined?'walk':'chat')
+    light(p)
+  }
   function next(p:Person){
+    if(entered(p)){p.indoors=true;p.speed=0;p.route=[];return}
+    if(bad>=p.nerve&&homewards(p))return
     const back=p.from,s=p.to
     const far=Math.hypot(s.x-p.home.x,s.z-p.home.z)
     let sum=0,pick:Link|undefined
@@ -243,7 +328,7 @@ export function createPeople(){
     p.from=s;p.to=pick.to
     p.crossing=p.narrow=false
     if(pick.cross)act(p,'look')
-    else if(random()<.012)act(p,'pause',3+random()*7)
+    else if(random()<.012&&bad<.3)act(p,'pause',3+random()*7)
     light(p)
   }
   // Whether nothing that moves reaches the crossing between two stops in the next seconds.
@@ -293,7 +378,30 @@ export function createPeople(){
     people,crossing,near,
     step(dt:number,v:Vehicle,focus:Spot,foot:Spot|undefined,cars:readonly Passing[]){
       near.length=crossing.length=0
-      for(const p of people)if((p.x-focus.x)**2+(p.z-focus.z)**2<reach*reach)near.push(p)
+      bad=foul()
+      for(const p of people){
+        const gap=(p.x-focus.x)**2+(p.z-focus.z)**2,out=bad<p.nerve
+        if(gap>=reach*reach){p.seen=false;continue}
+        if(!p.seen){
+          p.seen=true
+          if(!out)p.indoors=true
+          else if(p.indoors||p.chats!==undefined&&p.does!=='chat')putOut(p)
+          p.hooded=needsHood(p)
+        }else if(p.indoors&&out&&random()<dt*.12){
+          // Out again by the nearest door, or not before one looks away if there is none.
+          const from=entered(p)?p.to:wayHome(closest(p.x,p.z)).at(-1)
+          if(from){
+            p.indoors=false;p.from=from;p.to=from.links[0].to;p.x=from.x;p.z=from.z;p.y=groundHeight(p.x,p.z)
+            p.hooded=needsHood(p)
+            act(p,'walk')
+          }
+        }
+        if(p.indoors)continue
+        // Nobody changes clothes before one's eyes.
+        if(gap>30*30)p.hooded=needsHood(p)
+        if(!out&&p.does==='chat'){p.astray=true;resume(p)}
+        near.push(p)
+      }
       for(const p of near){
         p.t+=dt
         const down=p.does==='fall'||p.does==='rise'
@@ -347,6 +455,10 @@ export function createPeople(){
       }
     },
   }
+  // An umbrella would turn inside out in a storm.
+  function needsHood(p:Person){return bad>.75||bad>.1&&!carries(p)}
+  // They hurry in the rain.
+  function pace(p:Person){return p.pace*(1+.45*bad)}
   function turn(p:Person,to:number,dt:number){
     p.yaw+=Math.atan2(Math.sin(to-p.yaw),Math.cos(to-p.yaw))*Math.min(1,7*dt)
   }
@@ -358,11 +470,11 @@ export function createPeople(){
     const {from,to}=p,l=Math.hypot(to.x-from.x,to.z-from.z),room=p.astray||p.narrow||!l?0:Math.min(from.room,to.room)
     // Keep right.
     const tx=to.x-(l&&(to.z-from.z)/l*room),tz=to.z+(l&&(to.x-from.x)/l*room)
-    const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz),step=p.pace*(p.crossing?1.15:1)*dt
+    const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz),step=pace(p)*(p.crossing?1.15:1)*dt
     if(d<=step){
       p.x=tx;p.z=tz;p.astray=false
       next(p)
-      return p.pace
+      return pace(p)
     }
     let ux=dx/d,uz=dz/d
     turn(p,Math.atan2(ux,-uz),dt)
@@ -378,10 +490,10 @@ export function createPeople(){
       break
     }
     if(p.astray){
-      if(!move(p,ux*step,uz*step,probe))return p.pace
+      if(!move(p,ux*step,uz*step,probe))return pace(p)
       // Something is in the way back: try the next place from here.
       if(p.t>4){p.t=0;p.to=p.from=closest(p.x+(random()-.5)*16,p.z+(random()-.5)*16)}
-      return p.pace*.6
+      return pace(p)*.6
     }
     if(!p.crossing&&carriageway(p.x+ux*step,p.z+uz*step)){
       // Keeping right would cut a corner of the road: back to the middle of the way until the next stop.
@@ -392,6 +504,6 @@ export function createPeople(){
       ux/=off;uz/=off
     }
     p.x+=ux*step;p.z+=uz*step
-    return p.pace
+    return pace(p)
   }
 }

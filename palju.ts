@@ -77,10 +77,11 @@ export function addPalju(scene:T.Scene,models:typeof loaded){
     return [X+r*Math.cos(a),TUB_Y+.95,Z+r*Math.sin(a),i*.618%1]
   }).flat()),4))
   const life=fract(time.mul(.16).add(puffs.w)),steam=new T.SpriteNodeMaterial({transparent:true,depthWrite:false})
-  steam.positionNode=puffs.xyz.add(vec3(windSpeed.mul(life).mul(.8).add(sin(time.add(puffs.w.mul(40))).mul(life).mul(.12)),life.mul(1.25),0))
+  // Wind sweeps it off over the rim before it can rise.
+  steam.positionNode=puffs.xyz.add(vec3(windSpeed.mul(life).mul(.8).add(sin(time.add(puffs.w.mul(40))).mul(life).mul(.12)),life.mul(1.25).div(windSpeed.mul(windSpeed).mul(.14).add(1)),sin(time.mul(1.7).add(puffs.w.mul(25))).mul(life).mul(windSpeed).mul(.07)))
   steam.scaleNode=life.mul(.95).add(.45)
   const wisp=mx_noise_float(vec3(positionWorld.xy.mul(3.2).sub(vec2(0,time.mul(.7))),puffs.w.mul(20))).mul(.5).add(.6)
-  steam.colorNode=vec4(.62,.6,.6,smoothstep(.5,.05,uv().sub(.5).length()).mul(wisp).mul(smoothstep(0,.2,life)).mul(float(1).sub(life)).mul(mix(.14,.3,snow)).mul(settled.mul(.35).add(1)))
+  steam.colorNode=vec4(.62,.6,.6,smoothstep(.5,.05,uv().sub(.5).length()).mul(wisp).mul(smoothstep(0,.2,life)).mul(float(1).sub(life)).mul(mix(.14,.3,snow)).mul(settled.mul(.35).add(1)).div(windSpeed.mul(.15).add(1)))
   const sprite=new T.Sprite(steam)
   sprite.count=14;sprite.frustumCulled=false
   scene.add(sprite)

@@ -18,6 +18,7 @@ import { rinse } from './wetness.js'
 import roadside from './roadside.json' with { type: 'json' }
 import { addSports } from './sports.js'
 import { addSawmill } from './sawmill.js'
+import { addFlags, afloat, swinging } from './cloth.js'
 import { MAST_X, MAST_Y, MAST_YAW, MAST_Z, beacons } from './mast.js'
 
 const metal = 0x929da2
@@ -379,6 +380,20 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     yaw = Math.atan2(to.x, to.z)
     part(geometry, color, 0, 0, 0, width, height, length, structure, 0, -Math.asin(to.y / length))
   }
+  // An overhead wire that hangs `dip` metres in the middle. All of a chunk's make one mesh.
+  const wires = new Map<number | string, { position: number[], slack: number[], index: number[] }>()
+  function wire(a: THREE.Vector3, b: THREE.Vector3, dip: number, width: number) {
+    if (!wires.has(chunk)) wires.set(chunk, { position: [], slack: [], index: [] })
+    const { position, slack, index } = wires.get(chunk)!, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, turn = b.z > a.z ? 1 : -1, x = (b.z - a.z) / l * turn, z = (a.x - b.x) / l * turn, phase = (Math.abs(a.x) * 0.37 + Math.abs(b.z) * 0.23) % 6.28
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8, hang = 4 * dip * t * (1 - t), base = position.length / 3
+      for (const [out, up] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+        position.push(a.x + (b.x - a.x) * t + x * out * width / 2, a.y + (b.y - a.y) * t - hang + up * width / 2, a.z + (b.z - a.z) * t + z * out * width / 2)
+        slack.push(x, z, hang, phase)
+      }
+      if (i) for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; index.push(base + k, base + n, base + k - 4, base + n, base + n - 4, base + k - 4) }
+    }
+  }
   // A patch of road paint following the surface: u runs across from `left` to `right`, v along from `from` to `to`.
   function decal(from: number, to: number, left: number, right: number, material: THREE.Material) {
     const vertices: number[] = [], uvs: number[] = [], indices: number[] = []
@@ -503,8 +518,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     lamps.push(...lamp.heads)
     if (!lamp.wire) continue
     const [from, to] = [lamp.wire, lamp.foot].map(foot => foot.clone().setY(foot.y + 8.4))
-    const sag = [0, 0.25, 0.5, 0.75, 1].map(t => from.clone().lerp(to, t).setY(THREE.MathUtils.lerp(from.y, to.y, t) - 2.4 * t * (1 - t)))
-    for (let i = 1; i < sag.length; i++) stretch(box, 0x15181a, sag[i - 1], sag[i], 0.03, 0.03)
+    wire(from, to, 0.6, 0.03)
   }
   // A stay holds up the pole at either end of an overhead line.
   for (const lamp of streetLamps) if (lamp.style === 'wood') {
@@ -530,8 +544,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     if (grid) for (const x of [-4, 4]) stretch(box, 0x8f979a, on(pole, x, height - 10), on(pole, -x, height), 0.12, 0.12)
     if (before) for (const x of arms) {
       const [from, to] = [before, pole].map(p => on(p, x, height + (grid ? -2.4 : 0.18))), dip = from.distanceTo(to) ** 2 / (grid ? 4200 : 2600)
-      const sag = [0, 0.2, 0.4, 0.6, 0.8, 1].map(t => from.clone().lerp(to, t).add(new THREE.Vector3(0, -4 * dip * t * (1 - t), 0)))
-      for (let i = 1; i < sag.length; i++) stretch(box, 0x2a2e30, sag[i - 1], sag[i], grid ? 0.05 : 0.025, grid ? 0.05 : 0.025)
+      wire(from, to, dip, grid ? 0.05 : 0.025)
     }
   }
   for (const rack of mailboxes) {
@@ -601,7 +614,11 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
   model(models.venesatama, 0, 0)
   // The boats are hauled out for the winter.
   chunk = 'boats'
-  model(models['venesatama-boats'], 0, 0)
+  model(models['venesatama-boats'].map(({ geometry, material }) => {
+    const boat = afloat(material)
+    if (solid.has(material)) solid.add(boat)
+    return { geometry, material: boat }
+  }), 0, 0)
   for (const [x, y, z] of pierLamps) lamps.push(new THREE.Vector3(x, y, z))
   chunk = 'kmarket-back'
   origin = new THREE.Vector3(KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_Z)
@@ -645,6 +662,19 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
   }
   decal(ringEnd - 27, ringEnd - 23.5, 0.9, 3.3, rinse(new THREE.MeshStandardNodeMaterial({ map: giveWay(), alphaTest: 0.5, roughness: 0.9 })))
 
+  const line = new THREE.MeshStandardNodeMaterial({ color: 0x1b1e20, roughness: 0.73, side: THREE.DoubleSide })
+  line.positionNode = swinging()
+  for (const { position, slack, index } of wires.values()) {
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+    geometry.setAttribute('slack', new THREE.Float32BufferAttribute(slack, 4))
+    geometry.setIndex(index)
+    geometry.computeVertexNormals()
+    const mesh = new THREE.Mesh(geometry, line)
+    mesh.castShadow = mesh.receiveShadow = true
+    scene.add(mesh)
+  }
+  addFlags(scene, models)
   for (const [key, { geometry, material, poses }] of batches) {
     const mesh = new THREE.InstancedMesh(geometry, material, poses.length)
     if (key.startsWith('boats ')) only(mesh, false)

@@ -1,8 +1,9 @@
 import * as T from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,dot,float,instancedDynamicBufferAttribute,mix,normalGeometry,normalLocal,normalize,positionGeometry,sin,smoothstep,step,vec3} from 'three/tsl'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {createPeople,type Passing,type Person} from './people.js'
+import {carries,createPeople,type Passing,type Person} from './people.js'
 import {winter} from './season.js'
+import {rain,wind} from './weather.js'
 import type {Vehicle} from './driving.js'
 import {lampAt,lampDir} from './lights.js'
 
@@ -10,24 +11,32 @@ import {lampAt,lampDir} from './lights.js'
 // A figure carries every garment there is; a bit per garment says which of them someone wears, and the rest shrink to nothing.
 enum Limb {body,legL,legR,armL,armR,head}
 enum Dye {plain,coat,trousers,hat,skin,hair,reflector}
-enum Kit {always,winter,summer,pompom,longHair,backpack,vest,shorts,longs,bag,leash,fur,beard}
+enum Kit {always,winter,summer,pompom,longHair,backpack,vest,shorts,longs,bag,leash,fur,beard,hood,umbrella}
 
-type Part={limb?:Limb,dye?:Dye,kit?:Kit,color?:number}
+// `axis` is a line, from one point to another, that the part folds in on as an umbrella does.
+type Part={limb?:Limb,dye?:Dye,kit?:Kit,color?:number,axis?:[T.Vector3,T.Vector3]}
 // Joints in the figure's own space: how far out the limb hangs, the heights it turns and bends at, and how far back it hangs.
 type Joint=[x:number,top:number,bend:number,z:number]
 const person:Joint[]=[[0,.95,-9,0],[-.092,.9,.48,0],[.092,.9,.48,0],[-.215,1.4,1.13,0],[.215,1.4,1.13,0],[0,1.5,-9,0]]
 const dog:Joint[]=[[0,.4,-9,0],[-.075,.36,.19,-.2],[.075,.36,.19,-.2],[-.075,.36,.19,.2],[.075,.36,.19,.2],[0,.46,-9,-.24]]
 
 // Leaves out what is worn in the `other` season.
-function builder(joints:Joint[],other?:Kit){
+function builder(joints:Joint[],...other:Kit[]){
   const parts:T.BufferGeometry[]=[]
   return {
-    add(g:T.BufferGeometry,{limb=Limb.body,dye=Dye.plain,kit=Kit.always,color=0xffffff}:Part){
-      if(kit===other)return
+    add(g:T.BufferGeometry,{limb=Limb.body,dye=Dye.plain,kit=Kit.always,color=0xffffff,axis}:Part){
+      if(other.includes(kit))return
       const n=g.attributes.position.count,c=new T.Color(color)
       g.deleteAttribute('uv')
       const fill=(name:string,values:number[])=>g.setAttribute(name,new T.Float32BufferAttribute(Array.from({length:n*values.length},(_,i)=>values[i%values.length]),values.length))
       fill('tone',[c.r,c.g,c.b,dye]);fill('joint',joints[limb]);fill('rig',[limb,2**kit])
+      if(axis){
+        const line=new T.Line3(...axis),at=new T.Vector3()
+        for(let i=0;i<n;i++){
+          line.closestPointToPoint(at.fromBufferAttribute(g.attributes.position,i),false,at)
+          g.attributes.joint.setXYZW(i,at.x,at.y,-9,at.z)
+        }
+      }
       parts.push(g)
     },
     geometry:()=>mergeGeometries(parts),
@@ -39,7 +48,8 @@ const box=(w:number,h:number,d:number,x:number,y:number,z:number)=>new T.BoxGeom
 const turned=(profile:[number,number][],x=0,z=0,depth=1,sides=12)=>new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),sides).scale(1,1,depth).translate(x,0,z)
 
 function figure(other:Kit){
-  const {add,geometry}=builder(person,other)
+  // Umbrellas are for the summer's rain.
+  const {add,geometry}=builder(person,other,...other===Kit.summer?[Kit.umbrella]:[])
   // Trunk: a quilted parka to mid-thigh, or a T-shirt over the hips.
   const quilt=Array.from({length:19},(_,i):[number,number]=>{
     const y=.72+i*.04,t=i/18
@@ -102,6 +112,18 @@ function figure(other:Kit){
     add(ball(.036,ax-s*.028,.825,-.01,.62,1.5,1.05,8),{limb:arm,dye:Dye.skin,kit:Kit.summer})
   }
   add(box(.09,.3,.26,-.225,.62,-.01),{limb:Limb.armL,kit:Kit.bag,color:0xe8b414});add(box(.012,.12,.1,-.225,.8,-.01),{limb:Limb.armL,kit:Kit.bag,color:0xe8b414})
+  // A hood over hair or hat. In summer it comes with a light raincoat that covers the arms.
+  add(new T.SphereGeometry(.138,14,9,0,6.29,0,1.95).scale(.96,1.2,1.06).rotateX(.62).translate(0,1.64,.016),{limb:head,dye:Dye.coat,kit:Kit.hood})
+  if(other===Kit.winter){
+    add(turned([[.226,.68],[.228,.7],[.205,1],[.196,1.15],[.2,1.3],[.186,1.41],[.12,1.475],[.075,1.51]],0,0,.79),{dye:Dye.coat,kit:Kit.hood})
+    for(const s of [-1,1])add(turned([[.044,.86],[.047,.98],[.05,1.08],[.05,1.13],[.055,1.2],[.066,1.34],[.064,1.4],[.046,1.45],[.015,1.47]],s*.187,0,1,9),{limb:s<0?Limb.armL:Limb.armR,dye:Dye.coat,kit:Kit.hood})
+    // The umbrella rests back over the shoulder from the right hand.
+    const held=(g:T.BufferGeometry)=>g.rotateX(.2).rotateZ(.15).translate(.2,1.24,-.33),[foot,tip]=[0,1].map(y=>new T.Vector3(0,y,0).applyEuler(new T.Euler(.2,0,0)).applyAxisAngle(new T.Vector3(0,0,1),.15).add(new T.Vector3(.2,1.24,-.33)))
+    const ribs=[[.53,.65],[.46,.755],[.33,.85],[.17,.905],[0,.925]] as [number,number][]
+    add(held(new T.LatheGeometry([...ribs.map(([r,y])=>new T.Vector2(r,y-.012)).reverse(),...ribs.map(([r,y])=>new T.Vector2(r,y))],8)),{dye:Dye.hat,kit:Kit.umbrella,axis:[foot,tip]})
+    add(held(new T.CylinderGeometry(.006,.006,1.02,5).translate(0,.45,0)),{kit:Kit.umbrella,color:0x3c4044})
+    add(held(new T.CylinderGeometry(.013,.013,.13,6).translate(0,-.01,0)),{kit:Kit.umbrella,color:0x1b1c1e})
+  }
   return geometry()
 }
 
@@ -129,7 +151,7 @@ function spitz(){
 }
 
 const width=24
-/** An instanced jointed body. Each instance is six vec4s: place and heading; the legs' swing and bend; the arms'; tilt, head turn, girth and arm spread; dyes; hair, garments, lamplight and size. */
+/** An instanced jointed body. Each instance is six vec4s: place and heading; the legs' swing and bend; the arms'; tilt, head turn, girth and arm spread; dyes; hair, garments (with how far an umbrella is open as the fraction), lamplight and size. */
 function crowd(geometry:T.BufferGeometry,max:number){
   const data=new Float32Array(max*width),buffer=new T.InstancedInterleavedBuffer(data,width)
   buffer.setUsage(T.DynamicDrawUsage)
@@ -146,13 +168,13 @@ function crowd(geometry:T.BufferGeometry,max:number){
   const spread=pose.w.mul(limb(4).sub(limb(3))),turn=pose.y.mul(limb(5))
   // Knees and elbows bend over a few centimetres, so the cloth stays whole.
   const bent=bend.mul(smoothstep(joint.z.add(.05),joint.z.sub(.05),positionGeometry.y))
-  const worn=step(1,look.y.div(rig.y).mod(2))
+  const worn=step(1,look.y.div(rig.y).mod(2)),folds=step(2**Kit.umbrella-.5,rig.y).mul(look.y.fract().mul(-.9).add(.9))
   const material=new T.MeshStandardNodeMaterial({roughness:.86})
   material.positionNode=Fn(()=>{
     const top=vec3(joint.x,joint.y,joint.w),knee=vec3(joint.x,joint.z,joint.w)
     const small=float(1).sub(look.w).max(0)
     let p:T.Node<'vec3'>=rx(positionGeometry.sub(knee),bent).add(knee).sub(top)
-    p=ry(rz(rx(p,swing),spread),turn).mul(small.mul(limb(5)).mul(1.1).add(1)).add(top)
+    p=ry(rz(rx(p,swing),spread),turn).mul(small.mul(limb(5)).mul(1.1).add(1)).mul(folds.oneMinus()).add(top)
     p=vec3(p.x.mul(pose.z),p.y,p.z.mul(pose.z)).mul(look.w).mul(worn)
     p=ry(rx(p,pose.x),place.w.negate()).add(place.xyz)
     normalLocal.assign(ry(rx(ry(rz(rx(normalGeometry,bent.add(swing)),spread),turn),pose.x),place.w.negate()))
@@ -185,6 +207,8 @@ const trousers=[0x232a36,0x2d3f5c,0x1b1b1e,0x4a4238,0x3a3d42,0x51603f]
 const hats=[0xb3262e,0x24488a,0xe3dcc8,0x2c2d31,0x4d7a5a,0xc98f2b,0x6e3d68]
 const skins=[0xe3b596,0xd9a585,0xeac3a6,0xe3b596,0xd9a585,0xeac3a6,0xe0ad8c,0xc48f6d,0x8a5a3e],hairs=[0xc9a869,0x8a6236,0x4d3522,0x2a2019,0x9b9a98,0xa4552c]
 const furs=[0xc0702c,0x1d1b1b,0x8d8a86]
+// What people wear and carry in the rain.
+const raincoats=[0x2f4256,0xc9a227,0x3f5a48,0x5d6a75,0x7c3f3a,0x24282e],umbrellas=[0x1f242b,0x26374d,0x5c2a30,0x2f4a40,0x54606b]
 const some=<V>(list:V[],seed:number,salt:number)=>list[Math.floor((seed*salt)%1*list.length)]
 
 type Pose={yaw?:number,legL?:number,legR?:number,kneeL?:number,kneeR?:number,armL?:number,armR?:number,elbowL?:number,elbowR?:number,tilt?:number,head?:number,girth?:number,spread?:number,lit?:number}
@@ -244,6 +268,12 @@ export function addPeople(scene:T.Scene,sled:{geometry:T.BufferGeometry,material
     }else if(does==='fist'){armR=1.55+.12*Math.sin(t*16);elbowR=1.35+.4*Math.sin(t*16);spread=.12;tilt=-.06}
     if(p.with==='dog'&&upright&&does!=='fist'){armR=.35;elbowR=.45}
     if(sledding&&(does==='walk'||does==='pause'||does==='look')){armL=armR=.6;elbowL=elbowR=.05;spread=0;tilt=-.12}
+    // An umbrella opens in half a second and closes for a tumble or a storm, when it would turn inside out.
+    const umbrella=!winter&&carries(p),held=upright&&!p.astray&&(does==='walk'||does==='pause'||does==='look'||does==='chat')
+    p.cover=Math.max(0,Math.min(1,p.cover+(umbrella&&held&&rain.value>.06&&wind.value<.78?2:-3)*dt))
+    if(p.cover>0&&held){armR=.5+.03*stride*s;elbowR=1.62;spread=.03}
+    // Leaning into the wind, which blows towards +x.
+    if(does==='walk')tilt+=.2*wind.value**3*Math.min(0,Math.sin(p.yaw))-.05*rain.value
     // Whoever stands has the lower foot on the ground.
     const foot=(a:number,k:number)=>.42*Math.cos(a)+.48*Math.cos(a+k)
     const y=p.y+p.air+(upright?(Math.max(foot(legL,kneeL),foot(legR,kneeR))-.9)*size:.13*Math.sin(Math.min(1.5,tilt)))
@@ -252,11 +282,13 @@ export function addPeople(scene:T.Scene,sled:{geometry:T.BufferGeometry,material
     const wear=(k:Kit,on:boolean)=>{if(on)kit+=2**k}
     const shorts=!winter&&seed*17%1<.45
     wear(Kit.shorts,shorts);wear(Kit.longs,!shorts)
-    wear(Kit.pompom,winter&&seed*11%1<.55);wear(Kit.longHair,long);wear(Kit.fur,winter&&seed*23%1<.4)
+    wear(Kit.pompom,winter&&!p.hooded&&seed*11%1<.55);wear(Kit.longHair,long);wear(Kit.fur,winter&&!p.hooded&&seed*23%1<.4)
     wear(Kit.beard,!long&&!kids&&seed*29%1<.35)
     wear(Kit.backpack,kids&&seed*19%1<.7);wear(Kit.vest,seed*31%1<(winter?.16:.05));wear(Kit.bag,!kids&&!p.with&&does!=='chat'&&seed*37%1<.25)
+    wear(Kit.hood,p.hooded)
+    if(p.cover>0&&held)kit+=2**Kit.umbrella+Math.min(.98,p.cover)
     ;(winter?inWinter:inSummer).push(p.x,y,p.z,p.yaw,legL,legR,kneeL,kneeR,armL,armR,elbowL,elbowR,tilt,head,(kids?1.06:.94)+seed*13%1*.16,spread,
-      some(winter?coats:shirts,seed,41),some(trousers,seed,43),some(hats,seed,47),some(skins,seed,53),some(hairs,seed,59),kit,p.lit,size)
+      some(winter?coats:p.hooded?raincoats:shirts,seed,41),some(trousers,seed,43),some(winter?hats:umbrellas,seed,47),some(skins,seed,53),some(hairs,seed,59),kit,p.lit,size)
     const dx=Math.sin(p.yaw),dz=-Math.cos(p.yaw)
     if(p.with==='dog'){
       const trot=p.phase*1.7,a=.55*Math.min(1,speed/1.1),x=p.x+dx*1.12+Math.cos(p.yaw)*.56,z=p.z+dz*1.12+Math.sin(p.yaw)*.56

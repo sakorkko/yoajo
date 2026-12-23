@@ -4,6 +4,7 @@ import {carriageway,createPeople,walkable,type Passing} from './people.js'
 import {setWinter} from './season.js'
 import {pointBlocked} from './surfaces.js'
 import {carOffset} from './walking.js'
+import {rain,wind} from './weather.js'
 
 const town=createPeople(),{people}=town
 beforeEach(()=>{
@@ -79,4 +80,25 @@ test('nobody steps out in front of a car, and they cross once it is gone',()=>{
   run(5,centre,()=>expect(p!.crossing).toBe(false),[car])
   run(3,centre)
   expect(p!.crossing).toBe(true)
+})
+
+test('rain sends many of them home, a storm nearly all, and they come out again afterwards',()=>{
+  setWinter(false)
+  run(1,centre)
+  const dry=town.near.length
+  let doors=0
+  const weather=(wet:number,hard:number)=>{rain.value=wet;wind.value=hard;const before=people.filter(p=>p.indoors).length;run(240,centre,()=>{
+    for(const p of town.near){
+      if(!p.crossing&&carriageway(p.x,p.z))expect.fail(`${p.does} on the road at ${p.x} ${p.z}`)
+      if(pointBlocked(p.x,p.z))expect.fail(`${p.does} in a wall at ${p.x} ${p.z}`)
+    }
+  });doors=people.filter(p=>p.indoors).length-before;return town.near.length}
+  const wet=weather(.55,.4)
+  expect(wet).toBeLessThan(dry)
+  expect(wet).toBeGreaterThan(0)
+  expect(weather(1,.96)).toBeLessThan(dry/2)
+  expect(town.near.some(p=>p.does==='chat')).toBe(false)
+  weather(0,.2)
+  expect(doors).toBeLessThan(0)
+  expect(town.near.length).toBeGreaterThan(dry*.6)
 })

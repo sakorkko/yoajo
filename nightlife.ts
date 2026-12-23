@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { abs, attribute, cameraPosition, clamp, dot, float, fract, instancedBufferAttribute, mix, normalWorldGeometry, normalize, positionGeometry, positionLocal, positionWorld, sin, smoothstep, time, uv, vec3 } from 'three/tsl'
+import { abs, attribute, cameraPosition, clamp, cos, dot, float, fract, instancedBufferAttribute, mix, normalWorldGeometry, normalize, positionGeometry, positionLocal, positionWorld, sin, smoothstep, time, uv, vec3 } from 'three/tsl'
 import { windSpeed } from './atmosphere.js'
 import { moonlight } from './daytime.js'
 import { only } from './season.js'
@@ -28,17 +28,19 @@ export function addSmoke(scene: T.Scene, chimneys: [number, number, number][]) {
   const h = clamp(positionGeometry.y, 0, 1)
   const seed = attr.w
   const plumeH = mix(float(5.5), float(8.5), fract(seed.mul(7.13)))
-  const rise = h.mul(plumeH).div(windSpeed.mul(.12).add(1))
+  // It rises straight in calm air. A storm tears it off the chimney, lays it flat and thins it.
+  const rise = h.mul(plumeH).div(windSpeed.mul(windSpeed).mul(.17).add(1)), over = clamp(windSpeed.mul(.33), 0, 1.3)
   const speed = mix(float(.65), float(1.05), fract(seed.mul(3.71)))
   const phase = time.mul(speed).add(seed.mul(6.283))
 
-  const driftX = windSpeed.mul(h.mul(h.mul(.6).add(.4))).mul(2.4)
+  const driftX = windSpeed.mul(h.mul(h.mul(.6).add(.4))).mul(2.4).mul(windSpeed.mul(.09).add(1))
   const curlX = sin(h.mul(4.5).sub(phase)).mul(.25).mul(h)
+  const heave = sin(h.mul(8).sub(phase.mul(2.2)).add(seed.mul(5))).mul(h).mul(windSpeed).mul(.13)
   const curlZ = sin(h.mul(5.8).sub(phase.mul(1.15)).add(seed.mul(9.1))).mul(.32).mul(h)
     .add(sin(h.mul(10.3).sub(phase.mul(1.6))).mul(.14).mul(h))
   const puff = sin(h.mul(7.2).sub(phase.mul(1.3)).add(seed.mul(4.7))).mul(.14).add(1)
   const spread = puff.mul(windSpeed.mul(h).mul(.18).add(1))
-  mat.positionNode = attr.xyz.add(vec3(positionGeometry.x.mul(spread).add(driftX).add(curlX), rise, positionGeometry.z.mul(spread).add(curlZ)))
+  mat.positionNode = attr.xyz.add(vec3(positionGeometry.x.mul(spread).mul(cos(over)).add(driftX).add(curlX), rise.add(heave).sub(positionGeometry.x.mul(spread).mul(sin(over))), positionGeometry.z.mul(spread).add(curlZ)))
 
   const hv = uv().y
   const view = normalize(cameraPosition.sub(positionWorld))
@@ -47,7 +49,7 @@ export function addSmoke(scene: T.Scene, chimneys: [number, number, number][]) {
   const wisp = sin(hv.mul(7.5).sub(time.mul(1.1)).add(attr.x.mul(.3))).mul(.18).add(.82)
   const fade = smoothstep(0, .06, hv).mul(float(1).sub(smoothstep(.28, 1, hv)))
   mat.colorNode = vec3(.78, .83, .92).mul(moonlight)
-  mat.opacityNode = fade.mul(edge).mul(wisp).mul(.38)
+  mat.opacityNode = fade.mul(edge).mul(wisp).mul(.38).div(windSpeed.mul(.1).add(1))
 
   const mesh = new T.InstancedMesh(geo, mat, chimneys.length)
   mesh.name = 'Chimney smoke'

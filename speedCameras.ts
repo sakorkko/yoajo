@@ -5,17 +5,17 @@ import type {models as loaded} from './models.js'
 import {snow} from './season.js'
 import {groundHeight} from './surfaces.js'
 
-// Nelostie's speed cameras. Each measures speed with loops sawn into the road shortly before its post, across both
-// lanes, and flashes at whoever drives over them too fast, whichever way they go.
+// Nelostie's speed cameras. Each measures speed with loops sawn into the lane that comes
+// towards it, shortly before its post, and flashes at whoever drives over them too fast. The other lane is free.
 type SpeedCamera={x:number,z:number,heading:number,road:number}
-/** Posts, with the compass heading in degrees of the traffic they face and how far to its left the middle of the road is. The southernmost is a guess, from the warning before it. */
+/** Posts, with the compass heading in degrees of the traffic they face and how far to its left the middle of the road is. The southernmost is made up: its warning is real, but the photos show no camera before the map ends. */
 export const speedCameras:SpeedCamera[]=[
   {x:-896,z:46,heading:43,road:7.5},
   {x:-309,z:-959,heading:198.9,road:6.3},
-  {x:-1287.6,z:905,heading:181.4,road:7},
+  {x:-1287,z:880,heading:181.4,road:7},
 ]
 export const speedCameraSolids:Solid[]=speedCameras.map(({x,z})=>[x,z,.42,.42])
-const LIMIT=80,LOOPS=12,LANES=4.6
+const LIMIT=80,LOOPS=12,LANE=4.6
 
 type Place={x:number,z:number}
 // Metres along the watched way and to its right from the middle of the loops.
@@ -28,7 +28,7 @@ export function caught(before:Place,after:Place,speed:number){
   if(Math.round(Math.abs(speed)*3.6)<=LIMIT||Math.hypot(after.x-before.x,after.z-before.z)>15)return
   return speedCameras.find(camera=>{
     const [s]=from(camera,before),[t,o]=from(camera,after)
-    return s<0!==t<0&&Math.abs(o)<LANES
+    return s<0!==t<0&&o>0&&o<LANE
   })
 }
 
@@ -52,10 +52,7 @@ export function addSpeedCameras(scene:T.Scene,models:typeof loaded){
       }
       index.push(i,i+1,i+2,i+2,i+1,i+3)
     }
-    for(const lane of [-1.8,1.8])for(const s of [-2,1]){
-      cut(s-.6,lane-.9,s-.6,lane+.9);cut(s+.6,lane-.9,s+.6,lane+.9);cut(s-.6,lane-.9,s+.6,lane-.9);cut(s-.6,lane+.9,s+.6,lane+.9)
-      cut(s,lane+.9,s,lane>0?3.9:.9)
-    }
+    for(const s of [-2,1]){cut(s-.6,.9,s-.6,2.7);cut(s+.6,.9,s+.6,2.7);cut(s-.6,.9,s+.6,.9);cut(s-.6,2.7,s+.6,2.7);cut(s,2.7,s,3.9)}
   }
   const cuts=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(at,3)).setIndex(index)
   cuts.setAttribute('normal',new T.Float32BufferAttribute(at.map((_,i)=>+(i%3===1)),3))
@@ -75,7 +72,7 @@ export function addSpeedCameras(scene:T.Scene,models:typeof loaded){
     last.copy(pos)
     if(camera){
       const a=camera.heading*Math.PI/180
-      flash.position.set(camera.x-Math.sin(a)*.5,groundHeight(camera.x,camera.z,undefined,false)+2.86,camera.z+Math.cos(a)*.5)
+      flash.position.set(camera.x-Math.sin(a)*.5,groundHeight(camera.x,camera.z,undefined,false)+3.35,camera.z+Math.cos(a)*.5)
       level.value=1
     }
     flash.visible=level.value>.004

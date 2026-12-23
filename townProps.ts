@@ -95,7 +95,7 @@ const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: 
   Itäpuolentie: ['wood', west, 35, 0.6, [1434, -473]],
   causeway: ['wood', north, 36, 1.1, [-48, -3]],
   Siltatie: ['steel', north, 35, 1, [1050, 356]],
-  Nelostie: ['wood', west, 55, 1.6],
+  Nelostie: ['wood', west, 55, 1.6, [-310.8, -954.8]],
   Loue: ['wood', west, 55, 1.6],
   'Paakkolantie pohjoinen': ['wood', east, 45, 0.8],
   Paakkolantie: ['wood', west, 50, 1.2, [-465, 1375]],

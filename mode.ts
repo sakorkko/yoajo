@@ -20,8 +20,10 @@ export function createMode(fx:Effects){
   function drop(){keys.clear();fx.stopHorn()}
   function clean(){drop();fx.leave()}
   // Closes whatever is open and opens `next`, if any. `open` changes first, so the screens see where they are going.
+  // With nothing open or opening, as when a trial restarts, the player keeps driving with the keys they hold.
   function show(next?:Overlay){
-    clean()
+    if(open||next)drop()
+    fx.leave()
     const last=open
     open=next
     if(last)fx.screens[last].exit()

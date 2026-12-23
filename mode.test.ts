@@ -39,7 +39,7 @@ test('every way out lets go of the held keys and the horn',async()=>{
   const ways:Record<string,()=>unknown>={
     blur:()=>window.dispatchEvent(new Event('blur')),
     garage:()=>mode.toggle('garage'),map:()=>mode.toggle('map'),photo:mode.photo,
-    'getting in or out':mode.clean,teleport:()=>mode.show(),
+    'getting in or out':mode.clean,
   }
   for(const [name,leave] of Object.entries(ways)){
     mode.show()
@@ -52,6 +52,14 @@ test('every way out lets go of the held keys and the horn',async()=>{
     // Losing focus alone does not end the mode: the engine keeps running.
     expect(seen.left-left,name).toBe(name==='blur'?0:1)
   }
+})
+
+test('a teleport keeps the held keys, unless it closes the map',()=>{
+  const {mode}=page()
+  mode.press('KeyW');mode.show()
+  expect(mode.held('KeyW')).toBe(true)
+  mode.show('map');mode.press('KeyW');mode.show()
+  expect(mode.held('KeyW')).toBe(false)
 })
 
 test('a photo mode that loads late gives way to what the player opened meanwhile',async()=>{

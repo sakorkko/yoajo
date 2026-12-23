@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {day,onDay} from './daytime.js'
+import {day,onDay,time} from './daytime.js'
 import {winter} from './season.js'
 import {region} from './surfaces.js'
 
@@ -81,14 +81,16 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   const load=async(name:string)=>createImageBitmap(await (await fetch(`./space/${name}.avif`)).blob())
   // Gets the pictures of the season and the time of day ready. Until they are, there is no fall.
   async function picture(){
-    const look=`${winter?'winter':'summer'}-${day?'day':'night'}`
+    const pictures=`${winter?'winter':'summer'}-${day?'day':'night'}`,look=pictures+time
     if(look===aimed)return
     aimed=look
-    const images=await Promise.all(SQUARES.map((_,n)=>load(`${look}-${n}`)))
+    const images=await Promise.all(SQUARES.map((_,n)=>load(`${pictures}-${n}`)))
     if(look!==aimed)return
     for(const [n,[px,x,z,w]] of SQUARES.entries()){
       const c=squares[n].getContext('2d')!
       c.clearRect(0,0,px,px);c.drawImage(images[n],0,0);images[n].close()
+      // Kaamos is the night without its light, all but the lamps.
+      if(time==='kaamos'){c.fillStyle='#01030ae0';c.fillRect(0,0,px,px)}
       if(n){light(c,x,z,w/px);feather(c,px)}
     }
     for(const [n,{bank}] of clouds.entries()){
@@ -96,7 +98,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       c.globalCompositeOperation='source-over';c.clearRect(0,0,1024,1024)
       // The canvas is four times the clouds' height across.
       for(let i=0;i<5;i++){const a=n*2+i*2.5,r=256*(.35+i*.22);c.drawImage(cloud,320+Math.cos(a)*r,320+Math.sin(a)*r,384,384)}
-      c.globalCompositeOperation='source-atop';c.fillStyle=day?'#fff0':'#7690c4d8';c.fillRect(0,0,1024,1024)
+      c.globalCompositeOperation='source-atop';c.fillStyle=day?'#fff0':time==='night'?'#7690c4d8':'#0b0f17f0';c.fillRect(0,0,1024,1024)
     }
     shown=look
   }

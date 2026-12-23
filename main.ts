@@ -52,6 +52,7 @@ import {lighting} from './lights.js'
 import {atmosphere,windSpeed} from './atmosphere.js'
 import {trails} from './trails.js'
 import {createSnowFx} from './snowfx.js'
+import {createRain} from './rain.js'
 import * as driving from './driving.js'
 import {body as felt} from './pro.js'
 import './tuning.js'
@@ -226,6 +227,7 @@ const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...pav
 const pool={spots:[new T.SpotLight(),new T.SpotLight()],points:[new T.PointLight(),new T.PointLight()]}
 for(const l of pool.spots)scene.add(l,l.target)
 scene.add(...pool.points)
+const fallRain=createRain(scene,lamps,pool)
 const rideLamps=new Map<T.Object3D,{spots:T.SpotLight[],points:T.PointLight[]}>()
 function registerLamps(group:T.Object3D){
   const spots:T.SpotLight[]=[],points:T.PointLight[]=[]
@@ -1038,6 +1040,7 @@ function render(dt:number){
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
   syncLamps()
+  fallRain(camera,mounted&&!tuning&&view===2,dt)
   arrival.draw(camera,focus,scene.fog as T.FogExp2,dt,draw)
 }
 // Precompile one representative per unique material/instancing/shadow layout so every pipeline is ready without walking all 1,800 meshes.

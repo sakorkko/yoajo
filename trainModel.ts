@@ -3,7 +3,7 @@ import {daylight} from './daytime.js'
 import {load} from './models.js'
 import {paint} from './stage.js'
 import {groundHeight} from './surfaces.js'
-import {crossings,line,longest,onLand,rail,type Make} from './train.js'
+import {crossings,line,longest,rail,type Make} from './train.js'
 
 // Draws the trains and the crossings with barriers. Each kind of vehicle is instanced, and only those in sight are drawn.
 // Their lamps are flat glows that add light to the picture, since a light in the scene would cost every frame.
@@ -85,7 +85,6 @@ export async function addTrains(scene:T.Scene,renderer:T.WebGPURenderer,camera:T
     }
     camera.getWorldDirection(ahead)
     train.wagons.forEach(({make,s,pivot,wheel,length},i)=>{
-      if(!onLand(s))return
       hang(s+dir*pivot/2,s-dir*pivot/2)
       const off=p.copy(frame.position).sub(camera.position),far=off.length()
       // What lies behind the camera is drawn only as near as its shadow may show.

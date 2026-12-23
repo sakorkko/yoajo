@@ -11,20 +11,16 @@ import type {Walker} from './walking.js'
 // even speed past them and is gone once it is well out of sight again.
 
 const STEP=2
-// The rails' way at even steps. Between the stretches that are drawn, where there is no land, it runs straight.
-const drawn:[from:number,to:number][]=[],xs:number[]=[],ys:number[]=[],zs:number[]=[]
+// The rails' way at even steps.
+const xs:number[]=[],ys:number[]=[],zs:number[]=[]
 {
   let along=0,next=0
-  const points=[tracks[0],...tracks.slice(3)].flatMap(rows=>rows.map((r,i)=>({x:r.x,y:r.y+.34,z:r.z,first:!i,last:i===rows.length-1})))
-  for(const [i,b] of points.entries()){
-    const a=points[i-1]
-    if(a){
-      const l=Math.hypot(b.x-a.x,b.z-a.z)
-      for(;next<=along+l;next+=STEP){const t=(next-along)/l;xs.push(a.x+(b.x-a.x)*t);ys.push(a.y+(b.y-a.y)*t);zs.push(a.z+(b.z-a.z)*t)}
-      along+=l
-    }
-    if(b.first)drawn.push([along,0])
-    if(b.last)drawn.at(-1)![1]=along
+  for(const [i,b] of tracks[0].entries()){
+    const a=tracks[0][i-1]
+    if(!a)continue
+    const l=Math.hypot(b.x-a.x,b.z-a.z)
+    for(;next<=along+l;next+=STEP){const t=(next-along)/l;xs.push(a.x+(b.x-a.x)*t);ys.push(a.y+(b.y-a.y)*t+.34);zs.push(a.z+(b.z-a.z)*t)}
+    along+=l
   }
 }
 type Position={x:number,z:number}
@@ -38,8 +34,6 @@ export function bearing(s:number){
   const i=MathUtils.clamp(Math.floor(s/STEP),0,xs.length-2)
   return Math.atan2(xs[i+1]-xs[i],zs[i]-zs[i+1])
 }
-/** Whether rails and land are drawn there; elsewhere a train is out of the world. */
-export const onLand=(s:number)=>drawn.some(([from,to])=>s>from&&s<to)
 /** How far along the line a place is, how far to the right of it, and how far off. */
 export function project({x,z}:Position){
   const away=(i:number)=>(xs[i]-x)**2+(zs[i]-z)**2
@@ -151,7 +145,7 @@ const at=new Vector3()
 // Shoves a vehicle out of the train's way: the nose carries it along until it is out at the side, the wagons push it straight out.
 function shove(b:Body,{dir,head,length,speed}:Train,dt:number){
   const p=b.pos,{s,o,d}=project(p)
-  if(d>14||!onLand(s))return false
+  if(d>14)return false
   const y=rail(s,at).y
   if(p.y>y+TALL||p.y+b.ride.height<y-.2)return false
   const {w,nose,tail}=b.ride.box,l=Math.max(nose,tail),turn=b.angle-bearing(s),c=Math.abs(Math.cos(turn)),n=Math.abs(Math.sin(turn))
@@ -185,7 +179,7 @@ function dodge(w:Walker,{dir,head,length,speed}:Train,dt:number){
     if(leap.t<=0)leap=undefined
   }
   const {s,o,d}=project(w.pos),y=rail(s,at).y,ahead=(s-head)*dir
-  if(d>5||Math.abs(o)>=clear||!onLand(s)||w.pos.y>y+TALL||w.pos.y<y-2||ahead<-length||ahead>speed*.9)return
+  if(d>5||Math.abs(o)>=clear||w.pos.y>y+TALL||w.pos.y<y-2||ahead<-length||ahead>speed*.9)return
   const a=bearing(s),side=o<0?-1:1
   if(ahead<1.5){w.pos.x+=Math.cos(a)*side*(clear-Math.abs(o));w.pos.z+=Math.sin(a)*side*(clear-Math.abs(o))}
   else if(!leap){

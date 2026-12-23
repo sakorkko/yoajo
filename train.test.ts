@@ -5,7 +5,7 @@ import {vehicles} from './placement.js'
 import {mount,nearest,place,rides,vehicle} from './driving.js'
 import {ahead,limitAt,stops,trips} from './network.js'
 import {createPeople} from './people.js'
-import {bearing,crossingPosts,crossings,dispatch,line,onLand,project,rail,stepTrains} from './train.js'
+import {bearing,crossingPosts,crossings,dispatch,line,project,rail,stepTrains} from './train.js'
 import {blocked,groundHeight,vehicleHit} from './surfaces.js'
 import town from './town.js'
 import {traffic} from './traffic.js'
@@ -34,13 +34,11 @@ test('the wagons stay on the rails, buffer to buffer, all the way',()=>{
     const {wagons}=line.train!
     let tail:typeof a|undefined
     for(const w of wagons){
-      // Where no rails are drawn, the way across to the next ones may have a corner.
-      if(!onLand(w.s+30)||!onLand(w.s-30)){tail=undefined;continue}
       // Its body hangs between its two bogies.
       rail(w.s+w.pivot/2,a);rail(w.s-w.pivot/2,b)
       const way=a.clone().sub(b).normalize(),middle=a.clone().add(b).multiplyScalar(.5)
-      // The map's line has a corner of 5 degrees near Loue, which a coach cuts by .41 m.
-      expect(middle.distanceTo(rail(w.s,ends[0]))).toBeLessThan(.42)
+      // The map's line has corners of up to 5 degrees, which a coach with 20 m between its bogies cuts by .443 m.
+      expect(middle.distanceTo(rail(w.s,ends[0]))).toBeLessThan(.45)
       const nose=middle.clone().addScaledVector(way,w.length/2)
       if(tail){
         expect(tail.distanceTo(nose)).toBeLessThan(.4)
@@ -136,7 +134,7 @@ test('a train passes under Ossauksentie and over Siltatie without touching the t
 })
 
 test('nobody in town walks over the line, and the posts stand clear of the train',()=>{
-  const over=createPeople().people.flatMap(p=>[p.from,...p.from.links.map(l=>l.to)]).filter(s=>{const p=project(s);return Math.abs(p.o)<2.5&&p.d<4&&onLand(p.s)})
+  const over=createPeople().people.flatMap(p=>[p.from,...p.from.links.map(l=>l.to)]).filter(s=>{const p=project(s);return Math.abs(p.o)<2.5&&p.d<4})
   expect(over).toEqual([])
   for(const [x,z] of crossingPosts)expect(Math.abs(project({x,z}).o)).toBeGreaterThan(3)
 })

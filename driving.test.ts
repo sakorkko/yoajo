@@ -353,6 +353,34 @@ test('one can drive the loop: up Itäpuolentie, over the dam and back down Nelos
   expect(deck).toBeGreaterThan(41)
 })
 
+test("the dams' railings and walls keep a car on their decks",()=>{
+  // From the middle of a deck at full throttle into its side, square on and at a slant: where the car ends up, and how high.
+  const ram=(x:number,z:number,angle:number)=>{
+    vehicle.pos.set(x,groundHeight(x,z),z);vehicle.angle=angle;vehicle.speed=22
+    const top=vehicle.pos.y
+    run(3,{gas:true})
+    expect(Math.abs(vehicle.pos.y-top)).toBeLessThan(1.2)
+    return vehicle.pos
+  }
+  for(const cold of [false,true]){
+    setWinter(cold)
+    // The power station's deck: the river on the north, the railing, the forecourt or the machine hall's wall on the south.
+    for(const x of [15300,15316,15350,15395,15425])for(const slant of [0,.6]){
+      expect(ram(x,-8031.5,slant).z).toBeGreaterThan(-8036.6)
+      expect(ram(x,-8031.5,Math.PI-slant).z).toBeLessThan(x<15320?-8005.5:-8026)
+    }
+    expect(ram(15315,-8015,-Math.PI/2).x).toBeGreaterThan(15309)
+    // The flood dam's runs to the east-south-east.
+    const off=()=>(vehicle.pos.z+8214.2)*.9862-(vehicle.pos.x-16161.7)*.1658
+    for(const s of [8,50,94])for(const angle of [.17,.8,Math.PI+.17,Math.PI-.4]){
+      ram(16161.7+.9862*s,-8214.2+.1658*s,angle)
+      expect(Math.abs(off())).toBeLessThan(4.5)
+    }
+  }
+  // Nothing goes on the water, frozen or not.
+  expect([[15350,-8060],[15350,-7950],[16210,-8250],[16210,-8150]].map(([x,z])=>pointBlocked(x,z,groundHeight(x,z)))).toEqual([true,true,true,true])
+})
+
 test('every side road is paved out to its edges, flares included',()=>{
   const {x:left,z:top,w,h}=region
   const bare=outlines.flatMap(({line,rows})=>rows.filter(row=>row.w>1).flatMap(row=>[-1,1].map(side=>at(row,side*(row.w-.3)))

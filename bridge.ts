@@ -28,7 +28,7 @@ function deck(s:number){
 // Only a low kerb parts the walkway from the lanes, as on the real bridge; the guard rails are on the outer railings.
 const kerb=-3.64,rise=.16
 const siltatie:Deck={
-  x:x0,z:z0,ux,uz,from:start,to:end,left:-5.88,right:4.35,rails:[-5.75,4.1],top:deck,depth:1.96,
+  x:x0,z:z0,ux,uz,from:start,to:end,left:-5.88,right:4.35,rails:[-5.75,4.1],walk:[-5.88,kerb],top:deck,depth:1.96,
   piers:Array.from({length:22},(_,i)=>({s:Math.floor(i/2)*span/10,o:i%2?2.7:-2.7,along:1.68,across:2.1})),
 }
 const decks=[siltatie,...crossingDecks,...railwayDecks]
@@ -42,7 +42,7 @@ export function deckHeight(x:number,z:number,y?:number){
     const [s,o]=local(d,x,z)
     if(s<d.from||s>d.to||o<d.left||o>d.right)continue
     const top=d.top(s)
-    if(y===undefined?!d.aloft:y>top-climb(d))return top+(d===siltatie&&o<kerb?rise:0)
+    if(y===undefined?!d.aloft:y>top-climb(d))return top+(d.walk&&o>=d.walk[0]&&o<=d.walk[1]?rise:0)
   }
 }
 export function bridgeHeight(x:number,z:number,y?:number){

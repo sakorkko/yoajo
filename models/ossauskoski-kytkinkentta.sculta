@@ -1,0 +1,64 @@
+# The 220 kV switchyard of Ossauskoski with its control house. Origin at the north-west corner of the house, +Y east along its
+# front and +X south. The lines from the power station come in from the north-east; one leaves to the south.
+def steel(m) = m | mat("steel", color=(0.5,0.53,0.54), metallic=0.3, roughness=0.55)
+def wire(m) = m | mat("wire", color=(0.09,0.1,0.11), roughness=0.6)
+def insulator(m) = m | mat("insulator", color=(0.3,0.14,0.09), roughness=0.35)
+def concrete(m) = m | mat("concrete", color=(0.52,0.51,0.48), roughness=0.92)
+def wall(m) = m | mat("wall", color=(0.66,0.63,0.55), roughness=0.9)
+def roofing(m) = m | mat("roof", color=(0.36,0.42,0.47), metallic=0.1, roughness=0.6)
+def dark(m) = m | mat("dark", color=(0.07,0.08,0.09), roughness=0.4)
+def lamp(m) = m | mat("lamp", color=(1,0.95,0.85), emissive=(1,0.86,0.6))
+def b(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# A conductor that sags by d on its way from one point to another.
+def line(a,b,c,p,q,r,d) = tube([(a+(p-a)*t,b+(q-b)*t,c+(r-c)*t-4*d*t*(1-t)) for t in [0,0.17,0.33,0.5,0.67,0.83,1]],r=0.045,segs=6)
+
+house = wall(b(0,11,0,14.8,-1,3.4))
+lid = roofing(union([b(-0.4,11.4,-0.4,15.2,3.4,3.6), b(1.5,9.5,-0.2,15,3.6,4)]))
+openings = dark(union([b(-0.05,0,2,3.2,0.2,2.3), b(-0.05,0,5.5,8,1.2,2.4), b(-0.05,0,10,12.5,1.2,2.4), b(3,5.5,14.8,14.85,1.2,2.4)]))
+
+# Two rows of lattice masts under long beams, with lightning rods on every other mast.
+_south = [-72,-54,-36,-18,0,18,38,59]
+_north = [-46,-30,-14,2,18,34,57]
+masts = steel(union([
+  union([union([b(72.6,72.8,y-0.35,y-0.15,-1,12.4), b(72.6,72.8,y+0.15,y+0.35,-1,12.4), b(73.4,73.6,y-0.1,y+0.1,-1,12.4)]) for y in _south]),
+  union([union([b(50.7,50.9,y-0.3,y-0.1,-1,9), b(50.7,50.9,y+0.1,y+0.3,-1,9)]) for y in _north]),
+  union([cone(0.09,0.03,6.5,segs=6,at=(73,y,15.6)) for y in [-54,-18,18,59]]),
+]))
+beams = steel(union([
+  b(72.6,72.7,-72,59,12.3,12.42), b(73.5,73.6,-72,59,12.3,12.42), b(73,73.1,-72,59,11.6,11.72),
+  b(50.75,50.85,-46,57,8.9,9.02), b(50.75,50.85,-46,57,8.3,8.4),
+  union([b(50.77,50.83,-46+i*2.06,-45.93+i*2.06,8.3,9) for i in range(51)]),
+]))
+truss = steel(tube([(73.05+0.5*sin(i*90),-72+i*1.31,11.98+0.36*cos(i*180)) for i in range(101)],r=0.04,segs=6))
+strings = insulator(union([
+  union([cyl(0.11,1.7,segs=6,at=(73.1,y,10.7)) for y in [-63+i*4.5 for i in range(27)]]),
+  union([cyl(0.11,1.3,segs=6,at=(50.8,y,7.6)) for y in [-38+i*5.3 for i in range(18)]]),
+]))
+busbars = wire(union([
+  union([line(73.1,y,9.8,50.8,y,6.9,0.8) for y in [-32.7+i*10.6 for i in range(9)]]),
+  union([b(x,x+0.07,-46,57,6.2,6.27) for x in [46,48.5,53.5]]),
+]))
+# Breakers, disconnectors and transformers on their stands.
+stands = steel(union([
+  union([union([b(x-0.12,x+0.12,y-0.12,y+0.12,-0.5,2.6) for y in [-34+i*4.6 for i in range(20)]]) for x in [46,56]]),
+  union([b(64,64.3,y-0.15,y+0.15,-0.5,2.4) for y in [-60+i*4.6 for i in range(25)]]),
+  union([b(45.8,46.2,y-1.6,y+7,2.6,2.8) for y in [-34+i*13.8 for i in range(7)]]),
+]))
+posts = insulator(union([
+  union([union([cone(0.17,0.1,2.3,segs=6,at=(x,y,3.8)) for y in [-34+i*4.6 for i in range(20)]]) for x in [46,56]]),
+  union([cone(0.2,0.12,2.6,segs=6,at=(64.15,y,3.7)) for y in [-60+i*4.6 for i in range(25)]]),
+]))
+boxes = concrete(union([b(59,60.2,y,y+0.9,-0.5,1.3) for y in [-34+i*13.8 for i in range(7)]] + [b(47.5,48.6,-46,56,-0.5,0.3)]))
+
+# The conductors from the power station, over the tailrace, and those of the line to Taivalkoski with its first pylon.
+incoming = wire(union([union([line(73.1,p+k*4.4,11.6,-98.6,q+k*3,-0.4,2.5) for k in [-1,0,1]]) for (p,q) in [(7.6,202.1),(50.7,240.1)]]))
+outgoing = wire(union([line(73.1,-59.6+k*4.4,11.6,218.3,-39+k*8,18.6,4) for k in [-1,0,1]]))
+pylon = steel(union([cyl(0.24,30,segs=8,at=[(218.3,-43,6),(218.3,-35,6)]), b(218.1,218.5,-48,-30,20.8,21.3), tube([(218.3,-43,11),(218.3,-35,21)],r=0.09,segs=6), tube([(218.3,-35,11),(218.3,-43,21)],r=0.09,segs=6)]))
+
+# The fence, with a gate towards the house.
+def side(x,y,l,turn) = union([box(l,0.05,0.05,at=[(l/2,0,0.4),(l/2,0,1.3),(l/2,0,2.2)]), box(0.07,0.07,2.9,at=[(i*4.95,0,0.95) for i in range(17)]), box(l,0.015,0.02,at=[(l/2,0,0.7),(l/2,0,1),(l/2,0,1.6),(l/2,0,1.9)])]) | rot(0,0,turn) | move(x,y,0)
+fence = steel(union([side(17.6,-79.1,79.2,88.7), side(19.4,-2,79,88.7), side(21.1,75.8,80.8,-1.35), side(101.9,73.9,79,-91.3), side(98.4,-80.9,80.8,178.7), side(100.1,-5,79,-91.3)]))
+
+# Floodlights on two masts of their own.
+floods = steel(cyl(0.12,14,segs=8,at=[(30,-20,6),(88,30,6)]))
+lights = lamp(union([b(29.6,30.4,-20.7,-19.3,13,13.3), b(87.6,88.4,29.3,30.7,13,13.3), b(-0.35,0,3.4,3.8,2.6,2.75)]))

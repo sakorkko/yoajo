@@ -7,9 +7,9 @@ export type Solid=[x:number,z:number,width:number,depth:number,angle?:number,low
  * A bridge's deck in its own frame: `s` metres from (x, z) along (ux, uz) and `o` metres to the right of that way. It
  * reaches from `from` to `to` and from `left` to `right`, with railings at the offsets `rails`. Whoever passes below has
  * room up to `depth` under its surface `top`, clear of the `piers`. An `aloft` deck crosses a road that counts as the ground.
- * One climbs onto a deck from up to `step` below it, 1.5 m unless given.
+ * One climbs onto a deck from up to `step` below it, 1.5 m unless given. Between the offsets `walk` a walkway lies 16 cm higher.
  */
-export type Deck={x:number,z:number,ux:number,uz:number,from:number,to:number,left:number,right:number,rails:number[],top:(s:number)=>number,depth:number,piers:{s:number,o:number,along:number,across:number}[],aloft?:boolean,step?:number}
+export type Deck={x:number,z:number,ux:number,uz:number,from:number,to:number,left:number,right:number,rails:number[],top:(s:number)=>number,depth:number,piers:{s:number,o:number,along:number,across:number}[],aloft?:boolean,step?:number,walk?:[number,number]}
 /** A box centred between two points and turned along them. */
 export const boxAlong=(a:Position,b:Position,width:number,length:number,low=false):Solid=>[(a.x+b.x)/2,(a.z+b.z)/2,width,length,-Math.atan2(b.x-a.x,b.z-a.z),low]
 

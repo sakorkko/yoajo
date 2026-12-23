@@ -211,7 +211,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
       on=value;reset()
       for(const car of cars)car.mesh.visible=on
     },
-    step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,y:number,z:number},crossing:readonly {x:number,y:number,z:number}[]=[]){
+    step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,y:number,z:number},crossing:readonly {x:number,y:number,z:number}[]=[],strays:readonly Pick<driving.Vehicle,'pos'|'ride'>[]=[]){
       if(!on)return
       syncSeason()
       remaining=Math.max(0,remaining-dt)
@@ -237,10 +237,11 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
           const across=Math.abs(dx*Math.cos(car.angle)+dz*Math.sin(car.angle))
           if(above||inFront<=0||inFront>car.half+room.hold||across>car.width+room.side)car.wait=Math.max(0,car.wait-dt)
         }
-        // Leave braking room behind a wide player ride, the parked car while on foot, and a walking player.
+        // Leave braking room behind a wide player ride, vehicles left on the road, and a walking player.
         let clearance=gap-car.half-car.ahead!.half-1.68
-        if((wide||foot)&&!above&&mesh.position.distanceToSquared(p)<35**2){
-          const dx=p.x-mesh.position.x,dz=p.z-mesh.position.z
+        for(const {pos,ride:{room,height}} of wide||foot?[v,...strays]:strays){
+          const dx=pos.x-mesh.position.x,dz=pos.z-mesh.position.z,up=pos.y-mesh.position.y
+          if(dx*dx+dz*dz>35**2||up>(car.bus?3.5:1.55)||-up>height)continue
           const along=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
           const across=dx*Math.cos(car.angle)+dz*Math.sin(car.angle)
           if(along>0&&Math.abs(across)<car.width+room.side+.05)clearance=Math.min(clearance,along-car.half-room.gap)

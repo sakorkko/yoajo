@@ -5,11 +5,17 @@ import {daylight,fade,night} from './daytime.js'
 import {bounds,paint} from './stage.js'
 import type {Contact} from './trails.js'
 
-// Right-hand headlamp and tail-lamp centres of each player car, in glb space.
+// Right-hand headlamp and tail-lamp centres of each car the player can drive, in glb space.
 const lampsAt={
   r32:{head:[.52,.631,-2.1],tail:[.556,.76,2.18]},
   w124:{head:[.58,.69,-2.2],tail:[.62,.68,2.62]},
   felicia:{head:[.58,.64,-1.92],tail:[.62,.7,1.87]},
+  'parked-car':{head:[.68,.67,-2],tail:[.7,.85,2.08]},
+  'car-estate':{head:[.72,.72,-2.32],tail:[.78,1,2.4]},
+  'car-saloon':{head:[.71,.73,-2.22],tail:[.76,.91,2.3]},
+  'car-suv':{head:[.73,.88,-2.16],tail:[.72,1.1,2.24]},
+  'car-van':{head:[.76,.86,-2.34],tail:[.88,1.4,2.46]},
+  'car-pickup':{head:[.72,.96,-2.58],tail:[.88,1.16,2.7]},
 }
 
 /** The lamps of buildings, which `lighting` shows a few at a time: a light in the scene costs every pixel on the screen, however far off it is. Add to these, never to the scene. */
@@ -84,14 +90,19 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   const red=flare(0xff0320,.38,1),front=flare(0xbdeaff,.32,-1)
   // Each car carries its own lamps; the renderer skips those of the hidden cars.
   let neonColor:T.ColorRepresentation=0x10efff
-  const rigs:{under:T.PointLight,tail:T.PointLight}[]=[]
-  function rig(model:keyof typeof lampsAt,coupe:T.Object3D){
+  const unders:T.PointLight[]=[],tails:T.PointLight[]=[]
+  function rig(model:keyof typeof lampsAt,coupe:T.Object3D,underglow=true){
     const {head:[hx,hy,hz],tail:[tx,ty,tz]}=lampsAt[model]
-    const under=new T.PointLight(neonColor,6,3.8,1.8)
-    under.position.y=.24
     const tail=new T.PointLight(0xff0729,2,4,1.65)
     tail.position.set(0,.6,tz+.5)
-    coupe.add(under,tail)
+    coupe.add(tail)
+    tails.push(tail)
+    if(underglow){
+      const under=new T.PointLight(neonColor,6,3.8,1.8)
+      under.position.y=.24
+      coupe.add(under)
+      unders.push(under)
+    }
     for(const side of [-1,1]){
       const lamp=new T.SpotLight(0xcceaff,155,56,.48,.8,1.32)
       lamp.position.set(hx*side,hy,hz)
@@ -101,7 +112,6 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
       head.position.copy(lamp.position);head.scale.set(2.2,1.2,1)
       coupe.add(lamp,lamp.target,rear,head)
     }
-    rigs.push({under,tail})
   }
   for(const [model,coupe] of Object.entries(coupes))if(coupe)rig(model as keyof typeof lampsAt,coupe)
   const smoke=Array.from({length:32},()=>{
@@ -116,7 +126,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
     rig,
     tint(color:T.ColorRepresentation){
       neonColor=color
-      for(const {under} of rigs)under.color.set(color)
+      for(const under of unders)under.color.set(color)
       neon.material.color.set(color)
     },
     // `skid` is a rear wheel while the tyres slide.
@@ -164,7 +174,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
         shown.intensity=light.intensity*(1-daylight.value)*T.MathUtils.smoothstep(order[near.length].d-d,0,6)
       }
       red.opacity=braking?.9:.38
-      for(const {tail} of rigs)tail.intensity=braking?4:1.2
+      for(const tail of tails)tail.intensity=braking?4:1.2
     }
   }
 }

@@ -5,6 +5,7 @@ import type {Solid} from './collide.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import type {models as loaded} from './models.js'
+import type {Spot} from './parked.js'
 import {snow} from './season.js'
 
 // The yard of Riiheläntie's yellow house: models/palju.sculta in the corner by the porch with its stove towards the
@@ -15,13 +16,14 @@ const TUB_Y=altitude(X,Z)-drop.land+.05
 export const at=(a:number,b:number)=>[X+a*Math.cos(YAW)-b*Math.sin(YAW),Z-a*Math.sin(YAW)-b*Math.cos(YAW)] as const
 /** For bath.ts: the tub's middle on its slabs, where the bather sits, how far they have settled in (0 to 1), which thickens the steam, and their knees. */
 export const tub={x:X,y:TUB_Y,z:Z},seat={x:X-.12,z:Z+.5,yaw:-.1},settled=uniform(0),knees=new T.Group()
-const rack=[2044.83,-2124.66,1.2534] as const,sled=[2042,-2131.1,-.93] as const
+const rack=[2044.83,-2124.66,1.2534] as const
+/** The snowmobile by the drive, there in summer too. */
+export const paljuSled:Spot={name:'parked-snowmobile',x:2042,z:-2131.1,angle:.93,scale:1,paint:0x8d2424,drawn:[]}
 
 export const paljuSolids:Solid[]=[
   // The round tub as three boxes, then its steps and stove.
   ...([[0,0,1.9,.8],[0,0,.8,1.9],[0,0,1.4,1.4],[-1.33,.1,.7,.75],[0,1.55,.42,.7]] as const).map(([a,b,w,d]):Solid=>[...at(a,b),w,d,-YAW,true]),
   [rack[0],rack[1],2.1,.78,-rack[2],true],
-  [sled[0],sled[1],1.1,3.2,-sled[2],true],
 ]
 /** Where the stove's smoke leaves its flue. */
 export const paljuFlue:[number,number,number]=[at(0,1.7)[0],TUB_Y+2.86,at(0,1.7)[1]]
@@ -40,7 +42,7 @@ export function addPalju(scene:T.Scene,models:typeof loaded){
   const sheet=mix(vec3(.65,.65,.65),mix(vec3(.66,.5,.3),vec3(.4,.4,.52),smoothstep(.55,1,heat)),heat.mul(.6))
   const look=(settings:T.MeshStandardNodeMaterialParameters)=>new T.MeshStandardNodeMaterial(settings)
   const looks:Record<string,T.Material>={
-    paint:look({color:0x8d2424,metalness:.3,roughness:.36}),
+    paint:look({color:paljuSled.paint,metalness:.3,roughness:.36}),
     inox:look({colorNode:sheet,metalness:1,envMap:scene.environment,envMapIntensity:.25,roughnessNode:scratch.mul(.12).add(.32),emissiveNode:mirror.mul(sheet).mul(1.15)}),
     bathwater:look({
       color:0x01050a,roughness:.05,
@@ -56,16 +58,18 @@ export function addPalju(scene:T.Scene,models:typeof loaded){
   }
   /** Stand a model at a point, in the looks above where they name its material. */
   function stand(name:'palju'|'firewood-rack'|'parked-snowmobile',x:number,y:number,z:number,yaw:number){
-    for(const {geometry,material} of models[name]){
+    return models[name].map(({geometry,material})=>{
       const mesh=new T.Mesh(geometry,looks[material.name]??material)
       mesh.position.set(x,y,z);mesh.rotation.y=yaw
       mesh.castShadow=mesh.receiveShadow=true
       scene.add(mesh)
-    }
+      return mesh
+    })
   }
   stand('palju',X,TUB_Y,Z,YAW)
   stand('firewood-rack',rack[0],altitude(rack[0],rack[1])-.74,rack[1],rack[2])
-  stand('parked-snowmobile',sled[0],altitude(sled[0],sled[1])-.75,sled[1],sled[2])
+  const {x,z,angle}=paljuSled,sled=stand('parked-snowmobile',x,altitude(x,z)-.75,z,-angle)
+  paljuSled.drawn.push(shown=>{for(const mesh of sled)mesh.visible=shown})
 
   // Steam: soft puffs that swell and thin out as they rise off the water, stronger in the frost.
   const puffs=instancedBufferAttribute<'vec4'>(new T.InstancedBufferAttribute(new Float32Array(Array.from({length:14},(_,i)=>{

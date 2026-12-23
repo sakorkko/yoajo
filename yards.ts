@@ -3,9 +3,10 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import town from './town.js'
 import {houses} from './houses.js'
 import {altitude} from './elevation.js'
-import {cover,groundHeight,onGrass} from './surfaces.js'
+import {cover,disc,groundHeight,onGrass} from './surfaces.js'
 import {contact} from './collide.js'
 import type {models as loaded} from './models.js'
+import {instance,type Spot} from './parked.js'
 import {only} from './season.js'
 
 type Pt=[number,number]
@@ -49,7 +50,7 @@ const sledPaints=[0x8d2424,0x1f3654,0x274734,0x2c3035,0xb88b1e,0xd6dbe0,0x4f2c38
 const clutter={'parked-snowmobile':true,trailer:false,'kick-sled':true,'snow-shovel':true,'firewood-rack':false,'wheelie-bin':false,'snow-pile':true}
 type Clutter=keyof typeof clutter
 type Box=[x:number,z:number,width:number,depth:number,angle:number]
-export type YardProp={model:Clutter,winter:boolean,matrix:T.Matrix4,paint?:number,solid?:Box}
+export type YardProp={model:Clutter,winter:boolean,matrix:T.Matrix4,solid?:Box,sled?:Spot}
 
 /** Place small-town clutter in residential yards and car park corners. It keeps clear of everything solid, so it goes last. */
 export function placeYardProps(){
@@ -83,11 +84,14 @@ export function placeYardProps(){
     return true
   }
 
-  // Stand a prop at the dummy's pose, keeping others `r` away.
+  // Stand a prop at the dummy's pose, keeping others `r` away. A snowmobile has its `paint`.
   function add(model:Clutter,r:number,solid?:[width:number,depth:number],paint?:number){
     dummy.updateMatrix()
     const {position:{x,z},rotation:{y:yaw}}=dummy
-    props.push({model,winter:clutter[model],matrix:dummy.matrix.clone(),paint,solid:solid&&[x,z,...solid,-yaw]})
+    props.push({
+      model,winter:clutter[model],matrix:dummy.matrix.clone(),solid:solid&&[x,z,...solid,-yaw],
+      sled:paint===undefined?undefined:{name:'parked-snowmobile',x,z,angle:-yaw,scale:dummy.scale.x,paint,winter:true,drawn:[]},
+    })
     taken.push([x,z,r])
   }
   function push(model:Clutter,x:number,z:number,yaw:number,scale:number,r:number,paint?:number,solid?:[number,number]){
@@ -143,7 +147,7 @@ export function placeYardProps(){
       if(spot)push('kick-sled',spot.x,spot.z,spot.yaw,1,.95)
     }else if(roll<.88){
       const spot=tryWalls(2.7+rng()*1.2,1.15,3.3,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.3)
-      if(spot)push('parked-snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,3.2])
+      if(spot)push('parked-snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)])
     }else{
       const spot=tryWalls(2.8+rng()*1.2,1.65,3.4,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.25)
       if(spot)push('trailer',spot.x,spot.z,spot.yaw,.97+rng()*.06,1.8,undefined,[1.65,2.75])
@@ -163,7 +167,7 @@ export function placeYardProps(){
         if(spot)push('kick-sled',spot.x,spot.z,spot.yaw,1,.95)
       }else{
         const spot=tryWalls(2.8+rng()*1.4,1.15,3.3,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.35)
-        if(spot)push('parked-snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)],[1.1,3.2])
+        if(spot)push('parked-snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)])
       }
     }
   }
@@ -189,7 +193,7 @@ export function placeYardProps(){
       if(ml<.1)continue
       const step=2.6,px=curr[0]+mx/ml*step,pz=curr[1]+mz/ml*step
       if(!insidePoly(px,pz,poly)||!free(px,pz,2.6))continue
-      if(cover(px,pz)!=='road'||roadDist(px,pz)<5.5||contact(px,pz,2.1,false))continue
+      if(cover(px,pz)!=='road'||roadDist(px,pz)<5.5||disc(px,pz,2.1))continue
       const clear=[[0,0],[1.7,0],[-1.7,0],[0,1.4],[0,-1.4]].every(([u,v])=>cover(px+u,pz+v)!=='solid')
       if(!clear)continue
       const yaw=Math.atan2(mx,mz)+rng()*.7-.35
@@ -211,7 +215,7 @@ export function placeYardProps(){
         const nx=-bz,nz=bx
         const px=curr[0]+bx*3.2+nx*1.8,pz=curr[1]+bz*3.2+nz*1.8
         if(!insidePoly(px,pz,poly)||!free(px,pz,2.5))continue
-        if(cover(px,pz)!=='road'||roadDist(px,pz)<6.5||contact(px,pz,1.9,false))continue
+        if(cover(px,pz)!=='road'||roadDist(px,pz)<6.5||disc(px,pz,1.9))continue
         const yaw=Math.atan2(bx,bz)
         dummy.position.set(px,groundHeight(px,pz,undefined,false),pz)
         dummy.rotation.set(0,yaw,0)
@@ -240,12 +244,13 @@ export function addYards(scene:T.Scene,models:typeof loaded,props:YardProp[]){
     scene.add(mesh)
   }
   for(const square of squares.values()){
-    const [{winter}]=square,sleds=square.filter(p=>p.model==='parked-snowmobile'),light=square.filter(p=>p.model!=='parked-snowmobile')
+    const [{winter}]=square,sleds=square.filter(p=>p.sled),light=square.filter(p=>!p.sled)
     if(sleds.length)for(const {geometry,material} of models['parked-snowmobile']){
       const mesh=new T.InstancedMesh(geometry,material,sleds.length)
-      sleds.forEach(({matrix,paint},i)=>{
+      sleds.forEach(({matrix,sled},i)=>{
         mesh.setMatrixAt(i,matrix)
-        if(material.name==='paint')mesh.setColorAt(i,tint.setHex(paint??0xffffff))
+        if(material.name==='paint')mesh.setColorAt(i,tint.setHex(sled!.paint))
+        sled!.drawn.push(instance(mesh,i,matrix))
       })
       show(mesh,winter)
     }

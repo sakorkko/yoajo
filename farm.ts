@@ -1,6 +1,7 @@
 import type { Solid } from './collide.js'
 import { altitude } from './elevation.js'
 import { drop } from './levels.js'
+import type { Spot } from './parked.js'
 
 // What stands loose at the farm on Kaasilantie; its buildings are in landmarks.ts. The milk platform is where Street View
 // shows it and the bales where the orthophoto does. The photos' tractor in the yard is an older one of another make.
@@ -16,8 +17,6 @@ export const farmSolids = farmProps.map(({ prop, x, z, yaw }): Solid => {
   const [width, length, ahead] = sizes[prop]
   return [x - Math.sin(yaw) * ahead, z - Math.cos(yaw) * ahead, width, length, -yaw]
 })
-// The player can climb into the tractor and take it (tractor.ts), so placement.ts keeps its box apart.
-export const tractorAt = { x: 1998.4, z: -1974.8, yaw: 2.33 }
-export const tractorSolid: Solid = [tractorAt.x - Math.sin(tractorAt.yaw) * 0.7, tractorAt.z - Math.cos(tractorAt.yaw) * 0.7, 2.3, 6.2, -tractorAt.yaw]
+export const tractorAt: Spot = { name: 'tractor', x: 1998.4, z: -1974.8, angle: -2.33, scale: 1, paint: 0xffffff, drawn: [] }
 // The yard lamp's head, on the pole that models/kaasila-konehalli.sculta draws.
 export const farmLamp: [x: number, y: number, z: number] = [1998.2, altitude(1998.2, -1954) - drop.land + 6.95, -1954]

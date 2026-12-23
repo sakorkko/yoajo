@@ -6,17 +6,17 @@ import {groundHeight} from './surfaces.js'
 
 const {damp,smoothstep}=T.MathUtils
 
-/** The tractor in the farmyard on Kaasilantie. Its `visible` goes off while the player has it. */
+/** The tractor in the farmyard on Kaasilantie. */
 export function parkTractor(scene:T.Scene,{tractor}:Pick<typeof models,'tractor'>){
-  const group=new T.Group(),{x,z,yaw}=tractorAt
+  const group=new T.Group(),{x,z,angle}=tractorAt
   for(const {geometry} of tractor){
     const mesh=new T.Mesh(geometry,scultaMaterial)
     mesh.castShadow=mesh.receiveShadow=true
     group.add(mesh)
   }
-  group.position.set(x,groundHeight(x,z,undefined,false),z);group.rotation.y=yaw
+  group.position.set(x,groundHeight(x,z,undefined,false),z);group.rotation.y=-angle
   scene.add(group)
-  return group
+  tractorAt.drawn.push(shown=>{group.visible=shown})
 }
 
 // Points of the loader seen from the side, metres ahead of the tractor's origin and up. Where the arms turn on their

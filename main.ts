@@ -10,7 +10,9 @@ import {day,daylight,fadeAll,setDay} from './daytime.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
-import {bays,graves,guardRails,mailboxes,power,standTractor,streetLamps,trees,yardProps} from './placement.js'
+import {bays,graves,guardRails,mailboxes,power,streetLamps,tractor,trees,vehicles,yardProps} from './placement.js'
+import {parked,reachable,type Parked} from './parked.js'
+import {createParkedCar} from './parkedCar.js'
 import {addNature} from './nature.js'
 import {addPlants} from './plants.js'
 import {EDGE,HALF,TOP,across,legs} from './strips.js'
@@ -23,7 +25,7 @@ import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
 import {createMode} from './mode.js'
 import {nearby} from './nearby.js'
-import type {Input,Ride,RideName} from './rides.js'
+import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
 import type {RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
 import {addPeople} from './peopleModel.js'
@@ -52,7 +54,7 @@ import {createSnowFx} from './snowfx.js'
 import * as driving from './driving.js'
 import {body as felt} from './pro.js'
 import './tuning.js'
-import {canEnterCar,carOffset,canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
+import {canExitCar,createPerson,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest}=driving
 import {altitude} from './elevation.js'
 import {bridgeHeight} from './bridge.js'
@@ -177,7 +179,7 @@ const plants=addPlants(scene,trees,plantArt)
 addKuksa(scene,floor.maps.grass_ground)
 addPalju(scene,models)
 addGraves(scene,graves)
-const tractor=parkTractor(scene,models)
+parkTractor(scene,models)
 addSmoke(scene,[...chimneys,paljuFlue])
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)
@@ -196,13 +198,18 @@ const flashSpeeders=addSpeedCameras(scene,models)
 const trial=trials(scene,move)
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
-// Rides that are built; the rest load on first use.
-const built:Partial<Record<RideName,RideModel>>={bus}
-const rideNames=Object.keys(rides) as RideName[]
-let repaint:(()=>void)|undefined,paintColor='#4a4e53',model:RideModel=bus,rideName:RideName='bus',pendingRide:RideName='coupe'
+// The rides in the garage. One left standing in the town comes back when the garage gives another.
+const garageRides=Object.fromEntries((Object.keys(rides) as RideName[]).filter(name=>document.getElementById(name)).map(name=>[name,name==='tractor'?tractor:parked(name)])) as Record<GarageName,Parked>
+const garageNames=Object.keys(garageRides) as GarageName[],owned=(name:RideName):name is GarageName=>name in garageRides
+const everything=[...new Set([...vehicles,...Object.values(garageRides)])]
+// Vehicles left about, which traffic waits behind.
+const strays=()=>everything.filter(p=>p.standing&&!p.home)
+// What the player has now, on board or as the one last left. Models are built on first use.
+let current=garageRides.bus,model:RideModel=current.model=bus
+let repaint:(()=>void)|undefined,paintColor='#4a4e53',pendingRide:GarageName='coupe'
 function setPaint(color:string){
   paintColor=color
-  for(const m of Object.values(built))m.setPaint?.(color)
+  for(const {model} of Object.values(garageRides))model?.setPaint?.(color)
 }
 car.add(bus.group)
 scene.add(car)
@@ -233,11 +240,16 @@ async function buildCar(name:'r32'|'w124'|'felicia'){
   light.rig(name,built.group)
   return built
 }
-async function buildSled(name:'skidoo'|'lynx',trackWidth:number){
+async function buildSled(name:'skidoo'|'lynx'|'parked-snowmobile',trackWidth:number,paint?:number){
   const [{createSled},group]=await Promise.all([import('./skidoo.js'),loadCar(name)])
-  return createSled(group as T.Group,brakes,trackWidth)
+  return createSled(group.clone() as T.Group,brakes,trackWidth,paint)
 }
-const builders:Record<RideName,()=>Promise<RideModel>>={
+async function buildParked(name:CarName,paint:number){
+  const built=createParkedCar(name,(await loadCar(name)).clone() as T.Group,paint,brakes)
+  light.rig(name,built.group,false)
+  return built
+}
+const builders:Record<GarageName,()=>Promise<RideModel>>={
   coupe:()=>buildCar('r32'),
   w124:()=>buildCar('w124'),
   felicia:()=>buildCar('felicia'),
@@ -249,14 +261,14 @@ const builders:Record<RideName,()=>Promise<RideModel>>={
   potkuri:async()=>createPotkuri(models),
   tractor:async()=>createTractor(await loadCar('tractor') as T.Group,brakes),
 }
-const rideLoads=new Map<RideName,Promise<void>>()
-async function buildRide(name:RideName,warm:boolean){
-  const created=await builders[name]()
+const rideLoads=new Map<Parked,Promise<void>>(),compiled=new Set<RideName>()
+async function buildRide(p:Parked,warm:boolean){
+  const {name,spot}=p,created=await (owned(name)?builders[name]():name==='parked-snowmobile'?buildSled(name,.5,spot!.paint):buildParked(name,spot!.paint))
   registerLamps(created.group)
   fadeAll(created.group)
   created.group.visible=false
   car.add(created.group)
-  if(warm){
+  if(warm&&!compiled.has(name)){
     // Precompile any new pipelines asynchronously while parked underground so the switch never stalls.
     const prevY=created.group.position.y,culled:T.Object3D[]=[],shown:T.Object3D[]=[],seen=new Set<string>()
     created.group.position.y=-1000;created.group.visible=true
@@ -274,19 +286,43 @@ async function buildRide(name:RideName,warm:boolean){
     for(const o of shown)o.visible=false
     created.group.visible=false;created.group.position.y=prevY
   }
+  compiled.add(name)
   created.setPaint?.(paintColor)
-  built[name]=created
+  p.model=created
 }
-function ensureRide(name:RideName,warm=true){
-  if(built[name])return Promise.resolve()
-  let p=rideLoads.get(name)
-  if(!p){
-    p=buildRide(name,warm)
-    rideLoads.set(name,p)
+function ensureRide(p:Parked,warm=true){
+  if(p.model)return Promise.resolve()
+  let load=rideLoads.get(p)
+  if(!load){
+    load=buildRide(p,warm)
+    rideLoads.set(p,load)
     // A failed load may be retried.
-    p.catch(()=>rideLoads.delete(name))
+    load.catch(()=>rideLoads.delete(p))
   }
-  return p
+  return load
+}
+// Puts a ride's model under `car`, which carries what the player has, seen or not.
+function carry({model,spot}:Parked,shown:boolean){
+  if(!model)return
+  const {group}=model
+  car.add(group)
+  group.position.set(0,0,0);group.rotation.set(0,0,0);group.scale.setScalar(spot?.scale??1)
+  group.visible=shown
+  switchLamps(group,true)
+}
+// The lamps of a vehicle left behind go out. Its lit lenses and brake lights share their materials with the one that is driven.
+const dull=new Map<T.Material,T.Material>()
+function switchLamps(group:T.Object3D,on:boolean){
+  group.traverse(o=>{
+    if(o instanceof T.Sprite)o.visible=on
+    if(!(o instanceof T.Mesh))return
+    if(on)o.material=o.userData.lit??o.material
+    else if(o.material instanceof T.MeshBasicMaterial&&!o.material.map){
+      const lit=o.userData.lit=o.material
+      if(!dull.has(lit))dull.set(lit,new T.MeshStandardMaterial({color:lit.color.clone().multiplyScalar(.35),roughness:.15}))
+      o.material=dull.get(lit)
+    }
+  })
 }
 // Pro handling exists for the cars and the bus; the other rides always handle the easy way.
 let pro=localStorage.getItem('yoajo.handling')==='pro'
@@ -296,46 +332,50 @@ function setHandling(on:boolean){
   v.pro=on?v.ride.pro:undefined
   felt.yaw=felt.ax=felt.ay=0;felt.wheel=v.speed
   el<HTMLFieldSetElement>('handling').disabled=!v.ride.pro
-  trial.ride(rideName+(v.pro?'.pro':''),model.group)
+  trial.ride(current.name+(v.pro?'.pro':''),model.group)
 }
 setting('handling',!pro,easy=>setHandling(!easy))
-function applyRide(name:RideName){
+// Gives the player a ride whose model is built, where the last one is.
+function applyRide(next:Parked){
   audio?.silence()
-  const landing=v.ride.flies&&!rides[name].flies
-  mount(rides[name])
-  model=built[name]!;rideName=name
-  for(const id of rideNames){
-    const m=built[id]
-    if(m)m.group.visible=id===name
-    el(id).setAttribute('aria-pressed',String(id===name))
-  }
-  tractor.visible=name!=='tractor';standTractor(tractor.visible)
-  repaint?.()
+  const landing=v.ride.flies&&!next.ride.flies,{name}=next
+  next.take()
+  mount(next.ride)
+  current=next;model=next.model!
+  carry(next,true)
+  for(const id of garageNames)el(id).setAttribute('aria-pressed',String(id===name))
   const {options,wide,nos}=v.ride
+  if(options.includes('paint'))repaint?.()
   el('nosBar').toggleAttribute('hidden',!nos)
   for(const id of ['paint','neon'] as const)el(id).hidden=(el(id).previousElementSibling as HTMLElement).hidden=!options.includes(id)
   el('livery').hidden=!options.includes('livery')
   drivers.reset()
   setHandling(pro)
-  localStorage.setItem('yoajo.ride',name)
+  if(owned(name))localStorage.setItem('yoajo.ride',name)
   if(v.road&&(landing||v.airborne||wide&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v)))){
     lastMap=-1
     place(v.pos.x,v.pos.z,Math.cos(v.angle-v.road.street.angle)<0)
   }
   updateHints()
 }
-async function selectRide(name:RideName){
+// A ride out of the garage takes the place of what the player has, and of any other left about.
+function fromGarage(name:GarageName){
+  const next=garageRides[name]
+  for(const p of [current,...Object.values(garageRides)])if(p!==next){p.putBack();carry(p,false)}
+  applyRide(next)
+}
+async function selectRide(name:GarageName){
   pendingRide=name
-  if(!built[name])el(name).setAttribute('aria-busy','true')
+  if(!garageRides[name].model)el(name).setAttribute('aria-busy','true')
   try{
-    await ensureRide(name)
-    if(pendingRide===name)applyRide(name)
+    await ensureRide(garageRides[name])
+    if(pendingRide===name)fromGarage(name)
   }catch(e){console.error(e)}
   el(name).removeAttribute('aria-busy')
 }
-for(const name of rideNames)el(name).onclick=()=>selectRide(name)
+for(const name of garageNames)el(name).onclick=()=>selectRide(name)
 // Rides that are in the garage only once they have been found in the town.
-const unlocked:Partial<Record<RideName,Secret>>={potkuri:'sled',tractor:'tractor'}
+const unlocked:Partial<Record<GarageName,Secret>>={potkuri:'sled',tractor:'tractor'}
 for(const [name,secret] of Object.entries(unlocked))whenFound(secret,()=>el(name).hidden=false)
 function selectLivery(green:boolean){
   bus.livery(green)
@@ -497,24 +537,25 @@ function updateHints(){
     put(el('handbrake'),words.hand)
   }
 }
-// What the walker can get into, the nearer of the player's own ride and the farm's tractor while it stands there.
-const parked={pos:tractor.position,angle:-tractor.rotation.y,ride:rides.tractor}
-const away=(ride:typeof parked)=>carOffset(walker.pos.x,walker.pos.z,ride).d
-const reachable=()=>[v,...tractor.visible?[parked]:[]].filter(ride=>canEnterCar(walker,ride)).sort((a,b)=>away(a)-away(b))[0]
-async function takeTractor(){
-  pendingRide='tractor'
-  await ensureRide('tractor')
-  if(reachable()!==parked)return
-  find('tractor')
-  applyRide('tractor')
-  v.pos.copy(parked.pos);v.angle=parked.angle
+// Gets into a parked vehicle and leaves the last one standing where it is.
+async function takeOver(next:Parked){
+  await ensureRide(next)
+  if(reachable(walker,v,everything)!==next)return
+  const {pos:{x,y,z},angle,name}=next
+  if(name==='tractor')find('tractor')
+  current.leave(v.pos,v.angle)
+  scene.attach(model.group)
+  switchLamps(model.group,false)
+  if(owned(name))pendingRide=name
+  applyRide(next)
+  v.pos.set(x,groundHeight(x,z,y),z);v.angle=angle;v.road=nearest(x,z)
   board(true)
 }
 function canLeave(){
   return !replaying&&!v.airborne&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
 }
 function updateActionHint(){
-  const tub=walker.active&&(bath.on||bath.near(walker)),to=reachable(),ready=tub||(walker.active?to:canLeave())
+  const tub=walker.active&&(bath.on||bath.near(walker)),to=reachable(walker,v,everything),ready=tub||(walker.active?to:canLeave())
   const hint=el('hint'),footBtn=el('foot')
   const show=ready&&!mode.open
   hint.hidden=!show
@@ -534,17 +575,20 @@ function board(force=false){
 function toggleFoot(){
   if(bath.on){bath.leave(walker);updateHints()}
   else if(walker.active&&bath.near(walker)){mode.clean();bath.enter(walker);updateHints()}
-  else if(walker.active)reachable()===parked?takeTractor().catch(console.error):board()
+  else if(walker.active){
+    const to=reachable(walker,v,everything)
+    to&&'take' in to?takeOver(to).catch(console.error):board()
+  }
   else if(canLeave()&&exitCar(walker,v)){
     mode.clean();started=true;updateHints()
   }
 }
 el('foot').onclick=toggleFoot
-const initialRide=(localStorage.getItem('yoajo.ride')||'coupe') as RideName
-const startName:RideName=rideNames.includes(initialRide)&&(!unlocked[initialRide]||has(unlocked[initialRide]))?initialRide:'coupe'
+const initialRide=(localStorage.getItem('yoajo.ride')||'coupe') as GarageName
+const startName:GarageName=garageNames.includes(initialRide)&&(!unlocked[initialRide]||has(unlocked[initialRide]))?initialRide:'coupe'
 pendingRide=startName
-await ensureRide(startName,false)
-applyRide(startName)
+await ensureRide(garageRides[startName],false)
+fromGarage(startName)
 // Later ones start where the vehicle was left, or on the nearest road if it can't stand there now.
 const left=JSON.parse(localStorage.getItem('yoajo.place')??'null') as {x:number,y:number,z:number,angle:number}|null
 if(left){
@@ -575,7 +619,7 @@ if(import.meta.hot){
     if(!next)return
     Object.assign(next.vehicle,v)
     ;({vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest}=next)
-    v.ride=rides[rideName]
+    v.ride=rides[current.name]
     v.road=nearest(v.pos.x,v.pos.z)
     lastMap=-1
   })
@@ -636,7 +680,7 @@ function palette(id:string,colors:[Key,string][],pick:(color:string)=>void,key=(
   return restore
 }
 // Each ride keeps its own colour. The Felicia starts out red, the others in the colour they once shared.
-repaint=palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#cc0a0c'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD]],setPaint,()=>'yoajo.paint.'+rideName,()=>rideName==='felicia'?'Cherry':localStorage.getItem('yoajo.paint'))
+repaint=palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#cc0a0c'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD]],setPaint,()=>'yoajo.paint.'+current.name,()=>current.name==='felicia'?'Cherry':localStorage.getItem('yoajo.paint'))
 palette('neon',[['Ice','#00f5ff'],['Pink','#ff128d'],['Violet','#8722ff'],['Lime','#78ff1f'],['Ember','#ff4016'],['White','#edf4ff'],['Off','#000000']],light.tint)
 el('tune').onclick=el('done').onclick=()=>mode.toggle('garage')
 
@@ -720,9 +764,10 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.beginPath();c.arc(target.x,target.z,6/scale,0,Math.PI*2)
     c.fillStyle='white';c.fill()
   }
-  if(walker.active){
+  // Where the player's vehicle stands.
+  for(const {pos,angle} of [...walker.active?[v]:[],...strays().filter(p=>owned(p.name))]){
     c.save()
-    c.translate(v.pos.x,v.pos.z);c.rotate(v.angle);c.scale(1/scale,1/scale)
+    c.translate(pos.x,pos.z);c.rotate(angle);c.scale(1/scale,1/scale)
     c.fillStyle='#56fff0';c.strokeStyle='#171526';c.lineWidth=4
     c.fillRect(-7,-13,14,26);c.strokeRect(-7,-13,14,26)
     c.restore()
@@ -766,7 +811,9 @@ atlas.onclick=atlas.onpointermove=atlas.onwheel=mapPointer
 atlas.onpointerleave=()=>{put(help,'mapHint');drawMap(atlas,true)}
 function setSeason(on:boolean){
   // Summer has no ice, so whoever is out on the river goes back to the road.
-  const p=walker.active?walker.pos:v.pos,stranded=!on&&cover(p.x,p.z,p.y)==='ice'
+  const icy=({x,y,z}:T.Vector3)=>!on&&cover(x,z,y)==='ice',stranded=icy(walker.active?walker.pos:v.pos)
+  // The yards' snowmobiles are put away for the summer, and so is all that was left on the ice.
+  for(const p of strays())if(!on&&p.spot?.winter||icy(p.pos)){p.putBack();carry(p,false)}
   setWinter(on)
   if(stranded)move(v.pos.x,v.pos.z)
 }
@@ -886,13 +933,14 @@ function render(dt:number){
   const wasAirborne=v.airborne
   let travelled=0,driven=0,engine=v.ride.engine(v,input)
   if(!tuning){
+    const left=strays()
     if(walker.active){
       const forward=Number(gas)-Number(brake)
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         if(bath.on)bath.step(walker,step)
         else stepWalk(walker,step,{forward,right:steer,sprint:shift,jump:slide},v)
-        drivers.step(step,v,nearest,walker.pos,townspeople.crossing)
+        drivers.step(step,v,nearest,walker.pos,townspeople.crossing,left)
       }
       const road=nearest(walker.pos.x,walker.pos.z)
       el('street').textContent=streetName(walker.pos,road)
@@ -902,7 +950,7 @@ function render(dt:number){
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         travelled+=drive(step,input)
-        drivers.step(step,v,nearest,undefined,townspeople.crossing)
+        drivers.step(step,v,nearest,undefined,townspeople.crossing,left)
         herd.step(step,v,nearest)
       }
       if(wasAirborne&&!v.airborne&&!muted)audio?.thump(.65)
@@ -918,7 +966,11 @@ function render(dt:number){
   const locked=Boolean(trial.target())
   if(locked!==trialLocked){trialLocked=locked;photoBtn.disabled=locked}
   // Loaded ahead, so that climbing in takes no wait.
-  if(walker.active&&tractor.visible&&walker.pos.distanceTo(tractor.position)<40)ensureRide('tractor').catch(()=>{})
+  if(walker.active){
+    let next:Parked|undefined,d=12
+    for(const p of everything)if(p.standing&&walker.pos.distanceTo(p.pos)<d){next=p;d=walker.pos.distanceTo(p.pos)}
+    if(next)ensureRide(next).catch(()=>{})
+  }
   updateActionHint()
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
@@ -961,7 +1013,7 @@ function render(dt:number){
   const {idle}=v.ride
   if(!tuning&&(mounted||idle)){
     const volume=(mounted?1:idle!)*Math.min(1,4.7/camera.position.distanceTo(p))
-    audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slip:v.slip,gear:engine.gear,nos:mounted&&v.boost,muted:muted||abduction.dead,vehicle:rideName,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
+    audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slip:v.slip,gear:engine.gear,nos:mounted&&v.boost,muted:muted||abduction.dead,vehicle:v.ride.voice,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2

@@ -5,6 +5,7 @@ import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandar
 import {attribute,step} from 'three/tsl'
 import {landmarkModels} from './landmarks.js'
 import {done,download,preloadTextures} from './loading.js'
+import type {CarName as ParkedCar} from './rides.js'
 import {frost,upturned} from './season.js'
 
 preloadTextures()
@@ -152,6 +153,15 @@ export function batchTree(root:Object3D,swaps:Record<string,Material>,skip:Set<O
   }
 }
 
+// A copy in another colour of the white `paint` that a vehicle parked in the town has.
+export function tinted(root:Object3D,color:number){
+  let paint!:MeshStandardMaterial
+  root.traverse(o=>{const m=(o as Mesh<BufferGeometry,MeshStandardMaterial>).material;if(m?.name==='paint')paint=m})
+  paint=paint.clone()
+  paint.color.set(color)
+  return paint
+}
+
 // Sculta props built by `pnpm models` from models/*.sculta. Opaque solid-colour parts bake into the
 // shared vertex-attribute material; special named or transparent materials keep their own entry.
 async function load(name:string){
@@ -172,7 +182,7 @@ async function load(name:string){
 
 // Player vehicles keep their node trees so car.ts/skidoo.ts can pivot and steer their parts.
 // Only the starting vehicle is fetched at startup; the rest load lazily on first switch.
-export type CarName='r32'|'w124'|'felicia'|'skidoo'|'lynx'|'tractor'
+export type CarName='r32'|'w124'|'felicia'|'skidoo'|'lynx'|'tractor'|'parked-snowmobile'|ParkedCar
 const carCache=new Map<CarName,Promise<Object3D>>()
 let riderTemplate:Object3D|undefined
 export function loadCar(name:CarName):Promise<Object3D>{
@@ -181,7 +191,7 @@ export function loadCar(name:CarName):Promise<Object3D>{
     p=(async()=>{
       const scene=(await glb(name)).scene
       if(name==='skidoo')riderTemplate=scene.getObjectByName('rider')!.clone()
-      if(name==='lynx'){
+      if(name==='lynx'||name==='parked-snowmobile'){
         await loadCar('skidoo')
         scene.add(riderTemplate!.clone())
       }

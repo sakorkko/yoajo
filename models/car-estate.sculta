@@ -53,7 +53,9 @@ reverse = reflector(decal(_skin, both(frontView([(545, 860), (690, 870), (690, 7
 plates = plate(2424, 415) | add(plate(-2358, 800))
 exhaust = chrome(cyl(34, 90, axis=y, segs=12, at=(-560, -2370, 285)))
 
-wheels = corners(tyre(326, 216, 225), 800, axles, 326)
-rims = alloy(corners(lip(216, 225), 800, axles, 326))
-spokes = alloy(corners(star(5, 216, 225, 24, 44), 800, axles, 326))
+_wheel = tyre(326, 216, 225) | add(alloy(lip(216, 225))) | add(alloy(star(5, 216, 225, 24, 44)))
+wheelFL = hub("wheel_fl", _wheel, -1, 800, 1466, 326)
+wheelFR = hub("wheel_fr", _wheel, 1, 800, 1466, 326)
+wheelRL = hub("wheel_rl", _wheel, -1, 800, -1350, 326)
+wheelRR = hub("wheel_rr", _wheel, 1, 800, -1350, 326)
 flaps = flaps(800, axles, 326)

@@ -170,18 +170,23 @@ for(const [,name,[[x,z],[u,v]]] of town.buildings){
   const model=modelAt.get(name),yaw=Math.atan2(x-u,z-v),sin=Math.sin(yaw),cos=Math.cos(yaw)
   if(model)for(const [a,b,width,depth,low] of landmarks[model].solids??[])obstacle(x+a*cos-b*sin,z-a*sin-b*cos,width,depth,-yaw,low)
 }
-// Oriented solid boxes that exist only while `winter` is true (parked snowmobiles, snow piles).
-type Box={x:number,z:number,hw:number,hd:number,c:number,s:number}
-const box=([x,z,width,depth,angle=0]:Solid):Box=>({x,z,hw:width/2,hd:depth/2,c:Math.cos(angle),s:Math.sin(angle)})
-const winterBoxes:Box[]=[],movable=new Set<Box>()
-export function winterObstacle(...solid:Solid){winterBoxes.push(box(solid))}
-/** A solid box that comes and goes. The function it returns puts it there or takes it away. */
-export function movableObstacle(...solid:Solid){
-  const b=box(solid)
-  return (there:boolean)=>{there?movable.add(b):movable.delete(b)}
+// Oriented solid boxes that come and go: vehicles, and those that are there only while `winter` is true (snow piles).
+type Box={x:number,z:number,hw:number,hd:number,c:number,s:number,cold:boolean}
+const box=([x,z,width,depth,angle=0]:Solid,cold:boolean):Box=>({x,z,hw:width/2,hd:depth/2,c:Math.cos(angle),s:Math.sin(angle),cold})
+const boxes=new Set<Box>()
+export function winterObstacle(...solid:Solid){boxes.add(box(solid,true))}
+/** For a solid that moves. The function it returns stands its box somewhere, there only in winter if `cold`, or takes it away. */
+export function movableObstacle(){
+  let now:Box|undefined
+  return (solid?:Solid,cold=false)=>{
+    if(now)boxes.delete(now)
+    now=solid&&box(solid,cold)
+    if(now)boxes.add(now)
+  }
 }
-function boxHit(boxes:Iterable<Box>,x:number,z:number,r:number):Hit|undefined{
+function boxHit(x:number,z:number,r:number):Hit|undefined{
   for(const b of boxes){
+    if(b.cold&&!winter)continue
     const dx=x-b.x,dz=z-b.z,lx=dx*b.c+dz*b.s,lz=-dx*b.s+dz*b.c
     const cx=Math.max(-b.hw,Math.min(b.hw,lx)),cz=Math.max(-b.hd,Math.min(b.hd,lz))
     const rx=lx-cx,rz=lz-cz,d2=rx*rx+rz*rz
@@ -256,7 +261,7 @@ export function groundHeight(x:number,z:number,y?:number,banks=true){
 }
 
 export function pointBlocked(x:number,z:number,y?:number){
-  return surface(x,z,y)>kerb||crossingBlocked(x,z,y)||!!deckHit(x,z,0,y,0)||!!contact(x,z,0,false)
+  return surface(x,z,y)>kerb||crossingBlocked(x,z,y)||!!deckHit(x,z,0,y,0)||!!contact(x,z,0,false)||!!boxHit(x,z,.05)
 }
 
 const stop={nx:0,nz:0,depth:0}
@@ -265,7 +270,7 @@ export function disc(x:number,z:number,r:number,y?:number,height?:number,bank=In
   const above=frozen(type)||y!==undefined&&y>(bridgeHeight(x,z,y)??altitude(x,z)-.7)+2.5
   const hit=contact(x,z,r,above)??deckHit(x,z,r,y,height)
   if(hit)return hit
-  if(!above){const box=boxHit(movable,x,z,r)??(winter?boxHit(winterBoxes,x,z,r):undefined);if(box)return box}
+  if(!above){const box=boxHit(x,z,r);if(box)return box}
   if(type>kerb||crossingBlocked(x,z,y,height,r)||bank<Infinity&&!frozen(type)&&groundHeight(x,z,y)>bank)return stop
 }
 

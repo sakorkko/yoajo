@@ -48,7 +48,9 @@ reverse = reflector(decal(_skin, both(frontView([(345, 1175), (560, 1180), (545,
 reflectors = red(decal(_skin, both(box(130, 600, 45, at=(730, -2100, 560))), 13))
 plates = plate(2292, 505) | add(plate(-2226, 990))
 
-wheels = corners(tyre(362, 218, 225), 780, axles, 362)
-rims = alloy(corners(lip(218, 225), 780, axles, 362))
-spokes = alloy(corners(star(5, 218, 225, 24, 46), 780, axles, 362))
+_wheel = tyre(362, 218, 225) | add(alloy(lip(218, 225))) | add(alloy(star(5, 218, 225, 24, 46)))
+wheelFL = hub("wheel_fl", _wheel, -1, 780, 1395, 362)
+wheelFR = hub("wheel_fr", _wheel, 1, 780, 1395, 362)
+wheelRL = hub("wheel_rl", _wheel, -1, 780, -1265, 362)
+wheelRR = hub("wheel_rr", _wheel, 1, 780, -1265, 362)
 flaps = flaps(790, axles, 362)

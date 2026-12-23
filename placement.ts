@@ -8,17 +8,18 @@
 import {churchSolids} from './churches.js'
 import {crossingSolids} from './crossings.js'
 import {nearest} from './driving.js'
-import {farmSolids,tractorSolid} from './farm.js'
+import {farmSolids,tractorAt} from './farm.js'
 import {kmarketBackSolids} from './kmarketBack.js'
 import {mastSolid} from './mast.js'
 import {graveSolids,placeGraves} from './graves.js'
 import {hedgeSolids} from './nature.js'
-import {paljuSolids} from './palju.js'
+import {paljuSled,paljuSolids} from './palju.js'
+import {parked,type Spot} from './parked.js'
 import {parkCars} from './scenery.js'
 import {parkingLampSolids} from './sports.js'
 import {onRailway,railwaySolids} from './railway.js'
 import {fishermanSolids} from './river.js'
-import {cover,inside,movableObstacle,obstacle,winterObstacle} from './surfaces.js'
+import {cover,inside,obstacle,winterObstacle} from './surfaces.js'
 import {placeLamps,placeMailboxes,placePower,placeRails,underPowerLine} from './townProps.js'
 import {loadTrees} from './trees.js'
 import {speedCameraSolids} from './speedCameras.js'
@@ -41,15 +42,20 @@ export const bays=parkCars(nearest)
 
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
 for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...farmSolids])obstacle(...solid)
-for(const {car} of bays)if(car)obstacle(...car.solid)
 for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,...speedCameraSolids])obstacle(...solid)
 
-// Takes the farm's tractor out of the way while the player has it.
-export const standTractor=movableObstacle(...tractorSolid)
-standTractor(true)
+/** Every vehicle that stands in the town for the player to take. */
+export const vehicles=[...bays.flatMap(({car})=>car??[]),paljuSled].map(found)
+export const tractor=found(tractorAt)
+function found(spot:Spot){
+  const p=parked(spot.name,spot)
+  p.putBack()
+  return p
+}
 
 export const graves=placeGraves()
 for(const solid of graveSolids(graves))obstacle(...solid)
 
 export const yardProps=placeYardProps()
 for(const {solid,winter} of yardProps)if(solid)winter?winterObstacle(...solid):obstacle(...solid,true)
+vehicles.push(tractor,...yardProps.flatMap(({sled})=>sled?found(sled):[]))

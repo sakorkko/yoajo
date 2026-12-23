@@ -9,6 +9,7 @@ export const specs:Record<string,Spec>={
   coupe:{mass:1400,inertia:2300,front:1.24,rear:1.38,height:.5,power:215e3,force:10500,lock:1.05,air:.00043},
   w124:{mass:1500,inertia:2700,front:1.34,rear:1.46,height:.54,power:105e3,force:8200,lock:1,air:.0018},
   felicia:{mass:950,inertia:1450,front:1.12,rear:1.33,height:.52,power:62e3,force:5200,lock:1,air:.0019},
+  heavy:{mass:2050,inertia:4100,front:1.42,rear:1.5,height:.72,power:105e3,force:9200,lock:.95,air:.0021},
   bus:{mass:12500,inertia:13e4,front:3.6,rear:2.5,height:1.1,power:235e3,force:42e3,lock:.9,air:.0018},
 }
 export type Ground={grip:number,bite:number,drag:number}

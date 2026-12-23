@@ -1,4 +1,5 @@
 import {MathUtils} from 'three/webgpu'
+import type {VehicleKind} from './audio.js'
 import {move,recover} from './collide.js'
 import type {Vehicle} from './driving.js'
 import type {Key} from './i18n.js'
@@ -16,6 +17,8 @@ export const coast:Input={gas:false,brake:false,hand:false,clutch:false,steer:0,
 
 type Spray={rate:number,gas:number,back:number,kick:number,fan:number,lift:number,wide:number,life:number,size:number,alpha:number,tail:readonly [y:number,z:number]}
 export type Ride={
+  // Whose engine it sounds like in audio.ts.
+  voice:VehicleKind
   // Discs [ahead, radius] that collide with the map, and the height that must fit under bridges.
   discs:readonly (readonly number[])[],height:number
   // Half width and the reach of either end, for whatever meets the ride from outside; the door is this far ahead.
@@ -286,7 +289,13 @@ const spray:Spray={rate:34,gas:1,back:0,kick:.16,fan:1.15,lift:1,wide:.2,life:1,
 // 40 km/h on the road and nearly that across a field or through snow. Shift lifts the bucket, not the front wheels.
 const haul=motorised({push:5,fade:.37,air:.0004,turn:.25,drift:.3,hw:.9,front:1.3,rough:.25},.6)
 const saloon:Motor={push:9.3,fade:.1,air:.0027,turn:.217,drift:.33,hw:.82,front:1.35}
+// The Felicia's and other small cars', and that of what is tall and heavy: 130 km/h, reached slowly.
+const small=motorised({...saloon,push:8,air:.0023,hw:.72,front:1.2},.7)
+const heavy:Motor={...saloon,push:7.2,air:.002,turn:.195,front:1.45}
+// With four-wheel drive, soft ground and snowbanks hold it back half as much.
+const offroad=motorised({...heavy,rough:.5},.66)
 const car:Ride={
+  voice:'w124',
   discs:body(2.15,.9,5),height:1.9,box:{w:.97,nose:2.22,tail:2.22},door:.1,
   pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
   spray,shadow:[1,1],smokes:true,squash:.6,options:['paint','neon'],
@@ -294,6 +303,7 @@ const car:Ride={
   step:motorised(saloon,.76),gears:[33,6],engine:geared,
 }
 const sled:Ride={
+  voice:'skidoo',
   discs:body(1.55,.59,5),height:1.9,box:{w:.59,nose:1.6,tail:1.6},door:.1,skis:[1,.52],
   pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
   spray:{rate:48,gas:1.45,back:.36,kick:.34,fan:1.6,lift:1.35,wide:.34,life:1.2,size:.48,alpha:1.15,tail:[.68,1.55]},
@@ -304,18 +314,28 @@ const sled:Ride={
 }
 // The bus keeps the wheelie.
 const fast:Ride={...car,nos:true,words:{...car.words,prompt:'promptCar',controls:'controlsCar',shift:'nos'}}
-export type RideName='coupe'|'w124'|'felicia'|'trike'|'bus'|'heli'|'skidoo'|'lynx'|'potkuri'|'tractor'
+// A car that stands parked in the town, by the model's width, length and height, with nothing the garage adds.
+const parked=(width:number,length:number,height:number,own:Partial<Ride>={}):Ride=>{
+  const w=width/2,l=length/2
+  return {...car,discs:body(l,w-.03,6),height,box:{w:w+.02,nose:l,tail:l},spray:{...spray,tail:[.8*w,l+.1]},shadow:[w/.89,l/2.22],options:[],pro:specs.w124,...own}
+}
+/** The rides in the garage, each with a button of its name in index.html. */
+export type GarageName='coupe'|'w124'|'felicia'|'trike'|'bus'|'heli'|'skidoo'|'lynx'|'potkuri'|'tractor'
+/** Vehicles found in the town, by their models. The tractor is one too. */
+export type CarName='parked-car'|'car-estate'|'car-saloon'|'car-suv'|'car-van'|'car-pickup'
+export type RideName=GarageName|CarName|'parked-snowmobile'
 export const rides:Record<RideName,Ride>={
   // 250 km/h, on five gears.
-  coupe:{...fast,step:motorised({...saloon,fade:.05,air:.00104},.76),gears:[50,5],pro:specs.coupe},
+  coupe:{...fast,voice:'coupe',step:motorised({...saloon,fade:.05,air:.00104},.76),gears:[50,5],pro:specs.coupe},
   w124:{...fast,pro:specs.w124},
   // 150 km/h, and shorter and narrower than the others.
   felicia:{
-    ...fast,discs:body(1.86,.8,5),height:1.8,box:{w:.86,nose:1.96,tail:1.86},
+    ...fast,voice:'felicia',discs:body(1.86,.8,5),height:1.8,box:{w:.86,nose:1.96,tail:1.86},
     spray:{...spray,tail:[.58,1.98]},shadow:[.93,.82],
-    step:motorised({...saloon,push:8,air:.0023,hw:.72,front:1.2},.7),gears:[30,5],pro:specs.felicia,
+    step:small,gears:[30,5],pro:specs.felicia,
   },
   trike:{
+    voice:'trike',
     discs:[[-.41,.56],[.1,.26],[.4,.2],[.76,.2]],height:1.9,box:{w:.56,nose:.97,tail:.97},door:.1,
     pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:7,spin:.92},
     spray:{...spray,tail:[.68,.85]},squash:.6,options:['paint'],bulbHorn:true,
@@ -324,12 +344,13 @@ export const rides:Record<RideName,Ride>={
     engine:(v,{gas})=>({rpm:kmh(v)/36,gear:1,label:'P',throttle:gas}),
   },
   bus:{
-    ...car,discs:body(6,1.3,16),height:3.5,box:{w:1.31,nose:6,tail:6},door:4.2,wide:true,
+    ...car,voice:'bus',discs:body(6,1.3,16),height:3.5,box:{w:1.31,nose:6,tail:6},door:4.2,wide:true,
     pivot:.92,room:{gap:7.5,hold:8,side:1.4},
     spray:{...spray,rate:30,wide:.32,size:.58,tail:[.94,6.05]},shadow:undefined,squash:.25,options:['livery'],
     step:motorised({push:5.8,fade:.1,air:.0027,turn:.098,drift:.86,hw:1.17,front:3.65},.88),pro:specs.bus,
   },
   heli:{
+    voice:'heli',
     // A round cabin with a thin tail boom.
     discs:[...body(2.1,1,4),...Array.from({length:6},(_,i)=>[-1.5-.8*i,.4])],height:3,box:{w:1,nose:2.1,tail:5.9,boom:.4},door:.1,flies:true,
     pivot:0,room:{gap:7.1,hold:7.7,side:1.1},knock:{max:3,spin:0},squash:0,options:[],
@@ -338,8 +359,9 @@ export const rides:Record<RideName,Ride>={
     engine:(v,{gas})=>({rpm:kmh(v)/152,gear:1,label:Math.round(v.height)+' M',throttle:gas}),
   },
   skidoo:sled,
-  lynx:{...sled},
+  lynx:{...sled,voice:'lynx'},
   potkuri:{
+    voice:'potkuri',
     discs:body(.98,.3,4),height:1.9,box:{w:.28,nose:1.05,tail:.82},door:-.4,skis:[.75,.2],
     pivot:1.7,room:{gap:3.4,hold:4,side:1.1},knock:{max:7,spin:.92},
     squash:.4,options:[],bulbHorn:true,
@@ -349,10 +371,17 @@ export const rides:Record<RideName,Ride>={
   },
   tractor:{
     // From the linkage at the back to the rim of the bucket.
-    ...car,discs:Array.from({length:6},(_,i)=>[.82*i-1.25,1.14]),height:3,box:{w:1.13,nose:4,tail:2.4},door:-.3,
+    ...car,voice:'tractor',discs:Array.from({length:6},(_,i)=>[.82*i-1.25,1.14]),height:3,box:{w:1.13,nose:4,tail:2.4},door:-.3,
     pivot:1.5,room:{gap:5.2,hold:5.8,side:1.2},
     spray:{...spray,wide:.32,size:.55,tail:[.85,2.1]},shadow:[1.2,1.3],squash:.3,options:[],
     words:{...car.words,prompt:'promptTractor',controls:'controlsTractor',shift:'bucket'},
     step:(v,dt,i)=>haul(v,dt,{...i,shift:false}),gears:[10,4],
   },
+  'parked-car':parked(1.74,4.16,1.8,{voice:'felicia',step:small,gears:[30,5],pro:specs.felicia}),
+  'car-estate':parked(1.86,4.82,1.9),
+  'car-saloon':parked(1.76,4.64,1.8),
+  'car-suv':parked(1.84,4.58,2.1,{voice:'suv',step:offroad,gears:[28,5],pro:specs.heavy}),
+  'car-van':parked(1.9,4.9,2.4,{voice:'van',step:motorised(heavy,.66),gears:[28,5],pro:specs.heavy}),
+  'car-pickup':parked(1.86,5.4,2.2,{voice:'van',step:offroad,gears:[28,5],pro:specs.heavy}),
+  'parked-snowmobile':{...sled,voice:'lynx',discs:body(1.62,.55,5),box:{w:.56,nose:1.62,tail:1.62},spray:{...sled.spray!,tail:[.75,1.6]}},
 }

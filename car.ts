@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { abs, mix, normalView, positionGeometry, sin, smoothstep, time, uniform, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { batchTree } from './models.js'
-import { chase, followWheels, liftOf, turnWheels, tyres, wheelie, type RideModel } from './rideModel.js'
+import { bonnetOrChase, chase, followWheels, liftOf, turnWheels, tyres, wheelie, type RideModel } from './rideModel.js'
 
 function paintTexture(width: number, height: number, paint: (c: CanvasRenderingContext2D, w: number, h: number) => void) {
   const canvas = document.createElement('canvas')
@@ -125,12 +125,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
       turnWheels(wheels, v, frame, wheels[0].position.y)
       wheelie(group, wheels[2].position, liftOf(v) * .215)
     },
-    camera(camera, v, view) {
-      const { tuning, mode } = view, hood = !tuning && mode === 2, lift = liftOf(v)
-      const back = hood ? -1.35 : (tuning ? 6.7 : mode ? 10 : 6.85) + Math.max(0, 1 - camera.aspect) * 4.5
-      const height = hood ? 1.39 + lift * .54 : tuning ? 1.62 : mode ? 4.6 : 2.48
-      chase(camera, v, view, followWheels(v, view), back, height, tuning ? 0 : 5.5, tuning ? .78 : hood ? 1.08 + lift * 1.35 : 1.28)
-    },
+    camera: bonnetOrChase(),
   }
 }
 

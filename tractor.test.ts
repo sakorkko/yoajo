@@ -1,24 +1,24 @@
 import {expect,test} from 'vitest'
 import {coast,drive,mount,nearest,rides,vehicle} from './driving.js'
 import {tractorAt} from './farm.js'
-import {standTractor} from './placement.js'
+import {tractor} from './placement.js'
 import {setWinter} from './season.js'
 import {blocked,cover,groundHeight} from './surfaces.js'
 
 test('the parked tractor is solid until the player takes it, and drives out of the yard from there',()=>{
-  const {x,z,yaw}=tractorAt
+  const {x,z,angle}=tractorAt
   mount(rides.tractor)
-  vehicle.pos.set(x,groundHeight(x,z),z);vehicle.angle=-yaw
-  expect(blocked(x,z,-yaw,vehicle)).toBe(true)
-  standTractor(false)
-  expect(blocked(x,z,-yaw,vehicle)).toBe(false)
+  vehicle.pos.set(x,groundHeight(x,z),z);vehicle.angle=angle
+  expect(blocked(x,z,angle,vehicle)).toBe(true)
+  tractor.take()
+  expect(blocked(x,z,angle,vehicle)).toBe(false)
   const ways=[true,false].map(gas=>{
-    mount(rides.tractor);vehicle.pos.set(x,groundHeight(x,z),z);vehicle.angle=-yaw
+    mount(rides.tractor);vehicle.pos.set(x,groundHeight(x,z),z);vehicle.angle=angle
     for(let i=0;i<240;i++)drive(1/120,{...coast,gas,brake:!gas})
     return Math.hypot(vehicle.pos.x-x,vehicle.pos.z-z)
   })
   expect(Math.max(...ways)).toBeGreaterThan(4)
-  standTractor(true)
+  tractor.putBack()
 })
 
 test('the tractor does 40 km/h on the road and keeps most of it on a field and in snow',()=>{

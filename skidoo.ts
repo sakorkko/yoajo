@@ -1,27 +1,17 @@
 import * as T from 'three/webgpu'
-import {batchTree} from './models.js'
+import {batchTree,tinted} from './models.js'
 import {chase,type RideModel} from './rideModel.js'
 import {SKI,TRACK,type Contact} from './trails.js'
 
 const {smoothstep}=T.MathUtils
 
-export function createSled(group:T.Group,brakes:T.Material,trackWidth:number):RideModel{
-  const [left,right,bars,idler,paddle,rider]=['ski_L','ski_R','bars','wheel_idler','paddle','rider'].map(name=>group.getObjectByName(name)!)
-  const moving=new Set([left,right,bars,idler,paddle,rider])
-  batchTree(group,{taillight:brakes,headlight:new T.MeshBasicMaterial({color:0xe9faff,toneMapped:false})},moving)
-  for(const part of moving)batchTree(part,{})
-  const lamp=new T.SpotLight(0xd3eeff,260,62,.51,.82,1.32)
-  lamp.position.set(0,.8,-1);lamp.target.position.set(0,-.55,-18)
-  const tail=new T.PointLight(0xff0729,2,3,1.7)
-  tail.position.set(0,.7,1.58)
-  group.add(lamp,lamp.target,tail)
-
-  // The belt runs around these [z, y] corners at one radius: rail bend, idler, top carrier, driver and rail tip.
-  // Every corner gives an arc and the straight run that follows it.
+// The belt runs around these [z, y] corners at one radius: rail bend, idler, top carrier, driver and rail tip.
+// Every corner gives an arc and the straight run that follows it. Returns what moves it on.
+function rollBelt(group:T.Group,paddle:T.Object3D,idler:T.Vector3){
   const lug=paddle.children[0] as T.Mesh
   const lugs=new T.InstancedMesh(lug.geometry,lug.material,44)
   group.remove(paddle);group.add(lugs)
-  const {z:run,y:axle}=idler.position,radius=axle-paddle.position.y
+  const {z:run,y:axle}=idler,radius=axle-paddle.position.y
   const corners=[[.28,axle],[run,axle],[.82,.375],[-.13,.38],[.08,.235]]
   const runs=corners.map(([z,y],i)=>{const [u,w]=corners[(i+1)%5];return {z,y,a:Math.atan2(w-y,u-z),l:Math.hypot(u-z,w-y)}})
   let length=0
@@ -31,8 +21,34 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number):Ri
     return [{at,z,y,a:from,bend:1/radius,go:0},{at:straight,z,y,a,bend:0,go:1}]
   })
   const matrix=new T.Matrix4()
-  const contacts=[...[left,right].map(({position:{x,z}}):Contact=>[x,z,.07,SKI]),[0,run-.2,trackWidth,TRACK] satisfies Contact]
   let phase=0
+  return (travelled:number)=>{
+    phase=(phase+travelled+length)%length
+    for(let i=0;i<lugs.count;i++){
+      const s=(phase+i*length/lugs.count)%length
+      const {at,z,y,a:from,bend,go}=belt.findLast(b=>b.at<=s)!
+      const a=from+(s-at)*bend,d=(s-at)*go,sin=Math.sin(a),cos=Math.cos(a)
+      matrix.makeRotationX(-a).setPosition(0,y+d*sin-radius*cos,z+d*cos+radius*sin)
+      lugs.setMatrixAt(i,matrix)
+    }
+    lugs.instanceMatrix.needsUpdate=true
+  }
+}
+
+/** A snowmobile as a ride. One from the town's yards has its `paint`, and a belt that stands still under its tunnel. */
+export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,paint?:number):RideModel{
+  const [left,right,bars,idler,rider]=['ski_L','ski_R','bars','wheel_idler','rider'].map(name=>group.getObjectByName(name)!),paddle=group.getObjectByName('paddle')
+  const moving=new Set([left,right,bars,idler,rider,...paddle?[paddle]:[]]),headlight=new T.MeshBasicMaterial({color:0xe9faff,toneMapped:false})
+  batchTree(group,{taillight:brakes,headlight,...paint!==undefined&&{paint:tinted(group,paint),tail:brakes,lens:headlight}},moving)
+  for(const part of moving)batchTree(part,{})
+  const lamp=new T.SpotLight(0xd3eeff,260,62,.51,.82,1.32)
+  lamp.position.set(0,.8,-1);lamp.target.position.set(0,-.55,-18)
+  const tail=new T.PointLight(0xff0729,2,3,1.7)
+  tail.position.set(0,.7,1.58)
+  group.add(lamp,lamp.target,tail)
+
+  const roll=paddle&&rollBelt(group,paddle,idler.position)
+  const contacts=[...[left,right].map(({position:{x,z}}):Contact=>[x,z,.07,SKI]),[0,idler.position.z-.2,trackWidth,TRACK] satisfies Contact]
   return {
     group,
     contacts:()=>contacts,
@@ -45,16 +61,8 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number):Ri
       const lean=-v.steer*smoothstep(Math.abs(v.speed),1,12)*.22
       group.rotation.set(v.lift*.38,0,lean)
       group.position.y=idler.position.z*Math.sin(group.rotation.x)+Math.abs(lean)*.25
-      idler.rotation.x-=travelled/radius
-      phase=(phase+travelled+length)%length
-      for(let i=0;i<lugs.count;i++){
-        const s=(phase+i*length/lugs.count)%length
-        const {at,z,y,a:from,bend,go}=belt.findLast(b=>b.at<=s)!
-        const a=from+(s-at)*bend,d=(s-at)*go,sin=Math.sin(a),cos=Math.cos(a)
-        matrix.makeRotationX(-a).setPosition(0,y+d*sin-radius*cos,z+d*cos+radius*sin)
-        lugs.setMatrixAt(i,matrix)
-      }
-      lugs.instanceMatrix.needsUpdate=true
+      idler.rotation.x-=travelled/.13
+      roll?.(travelled)
     },
     camera(camera,v,view){
       const {orbit,mode,tuning}=view

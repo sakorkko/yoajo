@@ -87,6 +87,19 @@ test('traffic stops for someone on a crossing', () => {
   expect(Math.hypot(car.mesh.position.x - x, car.mesh.position.z - z)).toBeLessThan(20 - car.half - 1)
 })
 
+test('traffic waits behind a car left on the road', () => {
+  const t = traffic(new T.Scene(), [new T.Group()]), [car] = t.cars, { x, z } = car.mesh.position
+  const left = { pos: car.mesh.position.clone().set(x + Math.sin(car.angle) * 14, car.mesh.position.y, z - Math.cos(car.angle) * 14), ride: rides['car-suv'] }
+  const drive = () => { for (let i = 0; i < 6 * 120; i++) t.step(1 / 120, vehicle, nearest, undefined, [], [left]) }
+  drive()
+  const { x: u, z: w } = car.mesh.position
+  expect(car.speed).toBeLessThan(.1)
+  expect(Math.hypot(left.pos.x - u, left.pos.z - w)).toBeGreaterThan(car.half + left.ride.box.tail)
+  left.pos.x += 100
+  drive()
+  expect(Math.hypot(car.mesh.position.x - u, car.mesh.position.z - w)).toBeGreaterThan(10)
+})
+
 test('reindeer herds stay small, on outer roads, and solid in both seasons', () => {
   const total = reindeerHerds.reduce((sum, h) => sum + h.members.length, 0)
   expect(total).toBeGreaterThan(0)

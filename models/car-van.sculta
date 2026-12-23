@@ -41,7 +41,9 @@ tailglow = tailglow(proud(_canopy, 11, 1300) | intersect(both(frontView([(830, 1
 reverse = reflector(proud(_canopy, 11, 1300) | intersect(both(frontView([(830, 1300), (930, 1300), (930, 1230), (830, 1230)], -2600, -2340))))
 plates = plate(2460, 480) | add(plate(-2426, 760))
 
-wheels = corners(tyre(334, 206, 215), 815, axles, 334)
-rims = alloy(corners(lip(206, 215), 815, axles, 334))
-spokes = alloy(corners(star(8, 206, 215, 30, 46, 90, 20), 815, axles, 334))
+_wheel = tyre(334, 206, 215) | add(alloy(lip(206, 215))) | add(alloy(star(8, 206, 215, 30, 46, 90, 20)))
+wheelFL = hub("wheel_fl", _wheel, -1, 815, 1539, 334)
+wheelFR = hub("wheel_fr", _wheel, 1, 815, 1539, 334)
+wheelRL = hub("wheel_rl", _wheel, -1, 815, -1461, 334)
+wheelRR = hub("wheel_rr", _wheel, 1, 815, -1461, 334)
 flaps = flaps(815, axles, 334)

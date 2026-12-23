@@ -1,16 +1,15 @@
 import {altitude} from './elevation.js'
 import * as T from 'three/webgpu'
-import type {Solid} from './collide.js'
 import type {models as loaded} from './models.js'
 import type * as driving from './driving.js'
+import {instance,type Spot} from './parked.js'
+import type {CarName} from './rides.js'
 
-// The parked cars' models, with their widths and lengths.
-const fleet=[['parked-car',1.74,4.16],['car-estate',1.86,4.82],['car-saloon',1.76,4.64],['car-suv',1.84,4.58],['car-van',1.9,4.9],['car-pickup',1.86,5.4]] as const
+const fleet=['parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup'] as const satisfies CarName[]
 const paints=[0xe6e8ea,0xc1c6cb,0x858d95,0x22262c,0x263c57,0x8e2b2b,0x384b40,0x495562,0xd3d7db,0x5a3032]
 const vanPaints=[0xe8eaec,0xd0d4d8,0x8c939a,0x2b3644,0x23272d]
-type Car={model:typeof fleet[number][0],angle:number,scale:number,paint:number,solid:Solid}
 /** A painted parking bay and the car standing in it, if any. */
-export type Bay={x:number,z:number,angle:number,section:number,car?:Car}
+export type Bay={x:number,z:number,angle:number,section:number,car?:Spot&{name:CarName}}
 /** Park cars in rows at the markets, pharmacy, municipal hall and parish centre, off the roads that `nearest` knows. */
 export function parkCars(nearest:typeof driving.nearest){
   const bays:Bay[]=[]
@@ -29,9 +28,9 @@ export function parkCars(nearest:typeof driving.nearest){
       bays.push(bay)
       if(random()<.36||nearest(x,z).distance<5.4)continue
       const angle=bay.angle+(random()>.5?Math.PI:0)
-      const [model,width,length]=fleet[Math.floor(random()*fleet.length)]
-      const scale=.97+random()*.06,palette=model==='car-van'?vanPaints:paints
-      bay.car={model,angle,scale,paint:palette[Math.floor(random()*palette.length)],solid:[x,z,width*scale,length*scale,angle,true]}
+      const name=fleet[Math.floor(random()*fleet.length)]
+      const scale=.97+random()*.06,palette=name==='car-van'?vanPaints:paints
+      bay.car={name,x,z,angle,scale,paint:palette[Math.floor(random()*palette.length)],drawn:[]}
     }
   }
   return bays
@@ -39,23 +38,23 @@ export function parkCars(nearest:typeof driving.nearest){
 
 export function scenery(scene:T.Scene,models:typeof loaded,bays:Bay[]){
   const box=new T.BoxGeometry()
-  const batches=new Map<number,Map<T.BufferGeometry,[T.Matrix4,number][]>>(), dummy=new T.Object3D(), up=new T.Vector3(0,1,0)
+  const batches=new Map<number,Map<T.BufferGeometry,[T.Matrix4,number,Spot?][]>>(), dummy=new T.Object3D(), up=new T.Vector3(0,1,0)
   const tint=new T.Color()
   const structure=new T.MeshStandardMaterial({roughness:.72})
   let origin:T.Vector3,angle:number,section:number,scale=1
-  function record(geometry:T.BufferGeometry,color:number){
+  function record(geometry:T.BufferGeometry,color:number,car?:Spot){
     dummy.position.multiplyScalar(scale).applyAxisAngle(up,-angle).add(origin)
     dummy.scale.multiplyScalar(scale);dummy.updateMatrix()
     if(!batches.has(section))batches.set(section,new Map())
     const batch=batches.get(section)!
     if(!batch.has(geometry))batch.set(geometry,[])
-    batch.get(geometry)!.push([dummy.matrix.clone(),color])
+    batch.get(geometry)!.push([dummy.matrix.clone(),color,car])
   }
-  function part(geometry:T.BufferGeometry,x:number,y:number,z:number,w:number,h:number,d:number,color:number,roll=0,tilt=0){
-    dummy.position.set(x,y,z);dummy.rotation.set(tilt,-angle,roll,'YXZ')
-    dummy.scale.set(w,h,d);record(geometry,color)
+  function part(geometry:T.BufferGeometry,x:number,y:number,z:number,w:number,h:number,d:number,color:number,car?:Spot){
+    dummy.position.set(x,y,z);dummy.rotation.set(0,-angle,0)
+    dummy.scale.set(w,h,d);record(geometry,color,car)
   }
-  const modelMaterial=new Map(fleet.flatMap(([name])=>models[name].map(p=>[p.geometry,p.material])))
+  const modelMaterial=new Map(fleet.flatMap(name=>models[name].map(p=>[p.geometry,p.material])))
   for(const bay of bays){
     origin=new T.Vector3(bay.x,altitude(bay.x,bay.z)-.695,bay.z)
     ;({angle,section}=bay);scale=1
@@ -63,12 +62,13 @@ export function scenery(scene:T.Scene,models:typeof loaded,bays:Bay[]){
     if(!bay.car)continue
     ;({angle,scale}=bay.car)
     // Parked, the lamps are off: only traffic draws the lit lenses.
-    for(const {geometry,material} of models[bay.car.model])if(!material.name.endsWith('glow'))part(geometry,0,0,0,1,1,1,material.name==='paint'?bay.car.paint:0xffffff)
+    for(const {geometry,material} of models[bay.car.name])if(!material.name.endsWith('glow'))part(geometry,0,0,0,1,1,1,material.name==='paint'?bay.car.paint:0xffffff,bay.car)
   }
   for(const batch of batches.values())for(const [geometry,instances] of batch){
     const mesh=new T.InstancedMesh(geometry,modelMaterial.get(geometry)??structure,instances.length)
-    instances.forEach(([matrix,color],i)=>{
+    instances.forEach(([matrix,color,car],i)=>{
       mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tint.setHex(color))
+      car?.drawn.push(instance(mesh,i,matrix))
     })
     // A parked car's painted body throws its whole shadow; the detail inside and under it would only cost.
     const material=modelMaterial.get(geometry)

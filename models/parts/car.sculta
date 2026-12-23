@@ -55,6 +55,8 @@ def edge(k) = 2 * (k // 2) - 1
 def corner(t, q, v) = (q * cos(t) - v * sin(t), q * sin(t) + v * cos(t))
 def star(n, rr, w, a, b, hub=46, back=26) = extrude2d([corner(2 * pi * (i // 4) / n, hub + (rr - 14 - hub) * tip(i % 4), edge(i % 4) * (a + (b - a) * tip(i % 4))) for i in range(4 * n)], 0, 24) | rot(0, 90, 0) | move(w / 2 - back, 0, 0)
 def corners(m, u, axles, r) = both(union([m | move(u, a, r) for a in axles]))
+# That wheel on side s of the car (1 right, -1 left) as a group about its hub, for parkedCar.ts to spin and steer.
+def hub(name, m, s, u, a, r) = m | rot(0, 0, 90 - 90 * s) | move(s * u, a, r) | group(name, pivot=(s * u, a, r))
 def plate(y, z) = white(box(520, 14, 110, at=(0, y, z)))
 # A door mirror whose inner end is at half width u, a handle pressed out of the skin, and flaps behind the wheels.
 def mirrors(u, y, z, w=190, h=140) = paint(both(box(w, 120, h) | bevel(all, 36, 1) | rot(0, 0, -8) | move(u + w / 2 + 15, y, z))) | smooth(75)

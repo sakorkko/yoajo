@@ -42,9 +42,9 @@ export function createWalker():Walker{
   }
 }
 
-type Parked=Pick<Vehicle,'pos'|'angle'|'ride'>
+type Standing=Pick<Vehicle,'pos'|'angle'|'ride'>
 // Offset from the nearest point of the parked vehicle's footprint.
-export function carOffset(x:number,z:number,v:Parked){
+export function carOffset(x:number,z:number,v:Standing){
   const dx=x-v.pos.x,dz=z-v.pos.z
   const c=Math.cos(v.angle),s=Math.sin(v.angle)
   const {w,nose,tail,boom}=v.ride.box
@@ -58,7 +58,7 @@ export function carOffset(x:number,z:number,v:Parked){
   return cabin.d<thin.d?cabin:thin
 }
 
-function footHit(x:number,z:number,y?:number,v?:Parked){
+function footHit(x:number,z:number,y?:number,v?:Standing){
   if(v){
     const offset=carOffset(x,z,v),d=offset.d
     if(d<FOOT_RADIUS)return {nx:d?offset.x/d:0,nz:d?offset.z/d:0,depth:FOOT_RADIUS-d}
@@ -66,7 +66,7 @@ function footHit(x:number,z:number,y?:number,v?:Parked){
   return disc(x,z,FOOT_RADIUS,y)
 }
 
-export function footBlocked(x:number,z:number,y?:number,v?:Parked){
+export function footBlocked(x:number,z:number,y?:number,v?:Standing){
   return !!footHit(x,z,y,v)
 }
 
@@ -74,7 +74,7 @@ export function canExitCar(v:Pick<Vehicle,'speed'>){
   return Math.abs(v.speed)<EXIT_MAX_SPEED
 }
 
-export function canEnterCar(w:Walker,v:Parked){
+export function canEnterCar(w:Walker,v:Standing){
   return w.active&&carOffset(w.pos.x,w.pos.z,v).d<=ENTER_RANGE&&Math.abs(w.pos.y-v.pos.y)<3
 }
 
@@ -101,7 +101,7 @@ export function exitCar(w:Walker,v:Vehicle){
   return false
 }
 
-export function enterCar(w:Walker,v:Parked,force=false){
+export function enterCar(w:Walker,v:Standing,force=false){
   if(!w.active)return false
   if(!force&&!canEnterCar(w,v))return false
   w.active=false;w.vy=0;w.speed=0;w.sprint=false;w.grounded=true
@@ -113,7 +113,7 @@ function wrapAngle(a:number){
 }
 
 // Advance on-foot horizontal movement, wall sliding, ground following and jump physics.
-export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Parked){
+export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing){
   recover(w.pos,(x,z)=>footBlocked(x,z,w.pos.y,v))
   let f=input.forward,r=input.right
   const mag=Math.hypot(f,r)

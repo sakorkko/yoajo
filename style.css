@@ -388,4 +388,19 @@ dialog summary:hover,details[open]>summary{color:var(--accent)}
 #dial #drift path:first-child{--way:-1}#dial #drift path:last-child{--way:1}
 #dial :is(small,#odo){transition:opacity .2s}
 #dial:has(#drift.on) :is(small,#odo){opacity:0}
-@media(prefers-reduced-motion:reduce){#drift,#drift.on,#dial :is(small,#odo){transition:none}}
+/* Beside the car. */
+#drift[data-look=tag]{position:absolute;top:0;left:0;font-size:clamp(28px,2.9vw,44px);text-shadow:0 2px 8px #000b,0 0 2px #000}
+#drift[data-look=tag] i{margin-left:.22em;font-size:.72em}
+#drift[data-look=tag]::after{content:'';display:block;height:3px;margin-top:4px;background:var(--accent);box-shadow:0 1px 5px #000a;transform:scaleX(var(--left))}
+#drift[data-look=tag]:not(.on){opacity:0!important}
+#drift[data-look=tag]:is(.banked,.best,.lost)::after{opacity:0}
+/* At the top, with the light on the edges. */
+#drift[data-look=edge]{position:absolute;top:calc(var(--pad) - 6px + env(safe-area-inset-top));left:0;right:0;font-size:clamp(44px,4.9vw,76px);text-align:center;text-shadow:0 2px 12px #000a}
+#drift[data-look=edge] i{margin-left:.2em;font-size:.6em}
+#drift u{display:block;height:3px;width:2.4em;margin:3px auto 0;background:var(--accent);transform:scaleX(var(--left))}
+#drift:is(.banked,.best,.lost) u{opacity:0}
+#drift s{--way:-1;position:fixed;left:0;top:50vh;width:7px;height:64vh;margin-top:-32vh;background:linear-gradient(transparent,var(--accent) 30% 70%,transparent);box-shadow:0 0 26px 3px #56fff066;transform:scaleY(max(var(--angle)*var(--way)*-1,0));transition:transform .08s linear}
+#drift s:last-child{--way:1;left:auto;right:0}
+/* Under the buttons where they reach the middle. */
+@media(max-width:1024px){#drift[data-look=edge]{top:calc(var(--pad) + 50px + env(safe-area-inset-top));font-size:44px}}
+@media(prefers-reduced-motion:reduce){#drift,#drift.on,#drift s,#dial :is(small,#odo){transition:none}}

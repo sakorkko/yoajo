@@ -1,8 +1,9 @@
 import * as T from 'three/webgpu'
 import { acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, dot, exp, float, floor, fwidth, fract, hash as scatter, instanceIndex, length, max, mix, mod, normalize, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
-import { daylight, passTime, skylight } from './daytime.js'
+import { daylight, moonlight, passTime, skylight } from './daytime.js'
 import { only, snow, winter } from './season.js'
-import { air, beam, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, wet, wind as blow } from './weather.js'
+import { airlight } from './lights.js'
+import { air, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, wet, wind as blow } from './weather.js'
 
 // What each season's weather goes through. Clear skies are listed twice in summer, to come round twice as often.
 const COLD = ['clear', 'snow', 'blizzard', 'fog'] as const, WARM = ['clear', 'breeze', 'clear', 'rain', 'storm', 'mist'] as const
@@ -141,7 +142,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const h = max(0, d.y)
   const clear = smoothstep(.015, .22, h)
   const skyHorizon = uniform(CLEAR_NIGHT.horizon.clone())
-  const gradient = mix(mix(vec3(.001, .002, .013), vec3(.009, .027, .093), exp(h.mul(-4))), skyHorizon, exp(h.mul(-16)))
+  const gradient = mix(mix(vec3(.001, .002, .013), vec3(.009, .027, .093), exp(h.mul(-4))).mul(moonlight), skyHorizon, exp(h.mul(-16)))
 
   const cell = d.mul(104)
   const hash = fract(floor(cell).mul(vec3(.1031, .1030, .0973)))
@@ -189,16 +190,16 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
 
   const dist = length(d.sub(vec3(moonAt.clone().normalize())))
   const shine = vec3(.48, .70, 1)
-  const halo = shine.mul(exp(dist.mul(-52)).mul(.36).add(exp(dist.mul(-7)).mul(.085))).mul(starVis.mul(.75).add(.25))
+  const halo = shine.mul(exp(dist.mul(-52)).mul(.36).add(exp(dist.mul(-7)).mul(.085))).mul(starVis.mul(.75).add(.25)).mul(moonlight)
   const limb = fwidth(dist)
   const disc = smoothstep(limb.negate().add(.017), limb.add(.017), dist).oneMinus()
-  const moon = disc.mul(vec3(1, 1.09, 1.2)).mul(noiseAt(d.xz.mul(360)).mul(.68).add(.72)).mul(starVis.mul(.85).add(.15))
+  const moon = disc.mul(vec3(1, 1.09, 1.2)).mul(noiseAt(d.xz.mul(360)).mul(.68).add(.72)).mul(starVis.mul(.85).add(.15)).mul(smoothstep(.5, 1, moonlight))
 
   const flow = d.xz.div(h.add(.09)).mul(vec2(1.7, 4.1)).sub(vec2(drift, 0))
   const p = flow.add(vec2(0, noiseAt(flow.mul(.56)).mul(1.6)))
   const mist = noiseAt(p).mul(.48).add(noiseAt(p.mul(2.15)).mul(.28)).add(noiseAt(p.mul(4.6)).mul(.16)).add(noiseAt(p.mul(10.2)).mul(.08))
   const veil = smoothstep(cloudFloor, cloudFloor.add(.39), mist).mul(smoothstep(.01, .14, h))
-  const cloud = vec3(.032, .054, .107).add(shine.mul(.21).mul(exp(dist.mul(-4))))
+  const cloud = vec3(.032, .054, .107).add(shine.mul(.21).mul(exp(dist.mul(-4)))).mul(moonlight)
 
   const zenith = uniform(new T.Color()), sunTint = uniform(new T.Color())
   // The reflection probe sees the ground below the horizon, where the sky itself must meet the fog.
@@ -222,7 +223,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const lightAt = mix(vec2(moonAt.x, moonAt.z).mul(.0104), sunWay.xz, daylight)
   const facing = clamp(body.sub(broad(lump.add(lightAt.mul(.35)))).mul(2.6), -.5, .5)
   const thick = smoothstep(level.add(.06), level.add(mix(.42, .75, pile)), heap)
-  const crown = mix(mix(skyHorizon, vec3(.03, .045, .08), .45).add(shine.mul(exp(dist.mul(-3)).mul(.22)).mul(dark.oneMinus())), mix(skyHorizon, vec3(1), dark.mul(-1.6).add(.8).max(0)), daylight)
+  const crown = mix(mix(skyHorizon, vec3(.03, .045, .08).mul(moonlight), .45).add(shine.mul(exp(dist.mul(-3)).mul(.22)).mul(dark.oneMinus()).mul(moonlight)), mix(skyHorizon, vec3(1), dark.mul(-1.6).add(.8).max(0)), daylight)
   const belly = mix(skyHorizon.mul(mix(.5, .2, dark)), mix(zenith, skyHorizon, mix(.85, .1, dark)).mul(mix(.7, .42, dark)), daylight)
   const underside = mix(crown, belly, clamp(thick.mul(mix(.75, 1, pile)).sub(facing.mul(mix(1.3, .5, dark))), 0, 1))
   // Under a closed ceiling the far edge of the sky stays light.
@@ -289,8 +290,9 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   flakes.scaleNode = vec2(grain.add(long.mul(active)), grain)
   flakes.rotationNode = atan(smear.y, smear.x)
   const away = length(beside)
-  flakes.colorNode = air.rgb.add(beam(flakeAt)).min(1.1)
-  flakes.opacityNode = smoothstep(.5, .08, length(uv().sub(.5))).mul(snowAlpha).mul(grain.div(grain.add(long)).pow(.6)).mul(smoothstep(.5, 2.4, away)).mul(smoothstep(27, 20, away))
+  const light = airlight(flakeAt)
+  flakes.colorNode = light
+  flakes.opacityNode = smoothstep(.5, .08, length(uv().sub(.5))).mul(snowAlpha).mul(grain.div(grain.add(long)).pow(.6)).mul(smoothstep(.5, 2.4, away)).mul(smoothstep(27, 20, away)).mul(light.g.mul(5).min(1))
   const snowfall = new T.Sprite(flakes)
   snowfall.count = MAX_FLAKES
   snowfall.frustumCulled = false
@@ -309,14 +311,14 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     const look = k && k * (1 + +winter + now.sky.r + now.sky.b + now.sunI + now.cloudAlpha - now.gloom)
     if (Math.abs(look - mirrored) < (k % 1 ? .4 : .05) && (k || !mirrored)) return
     mirrored = look
-    const drifted = drift.value, flashed = flash.value
-    flash.value = bow.value = 0
+    const drifted = drift.value, flashed = flash.value, moon = moonlight.value
+    flash.value = bow.value = 0; moonlight.value = 1
     if (!k) drift.value = 0
     show(k ? now : CLEAR_NIGHT)
     auroraLevel.value = 0; probing.value = 1
     groundTint.value.copy(now.ground).multiplyScalar(winter ? .75 : .45)
     pmrem.fromScene(probe, 0, .1, 10, { size: 128, renderTarget: reflection })
-    probing.value = 0; drift.value = drifted; flash.value = flashed
+    probing.value = 0; drift.value = drifted; flash.value = flashed; moonlight.value = moon
   }
   function show(state: WeatherState) {
     cloudFloor.value = state.cloudFloor
@@ -332,7 +334,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   let drop = 0, wind = 0, swayT = 0
   function update(camera: T.Camera, dt: number) {
     passTime(dt)
-    const k = daylight.value
+    const k = daylight.value, moon = moonlight.value
     weatherClock += dt
     drift.value += dt * (.009 + Math.max(0, now.wind - .4) * .0035)
     if (season !== winter) { season = winter; snapNext = true }
@@ -346,6 +348,10 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     snapNext = false
     const [dark, bright] = cur, sunny = sunAt[winter ? 'winter' : 'summer']
     mixState(dark, bright, k, now)
+    // Kaamos is the night's look without its light, so a weather needs no looks of its own for it.
+    now.horizon.multiplyScalar(moon)
+    now.fillI *= moon
+    scene.environmentIntensity = moon
     zenith.value.copy(bright.sky)
     sunTint.value.copy(bright.moon)
     sunWay.value.copy(sunny).normalize()
@@ -372,7 +378,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
       sun.shadow.camera.updateProjectionMatrix()
     }
-    sunlight.value.copy(lamp.moon).multiplyScalar(lamp.sunI * Math.abs(1 - 2 * k))
+    sunlight.value.copy(lamp.moon).multiplyScalar(lamp.sunI * moon * Math.abs(1 - 2 * k))
     // Only separate clouds cast shadows one can tell apart.
     dapple.value = winter ? 0 : .72 * k * T.MathUtils.smoothstep(now.pile, .1, .5) * (1 - T.MathUtils.smoothstep(now.pile, .55, .85))
     fill.color.copy(now.sky)
@@ -383,7 +389,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     }
     fill.color.lerp(FLASH, flashing * .6)
     fill.intensity = now.fillI + flashing * (1.5 - .5 * k)
-    air.value.lerpColors(NIGHT_AIR, DAY_AIR, k).multiplyScalar(1 - .4 * now.gloom * k).lerp(FLASH, flashing * .5)
+    air.value.lerpColors(NIGHT_AIR, DAY_AIR, k).multiplyScalar(moon * (1 - .4 * now.gloom * k)).lerp(FLASH, flashing * .5)
     skylight.value.lerpColors(bright.horizon, bright.sky, .4).multiplyScalar(.6 * k)
     drop += dt * now.fall
     wind += dt * now.wind * 1.7

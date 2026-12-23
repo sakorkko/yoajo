@@ -3,6 +3,8 @@ import { cos, dot, exp, length, mix, sin, smoothstep, uniform, uv, vec3 } from '
 import { puffs } from './puffs.js'
 import { cover, groundHeight, ploughed } from './surfaces.js'
 import { only, winter } from './season.js'
+import { moonlight } from './daytime.js'
+import { airlight } from './lights.js'
 import type { Vehicle } from './driving.js'
 import type { Contact } from './trails.js'
 
@@ -26,7 +28,7 @@ export function createSnowFx(scene: T.Scene) {
     return {
       position: pos,
       scale: meta.x.mul(t.mul(1.75).add(.7)),
-      color: mix(vec3(.84, .89, .97), uTailCol, tailGlow),
+      color: mix(vec3(.84, .89, .97).mul(airlight(pos).max(moonlight)), uTailCol, tailGlow),
       opacity: puff.mul(wisp).mul(fade).mul(meta.z),
     }
   })

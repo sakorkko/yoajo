@@ -6,7 +6,7 @@ import {loadCar,models} from './models.js'
 import {region,world as everywhere,blocked,cover,groundHeight,onStream,piled,onGravel} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
-import {day,daylight,fadeAll,setDay} from './daytime.js'
+import {daylight,fadeAll,moonlight,setTime,time,times} from './daytime.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
@@ -49,11 +49,11 @@ import {find,has,whenFound,type Secret} from './secrets.js'
 import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
-import {buildingLights,lighting} from './lights.js'
+import {buildingLights,lighting,shine} from './lights.js'
 import {atmosphere,windSpeed} from './atmosphere.js'
 import {createLightning} from './lightning.js'
 import {createDrift} from './drift.js'
-import {rain,shine,strikes,wet,wind} from './weather.js'
+import {rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
 import {addMist} from './mist.js'
 import {mirrors} from './wetness.js'
@@ -455,6 +455,9 @@ function copyLamp(from:T.PointLight|T.SpotLight|undefined,to:T.PointLight|T.Spot
   if(from instanceof T.SpotLight&&to instanceof T.SpotLight){
     to.angle=from.angle;to.penumbra=from.penumbra
     from.target.getWorldPosition(to.target.position)
+    // Without a moon to drive by the headlights are on full beam.
+    const full=1-moonlight.value
+    to.distance*=1+2*full;to.decay*=1-.25*full;to.target.position.y+=.75*full
   }
 }
 function syncLamps(){
@@ -889,7 +892,7 @@ function setSeason(on:boolean){
   if(stranded)move(v.pos.x,v.pos.z)
 }
 setting('season',winter,setSeason)
-setting('daytime',!day,night=>setDay(!night))
+el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=times[i]===time;input.onchange=()=>setTime(times[i])})
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
 el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
@@ -1112,7 +1115,7 @@ function render(dt:number){
   if(!tuning)soundWeather(mounted)
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
-  softbox.intensity=(tuning?135:42)*(1-.8*daylight.value);softbox.distance=8
+  softbox.intensity=(tuning?135:42*(.2+.8*moonlight.value))*(1-.8*daylight.value);softbox.distance=8
   flashSpeeders(dt,v,softbox)
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sky.offset)

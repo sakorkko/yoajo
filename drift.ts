@@ -1,9 +1,10 @@
 import * as T from 'three/webgpu'
 import {attribute,cameraPosition,cos,cross,dot,float,hash,instanceIndex,length,mix,mod,normalize,positionGeometry,positionWorld,sin,smoothstep,time,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {airlight} from './lights.js'
 import {puffs,ring} from './puffs.js'
 import {only,winter} from './season.js'
 import {cover,groundHeight,onGravel,ploughed} from './surfaces.js'
-import {air,beam,blown,gustAt,noiseAt,rain,wet,wind} from './weather.js'
+import {blown,gustAt,noiseAt,rain,wet,wind} from './weather.js'
 
 // What the wind carries. In summer leaves and pollen fly round the camera, and gusts lift dust off dry gravel. In winter
 // snow snakes low across the roads and blows off the snowbanks and roofs. It all goes towards +x, as the wind does.
@@ -33,7 +34,7 @@ export function createDrift(scene:T.Scene,roofs:[x:number,y:number,z:number][]){
     const a=normalize(vec3(cos(t),sin(t.mul(.7)).mul(.8),sin(t))),b=normalize(cross(a,vec3(sin(t.mul(1.3)),cos(t.mul(1.1)),.4)))
     const near=length(at.sub(cameraPosition)),size=seed(6).mul(.05).add(.055).mul(float(instanceIndex).lessThan(leafy.mul(LEAVES)).select(1,0))
     leaf.positionNode=at.add(a.mul(positionGeometry.x).add(b.mul(positionGeometry.y)).mul(size))
-    leaf.colorNode=varying(mix(vec3(.17,.27,.05),vec3(.62,.48,.09),smoothstep(.45,.75,seed(7))).mul(air.rgb.add(beam(at).mul(.8))).mul(sin(t.mul(1.7)).mul(.25).add(.85)))
+    leaf.colorNode=varying(mix(vec3(.17,.27,.05),vec3(.62,.48,.09),smoothstep(.45,.75,seed(7))).mul(airlight(at)).mul(sin(t.mul(1.7)).mul(.25).add(.85)))
     const q=uv().sub(.5).mul(2)
     leaf.opacityNode=smoothstep(0,.12,q.x.mul(q.x).oneMinus().mul(.55).sub(q.y.abs())).mul(varying(smoothstep(.8,2,near).mul(smoothstep(23,18,near))))
   }
@@ -41,7 +42,7 @@ export function createDrift(scene:T.Scene,roofs:[x:number,y:number,z:number][]){
   const mote=new T.SpriteNodeMaterial({transparent:true,depthWrite:false})
   {
     const t=time.mul(.5).add(seed(5).mul(40)),at=flying(float(.22),vec3(sin(t),sin(t.mul(.8)).mul(.6),cos(t.mul(.7))))
-    const near=length(at.sub(cameraPosition)),light=air.mul(.9).add(beam(at))
+    const near=length(at.sub(cameraPosition)),light=airlight(at)
     mote.positionNode=at
     mote.scaleNode=seed(6).mul(.012).add(.012)
     mote.colorNode=varying(light.mul(vec3(1,.95,.7)))
@@ -51,12 +52,12 @@ export function createDrift(scene:T.Scene,roofs:[x:number,y:number,z:number][]){
 
   // `meta` ends in whether it is snow.
   const {mesh:blowing,emit,tick,flush}=puffs(scene,PUFFS,({spawn,velocity,meta,age,t})=>{
-    const at=spawn.add(velocity.mul(age)),near=length(at.sub(cameraPosition)),q=uv().sub(.5),own=meta.y.mul(200)
+    const at=spawn.add(velocity.mul(age)),light=airlight(at),near=length(at.sub(cameraPosition)),q=uv().sub(.5),own=meta.y.mul(200)
     const wisp=noiseAt(q.mul(3.4).add(own).sub(vec2(t.mul(.8),0))).mul(.65).add(noiseAt(q.mul(8).add(own.mul(2))).mul(.35))
     return {
       position:at,scale:meta.x.mul(t.mul(2.2).add(.6)),
-      color:varying(mix(vec3(.62,.53,.42),vec3(1,1,1),meta.w).mul(air.rgb.add(beam(at).mul(.7)))),
-      opacity:smoothstep(.5,.05,length(q)).mul(smoothstep(.2,.75,wisp)).mul(varying(smoothstep(0,.15,t).mul(smoothstep(1,.35,t)).mul(meta.z).mul(smoothstep(1.2,4.5,near)))),
+      color:varying(mix(vec3(.62,.53,.42),vec3(1,1,1),meta.w).mul(light)),
+      opacity:smoothstep(.5,.05,length(q)).mul(smoothstep(.2,.75,wisp)).mul(varying(smoothstep(0,.15,t).mul(smoothstep(1,.35,t)).mul(meta.z).mul(smoothstep(1.2,4.5,near)).mul(light.g.mul(5).min(1)))),
     }
   })
 
@@ -72,10 +73,10 @@ export function createDrift(scene:T.Scene,roofs:[x:number,y:number,z:number][]){
     const {x:u,z:v}=positionWorld,run=u.sub(blown.mul(1.15))
     const sideways=v.add(sin(u.mul(.33).sub(blown.mul(.12))).mul(.45)).add(noiseAt(vec2(run.mul(.16),v.mul(.3))).mul(1.6))
     const streak=noiseAt(vec2(run.mul(.17),sideways.mul(1.5))).mul(.5).add(noiseAt(vec2(run.mul(.5),sideways.mul(4.3))).mul(.27)).add(noiseAt(vec2(run.mul(1.5),sideways.mul(13))).mul(.23))
-    const q=uv(),near=length(positionWorld.sub(cameraPosition))
-    snake.colorNode=air.mul(1.08).add(beam(positionWorld).mul(.6))
+    const q=uv(),near=length(positionWorld.sub(cameraPosition)),light=airlight(positionWorld)
+    snake.colorNode=light
     snake.opacityNode=smoothstep(.42,.86,streak).mul(smoothstep(0,.25,q.x)).mul(smoothstep(1,.75,q.x)).mul(smoothstep(0,.3,q.y)).mul(smoothstep(1,.7,q.y))
-      .mul(varying(smoothstep(0,.2,t).mul(smoothstep(1,.75,t)))).mul(snaking).mul(smoothstep(1.5,5,near)).mul(.72)
+      .mul(varying(smoothstep(0,.2,t).mul(smoothstep(1,.75,t)))).mul(snaking).mul(smoothstep(1.5,5,near)).mul(light.g.mul(5).min(1)).mul(.72)
   }
   const snaky=add(new T.Mesh(strip,snake),SNAKES,true)
   // Snow lies on the ground first, and what flies over it is drawn after.

@@ -1,11 +1,11 @@
 import * as T from 'three/webgpu'
-import {cameraPosition,diffuseColor,distance,float,instancedBufferAttribute,materialColor,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,smoothstep,texture,uniform,uv,varying,vec2,vec4} from 'three/tsl'
+import {cameraPosition,diffuseColor,distance,dot,exp,float,instancedBufferAttribute,materialColor,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,smoothstep,texture,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Vehicle} from './driving.js'
-import {daylight,fade,night} from './daytime.js'
+import {daylight,fade,moonlight,night} from './daytime.js'
 import {bounds,paint} from './stage.js'
 import type {Contact} from './trails.js'
 import {winter} from './season.js'
-import {wet} from './weather.js'
+import {air,wet} from './weather.js'
 
 // Right-hand headlamp and tail-lamp centres of each car the player can drive, in glb space.
 const lampsAt={
@@ -25,6 +25,21 @@ export const murk=uniform(0)
 
 /** The lamps of buildings, which `lighting` shows a few at a time: a light in the scene costs every pixel on the screen, however far off it is. Add to these, never to the scene. */
 export const buildingLights:T.PointLight[]=[]
+
+/** The player's headlights as reflectors see them. */
+export const lampAt=uniform(new T.Vector3()),lampDir=uniform(new T.Vector3())
+// The nearest street lamps: where, and how bright from 0 to 1.
+const street=Array.from({length:3},()=>uniform(new T.Vector4()))
+const lampLight=uniform(new T.Color(0))
+/** Tells `headlight` how the ride's lamps shine now. */
+export const shine=([lamp]:T.SpotLight[])=>{lampLight.value.copy(lamp.color).multiplyScalar(Math.min(1,lamp.intensity/50))}
+/** The headlights' light on something small in the air at `p`. */
+export const headlight=(p:T.Node<'vec3'>)=>{
+  const ray=p.sub(lampAt),far=ray.length()
+  return lampLight.rgb.mul(smoothstep(.8,.97,dot(ray.div(far.max(.1)),lampDir))).mul(exp(far.mul(-.055)))
+}
+/** All the light on something small in the air at `p` that has no shading, such as a snowflake: the sky's, the headlights' and the street lamps'. */
+export const airlight=(p:T.Node<'vec3'>)=>street.reduce((sum,lamp)=>sum.add(vec3(1,.66,.33).mul(lamp.w).mul(smoothstep(20,2,distance(p,lamp.xyz))).mul(night)),air.rgb.add(headlight(p))).min(1.1).toVarying()
 
 export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T.MeshStandardNodeMaterial[],coupes:Partial<Record<keyof typeof lampsAt,T.Object3D>>={}){
   const glow=paint(128,128,c=>{
@@ -173,7 +188,9 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
       for(let i=0;i<3;i++){
         const p=lamps[top[i]]
         lights[i].position.copy(p)
-        lights[i].intensity=155*(1-daylight.value)*T.MathUtils.smoothstep(29-focus.distanceTo(p),0,13)
+        const share=T.MathUtils.smoothstep(29-focus.distanceTo(p),0,13)
+        lights[i].intensity=155*(1-daylight.value)*share
+        street[i].value.set(p.x,p.y,p.z,share)
       }
       const order=buildingLights.map(light=>({light,d:light.position.distanceTo(focus)})).sort((a,b)=>a.d-b.d)
       for(const [i,shown] of near.entries()){

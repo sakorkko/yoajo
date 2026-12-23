@@ -1,7 +1,9 @@
 import * as T from 'three/webgpu'
-import {cameraPosition,dot,faceDirection,mix,normalWorld,normalize,positionWorld,smoothstep,step,texture,uniform,vec3,vec4} from 'three/tsl'
+import {cameraPosition,dot,faceDirection,mix,normalWorld,normalize,positionWorld,smoothstep,step,texture,vec3,vec4} from 'three/tsl'
 import data from './signs.json' with {type:'json'}
 import {bridgeHeight} from './bridge.js'
+import {moonlight} from './daytime.js'
+import {lampAt,lampDir} from './lights.js'
 import {paint} from './stage.js'
 import {groundHeight,onGrass} from './surfaces.js'
 
@@ -253,9 +255,6 @@ function face(text:string):Face{
   throw new Error('No such sign: '+text)
 }
 
-/** The player's headlights as reflectors see them. */
-export const lampAt=uniform(new T.Vector3()),lampDir=uniform(new T.Vector3())
-
 type Standing={foot:T.Vector3,yaw:number,boards:string[],hung?:boolean,road?:number}
 const standing:Standing[]=[]
 /** Has `addSigns` draw a post of boards, written as in signs.json, that faces local +z when turned by `yaw`. Boards that are `hung` have no post, and `foot` is their lower edge. */
@@ -369,7 +368,7 @@ export function addSigns(scene:T.Scene,drawings:HTMLImageElement){
   const ray=positionWorld.sub(lampAt),far=ray.length(),to=ray.div(far)
   const glint=smoothstep(.86,.97,dot(to,lampDir)).mul(smoothstep(170,25,far)).mul(smoothstep(.93,.995,dot(normalize(positionWorld.sub(cameraPosition)),to)))
   material.colorNode=vec4(mix(vec3(.34,.36,.38),drawn.rgb,front),drawn.a)
-  material.emissiveNode=drawn.rgb.mul(front).mul(glint.mul(.75).add(.015))
+  material.emissiveNode=drawn.rgb.mul(front).mul(glint.mul(.75).add(moonlight.mul(.015)))
   const steel=new T.MeshStandardMaterial({color:0x929da2,roughness:.6,metalness:.2})
   const tube=new T.CylinderGeometry(.03,.03,1,8,1,true),posts=new T.BufferGeometry(),count=tube.attributes.position.count
   const at=new Float32Array(poles.length*count*3),normal=new Float32Array(at.length),index:number[]=[]

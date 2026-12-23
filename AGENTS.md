@@ -23,7 +23,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 - `weather.ts` holds the weather as uniforms, 0 to 1: `rain`, `wet`, `mist`, `wind`, `gloom` (dark clouds) and `flash`. `atmosphere.ts` sets them every frame from its presets, by night (`PRESETS`, `NIGHTS`) and by day (`DAY`, `DAYS`); `lightning.ts` sets `flash`. All else only reads them, so the parts agree. An effect stays in the scene and scales with them, and one that is at 0 is hidden or skips its work in an `If`.
 - `?weather=storm`, or `setWeather('storm')` from `atmosphere.ts` in the page, holds one kind: clear, breeze, rain, storm or mist in summer; clear, snow, blizzard or fog in winter.
-- Weather adds no lights. What flies in the air is lit by `air` (the sky's light) and `beam` (the headlights). Particles go through `puffs.ts`; blotches come from `noiseAt`, or from `relief` in `wetness.ts` where scripts must read the same ones.
+- Weather adds no lights. What flies in the air takes its light from `airlight(p)` in `lights.ts`: the sky's, the headlights' and the street lamps'. Particles go through `puffs.ts`; blotches come from `noiseAt`, or from `relief` in `wetness.ts` where scripts must read the same ones.
 - `mist.ts` owns `scene.fogNode`, the fog of every material: the even haze of `scene.fog` and the mist that lies low, from a map of the land's height and dampness. A material with `fog:false` has neither.
 - `wetness.ts`: a new road surface goes through `soak`, grass and bare land multiply their colour by `dim`, and paint or stone laid on a road goes through `rinse`. `puddle` tells scripts where water stands.
 - `rain.ts` keeps rain out from under bridge decks and the roofs on posts that `landmarks.ts` lists. `drift.ts` is what the wind carries: leaves, pollen, dust and blowing snow. `spray.ts` is the water off the tyres.
@@ -44,6 +44,10 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `public/space/` holds its pictures: three satellite squares per season and time of day, in the colours the game's own ground has from above, so a clear change to the ground's or the light's colours calls for new ones; and grey tiles (`<i>_<j>.avif`, 2048 m) of the aerial photo's brightness, which the satellite picture colours. New land needs its tiles, and `ROWS` in `arrival.ts` lists them.
 - `nearby.ts` attaches what stands within 731 m. During the fall it sends 1.5 MB a frame, since a whole new place in one frame stops the screen for half a second.
 - Depth is reversed (`main.ts`), 1 at the camera and 0 far away. A `vertexNode` that pins something to the far plane must follow `renderer.reversedDepthBuffer`, as the sky does.
+
+## Time of day
+
+- `daytime.ts` holds the three times of day. Kaamos is a night: `day` is false and `night` is 1, so what is lit at night is lit in it. Its darkness is one uniform, `moonlight`, and `atmosphere.ts` scales every weather's night look by it, so a new weather needs no kaamos look. What gives off moonlit colour of its own (`emissiveNode`, unlit and sprite materials) must multiply it by `moonlight`, or take its light from `airlight` in `lights.ts` if lamps and headlights should light it.
 
 ## Player mode
 

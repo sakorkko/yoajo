@@ -1,12 +1,12 @@
 import * as T from 'three/webgpu'
 import {cameraPosition,cross,float,floor,fract,hash,instanceIndex,int,ivec2,length,max,min,mix,mod,normalize,positionGeometry,sin,smoothstep,step,texture,textureLoad,uint,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
-import {daylight} from './daytime.js'
+import {daylight,moonlight} from './daytime.js'
 import {altitude} from './elevation.js'
 import {landmarks,roofs} from './landmarks.js'
-import {buildingLights} from './lights.js'
+import {buildingLights,headlight} from './lights.js'
 import {cover,groundHeight,inside} from './surfaces.js'
 import town from './town.js'
-import {beam,blown,flash,gustAt,rain,wind} from './weather.js'
+import {blown,flash,gustAt,rain,wind} from './weather.js'
 
 // Falling rain around the camera: streaks, splashes on the ground, sheets of rain drifting by in a storm and drops on
 // the lens. All of it is worked out from uniforms in the shaders; only the heights below go to the GPU, now and then.
@@ -79,7 +79,7 @@ function heights(){
     },
   }
 }
-/** Puts the rain in the scene, lit by the headlights as `beam` has them, the current ride's `rear` lamps and the street lamps, and returns what moves it on each frame, once the camera and the lamps are in place. With `lens` the camera looks out from the vehicle itself, and drops land on it; `spare` leaves out most of the rest. */
+/** Puts the rain in the scene, lit by the headlights as `headlight` has them, the current ride's `rear` lamps and the street lamps, and returns what moves it on each frame, once the camera and the lamps are in place. With `lens` the camera looks out from the vehicle itself, and drops land on it; `spare` leaves out most of the rest. */
 export function createRain(scene:T.Scene,streetLamps:T.Vector3[],rear:T.PointLight[]){
   const ground=heights(),sky=uniform((scene.fog as T.FogExp2).color)
   // `fallen` is how far the rain has come down, `speed` how fast, and `motion` is the camera's own speed.
@@ -91,7 +91,7 @@ export function createRain(scene:T.Scene,streetLamps:T.Vector3[],rear:T.PointLig
   const lamps=[...streetLamps.map(at=>({at,color:new T.Color(0xffc285),intensity:155,reach:27})),...buildingLights.map(l=>({at:l.position,color:l.color,intensity:l.intensity,reach:l.distance}))]
   const falloff=(d:Float,reach:Float)=>d.div(reach).pow(4).oneMinus().max(0).pow(2)
   function lit(p:Vec3){
-    let sum:Vec3=beam(p).mul(.7).add(flash.mul(.7))
+    let sum:Vec3=headlight(p).mul(.7).add(flash.mul(.7))
     points.forEach(({at,color,reach},i)=>{
       const to=p.sub(at),d=length(to).max(.6),light=color.div(d.mul(d)).mul(falloff(d,reach))
       // Lamps on posts and under canopies shine down.
@@ -101,8 +101,9 @@ export function createRain(scene:T.Scene,streetLamps:T.Vector3[],rear:T.PointLig
   }
   // The colour and the strength of something as clear as water: the sky's light, and what the lamps add.
   function shine(p:Vec3,own:number,share=1){
-    const light=lit(p).mul(share),bright=max(light.x,light.y,light.z).min(1.2)
-    return varying(vec4(sky.mul(1.25).add(.015).mul(own).add(light).div(bright.add(own)),bright.add(own)))
+    // On the black of kaamos a drop that no lamp reaches would only darken what is behind it.
+    const sheen=moonlight.mul(.8).add(.2).mul(own),light=lit(p).mul(share),bright=max(light.x,light.y,light.z).min(1.2)
+    return varying(vec4(sky.mul(1.25).add(moonlight.mul(.015)).mul(sheen).add(light).div(bright.add(sheen)),bright.add(sheen)))
   }
   const layer=(count:number,material:T.MeshBasicNodeMaterial)=>{
     const quad=new T.InstancedBufferGeometry(),plane=new T.PlaneGeometry()
@@ -193,7 +194,7 @@ export function createRain(scene:T.Scene,streetLamps:T.Vector3[],rear:T.PointLig
     material.vertexNode=vec4(place.add(corner.mul(2).mul(size).mul(vec2(float(1).div(aspect),1.12))),.5,1)
     const q=uv().sub(.5).mul(2),r=length(q.add(vec2(sin(q.y.mul(3).add(varying(luck(7)).mul(6))).mul(.12),0)))
     material.colorNode=sky.mul(mix(float(1.5),float(.18),smoothstep(-.55,.6,q.y))).add(flash.mul(.4))
-    material.opacityNode=smoothstep(1,.72,r).mul(r.mul(r).mul(.4).add(.22)).mul(varying(smoothstep(0,.03,life).mul(smoothstep(1,.7,life)))).mul(step(.02,rain))
+    material.opacityNode=smoothstep(1,.72,r).mul(r.mul(r).mul(.4).add(.22)).mul(moonlight.mul(.6).add(.4)).mul(varying(smoothstep(0,.03,life).mul(smoothstep(1,.7,life)))).mul(step(.02,rain))
     const made=layer(DROPS,material)
     made.mesh.renderOrder=1000
     return made

@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {dot,exp,floor,fract,length,sin,smoothstep,texture,time,uniform,vec3} from 'three/tsl'
+import {floor,fract,sin,texture,time,uniform,vec3} from 'three/tsl'
 
 // The weather as shaders and scripts read it. atmosphere.ts sets these every frame from its presets; everything else only
 // reads them. All run from 0 to 1 and change smoothly, so an effect is always in the scene and only scales with them.
@@ -45,18 +45,4 @@ noise.needsUpdate=true
 export const noiseAt=(p:T.Node<'vec2'>)=>{
   const i=floor(p),f=fract(p)
   return texture(noise,i.add(f.mul(f).mul(f.mul(-2).add(3))).add(.5).div(256)).r
-}
-
-const lampAt=uniform(new T.Vector3()),lampWay=uniform(new T.Vector3(0,0,-1)),lampLight=uniform(new T.Color(0))
-/** The headlights' light on something small in the air at `p`. */
-export const beam=(p:T.Node<'vec3'>)=>{
-  const to=p.sub(lampAt),far=length(to)
-  return lampLight.mul(smoothstep(.8,.97,dot(to,lampWay).div(far.max(.1)))).mul(exp(far.mul(-.055)))
-}
-/** Tells `beam` where the ride's headlights are and how they shine now. A single one comes first. */
-export function shine([one,two]:T.SpotLight[]){
-  lampLight.value.copy(one.color).multiplyScalar(Math.min(1,one.intensity/50))
-  lampAt.value.copy(one.position)
-  if(two.intensity)lampAt.value.lerp(two.position,.5)
-  lampWay.value.subVectors(one.target.position,one.position).normalize()
 }

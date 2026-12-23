@@ -31,6 +31,8 @@ import type {RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
 import {addPeople} from './peopleModel.js'
 import {trials} from './trials.js'
+import {drifting} from './driftHud.js'
+import {dial} from './driftDial.js'
 import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
 import {addSigns} from './signs.js'
@@ -202,7 +204,7 @@ const eggs=addEggs(scene,models,move)
 // The trials' gates and ghost and the speed cameras' flash come after this: they stay lit by day.
 fadeAll(scene)
 const flashSpeeders=addSpeedCameras(scene,models)
-const trial=trials(scene,move)
+const trial=trials(scene,move),scoreDrift=drifting(dial)
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
 // The rides in the garage. One left standing in the town comes back when the garage gives another.
@@ -1031,6 +1033,7 @@ function render(dt:number){
   trial.update(tuning&&played?0:dt,v,input,camera)
   const locked=Boolean(trial.target())
   if(locked!==trialLocked){trialLocked=locked;photoBtn.disabled=locked}
+  if(!tuning)scoreDrift(dt,v,camera,locked||replaying||abduction.dead)
   // Loaded ahead, so that climbing in takes no wait.
   if(walker.active){
     let next:Parked|undefined,d=12

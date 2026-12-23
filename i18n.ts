@@ -48,6 +48,7 @@ const en={
   controlsTractor:keys('W: accelerate • S: brake, reverse • A D: steer • Space: handbrake • Shift: raise the bucket • F: get out • H: horn • R: return to road'),
   promptKick:'<kbd>W</kbd> Kick <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Shift</kbd> Hurry <kbd>Space</kbd> Brake <kbd>F</kbd> Exit <kbd>M</kbd> Map <kbd>K</kbd> Keys',
   controlsKick:keys('W: kick • S: brake • A D: steer • Shift: kick faster • F: get off • H: horn • R: return to road'),
+  driftBest:'Best drift<span>Winter <b>{0}</b></span><span>Summer <b>{1}</b></span>',
   secrets:'Secrets found {0}/{1} • Gnomes {2}/{3}',bathe:'<kbd>F</kbd> Climb in the tub',getUp:'<kbd>F</kbd> Climb out',
   loading:'Loading',downloading:'Downloading',planting:'Planting trees',paving:'Paving roads',placing:'Placing buildings',adding:'Adding traffic',warming:'Warming up',
 }
@@ -94,6 +95,7 @@ const fi:Record<Key,string>={
   controlsTractor:keys('W: kaasuta • S: jarruta, peruuta • A D: ohjaa • Välilyönti: käsijarru • Shift: nosta kauha • F: nouse ulos • H: torvi • R: takaisin tielle'),
   promptKick:'<kbd>W</kbd> Potki <kbd>A</kbd><kbd>D</kbd> Ohjaa <kbd>Shift</kbd> Vauhtia <kbd>Välilyönti</kbd> Jarru <kbd>F</kbd> Pois <kbd>M</kbd> Kartta <kbd>K</kbd> Näppäimet',
   controlsKick:keys('W: potki • S: jarruta • A D: ohjaa • Shift: potki nopeammin • F: nouse pois • H: torvi • R: takaisin tielle'),
+  driftBest:'Paras luisu<span>Talvi <b>{0}</b></span><span>Kesä <b>{1}</b></span>',
   secrets:'Salaisuuksia löydetty {0}/{1} • Tonttuja {2}/{3}',bathe:'<kbd>F</kbd> Astu paljuun',getUp:'<kbd>F</kbd> Nouse paljusta',
   loading:'Ladataan',downloading:'Ladataan',planting:'Istutetaan puita',paving:'Päällystetään teitä',placing:'Rakennetaan taloja',adding:'Lisätään liikennettä',warming:'Lämmitellään',
 }

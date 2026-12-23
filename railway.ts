@@ -2,13 +2,16 @@ import * as T from 'three/webgpu'
 import {float} from 'three/tsl'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
+import {crossing,underpass} from './ditches.js'
+import {handover} from './strips.js'
 import {paint} from './stage.js'
 import {frost} from './season.js'
 import type {Deck,Solid} from './collide.js'
 import town from './town.js'
 
 // The Oulu–Rovaniemi railway past Tervola station: the main line south to north, its siding and the yard track as in OSM.
-// Siltatie runs under it and Kaisajoki too; no road in the game crosses it on the level.
+// Siltatie runs under it and Kaisajoki too. North of the town only what lies within sight of Nelostie is drawn, up to where
+// Ossauksentie crosses over it.
 type Station={x:number,z:number,nx:number,nz:number,along:number,y:number,bridged:boolean}
 
 // The two bridges from OSM, south to north along the main line. `s` runs along a bridge from its middle and `o` to the
@@ -23,6 +26,7 @@ const bridges=[
   return {...rest,x:(x+u)/2,z:(z+v)/2,ux:(u-x)/length,uz:(v-z)/length,half:length/2}
 })
 type Bridge=typeof bridges[number]
+const smoothstep=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 const spot=({x,z,ux,uz}:Bridge,s:number,o:number):[number,number]=>[x+s*ux-o*uz,z+s*uz+o*ux]
 
 // A station every 5 m at the formation's height, which follows the graded survey but runs level over the bridges.
@@ -41,9 +45,13 @@ const tracks=town.railway.map(coords=>{
     const end=rows.findIndex((r,j)=>j>i&&!r.bridged),a=rows[i-1],b=rows[end]
     for(let j=i;j<end;j++)rows[j].y=a.y+(b.y-a.y)*(rows[j].along-a.along)/(b.along-a.along)
   }
-  const ys=rows.map((_,i)=>{
-    const near=rows.slice(Math.max(0,i-2),i+3)
-    return near.reduce((sum,r)=>sum+r.y,0)/near.length
+  const ys=rows.map(({x,z},i)=>{
+    // The strips' survey is coarser, so there the bed runs smoother and stands clear of the ground.
+    const out=handover(x,z),reach=2+Math.round(6*out),near=rows.slice(Math.max(0,i-reach),i+reach+1),mean=near.reduce((sum,r)=>sum+r.y,0)/near.length+.5*out
+    // Under Ossauksentie the ground is dug lower than the bed, or its coarse triangles would show through the ballast.
+    const y=Math.hypot(x-underpass.x,z-underpass.z)<60?Math.max(mean,underpass.bed):mean
+    const level=smoothstep(50,10,Math.hypot(x-crossing.x,z-crossing.z))
+    return level?y+(altitude(crossing.x,crossing.z)-drop.paving-.2-y)*level:y
   })
   return rows.map((row,i)=>({...row,y:ys[i]}))
 })
@@ -76,12 +84,16 @@ const cell=(x:number,z:number)=>Math.round(x)*65536+Math.round(z),bed=new Set(tr
 /** Whether the tracks or a platform keep anything from growing there. */
 export const onRailway=(x:number,z:number)=>bed.has(cell(x,z))||railwayHeight(x,z)!==undefined
 
-// Masts of the overhead line every 55 m, on the east side but behind the platform and clear of the bridges.
-const masts=main.filter((row,i)=>i%11===4&&!row.bridged).map(row=>{
+// Masts of the overhead line every 55 m, on the east side but behind the platform and clear of the bridges. Where a road
+// crosses over the line its wires hang low from the bridge instead.
+const masts=[main,...tracks.slice(3)].flatMap(track=>{
+  const low=track.find(r=>Math.hypot(r.x-underpass.x,r.z-underpass.z)<=2.6)
+  return track.filter((row,i)=>row===low||i%11===4&&!row.bridged&&!(low&&Math.abs(row.along-low.along)<14)).map(row=>({row,low:row===low}))
+}).map(({row,low})=>{
   const out=platforms.some(p=>Math.hypot(p.x+p.ux*p.length/2-row.x,p.z+p.uz*p.length/2-row.z)<p.length/2+5)?5.4:3.1
-  return {row,out,x:row.x+out*row.nx,z:row.z+out*row.nz}
+  return {row,low,out,x:row.x+out*row.nx,z:row.z+out*row.nz}
 })
-export const railwaySolids=masts.map(({x,z}):Solid=>[x,z,.4,.4])
+export const railwaySolids=masts.filter(m=>!m.low).map(({x,z}):Solid=>[x,z,.4,.4])
 
 export function addRailway(scene:T.Scene){
   // Ballast and sleepers are one repeating texture, 5.2 m across and two sleepers long.
@@ -165,13 +177,22 @@ export function addRailway(scene:T.Scene){
   // The boarded walk across the main line between the two platforms.
   const walk=nearestRow(-625,281)
   beam(0x5d564d,[walk.x-1.9*walk.nx,walk.y+.29,walk.z-1.9*walk.nz],[walk.x+2.2*walk.nx,walk.y+.29,walk.z+2.2*walk.nz],3,.08)
-  masts.forEach(({row,out,x,z},i)=>{
-    const {y}=row,track=(h:number)=>[row.x,y+h,row.z]
+  // The planks between and beside the rails at the level crossing.
+  const planks=tracks.flat().reduce((a,b)=>Math.hypot(b.x-crossing.x,b.z-crossing.z)<Math.hypot(a.x-crossing.x,a.z-crossing.z)?b:a)
+  for(const [o,wide] of [[-1.25,.8],[0,1.4],[1.25,.8]]){
+    const {x,z,nx,nz,y}=planks
+    beam(0x5d564d,[x+o*nx+4.6*nz,y+.31,z+o*nz-4.6*nx],[x+o*nx-4.6*nz,y+.31,z+o*nz+4.6*nx],wide,.08)
+  }
+  masts.forEach(({row,low,out,x,z},i)=>{
+    const {y}=row,track=(h:number)=>[row.x,y+h,row.z],before=masts[i-1]
+    if(before&&Math.hypot(before.row.x-row.x,before.row.z-row.z)<130)for(const top of [0,1]){
+      const at=(m:typeof before)=>[m.row.x,m.row.y+(m.low?[4.9,5.05]:[5.75,7.1])[top],m.row.z]
+      beam(wire,at(before),at(masts[i]),.035,.035)
+    }
+    if(low)return
     beam(galv,[x,altitude(x,z)-1.2,z],[x+.001,y+8.2,z],.22,.22)
     beam(galv,[x,y+7.4,z],track(7.1),.07,.07)
     beam(galv,[x,y+5.9,z],track(7.05),.05,.05)
-    const before=masts[i-1]?.row
-    if(before&&row.along-before.along<130)for(const h of [5.75,7.1])beam(wire,[before.x,before.y+h,before.z],track(h),.035,.035)
     if(out>5)beam(galv,track(7.1),track(5.75),.03,.03)
   })
   for(const {geo,color,poses} of batches.values()){

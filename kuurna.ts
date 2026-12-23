@@ -12,8 +12,8 @@ export const kuurnaProps:Prop[]=[
   {prop:'picnic-table',x:8594.5,z:-6529.7,yaw:-1.4},
   {prop:'rowing-boat',x:8529.5,z:-6429.4,yaw:1.05},
   {prop:'rowing-boat',x:8635.6,z:-6418,yaw:-.71,y:WATER-.12},
-  {prop:'culvert',x:8622.4,z:-6500.6,yaw:Math.PI,y:WATER},
-  {prop:'culvert',x:8622.4,z:-6475.4,yaw:0,y:WATER},
+  {prop:'culvert',x:8622.4,z:-6499.3,yaw:Math.PI,y:WATER},
+  {prop:'culvert',x:8622.4,z:-6476.7,yaw:0,y:WATER},
 ]
 const sizes={'picnic-table':[1.8,1.6],'rowing-boat':[1.5,4.6]}
 export const kuurnaSolids=kuurnaProps.flatMap(({prop,x,z,yaw}):Solid[]=>prop==='culvert'?[]:[[x,z,sizes[prop][0],sizes[prop][1],-yaw,true]])

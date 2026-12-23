@@ -141,7 +141,7 @@ export function mirrors(paving:T.MeshStandardNodeMaterial[],lamps:T.Vector3[],si
   let n=0
   return (camera:T.Camera,focus:T.Vector3,cars:readonly Traffic[],v:Vehicle,braking:boolean,spare:boolean)=>{
     n=0
-    if(!winter&&!spare&&wet.value>0){
+    if(snow.value<1&&!spare&&wet.value>0){
       const {x,y,z}=camera.position,dark=night.value
       camera.getWorldDirection(ahead)
       const add=(px:number,py:number,pz:number,color:T.Color,candela:number)=>{

@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {beforeAll,expect,test,vi} from 'vitest'
 
 vi.mock('./secrets.js',()=>({find:vi.fn()}))
-import {passTime,setTime} from './daytime.js'
+import {setTime} from './daytime.js'
 import {mount,nearest,place,rides,vehicle} from './driving.js'
 import type {Models} from './eggs.js'
 import './placement.js'
@@ -51,9 +51,9 @@ test('the engine stays dead only as long as the light holds the car',()=>{
   pass(1);place(0,0);pass(.1)
   expect(abduction).toMatchObject({dead:false,power:1})
   // So does the day.
-  under();pass(1);setTime('day');passTime(2);pass(.1)
+  under();pass(1);setTime('day');pass(.1)
   expect(abduction).toMatchObject({dead:false,power:1})
-  setTime('night');passTime(2);pass(3.7)
+  setTime('night');pass(3.7)
   expect(moves).toHaveLength(1);expect(find).toHaveBeenCalledWith('ufo')
   expect(abduction).toMatchObject({dead:false,power:1})
   under();pass(5)

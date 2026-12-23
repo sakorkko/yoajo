@@ -79,15 +79,16 @@ export function createWeatherSound(audio:BaseAudioContext,out:AudioNode,base='./
     g.gain.setTargetAtTime(level,audio.currentTime,.4)
   }
 
-  function update(air:Air){
+  // `level` is 0 to 1, less while the winter is still about.
+  function update(air:Air,level=1){
     const now=audio.currentTime
     const levels=mix(air,.3+.95*gustAt(air.x,air.z))
     // The birds sing for a while and rest for a while.
     levels['night-birds']*=clamp(.3+sin(now*.11)+.6*sin(now*.047+2))
-    for(const [name,level] of Object.entries(levels))loop(name,level)
+    for(const [name,loud] of Object.entries(levels))loop(name,loud)
     outside.frequency.setTargetAtTime(air.roof?700:4200,now,.08)
     sky.frequency.setTargetAtTime(air.roof?1800:9000,now,.08)
-    master.gain.setTargetAtTime(.14,now,.15)
+    master.gain.setTargetAtTime(.14*level,now,.15)
     if(air.wind>.8)for(const name of ['thunder-near1','thunder-near2','thunder-far1','thunder-far2'])clap(name)
   }
 

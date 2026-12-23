@@ -175,7 +175,7 @@ export function addHedges(parent:T.Group,sunward:T.Vector3){
     // Wet leaves are darker, but for those that lie flat and shine.
     const soaked=(flat:T.Node<'float'>)=>mix(float(1),flat.mul(.3).add(.7),wet)
     // Snow lies on the top, with gaps, and here and there on the sides.
-    const lying=(s:T.Node<'float'>,q:T.Node<'float'>,flat:T.Node<'float'>)=>smoothstep(.66,.76,noiseAt(vec2(s,q.mul(1.6)).mul(3.7)).mul(.55).add(noiseAt(vec2(s,q).mul(23)).mul(.45)).add(flat.mul(kind?.38:.45)).sub(kind?.03:0)).mul(snow)
+    const lying=(s:T.Node<'float'>,q:T.Node<'float'>,flat:T.Node<'float'>)=>smoothstep(.66,.76,noiseAt(vec2(s,q.mul(1.6)).mul(3.7)).mul(.55).add(noiseAt(vec2(s,q).mul(23)).mul(.45)).add(flat.mul(kind?.38:.45)).sub(kind?.03:0).sub(snow.oneMinus().mul(.85)))
     // A hedge casts no shadow on itself, which would flicker: its own shade is in its colours. So its shadows are looked up where the light passes over it.
     const lit=(m:T.MeshLambertNodeMaterial,y:T.Node<'float'>)=>{m.receivedShadowPositionNode=positionWorld.add(varying(ray.mul(height.sub(y).add(.2).div(ray.y.max(.12)))))}
     // Leaves let light through, so that those on the shady side get some too.
@@ -204,7 +204,7 @@ export function addHedges(parent:T.Group,sunward:T.Vector3){
       const axis=normalize(out.mul(r(2).mul(.7).add(.35)).add(rise.mul(r(3).mul(.5).add(.5))).add(vec3(way.x,0,way.y).mul(r(4).sub(.5).mul(1.3))))
       const broad=normalize(axis.cross(out.add(vec3(way.x,0,way.y).mul(r(5).sub(.5).mul(1.2)))))
       sprig.positionNode=stir(at.add(broad.mul(edge.mul(.13).mul(there))).add(axis.mul(up.mul(.25).mul(there))),up.mul(kind?.05:.015))
-      const u=varying(edge.mul(.5).add(.5)),v=varying(up),column=kind?height.lessThan(1.15).select(n.mod(4),n.mod(3)):n.mod(4),row=kind?mix(1,2,snow):float(0)
+      const u=varying(edge.mul(.5).add(.5)),v=varying(up),column=kind?height.lessThan(1.15).select(n.mod(4),n.mod(3)):n.mod(4),row=kind?snow.greaterThan(r(11).mul(.8).add(.1)).select(float(2),float(1)):float(0)
       const drawn=texture(art,vec2(varying(column).add(u),float(3).sub(varying(row)).sub(1).add(v)).div(vec2(4,3)))
       const low=varying(smoothstep(0,.7,y).mul(.5).add(.5).mul(r(6).mul(.5).add(.75))),top=varying(flat),place=varying(vec2(s,q))
       // Some shoots are this summer's, light and yellowish.

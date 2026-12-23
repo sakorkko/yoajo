@@ -5,8 +5,9 @@ import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 import {loadCar,models} from './models.js'
 import {region,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,piled,footing,onDeck,onVerge} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
-import {setWinter,winter} from './season.js'
-import {daylight,fadeAll,night,setTime,time,times} from './daytime.js'
+import {setWinter,snow,winter} from './season.js'
+import {burning,daylight,fadeAll,night,setTime,time,times} from './daytime.js'
+import {cut,roll} from './timelapse.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
@@ -248,9 +249,9 @@ const drivers=traffic(scene,coaches)
 const herd=addReindeer(scene,models.reindeer),townspeople=addPeople(scene,models['kick-sled'])
 const eggs=addEggs(scene,models,move)
 // The trials' gates and ghost and the speed cameras' flash come after this: they stay lit by day.
-fadeAll(scene)
+fadeAll(scene,burning())
 const flashSpeeders=addSpeedCameras(scene,models),hearTrains=trainSound()
-const trial=trials(scene,move),scoreDrift=drifting()
+const trial=trials(scene,(x,z,reverse)=>{cut();move(x,z,reverse)}),scoreDrift=drifting()
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
 // The rides in the garage. One left standing in the town comes back when the garage gives another.
@@ -905,7 +906,7 @@ function mapPointer(e:MouseEvent){
     const picture=document.createElement('canvas')
     picture.width=atlas.width;picture.height=atlas.height
     drawMap(picture,true,dest);lay(picture,area.x,area.z,area.w/atlas.width)
-    trial.quit()
+    trial.quit();cut()
     move(dest.x,dest.z)
     if(open)v.pos.set(x,groundHeight(x,z),z)
     arrival.start(v.pos,v.angle,{picture,area:{...area}})
@@ -917,7 +918,10 @@ function mapPointer(e:MouseEvent){
 atlas.onclick=atlas.onwheel=mapPointer
 atlas.onpointermove=mapDrag
 atlas.onpointerleave=()=>{put(help,'mapHint');drawMap(atlas,true)}
+// The world stands still under the menu, so what is picked there plays as one time-lapse film once it closes.
+const film=(seconds:number)=>{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)roll(seconds)}
 function setSeason(on:boolean){
+  film(5)
   // Summer has no ice, so whoever is out on the river goes back to the road.
   const icy=({x,y,z}:T.Vector3)=>!on&&cover(x,z,y)==='ice',stranded=icy(walker.active?walker.pos:v.pos)
   // The yards' snowmobiles are put away for the summer, and so is all that was left on the ice.
@@ -925,7 +929,8 @@ function setSeason(on:boolean){
   setWinter(on)
   listWeathers()
   repicture()
-  if(stranded)move(v.pos.x,v.pos.z)
+  // Nor may anyone stand in a pile of snow that has just come.
+  if(stranded||!walker.active&&blocked(v.pos.x,v.pos.z,v.angle,v,v.pos.y))move(v.pos.x,v.pos.z)
 }
 const weather=el<HTMLSelectElement>('weather')
 function listWeathers(){
@@ -936,9 +941,9 @@ function listWeathers(){
   }))
 }
 listWeathers()
-weather.onchange=()=>pickWeather([null,...weatherKinds()][weather.selectedIndex])
+weather.onchange=()=>{film(3.5);pickWeather([null,...weatherKinds()][weather.selectedIndex])}
 setting('season',winter,setSeason)
-el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=times[i]===time;input.onchange=()=>{setTime(times[i]);repicture()}})
+el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=times[i]===time;input.onchange=()=>{film(4);setTime(times[i]);repicture()}})
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
 el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
@@ -1029,13 +1034,13 @@ const rolling=(side:number):Wheels=>{
 const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked,wheels:v.airborne?undefined:[rolling(-1),rolling(1)] as const,
   worn:!!v.road?.street.worn,wet:wet.value,deck:onDeck(v.pos.x,v.pos.z,v.pos.y),rails:overRails(v.pos.x,v.pos.z),roof:inCabin(),
   skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
-const worldWeather=()=>({wind:winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0})
+const worldWeather=()=>({wind:snow.value*Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7))})
 // The summer's weather has recordings of its own that go on around a walker too. They load once
 // a key has started the sound.
 let weatherSound:ReturnType<typeof createWeatherSound>|undefined
 strikes.add(metres=>{if(!muted&&!mode.open)weatherSound?.thunder(metres)})
 function soundWeather(mounted:boolean){
-  if(winter||muted||abduction.dead){weatherSound?.silence();return}
+  if(snow.value===1||muted||abduction.dead){weatherSound?.silence();return}
   if(!weatherSound){
     if(!audio)return
     const {audio:context,out}=ear()
@@ -1047,7 +1052,7 @@ function soundWeather(mounted:boolean){
     roof:mounted&&inCabin(),
     tyres:mounted&&!v.airborne&&!v.ride.flies&&!v.ride.skis&&cover(at.x,at.z,at.y)==='road'?Math.abs(v.speed):0,
     paved:[-1,1].filter(side=>rolling(side).on==='asphalt').length/2,
-  })
+  },1-snow.value)
 }
 
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>

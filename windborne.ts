@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {attribute,cameraPosition,cos,cross,dot,float,hash,instanceIndex,length,mix,mod,normalize,positionGeometry,positionWorld,sin,smoothstep,time,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {airlight} from './lights.js'
 import {puffs,ring} from './puffs.js'
-import {only,winter} from './season.js'
+import {only,snow,winter} from './season.js'
 import {cover,groundHeight,onGravel,ploughed} from './surfaces.js'
 import {blown,gustAt,noiseAt,rain,wet,wind} from './weather.js'
 
@@ -108,9 +108,9 @@ export function createWindborne(scene:T.Scene,roofs:[x:number,y:number,z:number]
     floor.value=y
     camera.getWorldDirection(ahead).setY(0).normalize()
     near.copy(focus).addScaledVector(ahead,22)
-    const calm=winter||!low
-    leafy.value=calm?0:step(blow,.3,.95)*.9+.02
-    dusty.value=calm?0:1-step(rain.value,0,.15)
+    const calm=snow.value===1||!low
+    leafy.value=calm?0:(1-snow.value)*(step(blow,.3,.95)*.9+.02)
+    dusty.value=calm?0:(1-snow.value)*(1-step(rain.value,0,.15))
     leaves.visible=!calm;pollen.visible=!calm&&dusty.value>.01
     const power=low?winter?step(blow,.28,.95):step(blow,.3,.55)*(1-step(wet.value,0,.25)):0
     snaking.value=winter?step(blow,.28,.6)*.6+.4*power:0

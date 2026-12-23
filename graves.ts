@@ -152,5 +152,5 @@ export function addGraves(scene:T.Scene,graves:Grave[]){
   const petals=instances(flowers,new T.MeshStandardNodeMaterial({vertexColors:true,roughness:.8}),
     graves.filter((g,i)=>g.kind==='block'||g.z<232&&i%6===0).map(g=>({...g,color:0xffffff})),g=>before(g,g.kind==='block'?-.55:.36,g.lantern?-.15:0))
   petals.castShadow=false
-  only(petals,false)
+  only(petals,false,.3)
 }

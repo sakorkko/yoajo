@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,dot,float,instancedDynamicBufferAttribute,mix,normalGeometry,normalLocal,normalize,positionGeometry,sin,smoothstep,step,vec3} from 'three/tsl'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {carries,createPeople,type Passing,type Person} from './people.js'
-import {winter} from './season.js'
+import {snow,winter} from './season.js'
 import {rain,wind} from './weather.js'
 import type {Vehicle} from './driving.js'
 import {lampAt,lampDir} from './lights.js'
@@ -241,7 +241,8 @@ export function addPeople(scene:T.Scene,sled:{geometry:T.BufferGeometry,material
   frame.rotation.order='YXZ'
   let now=0
   function draw(p:Person,dt:number){
-    const {seed,size,speed,does,t}=p,sledding=p.with==='sled'&&winter,upright=does!=='fall'&&does!=='rise'
+    // They change their clothes one after another while the season turns.
+    const {seed,size,speed,does,t}=p,winter=snow.value>.2+.6*(seed*83%1),sledding=p.with==='sled'&&winter,upright=does!=='fall'&&does!=='rise'
     // A step of the legs covers the ground it seems to.
     const stride=.46*Math.min(1,speed/1.1),idle=Math.sin(now*.9+seed*40)
     p.phase+=dt*speed*Math.PI/(1.7*size*Math.sin(.46))

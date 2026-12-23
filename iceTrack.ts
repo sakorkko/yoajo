@@ -91,6 +91,6 @@ export function addIceTrack(scene:T.Scene){
     }
   }
   course.add(poles)
-  only(course,true)
+  only(course,true,2)
   scene.add(course)
 }

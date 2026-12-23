@@ -4,7 +4,7 @@ import {abs,attribute,cameraPosition,clamp,dot,exp,float,fract,length,materialCo
 import town,{type Building} from './town.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
-import {moonlight,night} from './daytime.js'
+import {burning,moonlight,night} from './daytime.js'
 import {buildingLights} from './lights.js'
 import {frost,snow} from './season.js'
 import {houses,type Look} from './houses.js'
@@ -312,7 +312,7 @@ function windowMaterial(interiors:T.Texture){
   const baseEm=mix(darkEm,isTv.select(tvEm,litEm),litFactor)
 
   // By day the room behind stays dark and the pane mirrors the sky.
-  const shining=litFactor.mul(night)
+  const shining=litFactor.mul(burning(h4))
   m.colorNode=mix(vec3(.014,.022,.038),vec3(.015),shining)
   m.roughnessNode=mix(float(.16),float(.78),shining)
   m.metalnessNode=mix(float(.16),float(0),shining)

@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,cross,dot,exp2,float,int,interleavedGradientNoise,ivec2,luminance,max,min,mix,normalView,normalViewGeometry,normalWorld,normalize,outputStruct,positionWorld,property,reflect,screenCoordinate,smoothstep,texture,uniform,uv,vec2,vec3,vec4} from 'three/tsl'
 import {graphics} from './graphics.js'
-import {winter} from './season.js'
+import {snow} from './season.js'
 import {wet} from './weather.js'
 
 // What stands around a wet road, mirrored in it and in the river.
@@ -195,7 +195,7 @@ export function createMirror(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.Pe
     /** Gets ready for a drawing as large as `renderer` says the screen is. Says whether anything mirrors now; if not, it is free. */
     before(){
       const mode=graphics.mirrors
-      if(mode==='off'||winter||!wet.value){searching.value=puddles.value=0;stale=true;return false}
+      if(mode==='off'||snow.value===1||!wet.value){searching.value=puddles.value=0;stale=true;return false}
       camera.updateMatrixWorld()
       renderer.getDrawingBufferSize(wide)
       const w=Math.round(wide.x*SCALE),h=Math.round(wide.y*SCALE),p=camera.projectionMatrix.elements

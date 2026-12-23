@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {cameraPosition,clamp,color,cos,dot,exp,float,floor,fract,fwidth,length,max,mix,mx_noise_float,normalize,positionWorld,pow,roughness,sin,smoothstep,texture,time,transformNormalToView,vec2,vec3} from 'three/tsl'
 import {daylight,moonlight,night,skylight} from './daytime.js'
-import {snow,white} from './season.js'
+import {patchy,snow,white} from './season.js'
 import {flat,mirrored,sheen} from './mirror.js'
 import {blown,gust,mist,rain,wind} from './weather.js'
 
@@ -57,7 +57,9 @@ export function waterMaterial(ox:number,oz:number,dirX:number,dirZ:number,length
   const slopes=swell.slope.mul(chop).mul(.2).add(sea.slope.mul(chop).mul(.34)).add(small.slope.mul(chop.mul(.3).add(calm?.012:.02)))
     .add(rings(p,.55,1.5).add(rings(p.add(vec2(3.3,1.7)),.34,1.9)).mul(rain.greaterThan(0).select(near,float(0))).mul(.3))
   const height=swell.height.mul(.6).add(sea.height.mul(.5)).add(small.height.mul(.15))
-  const wave=mix(height.add(small.height.mul(.5)).mul(chop.mul(2).add(.35)),ripple,snow)
+  // The ice breaks up into floes that drift off as they shrink.
+  const ice=patchy(p.add(vec2(3,9).mul(snow.oneMinus())),13,.07)
+  const wave=mix(height.add(small.height.mul(.5)).mul(chop.mul(2).add(.35)),ripple,ice)
   const glint=pow(max(0,wave.mul(.5)),5).mul(near).mul(calm?.25:1)
   const silver=pow(max(0,dot(normalize(cameraPosition.xz.sub(p)),vec2(.8,.6))),12)
   const local=p.sub(vec2(ox,oz))
@@ -72,11 +74,11 @@ export function waterMaterial(ox:number,oz:number,dirX:number,dirZ:number,length
   const foam=calm?float(0):smoothstep(.34,.6,height).mul(smoothstep(-.1,.45,small.height.add(sea.slope.x.mul(.4)))).mul(smoothstep(.6,1,chop))
   const daily=mix(vec3(.03,.075,.11).mul(wave.mul(.25).add(1)),vec3(.5,.55,.58),foam.mul(.75)).mul(daylight)
   const water=new T.MeshStandardNodeMaterial()
-  water.colorNode=mix(daily,mix(white.mul(mx_noise_float(p.mul(1.3)).mul(.08).add(.9)),vec3(.07,.1,.14),swept),snow)
-  water.roughnessNode=mix(daylight.mul(chop.mul(.22).add(rain.mul(.12)).add(foam.mul(.5)).sub(.9)).add(1),mix(.8,.15,swept),snow)
+  water.colorNode=mix(daily,mix(white.mul(mx_noise_float(p.mul(1.3)).mul(.08).add(.9)),vec3(.07,.1,.14),swept),ice)
+  water.roughnessNode=mix(daylight.mul(chop.mul(.22).add(rain.mul(.12)).add(foam.mul(.5)).sub(.9)).add(1),mix(.8,.15,swept),ice)
   // The water's meshes lie on their backs: their own z points up and their y north.
-  water.normalNode=transformNormalToView(vec3(vec2(slopes.x.negate(),slopes.y).mul(snow.oneMinus()),1).normalize())
-  const glow=mix(open.add(vec3(.1,.12,.15).mul(foam).mul(moonlight)),lamps.mul(swept).mul(.07),snow)
+  water.normalNode=transformNormalToView(vec3(vec2(slopes.x.negate(),slopes.y).mul(ice.oneMinus()),1).normalize())
+  const glow=mix(open.add(vec3(.1,.12,.15).mul(foam).mul(moonlight)),lamps.mul(swept).mul(.07),ice)
   const image=mirrored(float(1),float(1),true)
   water.aoNode=image.a.mul(.9).oneMinus()
   // Occlusion takes the light in the water's depth too, which it still has.

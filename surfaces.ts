@@ -16,7 +16,7 @@ import {sportsFences,sportsGrass,sportsGravel,sportsPaving,sportsSolids,turfNet}
 import {sawmillFences,sawmillSolids} from './sawmill.js'
 import {lots,type Profile} from './roads.js'
 import {barrier,block,clear,contact,lean,SLACK,support,type Hit,type Rest,type Solid,type Thing} from './collide.js'
-import {winter} from './season.js'
+import {snow,winter} from './season.js'
 import type {Ride} from './rides.js'
 import {onStrip,waters} from './strips.js'
 
@@ -289,11 +289,11 @@ export function bankDepth(x:number,z:number){
   const base=altitude(x,z)
   return Math.max(0,Math.min(1,Math.max(bankHeight(x,z)-(base-drop.land),mainBankHeight(x,z)-(base-drop.kerb))))
 }
-// The top of the winter snowbank on ground at height `base`, or `base` where none lies. A bank 1.5 m or more above belongs to another level.
+// The top of the winter snowbank on ground at height `base`, or `base` where none lies. It grows and melts with what is seen of it. A bank 1.5 m or more above belongs to another level.
 export function piled(x:number,z:number,base:number){
-  if(!winter)return base
+  if(!snow.value)return base
   const bank=Math.max(bankHeight(x,z),mainBankHeight(x,z))
-  return bank>base&&bank-base<1.5?bank:base
+  return bank>base&&bank-base<1.5?base+(bank-base)*snow.value:base
 }
 // Cars plough through the winter snowbanks; only snowmobiles and walkers ride up them (banks=true).
 // Street furniture passes banks=false, because it stays when the banks melt.
@@ -301,7 +301,7 @@ export function groundHeight(x:number,z:number,y?:number,banks=true){
   const type=surface(x,z,y)
   if(type===streamIce)return streamY
   const r=Math.hypot(x-ring.x,z-ring.z)
-  if(r<12.1)return altitude(x,z)-drop.street+(r>7.8?.07:r>7.6?.15:.15+.35*(1-(r/7.6)**2)+(winter?.3:0))
+  if(r<12.1)return altitude(x,z)-drop.street+(r>7.8?.07:r>7.6?.15:.15+.35*(1-(r/7.6)**2)+.3*snow.value)
   const base=bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?iceHeight(x,z):altitude(x,z)-(type===street?drop.street:type===kerb?drop.kerb:type===pavement?drop.paving:drop.land))
   return banks?piled(x,z,base):base
 }

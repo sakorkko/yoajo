@@ -5,7 +5,7 @@ import * as T from 'three/webgpu'
 import {abs,attribute,float,int,ivec2,min,mix,positionLocal,positionWorld,smoothstep,normalMap,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
 import {EDGE,HALF,TOP,across,legAt,legs,photoAt,spot,waters,type Leg} from './strips.js'
 import {later} from './nearby.js'
-import {frost,snow,white} from './season.js'
+import {frost,lying,snow,turning,white} from './season.js'
 import {RUT,dim,soak} from './wetness.js'
 
 import town from './town.js'
@@ -309,11 +309,11 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   function summery(aerial:T.Node<'vec3'>,turf:T.Node<'vec3'>){
     const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g))
     // As dark and warm as the plants that plants.ts sows on it, so that it does not shine through between them.
-    return mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77)).mul(mix(vec3(1,1,1),vec3(.74,.76,.42),green)).mul(dim)
+    return mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77)).mul(mix(vec3(1,1,1),mix(vec3(.74,.76,.42),vec3(1.15,.8,.42),turning),green)).mul(dim)
   }
   function covered(aerial:typeof ofTown){
     // Snow shades a little with the photo, so woods and clearings still read from afar.
-    return mix(summery(aerial.rgb,turf),white.mul(aerial.g.mul(.4).add(.78)),snow)
+    return mix(summery(aerial.rgb,turf),white.mul(aerial.g.mul(.4).add(.78)),lying)
   }
   /** The ground in summer at `p`, for what grows out of it: its colour, which is the land's (`photo` is its place on the strips' picture) or `verge` of a road's, 1, or the main street's, 2, and how green the photo is there. */
   const under=(p:T.Node<'vec3'>,photo:T.Node<'vec2'>,verge:T.Node<'float'>)=>{

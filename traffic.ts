@@ -8,6 +8,7 @@ import {models} from './models.js'
 import {night} from './daytime.js'
 import {lampsAt} from './lights.js'
 import {winter} from './season.js'
+import {filming} from './timelapse.js'
 import {level} from './volume.js'
 import {Beat,createWipers,glassOf,need,screens} from './wipers.js'
 import type * as driving from './driving.js'
@@ -219,8 +220,13 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     return make(ploughSpec,new T.Group().add(mesh,ploughBody),loops.wide,u(loops.wide),{plough:true})
   })
   const plough=town.find(c=>c.plough)!
-  function syncSeason(){
+  // While the player looks on as the season turns, the plough drives on until it is out of sight.
+  let patient=false
+  function syncSeason(focus?:{x:number,z:number}){
     if(ploughBody.visible===winter&&carBody.visible!==winter)return
+    patient||=filming()
+    if(patient&&!(focus&&hides(plough.mesh.position,focus)))return
+    patient=false
     Object.assign(plough,winter?ploughSpec:ploughCar)
     plough.plough=winter;plough.pace=winter?.8:1
     ploughBody.visible=winter
@@ -301,7 +307,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     shout,
     reset,
     roster():VehicleKind[]{syncSeason();return town.map(c=>c.bus?'bus':c.plough?'plough':'car')},
-    plough(){syncSeason();const {mesh:{position:{x,y,z}},angle,half,width}=plough;return {x,y,z,angle,half,width,active:on&&plough.plough}},
+    plough(){syncSeason();const {mesh:{position:{x,y,z}},angle,half,width}=plough;return {x,y,z,angle,half,width,active:on&&winter&&plough.plough}},
     // The cars on the road, for those who cross it.
     get cars():readonly Car[]{return on?all:[]},
     // Switched off, the cars are hidden and neither move nor collide.
@@ -312,7 +318,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     },
     step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,y:number,z:number},crossing:readonly {x:number,y?:number,z:number}[]=[],strays:readonly (Pick<driving.Vehicle,'pos'|'ride'>&{speed?:number,angle?:number})[]=[]){
       if(!on)return
-      syncSeason()
+      syncSeason(foot??v.pos)
       if(beat.tick(dt,need()))for(const {lay} of [busWipers,...wipers.values()])lay(beat.across)
       remaining=Math.max(0,remaining-dt)
       const p=v.pos,{room,knock}=v.ride,focus=foot??p,parked=[v,...strays]
@@ -407,7 +413,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     },
     draw(v:driving.Vehicle,focus:T.Vector3=v.pos){
       if(!on)return
-      syncSeason()
+      syncSeason(focus)
       for(const car of all){
         show(car,near(car.mesh.position,focus,car.trip?460:240))
         for(const lamp of car.rear)lamp.material=car.brake>0?braking:lit

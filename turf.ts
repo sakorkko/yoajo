@@ -5,7 +5,7 @@ import {altitude,shore} from './elevation.js'
 import {nearDitch} from './ditches.js'
 import {drop} from './levels.js'
 import {outlines} from './sideroads.js'
-import {snow,winter} from './season.js'
+import {patchy,snow} from './season.js'
 import {EDGE,TOP,across,legAt,photoAt} from './strips.js'
 import {groundHeight} from './surfaces.js'
 import {bounds,ring,type ground} from './stage.js'
@@ -123,7 +123,7 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
   const end=float(LAST).div(n.max(0).add(LAST)).pow(FALL).mul(reach).mul(r(3).mul(.25).add(.75))
   // Some blades are straw, and a few of those stand above the rest.
   const straw=r(4).lessThan(dry.mul(.55)),stalk=r(5).lessThan(dry.mul(.16))
-  const height=spot.w.mul(r(6).mul(.75).add(.5)).mul(stalk.select(float(1.5),float(1))).mul(bloom.select(float(1.1),float(1)))
+  const height=spot.w.mul(patchy(spot.xz).oneMinus()).mul(r(6).mul(.75).add(.5)).mul(stalk.select(float(1.5),float(1))).mul(bloom.select(float(1.1),float(1)))
   const {color:ground,green}=under(root,land.xy,land.z)
   const wide=far.mul(.00085).add(.0042).add(spot.w.mul(.008)).mul(stalk.select(float(.6),float(1))).mul(smoothstep(end,end.mul(.7),far)).mul(mix(float(1),green,land.z.negate().clamp()))
   // Turned mostly towards the camera, since a blade seen from its edge is lost.
@@ -133,7 +133,7 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
   const aside=normalize(vec3(off.z.negate(),0,off.x)),size=land.w.greaterThan(0).select(far.mul(.0004).add(.011),float(0)).mul(smoothstep(45,25,far))
   const head=root.add(vec3(0,height,0)).add(aside.mul(edge.mul(size))).add(vec3(0,up.mul(size).mul(.8),0))
   const material=new T.MeshStandardNodeMaterial({side:T.DoubleSide,roughness:1})
-  material.positionNode=bloom.select(head,blade).sub(vec3(0,snow.mul(9),0))
+  material.positionNode=bloom.select(head,blade)
   const bright=ground.dot(vec3(.3,.6,.1))
   const hay=vec3(1.75,1.5,.72).mul(bright),fresh=mix(mix(ground,vec3(.6,1.02,.2).mul(bright).mul(1.35),.65),hay,dry.mul(.5)).mul(mix(.75,1.25,r(10))).mul(spot.w.mul(-1.1).add(1.13))
   const close=smoothstep(reach.mul(.75),8,far),tip=straw.or(stalk).select(hay,fresh)
@@ -171,7 +171,7 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
     for(const [k,m] of squares){
       const i=Math.round(k/65536),j=k-i*65536,d=Math.hypot(Math.max(0,Math.abs(eye.x-(i+.5)*side)-side/2),Math.max(0,Math.abs(eye.z-(j+.5)*side)-side/2))
       if(d>REACH+2.5*side){if(m){m.visible=false;spare.push(m)};squares.delete(k);continue}
-      if(m){m.visible=!winter&&d<reach.value;m.geometry.setDrawRange(0,FLOWER+9*left(Math.max(1,d),reach.value))}
+      if(m){m.visible=snow.value<1&&d<reach.value;m.geometry.setDrawRange(0,FLOWER+9*left(Math.max(1,d),reach.value))}
     }
     for(const t=performance.now();performance.now()-t<(work&&work.gap<20?3*ms:ms);){
       if(!work){

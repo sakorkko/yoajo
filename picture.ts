@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {texture} from 'three/tsl'
+import {floor,interleavedGradientNoise,texture,uniform,uv,vec4} from 'three/tsl'
 import {Upscale} from './fsr.js'
 import {graphics,look as chosen,scale} from './graphics.js'
 import {bare,createPasses,develop,developed,discard,film,keep,looks,shutter} from './look.js'
@@ -18,18 +18,23 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
   let built='',aside:T.RenderTarget|undefined,from:T.PassNode|undefined,first:T.RenderPipeline|undefined,last:T.RenderPipeline|undefined
   const look=()=>chosen.style==='own'?undefined:looks[chosen.style]
   // The camcorder's picture is smaller than any that FSR starts from.
-  const part=()=>look()?.tape?1:scale()
+  const part=()=>look()?.tape&&graphics.fsr!=='potato'?1:scale()
+  // The small picture in squares of a few colours.
+  function squares(){
+    const many=uniform(size),cell=floor(uv().mul(many))
+    return vec4(floor(texture(small.texture,cell.add(.5).div(many)).rgb.mul(5).add(interleavedGradientNoise(cell))).div(5),1)
+  }
   function build(mirrors:boolean){
-    const style=look(),enlarge=part()<1,contacts=graphics.shadows!=='off',glow=graphics.glow==='on',key=[chosen.style,enlarge,contacts,glow,chosen.focus,!style&&mirrors].join()
+    const potato=graphics.fsr==='potato',style=look(),enlarge=part()<1,contacts=graphics.shadows!=='off',glow=graphics.glow==='on',key=[chosen.style,enlarge,potato,contacts,glow,chosen.focus,!style&&mirrors].join()
     if(key===built)return
     built=key;aside?.dispose();aside=undefined;first?.dispose();last?.dispose();first=last=undefined;discard()
     const drawn=style||enlarge||mirrors||chosen.focus?passes.from(style):undefined
     if(from!==drawn)from?.renderTarget.dispose()
     from=drawn
     if(!drawn)return
-    const print=style?develop(style,drawn,camera,contacts,glow,chosen.focus):bare(drawn,chosen.focus),sharp=enlarge?keep(new Upscale(texture(small.texture))) as unknown as T.Node<'vec4'>:print
+    const print=style?develop(style,drawn,camera,contacts,glow,chosen.focus):bare(drawn,chosen.focus),sharp=potato?squares():enlarge?keep(new Upscale(texture(small.texture))) as unknown as T.Node<'vec4'>:print
     if(enlarge)first=pipeline(print)
-    last=pipeline(style?film(style,sharp):sharp)
+    last=pipeline(style&&!potato?film(style,sharp):sharp)
   }
   // Runs with the passes and every effect in them told that the screen is as small as the scene is to be drawn.
   function shrunk<R>(draw:()=>R){

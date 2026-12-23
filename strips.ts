@@ -61,7 +61,7 @@ export const onStrip=(x:number,z:number,edge=0)=>(x>=WEST||z<=NORTH)&&legs.some(
 })
 /** The outlines of the legs' open land. */
 export const openings=legs.map(leg=>{
-  const [a,b]=reach(leg),us=Array.from({length:Math.ceil((b-a)/10)+1},(_,i)=>Math.min(b,a+i*10))
+  const [a,b]=reach(leg),us=Array.from({length:Math.ceil((b-a)/30)+1},(_,i)=>Math.min(b,a+i*30))
   return [...us.map(u=>spot(leg,u,-OPEN)),...us.reverse().map(u=>spot(leg,u,OPEN))]
 })
 

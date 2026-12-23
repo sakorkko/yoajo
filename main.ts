@@ -33,9 +33,6 @@ import {traffic} from './traffic.js'
 import {addPeople} from './peopleModel.js'
 import {trials} from './trials.js'
 import {drifting} from './driftHud.js'
-import {dial} from './driftDial.js'
-import {tag} from './driftTag.js'
-import {edge} from './driftEdge.js'
 import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
 import {addSigns} from './signs.js'
@@ -207,7 +204,7 @@ const eggs=addEggs(scene,models,move)
 // The trials' gates and ghost and the speed cameras' flash come after this: they stay lit by day.
 fadeAll(scene)
 const flashSpeeders=addSpeedCameras(scene,models)
-const trial=trials(scene,move),scoreDrift=drifting({1:dial,2:tag,3:edge}[new URLSearchParams(location.search).get('drift')??'']??dial)
+const trial=trials(scene,move),scoreDrift=drifting()
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
 // The rides in the garage. One left standing in the town comes back when the garage gives another.

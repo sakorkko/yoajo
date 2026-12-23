@@ -67,6 +67,7 @@ const named:Record<string,Profile>={
   Urheilukuja:street(4.2),Lossitie:street(3.5,{tint:[.95,.95,.94]}),
   Paakontie:make(lane,{half:2.25}),Romsinvaara:make(lane,{half:2.5,tint:[2.6,2,1.5]}),Asevelitie:lane,
   Paakkolantie:make(regional,{tint:[1.15,1.14,1.12],dashes:[3,12],lines:[3.1,3.1]}),Asemantie:street(6,{tint:mid}),Purotie:street(5,{tint:mid}),Konepajantie:street(5.6,{tint:mid}),
+  Varejoentie:make(regional,{tint:[1.5,1.31,1.28],dashes:[3,9],lines:[3.35,3.35],paint:.45}),Löylyvaarantie:make(gravelRoad,{half:3}),Forssellintie:make(lane,{half:2.3}),
   Kuusikontie:make(lane,{half:3}),Tuunivaarantie:make(lane,{half:2.4}),Kaasilantie:make(lane,{half:2}),
   Annalantie:street(5.2,{tint:mid}),Lainranta:street(4.6,{tint:[1,1,1]}),Hermannintie:street(4.5,{tint:[1,1,1]}),Marjamiehentie:street(5.2,{tint:mid}),Kiviahontie:street(5.6,{tint:mid}),Tervolahovi:street(5,{tint:[1.5,1.45,1.35]}),
 }

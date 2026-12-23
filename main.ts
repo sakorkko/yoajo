@@ -699,12 +699,12 @@ const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,
 function drawStrip(c:CanvasRenderingContext2D,x:number,z:number,reach:number){
   for(const leg of legs){
     c.save()
-    // Nelostie's leg starts at the edge of the town's picture.
-    if(leg===legs[2]){c.beginPath();c.rect(leg.from,TOP-2e4,2e4,2e4);c.clip()}
+    // The legs start at the edge of the town's picture.
+    c.beginPath();c.rect(-1e5,TOP-1e5,2e5,1e5);c.rect(EDGE,TOP,1e5,1e5);c.clip()
     // Where a leg runs south, the picture's width goes down the map.
     if(leg.turned)c.transform(0,1,1,0,0,0)
     const at=leg.turned?z:x
-    for(let u=Math.max(leg.from===2700?EDGE+5:leg.from,Math.floor((at-reach)/20)*20);u<Math.min(leg.to,at+reach);u+=20)c.drawImage(stripPhoto,leg.column+(u-leg.from)/2,leg.row*HALF,10,HALF,u,across(leg,u+10)-HALF,20.5,2*HALF)
+    for(let u=Math.max(leg.from,Math.floor((at-reach)/20)*20);u<Math.min(leg.to,at+reach);u+=20)c.drawImage(stripPhoto,leg.column+(u-leg.from)/2,leg.row*HALF,10,HALF,u,across(leg,u+10)-HALF,20.5,2*HALF)
     c.restore()
   }
 }

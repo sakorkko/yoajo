@@ -23,7 +23,7 @@ import {onStrip,waters} from './strips.js'
 export const region={x:-1400,z:-2700,w:4100,h:4580}
 // The whole world with the strips, in the same proportions, for the map.
 export const world={x:-2600,z:-11300,w:20200,h:20200*region.h/region.w}
-const open=[{...region,h:4100},{...region,x:-700,w:760}]
+export const open=[{...region,h:4100},{...region,x:-700,w:760}]
 /** Whether one can go there, `edge` metres or more from where the open land ends. */
 export const inside=(x:number,z:number,edge=0)=>open.some(b=>x>=b.x+edge&&x<b.x+b.w-edge&&z>=b.z+edge&&z<b.z+b.h-edge)||onStrip(x,z,edge)
 const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255
@@ -31,44 +31,72 @@ const frozen=(type:number)=>type===ice||type===streamIce
 const low='#ff0040'
 // What is loose, or grass behind a kerb, has some green in it.
 const loose='rgb('+pavement+',64,0)',paving=({surface}:Profile)=>surface==='asphalt'?pavement:loose
-// The map is a half-metre raster in square tiles. A tile keeps the marks that touch it, in order, and is drawn on the one
+// The map is a half-metre raster in tiles. A tile keeps the marks that may touch it, in order, and is drawn on the one
 // canvas and read back on the first query after its last mark, so land nobody visits costs next to nothing.
 // A read back takes a millisecond or so: stamp obstacles in batches.
 const side=256
-type Tile={x:number,z:number,marks:(()=>void)[],pixels?:Uint8Array}
-const tiles=new Map<number,Tile>()
+type Mark={coords:number[][],style:string,width:number,add:boolean}
+type Tile={x:number,z:number,marks:Mark[],pixels?:Uint8Array}
+const tiles=new Map<number,Tile>(),blank=new Uint8Array((2*side)**2)
 const canvas=document.createElement('canvas')
 canvas.width=canvas.height=2*side
 const c=canvas.getContext('2d',{willReadFrequently:true})!
 c.lineJoin=c.lineCap='round'
 const tileKey=(i:number,j:number)=>i*1024+j
-function stamp(path:Path2D,coords:number[][],style:string,width:number,add=false){
-  const xs=coords.map(p=>p[0]),zs=coords.map(p=>p[1]),pad=width/2+1
-  const draw=()=>{
-    c.globalCompositeOperation=add?'lighter':'source-over'
-    c.strokeStyle=c.fillStyle=style
-    if(width){c.lineWidth=width;c.stroke(path)}
-    else c.fill(path)
-  }
+function stamp(coords:number[][],style:string,width:number,add=false){
+  const xs=coords.map(p=>p[0]),zs=coords.map(p=>p[1]),pad=width/2+1,mark={coords,style,width,add}
   for(let i=Math.floor((Math.min(...xs)-pad)/side);i<=(Math.max(...xs)+pad)/side;i++)for(let j=Math.floor((Math.min(...zs)-pad)/side);j<=(Math.max(...zs)+pad)/side;j++){
     const key=tileKey(i,j)
     let tile=tiles.get(key)
     if(!tile)tiles.set(key,tile={x:i*side,z:j*side,marks:[]})
-    tile.marks.push(draw)
+    tile.marks.push(mark)
     tile.pixels=undefined
   }
+}
+// What of a mark is on a tile, if any. Of points on end that all lie past one side of it only the first and the last count,
+// so a long road, whose box covers many tiles, costs each no more than its own stretch there.
+function clip({coords,width}:Mark,{x,z}:Tile){
+  const pad=width/2+1,west=x-pad,east=x+side+pad,north=z-pad,south=z+side+pad,kept:number[][]=[]
+  let past=15,run=0,last:number[]|undefined
+  for(const p of coords){
+    const out=(p[0]<west?1:p[0]>east?2:0)|(p[1]<north?4:p[1]>south?8:0)
+    past&=out
+    if(run&out){run&=out;last=p;continue}
+    if(last)kept.push(last)
+    kept.push(p)
+    run=out;last=undefined
+  }
+  if(last)kept.push(last)
+  return past?undefined:kept
 }
 function read(tile:Tile){
   c.setTransform(1,0,0,1,0,0)
   c.clearRect(0,0,canvas.width,canvas.height)
   c.setTransform(2,0,0,2,-2*tile.x,-2*tile.z)
-  for(const draw of tile.marks)draw()
+  let drawn=false
+  for(const mark of tile.marks){
+    const coords=clip(mark,tile),{style,width,add}=mark
+    if(!coords)continue
+    drawn=true
+    c.globalCompositeOperation=add?'lighter':'source-over'
+    c.strokeStyle=c.fillStyle=style
+    c.beginPath()
+    for(const p of coords)c.lineTo(p[0],p[1])
+    if(width){c.lineWidth=width;c.stroke()}
+    else c.fill()
+  }
+  if(!drawn)return blank
   // All that is ever asked of a pixel fits in a byte, a quarter of what the canvas gives: from the lowest bit the kind
   // of ground (3 bits), firmly solid, green, which band blue is in (2 bits) and loose.
-  const {data}=c.getImageData(0,0,canvas.width,canvas.height),pixels=new Uint8Array(data.length/4)
-  for(let i=0,k=0;i<pixels.length;i++,k+=4){
-    const red=data[k],green=data[k+1],blue=data[k+2]
-    pixels[i]=red+32>>6|(red>224?8:0)|(green>127?16:green===64?128:0)|(blue>96?96:blue>64?64:blue>0?32:0)
+  const data=new Uint32Array(c.getImageData(0,0,canvas.width,canvas.height).data.buffer),pixels=new Uint8Array(blank.length)
+  for(let i=0,last=0,kind=0;i<pixels.length;i++){
+    const rgba=data[i]
+    // Neighbours are mostly alike.
+    if(rgba!==last){
+      const red=rgba&255,green=rgba>>8&255,blue=rgba>>16&255
+      last=rgba;kind=red+32>>6|(red>224?8:0)|(green>127?16:green===64?128:0)|(blue>96?96:blue>64?64:blue>0?32:0)
+    }
+    pixels[i]=kind
   }
   return pixels
 }
@@ -80,9 +108,7 @@ function mark(coords:number[][],value:number|string,width=0,add=false){
       barrier(x,z,u,w,width/2,value===low)
     }
   }
-  const path=new Path2D()
-  for(const [x,z] of coords)path.lineTo(x,z)
-  stamp(path,coords,typeof value==='string'?value:'rgb('+value+',0,0)',width,add)
+  stamp(coords,typeof value==='string'?value:'rgb('+value+',0,0)',width,add)
 }
 
 // Roads take precedence over the water polygon.
@@ -133,9 +159,7 @@ for(const [,,mouth,half] of arms)mark([[ring.x,ring.z],...circle(21.5,mouth-half
 mark(circle(12.2),kerb)
 mark(circle(7.6),grass)
 barrier(ring.x,ring.z,ring.x,ring.z,1.25,false)
-const plinth=new Path2D()
-plinth.arc(ring.x,ring.z,1.25,0,Math.PI*2)
-stamp(plinth,[[ring.x,ring.z]],'rgb('+solid+',0,0)',0)
+stamp(circle(1.25),'rgb('+solid+',0,0)',0)
 for(const [bearing,nose] of arms.slice(1))mark(splitterOutline(bearing,nose),kerb)
 for(const median of medians)mark(median,kerb)
 for(const area of sportsPaving)mark(area,pavement)

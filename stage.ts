@@ -3,7 +3,8 @@ import {nearDitch} from './ditches.js'
 import {drop} from './levels.js'
 import * as T from 'three/webgpu'
 import {abs,attribute,float,int,ivec2,min,mix,positionLocal,positionWorld,smoothstep,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
-import {EDGE,HALF,TOP,legAt,legs,photoAt,spot,waters} from './strips.js'
+import {EDGE,HALF,TOP,across,legAt,legs,photoAt,spot,waters,type Leg} from './strips.js'
+import {later} from './nearby.js'
 import {frost,snow,white} from './season.js'
 
 import town from './town.js'
@@ -356,33 +357,52 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   // The strips: rows across the road every 10 m with a post every 20 m, as surveyed, closer where it is graded into the land and all over by water.
   const spread=(gap:number)=>[...new Set([...[4.5,5.5,6.5,7.5,8.5,9.5,11,14,28].flatMap(v=>[-v,v]),...Array.from({length:2*HALF/gap+1},(_,i)=>gap*i-HALF)])].sort((a,b)=>a-b)
   const posts=spread(20),dense=spread(5)
-  for(const [n,leg] of legs.entries())for(let from=leg.from;from<leg.to;from+=240){
-    const position:number[]=[],photo:number[]=[],index:number[]=[],own:boolean[]=[],to=Math.min(leg.to,from+240),start=leg.from===2700?Math.max(EDGE,from):from
-    if(to<=start)continue
-    let wet=false
-    for(let u=start;u<=to&&!wet;u+=12)for(let v=-HALF;v<=HALF&&!wet;v+=12){const [x,z]=spot(leg,u,v);wet=waters.some(w=>w.depth(x,z)>-8)}
+  // Whether water lies on the tile that starts at `from`.
+  const isWet=(leg:Leg,from:number)=>{
+    for(let u=from;u<=Math.min(leg.to,from+240);u+=12)for(let v=-HALF;v<=HALF;v+=12){const [x,z]=spot(leg,u,v);if(waters.some(w=>w.depth(x,z)>-8))return true}
+    return false
+  }
+  function* strip(leg:Leg,from:number){
+    // Only the land beyond the town's own ground.
+    const position:number[]=[],photo:number[]=[],index:number[]=[],own:boolean[]=[],end=Math.min(leg.to,from+240),[start,to]=leg.turned?[from,across(leg,end)<EDGE?Math.min(end,TOP):end]:[leg.from===2700?Math.max(EDGE,from):from,end]
+    if(to<=start)return []
+    const wet=isWet(leg,from)
+    yield
+    const before=wet&&from>leg.from&&isWet(leg,from-240),after=wet&&isWet(leg,from+240)
+    yield
     const line=wet?dense:posts,step=wet?4:10
     for(let u=start;;u=Math.min(to,Math.floor(u/step)*step+step)){
       const row=position.length/3
       for(const v of line){
-        const [x,w]=spot(leg,u,v),z=n===2?Math.min(w,TOP):w,mine=legAt(x,z)===leg
-        // It starts under the edge of the town's ground, and runs in under the leg that is nearer.
+        const [x,w]=spot(leg,u,v),z=x<EDGE?Math.min(w,TOP):w,best=legAt(x,z),at=best.turned?z:x,mine=best===leg||at<=best.from||at>=best.to
+        // It starts under the edge of the town's ground, and runs in under the leg that is nearer, unless that one ends before.
         position.push(x,altitude(x,z)-drop.land-(z===TOP||x===EDGE?.4:mine?0:.6),z)
         photo.push(...photoAt(leg,u,v));own.push(mine)
+      }
+      // Where a tile without the close posts begins, the ground runs straight between those of both, or it would crack.
+      if(wet&&(u===start&&!before||u===to&&!after))for(let i=0,a=0;i<line.length;i++){
+        if(posts.includes(line[i])){a=i;continue}
+        const b=line.findIndex((v,n)=>n>i&&posts.includes(v)),y=(n:number)=>position[(row+n)*3+1]
+        position[(row+i)*3+1]=y(a)+(y(b)-y(a))*(line[i]-line[a])/(line[b]-line[a])
       }
       if(row)for(let i=1;i<line.length;i++){
         const a=row-line.length+i-1,b=row+i-1
         if(own[a]||own[a+1]||own[b]||own[b+1])index.push(...leg.turned?[a,b,a+1,a+1,b,b+1]:[a,a+1,b,b,a+1,b+1])
       }
       if(u===to)break
+      yield
     }
-    if(!index.length)continue
+    if(!index.length)return []
     const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(position,3)).setAttribute('photo',new T.Float32BufferAttribute(photo,2)).setIndex(index)
     geometry.computeVertexNormals()
     const tile=new T.Mesh(geometry,stripMaterial)
-    tile.receiveShadow=true;tile.matrixAutoUpdate=false
-    scene.add(tile)
+    tile.receiveShadow=true
+    return [tile]
   }
+  later(legs.flatMap(leg=>Array.from({length:Math.ceil((leg.to-leg.from)/240)},(_,i)=>leg.from+i*240).map(from=>{
+    const [x,z]=spot(leg,from+120,0),r=Math.max(...[0,120,240].flatMap(u=>[-HALF,HALF].map(v=>{const [a,b]=spot(leg,from+u,v);return Math.hypot(a-x,b-z)})))
+    return {x,z,r,parent:scene,build:()=>strip(leg,from)}
+  })))
   const asphalt=new T.MeshStandardNodeMaterial({map:maps.asphalt,normalMap:maps['asphalt-n'],normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})
   const lawn=new T.MeshStandardNodeMaterial({map:maps.grass_ground,roughness:1,side:T.DoubleSide,vertexColors:true})
   // Ploughed packed snow, darker in the wheel tracks, which lie about 1 and 2.5 m out from the centreline (u is offset/7.4+.6).

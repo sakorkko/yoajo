@@ -8,7 +8,7 @@ const clamp01 = (value: number) => clamp(value, 0, 1)
 
 export type VehicleKind = 'coupe' | 'w124' | 'felicia' | 'trike' | 'bus' | 'heli' | 'skidoo' | 'lynx' | 'potkuri' | 'tractor' | 'suv' | 'van'
 export type SurfaceKind = 'road' | 'snow' | 'grass' | 'ice' | 'solid'
-export type WeatherSample = { wind: number, fog: number }
+export type WeatherSample = { wind: number }
 export type EngineState = {
   rpm: number
   speed: number
@@ -176,15 +176,13 @@ export function createAudio(audio: BaseAudioContext, out: AudioNode) {
   }
 
   const master = gain(audio, 0, out)
-  // Fog muffles the world mix gently; radio has its own AudioContext so it stays clear.
-  const fogFilter = filter(audio, 'lowpass', 18000, .55, master)
   const mix = audio.createDynamicsCompressor()
   mix.threshold.value = -18
   mix.knee.value = 20
   mix.ratio.value = 2.8
   mix.attack.value = 0.008
   mix.release.value = 0.16
-  mix.connect(fogFilter)
+  mix.connect(master)
   const lowCut = filter(audio, 'highpass', 29, 0.62, mix)
   const drivetrain = filter(audio, 'peaking', 118, 1.15, lowCut)
   drivetrain.gain.value = 1.2
@@ -249,26 +247,12 @@ export function createAudio(audio: BaseAudioContext, out: AudioNode) {
   for (const layer of [hiss, roar]) noise.connect(layer)
   noise.start()
 
-  const shiftBuffer = soundBuffer(audio, 0.16, (t, random) => {
-    const thump = Math.sin(TAU * (109 * t - 236 * t * t)) * Math.exp(-t * 46)
-    const metal = Math.sin(TAU * 634 * t) * Math.exp(-t * 83)
-    const click = random * Math.exp(-t * 196)
-    return (0.53 * thump + 0.17 * metal + 0.31 * click) * Math.min(1, t * 850)
-  })
-  const transmission = gain(audio, 0.12, filter(audio, 'lowpass', 1750, 0.68, lowCut))
-  function thump(rate: number) {
-    const source = audio.createBufferSource()
-    source.buffer = shiftBuffer
-    source.playbackRate.value = clamp(rate, .4, 2)
-    source.connect(transmission)
-    source.start()
-  }
   let previousGear: number | undefined
   let previousVehicle: VehicleKind | undefined
   let pressure = 0, escaping = false, scuffing = false
   let previousTime = audio.currentTime
 
-  function update({ rpm, speed, throttle, slip, gear, nos, muted, vehicle, surface, winter, weather, sled }: EngineState) {
+  function update({ rpm, speed, throttle, slip, gear, nos, muted, vehicle, surface, winter, sled }: EngineState) {
     const now = audio.currentTime
     const to = (param: AudioParam, value: number, rate: number) => param.setTargetAtTime(finite(value), now, rate)
     const kind: VehicleKind = vehicle ?? (sled ? 'skidoo' : 'coupe')
@@ -348,8 +332,6 @@ export function createAudio(audio: BaseAudioContext, out: AudioNode) {
     level(studding.gain, sm.studs, .08)
     to(crunchMod.frequency, sm.crunchRate, .09)
     level(crunch.gain, sm.crunch, .075)
-    const fogLevel = clamp01(weather?.fog ?? 0)
-    to(fogFilter.frequency, 18000 * (1350 / 18000) ** fogLevel, .22)
     const vol = isSled ? clamp01(sled?.volume ?? 1) : 1
     to(master.gain, muted ? 0 : .14 * trims[kind] * vol, .03)
   }
@@ -367,5 +349,5 @@ export function createAudio(audio: BaseAudioContext, out: AudioNode) {
     master.gain.setTargetAtTime(0, now, 0.024)
   }
 
-  return { update, thump, silence, horn, stopHorn }
+  return { update, silence, horn, stopHorn }
 }

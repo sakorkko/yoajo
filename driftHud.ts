@@ -1,11 +1,10 @@
 import type {PerspectiveCamera} from 'three/webgpu'
 import {createDrift,worth} from './drift.js'
 import type {Vehicle} from './driving.js'
-import {bell} from './eggSounds.js'
 import {put} from './i18n.js'
 import {winter} from './season.js'
 
-// Shows the drift score while the vehicle slides, keeps the best one of each season and sounds it.
+// Shows the drift score while the vehicle slides and keeps the best one of each season.
 type Frame={v:Vehicle,camera:PerspectiveCamera,dt:number}
 /**
  * How the score looks: puts `score` on the page with whatever else it draws, and may return what to do every frame it is
@@ -29,7 +28,7 @@ export function drifting(look:Look){
   const drift=createDrift(),score=document.createElement('div'),points=document.createElement('b'),times=document.createElement('i')
   score.id='drift';score.append(points,times)
   const each=look(score)
-  let hold=0,before=1
+  let hold=0
   menu()
   const show=(n:number,by:number,state:string)=>{
     points.textContent=spaced(n);times.textContent=by>1?'×'+String(by).replace('.5','½'):''
@@ -44,13 +43,10 @@ export function drifting(look:Look){
         if(record){localStorage.setItem(key(winter),String(total));menu()}
         show(end==='lost'?Math.round(drift.pot/10)*10:total,end==='lost'?drift.times:1,'on '+(record?'best':end))
         hold=end==='lost'?.8:1.6
-        if(end==='lost')bell(147,.05,0,.35)
-        else (record?[523,659,784]:[523,659]).forEach((pitch,i)=>bell(pitch,.035,i*.09,.5))
       }
-      drift.reset();before=1
+      drift.reset()
     }else if(drift.pot>=LEAST){
-      if(drift.times>before)bell(330+66*drift.times,.025,0,.25)
-      before=drift.times;hold=0
+      hold=0
       show(Math.round(drift.pot/10)*10,drift.times,'on')
     }else if((hold-=dt)<=0)score.className=''
     if(!score.className)return

@@ -3,11 +3,11 @@ import {lines,lots} from './roads.js'
 import roadside from './roadside.json' with {type:'json'}
 import {spans,stripAltitude} from './strips.js'
 
-// The ditches along the bigger roads (`ditch` in their profile), which the ground is dug out for. They run past the edge of
-// the shoulder on both sides and end where something else needs the ground: another road, a yard, a house or a bridge.
+// Where the ditches run along the bigger roads (`ditch` in their profile), whose shape the survey has. Their banks lie past the
+// edge of the shoulder on both sides and end where something else needs the ground: another road, a yard, a house or a bridge.
 
-// How the bank runs, in metres out from the hard edge: down to the bottom, along it and back up.
-const TOP=.3,BOTTOM=2.2,FAR=2.9,END=5.3
+// Where a bank starts and ends, in metres out from the hard edge.
+const TOP=.3,END=5.3
 const smoothstep=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 type Seg={x:number,z:number,dx:number,dz:number,d:number,r:number}
 const size=16
@@ -48,26 +48,10 @@ for(const [road,x,z,u,w] of roadside.rails as [string,number,number,number,numbe
 take([[16420,-8171.5],[16062,-8230]],14);take([[15638,-8074],[15419,-8030],[15198,-8035]],14)
 const free=(x:number,z:number,line:number)=>!taken.at(x,z)?.some(s=>s.line!==line&&distance(s,x,z)<s.r)
 
-const dug=grid<Seg&{first:boolean,last:boolean,depths:number[]}>()
-for(const {id,coords,profile:{half,shoulder,ditch}} of lines){
-  if(!ditch)continue
-  const edge=half+shoulder,stations:[x:number,z:number][]=[coords[0]]
-  for(let i=1;i<coords.length;i++){
-    const [x,z]=coords[i-1],[u,v]=coords[i],n=Math.ceil(Math.hypot(u-x,v-z)/5)
-    for(let k=1;k<=n;k++)stations.push([x+(u-x)*k/n,z+(v-z)*k/n])
-  }
-  // How deep it is at each station to the left and the right, easing out over 10 m where it ends.
-  const depths=[1,-1].map(side=>{
-    const open=stations.map(([x,z],i)=>{
-      const [a,b]=stations[Math.max(0,i-1)],[u,v]=stations[Math.min(stations.length-1,i+1)],l=Math.hypot(u-a,v-b),nx=side*(v-b)/l,nz=side*(a-u)/l
-      return [0,2.5,5].every(o=>free(x+nx*(edge+o),z+nz*(edge+o),id))
-    })
-    return open.map((_,i)=>ditch*[1,.7,.25].reduce((least,f,k)=>open[i-k]===false||open[i+k]===false?Math.min(least,[0,.25,.7][k]):least,1))
-  })
-  for(let i=1;i<stations.length;i++){
-    const [x,z]=stations[i-1],[u,v]=stations[i],[l,r]=depths
-    dug.add({x,z,dx:u-x,dz:v-z,d:(u-x)**2+(v-z)**2,r:edge,first:i===1,last:i===stations.length-1,depths:[l[i-1],l[i],r[i-1],r[i]]},END)
-  }
+const dug=grid<Seg&{line:number}>()
+for(const {id,coords,profile:{half,shoulder,ditch}} of lines)if(ditch)for(let i=1;i<coords.length;i++){
+  const [x,z]=coords[i-1],[u,v]=coords[i]
+  dug.add({x,z,dx:u-x,dz:v-z,d:(u-x)**2+(v-z)**2,r:half+shoulder,line:id},END)
 }
 
 /** Where the railway to Rovaniemi passes under Ossauksentie, and its way there. */
@@ -81,27 +65,19 @@ export function overRails(x:number,z:number){
   const at=crossings.find(c=>Math.abs(c.x-x)<12&&Math.abs(c.z-z)<12)
   return at&&(z-at.z)*at.ux-(x-at.x)*at.uz
 }
-/** How deep the ditch is at a point, 0 outside one. */
-export function ditch(x:number,z:number){
+/** How deep the ground is dug out for the railway at a point. */
+export function cutting(x:number,z:number){
   const [s,o]=across(underpass,x,z)
-  // The survey runs the road's embankment on under the bridge, so it is dug out for the railway.
+  // The survey runs the road's embankment on under the bridge.
   if(s<45&&o<22)return Math.max(0,stripAltitude(x,z)-44.8-Math.max(0,o-9.5)*1.15)
   // Beside the road the rails lie lower than the survey's coarse ground.
   for(const at of crossings){
     const [t,q]=across(at,x,z)
     if(t<30&&q<6)return .6*smoothstep(at.clear,at.clear+2,t)*smoothstep(30,18,t)*smoothstep(6,3.5,q)
   }
-  const list=dug.at(x,z)
-  let out=END,depth=0
-  if(list)for(let i=0;i<list.length;i++){
-    const s=list[i],l=((x-s.x)*s.dx+(z-s.z)*s.dz)/s.d,t=l<0?0:l>1?1:l,rx=x-s.x-t*s.dx,rz=z-s.z-t*s.dz
-    // Past the end of a way, one that runs on from it comes first.
-    const over=l<0&&s.first||l>1&&s.last,o=Math.sqrt(rx*rx+rz*rz)-s.r+(over?.01:0)
-    if(o>=out)continue
-    const k=rx*s.dz-rz*s.dx>0?0:2
-    out=o;depth=over?0:s.depths[k]*(1-t)+s.depths[k+1]*t
-  }
-  return depth*(out<BOTTOM?smoothstep(TOP,BOTTOM,out):smoothstep(END,FAR,out))
+  return 0
 }
+/** Whether a point is on a ditch's bank, past the shoulder's edge, where nobody mows. */
+export const ditch=(x:number,z:number)=>!!dug.at(x,z)?.some(s=>{const o=distance(s,x,z)-s.r;return o>TOP&&o<END&&free(x,z,s.line)})
 /** Whether a ditch passes within a few metres of a point. */
 export const nearDitch=(x:number,z:number)=>!!dug.at(x,z)?.some(s=>distance(s,x,z)<s.r+END+3)

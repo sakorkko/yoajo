@@ -1,5 +1,8 @@
 import data from './strips.json' with {type:'json'}
 import {shoreOf} from './shore.js'
+import {detail} from './detail.js'
+import {smooth} from './smooth.js'
+import {lines} from './roads.js'
 import type {Tree,TreeKind} from './trees.js'
 
 // The land along the roads out of the town, in strips: east along Lehmikummuntie and then south along Kivalontie, and the
@@ -9,7 +12,7 @@ import type {Tree,TreeKind} from './trees.js'
 // the south (east). So the road runs straight down the middle of all its data; only Kuurnantie's runs west of it, to leave room
 // for the island in the river. Where legs meet, their land lies on each other.
 //
-// NLS Finland Elevation model 10 m, sheets S4243, S4244, S4421, S4422 and T4311, and the Finnish Forest Centre's canopy height model
+// NLS Finland Elevation model 10 m, sheets S4243, S4244, S4421, S4422 and T4311, which detail.ts refines, and the Finnish Forest Centre's canopy height model
 // and forest grid, CC BY 4.0; see public/credits.txt.
 export const HALF=320
 // How far from the road one can go, and where the town's own ground gives way to the strips.
@@ -46,6 +49,7 @@ export function across({from,line:middle}:Leg,u:number,line=middle){
 }
 /** A point on the ground from its place along and across a leg, and back. */
 export const spot=(leg:Leg,u:number,v:number):[x:number,z:number]=>leg.turned?[across(leg,u)+v,u]:[u,across(leg,u)+v]
+const onRoad=(leg:Leg,x:number,z:number,room=12)=>{const u=leg.turned?z:x;return u>leg.run[0]-room&&u<leg.run[1]+room&&Math.abs((leg.turned?x:z)-across(leg,u,leg.way))<room}
 /** Where a place along and across a leg is in strips.avif, as texture coordinates. */
 export const photoAt=(leg:Leg,u:number,v:number):[s:number,t:number]=>[(leg.column+(u-leg.from)/2)/7050,1-(leg.row+Math.min(.998,Math.max(.002,(v+HALF)/2/HALF)))/4]
 const beside=(leg:Leg,x:number,z:number)=>leg.turned?Math.abs(x-across(leg,z)):Math.abs(z-across(leg,x))
@@ -88,8 +92,8 @@ export const spans=data.bridges.map(([[x,z],[u,w]])=>{
 })
 /** How far the strips' ground has taken over from the town's, 0 to 1. The two overlap along the town's edges. */
 export const handover=(x:number,z:number)=>z>=-2720&&x<=2720?0:Math.max(smoothstep(-2720,-2790,z),smoothstep(2720,2790,x))*(z<-2801||x>2817?1:Math.max(...legs.map(leg=>smoothstep(320,260,beside(leg,x,z)))))
-/** The strips' ground with the roads graded into it: level across the carriageway and easing into the land beside it. */
-export function stripAltitude(x:number,z:number){
+// The strips' ground with the legs' own roads graded into it, and how far it is theirs there.
+function alongLegs(x:number,z:number){
   // The legs' surveys agree but for the spacing of their posts, so one eases into the next.
   let h=0,sum=0
   for(const leg of legs){
@@ -100,27 +104,71 @@ export function stripAltitude(x:number,z:number){
     const w=out<0?Math.min(1,-out/40)+1e-6:1e-9/(1+out*out)
     h+=w*survey(leg,u,v);sum+=w
   }
-  h/=sum
+  h=h/sum+detail(x,z)
   for(const {level,depth} of waters){
     const d=depth(x,z)
     // The shore stands clear of the water and slopes on down under it.
     if(d>-4)h=d>0?Math.min(h,level+.3-.6*Math.min(d,3)):Math.max(h,level-.5+.8*smoothstep(-4,-1,d))
   }
+  let held=0
   for(const leg of legs){
     const u=leg.turned?z:x,[a,b]=leg.run
     if(u<a-18||u>b+18)continue
     const v=(leg.turned?x:z)-across(leg,u,leg.way)
     if(Math.abs(v)>90)continue
     const slope=across(leg,u+2,leg.way)-across(leg,u-2,leg.way),d=Math.hypot(v/Math.hypot(1,slope/4),Math.max(0,a-u,u-b))
-    let graded=smoothstep(18,7,d)
+    let graded=smoothstep(9,5.5,d)
     // An embankment ends at a bridge, level up to its deck and rounded beside it.
     if(graded)for(const {x:cx,z:cz,ux,uz,half} of spans)if(Math.abs(x-cx)+Math.abs(z-cz)<2*half+60){
       const along=Math.abs((x-cx)*ux+(z-cz)*uz)-half+1
       if(along<25)graded*=smoothstep(0,1+Math.max(0,d-5)*1.2,along)
     }
     h+=(level(leg,clamp(u,a,b))-h)*graded
+    if(graded>held)held=graded
   }
-  return h
+  return [h,held]
+}
+
+// The other roads out there, in stretches that end short of the legs' roads, with a point every 2 m. Their levels are
+// worked out when someone first asks, since most are far away.
+type Lane={points:[x:number,z:number][],edge:number,heights?:Float64Array}
+const FADE=3,CELL=16,lanes=new Map<number,[lane:Lane,point:number][]>(),cellOf=(x:number,z:number)=>Math.floor(x/CELL)*4096+Math.floor(z/CELL)
+for(const {coords,profile:{half,shoulder}} of lines){
+  const edge=half+shoulder+1,reach=edge+FADE
+  let lane:Lane={points:[],edge},l=0
+  const end=()=>{
+    if(lane.points.length>3)for(const [i,[x,z]] of lane.points.entries())
+      for(const cell of new Set([-reach,0,reach].flatMap(a=>[-reach,0,reach].map(b=>cellOf(x+a,z+b)))))lanes.set(cell,[...lanes.get(cell)??[],[lane,i]])
+    lane={points:[],edge}
+  }
+  for(let i=1;i<coords.length;i++){
+    const [x0,z0]=coords[i-1],[x1,z1]=coords[i],d=Math.hypot(x1-x0,z1-z0)
+    for(;l<=d;l+=2){
+      const x=x0+(x1-x0)*l/d,z=z0+(z1-z0)*l/d
+      if(x<2700&&z>-2700||legs.some(leg=>onRoad(leg,x,z,3)))end()
+      else lane.points.push([x,z])
+    }
+    l-=d
+  }
+  end()
+}
+function levels({points}:Lane){
+  const ground=points.map(([x,z])=>alongLegs(x,z)),ys=ground.map(g=>g[0]),weights=ground.map(g=>g[1]>.97?1e4:1),even=smooth(ys,weights,600)
+  // Where a brook runs through in a culvert, the survey dips.
+  return smooth(ys,weights.map((w,i)=>ys[i]<even[i]-.3?1e-3:w),600)
+}
+/** The strips' ground with the roads graded into it: level across the carriageway, and beside it as surveyed. */
+export function stripAltitude(x:number,z:number){
+  const [h,held]=alongLegs(x,z),near=held<1&&lanes.get(cellOf(x,z))
+  if(!near)return h
+  let sum=0,all=0,graded=0
+  for(const [lane,i] of near){
+    const [a,b]=lane.points[i],d2=(x-a)**2+(z-b)**2
+    if(d2>(lane.edge+FADE)**2)continue
+    const w=Math.exp(-d2/8)+1e-9
+    all+=w;sum+=w*(lane.heights??=levels(lane))[i];graded=Math.max(graded,smoothstep(lane.edge+FADE,lane.edge,Math.sqrt(d2)))
+  }
+  return all?h+(sum/all-h)*graded*(1-held):h
 }
 
 // The trees around the farmhouse by the end of the road, from the orthophoto and the street: [x, z, height, kind].
@@ -137,9 +185,8 @@ const farmTrees:[x:number,z:number,h:number,kind:TreeKind][]=[
 ]
 // Where only those stand.
 const onFarm=(x:number,z:number)=>x>10172&&x<10250&&z>8495&&z<8583
-// In the town or the water, or on a leg's road.
+// In the town or the water.
 const outside=(x:number,z:number)=>x<EDGE&&z>-2801||waters.some(w=>w.depth(x,z)>-2)
-const onRoad=(leg:Leg,x:number,z:number)=>{const u=leg.turned?z:x;return u>leg.run[0]-12&&u<leg.run[1]+12&&Math.abs((leg.turned?x:z)-across(leg,u,leg.way))<12}
 const heights=[0,2.2,4.2,7,10,13,16.2,19.5],mixes:TreeKind[][]=[['pine','pine','pine','spruce','birch'],['spruce','spruce','spruce','pine','birch'],['birch','birch','birch','spruce','leafy'],['spruce','pine','birch']]
 const hash=(a:number,b:number)=>{const s=Math.sin(a*127.1+b*311.7)*43758.5453;return s-Math.floor(s)}
 /** The strips' woods. Its survey says how tall, thick and mixed they are in each 10 m square within 220 m of the road; the trees in it are invented, fewer the farther off they stand, but for Kuurnantie's, among which its lanes and the island's track go. */

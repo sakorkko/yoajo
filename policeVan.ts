@@ -10,7 +10,7 @@ import {groundHeight} from './surfaces.js'
 const spots:SpeedCamera[]=[
   {x:7572.7,z:-6535.4,heading:61,road:6.04},
   {x:8322.7,z:-7107.8,heading:230,road:6.04},
-  {x:7010.8,z:-6167.3,heading:53,road:6.59,limit:100},
+  {x:7010.5,z:-6167.7,heading:53,road:6.09,limit:100},
   {x:14488.2,z:-8612.2,heading:60,road:6.04},
   {x:1329.4,z:-159.5,heading:18,road:5.24,limit:60,street:'Itäpuolentie'},
   {x:1571.0,z:-897.9,heading:199,road:5.24,limit:60,street:'Itäpuolentie'},

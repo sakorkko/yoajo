@@ -1,6 +1,8 @@
 import town from './town.js'
 import { lines } from './roads.js'
-import { ditch } from './ditches.js'
+import { cutting } from './ditches.js'
+import { detail } from './detail.js'
+import { smooth } from './smooth.js'
 import { basinCut } from './pier.js'
 import { shoreOf } from './shore.js'
 import { handover, stripAltitude } from './strips.js'
@@ -538,7 +540,7 @@ function terrain(x: number, z: number) {
   const i = Math.floor(column)
   const j = Math.floor(row)
   const fraction = column - i
-  return 27 + .1 * cubic(
+  return 27 + detail(x, z) + .1 * cubic(
     rowHeight(i, j - 1, fraction),
     rowHeight(i, j, fraction),
     rowHeight(i, j + 1, fraction),
@@ -580,7 +582,7 @@ function underpassCut(x: number, z: number) {
 const underpass = (x: number, z: number) => Math.hypot(x - 1203.09, z - 193.72) < 16
 
 // Roads are graded: each way gets a smooth profile along its length, flat across, and the ground
-// blends into it beside the road. Grading is baked at 2 m into premultiplied height and weight grids,
+// blends into it beside the road, whose slopes and ditches the survey has. Grading is baked at 2 m into premultiplied height and weight grids,
 // first for the main route and then for the town's ways. Within the main route's flat core the ways
 // are held to its height, so they meet it level at junctions; beyond it they take precedence over its
 // banks, so a lane at the foot of its embankment stays down. Water keeps its survey.
@@ -601,10 +603,10 @@ function bilinear(grid: Float32Array, x: number, z: number) {
   return (grid[k] * (i + 1 - u) + grid[k + 1] * (u - i)) * (j + 1 - v) + (grid[k + gw] * (i + 1 - u) + grid[k + gw + 1] * (u - i)) * (v - j)
 }
 
-// Returns metres above the N2000 datum in stage coordinates, with the roads graded into the terrain and ditches beside them.
+// Returns metres above the N2000 datum in stage coordinates, with the roads graded into the terrain.
 export function altitude(x: number, z: number) {
   const share = handover(x, z)
-  return (share === 1 ? stripAltitude(x, z) : share ? townAltitude(x, z) * (1 - share) + stripAltitude(x, z) * share : townAltitude(x, z)) - ditch(x, z)
+  return (share === 1 ? stripAltitude(x, z) : share ? townAltitude(x, z) * (1 - share) + stripAltitude(x, z) * share : townAltitude(x, z)) - cutting(x, z)
 }
 function townAltitude(x: number, z: number) {
   const u = (x - gx) / cell, v = (z - gz) / cell
@@ -675,33 +677,13 @@ for (const stride of [1, gw]) {
     open[c] = (mask[c - 2 * stride] + mask[c - stride] + mask[c] + mask[c + stride] + mask[c + 2 * stride]) / 5
 }
 
-// Whittaker smoother: the profile closest to the weighted samples for a penalty `stiffness` on its
-// second differences, by a banded LDLᵀ solve. Samples weighted 0 (over the culvert) are bridged
-// and heavy ones (the main route's core) are held to, so ways meet it level.
-function smooth(ys: number[], weights: number[], stiffness: number) {
-  const n = ys.length, d = new Float64Array(n), l1 = new Float64Array(n), l2 = new Float64Array(n), h = new Float64Array(n)
-  const a0 = Float64Array.from(weights), a1 = new Float64Array(n), a2 = new Float64Array(n)
-  for (let i = 0; i + 2 < n; i++) {
-    a0[i] += stiffness; a0[i + 1] += 4 * stiffness; a0[i + 2] += stiffness
-    a1[i] -= 2 * stiffness; a1[i + 1] -= 2 * stiffness; a2[i] += stiffness
-  }
-  for (let i = 0; i < n; i++) {
-    d[i] = a0[i] - (i > 0 ? l1[i - 1] ** 2 * d[i - 1] : 0) - (i > 1 ? l2[i - 2] ** 2 * d[i - 2] : 0)
-    l1[i] = (a1[i] - (i > 0 ? l2[i - 1] * l1[i - 1] * d[i - 1] : 0)) / d[i]
-    l2[i] = a2[i] / d[i]
-    h[i] = weights[i] * ys[i] - (i > 0 ? l1[i - 1] * h[i - 1] : 0) - (i > 1 ? l2[i - 2] * h[i - 2] : 0)
-  }
-  for (let i = n - 1; i >= 0; i--) h[i] = h[i] / d[i] - (i + 1 < n ? l1[i] * h[i + 1] : 0) - (i + 2 < n ? l2[i] * h[i + 2] : 0)
-  return h
-}
-
 // Profiles each line every metre and splats it into `p` and `w`. Heights are a Gaussian blend of nearby
-// profile points, with full weight out to the line's `core` half-width, fading to nothing 8 m further;
+// profile points, with full weight out to the line's `core` half-width, fading to nothing `fade` m further;
 // `hold` gets how fully the core holds each cell, easing in over its outer 4 m.
 function grade(lines: number[][][], core: (line: number) => number, stiffness: number, p: Float32Array, w: Float32Array, hold: Float32Array, bridgeOver = (_line: number) => true) {
   const kh = new Float64Array(gw * gh), k = new Float64Array(gw * gh), reach = new Float32Array(gw * gh), inside = new Float32Array(gw * gh)
   lines.forEach((line, n) => {
-    const inner = core(n), edge = inner + 8
+    const inner = core(n), edge = inner + fade
     const points = [line[0]]
     let l = 1
     for (let i = 1; i < line.length; i++) {
@@ -737,7 +719,7 @@ function grade(lines: number[][][], core: (line: number) => number, stiffness: n
           if (d2 > edge2) continue
           const c = row + i, kernel = expZ * Math.exp(-dx2 / 32), d = Math.sqrt(d2)
           k[c] += kernel; kh[c] += kernel * h
-          const t = d <= inner ? 1 : (edge - d) / 8
+          const t = d <= inner ? 1 : (edge - d) / fade
           const rt = t * t * (3 - 2 * t)
           if (rt > reach[c]) reach[c] = rt
           if (d < inner) {
@@ -756,5 +738,6 @@ function grade(lines: number[][][], core: (line: number) => number, stiffness: n
   }
 }
 
+const fade = 4
 grade([town.route], () => 12, 3e4, p1, w1, held)
-grade(graded.map(l => l.coords), n => graded[n].profile.half + graded[n].profile.shoulder + 3, 1e4, p2, w2, new Float32Array(gw * gh), n => graded[n].profile.rank >= 4)
+grade(graded.map(l => l.coords), n => { const { half, shoulder, walk = 0 } = graded[n].profile; return half + shoulder + walk + 2 }, 1e4, p2, w2, new Float32Array(gw * gh), n => graded[n].profile.rank >= 4)

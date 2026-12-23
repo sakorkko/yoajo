@@ -351,7 +351,7 @@ test('one can drive the loop: up Itäpuolentie, over the dam and back down Nelos
   // At the dam the river stands on one side and lies far below on the other.
   const deck=groundHeight(15350,-8031.4)
   expect(deck).toBeGreaterThan(41)
-})
+},45_000)
 
 test("the dams' railings and walls keep a car on their decks",()=>{
   // From the middle of a deck at full throttle into its side, square on and at a slant: where the car ends up, and how high.

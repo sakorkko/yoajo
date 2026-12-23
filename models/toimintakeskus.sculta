@@ -34,15 +34,15 @@ vent = dark(box(0.05,1.1,0.7,at=(-0.03,6,3.85)))
 # Ribbon window on the wing's west front: lit glass behind vertical blinds, white frame and mullions.
 ribbon = lit(box(10,0.06,1.6,at=(25.8,-6.54,1.7)))
 ribbon_frame = white(union([box(10.2,0.1,1.8,at=(25.8,-6.55,1.7)) | cut(box(10,1,1.6,at=(25.8,-6.55,1.7))), box(0.07,0.12,1.6,at=[(20.8+i*10/9,-6.56,1.7) for i in range(10)]), box(10.3,0.25,0.06,at=(25.8,-6.62,0.87))]))
-south_windows = lit(south(box(1.6,0.06,1.4,at=(-8.4,0,1.75)),33.1,0))
-south_frames = white(south(box(1.8,0.08,1.6,at=(-8.4,0,1.75)) | cut(box(1.6,1,1.4,at=(-8.4,0,1.75))),33.1,0))
+south_windows = lit(south(box(3,0.06,1.4,at=[(2.2,0,1.85),(9.3,0,1.85)]),33.1,0))
+south_frames = white(south(union([box(3.2,0.08,1.6,at=[(2.2,0,1.85),(9.3,0,1.85)]) | cut(box(3,1,1.4,at=[(2.2,0,1.85),(9.3,0,1.85)])), box(0.07,0.1,1.4,at=[(u,0,1.85) for u in [1.2,3.2,8.3,10.3]])]),33.1,0))
 
 # Glazed doors under thin flat canopies: the link door in the north block's west wall and the south-west entrance.
-doors = glass(union([box(1.2,0.06,2.2,at=(13.7,-0.03,1.35)), south(box(1.6,0.06,2.2,at=(-5.2,0,1.35)),33.09,0)]))
-door_frames = dark(union([box(1.36,0.08,2.3,at=(13.7,-0.02,1.4)) | cut(box(1.2,1,2.2,at=(13.7,0,1.35))), south(box(1.76,0.08,2.3,at=(-5.2,0,1.4)) | cut(box(1.6,1,2.2,at=(-5.2,0,1.35))),33.08,0)]))
-canopies = dark(union([box(2.2,1.7,0.22,at=(13.45,-0.85,2.75)), box(1.6,3.8,0.2,at=(33.85,5.3,2.75))]))
-canopy_lights = lamp(box(0.3,0.3,0.03,at=[(13.6,-0.85,2.63),(33.85,5.3,2.64)]))
-steps = concrete(box(1.4,3,0.5,at=(33.75,5.3,0)))
+doors = glass(union([box(1.2,0.06,2.2,at=(13.7,-0.03,1.35)), south(box(1.6,0.06,2.2,at=(-2.7,0,1.35)),33.09,0)]))
+door_frames = dark(union([box(1.36,0.08,2.3,at=(13.7,-0.02,1.4)) | cut(box(1.2,1,2.2,at=(13.7,0,1.35))), south(box(1.76,0.08,2.3,at=(-2.7,0,1.4)) | cut(box(1.6,1,2.2,at=(-2.7,0,1.35))),33.08,0)]))
+canopies = dark(union([box(2.2,1.7,0.22,at=(13.45,-0.85,2.75)), box(1.6,5.4,0.2,at=(33.85,-1.4,2.75))]))
+canopy_lights = lamp(box(0.3,0.3,0.03,at=[(13.6,-0.85,2.63),(33.85,-2.7,2.64)]))
+steps = concrete(box(1.4,3,0.5,at=(33.75,-2.7,0)))
 
 # Roof: the stainless flue on the north block, a ladder from the canopy up to it, a vent box and the wing's small aerial.
 flue = steel(cyl(0.45,1.6,segs=20,at=(5.6,3.2,6.65)) | cut(box(2,2,1,at=(5.6,3.2,7.65))))

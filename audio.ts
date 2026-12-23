@@ -1,5 +1,4 @@
 import { firings } from './firings.js'
-import { output } from './volume.js'
 import enginesURL from './engine-sounds.ts?worker&url'
 
 const TAU = 2 * Math.PI
@@ -25,8 +24,6 @@ export type EngineState = {
   // `engine` (0-1) is the engine's share next to a recording of it idling.
   sled?: { soft: boolean, volume: number, engine?: number }
 }
-
-type Webkit = typeof globalThis & { webkitAudioContext?: typeof AudioContext }
 
 function gain(audio: BaseAudioContext, level: number, target: AudioNode | AudioParam) {
   const node = audio.createGain()
@@ -135,23 +132,8 @@ export function surfaceMix(surface: SurfaceKind, winter: boolean, speed: number)
   }
 }
 
-// Converts atmosphere windSpeed and fog density into normalized wind and fog mix levels.
-export function weatherMix(windSpeed: number, fogDensity: number, winter: boolean): WeatherSample {
-  if (!winter) return { wind: 0, fog: 0 }
-  const wind = clamp01((finite(windSpeed, .4) - .5) / 3.7)
-  // Blizzard has heavy blowing snow too, so only pure freezing fog gets the full muffled low-pass.
-  const fog = clamp01((finite(fogDensity, .0046) - .0085) / .005) * (1 - .75 * wind)
-  return { wind, fog }
-}
-
-// Starts the continuous audio graph from a browser gesture (or accepts a context for offline measurement).
-export function createAudio(context?: BaseAudioContext) {
-  const AudioCtor = globalThis.AudioContext ?? (globalThis as Webkit).webkitAudioContext
-  if (!context && !AudioCtor) return { update() {}, thump() {}, silence() {}, horn() {}, stopHorn() {} }
-  const audio = context ?? new AudioCtor!()
-  if (audio.state === 'suspended' && 'resume' in audio) (audio as AudioContext).resume().catch(() => {})
-  const out = context ? context.destination : output(audio as AudioContext)
-
+// Starts the vehicles' synthesised sound, which samples.ts plays under its recordings.
+export function createAudio(audio: BaseAudioContext, out: AudioNode) {
   // The horn stays independent so cycling never opens the engine mix.
   const horns = gain(audio, 0, out)
   const brass = gain(audio, 0, horns)
@@ -230,19 +212,7 @@ export function createAudio(context?: BaseAudioContext) {
   const crunchBand = filter(audio, 'bandpass', 1200, 1.15, crunchGate)
   const crunchDepth = gain(audio, 12, crunchGate.gain)
   const crunchMod = filter(audio, 'lowpass', 20, .7, crunchDepth)
-  // Blizzard wind with two slow incommensurable sine gusts modulating level and pitch.
-  const wind = gain(audio, 0, mix)
-  const windGust = gain(audio, .72, wind)
-  const windBand = filter(audio, 'bandpass', 280, 1.45, windGust)
-  for (const [hz, pitchDepth, ampDepth] of [[.11, 220, .24], [.29, 140, .18]] as const) {
-    const lfo = audio.createOscillator()
-    lfo.type = 'sine'
-    lfo.frequency.value = hz
-    lfo.connect(gain(audio, pitchDepth, windBand.detune))
-    lfo.connect(gain(audio, ampDepth, windGust.gain))
-    lfo.start()
-  }
-  for (const layer of [rumble, release, crunchBand, crunchMod, windBand]) noise.connect(layer)
+  for (const layer of [rumble, release, crunchBand, crunchMod]) noise.connect(layer)
   const pipe = filter(audio, 'lowpass', 4100, .6, drivetrain)
   // The engines that engine-sounds.ts makes, each loaded the first time it is driven.
   const engines = new Map<string, Map<string, AudioParam>>(), loading = new Set<string>()
@@ -378,10 +348,7 @@ export function createAudio(context?: BaseAudioContext) {
     level(studding.gain, sm.studs, .08)
     to(crunchMod.frequency, sm.crunchRate, .09)
     level(crunch.gain, sm.crunch, .075)
-    const windLevel = clamp01(weather?.wind ?? 0)
     const fogLevel = clamp01(weather?.fog ?? 0)
-    to(windBand.frequency, 260 + 250 * windLevel, .25)
-    to(wind.gain, windLevel * .62, .28)
     to(fogFilter.frequency, 18000 * (1350 / 18000) ** fogLevel, .22)
     const vol = isSled ? clamp01(sled?.volume ?? 1) : 1
     to(master.gain, muted ? 0 : .14 * trims[kind] * vol, .03)

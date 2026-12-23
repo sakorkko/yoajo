@@ -15,16 +15,18 @@ import {lean} from './weather.js'
 // as nobody minds it. A square of land is a mesh whose instances are half-metre patches of BLADES blades. The blades of a
 // patch thin out with the distance, each narrowing to nothing at its own, until the ground's texture is left; the draw range
 // leaves out those that are gone. Roots have the colour of the ground, so no edge shows.
-const side=12,PATCH=.5,cells=side/PATCH,BLADES=120,REACH=56,CARE=1.5
+const side=12,PATCH=.5,cells=side/PATCH,BLADES=120,CARE=1.5
+/** How far the turf stands at most. */
+export const REACH=56
 const key=(i:number,j:number)=>i*65536+j
-// How far off the nth blade of a patch is gone, and how many are left at a distance.
-const LAST=10,FALL=.95,gone=(n:number)=>REACH*(LAST/(n+LAST))**FALL,left=(d:number)=>Math.min(BLADES,Math.max(0,Math.ceil(LAST*((REACH/d)**(1/FALL)-1))))
+// How many blades of a patch are left at a distance: the nth is gone at reach*(LAST/(n+LAST))**FALL.
+const LAST=10,FALL=.95,left=(d:number,reach:number)=>Math.min(BLADES,Math.max(0,Math.ceil(LAST*((reach/d)**(1/FALL)-1))))
 /** How well a kind of land is kept, 1 being mown every week. What is not listed has no turf, and on what is `bare` it stands only where the photo is green. */
 const care:Record<string,number>={bare:.3,kept:1,lawn:.5,yard:.35,verge:.5,rough:0,meadow:0,wet:0,scrub:0}
 type Land={grows:(x:number,z:number)=>boolean,onVerge:(x:number,z:number)=>boolean,kindAt:(x:number,z:number)=>string,noise:(x:number,z:number,n:number)=>number}
 
-/** Adds the turf to `group`. `under` is the ground's colour in summer. The function it returns keeps it sown round the camera, for `ms` a frame. */
-export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Awaited<ReturnType<typeof ground>>['under']){
+/** Adds the turf to `group`. `under` is the ground's colour in summer and `reach` how far the turf stands now. The function it returns keeps it sown round the camera, for `ms` a frame. */
+export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Awaited<ReturnType<typeof ground>>['under'],reach:T.UniformNode<'float',number>){
   // The roads' verges, which lie a little higher than the land.
   const verges=new Map<number,[x:number,z:number,nx:number,nz:number,from:number,wide:number,walk:number][]>()
   for(const {line:{profile:{shoulder,verge,walk=0}},rows} of outlines)if(verge)for(const {x,z,nx,nz,w} of rows){
@@ -118,7 +120,7 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
   const {z:dry,w:luck}=look,r=(m:number)=>hash(luck.mul(90000).add(n.mul(7)).add(m*1013)),bloom=n.lessThan(0)
   const at=vec2(r(1),r(2)).sub(.5).mul(luck.greaterThan(1).select(float(PATCH*.68),float(PATCH*1.1))),root=vec3(spot.x.add(at.x),spot.y.add(at.x.mul(look.x)).add(at.y.mul(look.y)),spot.z.add(at.y))
   const off=root.sub(cameraPosition),far=off.xz.length()
-  const end=float(LAST).div(n.max(0).add(LAST)).pow(FALL).mul(REACH).mul(r(3).mul(.25).add(.75))
+  const end=float(LAST).div(n.max(0).add(LAST)).pow(FALL).mul(reach).mul(r(3).mul(.25).add(.75))
   // Some blades are straw, and a few of those stand above the rest.
   const straw=r(4).lessThan(dry.mul(.55)),stalk=r(5).lessThan(dry.mul(.16))
   const height=spot.w.mul(r(6).mul(.75).add(.5)).mul(stalk.select(float(1.5),float(1))).mul(bloom.select(float(1.1),float(1)))
@@ -134,7 +136,7 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
   material.positionNode=bloom.select(head,blade).sub(vec3(0,snow.mul(9),0))
   const bright=ground.dot(vec3(.3,.6,.1))
   const hay=vec3(1.75,1.5,.72).mul(bright),fresh=mix(mix(ground,vec3(.6,1.02,.2).mul(bright).mul(1.35),.65),hay,dry.mul(.5)).mul(mix(.75,1.25,r(10))).mul(spot.w.mul(-1.1).add(1.13))
-  const close=smoothstep(REACH*.75,8,far),tip=straw.or(stalk).select(hay,fresh)
+  const close=smoothstep(reach.mul(.75),8,far),tip=straw.or(stalk).select(hay,fresh)
   material.colorNode=varying(bloom.select(land.w.greaterThan(1.5).select(vec3(.75,.5,.02),vec3(.62,.58,.55)),ground.mul(mix(1,mix(.5,1.6,up),close)).mul(mix(vec3(1),tip.div(ground.max(.002)),up.mul(close)))))
   material.normalNode=transformNormalToView(vec3(0,1,0)).add(positionViewDirection.mul(.55)).normalize()
 
@@ -169,12 +171,12 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
     for(const [k,m] of squares){
       const i=Math.round(k/65536),j=k-i*65536,d=Math.hypot(Math.max(0,Math.abs(eye.x-(i+.5)*side)-side/2),Math.max(0,Math.abs(eye.z-(j+.5)*side)-side/2))
       if(d>REACH+2.5*side){if(m){m.visible=false;spare.push(m)};squares.delete(k);continue}
-      if(m){m.visible=!winter&&d<REACH;m.geometry.setDrawRange(0,FLOWER+9*left(Math.max(1,d)))}
+      if(m){m.visible=!winter&&d<reach.value;m.geometry.setDrawRange(0,FLOWER+9*left(Math.max(1,d),reach.value))}
     }
     for(const t=performance.now();performance.now()-t<(work&&work.gap<20?3*ms:ms);){
       if(!work){
         const next=around.find(({a,b})=>!squares.has(key(ci+a,cj+b)))
-        if(!next)return
+        if(!next||next.gap>reach.value+side)return
         const i=ci+next.a,j=cj+next.b
         work={gap:next.gap,k:key(i,j),i,j,steps:sow(i,j)}
       }

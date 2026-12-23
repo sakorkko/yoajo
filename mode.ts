@@ -1,7 +1,7 @@
 // What lies over the game, and the keys held in it. walker.active says whether the player walks or rides; on top of
 // that at most one overlay is open. main.ts creates this once with the effects only the page has, reads `open` to
 // know what the player sees, and changes it through toggle, photo and show, so every way in or out cleans up alike.
-export type Overlay='garage'|'map'|'photo'
+export type Overlay='garage'|'map'|'graphics'|'photo'
 type Effects={
   screens:Record<Overlay,{enter():void,exit():void}>
   loadPhoto():Promise<unknown>

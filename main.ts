@@ -26,6 +26,8 @@ import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
 import {createMode} from './mode.js'
+import {connect,graphics,pixelRatio,sight} from './graphics.js'
+import {createGraphicsScreen} from './graphicsScreen.js'
 import {nearby} from './nearby.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
 import type {RideModel} from './rideModel.js'
@@ -170,13 +172,11 @@ await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.de
 await loaded(.8,'planting')
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,430)
-// Performance mode, for computers and phones that cannot keep up.
-let perf=localStorage.getItem('yoajo.perf')==='true'
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,sight())
 function resize(){
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(perf?1:1.5,devicePixelRatio))
+  renderer.setPixelRatio(pixelRatio())
   renderer.setSize(innerWidth,innerHeight,false)
 }
 resize()
@@ -200,7 +200,7 @@ addSmoke(scene,[...chimneys,paljuFlue])
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
 // The far corners of a wide view lie well past camera.far.
-const attachNear=nearby(scene,1.7*camera.far)
+const attachNear=nearby(scene,()=>1.7*sight())
 const arrival=createArrival(el('space'),streetLamps.map(lamp=>lamp.foot))
 // Draws the trains, once they are loaded.
 let drawTrains=()=>{}
@@ -416,17 +416,11 @@ function setTraffic(on:boolean){
 const withTraffic=localStorage.getItem('yoajo.traffic')!=='false'
 setting('traffic',withTraffic,setTraffic)
 setTraffic(withTraffic)
-function setPerf(on:boolean){
-  perf=on
-  // Weather leaves out by itself what costs most: rain and mist and the lamps' smears on wet roads are told of `perf`.
-  plants.group.visible=!on
-  // The shadows are neither updated nor seen. A sun that casts none would recompile every material.
-  sky.sun.shadow.autoUpdate=!on;sky.sun.shadow.intensity=+!on
-  resize()
-  localStorage.setItem('yoajo.perf',String(on))
-}
-setting('perf',perf,setPerf)
-setPerf(perf)
+connect({sun:sky.sun,camera,plants,resize})
+const graphicsScreen=createGraphicsScreen(renderer)
+el('toGraphics').onclick=()=>mode.show('graphics')
+function leaveGraphics(){mode.show('map');el('toGraphics').focus()}
+el('fromGraphics').onclick=leaveGraphics
 // Hides everything but the touch controls, for screenshots and night cruising. On touch screens a tap on the view brings it back.
 setting('hudToggle',true,on=>el('hud').classList.toggle('off',!on))
 const guided=localStorage.getItem('yoajo.guide')==='true'
@@ -489,6 +483,7 @@ function ensurePhoto(){
     close:()=>mode.show(),
   })))
 }
+let posed={speed:0,slip:0,orbit:0,yaw:0,pitch:0},gliding=false
 const mode=createMode({
   screens:{
     garage:{
@@ -509,6 +504,19 @@ const mode=createMode({
         radioState()
       },
       exit(){dialog.close();radioState()},
+    },
+    // The vehicle stands still in a world that goes on, and leaves at the speed it came with.
+    graphics:{
+      enter(){
+        arrival.stop()
+        posed={speed:v.speed,slip:v.slip,orbit,yaw:walker.yaw,pitch:walker.pitch}
+        v.speed=v.slip=orbit=0;gliding=true
+        el('hud').classList.add('posing');graphicsScreen.enter()
+      },
+      exit(){
+        v.speed=posed.speed;v.slip=posed.slip;orbit=posed.orbit;walker.yaw=posed.yaw;walker.pitch=posed.pitch
+        el('hud').classList.remove('posing');graphicsScreen.exit()
+      },
     },
     photo:{enter:()=>photoMode?.enter(),exit:()=>photoMode?.exit()},
   },
@@ -643,7 +651,7 @@ if(import.meta.hot){
   })
 }
 function radioState(){
-  radio?.setPlaying(music&&!muted&&mode.open!=='map'&&!abduction.dead)
+  radio?.setPlaying(music&&!muted&&mode.open!=='map'&&mode.open!=='graphics'&&!abduction.dead)
   el('radio').setAttribute('aria-pressed',String(music&&!muted))
   el('air').hidden=!music||muted
 }
@@ -912,6 +920,8 @@ const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',Ke
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
   if(mode.open==='map'){if(e.code==='KeyM')mode.show();return}
+  // The menu that opens must not take the same press for its own.
+  if(mode.open==='graphics'){if(e.code==='Escape'){e.preventDefault();leaveGraphics()};return}
   if(mode.open==='garage'){
     if(e.code==='Escape'||e.code==='KeyG')mode.show()
     return
@@ -946,7 +956,7 @@ function turnCamera(dx:number,dy:number,sens:number){
 }
 world.onpointerdown=e=>{
   if(mode.open==='photo')return
-  world.setPointerCapture(e.pointerId);dragging=true
+  world.setPointerCapture(e.pointerId);dragging=true;gliding=false
   if(walker.active&&!mode.open&&e.pointerType==='mouse'&&document.pointerLockElement!==world){
     try{Promise.resolve(world.requestPointerLock()).catch(()=>{})}catch{}
   }
@@ -972,7 +982,7 @@ const worldWeather=()=>({wind:winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/
 // The summer's weather has recordings of its own that go on around a walker too. They load once
 // a key has started the sound.
 let weatherSound:ReturnType<typeof createWeatherSound>|undefined
-strikes.add(metres=>{if(!muted&&mode.open!=='map')weatherSound?.thunder(metres)})
+strikes.add(metres=>{if(!muted&&!mode.open)weatherSound?.thunder(metres)})
 function soundWeather(mounted:boolean){
   if(winter||muted||abduction.dead){weatherSound?.silence();return}
   if(!weatherSound){
@@ -1011,24 +1021,33 @@ function secrets(dt:number){
 function render(dt:number){
   if(mode.open==='photo'){photoMode?.update(dt);secrets(dt);draw();return}
   const {held}=mode,played=trial.keys()
+  const tuning=mode.open==='garage',posing=mode.open==='graphics',still=tuning||posing
   const {gas,brake,hand:slide,clutch,steer,shift}:Input=played??{
     gas:held('KeyW','ArrowUp'),brake:held('KeyS','ArrowDown'),hand:held('Space'),clutch:held('ControlLeft','ControlRight','KeyE'),
     steer:Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),shift:held('ShiftLeft','ShiftRight'),
   }
-  const input:Input=walker.active||abduction.dead?coast:{gas,brake,hand:slide,clutch,steer,shift}
+  const input:Input=walker.active||posing||abduction.dead?coast:{gas,brake,hand:slide,clutch,steer,shift}
   // A replay has the roads to itself.
   if(replaying!==!!played){replaying=!!played;drivers.toggle(!replaying&&localStorage.getItem('yoajo.traffic')!=='false')}
-  const tuning=mode.open==='garage',mounted=!walker.active
+  const mounted=!walker.active
   let travelled=0,driven=0,engine=v.ride.engine(v,input)
   if(!tuning){
     const left=strays()
-    for(const p of stepTrains(dt,v,walker,left,drivers.cars)){
+    // A train could run into a vehicle left standing on the rails.
+    for(const p of posing?[]:stepTrains(dt,v,walker,left,drivers.cars)){
       p.leave(p.pos,p.angle)
       p.model?.group.position.copy(p.pos)
     }
     // Traffic stops for whoever is on the road, reindeer too.
     const out=[...townspeople.crossing,...herd.deer]
-    if(walker.active){
+    if(posing){
+      if(gliding)orbit+=dt*.06
+      for(let t=dt;t>0;t-=1/120){
+        const step=Math.min(t,1/120)
+        drivers.step(step,v,nearest,walker.active?walker.pos:undefined,out,left)
+        herd.step(step,v,nearest)
+      }
+    }else if(walker.active){
       radarScale=NEAR
       const forward=Number(gas)-Number(brake)
       for(let t=dt;t>0;t-=1/120){
@@ -1056,10 +1075,10 @@ function render(dt:number){
     townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars)
   }else if(!dragging)orbit+=dt*.23
   // The garage pauses a replay.
-  trial.update(tuning&&played?0:dt,v,input,camera)
+  if(!posing)trial.update(tuning&&played?0:dt,v,input,camera)
   const locked=Boolean(trial.target())
   if(locked!==trialLocked){trialLocked=locked;photoBtn.disabled=locked}
-  if(!tuning)scoreDrift(dt,v,camera,locked||replaying||abduction.dead)
+  if(!still)scoreDrift(dt,v,camera,locked||replaying||abduction.dead)
   // Loaded ahead, so that climbing in takes no wait.
   if(walker.active){
     let next:Parked|undefined,d=12
@@ -1087,14 +1106,14 @@ function render(dt:number){
     squat=v.pro&&!v.airborne?felt.ax*.0025:0
     car.rotation.set(pitch+squat,-angle,T.MathUtils.damp(level,roll,banked?10:14,dt)+lean,'YXZ')
   }
-  const braking=!flies&&mounted&&(brake||slide)
+  const braking=!flies&&mounted&&(input.brake||input.hand)
   brakes.color.set(braking?'#ff6655':'#ff0625')
-  model.animate(v,{dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&view!==2})
+  model.animate(v,{dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&(posing||view!==2)})
   person.update(walker,dt)
   if(walker.active&&!tuning){
     updateFootCamera(walker,camera,dt)
     camera.clearViewOffset()
-  }else model.camera(camera,v,{orbit,mode:view,tuning,pitch,dt})
+  }else model.camera(camera,v,{orbit,mode:posing?0:view,tuning,pitch,dt})
   if(!walker.active||tuning){
     // A dolly zoom under nitrous: the view opens while the camera closes in, so the car's tail keeps its size and the road stretches away.
     rush=T.MathUtils.clamp(rush+(v.boost&&mounted&&!tuning?dt/.8:-dt/1.5),0,1)
@@ -1105,12 +1124,14 @@ function render(dt:number){
     if(tuning)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:-innerWidth*.15,innerWidth<551?innerHeight*.15:0,innerWidth,innerHeight)
     else camera.clearViewOffset()
   }
+  // The picture moves over into what the panel leaves free.
+  if(posing)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:Math.min(170,innerWidth*.13),innerWidth<551?innerHeight*.2:0,innerWidth,innerHeight)
   const {idle}=v.ride
-  if(!tuning&&(mounted||idle)){
+  if(!still&&(mounted||idle)){
     const volume=(mounted?1:idle!)*Math.min(1,4.7/camera.position.distanceTo(p))
     audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slip:v.slip,gear:engine.gear,nos:mounted&&v.boost,muted:muted||abduction.dead,vehicle:v.ride.voice,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
   }
-  if(!tuning)soundWeather(mounted)
+  if(!still)soundWeather(mounted)
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
   softbox.intensity=(tuning?135:42*(.2+.8*moonlight.value))*(1-.8*daylight.value);softbox.distance=8
@@ -1118,25 +1139,26 @@ function render(dt:number){
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sky.offset)
   const contacts=model.contacts()
-  const skidding=v.ride.smokes&&mounted&&!tuning&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
+  const skidding=v.ride.smokes&&mounted&&!still&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
   lightning(dt,camera);sky.update(camera,dt);carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
-  drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,perf)
-  if(!tuning){secrets(dt);hearTrains(dt,camera)}
+  drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,graphics.weather==='light')
+  if(!still){secrets(dt);hearTrains(dt,camera)}
   tracks.update(v,contacts,walker,mounted&&slide)
-  snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
+  snowfx.update(v,contacts,dt,braking,gas,mounted&&!still)
   spray(v,contacts,drivers.cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
   syncLamps();shine(pool.spots)
   // These two follow the camera, which falls from far above on arrival.
   arrival.draw(camera,focus,scene.fog as T.FogExp2,()=>{
-    moveMist(dt,camera.position,p.y,pool.spots,drivers.cars,perf)
-    fallRain(camera,mounted&&!tuning&&view===2&&!arrival.on,dt,perf)
+    moveMist(dt,camera.position,p.y,pool.spots,drivers.cars,graphics.weather==='light')
+    fallRain(camera,mounted&&!still&&view===2&&!arrival.on,dt,graphics.weather==='light')
     draw()
   })
 }
 // Precompile one representative per unique material/instancing/shadow/vertex layout so every pipeline is ready without walking all 1,800 meshes.
 // Hidden meshes (the other rides, the walker) are shown for the warm-up too; otherwise their first appearance compiles for seconds.
 const culled:T.Object3D[]=[],seen=new Set<string>(),hidden:T.Object3D[]=[]
-scene.traverse(o=>{if(!o.visible&&!(o instanceof T.Light)){hidden.push(o);o.visible=true}})
+// But for the plants if they are off: their shaders can wait until the player turns them on.
+scene.traverse(o=>{if(!o.visible&&!(o instanceof T.Light)&&(o!==plants.group||graphics.plants!=='off')){hidden.push(o);o.visible=true}})
 scene.traverseVisible(o=>{
   const m=(o as T.Mesh).material as T.Material|undefined
   if(!m||!o.frustumCulled)return
@@ -1149,16 +1171,10 @@ await renderer.compileAsync(scene,camera)
 renderer.render(scene,camera)
 for(const o of culled)o.frustumCulled=true
 for(const o of hidden)o.visible=false
-// The counter shows the last half second's frame rate and its longest frame, which tells a stutter from a low rate.
-let last=performance.now(),since=last,frames=0,longest=0
+let last=performance.now()
 function frame(now:number){
-  frames++;longest=Math.max(longest,now-last)
-  if(now-since>=500){
-    el('fps').textContent=`${Math.round(frames*1000/(now-since))} FPS · ${Math.round(longest)} ms`
-    since=now;frames=longest=0
-  }
-  const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now
-  if(mode.open!=='map')render(dt)
+  const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now
+  if(mode.open!=='map'){render(dt);graphicsScreen.frame(now,gap,performance.now()-start)}
   requestAnimationFrame(frame)
 }
 arrival.start(v.pos,v.angle,finish())

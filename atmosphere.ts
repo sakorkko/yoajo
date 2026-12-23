@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, dot, exp, float, floor, fwidth, fract, hash as scatter, instanceIndex, length, max, mix, mod, normalize, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { daylight, moonlight, passTime, skylight } from './daytime.js'
+import { graphics } from './graphics.js'
 import { only, snow, winter } from './season.js'
 import { airlight, lampGlow } from './lights.js'
 import { air, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, wet, wind as blow } from './weather.js'
@@ -368,7 +369,8 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     auroraLevel.value = strength
     fog.color.copy(now.horizon)
     // Bad weather lies low: from up in the air the land shows through it.
-    fog.density = T.MathUtils.lerp(now.fog, Math.min(now.fog, .003), .8 * T.MathUtils.smoothstep(camera.position.y, 50, 140))
+    // Haze covers the edge of a short view.
+    fog.density = Math.max(graphics.view === 'short' ? .0065 : 0, T.MathUtils.lerp(now.fog, Math.min(now.fog, .003), .8 * T.MathUtils.smoothstep(camera.position.y, 50, 140)))
     // One light is moon and sun: it sets, moves across the sky and rises again halfway through the switch.
     const lamp = k < .5 ? dark : bright
     offset.copy(k < .5 ? moonAt : sunny)

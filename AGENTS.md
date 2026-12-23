@@ -36,6 +36,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `public/space/` holds its pictures: three satellite squares per season and time of day, in the colours the game's own ground has from above, so a clear change to the ground's or the light's colours calls for new ones; and grey tiles (`<i>_<j>.avif`, 2048 m) of the aerial photo's brightness, which the satellite picture colours. New land needs its tiles, and `ROWS` in `arrival.ts` lists them.
 - `land.ts` draws the land under the menu's map and the radar from the same pictures. Where a leg has no grey tiles yet, its strip of `strips.avif` stands in for them. The red over closed land follows `open` in `surfaces.ts` and `openings` in `strips.ts`, and `land.test.ts` holds it to `inside`.
 - `nearby.ts` attaches what stands within 731 m. During the fall it sends 1.5 MB a frame, since a whole new place in one frame stops the screen for half a second.
+- Land that repeats along the roads (strip ground, side roads, woods) goes to `later` in `nearby.ts` as plots, whose `build` generator yields every millisecond or so and makes the meshes when the camera comes near. Put first the plot that has every material of its kind: it is built at the start to compile the shaders.
 - Depth is reversed (`main.ts`), 1 at the camera and 0 far away. A `vertexNode` that pins something to the far plane must follow `renderer.reversedDepthBuffer`, as the sky does.
 
 ## Time of day

@@ -2,9 +2,10 @@ import {altitude,shore} from './elevation.js'
 import {nearDitch} from './ditches.js'
 import {drop} from './levels.js'
 import * as T from 'three/webgpu'
-import {abs,attribute,float,int,ivec2,min,mix,positionLocal,positionWorld,smoothstep,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
+import {abs,attribute,float,int,ivec2,min,mix,positionLocal,positionWorld,smoothstep,normalMap,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
 import {EDGE,HALF,TOP,legAt,legs,photoAt,spot,waters} from './strips.js'
 import {frost,snow,white} from './season.js'
+import {RUT,dim,soak} from './wetness.js'
 
 import town from './town.js'
 import {keskustie,keskustieNorth,kurjentie,roads} from './roads.js'
@@ -303,7 +304,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   function covered(aerial:typeof ofTown){
     const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g))
     // As dark and warm as the plants that plants.ts sows on it, so that it does not shine through between them.
-    const summer=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77)).mul(mix(vec3(1,1,1),vec3(.74,.76,.42),green))
+    const summer=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77)).mul(mix(vec3(1,1,1),vec3(.74,.76,.42),green)).mul(dim)
     // Snow shades a little with the photo, so woods and clearings still read from afar.
     return mix(summer,white.mul(aerial.g.mul(.4).add(.78)),snow)
   }
@@ -383,11 +384,15 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     tile.receiveShadow=true;tile.matrixAutoUpdate=false
     scene.add(tile)
   }
-  const asphalt=new T.MeshStandardNodeMaterial({map:maps.asphalt,normalMap:maps['asphalt-n'],normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})
-  const lawn=new T.MeshStandardNodeMaterial({map:maps.grass_ground,roughness:1,side:T.DoubleSide,vertexColors:true})
+  const asphalt=new T.MeshStandardNodeMaterial({side:T.DoubleSide,vertexColors:true})
+  const lawn=new T.MeshStandardNodeMaterial({roughness:1,side:T.DoubleSide,vertexColors:true})
+  lawn.colorNode=texture(maps.grass_ground).rgb.mul(dim)
   // Ploughed packed snow, darker in the wheel tracks, which lie about 1 and 2.5 m out from the centreline (u is offset/7.4+.6).
   const out=abs(uv().x.sub(.6).mul(7.4)),grain=texture(maps.grass_ground,positionWorld.xz.mul(.37)).g
   const rut=smoothstep(.5,.1,min(abs(out.sub(1)),abs(out.sub(2.5))))
+  // Rain gathers in the tracks and against the kerbs.
+  const gutter=smoothstep(3.05,3.6,out).mul(smoothstep(3.75,3.9,out).oneMinus())
+  soak(asphalt,texture(maps.asphalt).rgb,float(.48),normalMap(texture(maps['asphalt-n']),float(.42)),rut.mul(RUT).max(gutter.mul(.3)))
   frost(asphalt,float(.85),mix(vec3(.5,.52,.56),vec3(.3,.31,.33),rut).mul(grain.add(.7)))
   frost(lawn,float(.95))
   // Ploughed snow piles up on the main route's verges, tapered to zero at junctions and lips via the `bank` attribute.

@@ -50,15 +50,17 @@ import {find,has,whenFound,type Secret} from './secrets.js'
 import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
-import {lighting} from './lights.js'
+import {buildingLights,lighting} from './lights.js'
 import {atmosphere,windSpeed} from './atmosphere.js'
 import {createLightning} from './lightning.js'
 import {createDrift} from './drift.js'
 import {shine} from './weather.js'
 import {trails} from './trails.js'
 import {addMist} from './mist.js'
+import {mirrors} from './wetness.js'
 import {createSnowFx} from './snowfx.js'
 import {createRain} from './rain.js'
+import {createSpray} from './spray.js'
 import * as driving from './driving.js'
 import {body as felt} from './pro.js'
 import './tuning.js'
@@ -228,9 +230,10 @@ function setPaint(color:string){
 }
 car.add(bus.group)
 scene.add(car)
-const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene),lightning=createLightning(scene,renderer),carried=createDrift(scene,chimneys)
+const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene),spray=createSpray(scene),lightning=createLightning(scene,renderer),carried=createDrift(scene,chimneys)
 scene.add(person.group)
 const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving])
+const mirror=mirrors([floor.asphalt,...paving.slice(0,2)],lamps,buildingLights)
 // three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
 // disappear recompiled every material in town on a ride switch (seconds). The ride lamps stay hidden as
 // templates; this fixed pool copies the active ride's lamps every frame.
@@ -1130,10 +1133,11 @@ function render(dt:number){
   const contacts=model.contacts()
   const skidding=v.ride.smokes&&mounted&&!tuning&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
   lightning(dt,camera);sky.update(camera,dt);carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
-  drivers.draw(v,focus)
+  drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking)
   if(!tuning)secrets(dt)
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
+  spray(v,contacts,drivers.cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
   syncLamps();shine(pool.spots)
   moveMist(dt,camera.position,p.y,pool.spots,drivers.cars)
   fallRain(camera,mounted&&!tuning&&view===2,dt)

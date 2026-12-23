@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {attribute,cameraPosition,cos,dFdx,dFdy,float,interleavedGradientNoise,mix,positionGeometry,positionViewDirection,screenCoordinate,sin,smoothstep,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
+import {attribute,cameraPosition,cos,dFdx,dFdy,float,interleavedGradientNoise,mix,positionGeometry,positionViewDirection,screenCoordinate,sin,smoothstep,texture,time,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
 import {altitude} from './elevation.js'
 import {ditch} from './ditches.js'
 import {drop} from './levels.js'
@@ -9,7 +9,6 @@ import {snow,white} from './season.js'
 import {groundHeight,onGrass,onVerge} from './surfaces.js'
 import town from './town.js'
 import type {Tree} from './trees.js'
-import {lean} from './weather.js'
 import vegetation from './vegetation.json' with {type:'json'}
 
 // The grass, flowers and bushes of all the land: the roadsides, what vegetation.json says grows in the open, and the
@@ -147,9 +146,9 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
     const height=spot.w.mul(mix(1,left,snow)).mul(there.greaterThan(0).select(float(1),float(0)))
     const natural=height.mul(leafy.select(float(1.1),flower.select(float(1.5),float(2.1)))),wide=rows?float(SPAN):mown.select(height.mul(6),natural)
     const p=positionGeometry,x=p.x.mul(cos(turn)).sub(p.z.mul(sin(turn))),z=p.x.mul(sin(turn)).add(p.z.mul(cos(turn)))
-    const sway=lean(spot.xyz.add(vec3(luck.mul(6),0,0)),p.y.mul(p.y).mul(height).mul(.8),2.3)
+    const sway=sin(time.mul(1.7).add(spot.x.mul(.35)).add(spot.z.mul(.2)).add(luck.mul(2))).mul(p.y.mul(p.y)).mul(height).mul(.05)
     const material=new T.MeshLambertNodeMaterial({side:T.DoubleSide,alphaTest:.35,alphaToCoverage:true})
-    material.positionNode=spot.xyz.add(vec3(x.mul(wide),p.y.mul(height),z.mul(wide)).add(sway))
+    material.positionNode=spot.xyz.add(vec3(x.mul(wide).add(sway),p.y.mul(height),z.mul(wide).add(sway.mul(.6))))
     // Mown grass shows only the foot of the drawing, without its ears. A row repeats its plant.
     const uv=attribute<'vec2'>('uv','vec2'),across=varying(rows?uv.x.mul(float(SPAN).div(natural.max(.8)).round().max(1)):uv.x),up=varying(uv.y.mul(mown.select(float(.45),float(1)))),place=varying(vec2(cell.mod(4),cell.div(4).floor()))
     const inCell=(u:T.Node<'float'>)=>vec2(place.x.add(u.mul(.98).add(.01)).div(4),float(1).sub(place.y.add(1).sub(up.mul(.98).add(.01)).div(3)))

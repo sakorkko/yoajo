@@ -26,7 +26,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - Weather adds no lights. What flies in the air takes its light from `airlight(p)` in `lights.ts`: the sky's, the headlights' and the street lamps'. Particles go through `puffs.ts`; blotches come from `noiseAt`, or from `relief` in `wetness.ts` where scripts must read the same ones.
 - `mist.ts` owns `scene.fogNode`, the fog of every material: the even haze of `scene.fog` and the mist that lies low, from a map of the land's height and dampness. A material with `fog:false` has neither.
 - `wetness.ts`: a new road surface goes through `soak`, grass and bare land multiply their colour by `dim`, and paint or stone laid on a road goes through `rinse`. `puddle` tells scripts where water stands.
-- `rain.ts` keeps rain out from under bridge decks and the roofs on posts that `landmarks.ts` lists. `drift.ts` is what the wind carries: leaves, pollen, dust and blowing snow. `spray.ts` is the water off the tyres.
+- `rain.ts` keeps rain out from under bridge decks and the roofs on posts that `landmarks.ts` lists. `windborne.ts` is what the wind carries: leaves, pollen, dust and blowing snow. `spray.ts` is the water off the tyres.
 - `gust(p)` in `weather.ts` is how hard it blows at a place just now (`gustAt` for scripts), and all that the wind moves reads it. `cloth.ts` has the flags, shop banners, wires and moored boats, `water.ts` the waves. `people.ts` sends people home from rain and storm; the rest carry umbrellas or put up their hoods.
 - Glows and mist in the dark of kaamos come from `lampGlow` and `murk` in `lights.ts`. A material cut out by its picture's alpha takes `cutout` from `stage.ts`.
 - `weatherSound.ts` plays the summer's weather; the winter's wind is in `samples.ts` and `audio.ts`.
@@ -37,14 +37,18 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - The visible half is a `RideModel` (`rideModel.ts`), built in `car.ts` (cars and trike), `bus.ts`, `heli.ts`, `skidoo.ts`, `potkuri.ts`, `tractor.ts` and `parkedCar.ts`. `main.ts` picks the builder; its comment lists what a new ride needs.
 - `tune` in `pro.ts` holds the multipliers that the panel on J (`tuning.ts`) sets while driving. To keep values someone copied from it, multiply them into the constants they scale and leave `tune` at 1.
 
+- `drift.ts` scores slides without the page. `driftHud.ts` shows the score beside the car, keeps each season's best and is off in trials.
 - Every vehicle standing in the town can be driven. The module that draws it states a `Spot` (`parked.ts`), and adds to its `drawn` what hides that copy; `placement.ts` lists it in `vehicles`. A `Parked` is that vehicle, or a garage ride, wherever it stands: `take`, `leave` and `putBack` move it, its obstacle and the town's copy together. `current` in `main.ts` is the one the player has.
 - Only a `GarageName` has a button in the garage and is remembered as the player's own ride. Vehicles from the town are back in their places after a reload, or once the garage gives another ride.
 
 ## Camera
 
-- `arrival.ts` is the fall from space when the game starts, or from the map when the player picks a place on it. Its pictures are layers in `#space` that Web Animations move, so they keep gliding while the game loads; the town itself takes over from 800 m. It draws in place of `draw` and hands the camera back as the game left it.
+- `startMap.ts` is the map the page opens on while the game loads. `loading.ts` opens it before the main bundle is there, so it may import nothing heavy, and `index.html` preloads its first, small picture (`<season>-<time>-start.avif`, the last satellite square at 640 px). Its roads are `public/models/roads.json`, which `pnpm models` writes from `town.json`. `takeOff` hands the view it has come to over to the dive.
+- `arrival.ts` is the dive from a map to the vehicle: from the start's, or from the menu's when the player picks a place on it. Its pictures are layers in `#space` that Web Animations move, so they keep gliding while the game loads; the town itself takes over from 800 m. It draws in place of `draw` and hands the camera back as the game left it.
 - `public/space/` holds its pictures: three satellite squares per season and time of day, in the colours the game's own ground has from above, so a clear change to the ground's or the light's colours calls for new ones; and grey tiles (`<i>_<j>.avif`, 2048 m) of the aerial photo's brightness, which the satellite picture colours. New land needs its tiles, and `ROWS` in `arrival.ts` lists them.
+- `land.ts` draws the land under the menu's map and the radar from the same pictures. Where a leg has no grey tiles yet, its strip of `strips.avif` stands in for them. The red over closed land follows `open` in `surfaces.ts` and `openings` in `strips.ts`, and `land.test.ts` holds it to `inside`.
 - `nearby.ts` attaches what stands within 731 m. During the fall it sends 1.5 MB a frame, since a whole new place in one frame stops the screen for half a second.
+- Land that repeats along the roads (strip ground, side roads, woods) goes to `later` in `nearby.ts` as plots, whose `build` generator yields every millisecond or so and makes the meshes when the camera comes near. Put first the plot that has every material of its kind: it is built at the start to compile the shaders.
 - Depth is reversed (`main.ts`), 1 at the camera and 0 far away. A `vertexNode` that pins something to the far plane must follow `renderer.reversedDepthBuffer`, as the sky does.
 
 ## Time of day

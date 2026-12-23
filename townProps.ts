@@ -247,9 +247,12 @@ export function placeRails() {
 }
 
 // The power lines within sight of the roads, from OpenStreetMap, as their voltage in kilovolts and the points they run through.
-const powerLines = (roadside.power as number[][]).map(([kv, ...flat]) => ({ kv, coords: Array.from({ length: flat.length / 2 }, (_, i): [number, number] => [flat[2 * i], flat[2 * i + 1]]), profile: gravelRoad }))
+const powerLines = (roadside.power as number[][]).map(([kv, ...flat]) => {
+  const coords = Array.from({ length: flat.length / 2 }, (_, i): [number, number] => [flat[2 * i], flat[2 * i + 1]]), xs = coords.map(p => p[0]), zs = coords.map(p => p[1])
+  return { kv, coords, profile: gravelRoad, x0: Math.min(...xs) - 17, x1: Math.max(...xs) + 17, z0: Math.min(...zs) - 17, z1: Math.max(...zs) + 17 }
+})
 /** Whether a power line's cleared strip runs there. */
-export const underPowerLine = (x: number, z: number) => powerLines.some(({ kv, coords }) => coords.some(([u, w], i) => {
+export const underPowerLine = (x: number, z: number) => powerLines.some(({ kv, coords, x0, x1, z0, z1 }) => x > x0 && x < x1 && z > z0 && z < z1 && coords.some(([u, w], i) => {
   if (!i) return false
   const [a, b] = coords[i - 1], width = kv > 100 ? 17 : 4.5
   if (x < Math.min(a, u) - width || x > Math.max(a, u) + width || z < Math.min(b, w) - width || z > Math.max(b, w) + width) return false

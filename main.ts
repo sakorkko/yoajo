@@ -62,6 +62,7 @@ import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
 import {buildingLights,lighting,shine} from './lights.js'
+import {Lamplight} from './lamplight.js'
 import {atmosphere,pickWeather,pickedWeather,weatherKinds,windSpeed} from './atmosphere.js'
 import {createLightning} from './lightning.js'
 import {createWindborne} from './windborne.js'
@@ -174,6 +175,7 @@ landPhoto.src='./maa.avif'
 stripPhoto.src='./strips.avif'
 // Reversed depth keeps far windows from flickering through the walls a few centimetres behind them.
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true,alpha:false,reversedDepthBuffer:true})
+renderer.lighting=new Lamplight()
 const initRenderer=renderer.init()
 await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),signArt.decode(),plantArt.decode(),document.fonts.load('800 14px Barlow'),document.fonts.load('14px Liikenne'),initRenderer])
 await loaded(.8,'planting')

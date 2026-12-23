@@ -12,6 +12,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `focus.ts` is the depth of field: `soften` blurs the scene for `look.ts`, and `main.ts` tells `focusOn` before each drawing what the player looks at. `FAR`, `NEAR` and `POSED` set how strong it is.
 - The style "All effects" draws into another kind of target than the rest, so every shader is built twice; `keepReady` in `main.ts` does that in the background.
 - A `ByLight` in `look.ts` has a value for a summer day, a winter day, night and evening.
+- `lamplight.ts` lights with every point light and spotlight in one loop of the shader, and leaves out those that are off or reach nothing in the picture. At most 16 can reach it at once.
 - Never change the size of the shadow map or `castShadow` while the game runs.
 
 ## Models

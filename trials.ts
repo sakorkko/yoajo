@@ -210,13 +210,13 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     el('replayOld').hidden=!watchable('.old')
     put(el('replayOld'),'replayOld',clock(best('.old')))
   }
-  function start(again=false,run='',wait=3){
+  function start(again=false,run=''){
     const [x,z]=route.start,g=gates[0]
     begin(x,z,Math.cos(nearest(x,z).street.angle-Math.atan2(g.x-x,z-g.z))<0)
     const old=best(run)
     saved=load(run);replay=again;watched=run;rolling=false
     runSplits=[];recorder.reset();splitUntil=-1;splitEl.hidden=true;ghost.mesh.visible=false
-    active=true;next=0;time=replay?0:-wait;done=false;home=undefined;turnChevrons.visible=true
+    active=true;next=0;time=replay?0:-3;done=false;home=undefined;turnChevrons.visible=true
     show()
     el('trial').hidden=false;el('trial').classList.remove('done')
     el('countdown').hidden=true
@@ -233,8 +233,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   el('trialStart').onclick=()=>start()
   el('replay').onclick=()=>start(true)
   el('replayOld').onclick=()=>start(true,'.old')
-  // Another go starts almost at once, for those who grind the lap.
-  el('retry').onclick=()=>{if(active)start(replay,watched,1)}
+  el('retry').onclick=()=>{if(active)start(replay,watched)}
   el('quit').onclick=quit
   return {
     // Best times are kept per ride, so switching rides ends a run.

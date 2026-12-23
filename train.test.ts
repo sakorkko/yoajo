@@ -1,10 +1,14 @@
-import {beforeEach,expect,test} from 'vitest'
+import * as T from 'three/webgpu'
+import {beforeEach,expect,test,vi} from 'vitest'
+vi.mock('./models.js',()=>({models:new Proxy({},{get:(_,name)=>name==='then'?undefined:[{geometry:new T.BoxGeometry(),material:new T.MeshBasicMaterial({name:'paint'})}],has:()=>true})}))
 import {vehicles} from './placement.js'
-import {mount,place,rides,vehicle} from './driving.js'
+import {mount,nearest,place,rides,vehicle} from './driving.js'
+import {ahead,limitAt,stops,trips} from './network.js'
 import {createPeople} from './people.js'
 import {bearing,crossingPosts,crossings,dispatch,line,onLand,project,rail,stepTrains} from './train.js'
 import {blocked,groundHeight,vehicleHit} from './surfaces.js'
 import town from './town.js'
+import {traffic} from './traffic.js'
 import {createWalker} from './walking.js'
 
 const walker=createWalker()
@@ -135,4 +139,52 @@ test('nobody in town walks over the line, and the posts stand clear of the train
   const over=createPeople().people.flatMap(p=>[p.from,...p.from.links.map(l=>l.to)]).filter(s=>{const p=project(s);return Math.abs(p.o)<2.5&&p.d<4&&onLand(p.s)})
   expect(over).toEqual([])
   for(const [x,z] of crossingPosts)expect(Math.abs(project({x,z}).o)).toBeGreaterThan(3)
+})
+
+test('no vehicle of the traffic is ever on the track with a train, and none waits on it for the road beyond to clear',()=>{
+  const t=traffic(new T.Scene(),[new T.Group()]),c=named('Louentie'),empty=()=>{line.train=undefined},step=()=>{stepTrains(1/30,vehicle,walker,[],t.cars);t.step(1/30,vehicle,nearest)}
+  let crossed=0,waited=0,trains=0
+  for(let round=0;round<24;round++){
+    // The roads fill anew when the player comes back.
+    empty();place(1160,-450);step()
+    // They stand out of the way, or parked in either lane just past the track.
+    const side=round%3-1,{angle}=c.ways[side<0?1:0],on=side?14:0,off=side?1.7:40
+    vehicle.angle=angle;vehicle.speed=0
+    vehicle.pos.set(c.x+Math.sin(angle)*on+Math.cos(angle)*off,0,c.z-Math.cos(angle)*on+Math.sin(angle)*off)
+    vehicle.pos.y=groundHeight(vehicle.pos.x,vehicle.pos.z)
+    const was=new Map<object,number>()
+    for(let i=0;i<30*250;i++){
+      step()
+      const {train}=line
+      for(const car of t.cars)if(car.trip){
+        const p=car.mesh.position,d=Math.hypot(p.x-c.x,p.z-c.z)
+        if(d>620)continue
+        const {s,o}=project(p),turn=car.angle-bearing(s),before=was.get(car)
+        was.set(car,o)
+        if(before!==undefined&&before*o<0)crossed++
+        if(car.speed<.1&&c.closed)waited++
+        const over=Math.abs(o)<1.7+car.half*Math.abs(Math.sin(turn))+car.width*Math.abs(Math.cos(turn))
+        if(over)expect(car.speed,'it stands on the track').toBeGreaterThan(1)
+        if(over&&train){
+          const far=(s-train.head)*train.dir
+          expect(far<-train.length-3||far>train.speed*5,`a train ${far} m off`).toBe(true)
+        }
+        // A train is announced as this one nears, now so late that it is over already, now so early that the two would meet.
+        if(!train&&!c.down&&before!==undefined&&Math.abs(o)<Math.abs(before)&&d<(trains%4?220+trains*53%320:10+trains*13%90)){
+          const passenger=trains%4<2,dir=trains%2?1:-1
+          trains++;dispatch(passenger,dir,c.s-dir*(passenger?38:23)*31)
+        }
+      }
+      if(train&&(train.head-c.s)*train.dir>train.length+60)empty()
+    }
+  }
+  stops.clear()
+  expect(trains).toBeGreaterThan(8);expect(waited).toBeGreaterThan(0);expect(crossed).toBeGreaterThan(4)
+},60_000)
+
+test('the longest lorry, setting off as the lights come on, is over the track long before the train',()=>{
+  const {x,z,all}=named('Louentie'),{lane}=trips.find(({lane})=>ahead(lane,0,x,z,4,lane.length)!==undefined)!,at=ahead(lane,0,x,z,4,lane.length)!
+  let u=at-all.clear,speed=0,time=0
+  for(;u-at<23.4+4;time+=1/30){speed=Math.min(limitAt(lane,u)*.82,speed+2.6/30*(1-speed/45));u+=speed/30}
+  expect(time).toBeLessThan(10)
 })

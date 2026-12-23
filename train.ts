@@ -1,6 +1,7 @@
 import {MathUtils,Vector3} from 'three/webgpu'
 import {move,recover,type Solid} from './collide.js'
 import type {Vehicle} from './driving.js'
+import {stops} from './network.js'
 import {tracks} from './railway.js'
 import {disc,groundHeight,movableObstacle,vehicleHit} from './surfaces.js'
 import type {Walker} from './walking.js'
@@ -73,7 +74,10 @@ export type Crossing={name:string,x:number,z:number,s:number,guarded:boolean,
   /** How far the barriers are down, 0 to 1, and for how long the lights have been on. */
   down:number,lit:number
   /** Each approach's post, right of the road: where it stands, the way its boom reaches over the lane, and how far. */
-  posts:{x:number,z:number,angle:number,reach:number,solid:ReturnType<typeof movableObstacle>}[]}
+  posts:{x:number,z:number,angle:number,reach:number,solid:ReturnType<typeof movableObstacle>}[]
+  /** Where traffic waits: `all` of it, or what drives in one of the two directions, since the road beyond the track is taken. */
+  all:Stop,ways:(Stop&{angle:number})[]}
+type Stop=Parameters<typeof stops.add>[0]
 // The level crossings on roads one can drive, from OpenStreetMap: the road's way over, and half its width.
 /** Which crossings are closed right now, for whoever drives there. */
 export const crossings:Crossing[]=([
@@ -86,7 +90,8 @@ export const crossings:Crossing[]=([
 ] as const).map(([name,x,z,ux,uz,half])=>{
   const {s}=project({x,z}),a=bearing(s),sin=Math.abs(ux*Math.cos(a)+uz*Math.sin(a)),cos=Math.abs(ux*Math.sin(a)-uz*Math.cos(a))
   const right=half+.95,back=(3.9+right*cos)/sin
-  return {name,x,z,s,guarded:half>0,closed:false,down:0,lit:0,posts:half?[1,-1].map(way=>{
+  const clear=back+1.1
+  return {name,x,z,s,all:{x,z,clear},ways:[1,-1].map(way=>({x:x-way*uz*3.5,z:z+way*ux*3.5,clear,angle:Math.atan2(way*ux,-way*uz)})),guarded:half>0,closed:false,down:0,lit:0,posts:half?[1,-1].map(way=>{
     const u=way*ux,w=way*uz
     return {x:x-u*back-w*right,z:z-w*back+u*right,angle:Math.atan2(u,-w),reach:right-.1,solid:movableObstacle()}
   }):[]}
@@ -94,6 +99,12 @@ export const crossings:Crossing[]=([
 /** The posts that carry the barriers and the lights. */
 export const crossingPosts=crossings.flatMap(c=>c.posts.map(({x,z}):Solid=>[x,z,.45,.45]))
 const WARN=30
+/** A vehicle of the traffic. */
+type Driver={mesh:{position:Position},angle:number,speed:number,half:number,trailer?:{half:number,back:number}}
+// What stands or crawls on a road; `tail` is how far back it reaches, and `angle` is stated for who drives in a lane.
+type Slow=Position&{tail:number,angle?:number}
+// The longest of the traffic, the timber lorry with its trailer, is 23.4 m and needs this much road beyond the track.
+const ROOM=27
 
 /** What a train can meet: the player's vehicle, or one left standing. */
 export type Body=Pick<Vehicle,'pos'|'angle'|'ride'>&Partial<Pick<Vehicle,'speed'|'slip'|'lift'|'steer'>>
@@ -109,7 +120,7 @@ export function dispatch(passenger:boolean,dir:1|-1,head:number){
     length+=l
     return {make,length:l,...rest,back,s:head-dir*back}
   })
-  line.train={dir,speed,length,head,wagons,passenger};line.horn=0
+  line.train={dir,speed,length,head,wagons,passenger};line.horn=0;was=undefined
   for(const c of crossings){
     const near=due(c,line.train)
     c.closed=near<WARN;c.down=+(c.guarded&&c.closed);c.lit=c.closed?WARN:0
@@ -183,9 +194,16 @@ function dodge(w:Walker,{dir,head,length,speed}:Train,dt:number){
   }
 }
 
-function runCrossings(dt:number,v:Vehicle){
+function runCrossings(dt:number,v:Vehicle,slow:readonly Slow[]){
+  const wait=(at:Stop,on:boolean)=>{if(on)stops.add(at);else stops.delete(at)}
   for(const c of crossings){
     c.closed=!!line.train&&due(c,line.train)<(c.guarded?WARN:8)
+    // Nobody drives onto the track without room to leave it.
+    for(const way of c.ways)wait(way,slow.some(({x,z,tail,angle})=>{
+      const dx=x-c.x,dz=z-c.z,sin=Math.sin(way.angle),cos=Math.cos(way.angle),on=dx*sin-dz*cos,off=dx*cos+dz*sin
+      return on>-4&&on-tail<ROOM&&(angle===undefined?off>-1&&off<7:Math.abs(off)<9&&Math.cos(angle-way.angle)>.5)
+    }))
+    wait(c.all,c.closed||c.down>.2)
     if(!c.guarded)continue
     c.lit=c.closed||c.down>0?c.lit+dt:0
     c.down=MathUtils.clamp(c.down+(c.closed?c.lit>5?dt/9:0:-dt/7),0,1)
@@ -198,9 +216,13 @@ function runCrossings(dt:number,v:Vehicle){
   }
 }
 
-/** Runs the trains. `left` are the vehicles standing about; it returns those that a train moved. */
-export function stepTrains<P extends Body>(dt:number,v:Vehicle,walker:Walker,left:readonly P[]){
+let was:Position|undefined
+/** Runs the trains. `left` are the vehicles standing about and `drivers` the traffic; it returns those of `left` that a train moved. */
+export function stepTrains<P extends Body>(dt:number,v:Vehicle,walker:Walker,left:readonly P[],drivers:readonly Driver[]=[]){
   const player=walker.active?walker.pos:v.pos,{s,o,d}=project(player)
+  // Whoever has just come from somewhere else finds the line empty, or a train could stand before their eyes at once.
+  if(was&&Math.hypot(player.x-was.x,player.z-was.z)>200&&line.train){line.train=undefined;line.wait=20}
+  was={x:player.x,z:player.z}
   // Out of earshot of the line nothing runs, and close to it the next train is due sooner.
   if(!line.train&&d<2000&&(line.wait-=dt*(d<800?1:.4))<0){
     const dir=Math.random()<.5?1:-1
@@ -224,6 +246,9 @@ export function stepTrains<P extends Body>(dt:number,v:Vehicle,walker:Walker,lef
     const past=(train.head-s)*train.dir
     if(past-train.length>1500||past<-6000){line.train=undefined;line.wait=40+Math.random()*100}
   }else leap=undefined
-  runCrossings(dt,v)
+  const slow:Slow[]=[...left,...Math.abs(v.speed)<3?[v]:[]].map(({pos:{x,z},ride})=>({x,z,tail:ride.box.tail}))
+  if(walker.active)slow.push({x:walker.pos.x,z:walker.pos.z,tail:0})
+  for(const {mesh:{position:{x,z}},angle,speed,half,trailer} of drivers)if(speed<3)slow.push({x,z,angle,tail:trailer?trailer.back+trailer.half:half})
+  runCrossings(dt,v,slow)
   return moved
 }

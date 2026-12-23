@@ -1,0 +1,23 @@
+# uses parts/car.sculta parts/timber.sculta
+# The timber lorry's four-axle drawbar trailer with two piles: 11800 x 2550 x 3850 mm, its drawbar 2100 mm longer at the front.
+front = [4500, 3150]
+rear = [-3150, -4500]
+frame = dark(both(box(95, 11300, 300, at=(430, 0, 900))) | add(box(2000, 130, 130, at=[(0, y, 520) for y in front + rear])) | add(box(1500, 1900, 90, at=(0, 3825, 760))))
+drawbar = steel(both(tube([(430, 4900, 640), (70, 7700, 640)], r=60)) | add(cyl(90, 60, segs=12, at=(0, 7760, 640))))
+hoses = rubber(tube([(-80, 5600, 1000), (-120, 6500, 760), (-60, 7700, 900)], r=22) | add(tube([(80, 5600, 1000), (150, 6600, 700), (60, 7700, 900)], r=22)))
+bunks = steel(both(box(90, 130, 2550, at=[(1215, y, 2380) for y in [5150, 3900, 1900, 750, -950, -2100, -4000, -5300]])) | add(box(2520, 170, 170, at=[(0, y, 1160) for y in [5150, 3900, 1900, 750, -950, -2100, -4000, -5300]])))
+pine = bark(logs(2950, 5000, 11, 0) | add(logs(2950, 5000, 11, 1)) | add(logs(-3100, 5200, 23, 0)))
+birches = birch(logs(2950, 5000, 11, 2) | add(logs(-3100, 5200, 23, 1)) | add(logs(-3100, 5200, 23, 2)))
+cutEnds = ends(2950, 5000, 11) | add(ends(-3100, 5200, 23))
+shade = inside(2950, 5000) | add(inside(-3100, 5200))
+mudguards = trim(union([both(pipe(620, 596, 640, segs=20) | rot(0, 90, 0) | move(925, y, 540)) for y in front + rear]) | intersect(box(3000, 12000, 560, at=(0, 0, 1160))))
+guards = steel(both(box(30, 4300, 110, at=[(1200, 0, 620), (1200, 0, 880)]) | add(box(50, 60, 420, at=[(1170, -1900, 830), (1170, 0, 830), (1170, 1900, 830)]))))
+flaps = rubber(box(640, 14, 560, at=[(-920, -5160, 620), (920, -5160, 620)]))
+rearBar = steel(box(2450, 100, 200, at=(0, -5820, 800)) | add(both(box(100, 300, 160, at=(430, -5680, 820)))))
+stripes = red(box(1100, 12, 130, at=(0, -5876, 1010)) | cut(box(1060, 40, 90, at=(0, -5876, 1010)))) | add(white(box(1060, 8, 90, at=(0, -5874, 1010))))
+taillights = red(both(box(420, 24, 140, at=(900, -5878, 820))))
+tailglow = tailglow(both(box(180, 10, 110, at=(1000, -5893, 820))))
+tailTurn = amber(both(box(100, 10, 110, at=(830, -5893, 820))))
+markers = amber(both(box(16, 90, 40, at=[(1262, y, 1120) for y in [5150, 1900, -2100, -5300]])))
+wheels = corners(tyre(522, 300, 300) | add(rubber(cyl(515, 280, axis=x, segs=20, at=(-335, 0, 0)))), 1085, front + rear, 522)
+rims = alloy(corners(revolve([(110, 120), (125, 20), (225, 30), (268, 140), (296, 146), (296, 0)], segs=20) | rot(0, 90, 0), 1085, front + rear, 522))

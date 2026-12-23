@@ -19,7 +19,7 @@ export type Station={x:number,z:number,nx:number,nz:number,along:number}
 export const at=({x,z,nx,nz}:Station,o:number):[number,number]=>[x+o*nx,z+o*nz]
 
 // Round each bend into a curve that stays within .4 m of the node, then place a station every 3 m.
-function stations(coords:[number,number][]){
+export function stations(coords:[number,number][]){
   const path:[number,number][]=[coords[0]]
   for(let i=1;i+1<coords.length;i++){
     const [x,z]=coords[i],[a,b]=coords[i-1],[u,v]=coords[i+1],l=Math.hypot(x-a,z-b),m=Math.hypot(u-x,v-z)

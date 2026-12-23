@@ -1,11 +1,12 @@
 import * as T from 'three/webgpu'
-import {float,mix,sin,smoothstep,time,vec3} from 'three/tsl'
-import {causeway,laneOffset} from './roads.js'
-import {point,heading,island,kerbOffset,polar,routeStart,section,paint} from './stage.js'
-import {blocked,groundHeight} from './surfaces.js'
+import {exp,float,instancedDynamicBufferAttribute,length,mix,sin,smoothstep,time,uv,vec3} from 'three/tsl'
+import {ahead,limitAt,locate,loops,stops,trips,type Lane} from './network.js'
+import {paint,ring} from './stage.js'
+import {blocked} from './surfaces.js'
 import {models} from './models.js'
+import {daylight} from './daytime.js'
+import {lampsAt} from './lights.js'
 import {winter} from './season.js'
-import town from './town.js'
 import {level} from './volume.js'
 import type * as driving from './driving.js'
 
@@ -14,19 +15,44 @@ export function trafficRoster(cold=winter):VehicleKind[]{
   return Array.from({length:12},(_,i)=>i===2?'bus':i===8&&cold?'plough':'car')
 }
 
-interface Car{mesh:T.Object3D,bus:boolean,plough:boolean,half:number,width:number,rear:T.MeshBasicMaterial,u:number,cruise:number,speed:number,wait:number,angle:number,ahead?:Car}
-type Spec={parts:typeof models['parked-car'],half:number,width:number}
-const fleet:Spec[]=[
-  {parts:models['parked-car'],half:2.08,width:.87},
-  {parts:models['car-estate'],half:2.42,width:.93},
-  {parts:models['car-saloon'],half:2.32,width:.88},
-  {parts:models['car-suv'],half:2.29,width:.92},
-  {parts:models['car-van'],half:2.45,width:.95},
-  {parts:models['car-pickup'],half:2.7,width:.93},
+/** How far off a vehicle outside the town may appear, further than its lamps show; and where it is let go. */
+export const SIGHT=900,GONE=1150
+type Spec={parts:typeof models['parked-car'],half:number,width:number,height:number,
+  // The right-hand lamps: how far out and how high.
+  head?:readonly number[],tail:readonly number[]}
+type Body=Spec&{mesh:T.Object3D,angle:number}
+interface Car extends Body{
+  bus:boolean,plough:boolean
+  // What it pulls, and how far behind the car's middle that one's is.
+  trailer?:Body&{back:number}
+  rear:T.Mesh[],lane:Lane,u:number,speed:number,wait:number,brake:number
+  // How fast it goes, as a share of what the lane allows.
+  pace:number
+  // The trip whose vehicle this is now, unless it drives the town's loop.
+  trip?:Trip
+}
+const spec=(name:keyof typeof lampsAt&keyof typeof models,half:number,width:number,height:number):Spec=>({parts:models[name],half,width,height,head:lampsAt[name].head,tail:lampsAt[name].tail})
+const fleet=[
+  spec('parked-car',2.08,.87,1.55),spec('car-estate',2.42,.93,1.55),spec('car-saloon',2.32,.88,1.55),
+  spec('car-suv',2.29,.92,1.55),spec('car-van',2.45,.95,1.55),spec('car-pickup',2.7,.93,1.55),
 ]
-const ploughSpec:Spec={parts:models.snowplough,half:4.45,width:1.3}
+const ploughSpec:Spec={parts:models.snowplough,half:4.45,width:1.3,height:1.55,head:[.98,.89],tail:[1,.83]}
+const lorry:Spec={parts:models['timber-lorry'],half:4.62,width:1.27,height:3.5,head:[.98,.88],tail:[1,.82]}
+const trailer:Spec={parts:models['timber-trailer'],half:5.9,width:1.27,height:3.5,tail:[1,.82]}
+const coachSpec:Spec={parts:[],half:6,width:1.31,height:3.5,head:[.88,.94],tail:[.88,.94]}
 const paints=[0x8e2b2b,0xd3d7db,0x263c57,0x384b40,0xc1c6cb,0x22262c,0xe6e8ea,0x495562,0x5a3032,0x858d95,0xd8dce0]
 const vanPaints=[0xe8eaec,0xc8cdd2]
+
+// The trips' timetable: every vehicle on them moves all the time in here, and only those near the player are given a body.
+type Trip={lane:Lane,at:number,seed:number,lorry:boolean,car?:Car}
+const CRUISE=22
+const timetable=trips.flatMap(({gap,lorries,lane},i)=>{
+  const n=Math.max(1,Math.round(lane.length/gap))
+  return Array.from({length:n},(_,k):Trip=>{
+    const seed=T.MathUtils.euclideanModulo(Math.sin(i*127.1+k*311.7)*43758.5453,1)
+    return {lane,at:(k+seed*.8)*lane.length/n,seed,lorry:lorries&&(k+i)%4===1}
+  })
+})
 
 function beaconMaterial(){
   const m=new T.MeshBasicNodeMaterial()
@@ -37,72 +63,25 @@ function beaconMaterial(){
   return m
 }
 
-// `swaps` replaces the materials that move or light up, by name.
-function assemble(spec:Spec,color:number,swaps:Record<string,T.Material>){
-  const group=new T.Group()
-  for(const {geometry,material} of spec.parts)
-    group.add(new T.Mesh(geometry,swaps[material.name]??(material.name==='paint'?Object.assign(material.clone(),{color:new T.Color(color)}):material)))
-  return group
+const front=new T.Vector3(),behind=new T.Vector3()
+// Stands a body on its lane, held by its axles, which are half its half length from the middle.
+function stand(body:Body,lane:Lane,u:number){
+  const axle=body.half*.6
+  locate(lane,u+axle,front);locate(lane,u-axle,behind)
+  const dx=front.x-behind.x,dz=front.z-behind.z
+  body.angle=Math.atan2(dx,-dz)
+  body.mesh.position.addVectors(front,behind).multiplyScalar(.5)
+  body.mesh.rotation.set(Math.atan2(front.y-behind.y,Math.hypot(dx,dz)),-body.angle,0,'YXZ')
 }
-
-const [[x0,z0],[x1,z1]]=town.bridge
-const bearing=Math.atan2(x1-x0,z0-z1)
-// A car keeping right in its lane, dir 1 towards the roundabout, s stations along the route or metres along the bridge's line.
-function lane(bridge:boolean,dir:number,s:number,width:number){
-  const refuge=bridge?0:island(s)
-  const offset=dir*Math.max(laneOffset(bridge?causeway.half:Math.min(section(s).half,kerbOffset(s,dir)),width),refuge&&refuge+width+.1)
-  const angle=bridge?bearing:heading(s)
-  const p=bridge?new T.Vector3(x0+s*Math.sin(angle)+offset*Math.cos(angle),0,z0-s*Math.cos(angle)+offset*Math.sin(angle)):point(s,offset)
-  if(bridge)p.y=groundHeight(p.x,p.z)
-  return {p,angle:angle+(dir<0?Math.PI:0)}
+function put(car:Car){
+  stand(car,car.lane,car.u)
+  if(car.trailer)stand(car.trailer,car.lane,car.u-car.trailer.back)
 }
-// Traffic drives one loop, so nobody vanishes at the roundabout: down the route, right onto Siltatie and over the bridge,
-// back over it, three quarters round the roundabout and up the route again. Cars turn on the spot at the far ends.
-const routeEnd=1266,bridgeEnd=660,routeFar=routeStart+3,bridgeFar=-202
-// The two turns through the roundabout for a car of the given width, along the ring's centreline where the arms meet it.
-function turns(width:number){
-  const at=(bridge:boolean,dir:number,s:number)=>lane(bridge,dir,s,width).p.setY(0)
-  const ring=(...bearings:number[])=>bearings.map(b=>{
-    const [x,z]=polar(b,15.5)
-    return new T.Vector3(x,0,z)
-  })
-  return [
-    [at(false,1,routeEnd),at(false,1,routeEnd+6),...ring(345),at(true,-1,bridgeEnd+6),at(true,-1,bridgeEnd)],
-    [at(true,1,bridgeEnd),at(true,1,bridgeEnd+6),...ring(265,235,205,175,145,115,85,55),at(false,-1,routeEnd+6),at(false,-1,routeEnd)],
-  ].map(points=>new T.CatmullRomCurve3(points,false,'centripetal'))
-}
-const carTurns=turns(.9),busTurns=turns(1.31)
-const legs:({length:number}&({turn:number}|{bridge:boolean,dir:number,from:number}))[]=[
-  {bridge:false,dir:1,from:routeFar,length:routeEnd-routeFar},
-  {turn:0,length:carTurns[0].getLength()},
-  {bridge:true,dir:-1,from:bridgeEnd,length:bridgeEnd-bridgeFar},
-  {bridge:true,dir:1,from:bridgeFar,length:bridgeEnd-bridgeFar},
-  {turn:1,length:carTurns[1].getLength()},
-  {bridge:false,dir:-1,from:routeEnd,length:routeEnd-routeFar},
-]
-const loop=legs.reduce((sum,leg)=>sum+leg.length,0)
-function locate(car:Car){
-  let t=car.u,i=0
-  // Rounding can leave t a hair past the last leg.
-  for(;i<legs.length-1&&t>=legs[i].length;i++)t-=legs[i].length
-  const leg=legs[i]
-  if('turn' in leg){
-    const curve=(car.bus||car.plough?busTurns:carTurns)[leg.turn],f=t/leg.length
-    const p=curve.getPointAt(f),d=curve.getTangentAt(f)
-    car.mesh.position.set(p.x,groundHeight(p.x,p.z),p.z)
-    car.angle=Math.atan2(d.x,-d.z)
-    car.cruise=car.plough?6.5:8
-  }else{
-    const {p,angle}=lane(leg.bridge,leg.dir,leg.from+leg.dir*t,car.width)
-    car.mesh.position.copy(p)
-    car.angle=angle
-    car.cruise=car.plough?(leg.bridge?11:8):(leg.bridge?14:10)
-  }
-  car.mesh.rotation.y=-car.angle
-}
+const bodies=(car:Car):Body[]=>car.trailer?[car,car.trailer]:[car]
+const tailOf=(car:Car)=>car.trailer?car.trailer.back+car.trailer.half:car.half
 
 // Test both vehicles' longitudinal and lateral axes, retaining the shortest exit.
-function contact(v:driving.Vehicle,car:Car){
+function contact(v:driving.Vehicle,car:Body){
   // The box's centre lies behind the origin when the tail is longer than the nose.
   const p=car.mesh.position,{w,nose,tail}=v.ride.box,l=(nose+tail)/2,back=(tail-nose)/2
   const dx=v.pos.x-Math.sin(v.angle)*back-p.x,dz=v.pos.z+Math.cos(v.angle)*back-p.z
@@ -121,6 +100,54 @@ function contact(v:driving.Vehicle,car:Car){
   return {nx,nz,depth}
 }
 
+// The speed that leaves room to stop or to fall in behind something `room` metres off that moves `lead` m/s the same way.
+const follow=(room:number,lead:number)=>{
+  const spare=room-1.1*lead
+  return spare<0?Math.max(0,room/1.1):Math.sqrt(lead*lead+5.6*spare)
+}
+const near=(a:{x:number,z:number},b:{x:number,z:number},d:number)=>(a.x-b.x)**2+(a.z-b.z)**2<d*d
+
+// Every lamp of the traffic as a glow, one draw for all. One far off keeps the size of a point of light, long after the
+// car itself has gone in the dark, and is drawn as far away as the camera sees, behind all that stands nearer.
+function glows(scene:T.Scene,shown:()=>readonly Car[],seen:(camera:T.Camera)=>void){
+  const most=80,at=new T.InstancedBufferAttribute(new Float32Array(most*4),4),tint=new T.InstancedBufferAttribute(new Float32Array(most*3),3)
+  const material=new T.SpriteNodeMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false})
+  const place=instancedDynamicBufferAttribute<'vec4'>(at,'vec4'),out=length(uv().sub(.5)),rim=out.mul(-2).add(1).max(0)
+  material.positionNode=place.xyz;material.scaleNode=place.w
+  material.colorNode=instancedDynamicBufferAttribute<'vec3'>(tint,'vec3').mul(exp(out.mul(-6)).mul(.22).add(exp(out.mul(-45)).mul(3)).mul(rim).mul(rim)).mul(daylight.mul(-.8).add(1))
+  // Lit by day too, only fainter.
+  material.userData.fades=true
+  const sprite=new T.Sprite(material),eye=new T.Vector3(),way=new T.Vector3(),p=new T.Vector3()
+  sprite.frustumCulled=false
+  sprite.onBeforeRender=(_renderer,_scene,camera)=>{
+    seen(camera)
+    const thick=(scene.fog as T.FogExp2|null)?.density??0,edge=(camera as T.PerspectiveCamera).far*.93
+    camera.getWorldPosition(eye);camera.getWorldDirection(way)
+    let n=0
+    for(const car of shown())for(const {mesh,angle,half,head,tail} of bodies(car)){
+      const {x,y,z}=mesh.position,d=mesh.position.distanceTo(eye)
+      if(d>SIGHT)continue
+      const facing=((eye.x-x)*Math.sin(angle)-(eye.z-z)*Math.cos(angle))/d,lamp=facing>0?head:tail
+      if(!lamp)continue
+      const end=facing>0?half:-half,haze=Math.exp(-((thick*d*.42)**2))*T.MathUtils.smoothstep(SIGHT-d,0,250)
+      const bright=haze*(facing>0?.15+3.2*T.MathUtils.smoothstep(facing,.4,.998):(car.brake>0?1.9:.9)*T.MathUtils.smoothstep(-facing,.05,.6))
+      for(const side of [-1,1]){
+        if(n===most)break
+        p.set(x+Math.sin(angle)*end+Math.cos(angle)*side*lamp[0],y+lamp[1],z-Math.cos(angle)*end+Math.sin(angle)*side*lamp[0]).sub(eye)
+        // Towards the camera, so that the bodywork round the lamp does not cut into its glow.
+        const depth=p.dot(way),size=Math.max(1.6,d*(facing>0?.05:.03)),nearer=Math.min(1-.6/p.length(),depth>edge?edge/depth:1)
+        p.multiplyScalar(nearer).add(eye)
+        at.setXYZW(n,p.x,p.y,p.z,size*nearer)
+        if(facing>0)tint.setXYZ(n++,bright,bright*.95,bright*.86);else tint.setXYZ(n++,bright,bright*.03,bright*.05)
+      }
+    }
+    sprite.count=Math.max(1,n)
+    if(!n)at.setXYZW(0,0,-1e4,0,0)
+    at.needsUpdate=tint.needsUpdate=true
+  }
+  scene.add(sprite)
+}
+
 export function traffic(scene:T.Scene,coaches:T.Group[]){
   const beams=paint(128,256,c=>{
     const g=c.createRadialGradient(64,185,0,64,185,66)
@@ -128,68 +155,79 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     c.scale(1,2.4);c.translate(0,-120);c.fillStyle=g;c.fillRect(0,120,128,110)
   })
   const pool=new T.MeshBasicMaterial({map:beams,transparent:true,opacity:.38,depthWrite:false,blending:T.AdditiveBlending})
-  const head=new T.MeshBasicMaterial({color:0xe6faff})
-  const lens=new T.BoxGeometry(1,1,.045),beam=new T.PlaneGeometry(5,10)
+  const head=new T.MeshBasicMaterial({color:0xe6faff}),lit=new T.MeshBasicMaterial({color:0xf01025}),braking=new T.MeshBasicMaterial({color:0xff7350})
+  const lens=new T.BoxGeometry(1,1,.045),beam=new T.PlaneGeometry(5,10).rotateX(-Math.PI/2)
   const roundLamp=new T.CircleGeometry(.117,24).rotateY(Math.PI)
-  const cars:Car[]=[]
-  const count=12
-  const beaconMat=beaconMaterial()
-  let ploughSlot:{car:Car,ploughBody:T.Group,carBody:T.Group,ploughRear:T.MeshBasicMaterial,carRear:T.MeshBasicMaterial,carSpec:Spec}|undefined
-  function addBeam(target:T.Object3D,half:number){
-    const glow=new T.Mesh(beam,pool)
-    glow.rotation.x=-Math.PI/2;glow.position.set(0,.075,-half-4.54);target.add(glow)
+  const swaps:Record<string,T.Material>={headglow:head,tailglow:lit,beacon:beaconMaterial()},coats=new Map<number,T.Material>()
+  // A vehicle of the models' parts, in a colour that all vehicles painted in it share.
+  function assemble({parts,half,head}:Spec,color:number,reach=1){
+    const group=new T.Group()
+    for(const {geometry,material} of parts){
+      if(material.name==='paint'&&!coats.has(color))coats.set(color,Object.assign(material.clone(),{color:new T.Color(color)}))
+      group.add(new T.Mesh(geometry,swaps[material.name]??(material.name==='paint'?coats.get(color)!:material)))
+    }
+    if(head)addBeam(group,half,reach)
+    return group
   }
-  function busLamps(target:T.Object3D,rear:T.Material){
+  // The light on the road ahead: `reach` times as long as in the town, and tilted up a little to clear the bumps.
+  function addBeam(target:T.Object3D,half:number,reach=1){
+    const glow=new T.Mesh(beam,pool)
+    glow.scale.set(1+.3*(reach-1),1,reach);glow.rotation.x=.004*(reach-1)
+    glow.position.set(0,.075+.02*(reach-1),-half-4.54*reach);target.add(glow)
+  }
+  function coach(){
+    const group=coaches[0].clone()
     for(const side of [-1,1])for(const front of [true,false]){
-      const lamp=new T.Mesh(front?roundLamp:lens,front?head:rear)
+      const lamp=new T.Mesh(front?roundLamp:lens,front?head:lit)
       if(!front)lamp.scale.set(.24,.208,1.1)
       lamp.position.set(side*.88,.94,(front?-1:1)*6.01)
-      target.add(lamp)
+      group.add(lamp)
     }
+    addBeam(group,6)
+    return group
   }
-  let carIndex=0
-  for(let i=0;i<count;i++){
-    const bus=i===2,isPloughSlot=i===8
-    const spec=bus?undefined:fleet[carIndex%fleet.length]
-    const color=spec?.parts===models['car-van']?vanPaints[Math.floor(carIndex/fleet.length)%vanPaints.length]:paints[carIndex%paints.length]
-    if(!bus)carIndex++
-    const rear=new T.MeshBasicMaterial({color:0xff1225})
-    let mesh:T.Object3D,half=spec?.half??6,width=spec?.width??1.31,activeRear=rear,plough=false
-    if(isPloughSlot&&spec){
-      mesh=new T.Group()
-      const carBody=assemble(spec,color,{headglow:head,tailglow:rear})
-      addBeam(carBody,spec.half)
-      const ploughRear=new T.MeshBasicMaterial({color:0xff1225})
-      const ploughBody=assemble(ploughSpec,0xdce0e4,{beacon:beaconMat,headglow:head,tailglow:ploughRear})
-      addBeam(ploughBody,ploughSpec.half)
-      plough=winter
-      ploughBody.visible=plough
-      carBody.visible=!plough
-      mesh.add(carBody,ploughBody)
-      if(plough){half=ploughSpec.half;width=ploughSpec.width;activeRear=ploughRear}
-      const car:Car={mesh,bus:false,plough,half,width,rear:activeRear,u:i*loop/count,cruise:0,speed:0,wait:0,angle:0}
-      ploughSlot={car,ploughBody,carBody,ploughRear,carRear:rear,carSpec:spec}
-      locate(car);car.speed=car.cruise;scene.add(mesh);cars.push(car)
-      continue
+  function make(spec:Spec,mesh:T.Object3D,lane:Lane,u:number,own:Partial<Car>={}):Car{
+    const car:Car={...spec,mesh,bus:false,plough:false,angle:0,rear:[],lane,u,speed:0,wait:0,brake:0,pace:1,...own}
+    for(const {mesh} of bodies(car)){
+      mesh.traverse(o=>{if(o instanceof T.Mesh&&o.material===lit)car.rear.push(o)})
+      scene.add(mesh)
     }
-    mesh=spec?assemble(spec,color,{headglow:head,tailglow:rear}):coaches[0].clone()
-    if(bus)busLamps(mesh,rear)
-    addBeam(mesh,half)
-    const car:Car={mesh,bus,plough:false,half,width,rear,u:i*loop/count,cruise:0,speed:0,wait:0,angle:0}
-    locate(car);car.speed=car.cruise;scene.add(mesh);cars.push(car)
+    return car
   }
+  let made=0
+  const nextCar=():[Spec,number]=>{
+    const spec=fleet[made%fleet.length],color=spec.parts===models['car-van']?vanPaints[Math.floor(made/fleet.length)%vanPaints.length]:paints[made%paints.length]
+    made++
+    return [spec,color]
+  }
+  const ploughBody=assemble(ploughSpec,0xdce0e4)
+  let ploughCar!:Spec,carBody!:T.Group
+  const town=trafficRoster(true).map((kind,i,{length})=>{
+    const u=(lane:Lane)=>40+i*lane.length/length
+    if(kind==='bus')return make(coachSpec,coach(),loops.wide,u(loops.wide),{bus:true})
+    const [spec,color]=nextCar(),mesh=assemble(spec,color)
+    if(kind==='car')return make(spec,mesh,loops.car,u(loops.car))
+    // This one is a plough in winter.
+    ploughCar=spec;carBody=mesh
+    return make(ploughSpec,new T.Group().add(mesh,ploughBody),loops.wide,u(loops.wide),{plough:true})
+  })
+  const plough=town.find(c=>c.plough)!
   function syncSeason(){
-    if(!ploughSlot||ploughSlot.car.plough===winter)return
-    const {car,ploughBody,carBody,ploughRear,carRear,carSpec}=ploughSlot
-    car.plough=winter
-    car.half=winter?ploughSpec.half:carSpec.half
-    car.width=winter?ploughSpec.width:carSpec.width
-    car.rear=winter?ploughRear:carRear
+    if(ploughBody.visible===winter&&carBody.visible!==winter)return
+    Object.assign(plough,winter?ploughSpec:ploughCar)
+    plough.plough=winter;plough.pace=winter?.8:1
     ploughBody.visible=winter
     carBody.visible=!winter
-    locate(car)
+    put(plough)
   }
-  cars.forEach((car,i)=>car.ahead=cars[(i+1)%count])
+  for(const car of town){put(car);car.speed=limitAt(car.lane,car.u)*car.pace}
+  syncSeason()
+  // Those that drive the trips, while they are near the player.
+  const away=[...Array.from({length:9},()=>{const [spec,color]=nextCar();return make(spec,assemble(spec,color,3),trips[0].lane,0)}),
+    ...[0x263c57,0x8e2b2b].map(color=>make(lorry,assemble(lorry,color,3),trips[0].lane,0,{pace:.82,trailer:{...trailer,mesh:assemble(trailer,color),angle:0,back:12.9}}))]
+  function show(car:Car,on:boolean){for(const {mesh} of bodies(car))mesh.visible=on}
+  for(const car of away)show(car,false)
+  let out:Car[]=[],all:readonly Car[]=town
   // A driver who is hit shouts, but not again until the last shout is well over.
   const shout=new Audio('./perkele.mp3')
   let remaining=0,on=true
@@ -199,23 +237,81 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     shout.pause()
     kickX=kickZ=spin=0
   }
+
+  // Where the player was at the last step, and what the camera last looked at.
+  let last:{x:number,z:number}|undefined,due=0
+  let eye:T.Vector3|undefined
+  const look=new T.Vector3()
+  glows(scene,()=>on?all:[],camera=>{camera.getWorldPosition(eye??=new T.Vector3());camera.getWorldDirection(look)})
+  const hides=(p:{x:number,z:number},focus:{x:number,z:number})=>!near(p,focus,SIGHT)||
+    !!eye&&!near(p,eye,180)&&(p.x-eye.x)*look.x+(p.z-eye.z)*look.z<-60
+  const spot=new T.Vector3()
+  // Lets go of who is far away or stands at the end of its road, and gives the timetable's vehicles near by a body, out of
+  // sight. `anywhere` fills the roads at once, when the player has just come from somewhere else.
+  function dispatch(focus:{x:number,z:number},others:readonly {pos:{x:number,z:number}}[],anywhere:boolean){
+    for(const car of out)if(anywhere||bodies(car).every(({mesh:{position:p}})=>!near(p,focus,GONE)||car.u>car.lane.length-60&&hides(p,focus))){
+      car.trip!.car=undefined;car.trip=undefined;show(car,false)
+    }
+    out=out.filter(c=>c.trip)
+    for(const trip of timetable){
+      const {lane,at,seed,lorry,car:busy}=trip
+      if(busy||at<30||at>lane.length-80)continue
+      const n=Math.floor(at/lane.length*lane.x.length),rough={x:lane.x[n],z:lane.z[n]}
+      if(!near(rough,focus,GONE-50))continue
+      locate(lane,at,spot)
+      if(anywhere?near(spot,focus,120):!hides(spot,focus))continue
+      if(all.some(c=>near(c.mesh.position,spot,60))||others.some(o=>near(o.pos,spot,60))||[...stops].some(at=>near(at,spot,40)))continue
+      const free=away.filter(c=>!c.trip&&!!c.trailer===lorry),car=free[Math.floor(seed*free.length)]
+      if(!car)continue
+      car.trip=trip;trip.car=car
+      car.lane=lane;car.u=at;car.wait=car.brake=0
+      if(!lorry)car.pace=.84+.2*seed
+      car.speed=limitAt(lane,at)*car.pace
+      put(car)
+      out.push(car)
+      all=[...town,...out]
+    }
+    all=[...town,...out]
+  }
+  // Whether someone comes so near a junction that a turn there must wait. Two who both turn go in order of their places in the list.
+  function busy(car:Car,{u,x,z}:Lane['gives'][number],v:driving.Vehicle){
+    const comes=(p:{x:number,z:number},angle:number,speed:number,long:number)=>{
+      const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz),toward=dx*Math.sin(angle)-dz*Math.cos(angle)
+      return speed>.6&&d<18+speed*4.5&&(toward>-long-12)
+    }
+    if(comes(v.pos,v.angle-v.slip,v.speed,2)&&Math.cos(v.angle-car.angle)<.7)return true
+    return all.some((c,i)=>{
+      if(c===car||!comes(c.mesh.position,c.angle,c.speed,tailOf(c)))return false
+      if(c.lane===car.lane)return c.u>car.u&&c.u-tailOf(c)<u+16
+      // Another one behind on the same approach.
+      if(Math.cos(c.angle-car.angle)>.7&&(c.mesh.position.x-car.mesh.position.x)*Math.sin(car.angle)-(c.mesh.position.z-car.mesh.position.z)*Math.cos(car.angle)<0)return false
+      const his=c.lane.gives.find(g=>near(g,{x,z},25)&&g.u>c.u+c.half-1)
+      return !his||i<all.indexOf(car)
+    })
+  }
+
   return {
     shout,
     reset,
-    roster():VehicleKind[]{syncSeason();return cars.map(c=>c.bus?'bus':c.plough?'plough':'car')},
-    plough(){syncSeason();const c=ploughSlot?.car;return c?{x:c.mesh.position.x,y:c.mesh.position.y,z:c.mesh.position.z,angle:c.angle,half:c.half,width:c.width,active:on&&c.plough}:undefined},
+    roster():VehicleKind[]{syncSeason();return town.map(c=>c.bus?'bus':c.plough?'plough':'car')},
+    plough(){syncSeason();const {mesh:{position:{x,y,z}},angle,half,width}=plough;return {x,y,z,angle,half,width,active:on&&plough.plough}},
     // The cars on the road, for those who cross it.
-    get cars():readonly Car[]{return on?cars:[]},
+    get cars():readonly Car[]{return on?all:[]},
     // Switched off, the cars are hidden and neither move nor collide.
     toggle(value:boolean){
       on=value;reset()
-      for(const car of cars)car.mesh.visible=on
+      last=undefined
+      for(const car of all)show(car,on)
     },
-    step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,y:number,z:number},crossing:readonly {x:number,y:number,z:number}[]=[],strays:readonly Pick<driving.Vehicle,'pos'|'ride'>[]=[]){
+    step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,y:number,z:number},crossing:readonly {x:number,y?:number,z:number}[]=[],strays:readonly (Pick<driving.Vehicle,'pos'|'ride'>&{speed?:number,angle?:number})[]=[]){
       if(!on)return
       syncSeason()
       remaining=Math.max(0,remaining-dt)
-      const p=v.pos,{room,knock,wide}=v.ride
+      const p=v.pos,{room,knock}=v.ride,focus=foot??p,parked=[v,...strays]
+      for(const trip of timetable)trip.at=(trip.at+CRUISE*dt)%trip.lane.length
+      const jumped=!last||!near(last,focus,60)
+      last={x:focus.x,z:focus.z}
+      if(jumped||(due-=dt)<0){due=.25;dispatch(focus,parked,jumped)}
       if(Math.abs(kickX)+Math.abs(kickZ)>.05){
         const x=p.x+kickX*dt,z=p.z+kickZ*dt
         const angle=v.angle+spin*dt
@@ -226,45 +322,54 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         kickX*=damping;kickZ*=damping;spin*=damping
       }
       const afoot=foot?[foot,...crossing]:crossing
-      for(const car of cars){
-        const {cruise,mesh}=car
-        const gap=T.MathUtils.euclideanModulo(car.ahead!.u-car.u,loop)
+      // The town's loop rests while the player is far from it.
+      for(const car of near(focus,ring,2600)?all:out){
+        const {mesh,lane,u}=car,at=mesh.position,sin=Math.sin(car.angle),cos=Math.cos(car.angle)
         // On another level: jumping over the car, or passing under its bridge.
-        const above=p.y-mesh.position.y>(car.bus?3.5:1.55)||mesh.position.y-p.y>v.ride.height
+        const apart=(y:number,height:number)=>y-at.y>car.height||at.y-y>height,above=apart(p.y,v.ride.height)
         if(car.wait>0){
-          const dx=p.x-mesh.position.x,dz=p.z-mesh.position.z
-          const inFront=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
-          const across=Math.abs(dx*Math.cos(car.angle)+dz*Math.sin(car.angle))
+          const dx=p.x-at.x,dz=p.z-at.z
+          const inFront=dx*sin-dz*cos
+          const across=Math.abs(dx*cos+dz*sin)
           if(above||inFront<=0||inFront>car.half+room.hold||across>car.width+room.side)car.wait=Math.max(0,car.wait-dt)
         }
-        // Leave braking room behind a wide player ride, vehicles left on the road, and a walking player.
-        let clearance=gap-car.half-car.ahead!.half-1.68
-        for(const {pos,ride:{room,height}} of wide||foot?[v,...strays]:strays){
-          const dx=pos.x-mesh.position.x,dz=pos.z-mesh.position.z,up=pos.y-mesh.position.y
-          if(dx*dx+dz*dz>35**2||up>(car.bus?3.5:1.55)||-up>height)continue
-          const along=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
-          const across=dx*Math.cos(car.angle)+dz*Math.sin(car.angle)
-          if(along>0&&Math.abs(across)<car.width+room.side+.05)clearance=Math.min(clearance,along-car.half-room.gap)
+        const far=car.speed*car.speed/5.6+1.1*car.speed+car.half+16
+        let target=limitAt(lane,u)*car.pace
+        // Keep behind whoever is ahead in the lane: `gap` is the room to leave from the place at (x, z).
+        const keep=(x:number,z:number,side:number,gap:number,lead=0)=>{
+          if(Math.abs(x-at.x)+Math.abs(z-at.z)>1.5*far)return
+          const d=ahead(lane,u,x,z,car.width+side,far)
+          if(d!==undefined)target=Math.min(target,follow(Math.max(0,d-car.half-gap),lead))
         }
-        for(const foot of afoot)if(Math.abs(foot.y-mesh.position.y)<3){
-          const dx=foot.x-mesh.position.x,dz=foot.z-mesh.position.z
-          if(dx*dx+dz*dz<28**2){
-            const along=dx*Math.sin(car.angle)-dz*Math.cos(car.angle)
-            const across=dx*Math.cos(car.angle)+dz*Math.sin(car.angle)
-            if(along>-car.half&&Math.abs(across)<car.width+.85)clearance=Math.min(clearance,along-car.half-2.5)
-          }
+        for(const other of all)if(other!==car&&near(other.mesh.position,at,far+30))for(const {mesh:{position:q},half,width,angle} of bodies(other)){
+          // One beside or behind has to look out itself.
+          if((q.x-at.x)*sin-(q.z-at.z)*cos<0&&lane===other.lane&&!lane.closed)continue
+          const lead=other.speed*Math.max(0,Math.cos(angle-car.angle))
+          for(const end of [-half,0,half])keep(q.x+Math.sin(angle)*end,q.z-Math.cos(angle)*end,width+.15,1.7,lead)
         }
-        const target=car.wait?0:Math.min(cruise,Math.max(0,clearance*.8))
-        car.speed=Math.min(target,car.speed+dt*2.6)
-        const previous=car.u
-        car.u=T.MathUtils.euclideanModulo(car.u+car.speed*dt,loop)
-        locate(car)
+        for(const {pos,ride,speed=0,angle=0} of parked)if(!apart(pos.y,ride.height))
+          keep(pos.x,pos.z,ride.room.side+.05,ride.room.gap,Math.max(0,speed*Math.cos(angle-car.angle)))
+        for(const {x,y=at.y,z} of afoot)if(Math.abs(y-at.y)<3)keep(x,z,.85,2.5)
+        for(const {x,z,clear} of stops){
+          const d=near(at,{x,z},far+clear)?ahead(lane,u,x,z,4,far+clear):undefined
+          if(d!==undefined&&d>car.half+clear-2)target=Math.min(target,follow(Math.max(0,d-car.half-clear),0))
+        }
+        for(const give of lane.gives){
+          const d=give.u-u-car.half
+          if(d>-1.5&&d<far&&busy(car,give,v))target=Math.min(target,follow(Math.max(0,d),0))
+        }
+        if(car.wait)target=0
+        const before=car.speed
+        car.speed=target<.05?0:Math.max(Math.min(target,before),Math.min(target,before+dt*2.6*(1-before/45)))
+        car.brake=before-car.speed>.9*dt||car.speed<.2?.3:Math.max(0,car.brake-dt)
+        car.u=lane.closed?T.MathUtils.euclideanModulo(u+car.speed*dt,lane.length):u+car.speed*dt
+        put(car)
         if(above)continue
-        const hit=contact(v,car)
+        const hit=bodies(car).map(body=>contact(v,body)).find(Boolean)
         if(!hit)continue
         const {nx,nz,depth}=hit
         const impact=Math.abs(v.speed)+car.speed
-        car.u=previous;locate(car)
+        car.u=u;put(car)
         if(!remaining&&impact>.2){
           remaining=2.7
           if(!shout.muted){
@@ -295,13 +400,9 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     draw(v:driving.Vehicle,focus:T.Vector3=v.pos){
       if(!on)return
       syncSeason()
-      for(const car of cars){
-        const {mesh,angle,rear}=car,p=mesh.position
-        mesh.visible=p.distanceToSquared(focus)<240**2
-        if(!mesh.visible)continue
-        const axle=car.bus?3.5:1.5,x=Math.sin(angle)*axle,z=-Math.cos(angle)*axle
-        mesh.rotation.set(Math.atan((groundHeight(p.x+x,p.z+z)-groundHeight(p.x-x,p.z-z))/(2*axle)),-angle,0,'YXZ')
-        rear.color.set(car.speed<car.cruise*.7?0xff7350:0xf01025)
+      for(const car of all){
+        show(car,near(car.mesh.position,focus,car.trip?460:240))
+        for(const lamp of car.rear)lamp.material=car.brake>0?braking:lit
       }
     },
   }

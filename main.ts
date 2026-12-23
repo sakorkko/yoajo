@@ -514,24 +514,10 @@ const mode=createMode({
   leave(){exitPointerLock();audio?.silence();weatherSound?.silence();abduction.stop();radioState();lastMap=-1},
 })
 photoBtn.onclick=mode.photo
-// The default sound adds recorded surroundings to the synthesised vehicles; the map panel switches to the classic,
-// all-synthesised one. Each style is created on first use, and switching silences the one left behind.
+// Created on the player's first input: browsers allow no sound before one.
 type Sound=ReturnType<typeof createSamples>
-let classic=localStorage.getItem('yoajo.sounds')==='classic'
-const style=()=>classic?'classic':'sampled',sounds:{classic?:Promise<Sound>,sampled?:Promise<Sound>}={}
-function ensureAudio(){
-  if(audio)return Promise.resolve(audio)
-  const s=style()
-  return (sounds[s]??=classic?import('./audio.js').then(m=>m.createAudio()):import('./samples.js').then(m=>m.createSamples())).then(a=>s===style()?audio=a:a)
-}
-function setSounds(old:boolean){
-  classic=old
-  localStorage.setItem('yoajo.sounds',style())
-  if(!audio)return
-  audio.silence();audio=undefined
-  ensureAudio()
-}
-setting('sounds',!classic,fresh=>setSounds(!fresh))
+let audioLoad:Promise<Sound>|undefined
+const ensureAudio=()=>audioLoad??=import('./samples.js').then(m=>audio=m.createSamples())
 let lastMap=-1,lockReleasedAt=0,squat=0,lean=0,rocking=0,rush=0
 
 function exitPointerLock(){
@@ -980,14 +966,14 @@ document.addEventListener('visibilitychange',()=>{
   }
 })
 
-// What the sampled mix pans, triggers and skids by; classic ignores it.
+// What samples.ts pans, triggers and skids by.
 const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked&&(winter||!onGravel(v.pos.x,v.pos.z)),skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>{
   const fog=(scene.fog as T.FogExp2|null)?.density??.0046
   const wind=Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7))
   return winter?{wind,fog:Math.min(1,Math.max(0,(fog-.0085)/.005))*(1-.75*wind)}:{wind:0,fog:0}
 }
-// The summer's weather has recordings of its own, in both sound styles, that go on around a walker too. They load once
+// The summer's weather has recordings of its own that go on around a walker too. They load once
 // a key has started the sound.
 let weatherSound:ReturnType<typeof createWeatherSound>|undefined
 strikes.add(metres=>{if(!muted&&mode.open!=='map')weatherSound?.thunder(metres)})

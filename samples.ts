@@ -1,7 +1,6 @@
-// The default sound: the vehicles stay as audio.ts makes them, and recordings from public/sounds add the world around
-// them (wind, the snowplough, reindeer, snowbanks), skidding tyres, the helicopter's hover and the snowmobiles' idle. The
-// classic style is audio.ts alone, behind the same interface. Each file is fetched and decoded the first time its layer is
-// heard; until then the layer is silent.
+// The game's sound: audio.ts synthesises the vehicles, and recordings from public/sounds add the world around them (wind,
+// the snowplough, reindeer, snowbanks), skidding tyres, the helicopter's hover and the snowmobiles' idle. Each file is
+// fetched and decoded the first time its layer is heard; until then the layer is silent.
 import { createAudio, type EngineState, type SurfaceKind } from './audio.js'
 import { output } from './volume.js'
 
@@ -65,18 +64,18 @@ export function skidMix(surface: SurfaceKind, winter: boolean, angle: number, sp
   return { sound: winter ? 'skid-ice' : 'skid-corner', skid }
 }
 
-// Starts both graphs from a browser gesture (or on a given context for offline measurement).
+// Starts the whole sound from a browser gesture (or on a given context for offline measurement).
 export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   const AudioCtor = globalThis.AudioContext ?? (globalThis as Webkit).webkitAudioContext
-  const vehicles = createAudio(context)
   const audio = context ?? new AudioCtor()
   if (audio.state === 'suspended' && 'resume' in audio) (audio as AudioContext).resume().catch(() => {})
   const out = context ? context.destination : output(audio as AudioContext)
+  const vehicles = createAudio(audio, out)
   const node = <N extends AudioNode>(n: N, to: AudioNode) => (n.connect(to), n)
   const gain = (to: AudioNode, level = 0) => { const g = node(audio.createGain(), to); g.gain.value = level; return g }
 
   const master = gain(out)
-  // Fog muffles the world as in the classic mix; the compressor keeps stacked layers off the ceiling.
+  // Fog muffles the world as it does the vehicles; the compressor keeps stacked layers off the ceiling.
   const fog = node(audio.createBiquadFilter(), master)
   fog.frequency.value = 18000
   fog.Q.value = .55
@@ -156,7 +155,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
       loop(name + '-idle', on ? .55 * volume * Math.cos(rev) : 0, mix, on ? .06 : .015, clamp(rpm / .15, 1, 1.6))
       if (on && ready.has(name + '-idle')) engine *= Math.sin(rev)
     }
-    vehicles.update({ ...state, sled: sled && { ...sled, engine }, weather: { wind: 0, fog: haze } })
+    vehicles.update({ ...state, sled: sled && { ...sled, engine } })
     const now = audio.currentTime
     if (!prefetched) {
       prefetched = true

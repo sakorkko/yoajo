@@ -76,6 +76,11 @@ export const underpass={x:14455.4,z:-8302.7,ux:.9763,uz:-.2163,bed:45.4}
 export const crossings=[{x:6053.9,z:-5532.7,ux:.8661,uz:-.4999,clear:3},{x:7062.2,z:-6104.7,ux:.8695,uz:-.494,clear:3},{x:7564.6,z:-6390.3,ux:.8678,uz:-.4969,clear:4},{x:8372.6,z:-6847.3,ux:.8685,uz:-.4957,clear:7.5}]
 const across=(at:{x:number,z:number,ux:number,uz:number},x:number,z:number)=>
   [Math.abs((x-at.x)*at.ux+(z-at.z)*at.uz),Math.abs((z-at.z)*at.ux-(x-at.x)*at.uz)]
+/** How far past the middle of the railway a point on a level crossing is, in metres, negative on its near side. */
+export function overRails(x:number,z:number){
+  const at=crossings.find(c=>Math.abs(c.x-x)<12&&Math.abs(c.z-z)<12)
+  return at&&(z-at.z)*at.ux-(x-at.x)*at.uz
+}
 /** How deep the ditch is at a point, 0 outside one. */
 export function ditch(x:number,z:number){
   const [s,o]=across(underpass,x,z)

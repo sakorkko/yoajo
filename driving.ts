@@ -10,17 +10,19 @@ export {coast,rides}
 
 export const network=new Path2D()
 export const mainRoad=new Path2D()
-type Segment={half:number,x:number,z:number,dx:number,dz:number,d:number,name:string,angle:number}
+type Segment={half:number,x:number,z:number,dx:number,dz:number,d:number,name:string,angle:number,
+  // Old, patched asphalt, which is paler.
+  worn:boolean}
 const segments:Segment[]=[]
 // Where each line has got to: one unbroken line draws several times faster than as many loose pieces.
 const ends=new Map<Path2D,string>()
-function connect(x:number,z:number,u:number,v:number,name:string,{half}:Profile,main=false){
+function connect(x:number,z:number,u:number,v:number,name:string,{half,tint}:Profile,main=false){
   const dx=u-x,dz=v-z,d=dx*dx+dz*dz
   if(!d||d>500**2||!inside(x,z)||!inside(u,v))return
   const path=main?mainRoad:network
   if(ends.get(path)!==`${x},${z}`)path.moveTo(x,z)
   path.lineTo(u,v);ends.set(path,`${u},${v}`)
-  segments.push({half,x,z,dx,dz,d,name,angle:Math.atan2(dx,-dz)})
+  segments.push({half,x,z,dx,dz,d,name,angle:Math.atan2(dx,-dz),worn:tint[0]>1.25})
 }
 for(let s=routeStart;s<length+38;s+=3){
   const a=point(s),b=point(s+3)

@@ -19,6 +19,9 @@ vi.mock('./models.js', () => {
     reindeer: part('coat'),
   } }
 })
+vi.mock('./wipers.js', () => ({
+  screens: {}, need: () => 0, Beat: class { tick() { return false } }, glassOf() {}, createWipers: () => ({ mesh: new T.Mesh(), lay() {} }),
+}))
 
 import { mount, nearest, place, rides, vehicle } from './driving.js'
 import './placement.js'

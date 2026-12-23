@@ -34,10 +34,11 @@ export function vanSolid(spot:SpeedCamera):Solid{
   const {x,z,a}=middle(spot)
   return [x,z,2.02,5.93,2.7,a]
 }
+// The ground under its wheels, front and rear, left and right, measured before the van itself is put on the map as something solid.
+const wheels=[[1.98,-.87],[1.98,.87],[-1.68,-.87],[-1.68,.87]].map(([f,r])=>{const {x,z,u,w}=middle(policeVan);return groundHeight(x+u*f-w*r,z+w*f+u*r,undefined,false)})
 export function addPoliceVan(scene:T.Scene,models:typeof loaded){
-  const {x,z,u,w}=middle(policeVan),group=new T.Group(),ground=(f:number,r:number)=>groundHeight(x+u*f-w*r,z+w*f+u*r,undefined,false)
   // It rests on its wheels, whatever the slope.
-  const [fl,fr,rl,rr]=[ground(1.98,-.87),ground(1.98,.87),ground(-1.68,-.87),ground(-1.68,.87)]
+  const {x,z,u,w}=middle(policeVan),group=new T.Group(),[fl,fr,rl,rr]=wheels
   const back=new T.Vector3(-u*3.66,(rl+rr-fl-fr)/2,-w*3.66).normalize(),right=new T.Vector3(-w*1.74,(fr+rr-fl-rl)/2,u*1.74)
   const up=back.clone().cross(right).normalize()
   group.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(up.clone().cross(back),up,back))

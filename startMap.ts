@@ -43,7 +43,7 @@ function mark({x,z,angle}:{x:number,z:number,angle:number}){
 }
 export async function openMap(){
   const saved=JSON.parse(localStorage.getItem('yoajo.place')??'null') as {x:number,z:number,angle:number}|null
-  const season=localStorage.getItem('yoajo.season')==='summer'?'summer':'winter',time=localStorage.getItem('yoajo.time')??'night'
+  const season=localStorage.getItem('yoajo.season')==='winter'?'winter':'summer',time=localStorage.getItem('yoajo.time')??'night'
   // A small picture comes at once, and the sharp one over it.
   for(const [name,px] of [['start',640],['2',2560]] as const){
     const land=add(new Image(px,px),west,north,size/px)

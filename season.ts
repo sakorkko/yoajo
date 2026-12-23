@@ -1,9 +1,9 @@
 import * as T from 'three/webgpu'
 import {diffuseColor,faceDirection,mix,normalWorldGeometry,smoothstep,uniform,vec3} from 'three/tsl'
 
-// The map's season: winter unless the player picked summer in the pause menu. Shaders read `snow`
+// The map's season: summer unless the player picked winter in the pause menu. Shaders read `snow`
 // (1 in winter), so switching only changes a uniform and visibility and never recompiles; collision reads `winter`.
-export let winter=localStorage.getItem('yoajo.season')!=='summer'
+export let winter=localStorage.getItem('yoajo.season')==='winter'
 export const snow=uniform(+winter)
 const seasonal:[T.Object3D,boolean][]=[]
 export function setWinter(on:boolean){

@@ -82,7 +82,7 @@ const isWeather = (s: string | null): s is Weather => s !== null && ([...COLD, .
 const params = new URLSearchParams(location.search)
 const seedParam = params.has('seed') ? Number(params.get('seed')) : Math.floor(Math.random() * 1e9)
 const weatherSeed = Number.isFinite(seedParam) ? seedParam | 0 : 1
-const picked = params.get('weather') ?? localStorage.getItem('yoajo.weather')
+const picked = params.get('weather') ?? localStorage.getItem('yoajo.weather') ?? 'rain'
 let weatherPick = isWeather(picked) ? picked : null, weatherOverride: Weather | null = null
 let weatherClock = 0, snapNext = false
 let auroraOverride: number | null = params.has('aurora') ? T.MathUtils.clamp(Number(params.get('aurora')), 0, 1) : null
@@ -127,8 +127,7 @@ export const pickedWeather = () => inSeason(weatherPick)
 export function pickWeather(kind: Weather | null) {
   weatherPick = kind
   snapNext = true
-  if (kind) localStorage.setItem('yoajo.weather', kind)
-  else localStorage.removeItem('yoajo.weather')
+  localStorage.setItem('yoajo.weather', kind ?? '')
 }
 // Force weather or aurora state over the player's pick (pass null to give it back).
 export function setWeather(state: Weather | null, instant = true) {

@@ -13,7 +13,7 @@ export const speedCameras:SpeedCamera[]=[
   {x:-896,z:46,heading:43,road:7.5},
   {x:-309,z:-959,heading:198.9,road:6.3},
 ]
-export const speedCameraSolids:Solid[]=speedCameras.map(({x,z})=>[x,z,.42,.42])
+export const speedCameraSolids:Solid[]=speedCameras.map(({x,z})=>[x,z,.42,.42,3.5])
 const LIMIT=80,LOOPS=12,LANE=4.6
 
 type Place={x:number,z:number}

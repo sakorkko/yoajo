@@ -35,7 +35,7 @@ const onWalk=(x:number,z:number)=>walks.some(line=>line.slice(1).some(([c,d],i)=
   return Math.hypot(x-a-t*dx,z-b-t*dz)<1.5
 }))
 /** Level lawn with nothing solid within a metre and no road or wall within 1.4. */
-const free=(x:number,z:number)=>inside(x,z)&&!onWalk(x,z)&&!contact(x,z,1,false)&&around(x,z,1.4).every(([a,b])=>cover(a,b)==='grass'||cover(a,b)==='snow')
+const free=(x:number,z:number)=>inside(x,z)&&!onWalk(x,z)&&!contact(x,z,1)&&around(x,z,1.4).every(([a,b])=>cover(a,b)==='grass'||cover(a,b)==='snow')
   &&around(x,z,1).every(([a,b])=>Math.abs(ground(a,b)-ground(x,z))<.22)
 
 const greys=[0x34353a,0x4a4a4c,0x5f5d59,0x77736b,0x8b877d,0x5b423b]
@@ -63,11 +63,11 @@ export function placeGraves(){
   graves.push({kind:'tall',x:791.5,z:239.6,angle:.3,width:1.5,height:1.65,color:0x77695a,lantern:false})
   return graves
 }
-const footprint={slab:[1.02,.34],tall:[.76,.34],pillar:[.5,.5],cross:[.5,.4]}
+const sizes={slab:[1.02,.34,.69],tall:[.76,.34,1.21],pillar:[.5,.5,1.66],cross:[.5,.4,1.3]}
 /** What a car hits: each stone, and each row of war graves as one low kerb. */
 export const graveSolids=(graves:Grave[]):Solid[]=>[
-  ...graves.flatMap(({kind,x,z,angle,width}):Solid[]=>kind==='block'?[]:[[x,z,footprint[kind][0]*width,footprint[kind][1],angle,true]]),
-  ...warRows.map(([a,b,c,d]):Solid=>[(a+c)/2,(b+d)/2,Math.hypot(c-a,d-b)+.6,.46,Math.atan2(d-b,c-a),true]),
+  ...graves.flatMap(({kind,x,z,angle,width,height}):Solid[]=>kind==='block'?[]:[[x,z,sizes[kind][0]*width,sizes[kind][1],sizes[kind][2]*height,angle]]),
+  ...warRows.map(([a,b,c,d]):Solid=>[(a+c)/2,(b+d)/2,Math.hypot(c-a,d-b)+.6,.46,.25,Math.atan2(d-b,c-a)]),
 ]
 
 // A part of a stone. `cap` marks the snow lying on it and how far that sinks into the stone in summer, and `glow` a candle's light.

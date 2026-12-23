@@ -208,10 +208,10 @@ function twigHedgeTexture() {
 }
 
 // Clipped spruce hedges block, segment by segment; leafy ones stay drivable.
-export const hedgeSolids = hedges.flatMap(([kind, , width, coords]) => {
+export const hedgeSolids = hedges.flatMap(([kind, height, width, coords]) => {
   if (kind) return []
   const pts = Array.from({ length: coords.length / 2 }, (_, k) => ({ x: coords[2 * k], z: coords[2 * k + 1] }))
-  return pts.slice(1).map((b, k) => boxAlong(pts[k], b, width, Math.hypot(b.x - pts[k].x, b.z - pts[k].z)))
+  return pts.slice(1).map((b, k) => boxAlong(pts[k], b, width, Math.hypot(b.x - pts[k].x, b.z - pts[k].z), height))
 })
 
 // Build clipped spruce hedges (opaque tapered core + fine needle relief cards) and leafy hedges.

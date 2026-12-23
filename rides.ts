@@ -5,7 +5,7 @@ import type {Vehicle} from './driving.js'
 import type {Key} from './i18n.js'
 import {body as felt,grounds,ride as proStep,specs,wheelspin,type Spec} from './pro.js'
 import {winter} from './season.js'
-import {bankDepth,blocked,cover,groundHeight,inside,vehicleHit} from './surfaces.js'
+import {bankDepth,blocked,cover,groundHeight,inside,perch,vehicleHit} from './surfaces.js'
 
 // What each player ride is, free of models and the page: its size, handling and everything traffic, walkers, snow,
 // sound and the HUD need to know about it. The vehicle carries its ride as `v.ride`, so nothing else asks which one
@@ -22,8 +22,8 @@ export type Ride={
   // Discs [ahead, radius] that collide with the map, and the height that must fit under bridges.
   discs:readonly (readonly number[])[],height:number
   // Half width and the reach of either end, for whatever meets the ride from outside; the door is this far ahead.
-  // With a `boom`, only as much of the tail as the nose is long has the full width; the rest is this half width.
-  box:{w:number,nose:number,tail:number,boom?:number},door:number
+  // It is `tall` to its roof, for whoever flies over it. With a `boom`, only as much of the tail as the nose is long has the full width; the rest is this half width.
+  box:{w:number,nose:number,tail:number,tall:number,boom?:number},door:number
   // Too wide for the centreline: spawns in its lane, and traffic keeps its distance even while it drives.
   wide?:boolean
   flies?:boolean
@@ -85,9 +85,14 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
   v.knocked=!!hit&&(v.airborne||v.skid<=.2)||v.knocked&&(!!hit||v.airborne||v.skid>.2)
   v.km+=Math.abs(step)*.001
 
-  const floor=groundHeight(p.x,p.z,p.y,!!v.ride.skis)
   const gravity=9.81
   const y=p.y+(v.vy-gravity*dt/2)*dt
+  let floor=groundHeight(p.x,p.z,p.y,!!v.ride.skis)
+  const rest=p.y>floor&&perch(p,v.ride.discs,v.angle)
+  if(rest&&rest.top>=y&&rest.top>floor){
+    floor=rest.top
+    move(p,rest.nx*dt,rest.nz*dt,(x,z)=>vehicleHit(x,z,v.angle,v,floor))
+  }
   v.vy-=gravity*dt
   v.dip=damp(v.dip,0,9,dt)
   if(y>floor){
@@ -296,7 +301,7 @@ const heavy:Motor={...saloon,push:7.2,air:.002,turn:.195,front:1.45}
 const offroad=motorised({...heavy,rough:.5},.66)
 const car:Ride={
   voice:'w124',
-  discs:body(2.15,.9,5),height:1.9,box:{w:.97,nose:2.22,tail:2.22},door:.1,
+  discs:body(2.15,.9,5),height:1.9,box:{w:.97,nose:2.22,tail:2.22,tall:1.4},door:.1,
   pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
   spray,shadow:[1,1],smokes:true,squash:.6,options:['paint','neon'],
   words:{resume:'resumeDrive',prompt:'promptBus',controls:'controlsBus',shift:'lift',hand:'hb',on:'getIn',off:'getOut'},
@@ -304,7 +309,7 @@ const car:Ride={
 }
 const sled:Ride={
   voice:'skidoo',
-  discs:body(1.55,.59,5),height:1.9,box:{w:.59,nose:1.6,tail:1.6},door:.1,skis:[1,.52],
+  discs:body(1.55,.59,5),height:1.9,box:{w:.59,nose:1.6,tail:1.6,tall:1.3},door:.1,skis:[1,.52],
   pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
   spray:{rate:48,gas:1.45,back:.36,kick:.34,fan:1.6,lift:1.35,wide:.34,life:1.2,size:.48,alpha:1.15,tail:[.68,1.55]},
   shadow:[.34,.66],squash:.6,options:[],idle:.34,
@@ -315,9 +320,9 @@ const sled:Ride={
 // The bus keeps the wheelie.
 const fast:Ride={...car,nos:true,words:{...car.words,prompt:'promptCar',controls:'controlsCar',shift:'nos'}}
 // A car that stands parked in the town, by the model's width, length and height, with nothing the garage adds.
-const parked=(width:number,length:number,height:number,own:Partial<Ride>={}):Ride=>{
+const parked=(width:number,length:number,tall:number,height:number,own:Partial<Ride>={}):Ride=>{
   const w=width/2,l=length/2
-  return {...car,discs:body(l,w-.03,6),height,box:{w:w+.02,nose:l,tail:l},spray:{...spray,tail:[.8*w,l+.1]},shadow:[w/.89,l/2.22],options:[],pro:specs.w124,...own}
+  return {...car,discs:body(l,w-.03,6),height,box:{w:w+.02,nose:l,tail:l,tall},spray:{...spray,tail:[.8*w,l+.1]},shadow:[w/.89,l/2.22],options:[],pro:specs.w124,...own}
 }
 /** The rides in the garage, each with a button of its name in index.html. */
 export type GarageName='coupe'|'w124'|'felicia'|'trike'|'bus'|'heli'|'skidoo'|'lynx'|'potkuri'|'tractor'
@@ -330,13 +335,13 @@ export const rides:Record<RideName,Ride>={
   w124:{...fast,pro:specs.w124},
   // 150 km/h, and shorter and narrower than the others.
   felicia:{
-    ...fast,voice:'felicia',discs:body(1.86,.8,5),height:1.8,box:{w:.86,nose:1.96,tail:1.86},
+    ...fast,voice:'felicia',discs:body(1.86,.8,5),height:1.8,box:{w:.86,nose:1.96,tail:1.86,tall:1.4},
     spray:{...spray,tail:[.58,1.98]},shadow:[.93,.82],
     step:small,gears:[30,5],pro:specs.felicia,
   },
   trike:{
     voice:'trike',
-    discs:[[-.41,.56],[.1,.26],[.4,.2],[.76,.2]],height:1.9,box:{w:.56,nose:.97,tail:.97},door:.1,
+    discs:[[-.41,.56],[.1,.26],[.4,.2],[.76,.2]],height:1.9,box:{w:.56,nose:.97,tail:.97,tall:1.1},door:.1,
     pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:7,spin:.92},
     spray:{...spray,tail:[.68,.85]},squash:.6,options:['paint'],bulbHorn:true,
     words:{resume:'resumeRide',prompt:'promptTrike',controls:'controlsTrike',shift:'lift',hand:'hb',on:'getOn',off:'getOff'},
@@ -344,7 +349,7 @@ export const rides:Record<RideName,Ride>={
     engine:(v,{gas})=>({rpm:kmh(v)/36,gear:1,label:'P',throttle:gas}),
   },
   bus:{
-    ...car,voice:'bus',discs:body(6,1.3,16),height:3.5,box:{w:1.31,nose:6,tail:6},door:4.2,wide:true,
+    ...car,voice:'bus',discs:body(6,1.3,16),height:3.5,box:{w:1.31,nose:6,tail:6,tall:3.2},door:4.2,wide:true,
     pivot:.92,room:{gap:7.5,hold:8,side:1.4},
     spray:{...spray,rate:30,wide:.32,size:.58,tail:[.94,6.05]},shadow:undefined,squash:.25,options:['livery'],
     step:motorised({push:5.8,fade:.1,air:.0027,turn:.098,drift:.86,hw:1.17,front:3.65},.88),pro:specs.bus,
@@ -352,7 +357,7 @@ export const rides:Record<RideName,Ride>={
   heli:{
     voice:'heli',
     // A round cabin with a thin tail boom.
-    discs:[...body(2.1,1,4),...Array.from({length:6},(_,i)=>[-1.5-.8*i,.4])],height:3,box:{w:1,nose:2.1,tail:5.9,boom:.4},door:.1,flies:true,
+    discs:[...body(2.1,1,4),...Array.from({length:6},(_,i)=>[-1.5-.8*i,.4])],height:3,box:{w:1,nose:2.1,tail:5.9,tall:2.9,boom:.4},door:.1,flies:true,
     pivot:0,room:{gap:7.1,hold:7.7,side:1.1},knock:{max:3,spin:0},squash:0,options:[],
     words:{resume:'resumeFlight',prompt:'promptFly',controls:'controlsFly',shift:'down',hand:'up',on:'getIn',off:'getOut'},
     step:fly,
@@ -362,7 +367,7 @@ export const rides:Record<RideName,Ride>={
   lynx:{...sled,voice:'lynx'},
   potkuri:{
     voice:'potkuri',
-    discs:body(.98,.3,4),height:1.9,box:{w:.28,nose:1.05,tail:.82},door:-.4,skis:[.75,.2],
+    discs:body(.98,.3,4),height:1.9,box:{w:.28,nose:1.05,tail:.82,tall:.92},door:-.4,skis:[.75,.2],
     pivot:1.7,room:{gap:3.4,hold:4,side:1.1},knock:{max:7,spin:.92},
     squash:.4,options:[],bulbHorn:true,
     words:{resume:'resumeRide',prompt:'promptKick',controls:'controlsKick',shift:'run',hand:'brake',on:'getOn',off:'getOff'},
@@ -371,17 +376,17 @@ export const rides:Record<RideName,Ride>={
   },
   tractor:{
     // From the linkage at the back to the rim of the bucket.
-    ...car,voice:'tractor',discs:Array.from({length:6},(_,i)=>[.82*i-1.25,1.14]),height:3,box:{w:1.13,nose:4,tail:2.4},door:-.3,
+    ...car,voice:'tractor',discs:Array.from({length:6},(_,i)=>[.82*i-1.25,1.14]),height:3,box:{w:1.13,nose:4,tail:2.4,tall:3},door:-.3,
     pivot:1.5,room:{gap:5.2,hold:5.8,side:1.2},
     spray:{...spray,wide:.32,size:.55,tail:[.85,2.1]},shadow:[1.2,1.3],squash:.3,options:[],
     words:{...car.words,prompt:'promptTractor',controls:'controlsTractor',shift:'bucket'},
     step:(v,dt,i)=>haul(v,dt,{...i,shift:false}),gears:[10,4],
   },
-  'parked-car':parked(1.74,4.16,1.8,{voice:'felicia',step:small,gears:[30,5],pro:specs.felicia}),
-  'car-estate':parked(1.86,4.82,1.9),
-  'car-saloon':parked(1.76,4.64,1.8),
-  'car-suv':parked(1.84,4.58,2.1,{voice:'suv',step:offroad,gears:[28,5],pro:specs.heavy}),
-  'car-van':parked(1.9,4.9,2.4,{voice:'van',step:motorised(heavy,.66),gears:[28,5],pro:specs.heavy}),
-  'car-pickup':parked(1.86,5.4,2.2,{voice:'van',step:offroad,gears:[28,5],pro:specs.heavy}),
-  'parked-snowmobile':{...sled,voice:'lynx',discs:body(1.62,.55,5),box:{w:.56,nose:1.62,tail:1.62},spray:{...sled.spray!,tail:[.75,1.6]}},
+  'parked-car':parked(1.74,4.16,1.45,1.8,{voice:'felicia',step:small,gears:[30,5],pro:specs.felicia}),
+  'car-estate':parked(1.86,4.82,1.7,1.9),
+  'car-saloon':parked(1.76,4.64,1.47,1.8),
+  'car-suv':parked(1.84,4.58,1.67,2.1,{voice:'suv',step:offroad,gears:[28,5],pro:specs.heavy}),
+  'car-van':parked(1.9,4.9,2,2.4,{voice:'van',step:motorised(heavy,.66),gears:[28,5],pro:specs.heavy}),
+  'car-pickup':parked(1.86,5.4,1.83,2.2,{voice:'van',step:offroad,gears:[28,5],pro:specs.heavy}),
+  'parked-snowmobile':{...sled,voice:'lynx',discs:body(1.62,.55,5),box:{w:.56,nose:1.62,tail:1.62,tall:1.3},spray:{...sled.spray!,tail:[.75,1.6]}},
 }

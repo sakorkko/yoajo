@@ -36,9 +36,11 @@ const streamSpan=8.6,footSpan=8.54,blendSpan=12
 const underPortal=3.8,underBlend=13.5,underSplitY=30.8
 export const streamY=27.3
 export const streamRails=[-1,1].flatMap(side=>[
-  {line:[-1,1].map(end=>toWorld(stream,end*(streamSpan+.3),side*4.15)),width:.45},
-  {line:[-1,1].map(end=>toWorld(foot,end*(footSpan+.2),side*1.72)),width:.3},
+  {line:[-1,1].map(end=>toWorld(stream,end*(streamSpan+.3),side*4.15)),width:.45,height:.98},
+  {line:[-1,1].map(end=>toWorld(foot,end*(footSpan+.2),side*1.72)),width:.3,height:1.21},
 ])
+/** The railings of the road over the underpass, higher where they stand on its portals. */
+export const deckRails=[-1,1].flatMap(side=>[[-underBlend,-5.8,.75],[-5.8,5.8,1.18],[5.8,underBlend,.75]].map(([a,b,height])=>({line:[a,b].map(s=>toWorld(under,s,side*4.25)),width:.66,height})))
 
 // 3. The beam bridges over Kaisajoki, whose ends are OSM's: Paakkolantie's, the one of the path beside it, and Nelostie's
 //    Lampelan silta. Decks, railings and the road's two shore piers follow Street View; no photo shows below the others.
@@ -92,22 +94,22 @@ const court={from:17.4-station.half,to:40.6-station.half,wall:30.4-station.half,
 /** The walkways lie this far above the decks. */
 const rise=.16
 const courtRails=[[court.from,station.wide],[court.from,court.out],[court.wall,court.out]].map(([s,o])=>toWorld(station.f,s,o-.15))
-const between=(line:[number,number][],width:number)=>line.slice(1).map(([x,z],i)=>boxAlong({x:line[i][0],z:line[i][1]},{x,z},width,Math.hypot(x-line[i][0],z-line[i][1]),true))
+const between=(line:[number,number][],width:number,height:number)=>line.slice(1).map(([x,z],i)=>boxAlong({x:line[i][0],z:line[i][1]},{x,z},width,Math.hypot(x-line[i][0],z-line[i][1]),height))
 // At each corner of the dams' decks a guard rail flares out to meet the one along the embankment, as one does from the bridges over Varejoki.
 const flares=[...dams,...beams.filter(({posts,wooden})=>posts||wooden)].flatMap(({f,half,wide})=>[-1,1].flatMap(end=>[-1,1].map(side=>[toWorld(f,end*half,side*(wide-.15)),toWorld(f,end*(half+5.6),side*(wide<4?wide+.4:4.8))])))
 // Lamps along the embankment east of the station.
 const damLamps=[[15424,-8025.4],[15452,-8024.4],[15482.4,-8025.4],[15511.8,-8028.5],[15542.1,-8033.7],[15572.7,-8041.3],[15601.2,-8051.3]]
 export const crossingDecks=[...dams.map(({f,half,wide,kerb,top,down}):Deck=>({
-  x:f.cx,z:f.cz,ux:f.ux,uz:f.uz,from:-half,to:half,left:-wide,right:wide,rails:[.15-wide],walk:[kerb,wide],top,depth:down,piers:[],
+  x:f.cx,z:f.cz,ux:f.ux,uz:f.uz,from:-half,to:half,left:-wide,right:wide,rails:[[.15-wide,1.2]],walk:[kerb,wide],top,depth:down,piers:[],
 })),{
   x:station.f.cx,z:station.f.cz,ux:station.f.ux,uz:station.f.uz,from:court.from,to:court.to,left:station.wide,right:court.out,
   rails:[],top:s=>station.top(s)+rise,depth:9,piers:[],
-} satisfies Deck,...beams.map(({f,half,wide,piers,legs,top,joins}):Deck=>({
-  x:f.cx,z:f.cz,ux:f.ux,uz:f.uz,from:-half-(joins[0]?.45:0),to:half+(joins[1]?.45:0),left:-wide,right:wide,rails:[.2-wide,wide-.2],top,depth:1.2,
+} satisfies Deck,...beams.map(({f,half,wide,piers,legs,top,joins,pickets,posts,wooden}):Deck=>({
+  x:f.cx,z:f.cz,ux:f.ux,uz:f.uz,from:-half-(joins[0]?.45:0),to:half+(joins[1]?.45:0),left:-wide,right:wide,rails:[.2-wide,wide-.2].map(o=>[o,pickets?1.24:posts?1.05:wooden?1.18:1.2]),top,depth:1.2,
   piers:piers.flatMap(s=>legs.map(o=>({s,o,along:.8,across:.8}))),
 })),{
   x:timber.f.cx,z:timber.f.cz,ux:timber.f.ux,uz:timber.f.uz,from:-timber.half,to:timber.half,left:-timber.wide,right:timber.wide,
-  rails:[.1-timber.wide,timber.wide-.1],top:timberTop,depth:.5,piers:[],step:.7,
+  rails:[[.1-timber.wide,1.06],[timber.wide-.1,1.06]],top:timberTop,depth:.5,piers:[],step:.7,
 } satisfies Deck]
 
 function deckLine(f:Frame,half:number){
@@ -139,17 +141,17 @@ const underPosts=(side:number)=>{
 // Slim grey path lamp outside each underpass portal (north side of path, matching west-down-s.png & east-down-s.png).
 const underLamp=(side:number)=>toWorld(under,2.35,side*11.5)
 
-const spans=(posts:T.Vector3[],width:number,length:number)=>posts.slice(1).map((post,i)=>boxAlong(posts[i],post,width,length))
+const spans=(posts:T.Vector3[],width:number,length:number,height:number)=>posts.slice(1).map((post,i)=>boxAlong(posts[i],post,width,length,height))
 export const crossingSolids:Solid[]=[-1,1].flatMap((side):Solid[]=>[
-  ...[-1,1].flatMap(dir=>[...spans(roadPosts(side,dir),.45,4),...spans(footPosts(side,dir),.3,3.2)]),
-  // Only clear of the lower cycleway; inside |s| < underBlend two-level `crossingBlocked` handles upper rails.
-  ...spans(underPosts(side),.45,4.1).filter((_,i)=>Math.abs(-27.2+i*3.885+1.94)>underBlend-.5),
-  [...underLamp(side),.35,.35],
+  ...[-1,1].flatMap(dir=>[...spans(roadPosts(side,dir),.45,4,.74),...spans(footPosts(side,dir),.3,3.2,1.06)]),
+  // Only clear of the lower cycleway; inside |s| < underBlend stand `deckRails`.
+  ...spans(underPosts(side),.45,4.1,.74).filter((_,i)=>Math.abs(-27.2+i*3.885+1.94)>underBlend-.5),
+  [...underLamp(side),.35,.35,4.3],
 ]).concat(
-  dams.flatMap(({f,wide,rails})=>rails.flatMap(([a,b])=>between([toWorld(f,a,wide-.15),toWorld(f,b,wide-.15)],.3))),
-  between(courtRails,.3),
-  flares.flatMap(line=>between(line,.4)),
-  damLamps.map(([x,z]):Solid=>[x,z,.24,.24]),
+  dams.flatMap(({f,wide,rails})=>rails.flatMap(([a,b])=>between([toWorld(f,a,wide-.15),toWorld(f,b,wide-.15)],.3,1.36))),
+  between(courtRails,.3,1.36),
+  flares.flatMap(line=>between(line,.4,.75)),
+  damLamps.map(([x,z]):Solid=>[x,z,.24,.24,8]),
 )
 
 // Deck height for the stream road bridge, west footbridge, and the upper road deck over the Hakkauksentie underpass.
@@ -168,20 +170,20 @@ export function crossingHeight(x:number,z:number,y?:number){
   return railwayHeight(x,z)
 }
 
-// Two-level collision at the Hakkauksentie underpass: upper road railings stop traffic above, while lower tunnel
-// concrete walls and flared wing walls guide path users underneath (and reject anything over 3 m tall).
+// Collision under two bridges, whatever stands up on them: the concrete ends over the stream, and at the Hakkauksentie underpass the
+// tunnel's concrete walls and flared wing walls, which guide path users underneath (and reject anything over 3 m tall).
 export function crossingBlocked(x:number,z:number,y?:number,height=1.9,r=0){
   // The concrete ends are solid down to the bed. The two open spans
   // have just over two metres under their beams at ice level.
-  if(y!==undefined&&y<=ICE_LEVEL){
+  if(y!==undefined){
     const [ss,so]=toLocal(stream,x,z),[fs,fo]=toLocal(foot,x,z)
     const top=y+height
-    if(Math.abs(so)<4.9+r&&Math.abs(ss)<10.65+r&&(Math.abs(ss)+r>8.25||top>roadDeck(ss)-.67))return true
-    if(Math.abs(fo)<2.25+r&&Math.abs(fs)<10.44+r&&(Math.abs(fs)+r>8.24||top>footDeck(fs)-.45))return true
+    if(y<roadDeck(ss)-1.5&&Math.abs(so)<4.9+r&&Math.abs(ss)<10.65+r&&(Math.abs(ss)+r>8.25||top>roadDeck(ss)-.67))return true
+    if(y<footDeck(fs)-1.5&&Math.abs(fo)<2.25+r&&Math.abs(fs)<10.44+r&&(Math.abs(fs)+r>8.24||top>footDeck(fs)-.45))return true
   }
   const [s,o]=toLocal(under,x,z)
   if(Math.abs(s)>underBlend||Math.abs(o)>9.5)return false
-  if(y===undefined||y>=underSplitY)return Math.abs(o)>3.92-r&&Math.abs(o)<4.58+r
+  if(y===undefined||y>=underSplitY)return false
   if(Math.abs(o)<5.3)return height>3||Math.abs(s)>1.86-r
   const t=(Math.abs(o)-5.3)/3.7
   const wall=1.95+t*2.4

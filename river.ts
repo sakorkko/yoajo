@@ -10,7 +10,7 @@ export const seat={x:590,z:146,yaw:2.5}
 /** A point on the map, `side` to the right and `ahead`. */
 const at=(side:number,ahead:number)=>[seat.x+side*Math.cos(seat.yaw)+ahead*Math.sin(seat.yaw),seat.z+side*Math.sin(seat.yaw)-ahead*Math.cos(seat.yaw)] as const
 // The fisher, the hole, the auger and the pulk. The river is solid in summer anyway.
-export const fishermanSolids=[[0,0],[0,.8],[.65,.5],[-.95,.3],[-.8,-.25]].map(([a,b]):Solid=>[...at(a,b),.5,.5])
+export const fishermanSolids=[[0,0],[0,.8],[.65,.5],[-.95,.3],[-.8,-.25]].map(([a,b]):Solid=>[...at(a,b),.5,.5,1.3])
 
 export const PATIENCE=12
 type Does='jig'|'fist'|'pull'|'show'|'rest'

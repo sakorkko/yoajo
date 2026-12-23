@@ -33,8 +33,8 @@ export function parked(name:RideName,spot?:Spot){
   function stand(there:boolean,home:boolean){
     if(p.home!==home)for(const show of spot?.drawn??[])show(home)
     p.standing=there;p.home=home
-    const {w,nose,tail}=ride.box,ahead=(nose-tail)/2
-    solid(there?[pos.x+Math.sin(p.angle)*ahead,pos.z-Math.cos(p.angle)*ahead,2*w,nose+tail,p.angle]:undefined,home&&spot?.winter)
+    const {w,nose,tail,tall}=ride.box,ahead=(nose-tail)/2
+    solid(there?[pos.x+Math.sin(p.angle)*ahead,pos.z-Math.cos(p.angle)*ahead,2*w,nose+tail,tall,p.angle]:undefined,home&&spot?.winter,pos.y)
   }
   const p={
     name,ride,spot,pos,angle:0,standing:false,

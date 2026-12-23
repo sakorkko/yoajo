@@ -28,7 +28,7 @@ function column(color: number, height: number, width: number, arm: number[][] = 
   const curve = new THREE.CatmullRomCurve3(arm.map(([x, y]) => new THREE.Vector3(x, height + y, 0)))
   return { color, height, width, head, reach, top: height + rise, fixture: arm.length ? new THREE.TubeGeometry(curve, 12, 0.043 * Math.sqrt(-reach / 1.25), 8, false) : undefined }
 }
-const styles = {
+export const styles = {
   // Tervola's yellow 11 m columns along Kurjentie and through the centre, and the galvanised 10 m columns
   // south of the Kirkkokuja junction, round the roundabout and on Siltatie east of it.
   yellow: column(0xe8c21a, 10.3, 0.2, neck(1.6)),
@@ -238,7 +238,7 @@ export function placeRails() {
       a.y += posts[i - 1] ? 0.57 : 0.2
       b.y += posts[i + 2] ? 0.57 : 0.2
       const beam: GuardRail['beam'] = side < 0 ? [b, a] : [a, b]
-      rails.push({ foot, beam, solid: boxAlong(...beam, 0.4, 4.2, true) })
+      rails.push({ foot, beam, solid: boxAlong(...beam, 0.4, 4.2, 0.73) })
     })
   }
   return rails
@@ -285,7 +285,7 @@ export function placeMailboxes() {
     for (const [shift, side] of [[8, 1], [-8, -1], [-8, 1], [8, -1]]) {
       const spot = along(line, d + shift, side * (edge(line, side) + 1.1)), count = 2 + Math.floor(luck * 7)
       if (d + shift < 0 || ![-1, 0, 1].every(o => onGrass(spot.x + spot.u * o, spot.z + spot.w * o))) continue
-      racks.push({ ...besideRoad(spot, side), count, solid: boxAlong(spot, { x: spot.x + spot.u * 0.01, z: spot.z + spot.w * 0.01 }, 0.4, count * 0.34) })
+      racks.push({ ...besideRoad(spot, side), count, solid: boxAlong(spot, { x: spot.x + spot.u * 0.01, z: spot.z + spot.w * 0.01 }, 0.4, count * 0.34, 1.36) })
       break
     }
   }
@@ -333,7 +333,7 @@ function stripePaint() {
 // The wooden bus shelters along the way round, red unlike those in the town, where the orthophoto shows them. The origin is a back corner, 2.84 m wide.
 const shelters: [x: number, z: number, yaw: number][] = [[9279.1, -7629.8, -2.905], [9385.7, -7631.5, .195], [5771.4, -3730.1, -2.916]]
 export const shelterSolids = shelters.map(([x, z, yaw]): Solid => [
-  x + Math.cos(yaw) * 1.71 - Math.sin(yaw) * 1.03, z - Math.sin(yaw) * 1.71 - Math.cos(yaw) * 1.03, 2.9, 1.8, -yaw])
+  x + Math.cos(yaw) * 1.71 - Math.sin(yaw) * 1.03, z - Math.sin(yaw) * 1.71 - Math.cos(yaw) * 1.03, 2.9, 1.8, 2.66, -yaw])
 
 export type Furniture = { streetLamps: StreetLamp[], guardRails: GuardRail[], power: Pylon[], mailboxes: Mailboxes[] }
 export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLamps, guardRails, power, mailboxes }: Furniture) {

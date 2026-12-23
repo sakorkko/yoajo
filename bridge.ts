@@ -28,10 +28,10 @@ function deck(s:number){
 // Only a low kerb parts the walkway from the lanes, as on the real bridge; the guard rails are on the outer railings.
 const kerb=-3.64,rise=.16
 const siltatie:Deck={
-  x:x0,z:z0,ux,uz,from:start,to:end,left:-5.88,right:4.35,rails:[-5.75,4.1],walk:[-5.88,kerb],top:deck,depth:1.96,
+  x:x0,z:z0,ux,uz,from:start,to:end,left:-5.88,right:4.35,rails:[[-5.75,1.41],[4.1,1.25]],walk:[-5.88,kerb],top:deck,depth:1.96,
   piers:Array.from({length:22},(_,i)=>({s:Math.floor(i/2)*span/10,o:i%2?2.7:-2.7,along:1.68,across:2.1})),
 }
-const decks=[siltatie,...crossingDecks,...railwayDecks]
+export const decks:Deck[]=[siltatie,...crossingDecks,...railwayDecks]
 // From this far below a deck one still climbs onto it; from further down one passes beneath.
 const climb=({step=1.5}:Deck)=>step
 const local=(d:Deck,x:number,z:number)=>[(x-d.x)*d.ux+(z-d.z)*d.uz,(z-d.z)*d.ux-(x-d.x)*d.uz]
@@ -49,28 +49,17 @@ export function bridgeHeight(x:number,z:number,y?:number){
   return deckHeight(x,z,y)??crossingHeight(x,z,y)
 }
 
-/** What a disc meets of a bridge: its railings up on the deck, or its piers and too low a deck beneath it. */
+/** What a disc meets of a bridge beneath its deck: its piers, or too low a deck. */
 export function deckHit(x:number,z:number,r:number,y?:number,height=1.9):Hit|undefined{
   for(const d of decks){
     const [s,o]=local(d,x,z)
     if(s<d.from-r||s>d.to+r||o<d.left-r||o>d.right+r)continue
     const top=d.top(T.MathUtils.clamp(s,d.from,d.to))
-    const meet=(ds:number,off:number,reach:number,wall:boolean):Hit|undefined=>{
-      const l=Math.hypot(ds,off)
-      if(l<reach)return {nx:l?(ds*d.ux-off*d.uz)/l:-d.uz,nz:l?(ds*d.uz+off*d.ux)/l:d.ux,depth:reach-l,wall}
-    }
-    if(y===undefined?!d.aloft:y>top-climb(d)){
-      if(y===undefined||y<=top+2.5)for(const rail of d.rails){
-        const hit=meet(s-T.MathUtils.clamp(s,d.from,d.to),o-rail,r+.16,false)
-        if(hit)return hit
-      }
-    }else if(y!==undefined){
-      if(y+height>top-d.depth)return {nx:0,nz:0,depth:0}
-      for(const p of d.piers){
-        const a=s-p.s,b=o-p.o
-        const hit=meet(a-T.MathUtils.clamp(a,-p.along/2,p.along/2),b-T.MathUtils.clamp(b,-p.across/2,p.across/2),r,true)
-        if(hit)return hit
-      }
+    if(y===undefined||y>top-climb(d))continue
+    if(y+height>top-d.depth)return {nx:0,nz:0,depth:0}
+    for(const p of d.piers){
+      const a=s-p.s,b=o-p.o,ds=a-T.MathUtils.clamp(a,-p.along/2,p.along/2),off=b-T.MathUtils.clamp(b,-p.across/2,p.across/2),l=Math.hypot(ds,off)
+      if(l<r)return {nx:l?(ds*d.ux-off*d.uz)/l:-d.uz,nz:l?(ds*d.uz+off*d.ux)/l:d.ux,depth:r-l,wall:true}
     }
   }
 }

@@ -15,8 +15,8 @@ export const kuurnaProps:Prop[]=[
   {prop:'culvert',x:8622.4,z:-6499.3,yaw:Math.PI,y:WATER},
   {prop:'culvert',x:8622.4,z:-6476.7,yaw:0,y:WATER},
 ]
-const sizes={'picnic-table':[1.8,1.6],'rowing-boat':[1.5,4.6]}
-export const kuurnaSolids=kuurnaProps.flatMap(({prop,x,z,yaw}):Solid[]=>prop==='culvert'?[]:[[x,z,sizes[prop][0],sizes[prop][1],-yaw,true]])
+const sizes={'picnic-table':[1.8,1.6,.76],'rowing-boat':[1.5,4.6,.53]}
+export const kuurnaSolids=kuurnaProps.flatMap(({prop,x,z,yaw}):Solid[]=>prop==='culvert'?[]:[[x,z,sizes[prop][0],sizes[prop][1],sizes[prop][2],-yaw]])
 /** The dark car beside the hut on the island. */
 export const islandCar:Bay={x:8649,z:-6456.6,angle:2.4,section:100,unmarked:true,car:{name:'car-estate',x:8649,z:-6456.6,angle:2.4,scale:1,paint:0x22262c,drawn:[]}}
 

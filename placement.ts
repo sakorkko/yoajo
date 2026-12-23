@@ -21,7 +21,7 @@ import {parkingLampSolids} from './sports.js'
 import {onRailway,railwaySolids} from './railway.js'
 import {fishermanSolids} from './river.js'
 import {cover,inside,obstacle,winterObstacle} from './surfaces.js'
-import {placeLamps,placeMailboxes,placePower,placeRails,shelterSolids,underPowerLine} from './townProps.js'
+import {placeLamps,placeMailboxes,placePower,placeRails,shelterSolids,styles,underPowerLine} from './townProps.js'
 import {crossingPosts} from './train.js'
 import {loadTrees} from './trees.js'
 import {speedCameraSolids} from './speedCameras.js'
@@ -34,14 +34,14 @@ const overTrack=({x,z,r}:{x:number,z:number,r:number})=>[[0,0],[.7,.7],[.7,-.7],
 // Past where one can go all counts as solid, and the trees there hide the edge of the land.
 export const trees=[...loadTrees(),...stripTrees().filter(({x,z})=>!inYard(x,z)&&!inBelts(x,z)),...farmTrees,...kuurnaTrees()].filter(tree=>{const {x,z,h}=tree;return (h<3||!underPowerLine(x,z))&&(!inside(x,z)||(x<2690&&z>-2690?cover(x,z)!=='solid':!['solid','road'].includes(cover(x,z))))&&!overTrack(tree)})
 // Trunks block; bushes stay drivable.
-for(const {x,z,kind} of trees)if(kind!=='bush'&&inside(x,z))obstacle(x,z,.46,.46)
+for(const {x,z,h,kind} of trees)if(kind!=='bush'&&inside(x,z))obstacle(x,z,.46,.46,h)
 for(const solid of [...hedgeSolids,...churchSolids])obstacle(...solid)
 
 export const streetLamps=placeLamps()
-for(const {foot} of streetLamps)obstacle(foot.x,foot.z,.21,.21)
+for(const {foot,style} of streetLamps)obstacle(foot.x,foot.z,.21,.21,styles[style].top)
 export const guardRails=placeRails()
 export const power=placePower(),mailboxes=placeMailboxes()
-for(const {foot,yaw,kv} of power)for(const o of kv>100?[-4,4]:[0])obstacle(foot.x+Math.cos(yaw)*o,foot.z-Math.sin(yaw)*o,.4,.4)
+for(const {foot,yaw,kv} of power)for(const o of kv>100?[-4,4]:[0])obstacle(foot.x+Math.cos(yaw)*o,foot.z-Math.sin(yaw)*o,.4,.4,kv>100?21:9.6)
 for(const {solid} of mailboxes)obstacle(...solid)
 export const bays=[...parkCars(nearest),islandCar]
 
@@ -62,5 +62,5 @@ export const graves=placeGraves()
 for(const solid of graveSolids(graves))obstacle(...solid)
 
 export const yardProps=placeYardProps()
-for(const {solid,winter} of yardProps)if(solid)winter?winterObstacle(...solid):obstacle(...solid,true)
+for(const {solid,winter} of yardProps)if(solid)winter?winterObstacle(...solid):obstacle(...solid)
 vehicles.push(tractor,...yardProps.flatMap(({sled})=>sled?found(sled):[]))

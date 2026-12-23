@@ -1,7 +1,7 @@
 import {paint} from './stage.js'
 import * as T from 'three/webgpu'
 import {abs,attribute,cameraPosition,clamp,dot,exp,float,fract,length,materialColor,max,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,sin,smoothstep,texture,time,uv,vec2,vec3} from 'three/tsl'
-import town from './town.js'
+import town,{type Building} from './town.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {moonlight,night} from './daytime.js'
@@ -188,6 +188,28 @@ function style(kind:string,name:string,size:number,variant:number):Look{
   return ['home',variant%6===5?'plaster':'siding',wall,roof,trim,large?5.05:2.79,variant%4===0?.37:.55]
 }
 
+/** A building without a model as it is drawn: outline, look, walls, and a ridge along the longest wall, `peak` above the eaves and `top` above the ground. */
+export function plan([kind,name,raw,id]:Building){
+  const points=raw.filter(([x,z],i)=>i===0||x!==raw[i-1][0]||z!==raw[i-1][1])
+  if(area(points)<0)points.reverse()
+  const size=area(points)
+  const cx=points.reduce((sum,p)=>sum+p[0],0)/points.length
+  const cz=points.reduce((sum,p)=>sum+p[1],0)/points.length
+  const variation=Math.abs(Math.floor(cx*37+cz*123))
+  const look=houses[id]??style(kind,name,size,variation),[use,,,,,height,pitch]=look
+  const edges=points.map((a,i)=>{
+    const b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1]
+    const w=Math.hypot(dx,dz)
+    return {a,b,w,dx:dx/w,dz:dz/w}
+  }).filter(e=>e.w>.05)
+  const main=edges.reduce((a,b)=>a.w>b.w?a:b)
+  const side=([x,z]:number[])=>(x-cx)*main.dz-(z-cz)*main.dx
+  const cross=points.map(side)
+  const ridge=(Math.min(...cross)+Math.max(...cross))/2
+  const peak=Math.min(use==='shop'?1.0:3.72,(Math.max(...cross)-ridge)*pitch)
+  return {points,size,cx,cz,variation,look,edges,main,side,cross,ridge,peak,top:height+peak}
+}
+
 // Deterministic integer hash so window states stay identical every load and independent of array order.
 function winHash(a:number,b:number){
   let h=Math.imul(a|0,0x27d4eb2d)^Math.imul(b|0,0x165667b1)
@@ -340,8 +362,8 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
     dummy.scale.set(w,h,d);dummy.updateMatrix()
     chunk.trim.push([dummy.matrix.clone(),color])
   }
-  for(const [kind,name,raw,id] of buildings){
-    const model=modelAt.get(name)
+  for(const building of buildings){
+    const [,name,raw]=building,model=modelAt.get(name)
     if(model){
       const [[x,z],[u,v]]=raw
       const yaw=Math.atan2(x-u,z-v),y0=altitude(x,z)-.66
@@ -359,14 +381,8 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
       }
     }
     if(modelAt.has(name))continue // drawn by the model above, or by the one that covers it
-    const points=raw.filter(([x,z],i)=>i===0||x!==raw[i-1][0]||z!==raw[i-1][1])
-    if(kind==='church'||points.length<3||Math.abs(area(points))<1)continue
-    if(area(points)<0)points.reverse()
-    const size=area(points)
-    const cx=points.reduce((sum,p)=>sum+p[0],0)/points.length
-    const cz=points.reduce((sum,p)=>sum+p[1],0)/points.length
-    const variation=Math.abs(Math.floor(cx*37+cz*123))
-    const [use,wallMat,wall,roof,trim,height,pitch]=houses[id]??style(kind,name,size,variation)
+    const {points,size,cx,cz,variation,look:[use,wallMat,wall,roof,trim,height],edges,main,side,cross,ridge,peak}=plan(building)
+    if(size<1)continue
     const road=nearest(cx,cz)
     const [rx,rz]=road.position!
     const close=road.distance<150
@@ -374,17 +390,6 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
     if(!chunks.has(key))chunks.set(key,{surfaces:new Map(),trim:[]})
     chunk=chunks.get(key)!
     const groundMin=Math.min(...points.map(([x,z])=>altitude(x,z)-drop.land))
-    const edges=points.map((a,i)=>{
-      const b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1]
-      const w=Math.hypot(dx,dz)
-      return {a,b,w,dx:dx/w,dz:dz/w}
-    }).filter(e=>e.w>.05)
-    if(edges.length<3)continue
-    const main=edges.reduce((a,b)=>a.w>b.w?a:b)
-    const side=([x,z]:number[])=>(x-cx)*main.dz-(z-cz)*main.dx
-    const cross=points.map(side)
-    const ridge=(Math.min(...cross)+Math.max(...cross))/2
-    const peak=Math.min(use==='shop'?1.0:3.72,(Math.max(...cross)-ridge)*pitch)
     const slope=peak/Math.max(.35,Math.max(...cross)-ridge)
     const roofY=(p:number[])=>base+height+Math.max(0,peak-Math.abs(side(p)-ridge)*slope)
     const overhang=1+(use==='shed'?.21:.35)/Math.max(3,Math.sqrt(size)*.5)

@@ -4,7 +4,7 @@ import town from './town.js'
 import {houses} from './houses.js'
 import {altitude} from './elevation.js'
 import {cover,disc,groundHeight,onGrass} from './surfaces.js'
-import {contact} from './collide.js'
+import {contact,type Solid} from './collide.js'
 import type {models as loaded} from './models.js'
 import {instance,type Spot} from './parked.js'
 import {only} from './season.js'
@@ -49,8 +49,7 @@ const sledPaints=[0x8d2424,0x1f3654,0x274734,0x2c3035,0xb88b1e,0xd6dbe0,0x4f2c38
 // The clutter by model, and whether it is out only in winter.
 const clutter={'parked-snowmobile':true,trailer:false,'kick-sled':true,'snow-shovel':true,'firewood-rack':false,'wheelie-bin':false,'snow-pile':true}
 type Clutter=keyof typeof clutter
-type Box=[x:number,z:number,width:number,depth:number,angle:number]
-export type YardProp={model:Clutter,winter:boolean,matrix:T.Matrix4,solid?:Box,sled?:Spot}
+export type YardProp={model:Clutter,winter:boolean,matrix:T.Matrix4,solid?:Solid,sled?:Spot}
 
 /** Place small-town clutter in residential yards and car park corners. It keeps clear of everything solid, so it goes last. */
 export function placeYardProps(){
@@ -75,7 +74,7 @@ export function placeYardProps(){
         if(v===0&&cover(px,pz)==='road')return false
       }
       const fx=x-hd*s,fz=z-hd*c
-      return !contact(fx,fz,.22,false)&&!inBuilding(x+hd*s*.65,z+hd*c*.65)
+      return !contact(fx,fz,.22)&&!inBuilding(x+hd*s*.65,z+hd*c*.65)
     }
     for(const [u,v] of [[0,0],[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd],[0,-hd],[0,hd]]){
       const px=x+u*c+v*s,pz=z-u*s+v*c
@@ -85,7 +84,7 @@ export function placeYardProps(){
   }
 
   // Stand a prop at the dummy's pose, keeping others `r` away. A snowmobile has its `paint`.
-  function add(model:Clutter,r:number,solid?:[width:number,depth:number],paint?:number){
+  function add(model:Clutter,r:number,solid?:[width:number,depth:number,height:number],paint?:number){
     dummy.updateMatrix()
     const {position:{x,z},rotation:{y:yaw}}=dummy
     props.push({
@@ -94,11 +93,11 @@ export function placeYardProps(){
     })
     taken.push([x,z,r])
   }
-  function push(model:Clutter,x:number,z:number,yaw:number,scale:number,r:number,paint?:number,solid?:[number,number]){
+  function push(model:Clutter,x:number,z:number,yaw:number,scale:number,r:number,paint?:number,solid?:[number,number,number]){
     dummy.position.set(x,Math.min(groundHeight(x,z,undefined,false),altitude(x,z)-.72),z)
     dummy.rotation.set(0,yaw,0)
     dummy.scale.setScalar(scale)
-    add(model,r*scale,solid&&[solid[0]*scale,solid[1]*scale],paint)
+    add(model,r*scale,solid&&[solid[0]*scale,solid[1]*scale,solid[2]*scale],paint)
   }
 
   // Residential houses: roughly one in three gets one or two props along its walls or yard edge.
@@ -135,7 +134,7 @@ export function placeYardProps(){
     const roll=rng()
     if(roll<.22){
       const spot=tryWalls(.68,2.2,.85,y=>y,true)
-      if(spot)push('firewood-rack',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.2,undefined,[2.1,.78])
+      if(spot)push('firewood-rack',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.2,undefined,[2.1,.78,1.9])
     }else if(roll<.42){
       const spot=tryWalls(.60,.66,.78,y=>y,true)
       if(spot)push('wheelie-bin',spot.x,spot.z,spot.yaw,1,.45)
@@ -150,7 +149,7 @@ export function placeYardProps(){
       if(spot)push('parked-snowmobile',spot.x,spot.z,spot.yaw,.96+rng()*.08,1.5,sledPaints[Math.floor(rng()*sledPaints.length)])
     }else{
       const spot=tryWalls(2.8+rng()*1.2,1.65,3.4,y=>y+(rng()<.5?Math.PI/2:-Math.PI/2)+(rng()-.5)*.25)
-      if(spot)push('trailer',spot.x,spot.z,spot.yaw,.97+rng()*.06,1.8,undefined,[1.65,2.75])
+      if(spot)push('trailer',spot.x,spot.z,spot.yaw,.97+rng()*.06,1.8,undefined,[1.65,2.75,.79])
     }
 
     // Secondary accent on ~45% of chosen houses.
@@ -201,7 +200,7 @@ export function placeYardProps(){
       dummy.position.set(px,groundHeight(px,pz,undefined,false)-.04,pz)
       dummy.rotation.set(0,yaw,0)
       dummy.scale.set(scale,scale*.9+rng()*.18,scale)
-      add('snow-pile',2.4*scale,[3.2*scale,2.3*scale])
+      add('snow-pile',2.4*scale,[3.2*scale,2.3*scale,1.64*dummy.scale.y])
       placedPiles++
     }
 
@@ -220,7 +219,7 @@ export function placeYardProps(){
         dummy.position.set(px,groundHeight(px,pz,undefined,false),pz)
         dummy.rotation.set(0,yaw,0)
         dummy.scale.setScalar(1)
-        add('trailer',2.2,[1.65,2.75])
+        add('trailer',2.2,[1.65,2.75,.79])
         break
       }
     }

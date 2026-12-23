@@ -68,7 +68,7 @@ const GATE_APRON_POLY: [number, number][] = [
 export const field = frame(1352.55, -676.2, 0.7276, -0.6862)
 const FU = 37.5, FN0 = -51, FN1 = 54.3
 // Green ball-stop net with a low mesh fence at its foot all the way round the turf, open only at the south corner of
-// the SW end where the path from the school arrives. Too tall to jump, unlike `sportsFence`.
+// the SW end where the path from the school arrives.
 export const turfNet = [[-FU, 3.5], [-FU, FN1], [FU, FN1], [FU, 0.3], [-FU, 0.3]].map(([u, n]) => field.at(u, n))
 // Wooden floodlight masts found from their orthophoto shadows, with the centre of the field each one lights.
 const FIELD_MASTS: [u: number, n: number, aimN: number][] = [[-16, 58.5, 27], [39, 30, 27], [39, 0.8, 0], [39.7, -31.6, -25], [-39.7, -16, -25], [-16, -57.3, -25]]
@@ -125,32 +125,28 @@ const WEST_GATE_LEAF_N: [number, number][] = [[1281.4, 313.4], [1284.0, 312.6]]
 const WEST_GATE_LEAF_S: [number, number][] = [[1282.4, 319.0], [1285.1, 318.8]]
 const NORTH_GATE_LEAF_OPEN: [number, number][] = [[1423.6, 240.9], [1423.1, 243.3]]
 
-export const sportsFence: [number, number][][] = [
-  FENCE_NORTH_TO_WEST,
-  FENCE_WEST_TO_NORTH,
-  NORTH_GATE_CLOSED,
-  WEST_GATE_LEAF_N,
-  WEST_GATE_LEAF_S,
-  NORTH_GATE_LEAF_OPEN,
-  FUTSAL_BOARDS,
+/** The track's fence with its gates, and the futsal boards, with their heights. */
+export const sportsFences: [line: number[][], height: number][] = [
+  ...[FENCE_NORTH_TO_WEST, FENCE_WEST_TO_NORTH, NORTH_GATE_CLOSED, WEST_GATE_LEAF_N, WEST_GATE_LEAF_S, NORTH_GATE_LEAF_OPEN].map((line): [number[][], number] => [line, 2]),
+  [FUTSAL_BOARDS, 1],
 ]
 
-// Solid footprint obstacles (the two dugouts and the 4 floodlight mast plinths) stamped in surfaces.ts.
+// Solid outlines with their heights, stamped in surfaces.ts: the dugouts, floodlight masts, play towers, gazebo and swing.
 const DUGOUTS: [u0: number, u1: number][] = [[-47, -37], [27, 37]]
 const MASTS_U = [-54.0, -24.5, 5.0, 34.5]
 const MAST_N = 48.2
 
-export const sportsSolids: [number, number][][] = [
-  ...DUGOUTS.map(([u0, u1]) => rect(track, u0, u1, 47.1, 49.9)),
-  ...MASTS_U.map(u => rect(track, u - 0.35, u + 0.35, MAST_N - 0.35, MAST_N + 0.35)),
-  ...FIELD_MASTS.map(([u, n]) => square(...field.at(u, n), 0.35)),
-  ...TOWERS.map(([x, z]) => square(x, z, 1.1)),
-  square(...GAZEBO, 1.5),
-  rect(swing, -2.2, 2.2, -0.8, 0.8),
+export const sportsSolids: [outline: number[][], height: number][] = [
+  ...DUGOUTS.map(([u0, u1]) => [rect(track, u0, u1, 47.1, 49.9), 2.4] as [number[][], number]),
+  ...MASTS_U.map(u => [rect(track, u - 0.35, u + 0.35, MAST_N - 0.35, MAST_N + 0.35), 11.5] as [number[][], number]),
+  ...FIELD_MASTS.map(([u, n]) => [square(...field.at(u, n), 0.35), 15] as [number[][], number]),
+  ...TOWERS.map(([x, z]) => [square(x, z, 1.1), 4.1] as [number[][], number]),
+  [square(...GAZEBO, 1.5), 3.6],
+  [rect(swing, -2.2, 2.2, -0.8, 0.8), 2.45],
 ]
 // Gravel parking lot lamps: 3 steel poles along the east edge of parking[11], facing Kurkiareena.
 const PARKING_LAMPS: [number, number][] = [[1371.0, 145.0], [1365.5, 175.0], [1360.5, 205.0]]
-export const parkingLampSolids = PARKING_LAMPS.map(([x, z]): Solid => [x, z, 0.21, 0.21])
+export const parkingLampSolids = PARKING_LAMPS.map(([x, z]): Solid => [x, z, 0.21, 0.21, 6.8])
 
 // Track texture bounds in local (u, n) metres.
 const U0 = -90, U1 = 88, N0 = -44, N1 = 50

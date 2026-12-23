@@ -1,3 +1,5 @@
+import roofs from './roofs.json'
+
 /** What to build: use, wall material, wall colour, roof colour, trim colour, eaves height in metres (over 4.7 gives two storeys), roof rise per metre. */
 export type Look=[string,'brick'|'siding'|'plaster',number,number,number,number,number]
 
@@ -398,4 +400,17 @@ export const houses:Record<number,Look>={
   1078:['shed','siding',0x85292a,0x6e767b,0xeeeae2,2.2,.4],
   1041:['home','siding',0xc9cdcf,0x50565c,0xf2f2f0,2.8,.22],
   1040:['shed','siding',0xc9cdcf,0x50565c,0xf2f2f0,2.6,.22],
+}
+
+// Along the loop road only the kind and the roof's colour are known, from the aerial photo; the walls are guessed.
+const TIN:Record<string,number>={black:0x2c2e32,darkgrey:0x4a4e53,grey:0x868c91,white:0xc3c8cb,red:0x8e4138,brown:0x5f463b,rust:0x855a43,green:0x40584a,blue:0x40566e}
+const WALLS:Record<string,Look[]>={
+  home:[['home','siding',0xe6e2d6,0,0xf2f0ea,2.8,.4],['home','siding',0xdfc88f,0,0xf2efe6,2.8,.45],['home','siding',0x9a3f35,0,0xf0ece4,3.2,.5],['home','brick',0x9a5f48,0,0xeeeae2,2.8,.28],['home','siding',0xb9c3c6,0,0xf1f2f0,2.8,.35],['home','brick',0xc4a883,0,0xeeeae0,2.8,.25]],
+  shed:[['shed','siding',0x8e3a30,0,0xece8e0,2.5,.35],['shed','siding',0xc9bfa8,0,0xeeeae2,2.6,.3],['shed','siding',0x8b8780,0,0xd8d6d0,2.4,.4]],
+  barn:[['shed','siding',0x85332a,0,0xeeeae2,3.4,.4],['shed','siding',0xb4b7b6,0,0xd8dad8,3.6,.25]],
+  hut:[['shed','siding',0x857d72,0,0x9a9488,2.2,.5],['shed','siding',0x7c3a30,0,0xe6e2da,2.3,.45]],
+}
+for(const [seen,ids] of Object.entries(roofs))for(const id of ids){
+  const [kind,colour]=seen.split(' '),[use,material,wall,,trim,height,pitch]=WALLS[kind][id%WALLS[kind].length]
+  houses[id]=[use,material,wall,TIN[colour],trim,height,pitch]
 }

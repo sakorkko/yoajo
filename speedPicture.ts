@@ -8,16 +8,15 @@ import {LIMIT,type SpeedCamera,lens} from './speedCameras.js'
 const W=768,H=480,STRIP=76
 
 /**
- * The picture a speed camera takes, drawn into a small target of its own right after the frame of the flash. The target
- * is like the renderer's own, so every material keeps its pipeline. Make it once everything is compiled.
+ * The picture a speed camera takes, drawn small right after the frame of the flash. `drawn` is `beside` of picture.ts,
+ * so every material keeps its pipeline. Make it once everything is compiled.
  */
-export function createSpeedPicture(renderer:T.WebGPURenderer,scene:T.Scene,sun:T.DirectionalLight){
-  const film=new T.RenderTarget(W,H,{type:T.HalfFloatType,samples:renderer.samples,generateMipmaps:false,stencilBuffer:renderer.stencil})
+export function createSpeedPicture(renderer:T.WebGPURenderer,drawn:(camera:T.PerspectiveCamera,width:number,height:number)=>T.Texture,sun:T.DirectionalLight){
   const paper=new T.RenderTarget(W,H,{depthBuffer:false,generateMipmaps:false})
   const camera=new T.PerspectiveCamera(10,W/H,.6,430),look=new T.Vector3(),seed=uniform(0)
   // All but black and white, brightest in the middle where the flash points, and grainy.
   const develop=new T.MeshBasicNodeMaterial({depthTest:false,depthWrite:false})
-  const seen=texture(film.texture).rgb,grey=seen.dot(vec3(.3,.59,.11)),grain=hash(screenCoordinate.x.add(screenCoordinate.y.mul(W)).add(seed)).sub(.5)
+  const film=texture(new T.Texture()),seen=film.rgb,grey=seen.dot(vec3(.3,.59,.11)),grain=hash(screenCoordinate.x.add(screenCoordinate.y.mul(W)).add(seed)).sub(.5)
   const lit=mix(vec3(grey),seen,.07).mul(mix(1.15,.8,daylight)).mul(float(1.25).sub(length(uv().sub(.5)).mul(.9)))
   develop.fragmentNode=vec4(lit.mul(-1).exp().oneMinus().sub(.012).max(0).pow(1/2).add(grain.mul(.11)).clamp(0,1),1)
   const quad=new T.QuadMesh(develop)
@@ -38,7 +37,7 @@ export function createSpeedPicture(renderer:T.WebGPURenderer,scene:T.Scene,sun:T
     // The shadows are those of the frame before.
     const {autoUpdate}=sun.shadow
     sun.shadow.autoUpdate=false
-    renderer.setRenderTarget(film);renderer.render(scene,camera)
+    film.value=drawn(camera,W,H)
     renderer.setRenderTarget(paper);quad.render(renderer)
     renderer.setRenderTarget(null)
     sun.shadow.autoUpdate=autoUpdate

@@ -72,7 +72,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   // The game loads behind a map in the same place, which these would cover.
   photo.hidden=true
   const cloud=drawClouds(),offset=new T.Vector3(),aim=new T.Vector3(),rest=new T.Vector3(),up=new T.Vector3(0,1,0),spot=new T.Vector3()
-  let films:Animation[]=[],view=(_:number):View=>({d:0,x:0,z:0,heading:0}),length=0,high=0,low=0,run=0,aimed='',shown='',ready=Promise.resolve()
+  let films:Animation[]=[],view=(_:number):View=>({d:0,x:0,z:0,heading:0}),length=0,high=0,low=0,run=0,left=0,aimed='',shown='',ready=Promise.resolve()
 
   // Street lamps at night and in the evening, on a canvas with (x, z) in its corner.
   function light(c:CanvasRenderingContext2D,x:number,z:number,metres:number){
@@ -143,6 +143,8 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     /** Draws the satellite photo on a map whose unit is a metre. */
     under(c:CanvasRenderingContext2D){for(const [n,[,x,z,w]] of SQUARES.entries())c.drawImage(squares[n],x,z,w,w)},
     get on(){return films.length>0},
+    /** How far the fall has come from where the pictures give way, 0, to the vehicle, 1. */
+    get landed(){return films.length?1-left:1},
     /** Dives to `to`, where the vehicle faces `angle`, from the `chart` on the screen. Without a dive the chart fades away. */
     start(to:{x:number,z:number},angle:number,{picture,area}:Chart){
       if(!shown||shown!==aimed||matchMedia('(prefers-reduced-motion:reduce)').matches){
@@ -191,7 +193,8 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       camera.getWorldDirection(aim).multiplyScalar(12).add(offset)
       // The whole way the camera stands behind the vehicle as seen on the turning map, so it never rolls.
       for(const o of [offset,aim])o.applyAxisAngle(up,view(length).heading-heading)
-      const close=offset.length(),left=clamp(Math.log(d/END)/Math.log(upright/END),0,1),tilt=1-smoothstep(left,0,1)
+      left=clamp(Math.log(d/END)/Math.log(upright/END),0,1)
+      const close=offset.length(),tilt=1-smoothstep(left,0,1)
       // The last part, on which the camera tilts up, ends where the chase camera is, however far that is behind this vehicle.
       const height=d>upright?Math.min(d,high):close*(upright/close)**left
       // Straight down at first, with the way the vehicle faces at the top of the screen.

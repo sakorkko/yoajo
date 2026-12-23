@@ -7,6 +7,11 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - Import Three.js from `three/webgpu` and shader nodes from `three/tsl`. `vite.config.ts` aliases bare `three` to the WebGPU build so addons share the same classes; a second copy breaks the renderer's `instanceof` checks.
 - Custom shading is TSL on node materials (`colorNode`, `emissiveNode`, `vertexNode`). `onBeforeCompile`, `ShaderMaterial` and GLSL strings do nothing under WebGPU.
 - The page has no test hooks into the scene. To check a visual change, run `pnpm dev`, then in the page `import('/driving.ts')` and call `place(x, z)` to teleport the car.
+- `graphics.ts` describes every graphics setting in one record, `settings`, and the screen (`graphicsScreen.ts`) lists them by itself. Read `graphics.<name>` where it is needed. The picture style and the bars are in `look`, and no preset changes them.
+- `picture.ts` turns the scene into the screen's picture: scene, style (`look.ts`), FSR (`fsr.ts`), grain. With the game's own style, FSR off and nothing to mirror, only the renderer draws. Draw a picture on the side with `beside`, so that nothing compiles.
+- The style "All effects" draws into another kind of target than the rest, so every shader is built twice; `keepReady` in `main.ts` does that in the background.
+- A `ByLight` in `look.ts` has a value for a summer day, a winter day, night and evening.
+- Never change the size of the shadow map or `castShadow` while the game runs.
 
 ## Models
 
@@ -26,6 +31,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - Weather adds no lights. What flies in the air takes its light from `airlight(p)` in `lights.ts`: the sky's, the headlights' and the street lamps'. Particles go through `puffs.ts`; blotches come from `noiseAt`, or from `relief` in `wetness.ts` where scripts must read the same ones.
 - `mist.ts` owns `scene.fogNode`, the fog of every material: the even haze of `scene.fog` and the mist that lies low, from a map of the land's height and dampness. A material with `fog:false` has neither.
 - `wetness.ts`: a new road surface goes through `soak`, grass and bare land multiply their colour by `dim`, and paint or stone laid on a road goes through `rinse`. `puddle` tells scripts where water stands.
+- `mirror.ts` makes the reflections on wet roads and water, and `setMirror` picks the kind live. It draws nothing extra when `wet` is 0. A ground material that should not appear in the mirror goes in `flat`.
 - `rain.ts` keeps rain out from under bridge decks and the roofs on posts that `landmarks.ts` lists. `windborne.ts` is what the wind carries: leaves, pollen, dust and blowing snow. `spray.ts` is the water off the tyres.
 - `gust(p)` in `weather.ts` is how hard it blows at a place just now (`gustAt` for scripts), and all that the wind moves reads it. `cloth.ts` has the flags, shop banners, wires and moored boats, `water.ts` the waves. `people.ts` sends people home from rain and storm; the rest carry umbrellas or put up their hoods.
 - How far a lamp's light shows beside it in thick air is `murk` in `lights.ts`. A material cut out by its picture's alpha takes `cutout` from `stage.ts`.

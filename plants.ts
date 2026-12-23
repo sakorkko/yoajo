@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {attribute,cameraPosition,cos,dFdx,dFdy,float,interleavedGradientNoise,mix,positionGeometry,positionViewDirection,screenCoordinate,sin,smoothstep,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
+import {attribute,cameraPosition,cos,dFdx,dFdy,float,interleavedGradientNoise,mix,positionGeometry,positionViewDirection,screenCoordinate,sin,smoothstep,texture,transformNormalToView,uniform,varying,vec2,vec3} from 'three/tsl'
 import {altitude} from './elevation.js'
 import {ditch} from './ditches.js'
 import {inHedge} from './hedges.js'
@@ -12,7 +12,7 @@ import {groundHeight,onGrass,onVerge} from './surfaces.js'
 import town from './town.js'
 import type {Tree} from './trees.js'
 import {gust,lean,wet,wind} from './weather.js'
-import {addTurf} from './turf.js'
+import {REACH as TURF,addTurf} from './turf.js'
 import type {ground} from './stage.js'
 import vegetation from './vegetation.json' with {type:'json'}
 
@@ -130,10 +130,10 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
     return new Float32Array(plants)
   }
 
-  const group=new T.Group()
+  const group=new T.Group(),nearEnd=uniform(REACH),turfEnd=uniform(TURF),rowsEnd={value:FAR}
   scene.add(group)
-  /** Draws a layer of plants, sown by the square, and returns what keeps those within `reach` of the camera sown. */
-  function layer(side:number,reach:number,most:number,rows:boolean,sow:(i:number,j:number)=>Float32Array,stands:(d:number)=>number){
+  /** Draws a layer of plants, sown by the square, and returns what keeps those within `now` of the camera sown, `reach` at most. */
+  function layer(side:number,reach:number,now:{value:number},most:number,rows:boolean,sow:(i:number,j:number)=>Float32Array,stands:(d:number)=>number){
     const quad=new T.InstancedBufferGeometry()
     quad.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0, 0,0,-.5,0,0,.5,0,1,-.5,0,1,.5],3))
     quad.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,0,1,1,1,0,0,1,0,0,1,1,1],2))
@@ -149,7 +149,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
     const left=low.select(float(0),leafy.select(float(1),luck.lessThan(.55).and(signed.greaterThan(0)).select(flower.select(float(.85),float(.65)),float(0))))
     // They dissolve with the distance, one by one, before their square leaves them out, while the rows take over. They keep
     // their height, or they would seem to grow out of the ground ahead of the car.
-    const far=spot.xz.sub(cameraPosition.xz).length(),end=float(FULL).sub(luck).mul(size/FEWER).min(REACH)
+    const far=spot.xz.sub(cameraPosition.xz).length(),end=float(FULL).sub(luck).mul(size/FEWER).min(nearEnd)
     const there=rows?smoothstep(35,90,far).mul(smoothstep(FAR,FAR*.8,far)):smoothstep(end,end.mul(.6),far)
     const height=spot.w.mul(mix(1,left,snow)).mul(there.greaterThan(0).select(float(1),float(0)))
     const natural=height.mul(leafy.select(float(1.1),flower.select(float(1.5),float(2.1)))),wide=rows?float(SPAN):natural
@@ -179,22 +179,23 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
     // The squares about the camera's own, nearest first, with the least distance to each. The ones past `reach` come next.
     const span=Math.ceil(reach/side)+1,steps=Array.from({length:2*span+1},(_,n)=>n-span)
     const around=steps.flatMap(a=>steps.map(b=>({a,b,gap:Math.hypot(Math.max(0,Math.abs(a)-1),Math.max(0,Math.abs(b)-1))}))).filter(s=>s.gap*side<reach+side).sort((s,t)=>s.gap-t.gap)
-    let sown=new Map<number,Float32Array>(),ci=Infinity,cj=0,next=0
+    let sown=new Map<number,Float32Array>(),ci=Infinity,cj=0,next=0,was=now.value
     return (eye:T.Vector3,patient:boolean)=>{
+      if(now.value!==was){was=now.value;ci=Infinity}
       const i=Math.floor(eye.x/side),j=Math.floor(eye.z/side)
       // A whole new place takes hundreds of milliseconds, so it is sown for 4 ms a frame before any of it is drawn.
       if(patient&&(i!==ci||j!==cj)){
         const t=performance.now()
         for(const {a,b,gap} of around){
           const k=key(i+a,j+b)
-          if(gap*side>=reach||sown.has(k))continue
+          if(gap*side>=was||sown.has(k))continue
           if(performance.now()-t>4)return
           sown.set(k,sow(i+a,j+b))
         }
       }
       if(i===ci&&j===cj){
         // Sown ahead, for 2 ms a frame, so that crossing into the next square finds them there.
-        for(const t=performance.now();next<around.length&&performance.now()-t<2;next++){
+        for(const t=performance.now();next<around.length&&around[next].gap*side<was+side&&performance.now()-t<2;next++){
           const {a,b}=around[next],k=key(i+a,j+b)
           if(!sown.has(k))sown.set(k,sow(i+a,j+b))
         }
@@ -204,7 +205,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
       sown=new Map();ci=i;cj=j;next=0
       let count=0
       for(const {a,b,gap} of around){
-        const k=key(i+a,j+b),inReach=gap*side<reach,part=before.get(k)??(inReach?sow(i+a,j+b):undefined)
+        const k=key(i+a,j+b),inReach=gap*side<was,part=before.get(k)??(inReach?sow(i+a,j+b):undefined)
         if(!part)continue
         sown.set(k,part)
         if(!inReach)continue
@@ -216,8 +217,13 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
     }
   }
   // The buffers hold the most that any place needs: about 60,000 plants and 21,000 rows. A full one would cut off the outermost squares.
-  const near=layer(size,REACH,66000,false,sow,share),far=layer(2*size,FAR,24000,true,sowRows,()=>1)
-  const turf=addTurf(group,{grows,onVerge:(x,z)=>onVerge(x,z)&&!inHedge(x,z),kindAt,noise:patch},under)
+  const near=layer(size,REACH,nearEnd,66000,false,sow,share),far=layer(2*size,FAR,rowsEnd,24000,true,sowRows,()=>1)
+  const turf=addTurf(group,{grows,onVerge:(x,z)=>onVerge(x,z)&&!inHedge(x,z),kindAt,noise:patch},under,turfEnd)
   /** Keeps the plants round the camera sown. Hiding `group` stops that. `patient` spreads a new place over many frames. */
-  return {group,tall:(x:number,z:number)=>thick[kindAt(x,z)]>.5,sowNear(eye:T.Vector3,patient:boolean){if(group.visible){near(eye,patient);far(eye,patient);turf(eye,patient?4:2)}}}
+  return {group,
+    /** Has them grow all the way, or only close to the camera. */
+    grow(far:boolean){nearEnd.value=far?REACH:REACH*.45;turfEnd.value=far?TURF:TURF/2;rowsEnd.value=far?FAR:0},
+    tall:(x:number,z:number)=>thick[kindAt(x,z)]>.5,
+    sowNear(eye:T.Vector3,patient:boolean){if(group.visible){near(eye,patient);far(eye,patient);turf(eye,patient?4:2)}},
+  }
 }

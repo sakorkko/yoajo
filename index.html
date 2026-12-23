@@ -20,7 +20,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
 <canvas id="world"></canvas>
 <div id="space"></div>
 <main id="hud">
-  <div id="fps"></div>
+  <div id="fps"><b></b> FPS <span></span><canvas hidden></canvas></div>
   <button id="update" hidden data-i18n="update">Päivitys saatavilla</button>
   <nav>
     <button id="radio" title="Yöradio (B)" aria-label="Yöradio" data-i18n-title="radioTitle" data-i18n-aria="radio" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></button>
@@ -70,10 +70,10 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
       <fieldset id="handling" class="row" aria-label="Ajotuntuma" data-i18n-aria="handling"><span><span data-i18n="handling">Ajotuntuma</span><small data-i18n="handlingNote">Pro vain autoissa ja bussissa</small></span><span class="choice"><label><input type="radio" name="handling"><span data-i18n="easy">Helppo</span></label><label><input type="radio" name="handling"><span data-i18n="pro">Pro</span></label></span></fieldset>
       <label id="traffic" class="row"><span data-i18n="traffic">Liikenne</span><input type="checkbox" role="switch"></label>
       <label id="loudness" class="row"><span data-i18n="volume">Äänenvoimakkuus</span><input id="volume" type="range" min="0" max="1" step="0.05"></label>
-      <label id="perf" class="row"><span data-i18n="perf">Kevyt grafiikka</span><input type="checkbox" role="switch"></label>
       <label id="hudToggle" class="row"><span data-i18n="gauges">Mittarit</span><input type="checkbox" role="switch"></label>
       <label id="guide" class="row"><span data-i18n="guide">Näppäinohje (K)</span><input type="checkbox" role="switch"></label>
       <fieldset id="lang" class="row" aria-label="Kieli" data-i18n-aria="language"><span><span data-i18n="language">Kieli</span></span><span class="choice"><label><input type="radio" name="lang"><span>Suomi</span></label><label><input type="radio" name="lang"><span>English</span></label></span></fieldset>
+      <button id="toGraphics" data-i18n="graphics">Grafiikka</button>
       <p id="secrets"></p>
     </div></details>
     <details id="shots" name="menu" hidden><summary aria-label="Nopeuskameran kuvat" data-i18n-aria="shotsTitle"><svg viewBox="0 0 24 24"><path d="M6 3h12v11H6zM12 14v7"/><circle cx="12" cy="8.5" r="2.8"/></svg><span data-i18n="shots">Nopeuskamera</span></summary><div class="panel"></div></details>
@@ -99,6 +99,19 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
   <p data-i18n="paint">Väri</p><div id="paint"></div>
   <p data-i18n="underglow">Alustavalot</p><div id="neon"></div>
   <button id="done" data-i18n="back">Takaisin kadulle</button>
+</section>
+<section id="graphics" hidden aria-label="Grafiikka" data-i18n-aria="graphics">
+  <h1 data-i18n="graphics">Grafiikka</h1>
+  <div class="now"><b id="rate"></b><span>FPS</span><span id="spare"></span></div>
+  <canvas id="frames"></canvas>
+  <dl><div><dt data-i18n="average">Keskiarvo</dt><dd data-figure="average"></dd></div><div><dt data-i18n="slowest">Hitain 1 %</dt><dd data-figure="slowest"></dd></div><div><dt data-i18n="cpu">Suoritin</dt><dd data-figure="cpu"></dd></div><div><dt data-i18n="gpu">Näytönohjain</dt><dd data-figure="gpu"></dd></div><div><dt data-i18n="size">Kuva</dt><dd data-figure="size"></dd></div><div><dt data-i18n="calls">Piirtokutsut</dt><dd data-figure="calls"></dd></div><div><dt data-i18n="triangles">Kolmiot</dt><dd data-figure="triangles"></dd></div></dl>
+  <div id="graphicsList">
+  <p data-i18n="pictureStyle">Kuvan tyyli</p>
+  <fieldset id="styles" aria-label="Kuvan tyyli" data-i18n-aria="pictureStyle"></fieldset>
+  <fieldset id="preset" class="choice" aria-label="Laatu" data-i18n-aria="presets"></fieldset>
+  <div id="graphicsRows"></div>
+  </div>
+  <button id="fromGraphics" data-i18n="toMenu">Takaisin valikkoon</button>
 </section>
 <div id="loading"><div><div class="logo"><i></i>TERVOLA</div><div class="town" data-i18n="latitude">SUOMI &nbsp; / &nbsp; 66°05′ P</div><div id="bar"><i></i></div><div id="status"><span data-i18n="loading">Ladataan</span><span></span></div></div></div>
 <script type="module" src="/loading.ts"></script>

@@ -30,9 +30,10 @@ function split(mesh:T.Mesh){
 }
 
 // Takes the still meshes that are in the scene now, and what `later` was given, and returns a function that, given the
-// camera's position, keeps only those within `reach` metres attached. The renderer walks every object each frame, so land
+// camera's position, keeps only those within `reach` metres attached, however far that is now. The renderer walks every object each frame, so land
 // out of sight would cost as much as land in view. Attaching leaves `visible` alone, which the seasons use.
-export function nearby(scene:T.Scene,reach:number){
+export function nearby(scene:T.Scene,distance:()=>number){
+  let reach=distance()
   const slack=25,ahead=350,still:{mesh:T.Mesh,parent:T.Object3D,x:number,z:number,r:number}[]=[],large:T.Mesh[]=[]
   const sphereOf=(m:T.Mesh)=>{
     const owner=m instanceof T.InstancedMesh?m:m.geometry
@@ -66,9 +67,9 @@ export function nearby(scene:T.Scene,reach:number){
   return (eye:T.Vector3,most=Infinity)=>{
     for(const mesh of fresh)mesh.frustumCulled=true
     fresh=[]
-    const away=(s:{x:number,z:number,r:number})=>Math.hypot(s.x-x,s.z-z)-s.r,moved=Math.hypot(eye.x-x,eye.z-z)>=slack
+    const away=(s:{x:number,z:number,r:number})=>Math.hypot(s.x-x,s.z-z)-s.r,moved=Math.hypot(eye.x-x,eye.z-z)>=slack||reach!==distance()
     if(moved){
-      x=eye.x;z=eye.z
+      x=eye.x;z=eye.z;reach=distance()
       queue=[...unbuilt].filter(p=>away(p)<reach+slack+ahead).sort((a,b)=>away(a)-away(b))
     }
     // The land ahead is built for 2 ms a frame, and a whole new place for 12 behind the pictures of the fall, which glide

@@ -11,7 +11,7 @@ function page(){
   let loaded=()=>{}
   const loading=new Promise<void>(resolve=>loaded=resolve)
   const mode=createMode({
-    screens:{garage:screen('garage'),map:screen('map'),photo:screen('photo')},
+    screens:{garage:screen('garage'),map:screen('map'),graphics:screen('graphics'),photo:screen('photo')},
     loadPhoto:()=>loading,photoBlocked:()=>seen.racing,
     horn(down){seen.horn=down},stopHorn(){seen.horn=false},leave(){seen.left++},
   })
@@ -38,7 +38,7 @@ test('every way out lets go of the held keys and the horn',async()=>{
   loaded()
   const ways:Record<string,()=>unknown>={
     blur:()=>window.dispatchEvent(new Event('blur')),
-    garage:()=>mode.toggle('garage'),map:()=>mode.toggle('map'),photo:mode.photo,
+    garage:()=>mode.toggle('garage'),map:()=>mode.toggle('map'),graphics:()=>mode.toggle('graphics'),photo:mode.photo,
     'getting in or out':mode.clean,
   }
   for(const [name,leave] of Object.entries(ways)){

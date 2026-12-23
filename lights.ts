@@ -1,9 +1,11 @@
 import * as T from 'three/webgpu'
-import {cameraPosition,diffuseColor,distance,dot,exp,float,instancedBufferAttribute,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,smoothstep,texture,uniform,vec2,vec3,vec4} from 'three/tsl'
+import {cameraPosition,diffuseColor,distance,dot,exp,float,instancedBufferAttribute,materialColor,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,smoothstep,texture,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Vehicle} from './driving.js'
 import {daylight,fade,moonlight,night} from './daytime.js'
 import {bounds,paint} from './stage.js'
 import type {Contact} from './trails.js'
+import {winter} from './season.js'
+import {air,wet} from './weather.js'
 
 // Right-hand headlamp and tail-lamp centres of each car the player can drive, in glb space.
 export const lampsAt={
@@ -18,6 +20,11 @@ export const lampsAt={
   'car-pickup':{head:[.72,.96,-2.58],tail:[.88,1.16,2.7]},
 }
 
+/** How thick the air is with drops, 0 to 1, in mist, winter fog or rain: how much of a lamp's light shows beside the lamp. mist.ts sets it. */
+export const murk=uniform(0)
+/** What the lamps near the camera give to thick fog around it, which shows when there is no moon. */
+export const lampGlow=new T.Color(0)
+
 /** The lamps of buildings, which `lighting` shows a few at a time: a light in the scene costs every pixel on the screen, however far off it is. Add to these, never to the scene. */
 export const buildingLights:T.PointLight[]=[]
 
@@ -25,12 +32,16 @@ export const buildingLights:T.PointLight[]=[]
 export const lampAt=uniform(new T.Vector3()),lampDir=uniform(new T.Vector3())
 // The nearest street lamps: where, and how bright from 0 to 1.
 const street=Array.from({length:3},()=>uniform(new T.Vector4()))
-/** The light on something small in the air at `p` that has no shading, such as a snowflake: the moon's, or in kaamos the headlights' and the street lamps'. */
-export const airlight=(p:T.Node<'vec3'>)=>{
+const lampLight=uniform(new T.Color(0))
+/** Tells `headlight` how the ride's lamps shine now. */
+export const shine=([lamp]:T.SpotLight[])=>{lampLight.value.copy(lamp.color).multiplyScalar(Math.min(1,lamp.intensity/50))}
+/** The headlights' light on something small in the air at `p`. */
+export const headlight=(p:T.Node<'vec3'>)=>{
   const ray=p.sub(lampAt),far=ray.length()
-  const beam:T.Node<'vec3'>=vec3(smoothstep(.8,.97,dot(ray.div(far),lampDir)).mul(exp(far.mul(-.055))))
-  return street.reduce((sum,lamp)=>sum.add(vec3(1,.66,.33).mul(lamp.w).mul(smoothstep(20,2,distance(p,lamp.xyz)))),beam).min(1).max(moonlight).toVarying()
+  return lampLight.rgb.mul(smoothstep(.8,.97,dot(ray.div(far.max(.1)),lampDir))).mul(exp(far.mul(-.055)))
 }
+/** All the light on something small in the air at `p` that has no shading, such as a snowflake: the sky's, the headlights' and the street lamps'. */
+export const airlight=(p:T.Node<'vec3'>)=>street.reduce((sum,lamp)=>sum.add(vec3(1,.66,.33).mul(lamp.w).mul(smoothstep(20,2,distance(p,lamp.xyz))).mul(night)),air.rgb.add(headlight(p))).min(1.1).toVarying()
 
 export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T.MeshStandardNodeMaterial[],coupes:Partial<Record<keyof typeof lampsAt,T.Object3D>>={}){
   const glow=paint(128,128,c=>{
@@ -54,9 +65,14 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
     }
     c.restore()
   })
-  const lampHalo=new T.SpriteNodeMaterial({map:glow,color:0xffc777,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.75})
-  lampHalo.positionNode=instancedBufferAttribute(new T.InstancedBufferAttribute(haloPos,3))
-  lampHalo.scaleNode=float(6)
+  const lampHalo=new T.SpriteNodeMaterial({color:0xffc777,transparent:true,blending:T.AdditiveBlending,depthWrite:false})
+  const lampAt=instancedBufferAttribute<'vec3'>(new T.InstancedBufferAttribute(haloPos,3))
+  lampHalo.positionNode=lampAt
+  // In mist, fog and rain the lamp blazes and a wide, faint ring of light grows round it. Rings far off are dimmer, or a row of them would run into one.
+  const wide=murk.mul(1.4).add(1),off=uv().sub(.5),inner=off.length().mul(2).oneMinus().max(0)
+  const ring=inner.pow(4).mul(.26).div(varying(distance(cameraPosition,lampAt).mul(.012).add(1))).add(inner.pow(22).mul(.9))
+  lampHalo.scaleNode=wide.mul(6)
+  lampHalo.colorNode=materialColor.mul(texture(glow,off.mul(wide).add(.5).clamp(0,1)).a.mul(.75).add(ring.mul(murk)))
   fade(lampHalo)
   const halos=new T.Sprite(lampHalo)
   halos.count=lamps.length;halos.frustumCulled=false
@@ -132,7 +148,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
     return sprite
   })
   let puff=0,interval=0
-  const top=[0,0,0]
+  const top=[0,0,0],glowing=new T.Color(),sodium=new T.Color(1,.6,.3).multiplyScalar(.035)
   return {
     rig,
     tint(color:T.ColorRepresentation){
@@ -178,6 +194,8 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
         lights[i].intensity=155*(1-daylight.value)*share
         street[i].value.set(p.x,p.y,p.z,share)
       }
+      glowing.copy(lampLight.value).multiplyScalar(.012).lerp(sodium,top.reduce((sum,n)=>sum+T.MathUtils.smoothstep(60-focus.distanceTo(lamps[n]),0,45),0)/3)
+      lampGlow.lerp(glowing.multiplyScalar(T.MathUtils.smoothstep(murk.value,.65,1)),1-Math.exp(-dt))
       const order=buildingLights.map(light=>({light,d:light.position.distanceTo(focus)})).sort((a,b)=>a.d-b.d)
       for(const [i,shown] of near.entries()){
         const {light,d}=order[i]
@@ -187,7 +205,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
         shown.intensity=light.intensity*(1-daylight.value)*T.MathUtils.smoothstep(order[near.length].d-d,0,6)
       }
       red.opacity=braking?.9:.38
-      for(const tail of tails)tail.intensity=braking?4:1.2
+      for(const tail of tails)tail.intensity=(braking?4:1.2)*(1-.7*Math.max(daylight.value,winter?0:wet.value))
     }
   }
 }

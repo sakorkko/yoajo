@@ -3,6 +3,7 @@ import {attribute,float,mix,mx_noise_float,mx_worley_noise_float,positionWorld,s
 import {altitude} from './elevation.js'
 import {carriageway,lines} from './roads.js'
 import {frost} from './season.js'
+import {damp} from './wetness.js'
 
 // Nelostie's junction at Kuksa: the raised medians between its two carriageways, and what is painted on the road around them,
 // all measured from the orthophoto. Places are metres along a carriageway and to the left of its centre, where the median is.
@@ -78,7 +79,8 @@ export function addKuksa(scene:T.Scene,turf:T.Texture){
   // Round field stones set in mortar.
   const stones=mix(vec3(.3,.285,.27),vec3(.1,.095,.09),smoothstep(.28,.62,cell)).mul(mx_noise_float(place.mul(2.3)).mul(.35).add(1))
   const material=new T.MeshStandardNodeMaterial({roughness:.85,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
-  material.colorNode=is(3).select(vec3(.6,.585,.53).mul(grain),is(2).select(texture(turf,positionWorld.xz.mul(.17)).rgb.mul(vec3(.82,.95,.8)),is(1).select(stones,vec3(.34,.33,.31).mul(grain))))
+  material.colorNode=is(3).select(vec3(.6,.585,.53).mul(grain),is(2).select(texture(turf,positionWorld.xz.mul(.17)).rgb.mul(vec3(.82,.95,.8)),is(1).select(stones,vec3(.34,.33,.31).mul(grain)))).mul(mix(1,is(3).select(.85,.6),damp))
+  material.roughnessNode=mix(.85,is(3).select(.3,is(2).select(.85,.5)),damp)
   // The ploughs scrape some of the paint clear.
   frost(material,is(3).select(smoothstep(-.2,.5,mx_noise_float(place.mul(1.4))).mul(.35).add(.6),float(.93)),mix(vec3(.8,.84,.9),vec3(.42,.43,.46),is(3).select(float(1),float(0))))
   const mesh=new T.Mesh(geometry,material)

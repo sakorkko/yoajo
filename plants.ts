@@ -6,6 +6,7 @@ import {drop} from './levels.js'
 import {onRailway} from './railway.js'
 import {at,outlines} from './sideroads.js'
 import {snow,white} from './season.js'
+import {cutout} from './stage.js'
 import {groundHeight,onGrass,onVerge} from './surfaces.js'
 import town from './town.js'
 import type {Tree} from './trees.js'
@@ -144,7 +145,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
     const natural=height.mul(leafy.select(float(1.1),flower.select(float(1.5),float(2.1)))),wide=rows?float(SPAN):natural
     const p=positionGeometry,x=p.x.mul(cos(turn)).sub(p.z.mul(sin(turn))),z=p.x.mul(sin(turn)).add(p.z.mul(cos(turn)))
     const sway=sin(time.mul(1.7).add(spot.x.mul(.35)).add(spot.z.mul(.2)).add(luck.mul(2))).mul(p.y.mul(p.y)).mul(height).mul(.05)
-    const material=new T.MeshLambertNodeMaterial({side:T.DoubleSide,alphaTest:.35,alphaToCoverage:true})
+    const material=new T.MeshLambertNodeMaterial({side:T.DoubleSide,alphaTest:.35,...cutout})
     material.positionNode=spot.xyz.add(vec3(x.mul(wide).add(sway),p.y.mul(height),z.mul(wide).add(sway.mul(.6))))
     // A row repeats its plant.
     const uv=attribute<'vec2'>('uv','vec2'),across=varying(rows?uv.x.mul(float(SPAN).div(natural.max(.8)).round().max(1)):uv.x),up=varying(uv.y),place=varying(vec2(cell.mod(4),cell.div(4).floor()))

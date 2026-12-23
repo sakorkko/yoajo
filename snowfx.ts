@@ -1,88 +1,38 @@
 import * as T from 'three/webgpu'
-import { cos, dot, exp, float, instancedBufferAttribute, length, mix, sin, smoothstep, uniform, uv, vec3 } from 'three/tsl'
+import { cos, dot, exp, length, mix, sin, smoothstep, uniform, uv, vec3 } from 'three/tsl'
+import { puffs } from './puffs.js'
 import { cover, groundHeight, ploughed } from './surfaces.js'
 import { only, winter } from './season.js'
+import { moonlight } from './daytime.js'
 import { airlight } from './lights.js'
 import type { Vehicle } from './driving.js'
 import type { Contact } from './trails.js'
 
-// Fixed GPU ring-buffer snow spray for winter driving. One instanced Sprite draw call, no lights,
-// no DynamicDrawUsage: particles integrate drag and gravity in the vertex shader from spawn attributes.
-const N = 768
-
+// Snow spray for winter driving.
 export function createSnowFx(scene: T.Scene) {
-  const spawnData = new Float32Array(N * 4)
-  const velData = new Float32Array(N * 4)
-  const metaData = new Float32Array(N * 4)
-  for (let i = 0; i < N; i++) spawnData[i * 4 + 3] = -100
-
-  const spawnAttr = new T.InstancedBufferAttribute(spawnData, 4)
-  const velAttr = new T.InstancedBufferAttribute(velData, 4)
-  const metaAttr = new T.InstancedBufferAttribute(metaData, 4)
-
-  const uTime = uniform(0)
   const uTailPos = uniform(new T.Vector3())
   const uTailCol = uniform(new T.Vector3(1, .16, .2))
   const uTailStr = uniform(0)
 
-  const aSpawn = instancedBufferAttribute<'vec4'>(spawnAttr, 'vec4')
-  const aVel = instancedBufferAttribute<'vec4'>(velAttr, 'vec4')
-  const aMeta = instancedBufferAttribute<'vec4'>(metaAttr, 'vec4')
-
-  const age = uTime.sub(aSpawn.w)
-  const life = aVel.w.max(.001)
-  const t = age.div(life).clamp(0, 1)
-  const alive = age.greaterThanEqual(0).and(age.lessThan(life)).select(float(1), float(0))
-  // Soft horizontal air-drag (k = 1.6 /s) and buoyant rising powder arc so plumes stay above the bumper.
-  const hDrag = float(1).sub(exp(age.mul(-1.6))).div(1.6)
-  const rise = aVel.y.mul(age).mul(exp(age.mul(-.7))).sub(age.mul(age).mul(.45))
-  const pos = aSpawn.xyz.add(vec3(aVel.x.mul(hDrag), rise, aVel.z.mul(hDrag)))
-
-  const mat = new T.SpriteNodeMaterial({ transparent: true, depthWrite: false, fog: true })
-  mat.positionNode = pos
-  mat.scaleNode = aMeta.x.mul(t.mul(1.75).add(.7)).mul(alive)
-
-  const q = uv().sub(.5)
-  const puff = smoothstep(.5, .02, length(q)).pow(1.65)
-  const wisp = sin(q.x.mul(13).add(aMeta.y.mul(6.283))).mul(cos(q.y.mul(11).sub(aMeta.y.mul(4.1)))).mul(.18).add(.9)
-  const fade = smoothstep(0, .06, t).mul(smoothstep(.22, 1, t).oneMinus())
-  const delta = pos.sub(uTailPos)
-  const tailGlow = exp(dot(delta, delta).mul(-.09)).mul(uTailStr).mul(aMeta.w).clamp(0, .62)
-  mat.colorNode = mix(vec3(.84, .89, .97).mul(airlight(mat.positionNode as T.Node<'vec3'>)), uTailCol, tailGlow)
-  mat.opacityNode = puff.mul(wisp).mul(fade).mul(aMeta.z).mul(alive)
-
-  const mesh = new T.Sprite(mat)
-  mesh.count = N
-  mesh.frustumCulled = false
-  only(mesh, true)
-  scene.add(mesh)
-
-  let time = 0, next = 0, dirtyFrom = -1, dirtyCount = 0
-  let seed = 1
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-  const emit = (x: number, y: number, z: number, vx: number, vy: number, vz: number, lifeS: number, size: number, alpha: number, tail = 1) => {
-    const i = next, o = i * 4
-    spawnData[o] = x; spawnData[o + 1] = y; spawnData[o + 2] = z; spawnData[o + 3] = time
-    velData[o] = vx; velData[o + 1] = vy; velData[o + 2] = vz; velData[o + 3] = lifeS
-    metaData[o] = size; metaData[o + 1] = rand(); metaData[o + 2] = alpha; metaData[o + 3] = tail
-    if (dirtyCount === 0) dirtyFrom = i
-    dirtyCount = Math.min(N, dirtyCount + 1)
-    next = (i + 1) % N
-  }
-  const flush = () => {
-    if (!dirtyCount) return
-    const first = Math.min(dirtyCount, N - dirtyFrom)
-    const rest = dirtyCount - first
-    for (const attr of [spawnAttr, velAttr, metaAttr]) {
-      attr.addUpdateRange(dirtyFrom * 4, first * 4)
-      if (rest > 0) attr.addUpdateRange(0, rest * 4)
-      attr.needsUpdate = true
+  const { mesh, emit, tick, flush, rand } = puffs(scene, 768, ({ spawn, velocity, meta, age, t }) => {
+    // Soft horizontal air-drag (k = 1.6 /s) and buoyant rising powder arc so plumes stay above the bumper.
+    const hDrag = exp(age.mul(-1.6)).oneMinus().div(1.6)
+    const rise = velocity.y.mul(age).mul(exp(age.mul(-.7))).sub(age.mul(age).mul(.45))
+    const pos = spawn.add(vec3(velocity.x.mul(hDrag), rise, velocity.z.mul(hDrag)))
+    const q = uv().sub(.5)
+    const puff = smoothstep(.5, .02, length(q)).pow(1.65)
+    const wisp = sin(q.x.mul(13).add(meta.y.mul(6.283))).mul(cos(q.y.mul(11).sub(meta.y.mul(4.1)))).mul(.18).add(.9)
+    const fade = smoothstep(0, .06, t).mul(smoothstep(.22, 1, t).oneMinus())
+    const delta = pos.sub(uTailPos)
+    const tailGlow = exp(dot(delta, delta).mul(-.09)).mul(uTailStr).mul(meta.w).clamp(0, .62)
+    return {
+      position: pos,
+      scale: meta.x.mul(t.mul(1.75).add(.7)),
+      color: mix(vec3(.84, .89, .97).mul(airlight(pos).max(moonlight)), uTailCol, tailGlow),
+      opacity: puff.mul(wisp).mul(fade).mul(meta.z),
     }
-    dirtyCount = 0
-  }
+  })
+  only(mesh, true)
 
   // Ground snow factor at a wheel contact: highest on snowbanks and off-road snow, subtle on ploughed road/ice.
   const snowAt = (x: number, z: number, y: number, ox = 0, oz = 0) => {
@@ -120,8 +70,7 @@ export function createSnowFx(scene: T.Scene) {
         acc.length = 0
         return
       }
-      time += dt
-      uTime.value = time
+      tick(dt)
       const p = v.pos, speed = Math.abs(v.speed)
       const c = Math.cos(v.angle), s = Math.sin(v.angle)
       const dir = v.angle - v.slip

@@ -1,7 +1,7 @@
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {later} from './nearby.js'
-import {bounds, centreSpan, kerbOffset, outer, paint, point} from './stage.js'
+import {bounds, centreSpan, cutout, kerbOffset, outer, paint, point} from './stage.js'
 import {boxAlong} from './collide.js'
 import {hedges, inTreeData, type Tree, type TreeKind} from './trees.js'
 import * as THREE from 'three/webgpu'
@@ -521,7 +521,7 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
     return map
   }))
   const foliage = [fir, leaf].map(map => new THREE.MeshLambertNodeMaterial({
-    map, side: THREE.DoubleSide, vertexColors: true, alphaTest: .44, alphaToCoverage: true,
+    map, side: THREE.DoubleSide, vertexColors: true, alphaTest: .44, ...cutout,
   }))
   // In winter snow lies in clumps on the needles, most on cards that face up; the leaves are gone, leaving a thin
   // frosted tangle of twigs.
@@ -543,7 +543,7 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
   const capSnowCol = white.mul(clumps.mul(.10).add(.82).add(fine.mul(.05)))
   const winterSample = vec4(mix(twigCol, capSnowCol, snowCap), twigSample.a.max(snowCap.mul(sideEdge.mul(1.8).clamp())))
   const leafyHedge = new THREE.MeshLambertNodeMaterial({
-    side: THREE.DoubleSide, alphaTest: .44, alphaToCoverage: true,
+    side: THREE.DoubleSide, alphaTest: .44, ...cutout,
     colorNode: mix(summerSample, winterSample, snow),
   })
   const spruceWall = new THREE.MeshLambertNodeMaterial({
@@ -553,7 +553,7 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
   frost(spruceWall, wallTop.mul(.92).add(clumps.mul(.24).add(.06).clamp().mul(wallTop.oneMinus()).mul(.35)).clamp(), white.mul(.94))
   // Dedicated relief-card material so vertical kuusiaita faces stay dark green instead of polka-dotted snow.
   const spruceCard = new THREE.MeshLambertNodeMaterial({
-    map: fir, side: THREE.DoubleSide, vertexColors: true, alphaTest: .44, alphaToCoverage: true,
+    map: fir, side: THREE.DoubleSide, vertexColors: true, alphaTest: .44, ...cutout,
   })
   const cardTop = smoothstep(.45, .82, normalWorldGeometry.y)
   frost(spruceCard, cardTop.mul(.88).add(clumps.mul(.18).add(.02).clamp().mul(cardTop.oneMinus()).mul(.26)).clamp(), white.mul(.92))

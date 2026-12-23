@@ -2,10 +2,11 @@ import {altitude,shore} from './elevation.js'
 import {nearDitch} from './ditches.js'
 import {drop} from './levels.js'
 import * as T from 'three/webgpu'
-import {abs,attribute,float,int,ivec2,min,mix,positionLocal,positionWorld,smoothstep,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
+import {abs,attribute,float,int,ivec2,min,mix,positionLocal,positionWorld,smoothstep,normalMap,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
 import {EDGE,HALF,TOP,across,legAt,legs,photoAt,spot,waters,type Leg} from './strips.js'
 import {later} from './nearby.js'
 import {frost,snow,white} from './season.js'
+import {RUT,dim,soak} from './wetness.js'
 
 import town from './town.js'
 import {keskustie,keskustieNorth,kurjentie,roads} from './roads.js'
@@ -233,6 +234,8 @@ export function mainBankHeight(x:number,z:number){
   return mainBanks.height(x,z)
 }
 
+/** For a material cut out by its picture's alpha, with smooth edges. The canvas is left opaque under them, or three.js would darken the edges, which shows against fog. */
+export const cutout={alphaToCoverage:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendDstAlpha:T.OneFactor} as const
 export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:number,h:number)=>void){
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h
@@ -306,7 +309,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   function covered(aerial:typeof ofTown){
     const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g))
     // As dark and warm as the plants that plants.ts sows on it, so that it does not shine through between them.
-    const summer=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77)).mul(mix(vec3(1,1,1),vec3(.74,.76,.42),green))
+    const summer=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77)).mul(mix(vec3(1,1,1),vec3(.74,.76,.42),green)).mul(dim)
     // Snow shades a little with the photo, so woods and clearings still read from afar.
     return mix(summer,white.mul(aerial.g.mul(.4).add(.78)),snow)
   }
@@ -405,12 +408,15 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     const [x,z]=spot(leg,from+120,0),r=Math.max(...[0,120,240].flatMap(u=>[-HALF,HALF].map(v=>{const [a,b]=spot(leg,from+u,v);return Math.hypot(a-x,b-z)})))
     return {x,z,r,parent:scene,build:()=>strip(leg,from)}
   })))
-  const asphalt=new T.MeshStandardNodeMaterial({map:maps.asphalt,normalMap:maps['asphalt-n'],normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})
+  const asphalt=new T.MeshStandardNodeMaterial({side:T.DoubleSide,vertexColors:true})
   const lawn=new T.MeshStandardNodeMaterial({roughness:1,side:T.DoubleSide,vertexColors:true})
-  lawn.colorNode=texture(maps.grass_ground,uv()).rgb.mul(blades)
+  lawn.colorNode=texture(maps.grass_ground,uv()).rgb.mul(blades).mul(dim)
   // Ploughed packed snow, darker in the wheel tracks, which lie about 1 and 2.5 m out from the centreline (u is offset/7.4+.6).
   const out=abs(uv().x.sub(.6).mul(7.4)),grain=texture(maps.grass_ground,positionWorld.xz.mul(.37)).g
   const rut=smoothstep(.5,.1,min(abs(out.sub(1)),abs(out.sub(2.5))))
+  // Rain gathers in the tracks and against the kerbs.
+  const gutter=smoothstep(3.05,3.6,out).mul(smoothstep(3.75,3.9,out).oneMinus())
+  soak(asphalt,texture(maps.asphalt).rgb,float(.48),normalMap(texture(maps['asphalt-n']),float(.42)),rut.mul(RUT).max(gutter.mul(.3)))
   frost(asphalt,float(.85),mix(vec3(.5,.52,.56),vec3(.3,.31,.33),rut).mul(grain.add(.7)))
   frost(lawn,float(.95))
   // Ploughed snow piles up on the main route's verges, tapered to zero at junctions and lips via the `bank` attribute.

@@ -44,7 +44,8 @@ import {addSpeedCameras} from './speedCameras.js'
 import {addPalju,paljuFlue} from './palju.js'
 import {bath} from './bath.js'
 import {addEggs} from './eggs.js'
-import {hush} from './eggSounds.js'
+import {ear,hush} from './eggSounds.js'
+import {createWeatherSound} from './weatherSound.js'
 import {drop} from './santa.js'
 import {createPotkuri} from './potkuri.js'
 import {createTractor,parkTractor} from './tractor.js'
@@ -52,10 +53,17 @@ import {find,has,whenFound,type Secret} from './secrets.js'
 import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
-import {lighting} from './lights.js'
+import {buildingLights,lighting,shine} from './lights.js'
 import {atmosphere,windSpeed} from './atmosphere.js'
+import {createLightning} from './lightning.js'
+import {createWindborne} from './windborne.js'
+import {rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
+import {addMist} from './mist.js'
+import {mirrors} from './wetness.js'
 import {createSnowFx} from './snowfx.js'
+import {createRain} from './rain.js'
+import {createSpray} from './spray.js'
 import * as driving from './driving.js'
 import {body as felt} from './pro.js'
 import './tuning.js'
@@ -156,7 +164,7 @@ photo.src='./paakontie.avif'
 landPhoto.src='./maa.avif'
 stripPhoto.src='./strips.avif'
 // Reversed depth keeps far windows from flickering through the walls a few centimetres behind them.
-const renderer=new T.WebGPURenderer({canvas:world,antialias:true,reversedDepthBuffer:true})
+const renderer=new T.WebGPURenderer({canvas:world,antialias:true,alpha:false,reversedDepthBuffer:true})
 const initRenderer=renderer.init()
 await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),signArt.decode(),plantArt.decode(),document.fonts.load('800 14px Barlow'),document.fonts.load('14px Liikenne'),initRenderer])
 await loaded(.8,'planting')
@@ -174,6 +182,7 @@ function resize(){
 resize()
 window.addEventListener('resize',resize)
 const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,landPhoto,stripPhoto),addNature(scene,trees,landCover(landPhoto))])
+const moveMist=addMist(scene,trees)
 await loaded(.88,'paving')
 const paving=sideRoads(scene,floor)
 await loaded(.9,'placing')
@@ -226,15 +235,17 @@ function setPaint(color:string){
 }
 car.add(bus.group)
 scene.add(car)
-const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene)
+const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene),spray=createSpray(scene),lightning=createLightning(scene,renderer),carried=createWindborne(scene,chimneys)
 scene.add(person.group)
 const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving])
+const mirror=mirrors([floor.asphalt,...paving.slice(0,2)],lamps,buildingLights)
 // three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
 // disappear recompiled every material in town on a ride switch (seconds). The ride lamps stay hidden as
 // templates; this fixed pool copies the active ride's lamps every frame.
 const pool={spots:[new T.SpotLight(),new T.SpotLight()],points:[new T.PointLight(),new T.PointLight()]}
 for(const l of pool.spots)scene.add(l,l.target)
 scene.add(...pool.points)
+const fallRain=createRain(scene,lamps,pool.points)
 const rideLamps=new Map<T.Object3D,{spots:T.SpotLight[],points:T.PointLight[]}>()
 function registerLamps(group:T.Object3D){
   const spots:T.SpotLight[]=[],points:T.PointLight[]=[]
@@ -407,6 +418,7 @@ setting('traffic',withTraffic,setTraffic)
 setTraffic(withTraffic)
 function setPerf(on:boolean){
   perf=on
+  // Weather leaves out by itself what costs most: rain and mist and the lamps' smears on wet roads are told of `perf`.
   plants.group.visible=!on
   // The shadows are neither updated nor seen. A sun that casts none would recompile every material.
   sky.sun.shadow.autoUpdate=!on;sky.sun.shadow.intensity=+!on
@@ -508,7 +520,7 @@ const mode=createMode({
     else audio?.horn(!!v.ride.bulbHorn,false)
   },
   stopHorn:()=>audio?.stopHorn(),
-  leave(){exitPointerLock();audio?.silence();abduction.stop();radioState();lastMap=-1},
+  leave(){exitPointerLock();audio?.silence();weatherSound?.silence();abduction.stop();radioState();lastMap=-1},
 })
 photoBtn.onclick=mode.photo
 // Created on the player's first input: browsers allow no sound before one.
@@ -949,7 +961,7 @@ world.onlostpointercapture=()=>dragging=false
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     keepPlace()
-    audio?.silence()
+    audio?.silence();weatherSound?.silence()
     if(!mode.open&&(started||music))mode.show('map')
   }
 })
@@ -957,6 +969,25 @@ document.addEventListener('visibilitychange',()=>{
 // What samples.ts pans, triggers and skids by.
 const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked&&(winter||!onGravel(v.pos.x,v.pos.z)),skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>({wind:winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0})
+// The summer's weather has recordings of its own that go on around a walker too. They load once
+// a key has started the sound.
+let weatherSound:ReturnType<typeof createWeatherSound>|undefined
+strikes.add(metres=>{if(!muted&&mode.open!=='map')weatherSound?.thunder(metres)})
+function soundWeather(mounted:boolean){
+  if(winter||muted||abduction.dead){weatherSound?.silence();return}
+  if(!weatherSound){
+    if(!audio)return
+    const {audio:context,out}=ear()
+    weatherSound=createWeatherSound(context,out)
+  }
+  const {x,z}=camera.position,at=mounted?v.pos:walker.pos
+  weatherSound.update({
+    rain:rain.value,wet:wet.value,wind:wind.value,x,z,height:mounted?v.height:0,night:1-daylight.value,
+    // A ride that is got into, not onto, has a roof.
+    roof:mounted&&view===2&&v.ride.words.on==='getIn',
+    tyres:mounted&&!v.airborne&&!v.ride.flies&&!v.ride.skis&&cover(at.x,at.z,at.y)==='road'?Math.abs(v.speed):0,
+  })
+}
 
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
   cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name
@@ -1079,6 +1110,7 @@ function render(dt:number){
     const volume=(mounted?1:idle!)*Math.min(1,4.7/camera.position.distanceTo(p))
     audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slip:v.slip,gear:engine.gear,nos:mounted&&v.boost,muted:muted||abduction.dead,vehicle:v.ride.voice,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
   }
+  if(!tuning)soundWeather(mounted)
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
   softbox.intensity=(tuning?135:42*(.2+.8*moonlight.value))*(1-.8*daylight.value);softbox.distance=8
@@ -1087,13 +1119,19 @@ function render(dt:number){
   sky.sun.position.copy(focus).add(sky.offset)
   const contacts=model.contacts()
   const skidding=v.ride.smokes&&mounted&&!tuning&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
-  sky.update(camera,dt);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
-  drivers.draw(v,focus)
+  lightning(dt,camera);sky.update(camera,dt);carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
+  drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,perf)
   if(!tuning){secrets(dt);hearTrains(dt,camera)}
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
-  syncLamps()
-  arrival.draw(camera,focus,scene.fog as T.FogExp2,draw)
+  spray(v,contacts,drivers.cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
+  syncLamps();shine(pool.spots)
+  // These two follow the camera, which falls from far above on arrival.
+  arrival.draw(camera,focus,scene.fog as T.FogExp2,()=>{
+    moveMist(dt,camera.position,p.y,pool.spots,drivers.cars,perf)
+    fallRain(camera,mounted&&!tuning&&view===2&&!arrival.on,dt,perf)
+    draw()
+  })
 }
 // Precompile one representative per unique material/instancing/shadow/vertex layout so every pipeline is ready without walking all 1,800 meshes.
 // Hidden meshes (the other rides, the walker) are shown for the warm-up too; otherwise their first appearance compiles for seconds.

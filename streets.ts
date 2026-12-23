@@ -8,6 +8,7 @@ import {addChurches} from './churches.js'
 import {signpost} from './signs.js'
 import {townProps,type Furniture} from './townProps.js'
 import type {models as loaded} from './models.js'
+import {rinse} from './wetness.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,kerbed,mainBanks,mainVergeBank,outer,paint,paved,pathEdge,point,polar,ringEnd,routeStart,rural,setMainBanksBuilt,splitterOutline,widening} from './stage.js'
@@ -138,13 +139,13 @@ export function streets(scene:T.Scene,models:typeof loaded,furniture:Furniture,a
   // Grey granite setts, 20 cm on the apron's 8 m texture repeat.
   let seed=7
   const random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  mesh(apron,new T.MeshStandardMaterial({roughness:.85,side:T.DoubleSide,vertexColors:true,map:paint(1024,1024,(c,w,h)=>{
+  mesh(apron,rinse(new T.MeshStandardNodeMaterial({roughness:.85,side:T.DoubleSide,vertexColors:true,map:paint(1024,1024,(c,w,h)=>{
     c.fillStyle='#3d3e40';c.fillRect(0,0,w,h)
     for(let j=0;j<40;j++)for(let i=-1;i<40;i++){
       const g=105+random()*55|0
       c.fillStyle=`rgb(${g},${g},${g+5})`;c.fillRect(i*25.6+(j%2)*12.8+1.6,j*25.6+1.6,22.4,22.4)
     }
-  })}))
+  })})))
 
   const steel=new T.MeshStandardMaterial({color:0x90979b,metalness:.4})
   const parts=[]

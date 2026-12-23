@@ -22,6 +22,8 @@ export const tile=(i:number,j:number)=>{const row=ROWS[j-TOP];return row&&i>=row
 const TOWN=[800,430],STRIP=[400,240]
 // The view the fall is drawn for, which is the chase camera's at rest.
 const FOV=54*Math.PI/180,END=8
+// The frames in which the first fall is drawn once behind the map, and how long it waits for the land in all, in ms.
+const STEPS=16,PATIENCE=8000
 const {lerp,smoothstep,clamp}=T.MathUtils
 
 // A ragged bank of clouds: patches of noise in five sizes, each thinning out towards its edge.
@@ -73,6 +75,8 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   photo.hidden=true
   const cloud=drawClouds(),offset=new T.Vector3(),aim=new T.Vector3(),rest=new T.Vector3(),up=new T.Vector3(0,1,0),spot=new T.Vector3()
   let films:Animation[]=[],view=(_:number):View=>({d:0,x:0,z:0,heading:0}),length=0,high=0,low=0,run=0,left=0,aimed='',shown='',ready=Promise.resolve()
+  // The first fall holds still until it has been drawn once unseen, since what is new to the GPU stops the screen: what to call when it goes, since when it waits, and the frames drawn.
+  let begin:(()=>void)|undefined,since=0,step=0,sharp=false
 
   // Street lamps at night and in the evening, on a canvas with (x, z) in its corner.
   function light(c:CanvasRenderingContext2D,x:number,z:number,metres:number){
@@ -132,7 +136,9 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     if(own!==run)return
     for(const {el,c,px,m,left,top} of sheets){c.globalCompositeOperation='source-over';light(c,left,top,m);feather(c,px,px);el.style.visibility=''}
   }
+  const begun=()=>{begin?.();begin=undefined}
   function stop(){
+    begun()
     for(const film of films)film.cancel()
     films=[];run++;space.hidden=true;table.replaceChildren()
     for(const el of near)el.width=el.height=0
@@ -145,10 +151,12 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     get on(){return films.length>0},
     /** How far the fall has come from where the pictures give way, 0, to the vehicle, 1. */
     get landed(){return films.length?1-left:1},
-    /** Dives to `to`, where the vehicle faces `angle`, from the `chart` on the screen. Without a dive the chart fades away. */
-    start(to:{x:number,z:number},angle:number,{picture,area}:Chart){
+    /** Dives to `to`, where the vehicle faces `angle`, from the `chart` on the screen. Without a dive the chart fades away.
+     *  With `off` it waits until all is ready to be drawn without a stop, and calls that as it goes. */
+    start(to:{x:number,z:number},angle:number,{picture,area}:Chart,off?:()=>void){
       if(!shown||shown!==aimed||matchMedia('(prefers-reduced-motion:reduce)').matches){
         space.animate({opacity:[1,0]},500).onfinish=()=>{stop();picture.remove()}
+        off?.()
         return
       }
       stop()
@@ -179,15 +187,16 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
         fade(bank,d=>smoothstep(above(d),.02,.5)*(1-smoothstep(above(d),2,9))*.9)
       }
       space.hidden=photo.hidden=false;document.body.classList.add('arriving')
-      void sharpen(to.x,to.z)
+      sharp=false;void sharpen(to.x,to.z).finally(()=>{sharp=true})
+      if(off){begin=off;since=performance.now();step=0;for(const film of films)film.pause()}
     },
     hurry(){for(const film of films)film.updatePlaybackRate(6)},
-    draw(camera:T.PerspectiveCamera,p:T.Vector3,fog:T.FogExp2,draw:()=>void){
-      const ms=Number(films[0]?.currentTime??0)
-      if(films.length&&ms>=length)stop()
+    draw(camera:T.PerspectiveCamera,p:T.Vector3,fog:T.FogExp2,draw:()=>boolean){
+      const ms=begin?step/STEPS*length:Number(films[0]?.currentTime??0)
+      if(films.length&&!begin&&ms>=length)stop()
       if(!films.length){draw();return}
       // The new place is first drawn when the pictures cover the screen.
-      if(ms<=0)return
+      if(ms<=0&&!begin)return
       const {d,x,z,heading}=view(ms),upright=Math.min(low,view(0).d*.6)
       rest.copy(camera.position);offset.subVectors(rest,p)
       camera.getWorldDirection(aim).multiplyScalar(12).add(offset)
@@ -205,8 +214,11 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       const {far:reach}=camera
       camera.far=Math.max(reach,1.5*height);camera.updateProjectionMatrix()
       fog.density*=Math.min(1,60/height)
-      draw()
+      const settled=draw()
       camera.position.copy(rest);camera.far=reach
+      if(!begin)return
+      if(settled&&sharp)step++
+      if(step>STEPS||performance.now()-since>PATIENCE){for(const film of films)film.play();begun()}
     },
   }
 }

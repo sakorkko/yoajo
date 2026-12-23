@@ -31,7 +31,7 @@ function split(mesh:T.Mesh){
 
 // Takes the still meshes that are in the scene now, and what `later` was given, and returns a function that, given the
 // camera's position, keeps only those within `reach` metres attached, however far that is now. The renderer walks every object each frame, so land
-// out of sight would cost as much as land in view. Attaching leaves `visible` alone, which the seasons use.
+// out of sight would cost as much as land in view. That function says whether all of it is there yet. Attaching leaves `visible` alone, which the seasons use.
 export function nearby(scene:T.Scene,distance:()=>number){
   let reach=distance()
   const slack=25,ahead=350,still:{mesh:T.Mesh,parent:T.Object3D,x:number,z:number,r:number}[]=[],large:T.Mesh[]=[]
@@ -94,5 +94,6 @@ export function nearby(scene:T.Scene,distance:()=>number){
       parent.add(mesh);mesh.frustumCulled=false;fresh.push(mesh)
     }
     waiting.splice(0,n)
+    return !queue.length&&!waiting.length
   }
 }

@@ -12,7 +12,7 @@ import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
 import {createArrival} from './arrival.js'
 import {createLand,drawClosed} from './land.js'
-import {lay} from './startMap.js'
+import {lay,takeOff} from './startMap.js'
 import {bays,graves,guardRails,mailboxes,power,streetLamps,tractor,trees,vehicles,yardProps} from './placement.js'
 import {parked,reachable,type Parked} from './parked.js'
 import {createParkedCar} from './parkedCar.js'
@@ -236,9 +236,11 @@ const WALKER={w:.4,nose:.4,tail:.4,tall:1.9}
 function draw(){
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
   const eye=arrival.on?v.pos:camera.position
-  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);drawTrains()
+  const settled=attachNear(eye,arrival.on?1.5e6:Infinity)
+  plants.sowNear(eye,arrival.on);drawTrains()
   if(look.focus)focusOn(camera,walker.active&&mode.open!=='garage'?{pos:walker.pos,angle:walker.facing,box:WALKER}:{pos:v.pos,angle:v.angle,box:v.ride.box},mode.open==='garage'||mode.open==='photo'?mode.open:'road',arrival.landed)
   picture.draw(arrival.landed)
+  return settled
 }
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
@@ -1200,7 +1202,7 @@ function render(dt:number){
   arrival.draw(camera,focus,scene.fog as T.FogExp2,()=>{
     moveMist(dt,camera.position,p.y,pool.spots,drivers.cars,graphics.weather==='light')
     fallRain(camera,mounted&&!still&&view===2&&!arrival.on,dt,graphics.weather==='light')
-    draw()
+    return draw()
   })
   // A replay takes no second picture.
   if(speeding&&!replaying)speedPicture.take(speeding,softbox,v,model.phone).then(keepShot,console.error)
@@ -1245,7 +1247,10 @@ function frame(now:number){
   if(mode.open!=='map'){render(dt);keepReady();graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on)}
   requestAnimationFrame(frame)
 }
-arrival.start(v.pos,v.angle,finish())
+// A first visit may still be waiting for the fall's pictures. Without them the map only fades.
+await arrival.picture().catch(console.error)
+arrival.start(v.pos,v.angle,takeOff(),finish)
+last=performance.now()
 frame(last)
 if(location.hash==='#uutta'){
   history.replaceState(null,'',location.pathname+location.search)

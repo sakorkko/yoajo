@@ -5,7 +5,7 @@
 // up to 8 points ahead, so a slow file never looks like a hang.
 
 import {put,type Key} from './i18n.js'
-import {openMap,takeOff} from './startMap.js'
+import {openMap} from './startMap.js'
 
 void openMap()
 
@@ -70,7 +70,7 @@ export function loaded(share:number,next:Key){
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve)))
 }
 
-// Fills the bar, fades it out and returns the map behind it, from which the game goes on.
+// Fills the bar and fades it out, off the map behind it.
 export function finish(){
   performance.mark('yoajo:ready')
   clearInterval(creep)
@@ -80,7 +80,6 @@ export function finish(){
   screen.classList.add('done')
   // The bar's own width transition bubbles up here too; wait for the screen's fade.
   screen.ontransitionend=e=>{if(e.target===screen)screen.remove()}
-  return takeOff()
 }
 
 void import('./main.js')

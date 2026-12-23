@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {attribute,cameraPosition,cos,dFdx,dFdy,float,interleavedGradientNoise,mix,positionGeometry,positionViewDirection,screenCoordinate,sin,smoothstep,texture,time,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
+import {attribute,cameraPosition,cos,dFdx,dFdy,float,interleavedGradientNoise,mix,positionGeometry,positionViewDirection,screenCoordinate,sin,smoothstep,texture,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
 import {altitude} from './elevation.js'
 import {ditch} from './ditches.js'
 import {drop} from './levels.js'
@@ -10,6 +10,7 @@ import {cutout} from './stage.js'
 import {groundHeight,onGrass,onVerge} from './surfaces.js'
 import town from './town.js'
 import type {Tree} from './trees.js'
+import {gust,lean,wet,wind} from './weather.js'
 import vegetation from './vegetation.json' with {type:'json'}
 
 // The grass, flowers and bushes of all the land: the roadsides, what vegetation.json says grows in the open, and the
@@ -144,9 +145,11 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
     const height=spot.w.mul(mix(1,left,snow)).mul(there.greaterThan(0).select(float(1),float(0)))
     const natural=height.mul(leafy.select(float(1.1),flower.select(float(1.5),float(2.1)))),wide=rows?float(SPAN):natural
     const p=positionGeometry,x=p.x.mul(cos(turn)).sub(p.z.mul(sin(turn))),z=p.x.mul(sin(turn)).add(p.z.mul(cos(turn)))
-    const sway=sin(time.mul(1.7).add(spot.x.mul(.35)).add(spot.z.mul(.2)).add(luck.mul(2))).mul(p.y.mul(p.y)).mul(height).mul(.05)
+    // Grass bows in waves, flowers nod and bushes only sway.
+    const root=spot.xyz.add(vec3(luck.mul(4),0,0)),tall=p.y.mul(height),supple=low.select(float(.16),leafy.select(float(.24),flower.select(float(.5),float(.72))))
+    const sway=lean(root,tall,tall.mul(p.y).mul(supple),2.6)
     const material=new T.MeshLambertNodeMaterial({side:T.DoubleSide,alphaTest:.35,...cutout})
-    material.positionNode=spot.xyz.add(vec3(x.mul(wide).add(sway),p.y.mul(height),z.mul(wide).add(sway.mul(.6))))
+    material.positionNode=spot.xyz.add(vec3(x.mul(wide),p.y.mul(height),z.mul(wide)).add(sway))
     // A row repeats its plant.
     const uv=attribute<'vec2'>('uv','vec2'),across=varying(rows?uv.x.mul(float(SPAN).div(natural.max(.8)).round().max(1)):uv.x),up=varying(uv.y),place=varying(vec2(cell.mod(4),cell.div(4).floor()))
     const inCell=(u:T.Node<'float'>)=>vec2(place.x.add(u.mul(.98).add(.01)).div(4),float(1).sub(place.y.add(1).sub(up.mul(.98).add(.01)).div(3)))
@@ -154,7 +157,9 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
     const smooth=inCell(across),drawn=rows?texture(map,inCell(across.fract())).grad(dFdx(smooth),dFdy(smooth)):texture(map,smooth)
     // Darker towards the ground, and a dust of snow on top of what stands in winter.
     const height01=varying(p.y),tone=varying(shade)
-    material.colorNode=mix(drawn.rgb.mul(height01.mul(.75).add(.5)).mul(tone),white,snow.mul(.22))
+    // Bowed over, grass turns its pale side up, so that one sees a gust run through a field. Wet, it is darker with glistening tips.
+    const bowed=varying(gust(root).mul(wind).mul(wind).mul(leafy.select(float(.2),float(.55))).mul(p.y)),soaked=mix(float(1),height01.mul(height01).mul(.35).add(.72),wet)
+    material.colorNode=mix(drawn.rgb.mul(height01.mul(.75).add(.5)).mul(tone).mul(mix(vec3(1),vec3(1.75,1.7,1.9),bowed)).mul(soaked),white,snow.mul(.22))
     material.opacityNode=drawn.a.mul(varying(there).greaterThan(interleavedGradientNoise(screenCoordinate.xy).add(varying(luck).mul(7)).fract()).select(float(1),float(0)))
     // Lit like the ground they stand on, and a little from where one looks, so that headlights catch them.
     material.normalNode=transformNormalToView(vec3(0,1,0)).add(positionViewDirection.mul(.55)).normalize()

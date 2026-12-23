@@ -5,8 +5,9 @@ import {bounds, centreSpan, cutout, kerbOffset, outer, paint, point} from './sta
 import {boxAlong} from './collide.js'
 import {hedges, inTreeData, type Tree, type TreeKind} from './trees.js'
 import * as THREE from 'three/webgpu'
-import {abs,faceDirection,float,mix,mx_noise_float,normalWorldGeometry,positionWorld,smoothstep,texture,uv,vec3,vec4,vertexColor} from 'three/tsl'
+import {abs,attribute,faceDirection,float,materialColor,mix,mx_noise_float,normalWorldGeometry,positionLocal,positionWorld,sin,smoothstep,time,texture,uv,varying,vec3,vec4,vertexColor} from 'three/tsl'
 import {frost,snow,white} from './season.js'
+import {gust,lean,wet,wind} from './weather.js'
 
 const tau = Math.PI * 2
 
@@ -20,15 +21,17 @@ type Spec = {
   trunkH: number
   trunkR: number
   tint: readonly [number, number, number]
+  /** How far a storm holds its top over, as a part of its height. */
+  sway: number
 }
 
 const specs: Record<TreeKind, Spec> = {
-  spruce: { h: 13.0, r: 2.9, near: 78, dist: 24, foliage: 0, bark: 0, trunkH: .94, trunkR: .015, tint: [.72, .96, 1.08] },
-  pine:   { h: 15.0, r: 3.4, near: 72, dist: 22, foliage: 0, bark: 0, trunkH: .94, trunkR: .015, tint: [.84, 1.00, .94] },
-  birch:  { h: 12.0, r: 2.8, near: 76, dist: 24, foliage: 1, bark: 1, trunkH: .90, trunkR: .0095, tint: [1.12, 1.08, .72] },
-  leafy:  { h: 10.0, r: 3.1, near: 80, dist: 24, foliage: 1, bark: 0, trunkH: .78, trunkR: .014, tint: [.96, 1.05, .76] },
-  willow: { h: 5.5,  r: 2.5, near: 104, dist: 32, foliage: 1, bark: 0, trunkH: .50, trunkR: .016, tint: [.92, 1.06, .88] },
-  bush:   { h: 2.0,  r: 1.2, near: 44, dist: 16, foliage: 1, bark: -1, trunkH: 0, trunkR: 0, tint: [.92, 1.04, .74] },
+  spruce: { h: 13.0, r: 2.9, near: 78, dist: 24, foliage: 0, bark: 0, trunkH: .94, trunkR: .015, tint: [.72, .96, 1.08], sway: .03 },
+  pine:   { h: 15.0, r: 3.4, near: 72, dist: 22, foliage: 0, bark: 0, trunkH: .94, trunkR: .015, tint: [.84, 1.00, .94], sway: .05 },
+  birch:  { h: 12.0, r: 2.8, near: 76, dist: 24, foliage: 1, bark: 1, trunkH: .90, trunkR: .0095, tint: [1.12, 1.08, .72], sway: .12 },
+  leafy:  { h: 10.0, r: 3.1, near: 80, dist: 24, foliage: 1, bark: 0, trunkH: .78, trunkR: .014, tint: [.96, 1.05, .76], sway: .085 },
+  willow: { h: 5.5,  r: 2.5, near: 104, dist: 32, foliage: 1, bark: 0, trunkH: .50, trunkR: .016, tint: [.92, 1.06, .88], sway: .11 },
+  bush:   { h: 2.0,  r: 1.2, near: 44, dist: 16, foliage: 1, bark: -1, trunkH: 0, trunkR: 0, tint: [.92, 1.04, .74], sway: .09 },
 }
 
 function randomSource(seed: number) {
@@ -560,11 +563,44 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
   pineBark.repeat.y = 5
   birchBark.repeat.y = 5
   const bark = [
-    new THREE.MeshLambertMaterial({ map: pineBark }),
-    new THREE.MeshLambertMaterial({ map: birchBark, color: 0xf4f6f8 }),
+    new THREE.MeshLambertNodeMaterial({ map: pineBark }),
+    new THREE.MeshLambertNodeMaterial({ map: birchBark, color: 0xf4f6f8 }),
   ]
-  const nearTrunk = new THREE.CylinderGeometry(.026, .21, 1, 7, 1, true).translate(0, .5, 0)
-  const distTrunk = new THREE.CylinderGeometry(.026, .21, 1, 5, 1, true).translate(0, .5, 0)
+  // Four lengths of trunk, so that it bends with its crown.
+  const trunk = (sides: number) => new THREE.CylinderGeometry(.026, .21, 1, sides, 4, true).translate(0, .5, 0)
+  const nearTrunk = trunk(7), distTrunk = trunk(5)
+  // `root` is where a tree stands and how readily it bends. Trunk and crown have the same one, so they bend alike.
+  const root = attribute<'vec4'>('root', 'vec4'), up = positionLocal.y.sub(root.y).max(0)
+  const bend = lean(root.xyz, up, up.mul(up).mul(root.w), 1.25)
+  for (const m of bark) m.positionNode = positionLocal.add(bend)
+  // Every branch works by itself from the trunk outwards. Leaves stream downwind and flutter, needles hardly stir.
+  const g = gust(root.xyz), blow = wind.mul(wind).mul(g.mul(.75).add(.25)), out = uv().y
+  const own = positionLocal.x.mul(2.1).add(positionLocal.y.mul(1.3)).add(positionLocal.z.mul(1.7))
+  const branch = sin(time.mul(2.9).add(own.mul(.6))), flutter = sin(time.mul(10.5).add(own.mul(3.1)))
+  const ragged = (stream: number, heave: number, shiver: number) => positionLocal.add(bend).add(vec3(
+    blow.mul(branch.mul(.35).add(.65)).mul(stream), blow.mul(branch).mul(heave).add(blow.sqrt().mul(flutter).mul(shiver)), blow.mul(flutter.add(branch)).mul(heave * .4)).mul(out))
+  foliage[0].positionNode = ragged(.1, .07, .008)
+  foliage[1].positionNode = ragged(.42, .17, .045)
+  // A clipped hedge only stirs on its surface.
+  const stir = (by: number) => {
+    const s = sin(time.mul(5.3).sub(positionLocal.x.mul(1.9)).add(positionLocal.y.mul(3)).add(positionLocal.z.mul(1.3)))
+    return positionLocal.add(vec3(s, s.mul(.6), s.mul(-.7)).mul(wind.mul(wind).mul(gust(positionLocal)).mul(uv().y).mul(by)))
+  }
+  leafyHedge.positionNode = stir(.06)
+  spruceCard.positionNode = stir(.018)
+  // Rain darkens the leaves, and those that lie flat shine with it. A gust turns up their pale undersides.
+  const soaked = mix(float(1), flat.mul(flat).mul(.55).add(.7), wet)
+  foliage[0].colorNode = materialColor.mul(vec4(vec3(soaked), 1))
+  foliage[1].colorNode = materialColor.mul(vec4(mix(vec3(1), vec3(1.3, 1.32, 1.5), varying(blow.mul(flutter.mul(.5).add(.5)).mul(out))).mul(soaked), 1))
+  // Instances of a shared shape, each with its root.
+  const rooted = (shape: THREE.BufferGeometry, placements: Placement[], ground: Map<Placement, number>) => {
+    const geo = new THREE.BufferGeometry()
+    geo.attributes = { ...shape.attributes, root: new THREE.InstancedBufferAttribute(new Float32Array(placements.flatMap(p => [p.x, ground.get(p)!, p.z, specs[p.kind].sway * (.8 + .4 * hash01(p.z, p.x)) / p.h])), 4) }
+    geo.index = shape.index
+    if (!shape.boundingSphere) shape.computeBoundingSphere()
+    geo.boundingSphere = shape.boundingSphere
+    return geo
+  }
 
   const random = randomSource(81413)
   const models: Record<string, THREE.BufferGeometry> = {}
@@ -636,7 +672,7 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
     for (const [key, placements] of crowns) {
       const near = !key.startsWith('d_')
       const kind = (near ? key : key.slice(2)) as TreeKind
-      const mesh = new THREE.InstancedMesh(models[key], foliage[specs[kind].foliage], placements.length)
+      const mesh = new THREE.InstancedMesh(rooted(models[key], placements, ground), foliage[specs[kind].foliage], placements.length)
       mesh.castShadow = near && kind !== 'bush'
       mesh.receiveShadow = near
       for (let i = 0; i < placements.length; i++) {
@@ -658,7 +694,7 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
       if (!placements.length) continue
       const near = s < 2
       const barkIdx = s & 1
-      const mesh = new THREE.InstancedMesh(near ? nearTrunk : distTrunk, bark[barkIdx], placements.length)
+      const mesh = new THREE.InstancedMesh(rooted(near ? nearTrunk : distTrunk, placements, ground), bark[barkIdx], placements.length)
       mesh.castShadow = near
       mesh.receiveShadow = near
       for (let i = 0; i < placements.length; i++) {

@@ -3,7 +3,7 @@ import {finish,loaded} from './loading.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {loadCar,models} from './models.js'
-import {region,blocked,cover,groundHeight,onStream,piled,onGravel} from './surfaces.js'
+import {region,world as everywhere,blocked,cover,groundHeight,onStream,piled,onGravel} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
 import {day,daylight,fadeAll,setDay} from './daytime.js'
@@ -12,6 +12,7 @@ import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
 import {bays,graves,guardRails,standTractor,streetLamps,trees,yardProps} from './placement.js'
 import {addNature} from './nature.js'
+import {EDGE,HALF,across,legs} from './kivalontie.js'
 import {ground,landCover,townBounds,bounds} from './stage.js'
 import {streets} from './streets.js'
 import {sideRoads} from './sideroads.js'
@@ -136,13 +137,14 @@ fsBtn.onclick=()=>{
 }
 fsHint.onclick=()=>fsHint.hidden=true
 const world=el<HTMLCanvasElement>('world'),dialog=el<HTMLDialogElement>('map'),garage=el('garage')
-const photo=new Image(),landPhoto=new Image(),logo=new Image()
+const photo=new Image(),landPhoto=new Image(),stripPhoto=new Image(),logo=new Image()
 logo.src='./salmela.webp'
 photo.src='./paakontie.avif'
 landPhoto.src='./maa.avif'
+stripPhoto.src='./kivalontie.avif'
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true})
 const initRenderer=renderer.init()
-await Promise.all([photo.decode(),landPhoto.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),initRenderer])
+await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),initRenderer])
 await loaded(.8,'planting')
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
@@ -155,7 +157,7 @@ function resize(){
 }
 resize()
 window.addEventListener('resize',resize)
-const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,landPhoto),addNature(scene,trees,landCover(landPhoto))])
+const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,landPhoto,stripPhoto),addNature(scene,trees,landCover(landPhoto))])
 await loaded(.88,'paving')
 const paving=sideRoads(scene,floor)
 await loaded(.9,'placing')
@@ -404,6 +406,9 @@ const mode=createMode({
     map:{
       enter(){
         Object.assign(area,region)
+        // Out on the strip the map opens where the player is.
+        const p=walker.active?walker.pos:v.pos
+        area.x=Math.max(area.x,p.x-area.w*.6);area.z=Math.max(area.z,p.z-area.h*.6)
         put(help,'mapHint')
         drawMap(atlas,true)
         dialog.showModal()
@@ -617,7 +622,18 @@ const atlas=el<HTMLCanvasElement>('atlas')
 atlas.height=Math.round(atlas.width*region.h/region.w)
 const help=el('description')
 put(help,'mapHint')
-const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850]] as const
+const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000]] as const
+// The strip's photo lies along its road, so it goes on the map in slices, those within `reach` metres of a point.
+function drawStrip(c:CanvasRenderingContext2D,x:number,z:number,reach:number){
+  for(const [n,leg] of legs.entries()){
+    c.save()
+    // The second leg runs south: there the picture's width goes down the map.
+    if(n)c.transform(0,1,1,0,0,0)
+    const at=n?z:x
+    for(let u=Math.max(leg.from,EDGE+5,Math.floor((at-reach)/20)*20);u<Math.min(leg.to,at+reach);u+=20)c.drawImage(stripPhoto,(u-leg.from)/2,n*HALF,10,HALF,u,across(leg,u+10)-HALF,20.5,2*HALF)
+    c.restore()
+  }
+}
 // The radar's static layer, a metre per pixel and 800 m across, drawn again when the marker nears its edge. So most
 // updates only blit it and draw the marker. The radar shows 220 m around.
 const radarBg=document.createElement('canvas'),radarAt={x:Infinity,z:0}
@@ -632,6 +648,7 @@ function getRadarBg({x,z}:{x:number,z:number}){
   rc.globalAlpha=.28
   rc.drawImage(landPhoto,bounds.x,bounds.z,bounds.w,bounds.h)
   rc.drawImage(photo,townBounds.x,townBounds.z,townBounds.w,townBounds.h)
+  drawStrip(rc,x,z,600)
   rc.globalAlpha=1
   rc.lineJoin='round';rc.lineCap='round'
   for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
@@ -651,6 +668,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.globalAlpha=.65
     c.drawImage(landPhoto,bounds.x,bounds.z,bounds.w,bounds.h)
     c.drawImage(photo,townBounds.x,townBounds.z,townBounds.w,townBounds.h)
+    drawStrip(c,area.x+area.w/2,area.z+area.h/2,area.h)
     c.globalAlpha=1
     c.lineJoin='round';c.lineCap='round'
     for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
@@ -702,10 +720,10 @@ function mapPointer(e:MouseEvent){
   const x=area.x+u*area.w,z=area.z+w*area.h
   if(e.type==='wheel'){
     e.preventDefault()
-    area.w=T.MathUtils.clamp(area.w*Math.exp((e as WheelEvent).deltaY*.0015),225,region.w)
+    area.w=T.MathUtils.clamp(area.w*Math.exp((e as WheelEvent).deltaY*.0015),225,everywhere.w)
     area.h=area.w*region.h/region.w
-    area.x=T.MathUtils.clamp(x-u*area.w,region.x,region.x+region.w-area.w)
-    area.z=T.MathUtils.clamp(z-w*area.h,region.z,region.z+region.h-area.h)
+    area.x=T.MathUtils.clamp(x-u*area.w,everywhere.x,everywhere.x+everywhere.w-area.w)
+    area.z=T.MathUtils.clamp(z-w*area.h,everywhere.z,everywhere.z+everywhere.h-area.h)
   }
   const dest=nearest(x,z)
   const open=!blocked(x,z,dest.street.angle,v)

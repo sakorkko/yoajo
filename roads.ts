@@ -35,6 +35,8 @@ export const carriageway=make(trunk,{half:3.1,shoulder:.3,dashes:undefined,lines
 const keskustieSouth=make(regional,{half:3.1,shoulder:.25,tint:[1.35,1.32,1.27],ragged:.08,paint:0})
 // Lehmikummuntie through the forest east of its lamps, where no line is painted.
 export const lehmikummuntieEast=make(regional,{rank:4.6,shoulder:.3,paint:0})
+// The regional road's gravel, from the forest east of the town to Kivalontie: wide, pale and dusty.
+export const gravelRoad=make(regional,{rank:4.6,half:3.7,shoulder:.5,surface:'gravel',tint:[2.75,2.3,1.75],edge:[2.2,1.85,1.3],ragged:.12,paint:0})
 // D: residential street: no kerb, shoulder or markings, only a worn edge the grass grows over.
 const residential:Profile={half:2.4,shoulder:.2,verge:1.5,surface:'asphalt',tint:[1.6,1.53,1.36],edge:worn,ragged:.12,rank:4,paint:0}
 const street=(width:number,change:Partial<Profile>={})=>make(residential,{half:width/2,...change})
@@ -81,6 +83,7 @@ export function profile(way:Way):Profile{
   const [kind,name,coords,surface]=way
   if(legs.has(way))return name==='Keskustie'&&coords[0][1]<314?ring:leg
   if(name==='Keskustie'&&coords[0][1]>600)return keskustieSouth
+  if(surface==='gravel'&&(name==='Lehmikummuntie'||name==='Kivalontie'))return gravelRoad
   if(name==='Lehmikummuntie'&&coords[0][0]>1500)return lehmikummuntieEast
   if(kind==='trunk_link')return carriageway
   if(name==='Siltatie')return coords[0][0]<-600?siltatieWest:coords[0][0]<900?causeway:siltatie
@@ -154,6 +157,8 @@ const yards:{surface:'asphalt'|'gravel',coords:[number,number][]}[]=[
   {surface:'gravel',coords:[[-381,1457.5],[-371,1485],[-377.5,1490],[-389,1469]]},
   {surface:'gravel',coords:[[-541,1522],[-532,1520],[-529,1526],[-539,1535],[-543,1531]]},
   {surface:'gravel',coords:[[-315,1827.9],[-304.3,1826.4],[-301.5,1828.6],[-301.7,1841],[-314.3,1841.7],[-317.9,1834.3]]},
+  // The farmyard on Kivalontie with its two drives, from the orthophoto.
+  {surface:'gravel',coords:[[10169.2,8534.6],[10186.0,8529.8],[10198.0,8531.6],[10201.0,8536.4],[10202.8,8543.6],[10212.4,8546.4],[10250.8,8547.2],[10250.8,8551.3],[10212.4,8551.0],[10203.4,8551.0],[10202.2,8556.8],[10202.8,8566.4],[10207.6,8569.6],[10250.8,8570.2],[10250.8,8574.8],[10217.2,8574.4],[10204.0,8576.2],[10202.8,8582.0],[10183.6,8582.6],[10168.0,8584.4],[10163.2,8582.0],[10171.6,8571.2],[10178.2,8562.8],[10178.2,8547.2],[10177.0,8542.4],[10168.6,8540.0]]},
 ]
 // Car parks: the K-Market's is fresh black asphalt, those by Urheilukuja and Viiantie are gravel, and so are the sawmill's outer yards.
 export const lots=[...town.parking.map((coords,i)=>({coords,profile:i===4?make(yard,{tint:[.5,.5,.52]}):i===11||i===12?make(yard,{surface:'gravel',tint:lane.tint}):yard})),

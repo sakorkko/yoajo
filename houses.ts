@@ -390,4 +390,12 @@ export const houses:Record<number,Look>={
   932:['home','brick',0x9a5f48,0x4a545c,0xeeeae2,2.8,.28],
   934:['home','siding',0xe6dcb4,0x56616a,0xf2eee2,2.8,.3],
   966:['home','siding',0xa13832,0x454e56,0xf0ece4,2.8,.35],
+  // Kivalontie: the green house, the long red barn and the pale old house with the rust-red roof, from Street View
+  1074:['home','siding',0x8fa585,0x3f444a,0xf0efe8,2.8,.32],
+  1075:['shed','siding',0xb4b7b6,0xb9bdbf,0xd8dad8,2.3,.3],
+  1076:['shed','siding',0x85292a,0x9aa3a9,0xeeeae2,3,.42],
+  1077:['home','siding',0xd9dbdc,0x743530,0xf0f0ee,3,.42],
+  1078:['shed','siding',0x85292a,0x6e767b,0xeeeae2,2.2,.4],
+  1041:['home','siding',0xc9cdcf,0x50565c,0xf2f2f0,2.8,.22],
+  1040:['shed','siding',0xc9cdcf,0x50565c,0xf2f2f0,2.6,.22],
 }

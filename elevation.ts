@@ -1,6 +1,7 @@
 import town from './town.js'
 import { lines } from './roads.js'
 import { basinCut } from './pier.js'
+import { stripAltitude } from './kivalontie.js'
 
 // NLS Finland Elevation model 10 m, sheet S4244, CC BY 4.0.
 // https://www.maanmittauslaitos.fi/en/maps-and-spatial-data/datasets-and-interfaces/product-descriptions/elevation-model-10-m
@@ -594,7 +595,10 @@ const underpass = (x: number, z: number) => Math.hypot(x - 1203.09, z - 193.72) 
 // are held to its height, so they meet it level at junctions; beyond it they take precedence over its
 // banks, so a lane at the foot of its embankment stays down. Water keeps its survey.
 const cell = 2, margin = 40
-const ways = [town.route, ...town.roads.map(r => r[2])]
+// The strip along Kivalontie, east of here, brings its own graded ground.
+const here = (coords: [number, number][]) => coords.filter(([x]) => x < 2850)
+const graded = lines.map(l => ({ coords: here(l.coords), profile: l.profile })).filter(l => l.coords.length > 1)
+const ways = [town.route, ...graded.map(l => l.coords)]
 const xs = ways.flat().map(p => p[0]), zs = ways.flat().map(p => p[1])
 const gx = Math.min(...xs) - margin, gz = Math.min(...zs) - margin
 const gw = Math.ceil((Math.max(...xs) + margin - gx) / cell) + 1, gh = Math.ceil((Math.max(...zs) + margin - gz) / cell) + 1
@@ -609,6 +613,10 @@ function bilinear(grid: Float32Array, x: number, z: number) {
 
 // Returns metres above the N2000 datum in stage coordinates, with the roads graded into the terrain.
 export function altitude(x: number, z: number) {
+  const east = smoothstep(2720, 2790, x)
+  return east === 1 ? stripAltitude(x, z) : east ? townAltitude(x, z) * (1 - east) + stripAltitude(x, z) * east : townAltitude(x, z)
+}
+function townAltitude(x: number, z: number) {
   const u = (x - gx) / cell, v = (z - gz) / cell
   const i = Math.floor(u), j = Math.floor(v)
   let main = 0, core = 0, local = 0, gp1 = 0, gp2 = 0
@@ -759,4 +767,4 @@ function grade(lines: number[][][], core: (line: number) => number, stiffness: n
 }
 
 grade([town.route], () => 12, 3e4, p1, w1, held)
-grade(lines.map(l => l.coords), n => lines[n].profile.half + lines[n].profile.shoulder + 3, 1e4, p2, w2, new Float32Array(gw * gh), n => lines[n].profile.rank >= 4)
+grade(graded.map(l => l.coords), n => graded[n].profile.half + graded[n].profile.shoulder + 3, 1e4, p2, w2, new Float32Array(gw * gh), n => graded[n].profile.rank >= 4)

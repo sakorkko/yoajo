@@ -30,10 +30,12 @@ const cells=<V>(size:number)=>{
   }
 }
 
+// Nobody walks out along the road to Kivalontie.
+const townRoads=outlines.filter(({line:{coords:[[x]]}})=>x<2700)
 // Every carriageway but the route's, as segments with their half-width. Yards and drives, which people share, are not among them.
 type Lane={x:number,z:number,dx:number,dz:number,w:number,major:boolean}
 const lanes=cells<Lane>(8)
-for(const {line:{profile:{rank}},rows} of outlines)if(rank>=3)for(let i=1;i<rows.length;i++){
+for(const {line:{profile:{rank}},rows} of townRoads)if(rank>=3)for(let i=1;i<rows.length;i++){
   const {x,z,w}=rows[i-1],b=rows[i]
   lanes.add((x+b.x)/2,(z+b.z)/2,Math.max(w,b.w)+2,{x,z,dx:b.x-x,dz:b.z-z,w:Math.max(w,b.w),major:rank>4.5})
 }
@@ -109,7 +111,7 @@ function network(){
     return point(s,side*((inner+outer(s,side)-(kerbed(s)?.3*(1-t):0))/2+o))
   })
   // Mapped footways and cycleways, and the roadside: the raised path where there is one, else the verge's edge on side streets, lanes and yards.
-  for(const {line:{profile:{half,rank,walk}},rows} of outlines){
+  for(const {line:{profile:{half,rank,walk}},rows} of townRoads){
     if(rank<2)chain(rows.length,half,(i,o)=>{if(!rows[i].double){const [x,z]=at(rows[i],o);return {x,z}}})
     else if(walk)chain(rows.length,walk/2,(i,o)=>{const [x,z]=at(rows[i],rows[i].w+.2+walk/2+o);return {x,z}})
     else if(rank<4.5)chain(rows.length,0,i=>{const [x,z]=at(rows[i],rows[i].w+.4);return {x,z}})
@@ -129,7 +131,7 @@ function network(){
     zebra(side(4),side(-4))
   }
   for(const [,[x,z]] of zebras){
-    const row=outlines.filter(o=>o.line.profile.rank>=3).flatMap(o=>o.rows).reduce((a,b)=>Math.hypot(a.x-x,a.z-z)<Math.hypot(b.x-x,b.z-z)?a:b)
+    const row=townRoads.filter(o=>o.line.profile.rank>=3).flatMap(o=>o.rows).reduce((a,b)=>Math.hypot(a.x-x,a.z-z)<Math.hypot(b.x-x,b.z-z)?a:b)
     const [a,b]=[1,-1].map(side=>{const [x,z]=at(row,side*(row.w+.6));return {x,z}})
     zebra(a,b)
   }

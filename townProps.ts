@@ -6,7 +6,7 @@ import { drop } from './levels.js'
 import { boxAlong, type Solid } from './collide.js'
 import { groundHeight, onGrass } from './surfaces.js'
 import { bridgeHeight } from './bridge.js'
-import { carriageway, causeway, lehmikummuntieEast, roads, type Profile } from './roads.js'
+import { carriageway, causeway, gravelRoad, lehmikummuntieEast, roads, type Profile } from './roads.js'
 import type { models as loaded } from './models.js'
 import { only } from './season.js'
 import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
@@ -45,7 +45,7 @@ const styles = {
 type Line = { coords: [x: number, z: number][], profile: Profile }
 const lines: Record<string, Line[]> = {}
 for (const { kind, name, coords, profile } of roads) {
-  if (name && kind !== 'footway') (lines[profile === causeway ? 'causeway' : profile.walk ? name + ' pohjoinen' : profile === lehmikummuntieEast ? name + ' itäinen' : name] ??= []).push({ coords, profile })
+  if (name && kind !== 'footway') (lines[profile === causeway ? 'causeway' : profile.walk ? name + ' pohjoinen' : profile === lehmikummuntieEast ? name + ' itäinen' : profile === gravelRoad ? name + ' sora' : name] ??= []).push({ coords, profile })
 }
 for (const group of Object.values(lines)) {
   for (let i = 0; i < group.length; i++) {

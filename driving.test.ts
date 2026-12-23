@@ -291,6 +291,27 @@ test('Paakkolantie runs on south where the rest of the land ends, level and open
   expect([[-1216,1405],[1012,1405],[-710,1600],[-338,1885]].map(([x,z])=>pointBlocked(x,z))).toEqual([true,true,true,true])
 })
 
+test('one can drive from town along Lehmikummuntie and Kivalontie to the farmyard at its end',()=>{
+  // Kivalontie also goes on north from the corner, which is not the way.
+  const way=town.roads.filter(([,name,[[x]]])=>name==='Lehmikummuntie'||name==='Kivalontie'&&x<11300).flatMap(([,,coords])=>coords).filter(([x,z])=>x>2500&&z<8500)
+  const p=vehicle.pos,follow=(route:number[][])=>{
+    for(const [x,z] of route)for(let left=30;Math.hypot(x-p.x,z-p.z)>8;left-=.1){
+      const off=Math.atan2(x-p.x,p.z-z)-vehicle.angle
+      const near=Math.hypot(x-p.x,z-p.z)<60
+      run(.1,{gas:vehicle.speed<(near?12:34),brake:near&&vehicle.speed>16,steer:Math.max(-1,Math.min(1,3*Math.atan2(Math.sin(off),Math.cos(off))))})
+      if(left<0||cover(p.x,p.z)!=='road'||vehicle.airborne)throw Error(`Off the road, stuck or in the air at ${p.x.toFixed()}, ${p.z.toFixed()} on the way to ${x}, ${z}`)
+    }
+  }
+  place(2466.5,992.3);vehicle.angle=2.25
+  follow([...way,[10252,8541.7]])
+  p.set(10244,groundHeight(10244,8549),8549);vehicle.angle=-Math.PI/2;vehicle.speed=5
+  follow([[10212,8549]])
+  expect(onGravel(p.x,p.z)).toBe(true)
+  // The land is open beside the road, and closed 260 m from it.
+  expect([[5130,1500],[5130,2050],[10950,7050],[10560,7050]].map(([x,z])=>pointBlocked(x,z))).toEqual([true,true,false,false])
+  expect([[6000,2460],[10490,7050],[11060,7050]].map(([x,z])=>pointBlocked(x,z))).toEqual([false,true,true])
+})
+
 test('every side road is paved out to its edges, flares included',()=>{
   const {x:left,z:top,w,h}=region
   const bare=outlines.flatMap(({line,rows})=>rows.filter(row=>row.w>1).flatMap(row=>[-1,1].map(side=>at(row,side*(row.w-.3)))

@@ -6,8 +6,8 @@ type Update=Record<Lang,readonly [title:string,...changes:string[]]>
 export const latest='2026-12-23.3'
 const updates:Update[]=[
   {
-    fi:['23.12. Uusinnat ja Paakkolantie','Aika-ajon ennätyksen ja sitä edellisen voi katsoa uusintana (valikosta)','Aika-ajo alkaa aina täydellä nitrolla','Paakkolantie jatkuu puoli kilometriä etelään','Mankka Felician takapenkille','Peli kertoo, kun siitä on uusi versio','Peli jatkuu siitä, mihin ajoneuvo viimeksi jäi'],
-    en:['23 Dec: Replays and Paakkolantie','Watch replays of your best time trial and the one before it (in the menu)','Time trials always start with full nitrous','Paakkolantie goes on half a kilometre further south','A boombox on the Felicia’s back seat','The game tells you when a new version is out','The game starts where you last left your vehicle'],
+    fi:['23.12. Kivalontie ja uusinnat','Lehmikummuntie jatkuu kylän itäpuolelle ja Kivalontietä perille maatilalle, 12 kilometriä soratietä','Aika-ajon ennätyksen ja sitä edellisen voi katsoa uusintana (valikosta)','Aika-ajo alkaa aina täydellä nitrolla','Paakkolantie jatkuu puoli kilometriä etelään','Mankka Felician takapenkille','Peli kertoo, kun siitä on uusi versio','Peli jatkuu siitä, mihin ajoneuvo viimeksi jäi'],
+    en:['23 Dec: Kivalontie and replays','Lehmikummuntie goes on east of the village and down Kivalontie to a farm, 12 km of gravel road','Watch replays of your best time trial and the one before it (in the menu)','Time trials always start with full nitrous','Paakkolantie goes on half a kilometre further south','A boombox on the Felicia’s back seat','The game tells you when a new version is out','The game starts where you last left your vehicle'],
   },
   {
     fi:['23.12. Felicia ja näppäinohje','Škoda Felicia vuodelta 1996 talliin','Jokainen auto muistaa oman värinsä','Näppäinohje, jonka saa näkyviin ja piiloon (K)','Uutta-luettelo valikossa','Peli yrittää uudelleen, jos jonkin tiedoston lataus katkeaa'],

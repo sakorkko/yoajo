@@ -1,7 +1,8 @@
 import {altitude,shore} from './elevation.js'
 import {drop} from './levels.js'
 import * as T from 'three/webgpu'
-import {abs,attribute,float,min,mix,positionLocal,positionWorld,smoothstep,texture,uv,vec2,vec3} from 'three/tsl'
+import {abs,attribute,float,int,ivec2,min,mix,positionLocal,positionWorld,smoothstep,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
+import {EDGE,HALF,across,legs} from './kivalontie.js'
 import {frost,snow,white} from './season.js'
 
 import town from './town.js'
@@ -127,6 +128,8 @@ export function point(s:number,o=0){
 export const townBounds={x:-527.936,z:-2460.805,w:2260,h:3010.5}
 // The ground mesh, on a 5 m grid that keeps the town's vertices where they were.
 export const bounds={x:-1502.936,z:-2800.46,w:4320,h:4800}
+// Posts along the strip's longer leg, every 10 m.
+const STEPS=Math.ceil((legs[0].to-legs[0].from)/10)+2
 export function landCover(photo:HTMLImageElement){
   // Downsampled aerial mask for the distant woodland outside the CHM tree data.
   const canvas=document.createElement('canvas')
@@ -241,7 +244,7 @@ export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:numbe
   return tex
 }
 
-export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTMLImageElement){
+export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTMLImageElement,stripPhoto:HTMLImageElement){
   const names=['asphalt','asphalt-n','grass_ground','asphalt-worn','gravel','gravel-packed','gravel-n','woodchips'] as const
   const maps=Object.fromEntries(await Promise.all(names.map(async name=>{
       const tex=await new T.TextureLoader().loadAsync('./'+name+'.avif')
@@ -256,7 +259,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping
     return tex
   }
-  const map=makeAerial(photo),landMap=makeAerial(landPhoto)
+  const map=makeAerial(photo),landMap=makeAerial(landPhoto),stripMap=makeAerial(stripPhoto)
   const {w,h,x,z}=bounds
   // 5 m between vertices, fine enough to follow the banks the roads are graded into, and 20 m in the tiles away from
   // roads and shores. The frustum-culled tiles share one vertex and normal buffer, so normals stay seamless at their edges.
@@ -264,8 +267,10 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   const near=new Set<number>()
   for(const line of [town.river,town.stream,town.route,...roads.map(r=>r.coords)])for(let i=1;i<line.length;i++){
     const [ax,az]=line[i-1],[bx,bz]=line[i],steps=Math.ceil(Math.hypot(bx-ax,bz-az)/20)
-    for(let k=0;k<=steps;k++)for(const dx of [-60,60])for(const dz of [-60,60])
-      near.add(Math.floor((az+(bz-az)*k/steps+dz-z)/5/cells)*cols+Math.floor((ax+(bx-ax)*k/steps+dx-x)/5/cells))
+    for(let k=0;k<=steps;k++)for(const dx of [-60,60])for(const dz of [-60,60]){
+      const tx=Math.floor((ax+(bx-ax)*k/steps+dx-x)/5/cells)
+      if(tx<cols)near.add(Math.floor((az+(bz-az)*k/steps+dz-z)/5/cells)*cols+tx)
+    }
   }
   const stepOf=(tx:number,ty:number)=>near.has(ty*cols+tx)?1:far
   const pos=new T.BufferAttribute(new Float32Array(stride*(sz+1)*3),3)
@@ -292,7 +297,14 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   // Placed by world position, so that the road verges can fade into the same ground.
   const within=(b:typeof bounds)=>{const p=positionWorld.xz.sub(vec2(b.x,b.z)).div(vec2(b.w,b.h));return vec2(p.x,p.y.oneMinus())}
   const place=within(townBounds),{x:u,y:v}=place
-  const aerial=u.greaterThan(0).and(u.lessThan(1)).and(v.greaterThan(0)).and(v.lessThan(1)).select(texture(map,place),texture(landMap,within(bounds)))
+  // The strip's photo has a leg in each half, 2 m a pixel, laid along its road, whose course the vertices read from a texture.
+  const course=new T.DataTexture(new Float32Array(legs.flatMap(l=>Array.from({length:STEPS},(_,i)=>across(l,l.from+i*10)))),STEPS,2,T.RedFormat,T.FloatType)
+  course.needsUpdate=true
+  const {x:east,z:south}=positionWorld,second=east.greaterThanEqual(legs[0].to),leg=second.select(int(1),int(0)),run=second.select(south,east).sub(second.select(float(legs[1].from),float(legs[0].from)))
+  const step=run.div(10).clamp(0,STEPS-1.001),before=int(step),road=mix(textureLoad(course,ivec2(before,leg)).r,textureLoad(course,ivec2(before.add(1),leg)).r,step.fract())
+  const onPhoto=vertexStage(vec2(run.div(2*stripPhoto.width),float(1).sub(second.select(east,south).sub(road).add(HALF).div(2*HALF).clamp(.002,.998).add(float(leg)).div(2))))
+  const aerial=positionWorld.x.greaterThan(EDGE+7).select(texture(stripMap,onPhoto),
+    u.greaterThan(0).and(u.lessThan(1)).and(v.greaterThan(0)).and(v.lessThan(1)).select(texture(map,place),texture(landMap,within(bounds))))
   const turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb
   const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g))
   const summer=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77))
@@ -338,6 +350,30 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     const tile=new T.Mesh(tileGeo,landMaterial)
     tile.receiveShadow=true
     tile.matrixAutoUpdate=false
+    scene.add(tile)
+  }
+  // The strip along Kivalontie: rows across its road every 10 m, closest together where the road is graded into the land.
+  const posts=[-320,-280,-240,-200,-160,-120,-90,-60,-40,-28,-20,-14,-9,-6,0,6,9,14,20,28,40,60,90,120,160,200,240,280,320]
+  for(const [n,leg] of legs.entries())for(let from=leg.from;from<leg.to;from+=240){
+    const position:number[]=[],index:number[]=[],to=Math.min(leg.to,from+240)
+    if(to<=EDGE)continue
+    for(let u=Math.max(EDGE,from);;u=Math.min(to,Math.floor(u/10)*10+10)){
+      const row=position.length/3
+      for(const v of posts){
+        const w=across(leg,u)+v,[a,b]=n?[w,u]:[u,w]
+        // It starts under the edge of the town's ground.
+        position.push(a,altitude(a,b)-drop.land-(u===EDGE?.4:0),b)
+      }
+      if(row)for(let i=1;i<posts.length;i++){
+        const a=row-posts.length+i-1,b=row+i-1
+        index.push(...n?[a,b,a+1,a+1,b,b+1]:[a,a+1,b,b,a+1,b+1])
+      }
+      if(u===to)break
+    }
+    const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(position,3)).setIndex(index)
+    geometry.computeVertexNormals()
+    const tile=new T.Mesh(geometry,landMaterial)
+    tile.receiveShadow=true;tile.matrixAutoUpdate=false
     scene.add(tile)
   }
   const asphalt=new T.MeshStandardNodeMaterial({map:maps.asphalt,normalMap:maps['asphalt-n'],normalScale:new T.Vector2(.42,.42),roughness:.48,side:T.DoubleSide,vertexColors:true})

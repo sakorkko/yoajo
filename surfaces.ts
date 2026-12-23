@@ -15,13 +15,16 @@ import {lots,type Profile} from './roads.js'
 import {barrier,contact,type Hit,type Solid} from './collide.js'
 import {winter} from './season.js'
 import type {Ride} from './rides.js'
+import {onStrip} from './kivalontie.js'
 
 // The box round all one can drive on, which is the ground less a rim, so that its edge stays out of sight. In the south
-// only the land along Paakkolantie is open.
+// only the land along Paakkolantie is open. In the east a strip runs on along the road to Kivalontie (kivalontie.ts).
 export const region={x:-1400,z:-2700,w:4100,h:4580}
+// The whole world with the strip, in the same proportions, for the map.
+export const world={x:-1400,z:-2700,w:13000,h:13000*region.h/region.w}
 const open=[{...region,h:4100},{...region,x:-700,w:760}]
 /** Whether one can go there, `edge` metres or more from where the open land ends. */
-export const inside=(x:number,z:number,edge=0)=>open.some(b=>x>=b.x+edge&&x<b.x+b.w-edge&&z>=b.z+edge&&z<b.z+b.h-edge)
+export const inside=(x:number,z:number,edge=0)=>open.some(b=>x>=b.x+edge&&x<b.x+b.w-edge&&z>=b.z+edge&&z<b.z+b.h-edge)||onStrip(x,z,edge)
 const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255
 const frozen=(type:number)=>type===ice||type===streamIce
 const low='#ff0040'

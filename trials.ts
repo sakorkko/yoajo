@@ -174,7 +174,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   const ghost=createGhostMesh(scene),recorder=createRecorder(),ghostPose:Pose={x:0,y:0,z:0,angle:0}
   const card=createCard(),share=el('share')
   const splitEl=el('trialSplit'),ghostBox=el('ghost').querySelector('input')!,navEl=el('trialNav')
-  let ride='',active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
+  let ride='',label=()=>'',active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
   let runSplits:number[]=[],saved:SavedGhost={}
   // A replay drives the player's vehicle along the best run, or the one before it. At the end it rolls to a stop before the player gets it back.
   let replay=false,watched='',rolling=false
@@ -238,14 +238,14 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   el('retry').onclick=()=>{if(active)start(replay,watched)}
   el('quit').onclick=quit
   share.onclick=async()=>{
-    const text=(id:string)=>el(id).textContent!,[name,pro]=ride.split('.')
-    const label=await copyPicture(card.draw({route:route.name,time:text('trialTime'),result:text('trialBest'),ride:[document.getElementById(name)?.textContent,pro&&t('pro')].filter(Boolean).join(' ')}))
+    const text=(id:string)=>el(id).textContent!
+    const outcome=await copyPicture(card.draw({route:route.name,time:text('trialTime'),result:text('trialBest'),ride:label()}))
     const words=share.querySelector('span')!
-    put(words,label);setTimeout(()=>put(words,'share'),1500)
+    put(words,outcome);setTimeout(()=>put(words,'share'),1500)
   }
   return {
     // Best times are kept per ride, so switching rides ends a run.
-    ride(name:string,group?:T.Object3D){ride=name;ghost.setRide(group);quit();menu()},
+    ride(name:string,shown:()=>string,group?:T.Object3D){ride=name;label=shown;ghost.setRide(group);quit();menu()},
     quit,
     target:()=>active&&!done?gates[next]:undefined,
     // What the driver holds in a replay, for main.ts to play instead of the keyboard; the drive it makes keeps the engine,

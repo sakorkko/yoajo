@@ -332,7 +332,8 @@ function setHandling(on:boolean){
   v.pro=on?v.ride.pro:undefined
   felt.yaw=felt.ax=felt.ay=0;felt.wheel=v.speed
   el<HTMLFieldSetElement>('handling').disabled=!v.ride.pro
-  trial.ride(current.name+(v.pro?'.pro':''),model.group)
+  const {name}=current
+  trial.ride(name+(v.pro?'.pro':''),()=>(owned(name)?el(name).textContent:t(name))+(v.pro?' '+t('pro'):''),model.group)
 }
 setting('handling',!pro,easy=>setHandling(!easy))
 // Gives the player a ride whose model is built, where the last one is.

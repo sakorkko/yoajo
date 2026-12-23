@@ -1,5 +1,5 @@
 import {seamless,trim,level as levelled} from './samples.js'
-import {blown} from './weather.js'
+import {gustAt} from './weather.js'
 
 // The sound of the summer's weather: rain, wind in the trees, thunder, tyres on a wet road and, when it is calm, birds
 // far away. All of it is recordings from public/sounds, each fetched when it is first heard. The winter's wind is in
@@ -15,9 +15,6 @@ export type Air={
   tyres:number // m/s of tyres rolling on a road, 0 for none
   night:number
 }
-
-/** The gusts of `lean` in weather.ts at a place, 0 to 1, so that the wind swells as the trees bend. */
-export const gust=(x:number,z:number,blown:number)=>sin((x-blown)*.045+sin(z*.021)*1.5)*sin(x*.013-blown*.02+z*.037)*.5+.5
 
 /** How loud each loop is. Drizzle hands over to rain and the breeze to the gale, so that no two of them are ever full. */
 export function mix({rain,wet,wind,height,roof,tyres,night}:Air,swell:number){
@@ -83,7 +80,7 @@ export function createWeatherSound(audio:BaseAudioContext,out:AudioNode,base='./
 
   function update(air:Air){
     const now=audio.currentTime
-    const levels=mix(air,.3+.95*gust(air.x,air.z,blown.value))
+    const levels=mix(air,.3+.95*gustAt(air.x,air.z))
     // The birds sing for a while and rest for a while.
     levels['night-birds']*=clamp(.3+sin(now*.11)+.6*sin(now*.047+2))
     for(const [name,level] of Object.entries(levels))loop(name,level)

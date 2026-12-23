@@ -42,7 +42,6 @@ import {bath} from './bath.js'
 import {addEggs} from './eggs.js'
 import {ear,hush} from './eggSounds.js'
 import {createWeatherSound} from './weatherSound.js'
-import {rain,strikes,wet,wind} from './weather.js'
 import {drop} from './santa.js'
 import {createPotkuri} from './potkuri.js'
 import {createTractor,parkTractor} from './tractor.js'
@@ -54,7 +53,7 @@ import {buildingLights,lighting} from './lights.js'
 import {atmosphere,windSpeed} from './atmosphere.js'
 import {createLightning} from './lightning.js'
 import {createDrift} from './drift.js'
-import {shine} from './weather.js'
+import {rain,shine,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
 import {addMist} from './mist.js'
 import {mirrors} from './wetness.js'
@@ -240,7 +239,7 @@ const mirror=mirrors([floor.asphalt,...paving.slice(0,2)],lamps,buildingLights)
 const pool={spots:[new T.SpotLight(),new T.SpotLight()],points:[new T.PointLight(),new T.PointLight()]}
 for(const l of pool.spots)scene.add(l,l.target)
 scene.add(...pool.points)
-const fallRain=createRain(scene,lamps,pool)
+const fallRain=createRain(scene,lamps,pool.points)
 const rideLamps=new Map<T.Object3D,{spots:T.SpotLight[],points:T.PointLight[]}>()
 function registerLamps(group:T.Object3D){
   const spots:T.SpotLight[]=[],points:T.PointLight[]=[]
@@ -1139,9 +1138,12 @@ function render(dt:number){
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
   spray(v,contacts,drivers.cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
   syncLamps();shine(pool.spots)
-  moveMist(dt,camera.position,p.y,pool.spots,drivers.cars)
-  fallRain(camera,mounted&&!tuning&&view===2,dt)
-  arrival.draw(camera,focus,scene.fog as T.FogExp2,draw)
+  // These two follow the camera, which falls from far above on arrival.
+  arrival.draw(camera,focus,scene.fog as T.FogExp2,()=>{
+    moveMist(dt,camera.position,p.y,pool.spots,drivers.cars)
+    fallRain(camera,mounted&&!tuning&&view===2&&!arrival.on,dt)
+    draw()
+  })
 }
 // Precompile one representative per unique material/instancing/shadow/vertex layout so every pipeline is ready without walking all 1,800 meshes.
 // Hidden meshes (the other rides, the walker) are shown for the warm-up too; otherwise their first appearance compiles for seconds.

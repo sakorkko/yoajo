@@ -238,7 +238,9 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
 
   const material = new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
   const open = mix(mix(gradient.add(stars).add(aurora).add(halo).add(moon), cloud, veil.mul(cloudAlpha)), daySky, daylight)
-  material.colorNode = mix(mix(open, ceiling, heaped).add(lit).add(rainbow), groundTint, smoothstep(.02, -.06, d.y).mul(probing).mul(daylight))
+  // Fog and mist hide the sky as they do the land, the more of it the lower one looks.
+  const smother = uniform(0), shut = exp(smother.negate().div(h.add(.015))).oneMinus()
+  material.colorNode = mix(mix(mix(open, ceiling, heaped), skyHorizon, shut).add(lit).add(rainbow), groundTint, smoothstep(.02, -.06, d.y).mul(probing).mul(daylight))
   // Rotate the cube with the camera but never translate it, and pin it to the far plane.
   const onScreen = cameraProjectionMatrix.mul(vec4(cameraViewMatrix.mul(vec4(positionLocal, 0)).xyz, 1))
   material.vertexNode = renderer.reversedDepthBuffer ? onScreen.mul(vec4(1, 1, 0, 1)) : onScreen.xyww
@@ -323,6 +325,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     pile.value = state.pile
     gloom.value = state.gloom
     skyHorizon.value.copy(state.horizon)
+    smother.value = Math.max(0, state.fog - .006) * 45 + state.mist * .09
   }
   const FLASH = new T.Color(.55, .66, 1), NIGHT_AIR = new T.Color(.2, .25, .37), DAY_AIR = new T.Color(.76, .81, .89)
   const eye = new T.Vector3(), pace = new T.Vector3()

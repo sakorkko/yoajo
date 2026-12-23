@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
-import {attribute,cameraPosition,cos,cross,dot,float,hash,instanceIndex,instancedBufferAttribute,length,mix,mod,normalize,positionGeometry,positionWorld,sin,smoothstep,time,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {attribute,cameraPosition,cos,cross,dot,float,hash,instanceIndex,length,mix,mod,normalize,positionGeometry,positionWorld,sin,smoothstep,time,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {puffs,ring} from './puffs.js'
 import {only,winter} from './season.js'
 import {cover,groundHeight,onGravel,ploughed} from './surfaces.js'
 import {air,beam,blown,gustAt,noiseAt,rain,wet,wind} from './weather.js'
@@ -11,22 +12,6 @@ const LEAVES=170,POLLEN=700,PUFFS=260,SNAKES=110,SOURCES=9
 const LONG=15.4,WIDE=3.4
 const {smoothstep:step}=T.MathUtils
 const spread=(by:number)=>(Math.random()-.5)*2*by
-
-// Instance data in a ring, where each new one takes the oldest one's place: `rows` of four numbers an instance.
-function ring(count:number,rows:number){
-  const parts=Array.from({length:rows},()=>new T.InstancedBufferAttribute(new Float32Array(count*4).fill(-99),4))
-  let next=0
-  return {
-    nodes:parts.map(p=>instancedBufferAttribute<'vec4'>(p,'vec4')),
-    add(values:ArrayLike<number>){
-      parts.forEach((p,i)=>{
-        for(let k=0;k<4;k++)p.array[next*4+k]=values[i*4+k]
-        p.addUpdateRange(next*4,4);p.needsUpdate=true
-      })
-      next=(next+1)%count
-    },
-  }
-}
 
 /** Returns what moves it all a frame on. `roofs` are the tops of chimneys, on the ridges that snow blows off. */
 export function createDrift(scene:T.Scene,roofs:[x:number,y:number,z:number][]){
@@ -64,20 +49,18 @@ export function createDrift(scene:T.Scene,roofs:[x:number,y:number,z:number][]){
   }
   const pollen=add(new T.Sprite(mote),POLLEN)
 
-  const puffs=ring(PUFFS,3),puff=new T.SpriteNodeMaterial({transparent:true,depthWrite:false})
-  {
-    // Start and birth; speed and life; size, strength, whether it is snow, and a seed.
-    const [from,way,look]=puffs.nodes,age=clock.sub(from.w),t=age.div(way.w.max(.01)),alive=t.greaterThanEqual(0).and(t.lessThan(1)).select(1,0)
-    const at=from.xyz.add(way.xyz.mul(age)),near=length(at.sub(cameraPosition)),q=uv().sub(.5)
-    puff.positionNode=at
-    puff.scaleNode=look.x.mul(t.mul(2.2).add(.6)).mul(alive)
-    puff.colorNode=varying(mix(vec3(.62,.53,.42),vec3(1,1,1),look.z).mul(air.rgb.add(beam(at).mul(.7))))
-    const wisp=noiseAt(q.mul(3.4).add(look.w).sub(vec2(t.mul(.8),0))).mul(.65).add(noiseAt(q.mul(8).add(look.w.mul(2))).mul(.35))
-    puff.opacityNode=smoothstep(.5,.05,length(q)).mul(smoothstep(.2,.75,wisp)).mul(varying(smoothstep(0,.15,t).mul(smoothstep(1,.35,t)).mul(look.y).mul(smoothstep(1.2,4.5,near))))
-  }
-  const blowing=add(new T.Sprite(puff),PUFFS)
+  // `meta` ends in whether it is snow.
+  const {mesh:blowing,emit,tick,flush}=puffs(scene,PUFFS,({spawn,velocity,meta,age,t})=>{
+    const at=spawn.add(velocity.mul(age)),near=length(at.sub(cameraPosition)),q=uv().sub(.5),own=meta.y.mul(200)
+    const wisp=noiseAt(q.mul(3.4).add(own).sub(vec2(t.mul(.8),0))).mul(.65).add(noiseAt(q.mul(8).add(own.mul(2))).mul(.35))
+    return {
+      position:at,scale:meta.x.mul(t.mul(2.2).add(.6)),
+      color:varying(mix(vec3(.62,.53,.42),vec3(1,1,1),meta.w).mul(air.rgb.add(beam(at).mul(.7)))),
+      opacity:smoothstep(.5,.05,length(q)).mul(smoothstep(.2,.75,wisp)).mul(varying(smoothstep(0,.15,t).mul(smoothstep(1,.35,t)).mul(meta.z).mul(smoothstep(1.2,4.5,near)))),
+    }
+  })
 
-  const snakes=ring(SNAKES,3),strip=new T.PlaneGeometry(1,1,7,1),snake=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide})
+  const snakes=ring(SNAKES),strip=new T.PlaneGeometry(1,1,7,1),snake=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide})
   {
     const x=strip.attributes.position,weigh=(from:number)=>Float32Array.from({length:x.count*4},(_,i)=>+(Math.round((x.getX(i>>2)+.5)*7)===from+i%4))
     strip.setAttribute('low',new T.BufferAttribute(weigh(0),4));strip.setAttribute('high',new T.BufferAttribute(weigh(4),4))
@@ -100,8 +83,7 @@ export function createDrift(scene:T.Scene,roofs:[x:number,y:number,z:number][]){
 
   // Places that dust or snow comes off for a second or two before the wind takes hold of another.
   const sources=Array.from({length:SOURCES},()=>({x:0,y:0,z:0,until:0,due:0,roof:false}))
-  const twelve=new Float32Array(12)
-  const row=(at:number,a:number,b:number,c:number,d:number)=>{twelve[at]=a;twelve[at+1]=b;twelve[at+2]=c;twelve[at+3]=d}
+  const heights=Array<number>(8).fill(0)
   let owed=0
   // Somewhere within `r` metres of the middle of the view, more often close.
   const near=new T.Vector3(),ahead=new T.Vector3(),pick=new T.Vector3()
@@ -120,7 +102,7 @@ export function createDrift(scene:T.Scene,roofs:[x:number,y:number,z:number][]){
     s.until=clock.value+.8+Math.random()*1.8
   }
   return (dt:number,camera:T.Camera,focus:T.Vector3)=>{
-    clock.value+=dt
+    clock.value+=dt;tick(dt)
     const blow=wind.value,y=groundHeight(focus.x,focus.z,focus.y),low=camera.position.y-y<70
     floor.value=y
     camera.getWorldDirection(ahead).setY(0).normalize()
@@ -141,26 +123,25 @@ export function createDrift(scene:T.Scene,roofs:[x:number,y:number,z:number][]){
       s.due+=dt*power*(winter?17:11)*(.25+gust)
       for(;s.due>1;s.due--){
         const size=winter?s.roof?.8+Math.random()*.7:.5+Math.random()*.6:.9+Math.random()*1.1
-        row(0,s.x+spread(s.roof?1.6:1.1),s.y+size*.3+Math.random()*.2,s.z+spread(s.roof?2.2:1.1),clock.value)
-        row(4,speed*(winter?.62:.4)*(.8+Math.random()*.4),s.roof?.1+spread(.4):.15+Math.random()*.3,spread(.6),1.2+Math.random()*1.3)
-        row(8,size,(winter?.45:.26)*(.4+.6*gust),+winter,Math.random()*200)
-        puffs.add(twelve)
+        emit(s.x+spread(s.roof?1.6:1.1),s.y+size*.3+Math.random()*.2,s.z+spread(s.roof?2.2:1.1),
+          speed*(winter?.62:.4)*(.8+Math.random()*.4),s.roof?.1+spread(.4):.15+Math.random()*.3,spread(.6),1.2+Math.random()*1.3,size,(winter?.45:.26)*(.4+.6*gust),+winter)
       }
     })
+    flush()
     if(!winter)return
     // As many as live at once come and go in the time one lives.
     for(owed=Math.min(4,owed+dt*SNAKES*power/4.2);owed>1;owed--){
       let at=somewhere(48)
       for(let i=0;i<3&&cover(at.x,at.z,at.y)!=='road';i++)at=somewhere(48)
       const {x,z}=at,west=x-LONG*(.3+Math.random()*.4)
-      row(0,west,z,clock.value,3+Math.random()*2.4)
       let least=Infinity,most=-Infinity
       for(let i=0;i<8;i++){
-        const y=twelve[4+i]=groundHeight(west+LONG*i/7,z,near.y)
+        const y=heights[i]=groundHeight(west+LONG*i/7,z,near.y)
         least=Math.min(least,y);most=Math.max(most,y)
       }
       // Not over the edge of a bridge or up a wall.
-      if(most-least<1.6)snakes.add(twelve)
+      if(most-least<1.6)snakes.add(west,z,clock.value,3+Math.random()*2.4,...heights)
     }
+    snakes.flush()
   }
 }

@@ -19,6 +19,16 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - Traffic lights the lenses named `headglow` and `tailglow` (`traffic.ts`); parked vehicles leave them out.
 - The player cars, `models/r32.sculta`, `w124.sculta` and `felicia.sculta`, keep their node trees instead: `car.ts` swaps their materials by name (`paint`, `glass`, lamp materials) and spins and steers the `wheel_*` groups, which are pivoted at the hubs. `models/tractor.sculta` does the same for `tractor.ts`, loader included, and the farm shows it baked like any prop. So do the cars of the parking bays (`parkedCar.ts`, wheels from `hub` in `parts/car.sculta`) and `parked-snowmobile.sculta` (`skidoo.ts`) once someone drives them.
 
+## Weather
+
+- `weather.ts` holds the weather as uniforms, 0 to 1: `rain`, `wet`, `mist`, `wind`, `gloom` (dark clouds) and `flash`. `atmosphere.ts` sets them every frame from its presets, by night (`PRESETS`, `NIGHTS`) and by day (`DAY`, `DAYS`); `lightning.ts` sets `flash`. All else only reads them, so the parts agree. An effect stays in the scene and scales with them, and one that is at 0 is hidden or skips its work in an `If`.
+- `?weather=storm`, or `setWeather('storm')` from `atmosphere.ts` in the page, holds one kind: clear, breeze, rain, storm or mist in summer; clear, snow, blizzard or fog in winter.
+- Weather adds no lights. What flies in the air is lit by `air` (the sky's light) and `beam` (the headlights). Particles go through `puffs.ts`; blotches come from `noiseAt`, or from `relief` in `wetness.ts` where scripts must read the same ones.
+- `mist.ts` owns `scene.fogNode`, the fog of every material: the even haze of `scene.fog` and the mist that lies low, from a map of the land's height and dampness. A material with `fog:false` has neither.
+- `wetness.ts`: a new road surface goes through `soak`, grass and bare land multiply their colour by `dim`, and paint or stone laid on a road goes through `rinse`. `puddle` tells scripts where water stands.
+- `rain.ts` keeps rain out from under bridge decks and the roofs on posts that `landmarks.ts` lists. `drift.ts` is what the wind carries: leaves, pollen, dust and blowing snow. `spray.ts` is the water off the tyres.
+- `weatherSound.ts` plays the summer's weather; the winter's wind is in `samples.ts` and `audio.ts`.
+
 ## Player rides
 
 - `rides.ts` describes every ride without models or the page: footprint, handling, engine, snow spray and hint wording. The vehicle carries it as `v.ride`; read a fact from there instead of asking which ride it is. `voice` names the engine in `audio.ts` it sounds like.

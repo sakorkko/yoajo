@@ -13,6 +13,7 @@ import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
 import { KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_YAW, KMARKET_LOT_Z, kmarketBackLamps } from './kmarketBack.js'
 import { farmLamp, farmProps } from './farm.js'
 import { signpost } from './signs.js'
+import { rinse } from './wetness.js'
 import roadside from './roadside.json' with { type: 'json' }
 import { addSports } from './sports.js'
 import { addSawmill } from './sawmill.js'
@@ -346,7 +347,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
   const wave = [[0, -0.155], [0.075, -0.11], [0.075, -0.06], [0, -0.015], [0, 0.015], [0.075, 0.06], [0.075, 0.11], [0, 0.155]]
   const rail = new THREE.ExtrudeGeometry(new THREE.Shape([...wave, ...wave.map(([x, y]) => [x - 0.02, y]).reverse()].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5)
   const structure = new THREE.MeshStandardMaterial({ roughness: 0.73, metalness: 0.13 })
-  const zebra = new THREE.MeshStandardMaterial({ map: stripePaint(), alphaTest: 0.41, roughness: 0.94 })
+  const zebra = rinse(new THREE.MeshStandardNodeMaterial({ map: stripePaint(), alphaTest: 0.41, roughness: 0.94 }))
   const solid = new Set([structure, ...[...models.bench, ...models['kmarket-lot'], ...models['litter-bin'], ...models.ornament, ...models.radiomasto, ...models.venesatama].map(p => p.material)])
   const white = new THREE.Color()
   const dummy = new THREE.Object3D()
@@ -634,7 +635,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     model(models.bench, 0, 0)
     model(models['litter-bin'], 0.04, -1.34)
   }
-  decal(ringEnd - 27, ringEnd - 23.5, 0.9, 3.3, new THREE.MeshStandardMaterial({ map: giveWay(), alphaTest: 0.5, roughness: 0.9 }))
+  decal(ringEnd - 27, ringEnd - 23.5, 0.9, 3.3, rinse(new THREE.MeshStandardNodeMaterial({ map: giveWay(), alphaTest: 0.5, roughness: 0.9 })))
 
   for (const [key, { geometry, material, poses }] of batches) {
     const mesh = new THREE.InstancedMesh(geometry, material, poses.length)

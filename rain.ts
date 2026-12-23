@@ -1,12 +1,12 @@
 import * as T from 'three/webgpu'
-import {cameraPosition,cross,dot,float,floor,fract,hash,instanceIndex,int,ivec2,length,max,min,mix,mod,normalize,positionGeometry,sin,smoothstep,step,texture,textureLoad,uint,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {cameraPosition,cross,float,floor,fract,hash,instanceIndex,int,ivec2,length,max,min,mix,mod,normalize,positionGeometry,sin,smoothstep,step,texture,textureLoad,uint,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {daylight} from './daytime.js'
 import {altitude} from './elevation.js'
 import {landmarks,roofs} from './landmarks.js'
 import {buildingLights} from './lights.js'
 import {cover,groundHeight,inside} from './surfaces.js'
 import town from './town.js'
-import {blown,flash,rain,wind} from './weather.js'
+import {beam,blown,flash,gustAt,rain,wind} from './weather.js'
 
 // Falling rain around the camera: streaks, splashes on the ground, sheets of rain drifting by in a storm and drops on
 // the lens. All of it is worked out from uniforms in the shaders; only the heights below go to the GPU, now and then.
@@ -79,24 +79,19 @@ function heights(){
     },
   }
 }
-/** Puts the rain in the scene, lit by the lamps of the current ride in `pool` and by the street lamps, and returns what moves it on each frame, once the camera and the lamps are in place. With `lens` the camera looks out from the vehicle itself, and drops land on it. */
-export function createRain(scene:T.Scene,streetLamps:T.Vector3[],pool:{spots:T.SpotLight[],points:T.PointLight[]}){
+/** Puts the rain in the scene, lit by the headlights as `beam` has them, the current ride's `rear` lamps and the street lamps, and returns what moves it on each frame, once the camera and the lamps are in place. With `lens` the camera looks out from the vehicle itself, and drops land on it. */
+export function createRain(scene:T.Scene,streetLamps:T.Vector3[],rear:T.PointLight[]){
   const ground=heights(),sky=uniform((scene.fog as T.FogExp2).color)
   // `fallen` is how far the rain has come down, `speed` how fast, and `motion` is the camera's own speed.
   const fallen=uniform(new T.Vector3()),speed=uniform(new T.Vector3()),motion=uniform(new T.Vector3()),clock=uniform(0),pixel=uniform(.001),aspect=uniform(1),low=uniform(1),front=uniform(new T.Vector2())
   const random=(n:number)=>hash(instanceIndex.add(uint(n*65537)))
 
   // Light. Each lamp is a position and a colour with its intensity in; `reach` is where it ends.
-  const spots=pool.spots.map(light=>({light,at:uniform(light.position),way:uniform(new T.Vector3()),color:uniform(new T.Vector3()),reach:uniform(1),cone:uniform(new T.Vector2())}))
-  const points=[0,1,2,3,4,5].map(i=>({light:pool.points[i-4],at:uniform(new T.Vector3()),color:uniform(new T.Vector3()),reach:uniform(1)}))
+  const points=[0,1,2,3,4,5].map(i=>({light:rear[i-4],at:uniform(new T.Vector3()),color:uniform(new T.Vector3()),reach:uniform(1)}))
   const lamps=[...streetLamps.map(at=>({at,color:new T.Color(0xffc285),intensity:155,reach:27})),...buildingLights.map(l=>({at:l.position,color:l.color,intensity:l.intensity,reach:l.distance}))]
   const falloff=(d:Float,reach:Float)=>d.div(reach).pow(4).oneMinus().max(0).pow(2)
   function lit(p:Vec3){
-    let sum:Vec3=vec3(flash.mul(.7))
-    for(const {at,way,color,reach,cone} of spots){
-      const to=p.sub(at),d=length(to).max(.6)
-      sum=sum.add(color.mul(smoothstep(cone.x,cone.y,dot(to.div(d),way))).mul(d.pow(-1.32)).mul(falloff(d,reach)))
-    }
+    let sum:Vec3=beam(p).mul(.7).add(flash.mul(.7))
     points.forEach(({at,color,reach},i)=>{
       const to=p.sub(at),d=length(to).max(.6),light=color.div(d.mul(d)).mul(falloff(d,reach))
       // Lamps on posts and under canopies shine down.
@@ -241,19 +236,12 @@ export function createRain(scene:T.Scene,streetLamps:T.Vector3[],pool:{spots:T.S
     aspect.value=camera.aspect
     // A jump of the camera, to another view or place, is no speed.
     if(dt&&moved.length()/dt<90)motion.value.lerp(moved.divideScalar(dt),1-Math.exp(-dt*12))
-    const t=clock.value,gust=.85+.25*Math.sin(t*.7)*Math.sin(t*.31+1)
-    speed.value.set(wind.value**2*7*gust,-4.5-4.5*hard,Math.sin(t*.23)*.7*wind.value)
+    speed.value.set(wind.value**2*7*(.6+.5*gustAt(p.x,p.z)),-4.5-4.5*hard,Math.sin(clock.value*.23)*.7*wind.value)
     fallen.value.addScaledVector(speed.value,dt)
     falling.quad.instanceCount=Math.ceil(STREAKS*hard**.8)
     splashes.quad.instanceCount=Math.ceil(SPLASHES*hard)
     ground.update(p.x+look.x*4,p.z+look.z*4)
     choose(p.x+look.x*7,p.y,p.z+look.z*7)
-    for(const {light,way,color,reach,cone} of spots){
-      way.value.subVectors(light.target.position,light.position).normalize()
-      color.value.set(light.color.r,light.color.g,light.color.b).multiplyScalar(SCATTER*light.intensity)
-      reach.value=light.distance||1
-      cone.value.set(Math.cos(light.angle),Math.cos(light.angle*(1-light.penumbra)))
-    }
     for(const {light,at,color,reach} of points)if(light){
       at.value.copy(light.position);reach.value=light.distance||1
       color.value.set(light.color.r,light.color.g,light.color.b).multiplyScalar(SCATTER*light.intensity)

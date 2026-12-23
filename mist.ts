@@ -7,7 +7,7 @@ import {murk} from './lights.js'
 import {roads} from './roads.js'
 import {winter} from './season.js'
 import {bounds} from './stage.js'
-import {EDGE,HALF,TOP,across,legs,waters} from './strips.js'
+import {HALF,across,legs,waters} from './strips.js'
 import {cover,onGravel,world} from './surfaces.js'
 import town from './town.js'
 import type {Tree} from './trees.js'
@@ -40,11 +40,10 @@ function lie(trees:Tree[]){
   for(const water of [town.river,town.stream,...waters.map(w=>w.coords)]){trace(water);c.fill();c.lineWidth=16;c.stroke()}
   const {data}=c.getImageData(0,0,cols,rows),wood=new Float32Array(cols*rows)
   for(const {x,z,r} of trees)wood[Math.floor((z-world.z)/CELL)*cols+Math.floor((x-world.x)/CELL)]+=r*r*3/CELL**2
-  const [east,south,loue]=legs
   let height=new Float32Array(cols*rows),gathers=new Float32Array(cols*rows),known=new Float32Array(cols*rows)
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
     const x=world.x+(i+.5)*CELL,z=world.z+(j+.5)*CELL,k=j*cols+i
-    if(!(x>bounds.x&&x<bounds.x+bounds.w&&z>bounds.z&&z<bounds.z+bounds.h||z<TOP&&x<loue.to&&Math.abs(z-across(loue,x))<HALF||x>EDGE&&z>0&&(x<east.to&&Math.abs(z-across(east,x))<HALF||z>south.from&&z<south.to&&Math.abs(x-across(south,z))<HALF)))continue
+    if(!(x>bounds.x&&x<bounds.x+bounds.w&&z>bounds.z&&z<bounds.z+bounds.h||legs.some(l=>{const [u,w]=l.turned?[z,x]:[x,z];return u>l.from&&u<l.to&&Math.abs(w-across(l,u))<HALF})))continue
     known[k]=1;height[k]=altitude(x,z)-drop.land
     gathers[k]=data[4*k]/255*(1-.65*Math.min(1,wood[k]))
   }

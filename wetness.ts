@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,If,Loop,atan,cameraPosition,cameraViewMatrix,clamp,dot,float,floor,fract,length,max,mix,normalView,normalWorld,positionView,positionWorld,reflect,renderGroup,roughness,sin,smoothstep,texture,time,uniform,uniformArray,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,Loop,atan,cameraPosition,cameraViewMatrix,clamp,dot,float,floor,fract,length,materialColor,materialRoughness,max,mix,normalView,normalWorld,positionView,positionWorld,reflect,renderGroup,roughness,sin,smoothstep,texture,time,uniform,uniformArray,vec2,vec3,vec4} from 'three/tsl'
 import {daylight} from './daytime.js'
 import {snow,winter} from './season.js'
 import {rain,wet} from './weather.js'
@@ -45,6 +45,12 @@ export const puddle=(x:number,z:number)=>winter?0:T.MathUtils.smoothstep(lowness
 export const damp=wet.mul(snow.oneMinus())
 /** What rain does to the colour of grass and bare land. */
 export const dim=mix(1,.74,damp)
+
+/** Rinses paint and stone laid on the roads, which soak nothing up. */
+export function rinse(m:T.MeshStandardNodeMaterial){
+  m.colorNode=materialColor.mul(vec4(vec3(dim),1));m.roughnessNode=mix(materialRoughness,.4,damp)
+  return m
+}
 
 // The slopes of rings that drops send out over still water: in every cell a drop falls at its own time, somewhere else each time.
 const rings=Fn(([p]:[T.Node<'vec2'>])=>{

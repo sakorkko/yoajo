@@ -30,8 +30,10 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Camera
 
-- `arrival.ts` is the fall from space when the game starts, or from the map when the player picks a place on it. Its pictures are layers in `#space` that Web Animations move, so they keep gliding while the game loads; the town itself takes over from 800 m. It draws in place of `draw` and hands the camera back as the game left it.
+- `startMap.ts` is the map the page opens on while the game loads. `loading.ts` opens it before the main bundle is there, so it may import nothing heavy, and `index.html` preloads its first, small picture (`<season>-<time>-start.avif`, the last satellite square at 640 px). Its roads are `public/models/roads.json`, which `pnpm models` writes from `town.json`. `takeOff` hands the view it has come to over to the dive.
+- `arrival.ts` is the dive from a map to the vehicle: from the start's, or from the menu's when the player picks a place on it. Its pictures are layers in `#space` that Web Animations move, so they keep gliding while the game loads; the town itself takes over from 800 m. It draws in place of `draw` and hands the camera back as the game left it.
 - `public/space/` holds its pictures: three satellite squares per season and time of day, in the colours the game's own ground has from above, so a clear change to the ground's or the light's colours calls for new ones; and grey tiles (`<i>_<j>.avif`, 2048 m) of the aerial photo's brightness, which the satellite picture colours. New land needs its tiles, and `ROWS` in `arrival.ts` lists them.
+- `land.ts` draws the land under the menu's map and the radar from the same pictures. Where a leg has no grey tiles yet, its strip of `strips.avif` stands in for them. The red over closed land follows `open` in `surfaces.ts` and `openings` in `strips.ts`, and `land.test.ts` holds it to `inside`.
 - `nearby.ts` attaches what stands within 731 m. During the fall it sends 1.5 MB a frame, since a whole new place in one frame stops the screen for half a second.
 - Depth is reversed (`main.ts`), 1 at the camera and 0 far away. A `vertexNode` that pins something to the far plane must follow `renderer.reversedDepthBuffer`, as the sky does.
 

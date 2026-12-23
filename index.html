@@ -12,12 +12,13 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <title>Yöajo • Tervola</title>
-<script>if(localStorage.getItem('yoajo.lang')==='en')document.documentElement.classList.add('relabel')</script>
+<script>if(localStorage.getItem('yoajo.lang')==='en')document.documentElement.classList.add('relabel')
+document.write(`<link rel=preload as=image fetchpriority=high href=./space/${localStorage.getItem('yoajo.season')==='summer'?'summer':'winter'}-${localStorage.getItem('yoajo.time')==='day'?'day':'night'}-start.avif>`)</script>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="arriving">
 <canvas id="world"></canvas>
-<div id="space" hidden></div>
+<div id="space"></div>
 <main id="hud">
   <div id="fps"></div>
   <button id="update" hidden data-i18n="update">Päivitys saatavilla</button>
@@ -96,6 +97,6 @@
   <p data-i18n="underglow">Alustavalot</p><div id="neon"></div>
   <button id="done" data-i18n="back">Takaisin kadulle</button>
 </section>
-<div id="loading"><div class="logo"><i></i>TERVOLA</div><div class="town" data-i18n="latitude">SUOMI &nbsp; / &nbsp; 66°05′ P</div><div id="bar"><i></i></div><div id="status"><span data-i18n="loading">Ladataan</span><span></span></div></div>
+<div id="loading"><div><div class="logo"><i></i>TERVOLA</div><div class="town" data-i18n="latitude">SUOMI &nbsp; / &nbsp; 66°05′ P</div><div id="bar"><i></i></div><div id="status"><span data-i18n="loading">Ladataan</span><span></span></div></div></div>
 <script type="module" src="/loading.ts"></script>
 </body></html>

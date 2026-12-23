@@ -6,6 +6,8 @@ import {floor,fract,sin,smoothstep,texture,time,uniform,vec3} from 'three/tsl'
 
 /** How hard it rains. */
 export const rain=uniform(0)
+/** How thickly it snows. */
+export const snowing=uniform(0)
 /** How wet the ground is. It soaks in the rain and dries slowly afterwards. */
 export const wet=uniform(0)
 /** Mist lying low over water and fields. */

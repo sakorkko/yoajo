@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {beforeEach,expect,test,vi} from 'vitest'
 vi.mock('./models.js',()=>({models:new Proxy({},{get:(_,name)=>name==='then'?undefined:[{geometry:new T.BoxGeometry(),material:new T.MeshBasicMaterial({name:'paint'})}],has:()=>true})}))
+vi.mock('./wipers.js',()=>({screens:{},need:()=>0,Beat:class{tick(){return false}},glassOf(){},createWipers:()=>({mesh:new T.Mesh(),lay(){}})}))
 import {vehicles} from './placement.js'
 import {mount,nearest,place,rides,vehicle} from './driving.js'
 import {ahead,limitAt,stops,trips} from './network.js'

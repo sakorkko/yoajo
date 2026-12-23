@@ -189,13 +189,6 @@ def mirrorFace(m) = both(m | rot(90,0,-4) | move(845,354,958))
 mirrorSeals = rubber(mirrorFace(box(146,92,14) | bevel(vertical,32,5)))
 mirrorGlass = bright(mirrorFace(box(136,82,8,at=(0,0,6)) | bevel(vertical,28,5)))
 
-# Wipers are strips of the glass surface itself, lifted clear of it.
-def strip(a,b,c,d,w) = box(sqrt((c-a)*(c-a)+(d-b)*(d-b)),w,600,at=(0,0,1050)) | rot(0,0,atan2(d-b,c-a)*180/pi) | move((a+c)/2,(b+d)/2,0)
-def wiper(m) = m | mat("wiper",color=(.018,.019,.02),roughness=.6)
-_reach = strip(-600,752,-70,858,13) | add(strip(-20,860,540,778,13)) | add(strip(-300,824,-90,900,17)) | add(strip(260,832,470,868,17))
-wipers = wiper(_skin | intersect(_reach) | move(0,5,9))
-wiperPivots = wiper(cyl(13,22,at=[(-90,900,922),(470,868,912)]))
-rearWiper = wiper(_skin | intersect(strip(-6,-1660,-60,-1575,18) | add(strip(-60,-1575,-190,-1560,15)) | add(strip(-450,-1545,-20,-1590,13))) | move(0,-4,10) | add(cyl(17,26,at=(0,-1652,990))))
 
 # 225/50 R16 casing and alloy rim, modelled about the spindle.
 _tread = [(316,75),(316,60),(310,57),(310,51),(316,49),(316,23),(308,21),(308,14),(316,12),(316,-12),(308,-14),(308,-21),(316,-23),(316,-49),(310,-51),(310,-57),(316,-60),(316,-75)]

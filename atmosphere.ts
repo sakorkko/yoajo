@@ -3,7 +3,7 @@ import { acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, c
 import { daylight, passTime, share, skylight } from './daytime.js'
 import { only, snow, winter } from './season.js'
 import { airlight } from './lights.js'
-import { air, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, wet, wind as blow } from './weather.js'
+import { air, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, snowing, wet, wind as blow } from './weather.js'
 
 // What each season's weather goes through. Clear skies are listed twice in summer, to come round twice as often.
 const COLD = ['clear', 'snow', 'blizzard', 'fog'] as const, WARM = ['clear', 'breeze', 'clear', 'rain', 'storm', 'mist'] as const
@@ -434,6 +434,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     blow.value = Math.min(1, .12 + now.wind * .2)
     blown.value += dt * (4 + 12 * blow.value)
     rain.value = now.rain
+    snowing.value = now.snow
     haze.value = now.mist
     // Everything is soaked in half a minute and dries in three.
     wet.value = T.MathUtils.clamp(wet.value + dt * (now.rain > .05 ? now.rain / 30 : -1 / 180), 0, 1)

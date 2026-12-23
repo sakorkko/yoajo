@@ -5,6 +5,7 @@ import { batchTree } from './models.js'
 import { daylight, night } from './daytime.js'
 import { air, noiseAt } from './weather.js'
 import { bonnetOrChase, chase, followWheels, liftOf, turnWheels, tyres, wheelie, type RideModel } from './rideModel.js'
+import { fitWipers, glassOf, screens } from './wipers.js'
 
 function paintTexture(width: number, height: number, paint: (c: CanvasRenderingContext2D, w: number, h: number) => void) {
   const canvas = document.createElement('canvas')
@@ -94,6 +95,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     batchTree(wheel, swaps)
     wheel.rotation.order = 'YXZ'
   }
+  const wipe = fitWipers(group, screens[model], glassOf(group.children as THREE.Mesh[], model === 'r32' ? 'laminated' : 'tint'))
 
   const plateMap = paintTexture(512, 122, (c, w, h) => {
     const wash = c.createLinearGradient(0, 0, 0, h)
@@ -137,6 +139,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
       for (const mesh of flames) mesh.visible = burning.value > .02
       turnWheels(wheels, v, frame, wheels[0].position.y)
       wheelie(group, wheels[2].position, liftOf(v) * .215)
+      wipe(frame.dt, frame.mounted)
     },
     camera: bonnetOrChase(),
   }

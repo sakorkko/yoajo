@@ -29,6 +29,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `rain.ts` keeps rain out from under bridge decks and the roofs on posts that `landmarks.ts` lists. `windborne.ts` is what the wind carries: leaves, pollen, dust and blowing snow. `spray.ts` is the water off the tyres.
 - `gust(p)` in `weather.ts` is how hard it blows at a place just now (`gustAt` for scripts), and all that the wind moves reads it. `cloth.ts` has the flags, shop banners, wires and moored boats, `water.ts` the waves. `people.ts` sends people home from rain and storm; the rest carry umbrellas or put up their hoods.
 - How far a lamp's light shows beside it in thick air is `murk` in `lights.ts`. A material cut out by its picture's alpha takes `cutout` from `stage.ts`.
+- `wipers.ts` holds every vehicle's wipers in `screens`; a new vehicle needs a record there and a `fitWipers` call. `snowing` in `weather.ts` is how thickly it snows. Fixed blades in a traffic model use the material `wiper`, whose colour must differ from `trim`, or the build merges the two.
 - `tyres.ts` says how tyres sound on each ground, `footing` in `surfaces.ts` what a wheel is on, and `samples.ts` plays it, each side by itself. In winter every road is packed snow.
 - `weatherSound.ts` plays the summer's weather; the winter's wind is in `samples.ts` and `audio.ts`.
 

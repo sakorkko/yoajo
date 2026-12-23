@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {exp,float,instancedDynamicBufferAttribute,length,mix,sin,smoothstep,time,uv,vec3} from 'three/tsl'
+import {busWipers} from './bus.js'
 import {ahead,limitAt,locate,loops,stops,trips,type Lane} from './network.js'
 import {paint,ring} from './stage.js'
 import {blocked} from './surfaces.js'
@@ -8,6 +9,7 @@ import {night} from './daytime.js'
 import {lampsAt} from './lights.js'
 import {winter} from './season.js'
 import {level} from './volume.js'
+import {Beat,createWipers,glassOf,need,screens} from './wipers.js'
 import type * as driving from './driving.js'
 
 export type VehicleKind='car'|'bus'|'plough'
@@ -159,13 +161,18 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   const lens=new T.BoxGeometry(1,1,.045),beam=new T.PlaneGeometry(5,10).rotateX(-Math.PI/2)
   const roundLamp=new T.CircleGeometry(.117,24).rotateY(Math.PI)
   const swaps:Record<string,T.Material>={headglow:head,tailglow:lit,beacon:beaconMaterial()},coats=new Map<number,T.Material>()
+  // Each model's wipers are shared by all its vehicles, and all go to one beat.
+  const beat=new Beat(),wipers=new Map((['parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup','snowplough','timber-lorry'] as const).map(name=>[models[name],createWipers(screens[name],glassOf(models[name]))]))
   // A vehicle of the models' parts, in a colour that all vehicles painted in it share.
   function assemble({parts,half,head}:Spec,color:number,reach=1){
     const group=new T.Group()
     for(const {geometry,material} of parts){
+      if(material.name==='wiper')continue
       if(material.name==='paint'&&!coats.has(color))coats.set(color,Object.assign(material.clone(),{color:new T.Color(color)}))
       group.add(new T.Mesh(geometry,swaps[material.name]??(material.name==='paint'?coats.get(color)!:material)))
     }
+    const wiper=wipers.get(parts)
+    if(wiper)group.add(wiper.mesh.clone())
     if(head)addBeam(group,half,reach)
     return group
   }
@@ -306,6 +313,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,y:number,z:number},crossing:readonly {x:number,y?:number,z:number}[]=[],strays:readonly (Pick<driving.Vehicle,'pos'|'ride'>&{speed?:number,angle?:number})[]=[]){
       if(!on)return
       syncSeason()
+      if(beat.tick(dt,need()))for(const {lay} of [busWipers,...wipers.values()])lay(beat.across)
       remaining=Math.max(0,remaining-dt)
       const p=v.pos,{room,knock}=v.ride,focus=foot??p,parked=[v,...strays]
       for(const trip of timetable)trip.at=(trip.at+CRUISE*dt)%trip.lane.length

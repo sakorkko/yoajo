@@ -138,7 +138,7 @@ export function mirrors(paving:T.MeshStandardNodeMaterial[],lamps:T.Vector3[],si
       // The two lamps on the side of a vehicle that is seen from here.
       const pair=(p:T.Vector3,angle:number,wide:number,height:number,front:number,back:number,brakes:boolean)=>{
         const s=Math.sin(angle),c=Math.cos(angle),dx=x-p.x,dz=z-p.z,facing=(dx*s-dz*c)/Math.max(1,Math.hypot(dx,dz)),nose=facing>0,along=nose?front:-back
-        for(const side of [-wide,wide])add(p.x+s*along+c*side,p.y+height,p.z-c*along+s*side,nose?white:red,Math.abs(facing)**(nose?3:.5)*(nose?90:brakes?26:9)*(.15+.85*dark))
+        for(const side of [-wide,wide])add(p.x+s*along+c*side,p.y+height,p.z-c*along+s*side,nose?white:red,Math.abs(facing)**(nose?3:.5)*(nose?90:brakes?20:6)*(.05+.95*dark))
       }
       const {spray,box,flies}=v.ride
       if(spray&&!flies)pair(v.pos,v.angle,box.w*.7,spray.tail[0],box.nose,spray.tail[1],braking)

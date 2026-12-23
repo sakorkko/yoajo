@@ -51,7 +51,7 @@ const NIGHTS: Record<Warm, WeatherPreset> = {
   breeze: { ...summerNight, wind: 2.2, cloudFloor: .6, pile: .5, gloom: .1 },
   rain:   { ...summerNight, fog: .0068, horizon: 0x2c3b50, moon: 0x93abcf, sky: 0x7f97bd, sunI: .6, fillI: .58, stars: 0, wind: 1.4, pile: 1, gloom: .5, rain: .55 },
   storm:  { ...summerNight, fog: .0095, horizon: 0x222d3d, moon: 0x7f95b8, sky: 0x687d9f, sunI: .35, fillI: .5, stars: 0, wind: 4.2, pile: 1, gloom: 1, rain: 1 },
-  mist:   { ...summerNight, fog: .0072, horizon: 0x3c5068, sunI: .85, stars: .6, wind: .15, cloudFloor: .5, mist: 1 },
+  mist:   { ...summerNight, fog: .0085, horizon: 0x3c5068, sunI: .85, stars: .6, wind: .15, cloudFloor: .5, mist: 1 },
 }
 const summerDay = { ...summerNight, fog: .0021, horizon: 0xc6dbea, moon: 0xfff1dc, sky: 0x4687d2, ground: 0x66704f, sunI: 4.5, fillI: .5, cloudFloor: .5, cloudAlpha: .8 }
 const DAYS: Record<Warm, WeatherPreset> = {
@@ -59,7 +59,7 @@ const DAYS: Record<Warm, WeatherPreset> = {
   breeze: { ...summerDay, sky: 0x3b7ccb, wind: 2.2, cloudFloor: .62, pile: .5, gloom: .1 },
   rain:   { ...summerDay, fog: .0052, horizon: 0xaab5bc, moon: 0xe6ecf0, sky: 0x84929f, ground: 0x59614f, sunI: .8, fillI: .7, stars: 0, wind: 1.4, pile: 1, gloom: .5, rain: .55 },
   storm:  { ...summerDay, fog: .008, horizon: 0x7c8689, moon: 0xb9c5cc, sky: 0x55626e, ground: 0x3d443a, sunI: .3, fillI: .6, stars: 0, wind: 4.2, pile: 1, gloom: 1, rain: 1 },
-  mist:   { ...summerDay, fog: .0062, horizon: 0xd3dade, moon: 0xfff0d6, sky: 0x9db4c6, sunI: 2.2, stars: .5, wind: .15, mist: 1 },
+  mist:   { ...summerDay, fog: .008, horizon: 0xd3dade, moon: 0xfff0d6, sky: 0x9db4c6, sunI: 2.2, stars: .5, wind: .15, mist: 1 },
 }
 const SUMMER = [states(NIGHTS), states(DAYS)] as const, CLEAR_NIGHT = toState(summerNight)
 const MAX_FLAKES = 16000
@@ -325,7 +325,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     pile.value = state.pile
     gloom.value = state.gloom
     skyHorizon.value.copy(state.horizon)
-    smother.value = Math.max(0, state.fog - .006) * 45 + state.mist * .09
+    smother.value = Math.max(0, state.fog - .006) * 90 + state.mist * .1
   }
   const FLASH = new T.Color(.55, .66, 1), NIGHT_AIR = new T.Color(.2, .25, .37), DAY_AIR = new T.Color(.76, .81, .89)
   const eye = new T.Vector3(), pace = new T.Vector3()

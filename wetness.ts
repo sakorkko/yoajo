@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {Fn,If,Loop,atan,cameraPosition,cameraViewMatrix,clamp,dot,float,floor,fract,length,materialColor,materialRoughness,max,mix,normalView,normalWorld,positionView,positionWorld,reflect,renderGroup,roughness,sin,smoothstep,texture,time,uniform,uniformArray,vec2,vec3,vec4} from 'three/tsl'
 import {daylight} from './daytime.js'
-import {snow,winter} from './season.js'
+import {snow,upturned,winter} from './season.js'
 import {rain,wet} from './weather.js'
 import type {Vehicle} from './driving.js'
 
@@ -46,9 +46,9 @@ export const damp=wet.mul(snow.oneMinus())
 /** What rain does to the colour of grass and bare land. */
 export const dim=mix(1,.74,damp)
 
-/** Rinses paint and stone laid on the roads, which soak nothing up. */
-export function rinse(m:T.MeshStandardNodeMaterial){
-  m.colorNode=materialColor.mul(vec4(vec3(dim),1));m.roughnessNode=mix(materialRoughness,.4,damp)
+/** Wets what rain falls on but does not stand on in puddles: paint, stone and concrete, down to the roughness `shine`. */
+export function rinse(m:T.MeshStandardNodeMaterial,shine=.4){
+  m.colorNode=materialColor.mul(vec4(vec3(mix(1,dim,upturned)),1));m.roughnessNode=mix(materialRoughness,materialRoughness.min(shine),damp.mul(upturned))
   return m
 }
 
@@ -119,14 +119,14 @@ const smears=Fn(()=>{
 })
 type Traffic={mesh:{position:T.Vector3},half:number,width:number,angle:number,speed:number,cruise:number}
 const REACH=150
-/** Adds the lamps' smears to the paving. Call it after `lighting`, and what it returns every frame. */
+/** Adds the lamps' smears to the paving. Call it after `lighting`, and what it returns every frame; `spare` leaves them out. */
 export function mirrors(paving:T.MeshStandardNodeMaterial[],lamps:T.Vector3[],signs:T.PointLight[]){
   for(const m of paving)m.emissiveNode=vec3(m.emissiveNode as T.Node<'vec3'>).add(smears())
   const sodium=new T.Color(0xffc285),white=new T.Color(0xcceaff),red=new T.Color(0xff0a24),ahead=new T.Vector3
   let n=0
-  return (camera:T.Camera,focus:T.Vector3,cars:readonly Traffic[],v:Vehicle,braking:boolean)=>{
+  return (camera:T.Camera,focus:T.Vector3,cars:readonly Traffic[],v:Vehicle,braking:boolean,spare:boolean)=>{
     n=0
-    if(!winter&&wet.value>0){
+    if(!winter&&!spare&&wet.value>0){
       const {x,y,z}=camera.position,dark=1-daylight.value
       camera.getWorldDirection(ahead)
       const add=(px:number,py:number,pz:number,color:T.Color,candela:number)=>{

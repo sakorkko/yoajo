@@ -11,6 +11,7 @@ import {roads} from './roads.js'
 import {buildingLights} from './lights.js'
 import {frost,snow,upturned} from './season.js'
 import {spans as nelostie,waters} from './strips.js'
+import {rinse} from './wetness.js'
 
 // Local 2D frame along a straight road/path crossing: `s` runs northbound along (ux, uz), `o` runs east along (ex, ez).
 type Frame={cx:number,cz:number,ux:number,uz:number,ex:number,ez:number}
@@ -597,7 +598,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   const boxGeo=new T.BoxGeometry()
   for(const [hex,matrices] of batches){
     const basic=hex===led
-    const mat=basic?new T.MeshBasicMaterial({color:hex}):new T.MeshStandardMaterial({color:hex,roughness:hex===galv||hex===sage||hex===postGrey?.52:.86,metalness:hex===galv||hex===sage||hex===postGrey?.28:0})
+    const mat=basic?new T.MeshBasicMaterial({color:hex}):rinse(new T.MeshStandardNodeMaterial({color:hex,roughness:hex===galv||hex===sage||hex===postGrey?.52:.86,metalness:hex===galv||hex===sage||hex===postGrey?.28:0}))
     if(planks.includes(hex)||hex===damLight)frost(mat,upturned.mul(.8))
     const mesh=new T.InstancedMesh(boxGeo,mat,matrices.length)
     matrices.forEach((m,i)=>mesh.setMatrixAt(i,m))

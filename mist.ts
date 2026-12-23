@@ -90,7 +90,7 @@ type Lamp={position:T.Vector3,target:T.Object3D,intensity:number}
 type Car={mesh:T.Object3D,half:number,bus:boolean}
 const BEAMS=14,PUFFS=13,WISPS=60,LIFE=6
 
-/** Sets the scene's fog, before anything is compiled. The returned `update` runs every frame after the weather's, with the lamps of what the player drives and the cars on the road. */
+/** Sets the scene's fog, before anything is compiled. The returned `update` runs every frame after the weather's, with the lamps of what the player drives and the cars on the road; `spare` leaves the beams out. */
 export function addMist(scene:T.Scene,trees:Tree[]){
   const haze=scene.fog as T.FogExp2,land=lie(trees)
   // How thick the mist is per metre at the ground, how deep it lies and how much of the even haze has gathered in it.
@@ -164,19 +164,19 @@ export function addMist(scene:T.Scene,trees:Tree[]){
   function shine({x,y,z}:T.Vector3,height:number,strength:number){
     (lampAt.array[used] as T.Vector4).set(x,y,z,strength);(lampTo.array[used++] as T.Vector4).set(to.x,to.y,to.z,height)
   }
-  return (dt:number,at:T.Vector3,ground:number,lamps:readonly Lamp[],cars:readonly Car[])=>{
+  return (dt:number,at:T.Vector3,ground:number,lamps:readonly Lamp[],cars:readonly Car[],spare:boolean)=>{
     // A blizzard is as thick as winter fog, but it blows.
     const cold=winter?T.MathUtils.smoothstep(haze.density,.0085,.011)*(1-T.MathUtils.smoothstep(wind.value,.3,.6)):0,low=Math.max(mist.value,cold)
     murk.value=Math.max(mist.value,winter?T.MathUtils.smoothstep(haze.density,.007,.0125):0,.65*rain.value)
     // Winter fog is deeper and more even.
-    thick.value=low<.002?0:mist.value*.12+cold*.05
-    deep.value=3.6+cold*6
+    thick.value=low<.002?0:mist.value*.055+cold*.05
+    deep.value=3.6+3*mist.value+cold*6
     gathered.value=cold*.2
     drift.value.x+=dt*(.5+3*wind.value**2);drift.value.y+=dt*.15
-    tint.value.copy(haze.color).lerp(lit.lerpColors(moonlit,white,daylight.value),.17+.28*daylight.value)
+    tint.value.copy(haze.color).lerp(lit.lerpColors(moonlit,white,daylight.value),.12+.14*daylight.value)
     const bank=bankHere(at.x-drift.value.x,at.z-drift.value.y),moist=land.moist(at.x,at.z)
     eye.value.set(moist*(.15+.85*T.MathUtils.smoothstep(bank,.2,.75)),land.high(at.x,at.z),deep.value*(.35+.8*moist)*(.35+1.3*bank))
-    beams.visible=murk.value>.01&&daylight.value<1
+    beams.visible=!spare&&murk.value>.01&&daylight.value<1
     if(beams.visible){
       used=0
       for(const {position,target,intensity} of lamps)if(intensity>0){

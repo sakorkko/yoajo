@@ -2,11 +2,12 @@ import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
-import {attribute,step} from 'three/tsl'
+import {attribute,mix,step,vec3} from 'three/tsl'
 import {landmarkModels} from './landmarks.js'
 import {done,download,preloadTextures} from './loading.js'
 import type {CarName as ParkedCar} from './rides.js'
 import {frost,upturned} from './season.js'
+import {damp,dim} from './wetness.js'
 
 preloadTextures()
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -32,6 +33,9 @@ scultaMaterial.emissiveNode=attribute<'vec3'>('glow','vec3')
 export const rideMaterial=scultaMaterial.clone()
 // Nor on the vehicles' windows, the only parts this smooth.
 frost(scultaMaterial,upturned.mul(step(.1,pbrAttr.x)))
+// Rain darkens roofs and other flat tops and makes them shine.
+scultaMaterial.colorNode=vec3(mix(1,dim,upturned))
+scultaMaterial.roughnessNode=mix(pbrAttr.x,pbrAttr.x.min(.4),damp.mul(upturned))
 
 const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow','dry_hay'])
 const noKeep=new Set<string>()

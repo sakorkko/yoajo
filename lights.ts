@@ -4,6 +4,8 @@ import type {Vehicle} from './driving.js'
 import {daylight,fade,night} from './daytime.js'
 import {bounds,paint} from './stage.js'
 import type {Contact} from './trails.js'
+import {winter} from './season.js'
+import {wet} from './weather.js'
 
 // Right-hand headlamp and tail-lamp centres of each car the player can drive, in glb space.
 const lampsAt={
@@ -182,7 +184,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
         shown.intensity=light.intensity*(1-daylight.value)*T.MathUtils.smoothstep(order[near.length].d-d,0,6)
       }
       red.opacity=braking?.9:.38
-      for(const tail of tails)tail.intensity=braking?4:1.2
+      for(const tail of tails)tail.intensity=(braking?4:1.2)*(1-.7*Math.max(daylight.value,winter?0:wet.value))
     }
   }
 }

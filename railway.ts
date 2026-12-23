@@ -7,6 +7,7 @@ import {handover} from './strips.js'
 import {paint} from './stage.js'
 import {frost} from './season.js'
 import type {Deck,Solid} from './collide.js'
+import {rinse} from './wetness.js'
 import town from './town.js'
 
 // The Oulu–Rovaniemi railway past Tervola station: the main line south to north, its siding and the yard track as in OSM.
@@ -99,7 +100,7 @@ export function addRailway(scene:T.Scene){
   // Ballast and sleepers are one repeating texture, 5.2 m across and two sleepers long.
   let seed=11
   const random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  const stones=new T.MeshStandardMaterial({roughness:.95,side:T.DoubleSide,map:paint(512,128,(c,w,h)=>{
+  const stones=rinse(new T.MeshStandardNodeMaterial({roughness:.95,side:T.DoubleSide,map:paint(512,128,(c,w,h)=>{
     c.fillStyle='#5b5650';c.fillRect(0,0,w,h)
     for(let i=0;i<5200;i++){
       const g=60+random()*70|0
@@ -107,7 +108,7 @@ export function addRailway(scene:T.Scene){
     }
     c.fillStyle='#98958c'
     for(const y of [18,82])c.fillRect(w*.26,y,w*.48,27)
-  })})
+  })}),.75)
   frost(stones,float(.72))
   const steel=new T.MeshStandardMaterial({color:0x80807f,metalness:.5,roughness:.4,side:T.DoubleSide})
   const buffer=()=>({pos:[] as number[],uv:[] as number[],indices:[] as number[]})
@@ -196,7 +197,7 @@ export function addRailway(scene:T.Scene){
     if(out>5)beam(galv,track(7.1),track(5.75),.03,.03)
   })
   for(const {geo,color,poses} of batches.values()){
-    const material=new T.MeshStandardMaterial({color,roughness:.8,metalness:color===galv?.3:0})
+    const material=rinse(new T.MeshStandardNodeMaterial({color,roughness:.8,metalness:color===galv?.3:0}))
     if(color===concrete)frost(material)
     const mesh=new T.InstancedMesh(geo,material,poses.length)
     poses.forEach((m,i)=>mesh.setMatrixAt(i,m))

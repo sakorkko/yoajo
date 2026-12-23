@@ -412,6 +412,7 @@ setting('traffic',withTraffic,setTraffic)
 setTraffic(withTraffic)
 function setPerf(on:boolean){
   perf=on
+  // Weather leaves out by itself what costs most: rain and mist and the lamps' smears on wet roads are told of `perf`.
   plants.group.visible=!on
   // The shadows are neither updated nor seen. A sun that casts none would recompile every material.
   sky.sun.shadow.autoUpdate=!on;sky.sun.shadow.intensity=+!on
@@ -1132,7 +1133,7 @@ function render(dt:number){
   const contacts=model.contacts()
   const skidding=v.ride.smokes&&mounted&&!tuning&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
   lightning(dt,camera);sky.update(camera,dt);carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
-  drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking)
+  drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,perf)
   if(!tuning)secrets(dt)
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
@@ -1140,8 +1141,8 @@ function render(dt:number){
   syncLamps();shine(pool.spots)
   // These two follow the camera, which falls from far above on arrival.
   arrival.draw(camera,focus,scene.fog as T.FogExp2,()=>{
-    moveMist(dt,camera.position,p.y,pool.spots,drivers.cars)
-    fallRain(camera,mounted&&!tuning&&view===2&&!arrival.on,dt)
+    moveMist(dt,camera.position,p.y,pool.spots,drivers.cars,perf)
+    fallRain(camera,mounted&&!tuning&&view===2&&!arrival.on,dt,perf)
     draw()
   })
 }

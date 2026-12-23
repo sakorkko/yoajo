@@ -79,7 +79,7 @@ function heights(){
     },
   }
 }
-/** Puts the rain in the scene, lit by the headlights as `beam` has them, the current ride's `rear` lamps and the street lamps, and returns what moves it on each frame, once the camera and the lamps are in place. With `lens` the camera looks out from the vehicle itself, and drops land on it. */
+/** Puts the rain in the scene, lit by the headlights as `beam` has them, the current ride's `rear` lamps and the street lamps, and returns what moves it on each frame, once the camera and the lamps are in place. With `lens` the camera looks out from the vehicle itself, and drops land on it; `spare` leaves out most of the rest. */
 export function createRain(scene:T.Scene,streetLamps:T.Vector3[],rear:T.PointLight[]){
   const ground=heights(),sky=uniform((scene.fog as T.FogExp2).color)
   // `fallen` is how far the rain has come down, `speed` how fast, and `motion` is the camera's own speed.
@@ -219,14 +219,14 @@ export function createRain(scene:T.Scene,streetLamps:T.Vector3[],rear:T.PointLig
       to.color.value.set(color.r,color.g,color.b).multiplyScalar(SCATTER*intensity*(1-daylight.value)*T.MathUtils.smoothstep(Math.sqrt(fifth)-Math.sqrt(d),0,6))
     })
   }
-  return (camera:T.PerspectiveCamera,lens:boolean,dt:number)=>{
-    const {position:p}=camera,hard=rain.value,on=hard>.004
+  return (camera:T.PerspectiveCamera,lens:boolean,dt:number,spare:boolean)=>{
+    const {position:p}=camera,hard=rain.value,on=hard>.004,few=spare?.4:1
     moved.subVectors(p,was);was.copy(p)
     // From high up the sheets would be seen to cut into the ground, and the splashes not at all.
     low.value=on?1-T.MathUtils.smoothstep(p.y-altitude(p.x,p.z),14,32):0
     falling.mesh.visible=on
     splashes.mesh.visible=low.value>0
-    sheets.mesh.visible=hard>.6&&low.value>0
+    sheets.mesh.visible=!spare&&hard>.6&&low.value>0
     drops.mesh.visible=on&&lens
     if(!on)return
     clock.value+=dt
@@ -238,8 +238,8 @@ export function createRain(scene:T.Scene,streetLamps:T.Vector3[],rear:T.PointLig
     if(dt&&moved.length()/dt<90)motion.value.lerp(moved.divideScalar(dt),1-Math.exp(-dt*12))
     speed.value.set(wind.value**2*7*(.6+.5*gustAt(p.x,p.z)),-4.5-4.5*hard,Math.sin(clock.value*.23)*.7*wind.value)
     fallen.value.addScaledVector(speed.value,dt)
-    falling.quad.instanceCount=Math.ceil(STREAKS*hard**.8)
-    splashes.quad.instanceCount=Math.ceil(SPLASHES*hard)
+    falling.quad.instanceCount=Math.ceil(STREAKS*hard**.8*few)
+    splashes.quad.instanceCount=Math.ceil(SPLASHES*hard*few)
     ground.update(p.x+look.x*4,p.z+look.z*4)
     choose(p.x+look.x*7,p.y,p.z+look.z*7)
     for(const {light,at,color,reach} of points)if(light){

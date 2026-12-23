@@ -4,6 +4,7 @@ import { altitude } from './elevation.js'
 import { drop } from './levels.js'
 import { frost } from './season.js'
 import { paint } from './stage.js'
+import { rinse } from './wetness.js'
 import type { Solid } from './collide.js'
 
 // Tervolan keskusurheilukenttä (400 m Novotan M track, grass soccer pitch, stands, dugouts,
@@ -512,7 +513,7 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   pitchMat.emissiveNode = texture(pitchSpill, uv()).rgb.mul(diffuseColor.rgb).mul(0.65)
   scene.add(localGridMesh(track, -53, 53, -36, 36, 36, 24, -0.766, pitchMat))
 
-  const yardMat = new THREE.MeshStandardMaterial({
+  const yardMat = new THREE.MeshStandardNodeMaterial({
     map: yardTexture('#535552'), roughness: 0.88, side: THREE.DoubleSide,
   })
   scene.add(polySurfaceMesh([YARD_POLY, MAIN_YARD_POLY], -0.674, yardMat))
@@ -521,8 +522,8 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   const fieldMat = new THREE.MeshStandardNodeMaterial({ map: fieldTexture(), roughness: 0.92, side: THREE.DoubleSide })
   fieldMat.emissiveNode = texture(floodSpillTexture(-FU, FU, FN0, FN1, FIELD_MASTS.map(([u, n]) => [u, n])), uv()).rgb.mul(diffuseColor.rgb).mul(0.7)
   scene.add(localGridMesh(field, -FU, FU, FN0, FN1, 30, 42, -0.7, fieldMat))
-  const futsalMat = new THREE.MeshStandardMaterial({ map: futsalTexture(), roughness: 0.9 })
-  const sandMat = new THREE.MeshStandardMaterial({ map: yardTexture('#b3a07c'), roughness: 0.95 })
+  const futsalMat = new THREE.MeshStandardNodeMaterial({ map: futsalTexture(), roughness: 0.9 })
+  const sandMat = new THREE.MeshStandardNodeMaterial({ map: yardTexture('#b3a07c'), roughness: 0.95 })
   scene.add(localGridMesh(futsal, -10.45, 10.45, -6, 6, 6, 4, -0.7, futsalMat))
   scene.add(polySurfaceMesh([PLAYGROUND], -0.7, sandMat))
 
@@ -533,6 +534,8 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   const solidMat = new THREE.MeshStandardMaterial({ roughness: 0.85 })
   const glowMat = new THREE.MeshBasicMaterial({ color: 0xfff4d8 })
   for (const material of [trackMat, pitchMat, yardMat, fieldMat, futsalMat, sandMat, metalMat, solidMat]) frost(material)
+  for (const material of [trackMat, yardMat, futsalMat]) rinse(material)
+  for (const material of [pitchMat, fieldMat, sandMat]) rinse(material, .8)
   const batches = new Map<string, { geo: THREE.BufferGeometry, mat: THREE.Material, items: [THREE.Matrix4, number][], shadow: boolean }>()
   const dummy = new THREE.Object3D()
   const color = new THREE.Color()

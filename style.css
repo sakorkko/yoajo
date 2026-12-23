@@ -398,7 +398,23 @@ dialog summary:hover,details[open]>summary{color:var(--accent)}
 @media(prefers-reduced-motion:reduce){#drift,#drift.on{transition:none}}
 
 /* The graphics screen: a panel beside the running game. */
-#graphics{--line:1px solid #6b94aa70;position:fixed;z-index:1;right:calc(var(--pad) + env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:372px;max-height:calc(100dvh - 24px);display:grid;gap:9px;padding:14px 18px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#6b94aa70 transparent;background:#0b1124e0;border:var(--line);border-radius:14px;box-shadow:0 6px 24px #0006;backdrop-filter:blur(10px);touch-action:pan-y}
+#graphics{--line:1px solid #6b94aa70;position:fixed;z-index:1;right:calc(var(--pad) + env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:372px;max-height:calc(100dvh - 24px);display:flex;flex-direction:column;gap:9px;padding:14px 18px;background:#0b1124e0;border:var(--line);border-radius:14px;box-shadow:0 6px 24px #0006;backdrop-filter:blur(10px);touch-action:pan-y}
+#graphicsList{flex:1;min-height:0;margin-right:-12px;padding:2px 12px 2px 2px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#6b94aa70 transparent}
+#graphicsList p{margin:0 0 6px;font-size:14px;font-weight:700}
+#styles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;min-width:0;margin:0 0 12px;padding:0;border:0}
+#styles label{position:relative;cursor:pointer}#styles input{position:absolute;opacity:0}
+#styles span{display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:1.15;text-align:center;color:#bdcada;hyphens:manual}
+#styles span::before{content:'';width:100%;aspect-ratio:16/10;margin-bottom:4px;border-radius:6px;background:url(/styles.avif) calc(var(--n)*100%/6) 0/700% 100%}
+#styles :checked+span{color:white}#styles :checked+span::before{outline:2px solid var(--accent);outline-offset:1px}
+#styles :focus-visible{outline:0}#styles :focus-visible+span::before{outline:2px solid white;outline-offset:2px}
+#styles label:nth-child(2){--n:1}
+#styles label:nth-child(3){--n:2}
+#styles label:nth-child(4){--n:3}
+#styles label:nth-child(5){--n:4}
+#styles label:nth-child(6){--n:5}
+#styles label:nth-child(7){--n:6}
+/* The bars of a picture as wide as a cinema's, under the gauges. */
+:root:has(>.bars){background:#000}.bars #world{clip-path:inset(clamp(0px,50dvh - 100vw/4.78,16dvh) 0)}
 #graphics h1{margin:0;font-size:34px;text-transform:uppercase}
 #graphics :focus-visible{outline:2px solid white;outline-offset:2px}
 #graphics .choice :focus-visible{outline:0}

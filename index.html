@@ -103,8 +103,12 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
   <div class="now"><b id="rate"></b><span>FPS</span><span id="spare"></span></div>
   <canvas id="frames"></canvas>
   <dl><div><dt data-i18n="average">Keskiarvo</dt><dd data-figure="average"></dd></div><div><dt data-i18n="slowest">Hitain 1 %</dt><dd data-figure="slowest"></dd></div><div><dt data-i18n="cpu">Suoritin</dt><dd data-figure="cpu"></dd></div><div><dt data-i18n="gpu">Näytönohjain</dt><dd data-figure="gpu"></dd></div><div><dt data-i18n="size">Kuva</dt><dd data-figure="size"></dd></div><div><dt data-i18n="calls">Piirtokutsut</dt><dd data-figure="calls"></dd></div><div><dt data-i18n="triangles">Kolmiot</dt><dd data-figure="triangles"></dd></div></dl>
+  <div id="graphicsList">
+  <p data-i18n="pictureStyle">Kuvan tyyli</p>
+  <fieldset id="styles" aria-label="Kuvan tyyli" data-i18n-aria="pictureStyle"></fieldset>
   <fieldset id="preset" class="choice" aria-label="Laatu" data-i18n-aria="presets"></fieldset>
   <div id="graphicsRows"></div>
+  </div>
   <button id="fromGraphics" data-i18n="toMenu">Takaisin valikkoon</button>
 </section>
 <div id="loading"><div><div class="logo"><i></i>TERVOLA</div><div class="town" data-i18n="latitude">SUOMI &nbsp; / &nbsp; 66°05′ P</div><div id="bar"><i></i></div><div id="status"><span data-i18n="loading">Ladataan</span><span></span></div></div></div>

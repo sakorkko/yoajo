@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {download, stamp} from './card.js'
+import {look} from './graphics.js'
 import {apply, decimal, put} from './i18n.js'
 
 export type PhotoDeps = {
@@ -19,6 +20,17 @@ const LOOK_SENS = .0042, TOUCH_LOOK = .005, TOUCH_PAN = .045
 const PINCH_FOV = .11, WHEEL_FOV = .028
 const FOV_MIN = 18, FOV_MAX = 100, ROLL_MAX = 45, EXP_MIN = .4, EXP_MAX = 2.4
 const {clamp, damp, degToRad} = T.MathUtils
+
+/** The picture as it is on the screen, with the cinema's bars if they are on. */
+function framed(canvas: HTMLCanvasElement) {
+  if (!look.bars) return canvas
+  const {width, height} = canvas, copy = document.createElement('canvas'), c = copy.getContext('2d')!
+  const bar = clamp(height / 2 - width / 4.78, 0, height * .16)
+  copy.width = width; copy.height = height
+  c.fillRect(0, 0, width, height)
+  c.drawImage(canvas, 0, bar, width, height - 2 * bar, 0, bar, width, height - 2 * bar)
+  return copy
+}
 
 export function createPhoto(deps: PhotoDeps) {
   const touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
@@ -82,7 +94,7 @@ export function createPhoto(deps: PhotoDeps) {
       clearTimeout(saveTimer)
       saveTimer = window.setTimeout(() => put(saveBtn, 'save'), 1400)
     }
-    deps.canvas.toBlob(blob => {
+    framed(deps.canvas).toBlob(blob => {
       if (!blob) { done('error'); return }
       if (touch && typeof navigator.canShare === 'function') {
         const file = new File([blob], name, {type: 'image/png'})

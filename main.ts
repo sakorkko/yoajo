@@ -26,8 +26,8 @@ import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
 import {createMode} from './mode.js'
-import {connect,graphics,scale,sight} from './graphics.js'
-import {createUpscaler} from './fsr.js'
+import {connect,graphics,sight} from './graphics.js'
+import {createPicture} from './picture.js'
 import {createGraphicsScreen} from './graphicsScreen.js'
 import {nearby} from './nearby.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
@@ -203,13 +203,13 @@ scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpd
 // The far corners of a wide view lie well past camera.far.
 const attachNear=nearby(scene,()=>1.7*sight())
 const arrival=createArrival(el('space'),streetLamps.map(lamp=>lamp.foot))
-const show=createUpscaler(renderer)
+const picture=createPicture(renderer,scene,camera)
 // Draws the trains, once they are loaded.
 let drawTrains=()=>{}
 function draw(){
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
   const eye=arrival.on?v.pos:camera.position
-  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);drawTrains();show(scene,camera,scale())
+  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);drawTrains();picture.draw(arrival.landed)
 }
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
@@ -307,7 +307,7 @@ async function buildRide(p:Parked,warm:boolean){
       if(seen.has(key))return
       seen.add(key);o.frustumCulled=false;culled.push(o)
     })
-    await renderer.compileAsync(scene,camera)
+    await picture.compile()
     for(const o of culled)o.frustumCulled=true
     for(const o of shown)o.visible=false
     created.group.visible=false;created.group.position.y=prevY
@@ -1168,9 +1168,9 @@ scene.traverseVisible(o=>{
   if(seen.has(key))return
   seen.add(key);o.frustumCulled=false;culled.push(o)
 })
-await renderer.compileAsync(scene,camera)
+await picture.compile()
 // The shadows' pipelines are only made by drawing them.
-show(scene,camera,scale())
+picture.draw()
 for(const o of culled)o.frustumCulled=true
 for(const o of hidden)o.visible=false
 let last=performance.now()

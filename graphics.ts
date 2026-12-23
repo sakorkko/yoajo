@@ -32,11 +32,22 @@ export const settings={
     name:'sight',weight:'moderate',choices:{short:'short',full:'long'},low:'short',medium:'full',high:'full',
     apply({camera}){camera.far=sight();camera.updateProjectionMatrix()},
   }),
+  glow:setting({name:'glow',weight:'slight',choices:{off:'off',on:'on'},low:'off',medium:'on',high:'on'}),
   weather:setting({name:'weatherFx',weight:'moderate',choices:{light:'few',full:'all'},low:'light',medium:'full',high:'full'}),
 }
 export type SettingName=keyof typeof settings
 export const names=Object.keys(settings) as SettingName[]
 type Choices={[N in SettingName]:keyof (typeof settings)[N]['choices']}
+
+/** The picture styles, in the order they are shown. look.ts says what each one does; no preset changes the player's. */
+export const styles={natural:'styleNatural',own:'styleOwn',cinema:'styleCinema',film:'styleFilm',noir:'styleNoir',camcorder:'styleCamcorder',all:'styleAll'} satisfies Record<string,Key>
+export type Style=keyof typeof styles
+const isStyle=(name:string|null):name is Style=>name!==null&&name in styles
+const saved=localStorage.getItem('yoajo.style')
+/** The picture style, and whether bars make the picture as wide as a cinema's. */
+export const look={style:isStyle(saved)?saved:'natural' as Style,bars:localStorage.getItem('yoajo.bars')==='true'}
+export function chooseStyle(name:string){if(isStyle(name))localStorage.setItem('yoajo.style',look.style=name)}
+export function chooseBars(on:boolean){look.bars=on;localStorage.setItem('yoajo.bars',String(on))}
 
 const KEY='yoajo.graphics',FOUND='yoajo.graphics.auto',OLD='yoajo.perf'
 const choicesOf=(preset:Preset)=>Object.fromEntries(names.map(name=>[name,settings[name][preset]])) as Choices

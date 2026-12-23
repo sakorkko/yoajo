@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { firings } from './firings.js'
-import { createAudio, flutter, sigh, surfaceMix, weatherMix } from './audio.js'
+import { createAudio, flutter, sigh, surfaceMix } from './audio.js'
 
 test('rolling has at most one texture over it, and every surface its own', () => {
   const textures = (...args: Parameters<typeof surfaceMix>) => { const { studs, crunch } = surfaceMix(...args); return [studs > 0, crunch > 0] }
@@ -8,17 +8,6 @@ test('rolling has at most one texture over it, and every surface its own', () =>
   expect(textures('road', true, 20)).toEqual([true, false])
   expect(textures('ice', true, 20)).toEqual([true, false])
   expect(textures('snow', true, 20)).toEqual([false, true])
-})
-
-test('weatherMix drives blizzard wind and fog low-pass without affecting summer', () => {
-  expect(weatherMix(.4, .0046, true)).toEqual({ wind: 0, fog: 0 })
-  expect(weatherMix(4.2, .0115, false)).toEqual({ wind: 0, fog: 0 })
-  const blizzard = weatherMix(4.2, .0115, true)
-  const fog = weatherMix(.4, .0135, true)
-  expect(blizzard.wind).toBeCloseTo(1, 5)
-  expect(fog.wind).toBe(0)
-  expect(fog.fog).toBeCloseTo(1, 5)
-  expect(fog.fog).toBeGreaterThan(blizzard.fog)
 })
 
 test('firings cuts a recording at every knock and lines up six that match', () => {
@@ -53,7 +42,7 @@ test('a sigh is one breath, longer on a lift than on an upshift', () => {
 })
 
 test('the whistle does not outlive a change of ride', async () => {
-  const rate = 48000, audio = new OfflineAudioContext(1, 1.6 * rate, rate), sounds = createAudio(audio)
+  const rate = 48000, audio = new OfflineAudioContext(1, 1.6 * rate, rate), sounds = createAudio(audio, audio.destination)
   const step = (vehicle: 'w124' | 'trike', throttle: boolean) => sounds.update({ rpm: throttle ? 1 : 0, speed: 0, throttle, slip: 0, gear: 1, muted: false, vehicle, winter: false })
   step('w124', true)
   for (let i = 1; i < 90; i++) audio.suspend(i / 60).then(() => {

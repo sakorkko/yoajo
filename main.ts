@@ -179,7 +179,7 @@ const lamps=streets(scene,models,{streetLamps,guardRails,power,mailboxes},floor.
 scenery(scene,models,bays)
 addYards(scene,models,yardProps)
 addSigns(scene,signArt)
-const plants=addPlants(scene,trees,plantArt)
+const plants=addPlants(scene,trees,plantArt,floor.under)
 addKuksa(scene,floor.maps.grass_ground)
 addPalju(scene,models)
 addGraves(scene,graves)

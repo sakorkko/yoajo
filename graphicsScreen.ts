@@ -53,6 +53,8 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
     showStyle(look.style);showBars(look.bars?'on':'off');document.body.classList.toggle('bars',look.bars)
     const now=preset()??'own'
     showPreset(automatic?'auto':now);for(const row of rows)row()
+    // The game's own style has no glow to spend time on.
+    el('graphicsRows').querySelector<HTMLElement>('[data-i18n-aria=glow]')!.hidden=look.style==='own'
     // Which one the game has picked.
     for(const input of el('preset').querySelectorAll('input'))input.classList.toggle('picked',automatic&&input.value===now)
   }

@@ -404,7 +404,7 @@ dialog summary:hover,details[open]>summary{color:var(--accent)}
 #styles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;min-width:0;margin:0 0 12px;padding:0;border:0}
 #styles label{position:relative;cursor:pointer}#styles input{position:absolute;opacity:0}
 #styles span{display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:1.15;text-align:center;color:#bdcada;hyphens:manual}
-#styles span::before{content:'';width:100%;aspect-ratio:16/10;margin-bottom:4px;border-radius:6px;background:url(/styles.avif) calc(var(--n)*100%/6) 0/700% 100%}
+#styles span::before{content:'';width:100%;aspect-ratio:16/10;margin-bottom:4px;border-radius:6px;background:url(/styles.avif) calc(var(--n,0)*100%/6) 0/700% 100%}
 #styles :checked+span{color:white}#styles :checked+span::before{outline:2px solid var(--accent);outline-offset:1px}
 #styles :focus-visible{outline:0}#styles :focus-visible+span::before{outline:2px solid white;outline-offset:2px}
 #styles label:nth-child(2){--n:1}
@@ -438,7 +438,7 @@ dialog summary:hover,details[open]>summary{color:var(--accent)}
 #graphics>button{min-height:42px;border-radius:8px}
 #toGraphics{margin:10px 0 4px}
 @media(max-width:550px){
- #graphics{top:auto;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));left:calc(12px + env(safe-area-inset-left));width:auto;max-height:56dvh;transform:none;padding:12px 14px;gap:8px}
+ #graphics{top:auto;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));left:calc(12px + env(safe-area-inset-left));width:auto;max-height:62dvh;transform:none;padding:12px 14px;gap:8px}
  #graphics h1{display:none}#rate{font-size:46px}#frames{height:58px}
  #graphics dl{order:1}#graphics>button{order:2}
 }

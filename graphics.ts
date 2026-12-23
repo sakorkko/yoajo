@@ -9,21 +9,21 @@ import type {Key} from './i18n.js'
 export type Game={sun:DirectionalLight,camera:PerspectiveCamera,plants:{grow(far:boolean):void,group:{visible:boolean}}}
 export const presets=['low','medium','high'] as const
 export type Preset=typeof presets[number]
-/** `weight` says how much of a frame the setting takes at its most. */
+/** `weight` says how much of a frame the setting takes at its most, as measured, or saves. */
 type Setting<C extends string>=Record<Preset,NoInfer<C>>&{name:Key,weight:Key,choices:Record<C,Key>,apply?(game:Game,choice:NoInfer<C>):void}
 const setting=<C extends string>(s:Setting<C>)=>s
 
 export const settings={
   // The names are FSR's own; `scale` below has the numbers.
-  fsr:setting({name:'fsr',weight:'heavy',choices:{off:'off',ultra:'ultra',quality:'quality',balanced:'balanced',performance:'performance'},low:'quality',medium:'off',high:'off'}),
+  fsr:setting({name:'fsr',weight:'relief',choices:{off:'off',ultra:'ultra',quality:'quality',balanced:'balanced',performance:'performance'},low:'quality',medium:'ultra',high:'off'}),
   // One size of map for all, since a smaller one saves next to nothing and changing it breaks three.js's bindings.
   shadows:setting({
-    name:'shadows',weight:'heavy',choices:{off:'off',on:'on'},low:'off',medium:'on',high:'on',
+    name:'shadows',weight:'moderate',choices:{off:'off',on:'on'},low:'off',medium:'on',high:'on',
     // The light goes on casting them, unseen: one that casts none would recompile every material.
     apply({sun:{shadow}},choice){shadow.autoUpdate=choice==='on';shadow.intensity=+shadow.autoUpdate},
   }),
   plants:setting({
-    name:'plants',weight:'heavy',choices:{off:'off',near:'nearby',full:'all'},low:'off',medium:'near',high:'full',
+    name:'plants',weight:'moderate',choices:{off:'off',near:'nearby',full:'all'},low:'off',medium:'near',high:'full',
     apply({plants},choice){plants.group.visible=choice!=='off';plants.grow(choice==='full')},
   }),
   view:setting({

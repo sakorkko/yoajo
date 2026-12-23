@@ -515,7 +515,9 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   // === 4. BEAM BRIDGES OVER KAISAJOKI ===
   for(const {f,half,wide,piers,legs,pickets,top,tint,dashes,line,paint,joins,posts,wooden} of beams){
     const mid=top(0),pitch=-Math.atan2(top(half)-top(-half),2*half),length=2*half+.6
-    asphaltStrip(f,-half-.6,half+.6,24,wide-.35,s=>top(s)+roadLift,tint,dashes,line,paint,0)
+    // Where gravel meets the deck, the concrete runs on over the ground until it overlaps the road.
+    const on=wooden?1.6:.6
+    asphaltStrip(f,-half-on,half+on,24,wide-.35,s=>(wooden&&Math.abs(s)>half?Math.max(top(s),altitude(...toWorld(f,s,0))-drop.paving):top(s))+roadLift,tint,dashes,line,paint,0)
     addBox(f,0,0,mid-.27,length,.5,2*wide-.1,concrete,0,pitch)
     addBox(f,0,0,mid-.8,length,.8,1.3*wide,concreteDark,0,pitch)
     for(const s of piers){

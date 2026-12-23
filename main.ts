@@ -53,6 +53,7 @@ import {addReindeer,addSmoke} from './nightlife.js'
 import {lighting} from './lights.js'
 import {atmosphere,windSpeed} from './atmosphere.js'
 import {trails} from './trails.js'
+import {addMist} from './mist.js'
 import {createSnowFx} from './snowfx.js'
 import * as driving from './driving.js'
 import {body as felt} from './pro.js'
@@ -172,6 +173,7 @@ function resize(){
 resize()
 window.addEventListener('resize',resize)
 const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,landPhoto,stripPhoto),addNature(scene,trees,landCover(landPhoto))])
+const moveMist=addMist(scene,trees)
 await loaded(.88,'paving')
 const paving=sideRoads(scene,floor)
 await loaded(.9,'placing')
@@ -1128,6 +1130,7 @@ function render(dt:number){
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
   syncLamps()
+  moveMist(dt,camera.position,p.y,pool.spots,drivers.cars)
   arrival.draw(camera,focus,scene.fog as T.FogExp2,draw)
 }
 // Precompile one representative per unique material/instancing/shadow/vertex layout so every pipeline is ready without walking all 1,800 meshes.

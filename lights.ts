@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {cameraPosition,diffuseColor,distance,float,instancedBufferAttribute,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,smoothstep,texture,vec2,vec4} from 'three/tsl'
+import {cameraPosition,diffuseColor,distance,float,instancedBufferAttribute,materialColor,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,smoothstep,texture,uniform,uv,varying,vec2,vec4} from 'three/tsl'
 import type {Vehicle} from './driving.js'
 import {daylight,fade,night} from './daytime.js'
 import {bounds,paint} from './stage.js'
@@ -17,6 +17,9 @@ const lampsAt={
   'car-van':{head:[.76,.86,-2.34],tail:[.88,1.4,2.46]},
   'car-pickup':{head:[.72,.96,-2.58],tail:[.88,1.16,2.7]},
 }
+
+/** How thick the air is with drops, 0 to 1, in mist, winter fog or rain: how much of a lamp's light shows beside the lamp. mist.ts sets it. */
+export const murk=uniform(0)
 
 /** The lamps of buildings, which `lighting` shows a few at a time: a light in the scene costs every pixel on the screen, however far off it is. Add to these, never to the scene. */
 export const buildingLights:T.PointLight[]=[]
@@ -43,9 +46,14 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
     }
     c.restore()
   })
-  const lampHalo=new T.SpriteNodeMaterial({map:glow,color:0xffc777,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:.75})
-  lampHalo.positionNode=instancedBufferAttribute(new T.InstancedBufferAttribute(haloPos,3))
-  lampHalo.scaleNode=float(6)
+  const lampHalo=new T.SpriteNodeMaterial({color:0xffc777,transparent:true,blending:T.AdditiveBlending,depthWrite:false})
+  const lampAt=instancedBufferAttribute<'vec3'>(new T.InstancedBufferAttribute(haloPos,3))
+  lampHalo.positionNode=lampAt
+  // In mist, fog and rain the lamp blazes and a wide, faint ring of light grows round it. Rings far off are dimmer, or a row of them would run into one.
+  const wide=murk.mul(1.4).add(1),off=uv().sub(.5),inner=off.length().mul(2).oneMinus().max(0)
+  const ring=inner.pow(4).mul(.26).div(varying(distance(cameraPosition,lampAt).mul(.012).add(1))).add(inner.pow(22).mul(.9))
+  lampHalo.scaleNode=wide.mul(6)
+  lampHalo.colorNode=materialColor.mul(texture(glow,off.mul(wide).add(.5).clamp(0,1)).a.mul(.75).add(ring.mul(murk)))
   fade(lampHalo)
   const halos=new T.Sprite(lampHalo)
   halos.count=lamps.length;halos.frustumCulled=false

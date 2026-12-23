@@ -4,7 +4,7 @@ import {abs,attribute,cameraPosition,clamp,dot,exp,float,fract,length,materialCo
 import town from './town.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
-import {night} from './daytime.js'
+import {moonlight,night} from './daytime.js'
 import {buildingLights} from './lights.js'
 import {frost,snow} from './season.js'
 import {houses,type Look} from './houses.js'
@@ -223,7 +223,7 @@ function windowMaterial(interiors:T.Texture){
   const glint=smoothstep(float(.16),float(0),abs(lu.mul(.7).add(lv.mul(.6)).sub(.72))).mul(.038)
   const topSheen=smoothstep(float(0),float(.95),lv).mul(.028)
   const darkBlind=smoothstep(float(.62),float(.65),h2).mul(smoothstep(lv.sub(.02),lv,mix(.44,.80,h1)))
-  const darkEm=vec3(.008,.012,.022).add(skyRefl.mul(mix(.42,1.25,fres))).add(vec3(.055,.082,.130).mul(glint.add(topSheen))).mul(darkBlind.mul(-.32).add(1))
+  const darkEm=vec3(.008,.012,.022).add(skyRefl.mul(mix(.42,1.25,fres))).add(vec3(.055,.082,.130).mul(glint.add(topSheen))).mul(darkBlind.mul(-.32).add(1)).mul(moonlight)
 
   // Lit interiors tinted by vertex colour with brightness variance and procedural curtains/blinds.
   const tex=texture(interiors,uv()).rgb

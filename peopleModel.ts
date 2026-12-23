@@ -4,7 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createPeople,type Passing,type Person} from './people.js'
 import {winter} from './season.js'
 import type {Vehicle} from './driving.js'
-import {lampAt,lampDir} from './signs.js'
+import {lampAt,lampDir} from './lights.js'
 
 // The townspeople's bodies: one jointed figure and one dog, each a single instanced mesh posed in the vertex stage.
 // A figure carries every garment there is; a bit per garment says which of them someone wears, and the rest shrink to nothing.

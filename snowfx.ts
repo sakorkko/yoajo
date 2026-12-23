@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import { cos, dot, exp, float, instancedBufferAttribute, length, mix, sin, smoothstep, uniform, uv, vec3 } from 'three/tsl'
 import { cover, groundHeight, ploughed } from './surfaces.js'
 import { only, winter } from './season.js'
+import { airlight } from './lights.js'
 import type { Vehicle } from './driving.js'
 import type { Contact } from './trails.js'
 
@@ -47,7 +48,7 @@ export function createSnowFx(scene: T.Scene) {
   const fade = smoothstep(0, .06, t).mul(smoothstep(.22, 1, t).oneMinus())
   const delta = pos.sub(uTailPos)
   const tailGlow = exp(dot(delta, delta).mul(-.09)).mul(uTailStr).mul(aMeta.w).clamp(0, .62)
-  mat.colorNode = mix(vec3(.84, .89, .97), uTailCol, tailGlow)
+  mat.colorNode = mix(vec3(.84, .89, .97).mul(airlight(mat.positionNode as T.Node<'vec3'>)), uTailCol, tailGlow)
   mat.opacityNode = puff.mul(wisp).mul(fade).mul(aMeta.z).mul(alive)
 
   const mesh = new T.Sprite(mat)

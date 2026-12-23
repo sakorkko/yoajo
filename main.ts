@@ -40,7 +40,9 @@ import {addSpeedCameras} from './speedCameras.js'
 import {addPalju,paljuFlue} from './palju.js'
 import {bath} from './bath.js'
 import {addEggs} from './eggs.js'
-import {hush} from './eggSounds.js'
+import {ear,hush} from './eggSounds.js'
+import {createWeatherSound} from './weatherSound.js'
+import {rain,strikes,wet,wind} from './weather.js'
 import {drop} from './santa.js'
 import {createPotkuri} from './potkuri.js'
 import {createTractor,parkTractor} from './tractor.js'
@@ -499,7 +501,7 @@ const mode=createMode({
     else audio?.horn(!!v.ride.bulbHorn,false)
   },
   stopHorn:()=>audio?.stopHorn(),
-  leave(){exitPointerLock();audio?.silence();abduction.stop();radioState();lastMap=-1},
+  leave(){exitPointerLock();audio?.silence();weatherSound?.silence();abduction.stop();radioState();lastMap=-1},
 })
 photoBtn.onclick=mode.photo
 // The default sound adds recorded surroundings to the synthesised vehicles; the map panel switches to the classic,
@@ -963,7 +965,7 @@ world.onlostpointercapture=()=>dragging=false
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     keepPlace()
-    audio?.silence()
+    audio?.silence();weatherSound?.silence()
     if(!mode.open&&(started||music))mode.show('map')
   }
 })
@@ -972,8 +974,27 @@ document.addEventListener('visibilitychange',()=>{
 const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked&&(winter||!onGravel(v.pos.x,v.pos.z)),skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>{
   const fog=(scene.fog as T.FogExp2|null)?.density??.0046
-  const wind=winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0
-  return {wind,fog:winter?Math.min(1,Math.max(0,(fog-.0085)/.005))*(1-.75*wind):0}
+  const wind=Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7))
+  return winter?{wind,fog:Math.min(1,Math.max(0,(fog-.0085)/.005))*(1-.75*wind)}:{wind:0,fog:0}
+}
+// The summer's weather has recordings of its own, in both sound styles, that go on around a walker too. They load once
+// a key has started the sound.
+let weatherSound:ReturnType<typeof createWeatherSound>|undefined
+strikes.add(metres=>{if(!muted&&mode.open!=='map')weatherSound?.thunder(metres)})
+function soundWeather(mounted:boolean){
+  if(winter||muted||abduction.dead){weatherSound?.silence();return}
+  if(!weatherSound){
+    if(!audio)return
+    const {audio:context,out}=ear()
+    weatherSound=createWeatherSound(context,out)
+  }
+  const {x,z}=camera.position,at=mounted?v.pos:walker.pos
+  weatherSound.update({
+    rain:rain.value,wet:wet.value,wind:wind.value,x,z,height:mounted?v.height:0,night:1-daylight.value,
+    // A ride that is got into, not onto, has a roof.
+    roof:mounted&&view===2&&v.ride.words.on==='getIn',
+    tyres:mounted&&!v.airborne&&!v.ride.flies&&!v.ride.skis&&cover(at.x,at.z,at.y)==='road'?Math.abs(v.speed):0,
+  })
 }
 
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
@@ -1092,6 +1113,7 @@ function render(dt:number){
     const volume=(mounted?1:idle!)*Math.min(1,4.7/camera.position.distanceTo(p))
     audio?.update({rpm:mounted?engine.rpm:.15,speed:v.speed,throttle:engine.throttle,slip:v.slip,gear:engine.gear,nos:mounted&&v.boost,muted:muted||abduction.dead,vehicle:v.ride.voice,surface:cover(p.x,p.z,p.y),winter,weather:worldWeather(),sled:{soft:v.soft,volume},cues:cues()})
   }
+  if(!tuning)soundWeather(mounted)
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
   softbox.intensity=(tuning?135:42)*(1-.8*daylight.value);softbox.distance=8

@@ -4,9 +4,10 @@ import type {Tree,TreeKind} from './trees.js'
 
 // The land along the roads out of the town, in strips: east along Lehmikummuntie and then south along Kivalontie, and the
 // loop from the town over the dam at Ossauskoski and back: Nelostie, Itäpuolentie, its way up to the dam, and the road over
-// the dam; and Kuurnantie in Loue. Each leg is measured along its road: `u` metres east (south, where `axis` is 1) and `v` metres
-// from the road to the south (east). So the road runs straight down the middle of all its data; only Kuurnantie's runs west of
-// it, to leave room for the island in the river. Where legs meet, their land lies on each other.
+// the dam; Kuurnantie in Loue; and Löylyvaarantie, north from the town to Varejoki and then west, with Forssellintie south from
+// it to a farm. Each leg is measured along its road: `u` metres east (south, where `axis` is 1) and `v` metres from the road to
+// the south (east). So the road runs straight down the middle of all its data; only Kuurnantie's runs west of it, to leave room
+// for the island in the river. Where legs meet, their land lies on each other.
 //
 // NLS Finland Elevation model 10 m, sheets S4243, S4244, S4421, S4422 and T4311, and the Finnish Forest Centre's canopy height model
 // and forest grid, CC BY 4.0; see public/credits.txt.
@@ -16,7 +17,7 @@ const OPEN=240,WEST=2690,NORTH=-2690
 export const EDGE=2805,TOP=-2795
 // Where each leg lies in strips.avif: the column its `from` is at, at 2 m a pixel, and its row of 2*HALF metres; and which
 // of its ends close, as another leg or the town goes on from the rest.
-const sheet=[[0,2],[4120,2],[0,0],[0,1],[0,3],[1010,3],[2620,3]],shut=[[0,0],[1,1],[0,1],[0,1],[1,1],[1,1],[1,1]]
+const sheet=[[0,2],[4120,2],[0,0],[0,1],[0,3],[1010,3],[2620,3],[3100,3],[3760,3],[4890,3]],shut=[[0,0],[1,1],[0,1],[0,1],[1,1],[1,1],[1,1],[0,0],[1,1],[0,1]]
 // Where a line of [u, place across] points runs, every metre from `from`-400.
 function places(from:number,to:number,points:number[][]){
   const line=new Float64Array(to-from+900)
@@ -37,7 +38,6 @@ export const legs=data.legs.map(({axis,from,to,run,base,road,land,first,woods},n
   return {turned:axis===1,from,to,run,line,way,road,ground,posts,woods,column:sheet[n][0],row:sheet[n][1],shut:shut[n]}
 })
 export type Leg=typeof legs[number]
-const [east,south,nelostie,ita]=legs
 const clamp=(n:number,low:number,high:number)=>n<low?low:n>high?high:n
 const smoothstep=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
 export function across({from,line:middle}:Leg,u:number,line=middle){
@@ -87,9 +87,7 @@ export const spans=data.bridges.map(([[x,z],[u,w]])=>{
   return {x:(x+u)/2,z:(z+w)/2,ux:(u-x)/length,uz:(w-z)/length,half:length/2}
 })
 /** How far the strips' ground has taken over from the town's, 0 to 1. The two overlap along the town's edges. */
-export const handover=(x:number,z:number)=>Math.max(
-  z<-2720?smoothstep(-2720,-2790,z)*(z<-2801?1:smoothstep(320,260,beside(nelostie,x,z))):0,
-  x>2720?smoothstep(2720,2790,x)*(x>2817?1:smoothstep(320,260,beside(z<0?ita:east,x,z))):0)
+export const handover=(x:number,z:number)=>z>=-2720&&x<=2720?0:Math.max(smoothstep(-2720,-2790,z),smoothstep(2720,2790,x))*(z<-2801||x>2817?1:Math.max(...legs.map(leg=>smoothstep(320,260,beside(leg,x,z)))))
 /** The strips' ground with the roads graded into it: level across the carriageway and easing into the land beside it. */
 export function stripAltitude(x:number,z:number){
   // The legs' surveys agree but for the spacing of their posts, so one eases into the next.
@@ -108,8 +106,10 @@ export function stripAltitude(x:number,z:number){
     if(d>-4)h=d>0?Math.min(h,level+.3-.6*Math.min(d,3)):Math.max(h,level-.5+.8*smoothstep(-4,-1,d))
   }
   for(const leg of legs){
-    const u=leg.turned?z:x,v=(leg.turned?x:z)-across(leg,u,leg.way),[a,b]=leg.run
-    if(Math.abs(v)>90||u<a-18||u>b+18)continue
+    const u=leg.turned?z:x,[a,b]=leg.run
+    if(u<a-18||u>b+18)continue
+    const v=(leg.turned?x:z)-across(leg,u,leg.way)
+    if(Math.abs(v)>90)continue
     const slope=across(leg,u+2,leg.way)-across(leg,u-2,leg.way),d=Math.hypot(v/Math.hypot(1,slope/4),Math.max(0,a-u,u-b))
     let graded=smoothstep(18,7,d)
     // An embankment ends at a bridge, level up to its deck and rounded beside it.

@@ -1,5 +1,7 @@
 import {altitude} from './elevation.js'
 import * as T from 'three/webgpu'
+import {farmCars} from './farm.js'
+import {drop} from './levels.js'
 import type {models as loaded} from './models.js'
 import type * as driving from './driving.js'
 import {instance,type Spot} from './parked.js'
@@ -55,14 +57,21 @@ export function scenery(scene:T.Scene,models:typeof loaded,bays:Bay[]){
     dummy.scale.set(w,h,d);record(geometry,color,car)
   }
   const modelMaterial=new Map(fleet.flatMap(name=>models[name].map(p=>[p.geometry,p.material])))
+  // Parked, the lamps are off: only traffic draws the lit lenses.
+  function park(car:Spot&{name:CarName}){
+    ({angle,scale}=car)
+    for(const {geometry,material} of models[car.name])if(!material.name.endsWith('glow'))part(geometry,0,0,0,1,1,1,material.name==='paint'?car.paint:0xffffff,car)
+  }
   for(const bay of bays){
     origin=new T.Vector3(bay.x,altitude(bay.x,bay.z)-.695,bay.z)
     ;({angle,section}=bay);scale=1
     if(!bay.unmarked)part(box,-1.39,.012,0,.074,.016,4.92,0xbdbcb6)
-    if(!bay.car)continue
-    ;({angle,scale}=bay.car)
-    // Parked, the lamps are off: only traffic draws the lit lenses.
-    for(const {geometry,material} of models[bay.car.name])if(!material.name.endsWith('glow'))part(geometry,0,0,0,1,1,1,material.name==='paint'?bay.car.paint:0xffffff,bay.car)
+    if(bay.car)park(bay.car)
+  }
+  for(const [i,car] of farmCars.entries()){
+    origin=new T.Vector3(car.x,altitude(car.x,car.z)-drop.paving,car.z)
+    section=-1-i
+    park(car)
   }
   for(const batch of batches.values())for(const [geometry,instances] of batch){
     const mesh=new T.InstancedMesh(geometry,modelMaterial.get(geometry)??structure,instances.length)

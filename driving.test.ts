@@ -370,6 +370,39 @@ test('one can drive from Nelostie at Loue to the yard at the end of Kuurnantie, 
   expect(pointBlocked(8640,-6560,groundHeight(8640,-6560))).toBe(true)
 })
 
+test('one can drive from Nelostie up Löylyvaarantie, over Varejoki to the farms and on west',()=>{
+  const way=(road:string)=>town.roads.filter(([,name])=>name===road).flatMap(([,,coords])=>coords)
+  const up=way('Löylyvaarantie').filter(([x])=>x>-1500),down=way('Forssellintie')
+  place(-175,-1250);vehicle.angle=-1.1
+  follow(way('Varejoentie').filter(([x])=>x<-175&&x>-318))
+  // The turn is sharp.
+  vehicle.speed=3
+  follow([...up.slice(2),[-1500,-4762]])
+  expect(vehicle.pos.x).toBeLessThan(-1470)
+  // Down over the small bridge into the yard of the farm on the other bank.
+  place(...down[0]);vehicle.angle=-2.9
+  follow(down.slice(1))
+  expect(vehicle.pos.z).toBeGreaterThan(-4245)
+  // The river stops a car beside both bridges, and the land is open round the farms.
+  expect([[352,-3930],[-985,-4348],[-1015,-4468],[-1100,-4200],[-1015,-4800]].map(([x,z])=>pointBlocked(x,z))).toEqual([true,true,false,false,true])
+})
+
+test('a bus fits over both bridges over Varejoki, and a car on every drive of the two farms there',()=>{
+  setWinter(false)
+  mount(rides.bus)
+  for(const [from,...route] of [[[317.8,-4022.8],[382.8,-3960.3],[388.1,-3952.1],[380.9,-3936.6],[367.4,-3921],[350,-3901]],[[-930.4,-4428.8],[-941,-4387.3],[-953.1,-4340.2],[-957.1,-4324.6],[-962.6,-4303.3]]]){
+    const [[x,z]]=route
+    place(from[0],from[1]);vehicle.angle=Math.atan2(x-from[0],from[1]-z)
+    follow(route)
+  }
+  mount(rides.coupe)
+  const shut=town.roads.flatMap(([,,way])=>way.slice(1).flatMap(([x,z],i)=>{
+    const [u,w]=way[i],n=Math.ceil(Math.hypot(x-u,z-w)),angle=Math.atan2(x-u,w-z)
+    return Array.from({length:n},(_,k)=>[u+(x-u)*k/n,w+(z-w)*k/n,angle])
+  })).filter(([x,z,angle])=>x>-1110&&x<-930&&z>-4530&&z<-4200&&blocked(x,z,angle,vehicle,groundHeight(x,z)))
+  expect(shut.map(([x,z])=>[Math.round(x),Math.round(z)])).toEqual([])
+})
+
 test("the dams' railings and walls keep a car on their decks",()=>{
   // From the middle of a deck at full throttle into its side, square on and at a slant: where the car ends up, and how high.
   const ram=(x:number,z:number,angle:number)=>{

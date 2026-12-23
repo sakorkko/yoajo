@@ -317,6 +317,36 @@ const records={
       [4.2,4.75,2.6,1.2,true], // hay
     ],
   },
+  // The two farms by Varejoki; what stands loose there is in farm.ts.
+  'varejoki-talo':{
+    at:['Löylyvaarantie, talo'],
+    solids:[[4.5,13.2,9,10.5],[-13.2,5.2,2.1,2.2,true],[-13.2,17.7,2.1,2.2,true]], // terrace and steps
+  },
+  'varejoki-navetta':{
+    at:['Löylyvaarantie, navetta'],
+    solids:[
+      [46.1,29.9,12.4,7],[46.1,29.9,7,12.4], // slurry pit
+      [8.7,36.9,5.4,5.4], // crib
+    ],
+  },
+  'varejoki-konehalli':{at:['Löylyvaarantie, konehalli']},
+  'varejoki-aitta':{at:['Löylyvaarantie, aitta'],solids:[[9.9,-7.6,4.8,4.8]]}, // grill hut
+  'forssellintie-navetta':{
+    at:['Forssellintie, navetta'],
+    solids:[
+      [27.8,57,12.6,7],[27.8,57,7,12.6],[45,77.3,17,9.6],[45,77.3,9.6,17], // slurry tanks
+      [38,-4.4,3,1.6,true],[41.5,-1.6,3,2,true],[44.9,5,1.6,7,true],[46.9,12,1.6,6,true],[48.2,21.7,.8,15,true], // the dung yards' walls
+      [40.8,37,1.2,8,true],[42,42,1.4,5,true],[38.3,46.6,8,1.5,true],
+    ],
+  },
+  // One can drive in under the roof on its west side.
+  'forssellintie-konehalli':{
+    at:['Forssellintie, konehalli'],open:true,
+    solids:[
+      [12.45,13.6,24.9,13.4],[17,22.3,2.7,2.7],[21,22.3,2.4,2.4], // the hall and its silos
+      [.39,.59,.18,.18],[5.25,.59,.18,.18],[10.11,.59,.18,.18],[14.97,.59,.18,.18],[19.83,.59,.18,.18],[24.69,.59,.18,.18], // posts
+    ],
+  },
   tervolahovi:{
     at:['Tervolahovi'],
     lights:[{at:[8,-5.4,2.8],color:0xffc27a,intensity:26,distance:16,decay:1.6}], // entrance

@@ -188,9 +188,12 @@ scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
 // The far corners of a wide view lie well past camera.far.
 const attachNear=nearby(scene,1.7*camera.far)
-const arrival=createArrival(el<HTMLCanvasElement>('space'),landPhoto,bounds,streetLamps.map(lamp=>lamp.foot))
-arrival.picture()
-function draw(){attachNear(camera.position);plants.sowNear(camera.position);renderer.render(scene,camera)}
+const arrival=createArrival(el('space'),streetLamps.map(lamp=>lamp.foot))
+function draw(){
+  // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
+  const eye=arrival.on?v.pos:camera.position
+  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);renderer.render(scene,camera)
+}
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
@@ -734,7 +737,8 @@ function getRadarBg({x,z}:{x:number,z:number}){
 function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}){
   const c=canvas.getContext('2d')!,{width:w,height:h}=canvas
   const p=walker.active?walker.pos:v.pos,heading=walker.active?walker.yaw:v.angle
-  const scale=full?w/area.w:1.55
+  // Lines and lettering keep their size against the map however large it is drawn.
+  const scale=full?w/area.w:1.55,ink=full?atlas.width/area.w:scale
   c.save()
   c.fillStyle='#080d1f';c.fillRect(0,0,w,h)
   if(full){
@@ -746,8 +750,8 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.globalAlpha=1
     c.lineJoin='round';c.lineCap='round'
     for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
-      c.lineWidth=6/scale;c.strokeStyle='#071423';c.stroke(path)
-      c.lineWidth=3/scale;c.strokeStyle=color;c.stroke(path)
+      c.lineWidth=6/ink;c.strokeStyle='#071423';c.stroke(path)
+      c.lineWidth=3/ink;c.strokeStyle=color;c.stroke(path)
     }
   }else{
     c.translate(w*.5,h*.57);c.rotate(-heading);c.scale(scale,scale)
@@ -755,29 +759,29 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.drawImage(getRadarBg(p),radarAt.x-400,radarAt.z-400)
   }
   if(full){
-    c.fillStyle='white';c.font='800 '+19/scale+'px Barlow'
-    c.lineWidth=4/scale;c.strokeStyle='#111d25'
+    c.fillStyle='white';c.font='800 '+19/ink+'px Barlow'
+    c.lineWidth=4/ink;c.strokeStyle='#111d25'
     for(const [name,x,z] of labels){c.strokeText(name,x,z);c.fillText(name,x,z)}
     for(const [name,x,z] of [[t('keskustieBridge'),1078,-130],[t('kemijokiBridge'),475,158],[t('churches'),798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393],['Veljekset Vaara',1963,-337]] as const){
-      c.fillStyle='#ff5191';c.beginPath();c.arc(x,z,7/scale,0,Math.PI*2);c.stroke();c.fill()
-      c.font='800 '+15/scale+'px Barlow';c.fillStyle='#ffafcd';c.strokeText(name,x+17,z+7);c.fillText(name,x+17,z+7)
+      c.fillStyle='#ff5191';c.beginPath();c.arc(x,z,7/ink,0,Math.PI*2);c.stroke();c.fill()
+      c.font='800 '+15/ink+'px Barlow';c.fillStyle='#ffafcd';c.strokeText(name,x+17,z+7);c.fillText(name,x+17,z+7)
     }
   }
   if(target){
-    c.beginPath();c.arc(target.x,target.z,17/scale,0,Math.PI*2)
-    c.lineWidth=5/scale;c.strokeStyle='#56fff0';c.stroke()
-    c.beginPath();c.arc(target.x,target.z,6/scale,0,Math.PI*2)
+    c.beginPath();c.arc(target.x,target.z,17/ink,0,Math.PI*2)
+    c.lineWidth=5/ink;c.strokeStyle='#56fff0';c.stroke()
+    c.beginPath();c.arc(target.x,target.z,6/ink,0,Math.PI*2)
     c.fillStyle='white';c.fill()
   }
   // Where the player's vehicle stands.
   for(const {pos,angle} of [...walker.active?[v]:[],...strays().filter(p=>owned(p.name))]){
     c.save()
-    c.translate(pos.x,pos.z);c.rotate(angle);c.scale(1/scale,1/scale)
+    c.translate(pos.x,pos.z);c.rotate(angle);c.scale(1/ink,1/ink)
     c.fillStyle='#56fff0';c.strokeStyle='#171526';c.lineWidth=4
     c.fillRect(-7,-13,14,26);c.strokeRect(-7,-13,14,26)
     c.restore()
   }
-  c.translate(p.x,p.z);c.rotate(heading);c.scale(1/scale,1/scale)
+  c.translate(p.x,p.z);c.rotate(heading);c.scale(1/ink,1/ink)
   c.beginPath();c.moveTo(0,-24);c.lineTo(17,17);c.lineTo(0,11);c.lineTo(-17,17);c.closePath()
   c.lineWidth=6;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ff418b';c.fill()
   c.restore()
@@ -805,10 +809,14 @@ function mapPointer(e:MouseEvent){
   const open=!blocked(x,z,dest.street.angle,v)
   if(open){dest.x=x;dest.z=z}
   if(e.type==='click'){
+    // The map as it is now, drawn sharp enough to fill the screen.
+    const picture=document.createElement('canvas')
+    picture.width=Math.round(Math.max(innerWidth,innerHeight*area.w/area.h));picture.height=Math.round(picture.width*area.h/area.w)
+    drawMap(picture,true,dest)
     trial.quit()
     move(dest.x,dest.z)
     if(open)v.pos.set(x,groundHeight(x,z),z)
-    arrival.start()
+    arrival.start(v.pos,v.angle,{picture,box:r,area:{...area}})
     return
   }
   put(help,dest.distance>6&&open?'near':'teleport',dest.street.name,Math.round(Math.hypot(dest.x-(walker.active?walker.pos.x:v.pos.x),dest.z-(walker.active?walker.pos.z:v.pos.z))))
@@ -822,7 +830,7 @@ function setSeason(on:boolean){
   // The yards' snowmobiles are put away for the summer, and so is all that was left on the ice.
   for(const p of strays())if(!on&&p.spot?.winter||icy(p.pos)){p.putBack();carry(p,false)}
   setWinter(on)
-  arrival.picture()
+  void arrival.picture()
   if(stranded)move(v.pos.x,v.pos.z)
 }
 setting('season',winter,setSeason)
@@ -1038,20 +1046,22 @@ function render(dt:number){
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
   syncLamps()
-  arrival.draw(camera,focus,scene.fog as T.FogExp2,dt,draw)
+  arrival.draw(camera,focus,scene.fog as T.FogExp2,draw)
 }
-// Precompile one representative per unique material/instancing/shadow layout so every pipeline is ready without walking all 1,800 meshes.
+// Precompile one representative per unique material/instancing/shadow/vertex layout so every pipeline is ready without walking all 1,800 meshes.
 // Hidden meshes (the other rides, the walker) are shown for the warm-up too; otherwise their first appearance compiles for seconds.
 const culled:T.Object3D[]=[],seen=new Set<string>(),hidden:T.Object3D[]=[]
 scene.traverse(o=>{if(!o.visible&&!(o instanceof T.Light)){hidden.push(o);o.visible=true}})
 scene.traverseVisible(o=>{
   const m=(o as T.Mesh).material as T.Material|undefined
   if(!m||!o.frustumCulled)return
-  const key=`${m.id}:${+('isInstancedMesh' in o)}:${+o.receiveShadow}`
+  const key=[m.id,+('isInstancedMesh' in o),+o.receiveShadow,+o.castShadow,...Object.entries((o as T.Mesh).geometry.attributes).map(([name,{itemSize}])=>name+itemSize)].join(':')
   if(seen.has(key))return
   seen.add(key);o.frustumCulled=false;culled.push(o)
 })
 await renderer.compileAsync(scene,camera)
+// The shadows' pipelines are only made by drawing them.
+renderer.render(scene,camera)
 for(const o of culled)o.frustumCulled=true
 for(const o of hidden)o.visible=false
 // The counter shows the last half second's frame rate and its longest frame, which tells a stutter from a low rate.
@@ -1066,7 +1076,7 @@ function frame(now:number){
   if(mode.open!=='map')render(dt)
   requestAnimationFrame(frame)
 }
-arrival.start()
+arrival.start(v.pos,v.angle)
 frame(last)
 if(location.hash==='#uutta'){
   history.replaceState(null,'',location.pathname+location.search)

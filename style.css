@@ -9,7 +9,11 @@ html,body{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;-w
 body{margin:0;overflow:hidden;user-select:none}
 #world,#space,#hud,#loading{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #hud{background:linear-gradient(#05061577,transparent 24%,transparent 66%,#03041490);pointer-events:none}
-#space{pointer-events:none}
+#space{pointer-events:none;overflow:hidden}
+#space *{position:absolute;top:0;left:0;transform-origin:0 0;will-change:transform,opacity}
+#space div{width:100%;height:100%}
+#space .veil{background:#050a18}
+#space .rim{background:radial-gradient(farthest-corner,#02061600 35%,#020616)}
 #hud{transition:opacity .4s}
 .arriving #hud{opacity:0}
 #hud.off{background:none}

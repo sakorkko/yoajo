@@ -168,8 +168,18 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
     const span=Math.ceil(reach/side)+1,steps=Array.from({length:2*span+1},(_,n)=>n-span)
     const around=steps.flatMap(a=>steps.map(b=>({a,b,gap:Math.hypot(Math.max(0,Math.abs(a)-1),Math.max(0,Math.abs(b)-1))}))).filter(s=>s.gap*side<reach+side).sort((s,t)=>s.gap-t.gap)
     let sown=new Map<number,Float32Array>(),ci=Infinity,cj=0,next=0
-    return (eye:T.Vector3)=>{
+    return (eye:T.Vector3,patient:boolean)=>{
       const i=Math.floor(eye.x/side),j=Math.floor(eye.z/side)
+      // A whole new place takes hundreds of milliseconds, so it is sown for 4 ms a frame before any of it is drawn.
+      if(patient&&(i!==ci||j!==cj)){
+        const t=performance.now()
+        for(const {a,b,gap} of around){
+          const k=key(i+a,j+b)
+          if(gap*side>=reach||sown.has(k))continue
+          if(performance.now()-t>4)return
+          sown.set(k,sow(i+a,j+b))
+        }
+      }
       if(i===ci&&j===cj){
         // Sown ahead, for 2 ms a frame, so that crossing into the next square finds them there.
         for(const t=performance.now();next<around.length&&performance.now()-t<2;next++){
@@ -195,6 +205,6 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
   }
   // The buffers hold the most that any place needs: about 60,000 plants and 21,000 rows. A full one would cut off the outermost squares.
   const near=layer(size,REACH,66000,false,sow,share),far=layer(2*size,FAR,24000,true,sowRows,()=>1)
-  /** Keeps the plants round the camera sown. Hiding `group` stops that. */
-  return {group,sowNear(eye:T.Vector3){if(group.visible){near(eye);far(eye)}}}
+  /** Keeps the plants round the camera sown. Hiding `group` stops that. `patient` spreads a new place over many frames. */
+  return {group,sowNear(eye:T.Vector3,patient:boolean){if(group.visible){near(eye,patient);far(eye,patient)}}}
 }

@@ -950,11 +950,7 @@ document.addEventListener('visibilitychange',()=>{
 
 // What samples.ts pans, triggers and skids by.
 const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked&&(winter||!onGravel(v.pos.x,v.pos.z)),skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
-const worldWeather=()=>{
-  const fog=(scene.fog as T.FogExp2|null)?.density??.0046
-  const wind=winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0
-  return {wind,fog:winter?Math.min(1,Math.max(0,(fog-.0085)/.005))*(1-.75*wind):0}
-}
+const worldWeather=()=>({wind:winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0})
 
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
   cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name
@@ -986,7 +982,6 @@ function render(dt:number){
   // A replay has the roads to itself.
   if(replaying!==!!played){replaying=!!played;drivers.toggle(!replaying&&localStorage.getItem('yoajo.traffic')!=='false')}
   const tuning=mode.open==='garage',mounted=!walker.active
-  const wasAirborne=v.airborne
   let travelled=0,driven=0,engine=v.ride.engine(v,input)
   if(!tuning){
     const left=strays()
@@ -1010,7 +1005,6 @@ function render(dt:number){
         drivers.step(step,v,nearest,undefined,townspeople.crossing,left)
         herd.step(step,v,nearest)
       }
-      if(wasAirborne&&!v.airborne&&!muted)audio?.thump(.65)
       driven=v.pro?felt.wheel*dt:travelled
       engine=v.ride.engine(v,input)
       hud(engine,dt)

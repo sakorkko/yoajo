@@ -72,7 +72,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   const rim=layer(photo,'div','rim'),table=layer(space,'div')
   // The game loads behind a map in the same place, which these would cover.
   photo.hidden=true
-  const cloud=drawClouds(),offset=new T.Vector3(),ahead=new T.Vector3(),rest=new T.Vector3(),up=new T.Vector3(0,1,0),settled=new T.Quaternion(),spot=new T.Vector3()
+  const cloud=drawClouds(),offset=new T.Vector3(),aim=new T.Vector3(),rest=new T.Vector3(),up=new T.Vector3(0,1,0),spot=new T.Vector3()
   let films:Animation[]=[],view=(_:number):View=>({d:0,x:0,z:0,heading:0}),length=0,high=0,low=0,run=0,aimed='',shown='',ready=Promise.resolve()
 
   // Street lamps at night, on a canvas with (x, z) in its corner.
@@ -153,13 +153,13 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
         return
       }
       stop()
-      const w=innerWidth,h=innerHeight,focal=h/2/Math.tan(FOV/2),turned=-Math.atan2(Math.sin(angle),Math.cos(angle))
+      const w=innerWidth,h=innerHeight,focal=h/2/Math.tan(FOV/2),turned=Math.atan2(Math.sin(angle),Math.cos(angle))
       const from:View={d:focal*area.w/w,x:area.x+area.w/2,z:area.z+area.h/2,heading:0}
       ;[high,low]=Math.max(Math.abs(to.x-region.x-region.w/2)-region.w/2,Math.abs(to.z-region.z-region.h/2)-region.h/2)<-500?TOWN:STRIP
       // From here on the dive moves it, and no longer the start's own drift.
       for(const drift of picture.getAnimations())drift.cancel()
       table.append(picture)
-      length=900+285*Math.log(from.d/END)
+      length=900+460*Math.log(from.d/END)
       view=ms=>{
         const k=smoothstep(ms/length,0,1),d=from.d*(END/from.d)**k,off=(1-smoothstep(k,0,.6))*d/from.d
         return {d,x:to.x+(from.x-to.x)*off,z:to.z+(from.z-to.z)*off,heading:lerp(from.heading,turned,1-(1-k)**2)}
@@ -189,8 +189,11 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       if(!films.length){draw();return}
       // The new place is first drawn when the pictures cover the screen.
       if(ms<=0)return
-      const {d,x,z,heading}=view(ms),upright=Math.min(300,view(0).d*.6)
-      rest.copy(camera.position);settled.copy(camera.quaternion);offset.subVectors(rest,p)
+      const {d,x,z,heading}=view(ms),upright=Math.min(low,view(0).d*.6)
+      rest.copy(camera.position);offset.subVectors(rest,p)
+      camera.getWorldDirection(aim).multiplyScalar(12).add(offset)
+      // The whole way the camera stands behind the vehicle as seen on the turning map, so it never rolls.
+      for(const o of [offset,aim])o.applyAxisAngle(up,view(length).heading-heading)
       const close=offset.length(),left=clamp(Math.log(d/END)/Math.log(upright/END),0,1),tilt=1-smoothstep(left,0,1)
       // The last part, on which the camera tilts up, ends where the chase camera is, however far that is behind this vehicle.
       const height=d>upright?Math.min(d,high):close*(upright/close)**left
@@ -198,7 +201,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       spot.set(x,p.y,z).lerp(p,tilt)
       camera.position.copy(offset.divideScalar(close).lerp(up,1-tilt).setLength(height)).add(spot)
       camera.up.set(Math.sin(heading),0,-Math.cos(heading)).lerp(up,tilt)
-      camera.lookAt(spot);camera.quaternion.slerp(settled,tilt**4);camera.up.copy(up)
+      camera.lookAt(spot.addScaledVector(aim,tilt));camera.up.copy(up)
       const {far:reach}=camera
       camera.far=Math.max(reach,1.5*height);camera.updateProjectionMatrix()
       fog.density*=Math.min(1,60/height)

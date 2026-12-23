@@ -377,3 +377,38 @@ dialog summary:hover,details[open]>summary{color:var(--accent)}
  .race{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);padding-bottom:10px}.race #ghost{grid-area:1/2;min-height:44px;gap:6px;margin-left:4px}.race :is(#replay,#replayOld){font-size:11px}
  #trialStart{padding:6px 8px;gap:7px;font-size:12px}#trialStart small{font-size:11px}
 }
+
+/* The best drifts, in the menu under the time trial. */
+#driftBest{grid-column:1/-1;display:flex;gap:12px;margin:0;padding:8px 0 4px;border-top:1px solid #6b94aa30;font-size:12px;line-height:1.3;white-space:nowrap}
+#driftBest span:first-of-type{margin-left:auto}
+#driftBest b{color:white;font-variant-numeric:tabular-nums}
+/* The drift score. driftHud.ts sets its classes and properties. */
+#drift{--ink:white;pointer-events:none;opacity:0;font:italic 800 32px/1 'Barlow Condensed';font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink);transition:opacity .45s}
+#drift.on{opacity:1;transition-duration:.12s}
+#drift i{color:var(--accent)}
+#drift.banked{--ink:var(--accent)}#drift.best{--ink:#ffd166}#drift.lost{--ink:#ff5c7a}
+#drift.lost i{color:inherit}#drift.lost b{text-decoration:line-through .07em}
+/* In the tachometer. */
+#dial #drift{position:absolute;inset:0;display:flex;justify-content:center;align-items:baseline;gap:.2em;padding-top:64.5%;font-size:1.5em}
+#dial #drift i{font-size:.8em}
+#dial #drift svg{overflow:visible}
+#dial #drift path{stroke:white;stroke-width:5;stroke-dasharray:calc(max(var(--angle)*var(--way),0)*.75) 2;filter:drop-shadow(0 0 4px #ffffff99)}
+#dial #drift path:first-child{--way:-1}#dial #drift path:last-child{--way:1}
+#dial :is(small,#odo){transition:opacity .2s}
+#dial:has(#drift.on) :is(small,#odo){opacity:0}
+/* Beside the car. */
+#drift[data-look=tag]{position:absolute;top:0;left:0;font-size:clamp(28px,2.9vw,44px);text-shadow:0 2px 8px #000b,0 0 2px #000}
+#drift[data-look=tag] i{margin-left:.22em;font-size:.72em}
+#drift[data-look=tag]::after{content:'';display:block;height:3px;margin-top:4px;background:var(--accent);box-shadow:0 1px 5px #000a;transform:scaleX(var(--left))}
+#drift[data-look=tag]:not(.on){opacity:0!important}
+#drift[data-look=tag]:is(.banked,.best,.lost)::after{opacity:0}
+/* At the top, with the light on the edges. */
+#drift[data-look=edge]{position:absolute;top:calc(var(--pad) - 6px + env(safe-area-inset-top));left:0;right:0;font-size:clamp(44px,4.9vw,76px);text-align:center;text-shadow:0 2px 12px #000a}
+#drift[data-look=edge] i{margin-left:.2em;font-size:.6em}
+#drift u{display:block;height:3px;width:2.4em;margin:3px auto 0;background:var(--accent);transform:scaleX(var(--left))}
+#drift:is(.banked,.best,.lost) u{opacity:0}
+#drift s{--way:-1;position:fixed;left:0;top:50vh;width:7px;height:64vh;margin-top:-32vh;background:linear-gradient(transparent,var(--accent) 30% 70%,transparent);box-shadow:0 0 26px 3px #56fff066;transform:scaleY(max(var(--angle)*var(--way)*-1,0));transition:transform .08s linear}
+#drift s:last-child{--way:1;left:auto;right:0}
+/* Under the buttons where they reach the middle. */
+@media(max-width:1024px){#drift[data-look=edge]{top:calc(var(--pad) + 50px + env(safe-area-inset-top));font-size:44px}}
+@media(prefers-reduced-motion:reduce){#drift,#drift.on,#drift s,#dial :is(small,#odo){transition:none}}

@@ -18,7 +18,7 @@ export function hush(on:boolean){
   if(context)master.gain.setTargetAtTime(+!on,context.currentTime,.03)
 }
 /** A bell-like note: `at` seconds from now, fading over `fade` seconds. */
-function bell(pitch:number,level:number,at=0,fade=.5){
+export function bell(pitch:number,level:number,at=0,fade=.5){
   const {audio,out}=ear(),from=audio.currentTime+at
   for(const [ratio,share] of [[1,1],[2.76,.35],[5.4,.12]]){
     const tone=audio.createOscillator(),gain=audio.createGain()

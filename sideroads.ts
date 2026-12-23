@@ -318,7 +318,7 @@ export function bankHeight(x:number,z:number){
   return vergeBanks.height(x,z)
 }
 
-export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,grass_ground:turf,'asphalt-worn':worn,gravel:loose,'gravel-packed':packed,woodchips:chips,'gravel-n':grit},cover}:Awaited<ReturnType<typeof ground>>){
+export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,grass_ground:turf,'asphalt-worn':worn,gravel:loose,'gravel-packed':packed,woodchips:chips,'gravel-n':grit},cover,blades}:Awaited<ReturnType<typeof ground>>){
   function vertex(to:Buffer,x:number,z:number,lift:number,color:Rgb,lane:number[],marks=none,bank=0){
     to.pos.push(x,altitude(x,z)+lift,z);to.uv.push(x/8,z/8);to.colors.push(...color);to.lane.push(...lane);to.marks.push(...marks);to.bank.push(bank)
     return to.pos.length/3-1
@@ -428,7 +428,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   const lanes=mix(stones,bed,track.mul(marks.w).mul(.8).add(noise.mul(.25)).clamp()).mul(tint).mul(broad.mul(.15).add(1))
   const gravel=material(ploughed(mix(lanes,vec3(.085,.085,.035),crown)),float(.95),grit,4.3,.8)
   const wood=material(mix(texture(chips,uv().mul(5)).rgb.mul(2.6).mul(tint),white,snow.mul(.9)),float(1))
-  const grass=texture(turf,uv().mul(1.35)).rgb.mul(broad.mul(.2).add(noise.mul(.12)).add(.86)).mul(vec3(.82,.95,.8))
+  const grass=texture(turf,uv().mul(1.35)).rgb.mul(blades).mul(broad.mul(.2).add(noise.mul(.12)).add(.86)).mul(vec3(.82,.95,.8))
   const verges=new T.MeshStandardNodeMaterial({roughness:1,side:T.DoubleSide})
   verges.colorNode=mix(mix(grass,white,snow),cover,smoothstep(-.4,.95,lane.x.add(noise.mul(.15))))
   // The plough leaves a bank along the verge, baked into `bank` so it tapers to zero across junctions.

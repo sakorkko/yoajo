@@ -76,6 +76,7 @@ const named:Record<string,Profile>={
   Urheilukuja:street(4.2),Lossitie:street(3.5,{tint:[.95,.95,.94]}),
   Paakontie:make(lane,{half:2.25}),Romsinvaara:make(lane,{half:2.5,tint:[2.6,2,1.5]}),Asevelitie:lane,
   Paakkolantie:make(regional,{tint:[1.15,1.14,1.12],dashes:[3,12],lines:[3.1,3.1]}),Asemantie:street(6,{tint:mid}),Purotie:street(5,{tint:mid}),Konepajantie:street(5.6,{tint:mid}),
+  Varejoentie:make(regional,{tint:[1.5,1.31,1.28],dashes:[3,9],lines:[3.35,3.35],paint:.45}),Löylyvaarantie:make(gravelRoad,{half:3}),Forssellintie:make(lane,{half:2.3}),
   Kuusikontie:make(lane,{half:3}),Tuunivaarantie:make(lane,{half:2.4}),Kaasilantie:make(lane,{half:2}),
   Annalantie:street(5.2,{tint:mid}),Lainranta:street(4.6,{tint:[1,1,1]}),Hermannintie:street(4.5,{tint:[1,1,1]}),Marjamiehentie:street(5.2,{tint:mid}),Kiviahontie:street(5.6,{tint:mid}),Tervolahovi:street(5,{tint:[1.5,1.45,1.35]}),
 }
@@ -179,6 +180,8 @@ const yards:{surface:'asphalt'|'gravel',tint?:Rgb,coords:[number,number][]}[]=[
   {surface:'asphalt',coords:[[7868,-6812],[7879,-6817],[7888,-6808],[7907,-6790],[7899,-6780],[7885,-6767],[7885,-6759],[7891,-6755],[7880,-6746],[7871,-6758],[7872,-6770],[7868,-6784],[7863,-6788],[7869,-6794]]},
   // The farmyard on Kivalontie with its two drives, from the orthophoto.
   {surface:'gravel',coords:[[10169.2,8534.6],[10186.0,8529.8],[10198.0,8531.6],[10201.0,8536.4],[10202.8,8543.6],[10212.4,8546.4],[10250.8,8547.2],[10250.8,8551.3],[10212.4,8551.0],[10203.4,8551.0],[10202.2,8556.8],[10202.8,8566.4],[10207.6,8569.6],[10250.8,8570.2],[10250.8,8574.8],[10217.2,8574.4],[10204.0,8576.2],[10202.8,8582.0],[10183.6,8582.6],[10168.0,8584.4],[10163.2,8582.0],[10171.6,8571.2],[10178.2,8562.8],[10178.2,8547.2],[10177.0,8542.4],[10168.6,8540.0]]},
+  // The fork before the garage at the end of Kuurnantie, from the orthophoto.
+  {surface:'gravel',coords:[[8568,-6511],[8577,-6507],[8586,-6503.5],[8580,-6500.5],[8576.5,-6498],[8573,-6496],[8571.5,-6502]]},
   // At the dam of Ossauskoski, from the orthophoto: the switchyard, the yard below the power station and the workshop's.
   {surface:'gravel',tint:[1.05,1.02,.97],coords:[[15061.5,-7889.4],[15215.9,-7877.5],[15209.7,-7797],[15055.3,-7808.8]]},
   {surface:'gravel',coords:[[15250,-8005],[15319,-8006],[15320.5,-7984],[15301,-7981],[15277,-7970.5],[15262,-7954],[15254.5,-7936],[15250,-7894],[15241,-7936],[15242.5,-7993]]},

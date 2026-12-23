@@ -1,0 +1,10 @@
+# An old tipping farm trailer with weathered orange sides, 5 m long, on one axle and its drawbar's leg. Z-up metres, origin on the ground in the middle, the drawbar towards +Y.
+def orange(m) = m | mat("orange", color=(0.66,0.25,0.10), roughness=0.75)
+def rust(m) = m | mat("rust", color=(0.33,0.15,0.10), roughness=0.9)
+def tyre(m) = m | mat("tyre", color=(0.06,0.06,0.065), roughness=0.92)
+def side(z) = union([box(0.05,4.6,0.36,at=[(-1.12,0,z),(1.12,0,z)]), box(2.3,0.05,0.36,at=[(0,-2.3,z),(0,2.3,z)])])
+sides = orange(union([side(1.16),side(1.56)]))
+floor = rust(box(2.24,4.6,0.08,at=(0,0,0.96)))
+stakes = rust(union([box(0.07,0.09,0.95,at=(x,y,1.38)) for (x,y) in [(-1.17,-2.3),(-1.17,-0.75),(-1.17,0.75),(-1.17,2.3),(1.17,-2.3),(1.17,-0.75),(1.17,0.75),(1.17,2.3)]] + [box(0.09,0.07,0.95,at=[(-0.4,-2.34,1.38),(0.4,-2.34,1.38),(-0.4,2.34,1.38),(0.4,2.34,1.38)]), box(0.12,5.0,0.16,at=[(-0.45,0.2,0.84),(0.45,0.2,0.84)]), tube([(-0.45,2.6,0.84),(0,3.7,0.62)],r=0.06,segs=6), tube([(0.45,2.6,0.84),(0,3.7,0.62)],r=0.06,segs=6), box(0.08,0.08,0.66,at=(0,3.4,0.33)), box(2.1,0.12,0.12,at=(0,-0.35,0.5)), box(0.12,0.12,0.4,at=[(-0.45,-0.35,0.66),(0.45,-0.35,0.66)])]))
+tyres = tyre(cyl(0.48,0.3,segs=22,axis=x,at=[(-1.02,-0.35,0.48),(1.02,-0.35,0.48)]) | smooth(40))
+hubs = orange(cyl(0.24,0.33,segs=14,axis=x,at=[(-1.02,-0.35,0.48),(1.02,-0.35,0.48)]) | smooth(40))

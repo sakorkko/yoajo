@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {float} from 'three/tsl'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
-import {crossing,underpass} from './ditches.js'
+import {crossings,underpass} from './ditches.js'
 import {handover} from './strips.js'
 import {paint} from './stage.js'
 import {frost} from './season.js'
@@ -51,8 +51,8 @@ const tracks=town.railway.map(coords=>{
     const out=handover(x,z),reach=2+Math.round(6*out),near=rows.slice(Math.max(0,i-reach),i+reach+1),mean=near.reduce((sum,r)=>sum+r.y,0)/near.length+.5*out
     // Under Ossauksentie the ground is dug lower than the bed, or its coarse triangles would show through the ballast.
     const y=Math.hypot(x-underpass.x,z-underpass.z)<60?Math.max(mean,underpass.bed):mean
-    const level=smoothstep(50,10,Math.hypot(x-crossing.x,z-crossing.z))
-    return level?y+(altitude(crossing.x,crossing.z)-drop.paving-.2-y)*level:y
+    const crossing=crossings.find(at=>Math.hypot(x-at.x,z-at.z)<50)
+    return crossing?y+(altitude(crossing.x,crossing.z)-drop.paving-.2-y)*smoothstep(50,10,Math.hypot(x-crossing.x,z-crossing.z)):y
   })
   return rows.map((row,i)=>({...row,y:ys[i]}))
 })
@@ -178,11 +178,10 @@ export function addRailway(scene:T.Scene){
   // The boarded walk across the main line between the two platforms.
   const walk=nearestRow(-625,281)
   beam(0x5d564d,[walk.x-1.9*walk.nx,walk.y+.29,walk.z-1.9*walk.nz],[walk.x+2.2*walk.nx,walk.y+.29,walk.z+2.2*walk.nz],3,.08)
-  // The planks between and beside the rails at the level crossing.
-  const planks=tracks.flat().reduce((a,b)=>Math.hypot(b.x-crossing.x,b.z-crossing.z)<Math.hypot(a.x-crossing.x,a.z-crossing.z)?b:a)
-  for(const [o,wide] of [[-1.25,.8],[0,1.4],[1.25,.8]]){
-    const {x,z,nx,nz,y}=planks
-    beam(0x5d564d,[x+o*nx+4.6*nz,y+.31,z+o*nz-4.6*nx],[x+o*nx-4.6*nz,y+.31,z+o*nz+4.6*nx],wide,.08)
+  // The planks between and beside the rails at the level crossings.
+  for(const {x:cx,z:cz,clear} of crossings){
+    const {x,z,nx,nz,y}=tracks.flat().reduce((a,b)=>Math.hypot(b.x-cx,b.z-cz)<Math.hypot(a.x-cx,a.z-cz)?b:a),half=clear+.6
+    for(const [o,wide] of [[-1.25,.8],[0,1.4],[1.25,.8]])beam(0x5d564d,[x+o*nx+half*nz,y+.31,z+o*nz-half*nx],[x+o*nx-half*nz,y+.31,z+o*nz+half*nx],wide,.08)
   }
   masts.forEach(({row,low,out,x,z},i)=>{
     const {y}=row,track=(h:number)=>[row.x,y+h,row.z],before=masts[i-1]

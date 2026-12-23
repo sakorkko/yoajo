@@ -10,7 +10,7 @@ const SQUARES=[[2048,-61000,-67000,130000,1,0],[2080,-18500,-27500,52000,45000,2
 const NEAR=[[2048,4,9000,6000],[3072,2,4000,2600]] as const
 // The tiles are grey, brighter and darker than 128 as the ground is against its surroundings, for the satellite photo
 // to colour. They are 2048 m squares: the first and last one in each row from the north.
-const TILE=2048,ROWS=[[3,8],[1,8],[0,8],[-2,5],[-2,2],[-2,4],[-2,6],[3,6],[4,5],[4,5]],TOP=-5
+const TILE=2048,ROWS=[[3,8],[1,8],[-1,8],[-2,5],[-2,2],[-2,4],[-2,6],[3,6],[4,5],[4,5]],TOP=-5
 const CLOUDS=[24000,7000,2400]
 // The picture gives way to the game's own land between these heights: in the town from high up, and along the roads
 // out of it, where that land is a strip 640 m wide, once the strip fills the screen.

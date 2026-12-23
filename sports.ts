@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { diffuseColor, texture, uv } from 'three/tsl'
+import { beachSand, wornGround } from './kuurna.js'
 import { altitude } from './elevation.js'
 import { drop } from './levels.js'
 import { frost } from './season.js'
@@ -526,6 +527,9 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   const sandMat = new THREE.MeshStandardNodeMaterial({ map: yardTexture('#b3a07c'), roughness: 0.95 })
   scene.add(localGridMesh(futsal, -10.45, 10.45, -6, 6, 6, 4, -0.7, futsalMat))
   scene.add(polySurfaceMesh([PLAYGROUND], -0.7, sandMat))
+  const beachMat = new THREE.MeshStandardNodeMaterial({ map: yardTexture('#d8c49c'), roughness: 0.95 })
+  const wornMat = new THREE.MeshStandardNodeMaterial({ map: yardTexture('#93845f'), roughness: 0.95 })
+  scene.add(polySurfaceMesh([beachSand], -0.7, beachMat), polySurfaceMesh(wornGround, -0.73, wornMat))
 
   // 2. Instanced geometry helper for all posts, rails, masts, stands, dugouts and goals.
   const boxGeo = new THREE.BoxGeometry()
@@ -533,9 +537,9 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   const metalMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35 })
   const solidMat = new THREE.MeshStandardMaterial({ roughness: 0.85 })
   const glowMat = new THREE.MeshBasicMaterial({ color: 0xfff4d8 })
-  for (const material of [trackMat, pitchMat, yardMat, fieldMat, futsalMat, sandMat, metalMat, solidMat]) frost(material)
+  for (const material of [trackMat, pitchMat, yardMat, fieldMat, futsalMat, sandMat, beachMat, wornMat, metalMat, solidMat]) frost(material)
   for (const material of [trackMat, yardMat, futsalMat]) rinse(material)
-  for (const material of [pitchMat, fieldMat, sandMat]) rinse(material, .8)
+  for (const material of [pitchMat, fieldMat, sandMat, beachMat, wornMat]) rinse(material, .8)
   const batches = new Map<string, { geo: THREE.BufferGeometry, mat: THREE.Material, items: [THREE.Matrix4, number][], shadow: boolean }>()
   const dummy = new THREE.Object3D()
   const color = new THREE.Color()

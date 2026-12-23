@@ -12,7 +12,7 @@ import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
 import {bays,graves,guardRails,standTractor,streetLamps,trees,yardProps} from './placement.js'
 import {addNature} from './nature.js'
-import {EDGE,HALF,across,legs} from './kivalontie.js'
+import {EDGE,HALF,TOP,across,legs} from './strips.js'
 import {ground,landCover,townBounds,bounds} from './stage.js'
 import {streets} from './streets.js'
 import {sideRoads} from './sideroads.js'
@@ -141,7 +141,7 @@ const photo=new Image(),landPhoto=new Image(),stripPhoto=new Image(),logo=new Im
 logo.src='./salmela.webp'
 photo.src='./paakontie.avif'
 landPhoto.src='./maa.avif'
-stripPhoto.src='./kivalontie.avif'
+stripPhoto.src='./strips.avif'
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true})
 const initRenderer=renderer.init()
 await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),initRenderer])
@@ -408,7 +408,7 @@ const mode=createMode({
         Object.assign(area,region)
         // Out on the strip the map opens where the player is.
         const p=walker.active?walker.pos:v.pos
-        area.x=Math.max(area.x,p.x-area.w*.6);area.z=Math.max(area.z,p.z-area.h*.6)
+        area.x=Math.max(area.x,p.x-area.w*.6);area.z=Math.min(Math.max(area.z,p.z-area.h*.6),p.z-area.h*.4)
         put(help,'mapHint')
         drawMap(atlas,true)
         dialog.showModal()
@@ -622,15 +622,17 @@ const atlas=el<HTMLCanvasElement>('atlas')
 atlas.height=Math.round(atlas.width*region.h/region.w)
 const help=el('description')
 put(help,'mapHint')
-const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000]] as const
-// The strip's photo lies along its road, so it goes on the map in slices, those within `reach` metres of a point.
+const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000],['Nelostie',4600,-5070],['Loue',7950,-6800]] as const
+// The strips' photo lies along their roads, so it goes on the map in slices, those within `reach` metres of a point.
 function drawStrip(c:CanvasRenderingContext2D,x:number,z:number,reach:number){
   for(const [n,leg] of legs.entries()){
     c.save()
     // The second leg runs south: there the picture's width goes down the map.
-    if(n)c.transform(0,1,1,0,0,0)
-    const at=n?z:x
-    for(let u=Math.max(leg.from,EDGE+5,Math.floor((at-reach)/20)*20);u<Math.min(leg.to,at+reach);u+=20)c.drawImage(stripPhoto,(u-leg.from)/2,n*HALF,10,HALF,u,across(leg,u+10)-HALF,20.5,2*HALF)
+    if(n===1)c.transform(0,1,1,0,0,0)
+    // The third one starts at the edge of the town's.
+    if(n===2){c.beginPath();c.rect(leg.from,TOP-2e4,2e4,2e4);c.clip()}
+    const at=n===1?z:x
+    for(let u=Math.max(n?leg.from:EDGE+5,Math.floor((at-reach)/20)*20);u<Math.min(leg.to,at+reach);u+=20)c.drawImage(stripPhoto,(u-leg.from)/2,n*HALF,10,HALF,u,across(leg,u+10)-HALF,20.5,2*HALF)
     c.restore()
   }
 }

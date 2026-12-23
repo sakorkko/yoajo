@@ -30,8 +30,8 @@ const cells=<V>(size:number)=>{
   }
 }
 
-// Nobody walks out along the road to Kivalontie.
-const townRoads=outlines.filter(({line:{coords:[[x]]}})=>x<2700)
+// Nobody walks out along the roads to Kivalontie and Loue.
+const townRoads=outlines.filter(({line:{coords:[[x,z]]}})=>x<2700&&z>-2690)
 // Every carriageway but the route's, as segments with their half-width. Yards and drives, which people share, are not among them.
 type Lane={x:number,z:number,dx:number,dz:number,w:number,major:boolean}
 const lanes=cells<Lane>(8)

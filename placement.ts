@@ -21,11 +21,11 @@ import {fishermanSolids} from './river.js'
 import {cover,inside,movableObstacle,obstacle,winterObstacle} from './surfaces.js'
 import {placeLamps,placeRails} from './townProps.js'
 import {loadTrees} from './trees.js'
-import {EDGE,stripTrees} from './kivalontie.js'
+import {stripTrees} from './strips.js'
 import {placeYardProps} from './yards.js'
 
-// The strip along Kivalontie begins inside the town's ground, whose trees know nothing of its road.
-export const trees=[...loadTrees().filter(({x,z})=>x<2690||cover(x,z)!=='road'),...stripTrees().filter(({x})=>x>EDGE)]
+// The strips begin inside the town's ground, whose trees know nothing of their roads.
+export const trees=[...loadTrees().filter(({x,z})=>x<2690&&z>-2690||cover(x,z)!=='road'),...stripTrees()]
 // Trunks block; bushes stay drivable.
 for(const {x,z,kind} of trees)if(kind!=='bush'&&inside(x,z))obstacle(x,z,.46,.46)
 for(const solid of [...hedgeSolids,...churchSolids])obstacle(...solid)

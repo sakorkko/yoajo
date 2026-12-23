@@ -8,6 +8,7 @@ import town from './town.js'
 import {railwayHeight} from './railway.js'
 import {buildingLights} from './lights.js'
 import {frost,upturned} from './season.js'
+import {spans as nelostie,waters} from './strips.js'
 
 // Local 2D frame along a straight road/path crossing: `s` runs northbound along (ux, uz), `o` runs east along (ex, ez).
 type Frame={cx:number,cz:number,ux:number,uz:number,ex:number,ez:number}
@@ -39,10 +40,13 @@ export const streamRails=[-1,1].flatMap(side=>[
 
 // 3. The beam bridges over Kaisajoki, whose ends are OSM's: Paakkolantie's, the one of the path beside it, and Nelostie's
 //    Lampelan silta. Decks, railings and the road's two shore piers follow Street View; no photo shows below the others.
+//    Then Nelostie's over Varejoki and Vaajoki, on the way to Loue.
+const trunk={wide:5.1,legs:[-2.6,2.6],pickets:false,tint:[.92,.94,.97],dashes:[3,12],line:3.6,paint:.9}
 const beams=[
   {ends:[-307.7,610,-288.3,564.9],wide:4.4,piers:[-14,14],legs:[-2.3,2.3],pickets:false,tint:[1.15,1.14,1.12],dashes:[3,12],line:3.1,paint:.75},
   {ends:[-319.5,603.1,-300.7,559.4],wide:2.2,piers:[-14,14],legs:[0],pickets:true,tint:[.98,.95,.93],dashes:[0,1],line:0,paint:0},
-  {ends:[-1273.9,1050.2,-1277.4,1011.4],wide:5.1,piers:[-10,10],legs:[-2.6,2.6],pickets:false,tint:[.92,.94,.97],dashes:[3,12],line:3.6,paint:.9},
+  {...trunk,ends:[-1273.9,1050.2,-1277.4,1011.4],piers:[-10,10]},
+  ...nelostie.map(({x,z,ux,uz,half})=>({...trunk,ends:[x-ux*half,z-uz*half,x+ux*half,z+uz*half],piers:half>15?[-10,10]:[]})),
 ].map(({ends:[x,z,u,v],...rest})=>{
   const f=frame(x,z,u,v),half=Math.hypot(u-x,v-z)/2
   return {...rest,f,half,top:deckLine(f,half)}
@@ -235,6 +239,14 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   water.position.y=streamY
   water.receiveShadow=true
   scene.add(water)
+
+  // The rivers by Nelostie, out of reach of any bridge lamps.
+  const wild=waterMaterial(1e5,1e5,1,0,70,2,true)
+  for(const {coords,level} of waters){
+    const river=new T.Mesh(new T.ShapeGeometry(new T.Shape(coords.map(([x,z])=>new T.Vector2(x,-z)))),wild)
+    river.rotation.x=-Math.PI/2;river.position.y=level-.53;river.receiveShadow=true
+    scene.add(river)
+  }
 
   // === 1. STREAM ROAD BRIDGE ===
   const roadLift=.011
@@ -440,7 +452,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
       for(const o of legs)addBox(f,s,o,(24.8+top(s)-1.1)/2,.8,top(s)-1.1-24.8,.8,concrete)
       addBox(f,s,0,top(s)-1,.9,.4,1.4*wide,concrete)
     }
-    for(const end of [-1,1])addBox(f,end*(half+.1),0,top(end*half)-2.05,.8,4,2*wide,concreteDark)
+    for(const end of [-1,1])addBox(f,end*(half+.1),0,top(end*half)-3.05,.8,6,2*wide,concreteDark)
     for(const side of [-1,1]){
       const o=side*(wide-.2)
       addBox(f,0,o,mid-.2,length,.62,.4,concreteLight,0,pitch)

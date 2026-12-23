@@ -2,7 +2,7 @@ import {altitude,shore} from './elevation.js'
 import {drop} from './levels.js'
 import * as T from 'three/webgpu'
 import {abs,attribute,float,int,ivec2,min,mix,positionLocal,positionWorld,smoothstep,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
-import {EDGE,HALF,across,legs} from './kivalontie.js'
+import {EDGE,HALF,TOP,across,legs,waters} from './strips.js'
 import {frost,snow,white} from './season.js'
 
 import town from './town.js'
@@ -297,13 +297,14 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   // Placed by world position, so that the road verges can fade into the same ground.
   const within=(b:typeof bounds)=>{const p=positionWorld.xz.sub(vec2(b.x,b.z)).div(vec2(b.w,b.h));return vec2(p.x,p.y.oneMinus())}
   const place=within(townBounds),{x:u,y:v}=place
-  // The strip's photo has a leg in each half, 2 m a pixel, laid along its road, whose course the vertices read from a texture.
-  const course=new T.DataTexture(new Float32Array(legs.flatMap(l=>Array.from({length:STEPS},(_,i)=>across(l,l.from+i*10)))),STEPS,2,T.RedFormat,T.FloatType)
+  // The strips' photo has a leg in each third, 2 m a pixel, laid along its road, whose course the vertices read from a texture.
+  const course=new T.DataTexture(new Float32Array(legs.flatMap(l=>Array.from({length:STEPS},(_,i)=>across(l,l.from+i*10)))),STEPS,legs.length,T.RedFormat,T.FloatType)
   course.needsUpdate=true
-  const {x:east,z:south}=positionWorld,second=east.greaterThanEqual(legs[0].to),leg=second.select(int(1),int(0)),run=second.select(south,east).sub(second.select(float(legs[1].from),float(legs[0].from)))
+  const {x:east,z:south}=positionWorld,up=south.lessThan(TOP+1),second=east.greaterThanEqual(legs[0].to),leg=up.select(int(2),second.select(int(1),int(0)))
+  const turned=leg.equal(int(1)),run=turned.select(south,east).sub(up.select(float(legs[2].from),second.select(float(legs[1].from),float(legs[0].from))))
   const step=run.div(10).clamp(0,STEPS-1.001),before=int(step),road=mix(textureLoad(course,ivec2(before,leg)).r,textureLoad(course,ivec2(before.add(1),leg)).r,step.fract())
-  const onPhoto=vertexStage(vec2(run.div(2*stripPhoto.width),float(1).sub(second.select(east,south).sub(road).add(HALF).div(2*HALF).clamp(.002,.998).add(float(leg)).div(2))))
-  const aerial=positionWorld.x.greaterThan(EDGE+7).select(texture(stripMap,onPhoto),
+  const onPhoto=vertexStage(vec2(run.div(2*stripPhoto.width),float(1).sub(turned.select(east,south).sub(road).add(HALF).div(2*HALF).clamp(.002,.998).add(float(leg)).div(legs.length))))
+  const aerial=positionWorld.z.lessThan(TOP-4).or(positionWorld.x.greaterThan(EDGE+7)).select(texture(stripMap,onPhoto),
     u.greaterThan(0).and(u.lessThan(1)).and(v.greaterThan(0)).and(v.lessThan(1)).select(texture(map,place),texture(landMap,within(bounds))))
   const turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb
   const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g))
@@ -352,21 +353,23 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     tile.matrixAutoUpdate=false
     scene.add(tile)
   }
-  // The strip along Kivalontie: rows across its road every 10 m, closest together where the road is graded into the land.
-  const posts=[-320,-280,-240,-200,-160,-120,-90,-60,-40,-28,-20,-14,-9,-6,0,6,9,14,20,28,40,60,90,120,160,200,240,280,320]
+  // The strips: rows across the road every 10 m with a post every 20 m, as surveyed, closer where it is graded into the land and all over by water.
+  const spread=(gap:number)=>[...new Set([-28,-14,-9,-6,6,9,14,28,...Array.from({length:2*HALF/gap+1},(_,i)=>gap*i-HALF)])].sort((a,b)=>a-b)
+  const posts=spread(20),dense=spread(5)
   for(const [n,leg] of legs.entries())for(let from=leg.from;from<leg.to;from+=240){
     const position:number[]=[],index:number[]=[],to=Math.min(leg.to,from+240)
-    if(to<=EDGE)continue
-    for(let u=Math.max(EDGE,from);;u=Math.min(to,Math.floor(u/10)*10+10)){
+    if(!n&&to<=EDGE)continue
+    const wet=n===2&&waters.some(w=>w.coords.some(([x,z])=>x>from-10&&x<to+10&&Math.abs(z-across(leg,x))<HALF)),line=wet?dense:posts,step=wet?4:10
+    for(let u=n?from:Math.max(EDGE,from);;u=Math.min(to,Math.floor(u/step)*step+step)){
       const row=position.length/3
-      for(const v of posts){
-        const w=across(leg,u)+v,[a,b]=n?[w,u]:[u,w]
+      for(const v of line){
+        const w=across(leg,u)+v,[a,b]=n===1?[w,u]:[u,n?Math.min(w,TOP):w]
         // It starts under the edge of the town's ground.
-        position.push(a,altitude(a,b)-drop.land-(u===EDGE?.4:0),b)
+        position.push(a,altitude(a,b)-drop.land-((n?b===TOP:u===EDGE)?.4:0),b)
       }
-      if(row)for(let i=1;i<posts.length;i++){
-        const a=row-posts.length+i-1,b=row+i-1
-        index.push(...n?[a,b,a+1,a+1,b,b+1]:[a,a+1,b,b,a+1,b+1])
+      if(row)for(let i=1;i<line.length;i++){
+        const a=row-line.length+i-1,b=row+i-1
+        index.push(...n===1?[a,b,a+1,a+1,b,b+1]:[a,a+1,b,b,a+1,b+1])
       }
       if(u===to)break
     }

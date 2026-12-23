@@ -1,7 +1,8 @@
 import town from './town.js'
 import { lines } from './roads.js'
 import { basinCut } from './pier.js'
-import { stripAltitude } from './kivalontie.js'
+import { shoreOf } from './shore.js'
+import { handover, stripAltitude } from './strips.js'
 
 // NLS Finland Elevation model 10 m, sheet S4244, CC BY 4.0.
 // https://www.maanmittauslaitos.fi/en/maps-and-spatial-data/datasets-and-interfaces/product-descriptions/elevation-model-10-m
@@ -568,20 +569,8 @@ function streamCut(x: number, z: number) {
 // Jurvanoja's water (town.json `stream`) is drawn as a flat sheet at 28.08 here. Inside its shore the bank
 // is reshaped from half a metre above the water down to the bed, so the waterline runs 1.1 m in from the
 // mapped bank on a steady slope instead of along the 10 m survey's flat valley floor. Roads stay outside it.
-const stream = town.stream
-const shoreBox = [0, 1].flatMap(k => [Math.min(...stream.map(p => p[k])) - 8, Math.max(...stream.map(p => p[k])) + 8])
 // Signed distance to the stream's shore in metres, positive in the water; -8 anywhere further out.
-export function shore(x: number, z: number) {
-  if (x < shoreBox[0] || x > shoreBox[1] || z < shoreBox[2] || z > shoreBox[3]) return -8
-  let d2 = 64, inside = false
-  for (let k = 0, l = stream.length - 1; k < stream.length; l = k++) {
-    const [x0, z0] = stream[l], [x1, z1] = stream[k], dx = x1 - x0, dz = z1 - z0
-    if ((z0 > z) !== (z1 > z) && x < x0 + (z - z0) * dx / dz) inside = !inside
-    const t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz)))
-    d2 = Math.min(d2, (x - x0 - t * dx) ** 2 + (z - z0 - t * dz) ** 2)
-  }
-  return inside ? Math.sqrt(d2) : -Math.sqrt(d2)
-}
+export const shore = shoreOf(town.stream)
 function underpassCut(x: number, z: number) {
   const dx = x - 1203.09, dz = z - 193.72
   const s = dx * .3242 - dz * .9460, o = dx * .9460 + dz * .3242
@@ -595,8 +584,8 @@ const underpass = (x: number, z: number) => Math.hypot(x - 1203.09, z - 193.72) 
 // are held to its height, so they meet it level at junctions; beyond it they take precedence over its
 // banks, so a lane at the foot of its embankment stays down. Water keeps its survey.
 const cell = 2, margin = 40
-// The strip along Kivalontie, east of here, brings its own graded ground.
-const here = (coords: [number, number][]) => coords.filter(([x]) => x < 2850)
+// The strips out of the town bring their own graded ground.
+const here = (coords: [number, number][]) => coords.filter(([x, z]) => x < 2850 && z > -2830)
 const graded = lines.map(l => ({ coords: here(l.coords), profile: l.profile })).filter(l => l.coords.length > 1)
 const ways = [town.route, ...graded.map(l => l.coords)]
 const xs = ways.flat().map(p => p[0]), zs = ways.flat().map(p => p[1])
@@ -613,8 +602,8 @@ function bilinear(grid: Float32Array, x: number, z: number) {
 
 // Returns metres above the N2000 datum in stage coordinates, with the roads graded into the terrain.
 export function altitude(x: number, z: number) {
-  const east = smoothstep(2720, 2790, x)
-  return east === 1 ? stripAltitude(x, z) : east ? townAltitude(x, z) * (1 - east) + stripAltitude(x, z) * east : townAltitude(x, z)
+  const share = handover(x, z)
+  return share === 1 ? stripAltitude(x, z) : share ? townAltitude(x, z) * (1 - share) + stripAltitude(x, z) * share : townAltitude(x, z)
 }
 function townAltitude(x: number, z: number) {
   const u = (x - gx) / cell, v = (z - gz) / cell

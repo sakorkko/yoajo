@@ -18,6 +18,20 @@ export type Landmark={
 
 // Keyed by model: models/<key>.sculta.
 const records={
+  'louen-sale':{
+    at:['Louen Sale'],
+    lights:[{at:[26.5,13,3.4],color:0xffe9b0,intensity:40,distance:22,decay:1.8},{at:[29,29,3.2],color:0xfff0d0,intensity:22,distance:16,decay:1.8}],
+    solids:[
+      [27.2,10.5,.12,.12],[27.2,13,.12,.12],[27.2,15.5,.12,.12], // banner poles
+      [27.2,29,1.3,7],[35,42.5,1.2,2.6],[8,39,1.2,5.8],[27.7,52,1.9,.4],[45,-10.8,.2,4], // pumps, bins, price tower and road sign
+    ],
+  },
+  'louen-teboil':{
+    at:['Louen Teboil'],
+    open:true,
+    lights:[{at:[4.05,5.35,3.9],color:0xf2f6ff,intensity:45,distance:20,decay:1.8}],
+    solids:[[4.05,5.35,1.3,8.6],[26,9.5,1.8,.4]], // pump island and price tower
+  },
   kmarket:{
     at:['K-Market Tervola'],
     solids:[

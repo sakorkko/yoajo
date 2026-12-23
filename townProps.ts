@@ -45,7 +45,7 @@ const styles = {
 type Line = { coords: [x: number, z: number][], profile: Profile }
 const lines: Record<string, Line[]> = {}
 for (const { kind, name, coords, profile } of roads) {
-  if (name && kind !== 'footway') (lines[profile === causeway ? 'causeway' : profile.walk ? name + ' pohjoinen' : profile === lehmikummuntieEast ? name + ' itäinen' : profile === gravelRoad ? name + ' sora' : name] ??= []).push({ coords, profile })
+  if (name && kind !== 'footway') (lines[profile === causeway ? 'causeway' : profile.walk ? name + ' pohjoinen' : profile === lehmikummuntieEast ? name + ' itäinen' : profile === gravelRoad ? name + ' sora' : name === 'Nelostie' && coords[0][1] < -2690 ? coords[0][0] < 7500 ? name + ' pohjoinen' : 'Loue' : name] ??= []).push({ coords, profile })
 }
 for (const group of Object.values(lines)) {
   for (let i = 0; i < group.length; i++) {
@@ -92,6 +92,7 @@ const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: 
   causeway: ['wood', north, 36, 1.1, [-48, -3]],
   Siltatie: ['steel', north, 35, 1, [1050, 356]],
   Nelostie: ['wood', west, 55, 1.6],
+  Loue: ['wood', west, 55, 1.6],
   'Paakkolantie pohjoinen': ['wood', east, 45, 0.8],
   Paakkolantie: ['wood', west, 50, 1.2, [-465, 1375]],
   Asemantie: ['wood', north, 50, 1],
@@ -137,6 +138,11 @@ const guarded: [road: string, from: number[], to: number[]][] = [
   ['Paakkolantie', [-332, 668], [-307.7, 610]],
   ['Nelostie', [-1270, 1075], [-1273.9, 1050.2]],
   ['Nelostie', [-1277.4, 1011.4], [-1279, 985]],
+  // And over Varejoki and Vaajoki, on the way to Loue.
+  ['Nelostie pohjoinen', [3018, -4298], [3046.8, -4325.7]],
+  ['Nelostie pohjoinen', [3068.1, -4345.9], [3100, -4373]],
+  ['Nelostie pohjoinen', [7150, -6277.6], [7185.6, -6301.9]],
+  ['Nelostie pohjoinen', [7218.2, -6324.9], [7255, -6350]],
 ]
 const guards = guarded.map(([road, from, to]) => {
   const { line, d } = locate(lines[road], from)
@@ -248,6 +254,8 @@ const signs: [road: string, at: number[], side: number[], face: Face, text: stri
   ['Viiantie', [1463, -507], south, 'zone', '40'],
   ['Siltatie', [1091, 369], north, 'town', 'TERVOLA'],
   ['Nelostie', [-1250, 654], east, 'limit', '80'],
+  ['Loue', [7700, -6615], east, 'limit', '80'],
+  ['Loue', [8036, -6867], east, 'street', 'Louentie'],
   ['Nelostie', [-1250, 654], west, 'limit', '100'],
   ['Siltatie', [-660, -89], south, 'limit', '60'],
   ['Paakkolantie pohjoinen', [-185, 45], west, 'limit', '60'],

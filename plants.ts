@@ -11,12 +11,15 @@ import {groundHeight,onGrass,onVerge} from './surfaces.js'
 import town from './town.js'
 import type {Tree} from './trees.js'
 import {gust,lean,wet,wind} from './weather.js'
+import {addTurf} from './turf.js'
+import type {ground} from './stage.js'
 import vegetation from './vegetation.json' with {type:'json'}
 
 // The grass, flowers and bushes of all the land: the roadsides, what vegetation.json says grows in the open, and the
 // floor of the woods. There would be millions of plants, so only those near the camera exist: they are sown a square of land
 // at a time, the same way each time, and fewer of them stand the farther off the square is. Beyond them, out to where the
-// haze takes over, rows of them SPAN metres wide stand in for the lot, as one looks at those from the side.
+// haze takes over, rows of them SPAN metres wide stand in for the lot, as one looks at those from the side. The short grass between
+// them is turf.ts's.
 
 // Cells of plants.webp, four a row: what grows in summer, and what is left standing of it in winter (undefined under the snow).
 const GRASS=0,SEDGE=1,FIREWEED=2,YELLOW=3,UMBEL=4,WILLOW=5,BIRCH=6,LOW=7
@@ -44,13 +47,18 @@ function within({coords:c}:Area,x:number,z:number){
   for(let i=0,j=c.length-2;i<c.length;j=i,i+=2)if(c[i+1]>z!==c[j+1]>z&&x<c[i]+(z-c[i+1])/(c[j+1]-c[i+1])*(c[j]-c[i]))odd=!odd
   return odd
 }
+// The lawns that somebody is paid to mow, within 25 m of a building of the municipality or the parish. The churchyard and the pitch are `kept` in vegetation.json.
+const tended=[...town.buildings.filter(([type])=>['school','public','hospital','sports_hall'].includes(type)).map(b=>b[2]),...town.churches].map(c=>{
+  const xs=c.map(p=>p[0]),zs=c.map(p=>p[1])
+  return {x0:Math.min(...xs)-25,x1:Math.max(...xs)+25,z0:Math.min(...zs)-25,z1:Math.max(...zs)+25}
+})
 const grows=(x:number,z:number)=>onGrass(x,z)&&!onRailway(x,z)
 // Plants a square metre. Where nobody has outlined anything it is a `yard` near a house, the `floor` of a wood by trees, or else `rough`.
-const thick:Record<string,number>={lawn:.045,yard:.045,meadow:1.4,crop:1.5,wet:1.5,scrub:.9,rough:1.2,floor:.6,bare:0},STEP=.8
+const thick:Record<string,number>={kept:.01,lawn:.045,yard:.045,meadow:1.4,crop:1.5,wet:1.5,scrub:.9,rough:1.2,floor:.6,bare:0},STEP=.8
 // How much of a square's plants stand, by its least distance from the camera in squares.
 const FULL=1.21,FEWER=.21,share=(d:number)=>Math.min(1,FULL-FEWER*d)
 
-export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
+export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,under:Awaited<ReturnType<typeof ground>>['under']){
   const map=new T.Texture(picture)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.needsUpdate=true
   const rows=new Map<number,[line:number,row:number][]>()
@@ -64,8 +72,8 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
   const homes=new Set(town.buildings.flatMap(([,,[[x,z]]])=>[-1,0,1].flatMap(a=>[-1,0,1].map(b=>key(Math.floor(x/size)+a,Math.floor(z/size)+b)))))
 
   function kindAt(x:number,z:number){
-    const k=key(Math.floor(x/size),Math.floor(z/size))
-    return areas.get(k)?.find(a=>within(a,x,z))?.kind??(homes.has(k)?'yard':wood.has(k)?'floor':'rough')
+    const k=key(Math.floor(x/size),Math.floor(z/size)),kind=areas.get(k)?.find(a=>within(a,x,z))?.kind??(homes.has(k)?'yard':wood.has(k)?'floor':'rough')
+    return (kind==='lawn'||kind==='yard')&&tended.some(b=>x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)?'kept':kind
   }
   // Tall grass with flowers in patches among it.
   function wild(x:number,z:number,h:(m:number)=>number):[kind:number,height:number]{
@@ -76,7 +84,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
   }
   // A plant of a kind of land. A negative sign is for what lies under the snow in winter, mown or harvested.
   function pick(land:string,x:number,z:number,h:(m:number)=>number):[kind:number,height:number,sign?:number]{
-    if(land==='lawn'||land==='yard')return [YELLOW,.2+.1*h(6),-1]
+    if(land==='kept'||land==='lawn'||land==='yard')return [YELLOW,.2+.1*h(6),-1]
     if(land==='crop')return [GRASS,.5+.15*h(6),-1]
     if(land==='wet')return [SEDGE,.8+.6*h(6)]
     if(land==='scrub'&&h(8)<.2)return [h(9)<.6?WILLOW:BIRCH,1+2*h(6)**2]
@@ -93,8 +101,8 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
         // Thicker towards the road, where the camera is.
         const o=deep?.15+6.6*h(1)**1.25:.1+2.4*h(1),along=(h(2)-.5)*3
         const [px,pz]=at(row,side*(Math.max(row.w,half)+shoulder+(side>0&&walk?.2+walk:0)+o)),x=px-row.nz*along,z=pz+row.nx*along
-        // Where nothing is dug the verge is mown, in front of houses and at junctions.
-        if(deep&&!ditch(x,z)&&o<5.3||!grows(x,z))continue
+        // Where nothing is dug the verge is mown, in front of houses and at junctions, and beside a gravel road where it crosses a lawn.
+        if(deep&&!ditch(x,z)&&o<5.3||!grows(x,z)||!deep&&['kept','lawn'].includes(kindAt(x,z)))continue
         if(o<.9||!deep)plant(x,z,seed,[patch(x*.09,z*.09,1)>.55?SEDGE:GRASS,.16+.2*h(6)])
         else if(o>4.6&&h(8)<.05&&patch(x*.05,z*.05,5)>.48)plant(x,z,seed,[h(9)<.6?WILLOW:BIRCH,1+1.5*h(6)])
         else plant(x,z,seed,wild(x,z,h))
@@ -208,6 +216,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
   }
   // The buffers hold the most that any place needs: about 60,000 plants and 21,000 rows. A full one would cut off the outermost squares.
   const near=layer(size,REACH,66000,false,sow,share),far=layer(2*size,FAR,24000,true,sowRows,()=>1)
+  const turf=addTurf(group,{grows,onVerge,kindAt,noise:patch},under)
   /** Keeps the plants round the camera sown. Hiding `group` stops that. `patient` spreads a new place over many frames. */
-  return {group,sowNear(eye:T.Vector3,patient:boolean){if(group.visible){near(eye,patient);far(eye,patient)}}}
+  return {group,sowNear(eye:T.Vector3,patient:boolean){if(group.visible){near(eye,patient);far(eye,patient);turf(eye,patient?4:2)}}}
 }

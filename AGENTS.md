@@ -27,6 +27,8 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `mist.ts` owns `scene.fogNode`, the fog of every material: the even haze of `scene.fog` and the mist that lies low, from a map of the land's height and dampness. A material with `fog:false` has neither.
 - `wetness.ts`: a new road surface goes through `soak`, grass and bare land multiply their colour by `dim`, and paint or stone laid on a road goes through `rinse`. `puddle` tells scripts where water stands.
 - `rain.ts` keeps rain out from under bridge decks and the roofs on posts that `landmarks.ts` lists. `drift.ts` is what the wind carries: leaves, pollen, dust and blowing snow. `spray.ts` is the water off the tyres.
+- `gust(p)` in `weather.ts` is how hard it blows at a place just now (`gustAt` for scripts), and all that the wind moves reads it. `cloth.ts` has the flags, shop banners, wires and moored boats, `water.ts` the waves. `people.ts` sends people home from rain and storm; the rest carry umbrellas or put up their hoods.
+- Glows and mist in the dark of kaamos come from `lampGlow` and `murk` in `lights.ts`. A material cut out by its picture's alpha takes `cutout` from `stage.ts`.
 - `weatherSound.ts` plays the summer's weather; the winter's wind is in `samples.ts` and `audio.ts`.
 
 ## Player rides

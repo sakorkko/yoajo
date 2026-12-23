@@ -203,7 +203,8 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     mix(gradient.add(stars).add(aurora).add(halo).add(moon), cloud, veil.mul(cloudAlpha)),
     mix(daySky, groundTint, smoothstep(.02, -.06, d.y).mul(probing)), daylight)
   // Rotate the cube with the camera but never translate it, and pin it to the far plane.
-  material.vertexNode = cameraProjectionMatrix.mul(vec4(cameraViewMatrix.mul(vec4(positionLocal, 0)).xyz, 1)).xyww
+  const onScreen = cameraProjectionMatrix.mul(vec4(cameraViewMatrix.mul(vec4(positionLocal, 0)).xyz, 1))
+  material.vertexNode = renderer.reversedDepthBuffer ? onScreen.mul(vec4(1, 1, 0, 1)) : onScreen.xyww
   const sky = new T.Mesh(new T.BoxGeometry(2, 2, 2), material)
   sky.frustumCulled = false
   sky.renderOrder = 10000

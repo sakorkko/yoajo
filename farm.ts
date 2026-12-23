@@ -18,7 +18,7 @@ export const farmProps: Prop[] = [
   { prop: 'bale-stack', x: 2010.7, z: -2021.3, yaw: 0.6 },
   { prop: 'maitolaituri', x: 2032.9, z: -1844.4, yaw: -2.27 },
   // By Varejoki, from the orthophoto and Street View: the yard, the bales over the road, and the clamps on the field and by Forssellintie.
-  { prop: 'slurry-tanker', x: -976.5, z: -4491.6, yaw: 1.356 },
+  { prop: 'slurry-tanker', x: -989.5, z: -4491.9, yaw: 1.356 },
   { prop: 'farm-trailer', x: -1017.3, z: -4488, yaw: 0.15 },
   { prop: 'woodpile', x: -1034.5, z: -4508.5, yaw: -0.23 },
   { prop: 'bale-stack', x: -989.2, z: -4502.4, yaw: -0.335 },

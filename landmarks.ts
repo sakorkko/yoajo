@@ -326,7 +326,7 @@ const records={
     at:['Löylyvaarantie, navetta'],
     solids:[
       [46.1,29.9,12.4,7],[46.1,29.9,7,12.4], // slurry pit
-      [7.4,37.3,6,6], // crib
+      [8.7,36.9,5.4,5.4], // crib
     ],
   },
   'varejoki-konehalli':{at:['Löylyvaarantie, konehalli']},

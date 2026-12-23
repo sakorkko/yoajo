@@ -19,6 +19,7 @@ import {groundHeight,onGrass} from './surfaces.js'
 //   -120:Louentie     street name on a plate that points that way
 //   H:200 m, h:text   yellow or blue additional plate
 //   ~LINE|LINE        brown board for a sight to the left
+//   ~>LINE|800 m|9 km brown board for a sight off a road to the right: its name, how far the turning is and how far on from there
 //   *LINE|LINE        warning of speed cameras, or with no lines just their symbol
 type Post=[x:number,z:number,degrees:number,boards:string[],far?:string]
 
@@ -194,6 +195,18 @@ function sightBoard(text:string):Face{
   }}
 }
 
+function turnBoard(text:string):Face{
+  const words=text.split('|'),lines=words.slice(0,-2),[near,far]=words.slice(-2),cap=.16,w=Math.max(...lines.map(l=>wide(l,cap)))+.3,top=lines.length*.27+.14,h=top+.62
+  return {w,h,draw:c=>{
+    plate(c,0,0,w,h,brown,white)
+    lines.forEach((l,i)=>write(c,l,(w-wide(l,cap))/2,.07+i*.27+(.27+cap)/2,cap))
+    line(c,.02,[[0,top],[w,top]])
+    const x=w/2+.12
+    line(c,.06,[[x,h-.05],[x,top+.4],[x+.3,top+.4]]);head(c,x+.4,top+.4,1,0,.12)
+    write(c,near,x-.1-wide(near,cap),h-.09,cap);write(c,far,x,top+.26,cap)
+  }}
+}
+
 const bend:Face={w:1.5,h:.5,draw:c=>{
   plate(c,0,0,1.5,.5,black,yellow)
   for(const x of [.1,.55,1])shape(c,yellow,[[x,.25],[x+.2,.04],[x+.4,.04],[x+.2,.25],[x+.4,.46],[x+.2,.46]])
@@ -231,7 +244,7 @@ function face(text:string):Face{
     }
     case '-':return label(rest,.13,.22,'#f4f2e6','#f4f2e6',black)
     case 'h':return label(rest,.075,.2,blue,white,white,.5)
-    case '~':return sightBoard(text.slice(1))
+    case '~':return text[1]==='>'?turnBoard(text.slice(2)):sightBoard(text.slice(1))
     case '*':return cameraBoard(text.slice(1))
     case '«':return bend
     // The town's name continues the sign of the built-up area above it.

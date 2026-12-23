@@ -236,6 +236,7 @@ const props=[
   'picnic-table',
   'rowing-boat',
   'culvert',
+  'bus-shelter-red',
   'joulupukki',
   'lahja',
   'pilkki',

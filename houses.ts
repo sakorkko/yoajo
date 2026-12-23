@@ -405,7 +405,6 @@ export const houses:Record<number,Look>={
   1942:['shed','siding',0xc9ccc8,0x8b9092,0xb4b8b6,2.6,.04],
   1943:['civic','siding',0xc4cad0,0x474c55,0xe9ebea,3.6,.03],
   1944:['civic','siding',0xc4cad0,0x474c55,0xe9ebea,5.6,.02],
-  1945:['shed','siding',0xc4cad0,0x474c55,0xe9ebea,3.2,.03],
 }
 
 // Along the loop road only the kind and the roof's colour are known, from the aerial photo; the walls are guessed.

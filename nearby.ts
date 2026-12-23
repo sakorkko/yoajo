@@ -42,18 +42,25 @@ export function nearby(scene:T.Scene,reach:number){
     still.push({mesh:o,parent:o.parent!,x:center.x,z:center.z,r:radius})
   })
   // A mesh goes to the GPU the first time it is drawn. The frame it is attached in draws it even out of view, or a turn
-  // of the camera would send a whole wood at once.
-  let x=Infinity,z=0,fresh:T.Mesh[]=[]
-  return (eye:T.Vector3)=>{
+  // of the camera would send a whole wood at once. `most` bytes go in one call, the nearest first.
+  let x=Infinity,z=0,fresh:T.Mesh[]=[],waiting:{mesh:T.Mesh,parent:T.Object3D}[]=[]
+  const sent=new WeakSet<T.BufferGeometry>()
+  const weight=({geometry:g}:T.Mesh)=>sent.has(g)?0:Object.values(g.attributes).reduce((sum,a)=>sum+a.array.byteLength,g.index?.array.byteLength??0)
+  return (eye:T.Vector3,most=Infinity)=>{
     for(const mesh of fresh)mesh.frustumCulled=true
     fresh=[]
-    if(Math.hypot(eye.x-x,eye.z-z)<slack)return
-    x=eye.x;z=eye.z
-    for(const {mesh,parent,...at} of still){
-      const near=Math.hypot(at.x-x,at.z-z)-at.r<reach+slack
-      if(near===!!mesh.parent)continue
-      if(near){parent.add(mesh);mesh.frustumCulled=false;fresh.push(mesh)}
-      else parent.remove(mesh)
+    if(Math.hypot(eye.x-x,eye.z-z)>=slack){
+      x=eye.x;z=eye.z
+      const away=(s:typeof still[number])=>Math.hypot(s.x-x,s.z-z)-s.r,near=still.filter(s=>away(s)<reach+slack),wanted=new Set(near)
+      for(const s of still)if(s.mesh.parent&&!wanted.has(s))s.parent.remove(s.mesh)
+      waiting=near.filter(s=>!s.mesh.parent).sort((a,b)=>away(a)-away(b))
     }
+    let n=0
+    for(let load=0;n<waiting.length&&load<most;n++){
+      const {mesh,parent}=waiting[n]
+      load+=weight(mesh);sent.add(mesh.geometry)
+      parent.add(mesh);mesh.frustumCulled=false;fresh.push(mesh)
+    }
+    waiting.splice(0,n)
   }
 }

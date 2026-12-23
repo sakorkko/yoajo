@@ -20,7 +20,7 @@ import {parkingLampSolids} from './sports.js'
 import {onRailway,railwaySolids} from './railway.js'
 import {fishermanSolids} from './river.js'
 import {cover,inside,obstacle,winterObstacle} from './surfaces.js'
-import {placeLamps,placeMailboxes,placePower,placeRails,underPowerLine} from './townProps.js'
+import {placeLamps,placeMailboxes,placePower,placeRails,shelterSolids,underPowerLine} from './townProps.js'
 import {loadTrees} from './trees.js'
 import {speedCameraSolids} from './speedCameras.js'
 import {stripTrees} from './strips.js'
@@ -42,7 +42,7 @@ export const bays=parkCars(nearest)
 
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
 for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...farmSolids])obstacle(...solid)
-for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,...speedCameraSolids])obstacle(...solid)
+for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,...speedCameraSolids,...shelterSolids])obstacle(...solid)
 
 /** Every vehicle that stands in the town for the player to take. */
 export const vehicles=[...bays.flatMap(({car})=>car??[]),...farmCars,paljuSled].map(found)

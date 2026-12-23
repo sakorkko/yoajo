@@ -7,7 +7,9 @@ import {addSigns} from './signs.js'
 test('every sign has a drawing or words, and nearly every post a place to stand',()=>{
   const scene=new Scene()
   addSigns(scene,new Image(1920,800))
-  const [,posts]=scene.children.filter(o=>o instanceof Mesh).map(o=>o.geometry)
+  const [boards,posts]=scene.children.filter(o=>o instanceof Mesh).map(o=>o.geometry)
+  // One board without a place hides them all.
+  expect(boards.attributes.position.array.some(Number.isNaN)).toBe(false)
   // A post is a tube of 18 vertices.
   expect(posts.attributes.position.count/18).toBeGreaterThan(data.length*.97)
 })

@@ -1,6 +1,7 @@
 import town from './town.js'
 import {lines,lots} from './roads.js'
-import {spans} from './strips.js'
+import roadside from './roadside.json' with {type:'json'}
+import {spans,stripAltitude} from './strips.js'
 
 // The ditches along the bigger roads (`ditch` in their profile), which the ground is dug out for. They run past the edge of
 // the shoulder on both sides and end where something else needs the ground: another road, a yard, a house or a bridge.
@@ -42,6 +43,9 @@ for(const {coords} of lots)take(coords,2,-1,true)
 for(const b of town.buildings)take(b[2],3,-1,true)
 for(const water of [town.river,town.stream])take(water,5,-1,true)
 for(const {x,z,ux,uz,half} of spans)take([[x-ux*(half+8),z-uz*(half+8)],[x+ux*(half+8),z+uz*(half+8)]],12)
+// Ossauksentie has none on its embankments, where the guard rails are, nor by the dam.
+for(const [road,x,z,u,w] of roadside.rails as [string,number,number,number,number][])if(road==='Ossauksentie')take([[x,z],[u,w]],14)
+take([[16420,-8171.5],[16062,-8230]],14);take([[15638,-8074],[15419,-8030],[15198,-8035]],14)
 const free=(x:number,z:number,line:number)=>!taken.at(x,z)?.some(s=>s.line!==line&&distance(s,x,z)<s.r)
 
 const dug=grid<Seg&{first:boolean,last:boolean,depths:number[]}>()
@@ -66,8 +70,19 @@ for(const {id,coords,profile:{half,shoulder,ditch}} of lines){
   }
 }
 
+/** Where the railway to Rovaniemi passes under Ossauksentie, and its way there. */
+export const underpass={x:14455.4,z:-8302.7,ux:.9763,uz:-.2163,bed:45.8}
+/** Louesaarentie's level crossing, where the rails lie flush with the road, and the railway's way there. */
+export const crossing={x:7564.6,z:-6390.3,ux:.8678,uz:-.4969}
+const across=(at:{x:number,z:number,ux:number,uz:number},x:number,z:number)=>
+  [Math.abs((x-at.x)*at.ux+(z-at.z)*at.uz),Math.abs((z-at.z)*at.ux-(x-at.x)*at.uz)]
 /** How deep the ditch is at a point, 0 outside one. */
 export function ditch(x:number,z:number){
+const [s,o]=across(underpass,x,z),[t,q]=across(crossing,x,z)
+  // The survey runs the road's embankment on under the bridge, so it is dug out for the railway.
+  if(s<45&&o<22)return Math.max(0,stripAltitude(x,z)-45.2-Math.max(0,o-9.5)*1.15)
+  // Beside the road the rails lie lower than the survey's coarse ground.
+  if(t<30&&q<6)return .6*smoothstep(4,6,t)*smoothstep(30,18,t)*smoothstep(6,3.5,q)
   const list=dug.at(x,z)
   let out=END,depth=0
   if(list)for(let i=0;i<list.length;i++){

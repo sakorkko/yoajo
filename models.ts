@@ -238,6 +238,7 @@ const props=[
   'farm-trailer',
   'woodpile',
   'maitolaituri',
+  'bus-shelter-red',
   'joulupukki',
   'lahja',
   'pilkki',

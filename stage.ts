@@ -309,7 +309,8 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     u.greaterThan(0).and(u.lessThan(1)).and(v.greaterThan(0)).and(v.lessThan(1)).select(texture(map,place),texture(landMap,within(bounds))))
   const turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb
   const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g))
-  const summer=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77))
+  // As dark and warm as the plants that plants.ts sows on it, so that it does not shine through between them.
+  const summer=mix(aerial.rgb,turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77)).mul(mix(vec3(1,1,1),vec3(.74,.76,.42),green))
   // Snow shades a little with the photo, so woods and clearings still read from afar.
   const cover=mix(summer,white.mul(aerial.g.mul(.4).add(.78)),snow)
   landMaterial.colorNode=cover

@@ -222,6 +222,8 @@ function surface(x:number,z:number,y?:number){
 }
 export function onStream(x:number,z:number,y?:number){return surface(x,z,y)===streamIce}
 export function onGrass(x:number,z:number){return surface(x,z)===grass&&!contact(x,z,0,false)}
+/** The grass between the main street's kerb and its path. */
+export const onVerge=(x:number,z:number)=>surface(x,z)===kerb&&onGravel(x,z)
 // What a point is, for handling: road (any paving), snow (unpaved ground in winter), grass, ice (the frozen river) or solid.
 export function cover(x:number,z:number,y?:number){
   const type=surface(x,z,y)

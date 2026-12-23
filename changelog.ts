@@ -6,8 +6,8 @@ type Update=Record<Lang,readonly [title:string,...changes:string[]]>
 export const latest='2026-12-23.4'
 const updates:Update[]=[
   {
-    fi:['23.12. Nopeuskamerat ja kevyt grafiikka','Nelostiellä on kolme nopeuskameraa, jotka välähtävät, jos ajaa yli 80 km/h','Kevyt grafiikka jättää pois kasvit ja varjot, jos peli pätkii'],
-    en:['23 Dec: Speed cameras and performance mode','Three speed cameras on Nelostie flash at anyone going over 80 km/h','Performance mode leaves out plants and shadows, for when the game stutters'],
+    fi:['23.12. Nopeuskamerat ja kevyt grafiikka','Ruohoa, kukkia ja pensaita kasvaa nyt kaikkialla, myös nurmikoilla, metsien pohjalla ja kaukana pelloilla','Nelostiellä on kolme nopeuskameraa, jotka välähtävät, jos ajaa yli 80 km/h','Kevyt grafiikka jättää pois kasvit ja varjot, jos peli pätkii'],
+    en:['23 Dec: Speed cameras and performance mode','Grass, flowers and bushes now grow everywhere, on lawns, under the trees and far out in the fields too','Three speed cameras on Nelostie flash at anyone going over 80 km/h','Performance mode leaves out plants and shadows, for when the game stutters'],
   },
   {
     fi:['23.12. Loue, Kivalontie ja uusinnat','Nelostie jatkuu pohjoiseen Louelle, 9 kilometriä kahden joen yli Louen Salelle','Lehmikummuntie jatkuu kylän itäpuolelle ja Kivalontietä perille maatilalle, 12 kilometriä soratietä','Liikennemerkit, viitat ja katukyltit ovat kuten oikeasti, oikeilla paikoillaan','Pelloilla, niityillä, rannoilla ja metsissä kasvaa heinää, kukkia ja pensaita','Tienvarsilla on ojia, postilaatikoita, sähkölinjoja ja kaiteita, ja tiemerkinnät ovat kuten oikeasti','Kuksan risteys ja sen puinen torni','Aika-ajon ennätyksen ja sitä edellisen voi katsoa uusintana (valikosta)','Aika-ajo alkaa aina täydellä nitrolla','Paakkolantie jatkuu puoli kilometriä etelään','Mankka Felician takapenkille','Peli kertoo, kun siitä on uusi versio','Peli jatkuu siitä, mihin ajoneuvo viimeksi jäi'],

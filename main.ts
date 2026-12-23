@@ -352,7 +352,7 @@ setting('traffic',withTraffic,setTraffic)
 setTraffic(withTraffic)
 function setPerf(on:boolean){
   perf=on
-  plants.mesh.visible=!on
+  plants.group.visible=!on
   // The shadows are neither updated nor seen. A sun that casts none would recompile every material.
   sky.sun.shadow.autoUpdate=!on;sky.sun.shadow.intensity=+!on
   resize()

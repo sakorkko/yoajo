@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {diffuseColor,materialEmissive,materialOpacity,uniform,vec3} from 'three/tsl'
+import {diffuseColor,materialEmissive,materialOpacity,renderGroup,uniform,vec3} from 'three/tsl'
 
 // The time of day: night unless the player picked another in the menu. In the evening the sky is the sun's, as by day, while
 // the lamps burn, as at night, so shaders ask for the one they mean: `daylight` or `night`. Switching changes uniforms and never recompiles.
@@ -11,13 +11,13 @@ export let time:Time=saved==='kaamos'?'evening':times.find(t=>t===saved)??'night
 /** How much of each time of day there is now, of 1 in all. */
 export const share={night:0,evening:0,day:0,[time]:1}
 /** 1 while the sky and its light are the sun's, by day and in the evening. */
-export const daylight=uniform(1-share.night)
+export const daylight=uniform(1-share.night).setGroup(renderGroup)
 /** 1 at night, less in the evening and 0 by day: how much of a lamp or a glow is left to see. */
-export const night=uniform(1)
+export const night=uniform(1).setGroup(renderGroup)
 /** The other half of `daylight`: multiply by it what a shader gives off to look moonlit. */
 export const moonlight=daylight.oneMinus()
 /** The daylight that reaches Lambert materials, the trees, from the whole sky; three.js gives them none from the environment. */
-export const skylight=uniform(new T.Color(0))
+export const skylight=uniform(new T.Color(0)).setGroup(renderGroup)
 let from={...share},gone=1
 export function setTime(to:Time){
   time=to;from={...share};gone=0

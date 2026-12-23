@@ -13,6 +13,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - The style "All effects" draws into another kind of target than the rest, so every shader is built twice; `keepReady` in `main.ts` does that in the background.
 - A `ByLight` in `look.ts` has a value for a summer day, a winter day, night and evening.
 - `lamplight.ts` lights with every point light and spotlight in one loop of the shader, and leaves out those that are off or reach nothing in the picture. At most 16 can reach it at once.
+- A uniform that many objects read belongs in `renderGroup` (`uniform(0).setGroup(renderGroup)`). Without it three.js keeps a copy for each object and sends all of them anew whenever it changes.
 - Never change the size of the shadow map or `castShadow` while the game runs.
 
 ## Models

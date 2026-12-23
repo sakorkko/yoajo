@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {cameraPosition,diffuseColor,distance,dot,exp,float,instancedBufferAttribute,materialColor,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,smoothstep,texture,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {cameraPosition,diffuseColor,distance,dot,exp,float,instancedBufferAttribute,materialColor,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,renderGroup,smoothstep,texture,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Vehicle} from './driving.js'
 import {fade,night} from './daytime.js'
 import {bounds,paint} from './stage.js'
@@ -21,16 +21,16 @@ export const lampsAt={
 }
 
 /** How thick the air is with drops, 0 to 1, in mist, winter fog or rain: how much of a lamp's light shows beside the lamp. mist.ts sets it. */
-export const murk=uniform(0)
+export const murk=uniform(0).setGroup(renderGroup)
 
 /** The lamps of buildings, which `lighting` shows a few at a time: a light in the scene costs every pixel on the screen, however far off it is. Add to these, never to the scene. */
 export const buildingLights:T.PointLight[]=[]
 
 /** The player's headlights as reflectors see them. */
-export const lampAt=uniform(new T.Vector3()),lampDir=uniform(new T.Vector3())
+export const lampAt=uniform(new T.Vector3()).setGroup(renderGroup),lampDir=uniform(new T.Vector3()).setGroup(renderGroup)
 // The nearest street lamps: where, and how bright from 0 to 1.
-const street=Array.from({length:3},()=>uniform(new T.Vector4()))
-const lampLight=uniform(new T.Color(0))
+const street=Array.from({length:3},()=>uniform(new T.Vector4()).setGroup(renderGroup))
+const lampLight=uniform(new T.Color(0)).setGroup(renderGroup)
 /** Tells `headlight` how the ride's lamps shine now. */
 export const shine=([lamp]:T.SpotLight[])=>{lampLight.value.copy(lamp.color).multiplyScalar(Math.min(1,lamp.intensity/50))}
 /** The headlights' light on something small in the air at `p`. */

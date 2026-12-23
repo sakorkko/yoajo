@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {attribute,cameraPosition,cos,dFdx,dFdy,float,interleavedGradientNoise,mix,positionGeometry,positionViewDirection,screenCoordinate,sin,smoothstep,texture,transformNormalToView,uniform,varying,vec2,vec3} from 'three/tsl'
+import {attribute,cameraPosition,cos,dFdx,dFdy,float,interleavedGradientNoise,mix,positionGeometry,positionViewDirection,renderGroup,screenCoordinate,sin,smoothstep,texture,transformNormalToView,uniform,varying,vec2,vec3} from 'three/tsl'
 import {altitude} from './elevation.js'
 import {ditch} from './ditches.js'
 import {inHedge} from './hedges.js'
@@ -130,7 +130,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
     return new Float32Array(plants)
   }
 
-  const group=new T.Group(),nearEnd=uniform(REACH),turfEnd=uniform(TURF),rowsEnd={value:FAR}
+  const group=new T.Group(),nearEnd=uniform(REACH).setGroup(renderGroup),turfEnd=uniform(TURF).setGroup(renderGroup),rowsEnd={value:FAR}
   scene.add(group)
   /** Draws a layer of plants, sown by the square, and returns what keeps those within `now` of the camera sown, `reach` at most. */
   function layer(side:number,reach:number,now:{value:number},most:number,rows:boolean,sow:(i:number,j:number)=>Float32Array,stands:(d:number)=>number){

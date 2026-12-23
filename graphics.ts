@@ -7,33 +7,33 @@ import type {Key} from './i18n.js'
 
 /** What a setting can act on. main.ts states it once all of it is built. */
 export type Game={sun:DirectionalLight,camera:PerspectiveCamera,plants:{grow(far:boolean):void,group:{visible:boolean}}}
-export const presets=['low','medium','high'] as const
+export const presets=['potato','low','medium','high'] as const
 export type Preset=typeof presets[number]
 /** `weight` says how much of a frame the setting takes at its most, as measured, or saves. */
 type Setting<C extends string>=Record<Preset,NoInfer<C>>&{name:Key,weight:Key,choices:Record<C,Key>,apply?(game:Game,choice:NoInfer<C>):void}
 const setting=<C extends string>(s:Setting<C>)=>s
 
 export const settings={
-  // The names are FSR's own; `scale` below has the numbers.
-  fsr:setting({name:'fsr',weight:'relief',choices:{off:'off',ultra:'ultra',quality:'quality',balanced:'balanced',performance:'performance'},low:'quality',medium:'ultra',high:'off'}),
+  // The names are FSR's own; `scale` below has the numbers. The potato is a joke, which picture.ts enlarges into squares instead.
+  fsr:setting({name:'fsr',weight:'relief',choices:{off:'off',ultra:'ultra',quality:'quality',balanced:'balanced',performance:'performance',potato:'potato'},potato:'potato',low:'quality',medium:'ultra',high:'off'}),
   // One size of map for all, since a smaller one saves next to nothing and changing it breaks three.js's bindings.
   shadows:setting({
-    name:'shadows',weight:'moderate',choices:{off:'off',on:'on'},low:'off',medium:'on',high:'on',
+    name:'shadows',weight:'moderate',choices:{off:'off',on:'on'},potato:'off',low:'off',medium:'on',high:'on',
     // The light goes on casting them, unseen: one that casts none would recompile every material.
     apply({sun:{shadow}},choice){shadow.autoUpdate=choice==='on';shadow.intensity=+shadow.autoUpdate},
   }),
   // mirror.ts says what the two kinds are.
-  mirrors:setting({name:'mirrors',weight:'moderate',choices:{off:'off',ssr:'on',both:'sharp'},low:'off',medium:'ssr',high:'ssr'}),
+  mirrors:setting({name:'mirrors',weight:'moderate',choices:{off:'off',ssr:'on',both:'sharp'},potato:'off',low:'off',medium:'ssr',high:'ssr'}),
   plants:setting({
-    name:'plants',weight:'moderate',choices:{off:'off',near:'nearby',full:'all'},low:'off',medium:'near',high:'full',
+    name:'plants',weight:'moderate',choices:{off:'off',near:'nearby',full:'all'},potato:'off',low:'off',medium:'near',high:'full',
     apply({plants},choice){plants.group.visible=choice!=='off';plants.grow(choice==='full')},
   }),
   view:setting({
-    name:'sight',weight:'moderate',choices:{short:'short',full:'long'},low:'short',medium:'full',high:'full',
+    name:'sight',weight:'moderate',choices:{short:'short',full:'long'},potato:'short',low:'short',medium:'full',high:'full',
     apply({camera}){camera.far=sight();camera.updateProjectionMatrix()},
   }),
-  glow:setting({name:'glow',weight:'slight',choices:{off:'off',on:'on'},low:'off',medium:'on',high:'on'}),
-  weather:setting({name:'weatherFx',weight:'moderate',choices:{light:'few',full:'all'},low:'light',medium:'full',high:'full'}),
+  glow:setting({name:'glow',weight:'slight',choices:{off:'off',on:'on'},potato:'off',low:'off',medium:'on',high:'on'}),
+  weather:setting({name:'weatherFx',weight:'moderate',choices:{light:'few',full:'all'},potato:'light',low:'light',medium:'full',high:'full'}),
 }
 export type SettingName=keyof typeof settings
 export const names=Object.keys(settings) as SettingName[]
@@ -58,7 +58,7 @@ export const preset=()=>presets.find(p=>names.every(name=>graphics[name]===setti
 /** How many metres one sees. */
 export const sight=()=>graphics.view==='short'?280:430
 /** How large to draw the scene that FSR enlarges, as a part of the canvas's width and height. */
-export const scale=()=>({off:1,ultra:.77,quality:.67,balanced:.59,performance:.5})[graphics.fsr]
+export const scale=()=>({off:1,ultra:.77,quality:.67,balanced:.59,performance:.5,potato:.1})[graphics.fsr]
 const holds=(name:SettingName,choice:unknown)=>typeof choice==='string'&&choice in settings[name].choices
 
 /** Whether the game picks the preset, and whether it is still finding out which. */
@@ -121,11 +121,11 @@ export function createJudge(){
     // Without the longest twentieth, which are hitches.
     const steady=gaps.sort((a,b)=>a-b).slice(0,Math.ceil(gaps.length*.95)),mean=steady.reduce((sum,ms)=>sum+ms,0)/steady.length
     // A browser that saves power holds even a fast machine at 30 frames a second.
-    const held=mean>32&&mean<35&&busy/gaps.length<.5*mean,now=presets.indexOf(preset()??'low')
+    const held=mean>32&&mean<35&&busy/gaps.length<.5*mean,now=preset()??'low'
     again()
-    if(mean<20||held||!now||down===2){judging=false;localStorage.setItem(FOUND,presets[now]);return}
+    if(mean<20||held||now==='low'||down===2){judging=false;localStorage.setItem(FOUND,now);return}
     down++
-    const to=mean>40?'low':presets[now-1]
+    const to=mean>40||now==='medium'?'low':'medium'
     put(choicesOf(to));localStorage.setItem(FOUND,to)
   }
 }

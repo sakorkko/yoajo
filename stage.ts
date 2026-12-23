@@ -3,7 +3,7 @@ import {nearDitch} from './ditches.js'
 import {drop} from './levels.js'
 import * as T from 'three/webgpu'
 import {abs,attribute,float,int,ivec2,min,mix,positionLocal,positionWorld,smoothstep,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
-import {EDGE,HALF,TOP,legAt,legs,photoAt,spot,waters} from './strips.js'
+import {EDGE,HALF,TOP,across,legAt,legs,photoAt,spot,waters} from './strips.js'
 import {frost,snow,white} from './season.js'
 
 import town from './town.js'
@@ -356,8 +356,9 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   // The strips: rows across the road every 10 m with a post every 20 m, as surveyed, closer where it is graded into the land and all over by water.
   const spread=(gap:number)=>[...new Set([...[4.5,5.5,6.5,7.5,8.5,9.5,11,14,28].flatMap(v=>[-v,v]),...Array.from({length:2*HALF/gap+1},(_,i)=>gap*i-HALF)])].sort((a,b)=>a-b)
   const posts=spread(20),dense=spread(5)
-  for(const [n,leg] of legs.entries())for(let from=leg.from;from<leg.to;from+=240){
-    const position:number[]=[],photo:number[]=[],index:number[]=[],own:boolean[]=[],to=Math.min(leg.to,from+240),start=leg.from===2700?Math.max(EDGE,from):from
+  for(const leg of legs)for(let from=leg.from;from<leg.to;from+=240){
+    // Only the land beyond the town's own ground.
+    const position:number[]=[],photo:number[]=[],index:number[]=[],own:boolean[]=[],end=Math.min(leg.to,from+240),[start,to]=leg.turned?[from,across(leg,end)<EDGE?Math.min(end,TOP):end]:[leg.from===2700?Math.max(EDGE,from):from,end]
     if(to<=start)continue
     let wet=false
     for(let u=start;u<=to&&!wet;u+=12)for(let v=-HALF;v<=HALF&&!wet;v+=12){const [x,z]=spot(leg,u,v);wet=waters.some(w=>w.depth(x,z)>-8)}
@@ -365,7 +366,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     for(let u=start;;u=Math.min(to,Math.floor(u/step)*step+step)){
       const row=position.length/3
       for(const v of line){
-        const [x,w]=spot(leg,u,v),z=n===2?Math.min(w,TOP):w,mine=legAt(x,z)===leg
+        const [x,w]=spot(leg,u,v),z=x<EDGE?Math.min(w,TOP):w,mine=legAt(x,z)===leg
         // It starts under the edge of the town's ground, and runs in under the leg that is nearer.
         position.push(x,altitude(x,z)-drop.land-(z===TOP||x===EDGE?.4:mine?0:.6),z)
         photo.push(...photoAt(leg,u,v));own.push(mine)

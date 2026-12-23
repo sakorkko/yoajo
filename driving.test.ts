@@ -353,6 +353,23 @@ test('one can drive the loop: up Itäpuolentie, over the dam and back down Nelos
   expect(deck).toBeGreaterThan(41)
 })
 
+test('one can drive from Nelostie up Löylyvaarantie, over Varejoki to the farms and on west',()=>{
+  const way=(road:string)=>town.roads.filter(([,name])=>name===road).flatMap(([,,coords])=>coords)
+  const up=way('Löylyvaarantie').filter(([x])=>x>-1500),down=way('Forssellintie')
+  place(-175,-1250);vehicle.angle=-1.1
+  follow(way('Varejoentie').filter(([x])=>x<-175&&x>-318))
+  // The turn is sharp.
+  vehicle.speed=3
+  follow([...up.slice(2),[-1500,-4762]])
+  expect(vehicle.pos.x).toBeLessThan(-1470)
+  // Down over the small bridge into the yard of the farm on the other bank.
+  place(...down[0]);vehicle.angle=-2.9
+  follow(down.slice(1))
+  expect(vehicle.pos.z).toBeGreaterThan(-4245)
+  // The river stops a car beside both bridges, and the land is open round the farms.
+  expect([[352,-3930],[-985,-4348],[-1015,-4468],[-1100,-4200],[-1015,-4800]].map(([x,z])=>pointBlocked(x,z))).toEqual([true,true,false,false,true])
+})
+
 test("the dams' railings and walls keep a car on their decks",()=>{
   // From the middle of a deck at full throttle into its side, square on and at a slant: where the car ends up, and how high.
   const ram=(x:number,z:number,angle:number)=>{

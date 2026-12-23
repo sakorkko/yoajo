@@ -69,6 +69,6 @@ export function takeOff():Chart{
   removeEventListener('resize',drift);film?.pause()
   const {a,e,f}=new DOMMatrix(getComputedStyle(picture).transform)
   // Without its name nothing in it fades in anew when it moves.
-  film?.cancel();picture.removeAttribute('id')
+  picture.removeAttribute('id')
   return {picture,area:{x:-e/a,z:-f/a,w:innerWidth/a,h:innerHeight/a}}
 }

@@ -151,6 +151,8 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       const w=innerWidth,h=innerHeight,focal=h/2/Math.tan(FOV/2),turned=-Math.atan2(Math.sin(angle),Math.cos(angle))
       const from:View={d:focal*area.w/w,x:area.x+area.w/2,z:area.z+area.h/2,heading:0}
       ;[high,low]=Math.max(Math.abs(to.x-region.x-region.w/2)-region.w/2,Math.abs(to.z-region.z-region.h/2)-region.h/2)<-500?TOWN:STRIP
+      // From here on the dive moves it, and no longer the start's own drift.
+      for(const drift of picture.getAnimations())drift.cancel()
       table.append(picture)
       length=900+285*Math.log(from.d/END)
       view=ms=>{

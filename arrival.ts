@@ -69,6 +69,8 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   const near=NEAR.map(()=>layer(ground,'canvas'))
   const clouds=CLOUDS.map(()=>{const world=layer(photo,'div'),bank=layer(world,'canvas');bank.width=bank.height=1024;return {world,bank}})
   const rim=layer(photo,'div','rim'),table=layer(space,'div')
+  // The game loads behind a map in the same place, which these would cover.
+  photo.hidden=true
   const cloud=drawClouds(),offset=new T.Vector3(),ahead=new T.Vector3(),rest=new T.Vector3(),up=new T.Vector3(0,1,0),settled=new T.Quaternion(),spot=new T.Vector3()
   let films:Animation[]=[],view=(_:number):View=>({d:0,x:0,z:0,heading:0}),length=0,high=0,low=0,run=0,aimed='',shown='',ready=Promise.resolve()
 
@@ -170,7 +172,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
         world(sky,height);lay(bank,to.x-2*height,to.z-2*height,4*height/1024)
         fade(bank,d=>smoothstep(above(d),.02,.5)*(1-smoothstep(above(d),2,9))*.9)
       }
-      space.hidden=false;document.body.classList.add('arriving')
+      space.hidden=photo.hidden=false;document.body.classList.add('arriving')
       void sharpen(to.x,to.z)
     },
     hurry(){for(const film of films)film.updatePlaybackRate(6)},

@@ -21,6 +21,7 @@ import {fishermanSolids} from './river.js'
 import {cover,inside,movableObstacle,obstacle,winterObstacle} from './surfaces.js'
 import {placeLamps,placeMailboxes,placePower,placeRails,underPowerLine} from './townProps.js'
 import {loadTrees} from './trees.js'
+import {speedCameraSolids} from './speedCameras.js'
 import {stripTrees} from './strips.js'
 import {placeYardProps} from './yards.js'
 
@@ -41,7 +42,7 @@ export const bays=parkCars(nearest)
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
 for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...farmSolids])obstacle(...solid)
 for(const {car} of bays)if(car)obstacle(...car.solid)
-for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids])obstacle(...solid)
+for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,...speedCameraSolids])obstacle(...solid)
 
 // Takes the farm's tractor out of the way while the player has it.
 export const standTractor=movableObstacle(...tractorSolid)

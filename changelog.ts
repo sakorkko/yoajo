@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-23.3'
+export const latest='2026-12-23.4'
 const updates:Update[]=[
+  {
+    fi:['23.12. Nopeuskamerat ja kevyt grafiikka','Nelostiellä on kolme nopeuskameraa, jotka välähtävät, jos ajaa yli 80 km/h','Kevyt grafiikka jättää pois kasvit ja varjot, jos peli pätkii'],
+    en:['23 Dec: Speed cameras and performance mode','Three speed cameras on Nelostie flash at anyone going over 80 km/h','Performance mode leaves out plants and shadows, for when the game stutters'],
+  },
   {
     fi:['23.12. Loue, Kivalontie ja uusinnat','Nelostie jatkuu pohjoiseen Louelle, 9 kilometriä kahden joen yli Louen Salelle','Lehmikummuntie jatkuu kylän itäpuolelle ja Kivalontietä perille maatilalle, 12 kilometriä soratietä','Liikennemerkit, viitat ja katukyltit ovat kuten oikeasti, oikeilla paikoillaan','Pelloilla, niityillä, rannoilla ja metsissä kasvaa heinää, kukkia ja pensaita','Tienvarsilla on ojia, postilaatikoita, sähkölinjoja ja kaiteita, ja tiemerkinnät ovat kuten oikeasti','Kuksan risteys ja sen puinen torni','Aika-ajon ennätyksen ja sitä edellisen voi katsoa uusintana (valikosta)','Aika-ajo alkaa aina täydellä nitrolla','Paakkolantie jatkuu puoli kilometriä etelään','Mankka Felician takapenkille','Peli kertoo, kun siitä on uusi versio','Peli jatkuu siitä, mihin ajoneuvo viimeksi jäi'],
     en:['23 Dec: Loue, Kivalontie and replays','Nelostie goes on north to Loue, 9 km over two rivers to the Sale shop','Lehmikummuntie goes on east of the village and down Kivalontie to a farm, 12 km of gravel road','Road signs, signposts and street names look as they really do and stand where they really are','Grass, wildflowers and bushes in the fields, meadows and woods and along the shores','Ditches, mailboxes, power lines and guard rails along the roads, and road markings as they really are','The Kuksa junction and its wooden tower','Watch replays of your best time trial and the one before it (in the menu)','Time trials always start with full nitrous','Paakkolantie goes on half a kilometre further south','A boombox on the Felicia’s back seat','The game tells you when a new version is out','The game starts where you last left your vehicle'],

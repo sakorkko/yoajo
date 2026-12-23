@@ -33,6 +33,7 @@ import {addYards} from './yards.js'
 import {addSigns} from './signs.js'
 import {addGraves} from './graves.js'
 import {addKuksa} from './kuksa.js'
+import {addSpeedCameras} from './speedCameras.js'
 import {addPalju,paljuFlue} from './palju.js'
 import {bath} from './bath.js'
 import {addEggs} from './eggs.js'
@@ -154,10 +155,12 @@ await loaded(.8,'planting')
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,430)
+// Performance mode, for computers and phones that cannot keep up.
+let perf=localStorage.getItem('yoajo.perf')==='true'
 function resize(){
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(1.5,devicePixelRatio))
+  renderer.setPixelRatio(Math.min(perf?1:1.5,devicePixelRatio))
   renderer.setSize(innerWidth,innerHeight,false)
 }
 resize()
@@ -170,7 +173,7 @@ const lamps=streets(scene,models,{streetLamps,guardRails,power,mailboxes},floor.
 scenery(scene,models,bays)
 addYards(scene,models,yardProps)
 addSigns(scene,signArt)
-const sowNear=addPlants(scene,trees,plantArt)
+const plants=addPlants(scene,trees,plantArt)
 addKuksa(scene,floor.maps.grass_ground)
 addPalju(scene,models)
 addGraves(scene,graves)
@@ -180,14 +183,15 @@ addSmoke(scene,[...chimneys,paljuFlue])
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
 const attachNear=nearby(scene,camera.far)
-function draw(){attachNear(camera.position);sowNear(camera.position);renderer.render(scene,camera)}
+function draw(){attachNear(camera.position);plants.sowNear(camera.position);renderer.render(scene,camera)}
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
 const herd=addReindeer(scene,models.reindeer),townspeople=addPeople(scene,models['kick-sled'])
 const eggs=addEggs(scene,models,move)
-// The trials' gates and ghost come after this: they stay lit by day.
+// The trials' gates and ghost and the speed cameras' flash come after this: they stay lit by day.
 fadeAll(scene)
+const flashSpeeders=addSpeedCameras(scene,models)
 const trial=trials(scene,move)
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
@@ -346,6 +350,16 @@ function setTraffic(on:boolean){
 const withTraffic=localStorage.getItem('yoajo.traffic')!=='false'
 setting('traffic',withTraffic,setTraffic)
 setTraffic(withTraffic)
+function setPerf(on:boolean){
+  perf=on
+  plants.mesh.visible=!on
+  // The shadows are neither updated nor seen. A sun that casts none would recompile every material.
+  sky.sun.shadow.autoUpdate=!on;sky.sun.shadow.intensity=+!on
+  resize()
+  localStorage.setItem('yoajo.perf',String(on))
+}
+setting('perf',perf,setPerf)
+setPerf(perf)
 // Hides everything but the touch controls, for screenshots and night cruising. On touch screens a tap on the view brings it back.
 setting('hudToggle',true,on=>el('hud').classList.toggle('off',!on))
 const guided=localStorage.getItem('yoajo.guide')==='true'
@@ -950,7 +964,8 @@ function render(dt:number){
   }
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
-  softbox.intensity=(tuning?135:42)*(1-.8*daylight.value)
+  softbox.intensity=(tuning?135:42)*(1-.8*daylight.value);softbox.distance=8
+  flashSpeeders(dt,v,softbox)
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sky.offset)
   const contacts=model.contacts()

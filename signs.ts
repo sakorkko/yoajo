@@ -19,6 +19,7 @@ import {groundHeight,onGrass} from './surfaces.js'
 //   -120:Louentie     street name on a plate that points that way
 //   H:200 m, h:text   yellow or blue additional plate
 //   ~LINE|LINE        brown board for a sight to the left
+//   *LINE|LINE        warning of speed cameras, or with no lines just their symbol
 type Post=[x:number,z:number,degrees:number,boards:string[],far?:string]
 
 // The drawings in signs.webp, twelve to a row, with the width and height of each in metres.
@@ -198,6 +199,23 @@ const bend:Face={w:1.5,h:.5,draw:c=>{
   for(const x of [.1,.55,1])shape(c,yellow,[[x,.25],[x+.2,.04],[x+.4,.04],[x+.2,.25],[x+.4,.46],[x+.2,.46]])
 }}
 
+// The symbol on the warnings of speed cameras: a camera seen from its front corner, `h` high.
+function camera(c:Pen,x:number,y:number,h:number){
+  const at=(points:number[][])=>points.map(([a,b])=>[x+a*h,y+b*h])
+  shape(c,black,at([[0,0],[.78,0],[.78,1],[0,1]]));shape(c,black,at([[.84,.3],[1.2,.18],[1.2,.82],[.84,.7]]))
+  for(const [fill,r] of [[yellow,.26],[black,.17]] as const){c.fillStyle=fill;c.beginPath();c.arc((x+.36*h)*M,(y+.56*h)*M,r*h*M,0,7);c.fill()}
+  shape(c,yellow,at([[.12,.09],[.34,.09],[.34,.2],[.12,.2]]))
+}
+function cameraBoard(text:string):Face{
+  if(!text)return {w:1.15,h:1,draw:c=>{plate(c,0,0,1.15,1,yellow,black,.03);camera(c,.2,.18,.64)}}
+  const lines=text.split('|'),cap=.16,w=Math.max(...lines.map(l=>wide(l,cap)))+.2,h=lines.length*.29+.36
+  return {w,h,draw:c=>{
+    plate(c,0,0,w,h,yellow,black,.025)
+    lines.forEach((l,i)=>write(c,l,.1,.1+cap+i*.29,cap,black))
+    write(c,'Poliisi',.1,h-.12,.085,black);camera(c,w-.46,h-.36,.27)
+  }}
+}
+
 /** The face of a board, or of rows that share a panel, one to a line. */
 function face(text:string):Face{
   const rest=text.slice(text.indexOf(':')+1)
@@ -214,6 +232,7 @@ function face(text:string):Face{
     case '-':return label(rest,.13,.22,'#f4f2e6','#f4f2e6',black)
     case 'h':return label(rest,.075,.2,blue,white,white,.5)
     case '~':return sightBoard(text.slice(1))
+    case '*':return cameraBoard(text.slice(1))
     case '«':return bend
     // The town's name continues the sign of the built-up area above it.
     case 'H':return rest==='TERVOLA'?label(rest,.17,.34,yellow,black,black,1.2,.025):label(rest,.12,.27,yellow,red,black,.6,.025)
@@ -243,7 +262,7 @@ function site([x,z,degrees,boards,far]:Post,width:number){
   }
 }
 
-const panels='#<>!=+o~'
+const panels='#<>!=+o~*'
 /** Draws every sign, those that `signpost` collected included, as one mesh of boards and one of posts. */
 export function addSigns(scene:T.Scene,drawings:HTMLImageElement){
   // Rows of one panel, and arrow boards on the same posts, are one face.

@@ -47,6 +47,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `signs.json` holds the road signs, a post per line, and `signs.ts` explains its format and draws them. A post finds its own spot beside the road. Signs that belong to a structure, like a zebra or a gantry, are put up with `signpost` where that is built.
 - `roadside.json` holds what runs along the roads: `marks` (a centre line's kind at a point, painted by `sideroads.ts`), `rails` (guard rails) and `power` (power lines), both placed by `townProps.ts`.
 - `ditches.ts` sinks a ditch into `altitude` beside every road whose profile in `roads.ts` has a `ditch` depth. `kuksa.ts` draws the Kuksa junction.
+- `speedCameras.ts` places Nelostie's speed cameras and flashes them. A flash borrows `main.ts`'s `softbox` lamp for a moment, since a light of its own would cost every frame.
 - `plants.ts` sows the grass, flowers and bushes around the camera, the same ones each time. `vegetation.json` says what grows where, an area per line: its kind (a key of `thick`) and its outline, a later area on top of an earlier one.
 - `strips.ts` holds the land along the roads out of the town (`strips.json`, `strips.avif`), in three legs: Lehmikummuntie, Kivalontie, and Nelostie to Loue. Ground, woods and photo are measured along each road instead of on the town's grids. `altitude`, `inside` and `trees` hand over to it past `EDGE` in the east and `TOP` in the north.
 - Read the map through `town.ts`, which types the JSON's tuples.

@@ -143,8 +143,9 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
 
   const sown=new Map<number,Float32Array>()
   let ci=Infinity,cj=0,missing=true
-  /** Keeps the plants round the camera sown, a square a frame but all of them where it has just jumped to. */
-  return (eye:T.Vector3)=>{
+  /** Keeps the plants round the camera sown, a square a frame but all of them where it has just jumped to. Hiding `mesh` stops that. */
+  function sowNear(eye:T.Vector3){
+    if(!mesh.visible)return
     const i=Math.floor(eye.x/size),j=Math.floor(eye.z/size),jumped=Math.hypot(i-ci,j-cj)>3
     if(i===ci&&j===cj&&!missing)return
     ci=i;cj=j;missing=false
@@ -164,4 +165,5 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
     quad.instanceCount=count/8
     data.clearUpdateRanges();data.addUpdateRange(0,count);data.needsUpdate=true
   }
+  return {mesh,sowNear}
 }

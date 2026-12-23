@@ -1,0 +1,11 @@
+# A traffic police camera on its post beside Nelostie. The windows face the traffic it watches, towards +Y;
+# speedCameras.ts lights the upper one, the flash, at 2.86 m.
+grey = box(0.44, 0.52, 0.86, z0=2.24) | bevel(vertical, 0.05, 3) | mat("camera_grey", color=(0.54,0.57,0.58), metallic=0.3, roughness=0.5)
+hood = box(0.5, 0.62, 0.035, at=(0,0.03,0), z0=3.1) | bevel(vertical, 0.05, 3) | mat("camera_hood", color=(0.42,0.45,0.46), metallic=0.3, roughness=0.5)
+post = cyl(0.085, 2.3, 20, z0=-0.3) | mat("camera_post", color=(0.63,0.66,0.68), metallic=0.5, roughness=0.5)
+foot = box(0.42, 0.42, 0.16, z0=-0.1) | mat("camera_foot", color=(0.60,0.58,0.55), roughness=0.95)
+plate = cyl(0.16, 0.05, 20, z0=2.0) | add(cyl(0.12, 0.2, 20, z0=2.05)) | mat("camera_plate", color=(0.54,0.57,0.58), metallic=0.4, roughness=0.5)
+windows = box(0.33, 0.02, 0.3, at=(0,0.262,0), z0=2.71) | add(cyl(0.12, 0.03, 28, axis=y), at=(0,0.265,2.5)) | mat("camera_window", color=(0.012,0.014,0.017), roughness=0.12)
+rim = pipe(0.145, 0.12, 0.05) | rot(90,0,0) | move(0,0.27,2.5) | add(box(0.37, 0.03, 0.025, at=(0,0.268,0), z0=3.01)) | add(box(0.37, 0.03, 0.025, at=(0,0.268,0), z0=2.685)) | mat("camera_rim", color=(0.30,0.32,0.33), metallic=0.3, roughness=0.5)
+lens = cyl(0.05, 0.02, 24, axis=y) | move(0,0.285,2.5) | mat("camera_lens", color=(0.05,0.035,0.09), roughness=0.12)
+door = box(0.012, 0.36, 0.6, at=(-0.222,0,0), z0=2.36) | add(box(0.02, 0.03, 0.09, at=(-0.23,0.14,0), z0=2.62)) | mat("camera_door", color=(0.48,0.51,0.52), metallic=0.3, roughness=0.5)

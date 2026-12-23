@@ -230,6 +230,7 @@ const props=[
   'ufo',
   'kemijoen-hirvio',
   'tonttu',
+  'speed-camera',
 ] as const
 const names=[...props,...landmarkModels]
 /** Every model but the player's rides, by the name of its models/*.sculta. */

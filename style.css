@@ -17,7 +17,8 @@ body{margin:0;overflow:hidden;user-select:none}
 @keyframes appear{from{opacity:0}}
 #space .rim{background:radial-gradient(farthest-corner,#02061600 35%,#020616)}
 #hud{transition:opacity .4s}
-.arriving #hud{opacity:0}
+/* Too faint to see, but painted: the browser takes 200 ms to get ready to draw it for the first time, and does so while the game loads. */
+.arriving #hud{opacity:.002}
 #hud.off,#hud.posing{background:none}
 #hud.posing>:not(#fps),#hud.posing #touch *{visibility:hidden}
 #hud.off>:not(#touch){visibility:hidden}

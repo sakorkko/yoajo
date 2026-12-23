@@ -8,8 +8,8 @@ import type {CarName} from './rides.js'
 const fleet=['parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup'] as const satisfies CarName[]
 const paints=[0xe6e8ea,0xc1c6cb,0x858d95,0x22262c,0x263c57,0x8e2b2b,0x384b40,0x495562,0xd3d7db,0x5a3032]
 const vanPaints=[0xe8eaec,0xd0d4d8,0x8c939a,0x2b3644,0x23272d]
-/** A painted parking bay and the car standing in it, if any. */
-export type Bay={x:number,z:number,angle:number,section:number,car?:Spot&{name:CarName}}
+/** A parking bay, painted unless `unmarked`, and the car standing in it, if any. */
+export type Bay={x:number,z:number,angle:number,section:number,unmarked?:boolean,car?:Spot&{name:CarName}}
 /** Park cars in rows at the markets, pharmacy, municipal hall and parish centre, off the roads that `nearest` knows. */
 export function parkCars(nearest:typeof driving.nearest){
   const bays:Bay[]=[]
@@ -58,7 +58,7 @@ export function scenery(scene:T.Scene,models:typeof loaded,bays:Bay[]){
   for(const bay of bays){
     origin=new T.Vector3(bay.x,altitude(bay.x,bay.z)-.695,bay.z)
     ;({angle,section}=bay);scale=1
-    part(box,-1.39,.012,0,.074,.016,4.92,0xbdbcb6)
+    if(!bay.unmarked)part(box,-1.39,.012,0,.074,.016,4.92,0xbdbcb6)
     if(!bay.car)continue
     ;({angle,scale}=bay.car)
     // Parked, the lamps are off: only traffic draws the lit lenses.

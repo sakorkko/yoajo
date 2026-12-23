@@ -12,6 +12,7 @@ import { only } from './season.js'
 import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
 import { KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_YAW, KMARKET_LOT_Z, kmarketBackLamps } from './kmarketBack.js'
 import { farmLamp, farmProps } from './farm.js'
+import { kuurnaProps } from './kuurna.js'
 import { signpost } from './signs.js'
 import roadside from './roadside.json' with { type: 'json' }
 import { addSports } from './sports.js'
@@ -617,6 +618,12 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     origin = new THREE.Vector3(prop.x, groundHeight(prop.x, prop.z, undefined, false), prop.z)
     yaw = prop.yaw
     model(models[prop.prop], 0, 0)
+  }
+  chunk = 'kuurna'
+  for (const { prop, x, z, yaw: turn, y = groundHeight(x, z, undefined, false) } of kuurnaProps) {
+    origin = new THREE.Vector3(x, y, z)
+    yaw = turn
+    model(models[prop], 0, 0)
   }
   for (const [x, z, angle] of shelters) {
     origin = new THREE.Vector3(x, groundHeight(x, z, undefined, false), z)

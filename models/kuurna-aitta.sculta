@@ -1,0 +1,18 @@
+# uses parts/farm.sculta
+# The small shed at the drive's end in the yard on Kuurnantie, with a pale tin roof as in the aerial photo; the grey logs are a guess. Origin at the west corner; the door is on the +Y side, towards the drive.
+def log(m) = m | mat("logs", color=(0.42,0.40,0.37), roughness=0.97)
+def logdark(m) = m | mat("log_gaps", color=(0.25,0.24,0.22), roughness=0.98)
+W = 5.05
+D = 4.55
+E = 2.35
+R = 3.75
+core = logdark(alongx(gable(0.06,D-0.06,E,R,0.1),0.06,W-0.06))
+logs = log(union([block(-0.2,W+0.2,0,0.14,0.12+i*0.225,0.32+i*0.225) for i in range(10)] + [block(-0.2,W+0.2,D-0.14,D,0.12+i*0.225,0.32+i*0.225) for i in range(10)] + [block(0,0.14,-0.2,D+0.2,0.01+i*0.225,0.21+i*0.225) for i in range(10)] + [block(W-0.14,W,-0.2,D+0.2,0.01+i*0.225,0.21+i*0.225) for i in range(10)]))
+gables = log(union([alongx(gable(0.02,D-0.02,E,R,E),0.01,0.1), alongx(gable(0.02,D-0.02,E,R,E),W-0.1,W-0.01)]))
+stones = concrete(union([block(x-0.3,x+0.3,y-0.3,y+0.3,-0.9,0.06) for (x,y) in [(0.25,0.25),(W/2,0.25),(W-0.25,0.25),(0.25,D-0.25),(W/2,D-0.25),(W-0.25,D-0.25)]] + [block(1.85,3.15,D+0.05,D+0.75,-0.6,0.02)]))
+roof = tin(alongx(sheeting(0,D,E,R,0.45,0.02,0.07),-0.45,W+0.45))
+roof_ribs = tinrib(union([alongx(sheeting(0,D,E,R,0.45,0.06,0.05),-0.4+i*0.4,-0.36+i*0.4) for i in range(15)] + [block(-0.45,W+0.45,D/2-0.12,D/2+0.12,R+0.05,R+0.12)]))
+trims = white(union([alongx(sheeting(0,D,E,R,0.47,-0.12,0.15),-0.5,-0.44), alongx(sheeting(0,D,E,R,0.47,-0.12,0.15),W+0.44,W+0.5), block(1.88,2.0,D-0.02,D+0.05,0.12,2.0), block(3.0,3.12,D-0.02,D+0.05,0.12,2.0), block(1.88,3.12,D-0.02,D+0.05,2.0,2.12), frame(0.5,0.5,2,0.08) | rot(0,0,90) | move(W+0.02,2.0,1.35)]))
+door = reddark(block(2.0,3.0,D-0.02,D+0.03,0.12,2.0))
+door_iron = dark(union([block(2.05,2.8,D+0.02,D+0.05,0.5,0.56), block(2.05,2.8,D+0.02,D+0.05,1.55,1.61), block(2.88,2.94,D+0.02,D+0.08,1.0,1.18)]))
+window = glass(pane(0.5,0.5) | rot(0,0,90) | move(W+0.02,2.0,1.35))

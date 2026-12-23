@@ -21,7 +21,9 @@ export const damaged:Record<string,Record<string,Part>>={
     boot:{at:[0,.88,2.15],reach:.6,loose:6.5,off:21,mass:16,hinge:{axis:'x',from:-1.25,to:0}},
     ...both('door_f',[.82,.75,-.24],side=>door(side)),
     ...both('door_r',[.82,.75,.75],side=>door(side)),
-    ...both('mirror_',[.93,.97,-.6],(_,l)=>({reach:.15,off:5,mass:1,on:'door_f'+l})),
+    ...both('mirror_',[.93,.97,-.6],(_,l)=>({reach:.15,off:9,mass:1,on:'door_f'+l})),
+    ...both('pane_f',[.7,1.12,-.1],(_,l)=>({reach:.35,loose:6,off:9.5,kind:'glass',on:'door_f'+l})),
+    ...both('pane_r',[.7,1.12,.75],(_,l)=>({reach:.35,loose:6,off:9.5,kind:'glass',on:'door_r'+l})),
     bumper_f:{at:[0,.38,-2],reach:.75,loose:5,off:15,mass:11,hinge:{axis:'z',from:-.1,to:.1,far:true}},
     bumper_r:{at:[0,.39,2.4],reach:.75,loose:5,off:15,mass:11,hinge:{axis:'z',from:-.1,to:.1,far:true}},
     plate_f:{at:[0,.43,-2.17],reach:.25,off:6,mass:.4,on:'bumper_f'},
@@ -32,4 +34,23 @@ export const damaged:Record<string,Record<string,Part>>={
     screen_f:{at:[0,1.12,-.6],reach:.6,loose:9,off:30,kind:'glass'},
     screen_r:{at:[0,1.15,1.5],reach:.55,loose:9,off:19,kind:'glass'},
   },
+}
+
+/** How hard a hit is on a part, in m/s. It fades to nothing 2.4 m off. */
+const felt=({at,reach}:Part,{at:p,lost}:Blow)=>lost*Math.max(0,1-Math.max(0,Math.hypot(at[0]-p[0],at[1]-p[1],at[2]-p[2])-reach)/2.4)
+export type Loss={name:string,off:boolean}
+/**
+ * Adds a hit to what each part has stood, `worn`, and returns the parts that give way to it, those that others are on first.
+ * Until the physics engine is there, `hold` keeps what needs it in place.
+ */
+export function suffer(worn:Map<string,number>,parts:Record<string,Part>,blow:Blow,hold=false){
+  const losses:Loss[]=[]
+  for(const [name,part] of Object.entries(parts)){
+    const {loose=Infinity,off=Infinity,kind,on}=part,before=worn.get(name)??0,force=felt(part,blow),now=before+force
+    if(force<1||hold&&!kind||on&&(worn.get(on)??0)>=(parts[on].off??Infinity))continue
+    worn.set(name,now)
+    if(before<off&&now>=off)losses.push({name,off:true})
+    else if(before<loose&&now>=loose)losses.push({name,off:false})
+  }
+  return losses
 }

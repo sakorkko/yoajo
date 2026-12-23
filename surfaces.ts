@@ -230,7 +230,7 @@ function boxHit(x:number,z:number,r:number,y?:number,tall=1.9):Hit|undefined{
     const lx=across(b,x,z),lz=lengthwise(b,x,z),rx=lx-clamp(lx,b.hw),rz=lz-clamp(lz,b.hd),d2=rx*rx+rz*rz
     if(d2>=r*r)continue
     const d=Math.sqrt(d2),ux=d?rx/d:1,uz=d?rz/d:0
-    return {nx:ux*b.c-uz*b.s,nz:ux*b.s+uz*b.c,depth:r-d,wall:true}
+    return {nx:ux*b.c-uz*b.s,nz:ux*b.s+uz*b.c,depth:r-d,wall:true,tall:b.top-b.foot}
   }
 }
 
@@ -347,8 +347,8 @@ export function vehicleHit(x:number,z:number,angle:number,{ride}:{ride:Ride},y?:
   const bank=y!==undefined&&frozen(surface(x,z,y))?y+(ride.skis?2:1.5):Infinity
   let deepest:Hit|undefined
   for(const [offset,r] of ride.discs){
-    const hit=disc(x+dx*offset,z+dz*offset,r,y,ride.height,bank)
-    if(hit&&(!deepest||hit.depth>deepest.depth))deepest=hit
+    const at={x:x+dx*offset,z:z+dz*offset,r},hit=disc(at.x,at.z,r,y,ride.height,bank)
+    if(hit&&(!deepest||hit.depth>deepest.depth))deepest={...hit,disc:at}
   }
   return deepest
 }

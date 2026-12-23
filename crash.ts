@@ -1,19 +1,232 @@
 import * as T from 'three/webgpu'
-import type {Part} from './damage.js'
-import {batchTree} from './models.js'
+import {atan,attribute,float,floor,fract,fwidth,hash,length,mix,positionGeometry,select,smoothstep,uniform,vec2,vec3} from 'three/tsl'
+import {suffer,type Blow,type Part} from './damage.js'
+import type {Vehicle} from './driving.js'
+import {batchTree,rideMaterial} from './models.js'
+import {groundHeight} from './surfaces.js'
+import {noiseAt} from './weather.js'
 
-/** A part of the car that a crash can move, with its meshes in the space of the car and its pivot in the model as the `pivot`. */
+// What one sees of a crash on a car whose model is in parts. Bodywork is pushed in by moving its vertices, glass cracks and falls
+// out, and lamps go dark. damage.ts says which parts give way. To add a car, name its groups there.
+
+/** A part of the car that a crash can move, with its meshes in the space of the car and its pivot in the model. */
 export type Piece=Part&{name:string,group:T.Group,pivot:T.Vector3}
+type Skin=T.Mesh<T.BufferGeometry,T.Material>
 /** Takes the groups that `parts` names out of a car's model. Those without a group in it get an empty one. */
 export function pieces(car:T.Group,parts:Record<string,Part>,swaps:Record<string,T.Material>){
   const all=new Map(Object.entries(parts).map(([name,part]):[string,Piece]=>{
     const group=car.getObjectByName(name) as T.Group|undefined??new T.Group(),pivot=group.position.clone()
     batchTree(group,swaps)
-    for(const mesh of group.children as T.Mesh[])mesh.geometry.translate(...pivot.toArray())
+    for(const mesh of group.children as Skin[])mesh.geometry.translate(...pivot.toArray())
     group.name=name;group.position.set(0,0,0)
     return [name,{...part,name,group,pivot}]
   }))
   for(const {on,group} of all.values())(on?all.get(on)!.group:car).add(group)
   return all
 }
-export const meshesOf=(root:T.Object3D)=>{const found:T.Mesh<T.BufferGeometry,T.Material>[]=[];root.traverse(o=>{if(o instanceof T.Mesh)found.push(o)});return found}
+
+// Scratches: `wear`, 0 to 1 at each vertex, says how much of the surface is off, in streaks along the car.
+const wear=attribute<'float'>('wear','float'),p=positionGeometry,flat=vec2(p.z.add(p.x.mul(.7)),p.y.add(p.x.mul(.35)))
+const streaks=noiseAt(flat.mul(vec2(7,95))).mul(.6).add(noiseAt(flat.mul(vec2(31,43))).mul(.4)),bare=smoothstep(.0,.16,wear.sub(streaks))
+/** A copy of the cars' paint that scratches down to the primer. */
+export function scratched(paint:T.MeshPhysicalNodeMaterial){
+  const worn=paint.clone(),color=uniform(worn.color)
+  worn.colorNode=mix(color,mix(vec3(.42,.42,.41),vec3(.1,.095,.09),smoothstep(.35,.9,wear)),bare)
+  worn.roughnessNode=mix(paint.roughness,.62,bare)
+  worn.clearcoatNode=mix(paint.clearcoat,0,bare)
+  worn.emissiveNode=(paint.emissiveNode as T.Node<'vec3'>).mul(bare.mul(-.9).add(1))
+  worn.userData.fades=true
+  return worn
+}
+// Plastic goes pale where it is scuffed.
+const scuffed=rideMaterial.clone()
+scuffed.colorNode=mix(vec3(1),vec3(2),bare)
+
+// Cracks run out from the middle of a pane and round it.
+const heart=uniform(new T.Vector3()).onObjectUpdate(({object})=>object!.userData.heart as T.Vector3)
+const cracks=new T.MeshStandardNodeMaterial({name:'cracks',color:0xdfe8ea,roughness:.7,transparent:true,depthWrite:false,side:T.DoubleSide})
+{
+  // Along the pane is across the car for a screen and along it for a door.
+  const d=p.sub(heart),at=vec2(select(heart.x.abs().lessThan(.3),d.x,d.z),d.y.mul(1.4)),r=length(at),spoke=atan(at.y,at.x).div(2*Math.PI).mul(23).add(noiseAt(at.mul(4)).mul(.9))
+  // A line is `width` wide in its own measure and never thinner than a pixel, but fainter instead.
+  const line=(v:T.Node<'float'>,width:T.Node<'float'>)=>{const pixel=fwidth(v).min(.25),half=width.max(pixel);return smoothstep(0,half,fract(v).sub(.5).abs()).oneMinus().mul(width.div(half).mul(.7).add(.3))}
+  const rays=line(spoke,r.add(.02).reciprocal().mul(.007).min(.2)),rings=line(r.mul(8).add(hash(floor(spoke.add(.5)).add(40)).mul(1.4)),float(.02)).mul(smoothstep(.15,.6,r).oneMinus())
+  cracks.positionNode=p.add(attribute<'vec3'>('normal','vec3').mul(.002))
+  cracks.opacityNode=rays.max(rings).mul(smoothstep(.2,1,r).mul(-.75).add(1)).mul(.75).max(smoothstep(.01,.13,r).oneMinus().mul(.7))
+}
+
+const {clamp,smoothstep:ease}=T.MathUtils
+/** How far the bodywork gives way at a place, 1 at both ends: the cabin holds, so that nobody in it is hurt. */
+const gives=(y:number,z:number)=>Math.max(ease(-z,.75,1.5),ease(z,1.35,1.9),y>1?.16:.34)
+const DEEPEST=.52,CHIPS=140
+
+export type Wreck=ReturnType<typeof createWreck>
+/** Makes the `car` whose `parts` were taken out breakable, all but the wheels and whatever `spare` holds. `paint` is the material that scratches. */
+export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3D[],spare:T.Object3D[],paint:T.MeshPhysicalNodeMaterial){
+  const worn=new Map<string,number>(),table=Object.fromEntries(parts),skins:{attributes:Record<'position'|'normal',T.BufferAttribute>&{wear?:T.BufferAttribute},index:T.BufferAttribute,place:Float32Array,facing:Float32Array}[]=[]
+  const kept=new Set([...wheels,...spare]),seen=new Set<T.BufferGeometry>()
+  const take=(o:T.Object3D)=>{
+    if(kept.has(o))return
+    // The wipers have no normals and lie on the glass by themselves.
+    if(o instanceof T.Mesh&&o.geometry.attributes.normal&&!seen.has(o.geometry)){
+      const geometry=o.geometry as T.BufferGeometry,{position,normal}=geometry.attributes
+      seen.add(geometry)
+      if(o.material===paint||o.material===rideMaterial){
+        if(o.material===rideMaterial)o.material=scuffed
+        geometry.setAttribute('wear',new T.BufferAttribute(new Float32Array(position.count),1))
+      }
+      skins.push({attributes:geometry.attributes as typeof skins[number]['attributes'],index:geometry.index!,place:position.array.slice() as Float32Array,facing:normal.array.slice() as Float32Array})
+    }
+    o.children.forEach(take)
+  }
+  car.children.forEach(take)
+  const panes=[...parts.values()].filter(part=>part.kind==='glass').map(part=>{
+    const pane=part.group.children[0] as Skin,web=new T.Mesh(pane.geometry,cracks)
+    pane.geometry.computeBoundingBox();pane.geometry.boundingBox!.getCenter(web.userData.heart=new T.Vector3())
+    web.visible=false;part.group.add(web)
+    return {...part,web}
+  })
+  const chips=new T.InstancedMesh(new T.TetrahedronGeometry(.022).scale(1,.45,1.3),new T.MeshStandardMaterial({roughness:.25,metalness:.3}),CHIPS)
+  chips.frustumCulled=false;chips.visible=false
+  for(let i=0;i<CHIPS;i++)chips.setColorAt(i,new T.Color())
+  car.add(chips)
+  const flying=Array.from({length:CHIPS},()=>({at:new T.Vector3(),way:new T.Vector3(),turn:new T.Vector3(),floor:0,left:0})),shard=new T.Object3D()
+  let next=0,shake=0,shaking=0
+
+  /** Pushes the vertices round a hit in, away from what was hit, and lets only what changed go to the GPU. */
+  function dent({at:[x,,z],push:[px,pz],lost,tall,pole}:Blow){
+    // A flank stands before the wheels and the people, and what is broad spreads the blow.
+    const deep=Math.min(DEEPEST,Math.max(0,lost-1)*.022)*(pole?1:.62)*(Math.abs(px)>.7?.6:1),wide=pole?.2+deep*.6:.85,far=deep*2.2+.35,rough=.12+Math.min(.5,lost*.05)
+    for(const {attributes:{position,normal,wear:scratch},index,place} of skins){
+      const a=position.array as Float32Array,n=position.count
+      let lo=n,hi=-1
+      const moved=new Uint8Array(n)
+      for(let i=0,k=0;i<n;i++,k+=3){
+        const dx=a[k]-x,dz=a[k+2]-z,s=dx*px+dz*pz,side=dz*px-dx*pz
+        if(s>far||s<-.8||Math.abs(side)>2.2*wide)continue
+        const u=place[k],h=place[k+1],w=place[k+2],spread=Math.exp(-((side/wide)**2))*(1-ease(h,tall,tall+.25)),near=1-clamp(s/far,0,1),soft=gives(h,w),push=deep*spread*near*near*soft
+        if(scratch){
+          const mark=clamp(spread*(1-ease(s,0,.3))*rough*2.2,0,1),e=scratch.array as Float32Array
+          if(mark>e[i]){e[i]=mark;if(i<lo)lo=i;if(i>hi)hi=i}
+        }
+        if(push<.002)continue
+        // Sheet metal folds: it bulges between the folds and most in the middle of the crushed length.
+        const fold=Math.sin(w*15+Math.sin(u*7)*1.3)*Math.cos(u*5+h*6),fine=Math.sin(u*23-h*19+w*11),bulge=Math.sin(Math.PI*clamp(s/far,0,1))*deep*spread*soft
+        const along=push*(1+.12*fold)
+        a[k]+=px*along-pz*push*.08*fine
+        a[k+1]+=(h>.72?bulge*(.34+.22*fold):0)+push*.05*fine
+        a[k+2]+=pz*along+px*push*.08*fine
+        const ox=a[k]-u,oy=a[k+1]-h,oz=a[k+2]-w,gone=Math.hypot(ox,oy,oz),most=DEEPEST*soft
+        if(gone>most){const f=most/gone;a[k]=u+ox*f;a[k+1]=h+oy*f;a[k+2]=w+oz*f}
+        moved[i]=1
+        if(i<lo)lo=i
+        if(i>hi)hi=i
+      }
+      if(hi<0)continue
+      shade(index.array,position.array,normal.array,moved)
+      for(const attribute of [position,normal,scratch])if(attribute){
+        attribute.addUpdateRange(lo*attribute.itemSize,(hi-lo+1)*attribute.itemSize);attribute.needsUpdate=true
+      }
+    }
+  }
+  /** Turns the vertices that moved as the faces round them now lie. */
+  function shade(at:T.TypedArray,a:T.TypedArray,m:T.TypedArray,moved:Uint8Array){
+    for(let i=0;i<moved.length;i++)if(moved[i])m[i*3]=m[i*3+1]=m[i*3+2]=0
+    for(let t=0;t<at.length;t+=3){
+      const i=at[t],j=at[t+1],k=at[t+2]
+      if(!moved[i]&&!moved[j]&&!moved[k])continue
+      const x=a[i*3],y=a[i*3+1],z=a[i*3+2],bx=a[j*3]-x,by=a[j*3+1]-y,bz=a[j*3+2]-z,cx=a[k*3]-x,cy=a[k*3+1]-y,cz=a[k*3+2]-z
+      const nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx
+      for(const v of [i,j,k])if(moved[v]){m[v*3]+=nx;m[v*3+1]+=ny;m[v*3+2]+=nz}
+    }
+    for(let i=0;i<moved.length;i++)if(moved[i]){
+      const l=Math.hypot(m[i*3],m[i*3+1],m[i*3+2])||1
+      m[i*3]/=l;m[i*3+1]/=l;m[i*3+2]/=l
+    }
+  }
+  /** Throws `count` chips off a place on the car, in one of `colors`. */
+  function burst([x,y,z]:Blow['at'],count:number,colors:T.Color[],v:Vehicle,push:T.Vector3){
+    if(!chips.visible){chips.visible=true;let root:T.Object3D=car;while(root.parent)root=root.parent;root.add(chips);chips.position.set(0,0,0);chips.rotation.set(0,0,0)}
+    const floor=groundHeight(v.pos.x,v.pos.z,v.pos.y)+.012,around=()=>Math.random()-.5
+    for(let i=0;i<count;i++){
+      const c=flying[next]
+      c.at.set(x+around()*.7,y+around()*.3,z+around()*.4);car.localToWorld(c.at)
+      c.way.set(around()*5,1+Math.random()*3.5,around()*5).addScaledVector(push,-1.5-Math.random()*3.5);c.turn.set(around()*20,around()*20,around()*20)
+      c.floor=floor;c.left=7+Math.random()*3
+      chips.setColorAt(next,colors[i%colors.length]);next=(next+1)%CHIPS
+    }
+    chips.instanceColor!.needsUpdate=true
+  }
+  function fly(dt:number){
+    if(!chips.visible)return
+    let any=false
+    flying.forEach((c,i)=>{
+      c.left-=dt
+      if(c.left>0){
+        any=true
+        if(c.way.lengthSq()){
+          c.way.y-=9.81*dt;c.at.addScaledVector(c.way,dt)
+          shard.rotation.set(c.turn.x*c.left,c.turn.y*c.left,c.turn.z*c.left)
+          if(c.at.y<c.floor){c.at.y=c.floor;c.way.y*=-.3;c.way.x*=.55;c.way.z*=.55;if(c.way.lengthSq()<.3)c.way.set(0,0,0)}
+        }else shard.rotation.set(0,c.turn.y,0)
+      }
+      shard.position.copy(c.at);shard.scale.setScalar(clamp(c.left,0,1));shard.updateMatrix();chips.setMatrixAt(i,shard.matrix)
+    })
+    chips.instanceMatrix.needsUpdate=true
+    if(!any)chips.visible=false
+  }
+  /** A lamp by the letters its part's name ends in, front or rear and left or right: its light on the road and its glow. */
+  function lamp(name:string,share:number){
+    const front=name.at(-2)==='f',side=name.endsWith('l')?-1:1
+    for(const o of car.children)if(Math.sign(o.position.x)===side&&o.position.z<0===front){
+      if(o instanceof T.SpotLight)o.intensity=(o.userData.full??=o.intensity)*(share||.3)
+      else if(o instanceof T.Sprite){o.userData.wide??=o.scale.x;o.scale.x=share*o.userData.wide||1e-4}
+    }
+  }
+  const glass=new T.Color(.75,.85,.85),amber=new T.Color(.9,.4,.05),red=new T.Color(.7,.03,.04),black=new T.Color(.03,.03,.035),way=new T.Vector3()
+  return {
+    /** Takes what `v` ran into. */
+    hit(v:Vehicle){
+      const crash=v.crash!,{w,nose,tail}=v.ride.box,cos=Math.cos(v.angle),sin=Math.sin(v.angle),dx=crash.x-v.pos.x,dz=crash.z-v.pos.z
+      const {lost,tall,pole}=crash,scrape=lost<1.2
+      // Sliding along something only scratches.
+      if(scrape&&Math.abs(v.speed)<3)return
+      const blow:Blow={at:[clamp(dx*cos+dz*sin,-w,w),Math.min(1.1,tall)*.5,clamp(dz*cos-dx*sin,-nose,tail)],push:[crash.dx*cos+crash.dz*sin,crash.dz*cos-crash.dx*sin],lost,tall,pole}
+      dent(blow)
+      if(scrape)return
+      way.set(crash.dx,0,crash.dz);shake=Math.min(1,shake+lost/22)
+      if(lost>3)burst(blow.at,Math.min(40,lost*2),[paint.color,black],v,way)
+      for(const {name,off} of suffer(worn,table,blow,true)){
+        const {kind,at,group}=parts.get(name)!
+        if(kind==='lamp'){group.visible=false;lamp(name,0);burst(at,14,name.includes('_f')?[glass,glass,amber]:[red],v,way)}
+        else if(kind==='glass'){
+          const {web}=panes.find(pane=>pane.name===name)!
+          web.visible=true
+          if(off){group.visible=false;burst(at,34,[glass],v,way)}
+        }
+      }
+      // A wheel near the hit runs crooked from then on, which one only sees.
+      if(lost>7)for(const wheel of wheels)if(Math.hypot(wheel.position.x-blow.at[0],wheel.position.z-blow.at[2])<1.3)wheel.rotation.z=Math.min(.09,wheel.rotation.z+lost*.003)
+    },
+    update(dt:number){
+      fly(dt);shake=Math.max(0,shake-dt*2.2);shaking+=dt
+    },
+    /** Shakes the camera for a moment after a hit. */
+    jolt(camera:T.Camera){
+      if(!shake)return
+      const by=shake*shake*.035
+      camera.rotateX(by*Math.sin(shaking*71));camera.rotateZ(by*Math.sin(shaking*53+1));camera.rotateY(by*.6*Math.sin(shaking*61+2))
+    },
+    /** Makes the car whole again. */
+    repair(){
+      for(const {attributes:{position,normal,wear},place,facing} of skins){
+        position.array.set(place);normal.array.set(facing);wear?.array.fill(0)
+        for(const attribute of [position,normal,wear])if(attribute){attribute.clearUpdateRanges();attribute.needsUpdate=true}
+      }
+      worn.clear();shake=0;chips.visible=false
+      for(const {web} of panes)web.visible=false
+      for(const {kind,name,group} of parts.values()){group.visible=true;if(kind==='lamp')lamp(name,1)}
+      for(const wheel of wheels)wheel.rotation.z=0
+    },
+  }
+}

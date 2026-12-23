@@ -1,5 +1,5 @@
 import {MathUtils} from 'three/webgpu'
-import {getWeather,setAurora,setWeather} from './atmosphere.js'
+import {setAurora,setWeather} from './atmosphere.js'
 import {at,knees,seat,settled,tub} from './palju.js'
 import {find} from './secrets.js'
 import {groundHeight} from './surfaces.js'
@@ -7,7 +7,7 @@ import type {Walker} from './walking.js'
 
 // Seconds to sit down, the height that puts the walker's eyes just over the rim, and how far they lean back.
 const SIT=2,LOW=tub.y+1.3-1.62,LEAN=.27
-let t=0,from={x:0,y:0,z:0,yaw:0,pitch:0},weather:ReturnType<typeof getWeather>['override']=null
+let t=0,from={x:0,y:0,z:0,yaw:0,pitch:0}
 /** Bathing in the tub: main.ts asks `near` for the hint, and calls `step` instead of walking while `on`. `leave` ends it however the walk ends. */
 export const bath={
   on:false,
@@ -17,13 +17,12 @@ export const bath={
     from={...w.pos,yaw:Math.atan2(Math.sin(w.yaw),Math.cos(w.yaw)),pitch:w.pitch}
     // The camera sees through the walker's eyes, which hides the standing body.
     w.view=1;w.speed=0;w.sprint=false
-    weather=getWeather().override
     setWeather('clear',false);setAurora(1)
   },
   leave(w:Walker){
     if(!bath.on)return
     bath.on=knees.visible=false;settled.value=0
-    setWeather(weather,false);setAurora(null)
+    setWeather(null,false);setAurora(null)
     const [x,z]=at(-2.35,.1)
     w.pos.set(x,groundHeight(x,z),z)
     w.view=0;w.pitch=-.18;w.facing=w.yaw

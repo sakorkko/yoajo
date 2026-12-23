@@ -70,8 +70,9 @@ const isWeather = (s: string | null): s is Weather => s !== null && ([...COLD, .
 const params = new URLSearchParams(location.search)
 const seedParam = params.has('seed') ? Number(params.get('seed')) : Math.floor(Math.random() * 1e9)
 const weatherSeed = Number.isFinite(seedParam) ? seedParam | 0 : 1
-let weatherOverride: Weather | null = isWeather(params.get('weather')) ? params.get('weather') as Weather : null
-let weatherClock = 0, snapNext = weatherOverride !== null
+const picked = params.get('weather') ?? localStorage.getItem('yoajo.weather')
+let weatherPick = isWeather(picked) ? picked : null, weatherOverride: Weather | null = null
+let weatherClock = 0, snapNext = false
 let auroraOverride: number | null = params.has('aurora') ? T.MathUtils.clamp(Number(params.get('aurora')), 0, 1) : null
 let auroraTimeOverride: number | null = params.has('auroraTime') ? Number(params.get('auroraTime')) : null
 
@@ -107,7 +108,17 @@ function sampleSchedule(t: number): { from: Weather, to: Weather, k: number } {
   return { from: 'clear', to: 'clear', k: 0 }
 }
 
-// Test hooks: force weather or aurora state (pass null to restore automatic cycling).
+const inSeason = (kind: Weather | null) => kind && (winter ? WINTER : SUMMER)[0].has(kind) ? kind : null
+/** The menu's weather: the kinds this season has, the one the player holds (null while it changes by itself) and its setter. */
+export const weatherKinds = () => [...new Set<Weather>(winter ? COLD : WARM)]
+export const pickedWeather = () => inSeason(weatherPick)
+export function pickWeather(kind: Weather | null) {
+  weatherPick = kind
+  snapNext = true
+  if (kind) localStorage.setItem('yoajo.weather', kind)
+  else localStorage.removeItem('yoajo.weather')
+}
+// Force weather or aurora state over the player's pick (pass null to give it back).
 export function setWeather(state: Weather | null, instant = true) {
   weatherOverride = state
   if (instant) snapNext = true
@@ -116,7 +127,6 @@ export function setAurora(strength: number | null, at?: number) {
   auroraOverride = strength === null ? null : T.MathUtils.clamp(strength, 0, 1)
   auroraTimeOverride = at ?? null
 }
-export function getWeather() { return { seed: weatherSeed, override: weatherOverride, time: weatherClock } }
 
 // Smooth automatic envelope: spends tens of seconds strong, faint, and absent.
 function auroraEnvelope(t: number) {
@@ -338,7 +348,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     weatherClock += dt
     drift.value += dt * (.009 + Math.max(0, now.wind - .4) * .0035)
     if (season !== winter) { season = winter; snapNext = true }
-    const forced = weatherOverride && (winter ? WINTER : SUMMER)[0].has(weatherOverride) && weatherOverride
+    const forced = inSeason(weatherOverride) ?? pickedWeather()
     const { from, to, k: along } = forced ? { from: forced, to: forced, k: 0 } : sampleSchedule(weatherClock)
     ;(winter ? WINTER : SUMMER).forEach((states, i) => {
       mixState(states.get(from)!, states.get(to)!, along, target)

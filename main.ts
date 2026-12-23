@@ -54,7 +54,7 @@ import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
 import {buildingLights,lighting,shine} from './lights.js'
-import {atmosphere,windSpeed} from './atmosphere.js'
+import {atmosphere,pickWeather,pickedWeather,weatherKinds,windSpeed} from './atmosphere.js'
 import {createLightning} from './lightning.js'
 import {createWindborne} from './windborne.js'
 import {rain,strikes,wet,wind} from './weather.js'
@@ -885,9 +885,20 @@ function setSeason(on:boolean){
   // The yards' snowmobiles are put away for the summer, and so is all that was left on the ice.
   for(const p of strays())if(!on&&p.spot?.winter||icy(p.pos)){p.putBack();carry(p,false)}
   setWinter(on)
+  listWeathers()
   repicture()
   if(stranded)move(v.pos.x,v.pos.z)
 }
+const weather=el<HTMLSelectElement>('weather')
+function listWeathers(){
+  weather.replaceChildren(...[null,...weatherKinds()].map(kind=>{
+    const option=new Option('',kind??'',false,kind===pickedWeather())
+    put(option,kind??'changing')
+    return option
+  }))
+}
+listWeathers()
+weather.onchange=()=>pickWeather([null,...weatherKinds()][weather.selectedIndex])
 setting('season',winter,setSeason)
 el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=times[i]===time;input.onchange=()=>{setTime(times[i]);repicture()}})
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})

@@ -60,17 +60,17 @@ const inLot=(x:number,z:number)=>boxes.some(({coords,x0,x1,z0,z1})=>{
 // Road segments hashed into 8 m cells, for finding what else covers a point.
 const size=8,reach=3
 function index(){
-  type Segment={line:number,level:number,half:number,hard:number,x:number,z:number,dx:number,dz:number,d:number}
+  type Segment={line:number,level:number,half:number,hard:number,x:number,z:number,dx:number,dz:number,d:number,first:boolean,last:boolean}
   const cells=new Map<number,Segment[]>()
-  function add(line:number,level:number,half:number,hard:number,[x,z]:number[],[u,v]:number[]){
-    const seg={line,level,half,hard,x,z,dx:u-x,dz:v-z,d:(u-x)**2+(v-z)**2},r=hard+reach
+  function add(line:number,level:number,half:number,hard:number,[x,z]:number[],[u,v]:number[],first=false,last=false){
+    const seg={line,level,half,hard,x,z,dx:u-x,dz:v-z,d:(u-x)**2+(v-z)**2,first,last},r=hard+reach
     for(let i=Math.floor((Math.min(x,u)-r)/size);i<=(Math.max(x,u)+r)/size;i++)for(let j=Math.floor((Math.min(z,v)-r)/size);j<=(Math.max(z,v)+r)/size;j++){
       const key=i*4096+j
       if(!cells.has(key))cells.set(key,[])
       cells.get(key)!.push(seg)
     }
   }
-  for(const {id,level,profile:{half,shoulder},coords} of lines)for(let i=1;i<coords.length;i++)add(id,level,half,half+shoulder,coords[i-1],coords[i])
+  for(const {id,level,profile:{half,shoulder},coords} of lines)for(let i=1;i<coords.length;i++)add(id,level,half,half+shoulder,coords[i-1],coords[i],i===1,i===coords.length-1)
   for(let s=routeStart;s<ringEnd;s+=3){
     const a=point(s),b=point(s+3),half=Math.min(outer(s,1),outer(s,-1))
     add(-1,9,section(s).half,half,[a.x,a.z],[b.x,b.z])
@@ -255,6 +255,8 @@ function depthUnder(x:number,z:number,self:number,level:number,rank:number){
     if(seg.line===self||seg.level<=level)continue
     const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
     if(seg.line<0&&Math.abs(l-.5)>.7)continue
+    // Nothing is paved past a road's end, where another one may run on.
+    if(seg.first&&l<0||seg.last&&l>1)continue
     const distance=segDistance(seg,x,z)
     const d=(seg.line<0||level<-.15?seg.hard:seg.half)-distance
     if(d>depth)depth=d

@@ -233,6 +233,7 @@ const props=[
   'tractor',
   'bale-stack',
   'maitolaituri',
+  'bus-shelter-red',
   'joulupukki',
   'lahja',
   'pilkki',

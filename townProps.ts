@@ -132,13 +132,21 @@ const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: 
   Marjamiehentie: ['wood', north, 45, 0.8],
   Kiviahontie: ['wood', east, 45, 0.8],
   Karpalopolku: ['wood', east, 45, 0.8],
+  Ossauksentie: ['wood', south, 50, 1],
+  Liimatantie: ['wood', north, 45, 0.8],
+  Louentie: ['wood', east, 45, 1],
+  Kivalontie: ['wood', west, 45, 0.8],
 }
 // Guard rails along the state's roads, from the road register: on the right, 1, or left, -1, on the way from one point to the
 // other (Itäpuolentie's bridge and underpass rails are built in crossings.ts).
-const guards = (roadside.rails as [road: string, x: number, z: number, u: number, w: number, side: number][]).map(([road, x, z, u, w, side]) => {
+type Stretch = [road: string, x: number, z: number, u: number, w: number, side?: number]
+const stretch = ([road, x, z, u, w, side = 1]: Stretch) => {
   const { line, d } = locate(Object.entries(lines).flatMap(([name, group]) => name.startsWith(road) || road === 'Siltatie' && name === 'causeway' || road === 'Nelostie' && name === 'Loue' ? group : []), [x, z]), end = locate([line], [u, w]).d
   return { line, start: Math.min(d, end), end: Math.max(d, end), side: d < end ? side : -side }
-})
+}
+const guards = (roadside.rails as Stretch[]).map(stretch)
+// Where the lit roads out of the town have no lamps, from the register too, and where they stand across the road from the rest.
+const dark = (roadside.dark as Stretch[]).map(stretch), across = (roadside.across as Stretch[]).map(stretch)
 
 // Where a piece of street furniture stands, which way it is turned and the batch it is drawn in.
 type Spot = { foot: THREE.Vector3, yaw: number, chunk: number | string }
@@ -191,12 +199,14 @@ export function placeLamps() {
     && [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([a, b]) => onGrass(x + a, z + b))
   for (const [road, [style, towards, spacing, out, pole]] of Object.entries(lit)) for (const line of lines[road]) {
     // One-way carriageways have them on their right, so that none stands on the median.
-    const side = line.profile === carriageway ? 1 : facing(line, towards), length = measure(line)
+    const usual = line.profile === carriageway ? 1 : facing(line, towards), length = measure(line)
     // Behind the guard rail where there is one.
-    const offset = (d: number) => side * (edge(line, side) + (guards.some(r => r.line === line && r.side === side && d > r.start - 3 && d < r.end + 3) ? Math.max(out, 1.1) : out))
+    const offset = (d: number, side: number) => side * (edge(line, side) + (guards.some(r => r.line === line && r.side === side && d > r.start - 3 && d < r.end + 3) ? Math.max(out, 1.1) : out))
     let before: StreetLamp | undefined
     for (let d = pole ? locate([line], pole).d % spacing : Math.min(spacing, length) / 2; d < length; d += spacing) {
-      const spot = [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10].map(shift => along(line, d + shift, offset(d + shift)))
+      if (dark.some(r => r.line === line && d > r.start && d < r.end)) { before = undefined; continue }
+      const side = across.some(r => r.line === line && d > r.start && d < r.end) ? -usual : usual
+      const spot = [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10].map(shift => along(line, d + shift, offset(d + shift, side)))
         .find(({ x, z }) => clear(x, z) && lamps.every(l => l.heads.every(h => Math.hypot(h.x - x, h.z - z) > 18)))
       if (!spot) { before = undefined; continue }
       const lamp = light(besideRoad(spot, side), style)
@@ -316,6 +326,11 @@ function stripePaint() {
 
 // Draw the street furniture, with the lamps and guard rails that placement.ts placed, and collect streetlight positions.
 /** What placement.ts has placed for this module to draw. */
+// The wooden bus shelters along the way round, red unlike those in the town, where the orthophoto shows them. The origin is a back corner, 2.84 m wide.
+const shelters: [x: number, z: number, yaw: number][] = [[9279.1, -7629.8, -2.905], [9385.7, -7631.5, .195], [5771.4, -3730.1, -2.916]]
+export const shelterSolids = shelters.map(([x, z, yaw]): Solid => [
+  x + Math.cos(yaw) * 1.71 - Math.sin(yaw) * 1.03, z - Math.sin(yaw) * 1.71 - Math.cos(yaw) * 1.03, 2.9, 1.8, -yaw])
+
 export type Furniture = { streetLamps: StreetLamp[], guardRails: GuardRail[], power: Pylon[], mailboxes: Mailboxes[] }
 export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLamps, guardRails, power, mailboxes }: Furniture) {
   const lamps: THREE.Vector3[]=[]
@@ -602,6 +617,11 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     origin = new THREE.Vector3(prop.x, groundHeight(prop.x, prop.z, undefined, false), prop.z)
     yaw = prop.yaw
     model(models[prop.prop], 0, 0)
+  }
+  for (const [x, z, angle] of shelters) {
+    origin = new THREE.Vector3(x, groundHeight(x, z, undefined, false), z)
+    yaw = angle
+    model(models['bus-shelter-red'], 0, 0)
   }
   lamps.push(new THREE.Vector3(...farmLamp))
   addSports(scene, lamps)

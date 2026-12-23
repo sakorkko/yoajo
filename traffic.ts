@@ -4,7 +4,7 @@ import {ahead,limitAt,locate,loops,stops,trips,type Lane} from './network.js'
 import {paint,ring} from './stage.js'
 import {blocked} from './surfaces.js'
 import {models} from './models.js'
-import {daylight} from './daytime.js'
+import {night} from './daytime.js'
 import {lampsAt} from './lights.js'
 import {winter} from './season.js'
 import {level} from './volume.js'
@@ -114,7 +114,7 @@ function glows(scene:T.Scene,shown:()=>readonly Car[],seen:(camera:T.Camera)=>vo
   const material=new T.SpriteNodeMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false})
   const place=instancedDynamicBufferAttribute<'vec4'>(at,'vec4'),out=length(uv().sub(.5)),rim=out.mul(-2).add(1).max(0)
   material.positionNode=place.xyz;material.scaleNode=place.w
-  material.colorNode=instancedDynamicBufferAttribute<'vec3'>(tint,'vec3').mul(exp(out.mul(-6)).mul(.22).add(exp(out.mul(-45)).mul(3)).mul(rim).mul(rim)).mul(daylight.mul(-.8).add(1))
+  material.colorNode=instancedDynamicBufferAttribute<'vec3'>(tint,'vec3').mul(exp(out.mul(-6)).mul(.22).add(exp(out.mul(-45)).mul(3)).mul(rim).mul(rim)).mul(night.mul(.8).add(.2))
   // Lit by day too, only fainter.
   material.userData.fades=true
   const sprite=new T.Sprite(material),eye=new T.Vector3(),way=new T.Vector3(),p=new T.Vector3()

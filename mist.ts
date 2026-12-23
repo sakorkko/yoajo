@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {Fn,If,cameraPosition,cameraWorldMatrix,exp,float,instanceIndex,mix,output,positionView,reference,renderGroup,sin,smoothstep,texture,uniform,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
-import {daylight,moonlight,night} from './daytime.js'
+import {daylight,night} from './daytime.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {murk} from './lights.js'
@@ -137,7 +137,7 @@ export function addMist(scene:T.Scene,trees:Tree[]){
   // The road cuts through the puffs, so they fade towards it. `aim.w` is the lamp's height over it.
   const above=varying(aim.w.add(out.mul(aim.y.sub(aim.y.min(0).mul(.6))))).add(uv().y.sub(.5).mul(varying(size.mul(2))))
   light.colorNode=vec3(.72,.86,1)
-  light.opacityNode=soft.mul(soft).mul(smoothstep(0,.7,above)).mul(varying(shown.mul(exp(out.mul(-.075))).div(out.mul(.16).add(1)).mul(smoothstep(1.5,9,on.sub(cameraPosition).length())))).mul(night).mul(moonlight.mul(-.3).add(.72))
+  light.opacityNode=soft.mul(soft).mul(smoothstep(0,.7,above)).mul(varying(shown.mul(exp(out.mul(-.075))).div(out.mul(.16).add(1)).mul(smoothstep(1.5,9,on.sub(cameraPosition).length())))).mul(night).mul(.42)
   const beams=new T.Sprite(light)
   beams.count=BEAMS*PUFFS;beams.frustumCulled=false
   scene.add(beams)
@@ -169,10 +169,10 @@ export function addMist(scene:T.Scene,trees:Tree[]){
     deep.value=3.6+3*mist.value+cold*6
     gathered.value=cold*.2
     drift.value.x+=dt*(.5+3*wind.value**2);drift.value.y+=dt*.15
-    tint.value.copy(haze.color).lerp(lit.lerpColors(moonlit,white,daylight.value),.12*moonlight.value+.14*daylight.value)
+    tint.value.copy(haze.color).lerp(lit.lerpColors(moonlit,white,daylight.value),.12+.02*daylight.value)
     const bank=bankHere(at.x-drift.value.x,at.z-drift.value.y),moist=land.moist(at.x,at.z)
     eye.value.set(moist*(.15+.85*T.MathUtils.smoothstep(bank,.2,.75)),land.high(at.x,at.z),deep.value*(.35+.8*moist)*(.35+1.3*bank))
-    beams.visible=!spare&&murk.value>.01&&daylight.value<1
+    beams.visible=!spare&&murk.value>.01&&night.value>0
     if(beams.visible){
       used=0
       for(const {position,target,intensity} of lamps)if(intensity>0){

@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu'
-import { acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, dot, exp, float, floor, fwidth, fract, hash as scatter, instanceIndex, length, max, mix, mod, normalize, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
-import { daylight, moonlight, passTime, skylight } from './daytime.js'
+import { acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, distance, dot, exp, float, floor, fwidth, fract, hash as scatter, instanceIndex, length, max, mix, mod, normalize, normalWorldGeometry, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { daylight, passTime, share, skylight } from './daytime.js'
 import { only, snow, winter } from './season.js'
-import { airlight, lampGlow } from './lights.js'
+import { airlight } from './lights.js'
 import { air, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, wet, wind as blow } from './weather.js'
 
 // What each season's weather goes through. Clear skies are listed twice in summer, to come round twice as often.
@@ -44,8 +44,19 @@ const mixState = (a: WeatherState, b: WeatherState, k: number, out: WeatherState
   for (const key of COLORS) out[key].lerpColors(a[key], b[key], k)
 }
 const states = (presets: Record<string, WeatherPreset>) => new Map(Object.entries(presets).map(([k, v]) => [k, toState(v)]))
-// Night first, then day.
-const WINTER = [states(PRESETS), states(DAY)] as const
+// The evening's weathers are the day's: the clearer the sun shows through, the more in the colours of a clear evening, and the
+// less, the more in the day's own ones, dimmed by `dull`.
+type Dusk = { horizon: number; moon: number; sky: number; ground: number; dull: number; sunI: number }
+const evening = (days: Record<string, WeatherPreset>, dusk: Dusk) => new Map(Object.entries(days).map(([kind, day]) => {
+  const state = toState(day)
+  for (const key of COLORS) state[key].multiply(new T.Color(dusk.dull)).lerp(new T.Color(dusk[key]), state.stars)
+  // A low sun behind clouds would still glitter on wet roads and water, so there the light comes from the whole sky instead.
+  state.sunI *= dusk.sunI * T.MathUtils.lerp(.03, 1, state.stars)
+  state.fillI *= 1.8 - .8 * state.stars
+  return [kind, state]
+}))
+// Night, evening and day, as in `times`.
+const WINTER = [states(PRESETS), evening(DAY, { horizon: 0xb4bcd6, moon: 0xff9058, sky: 0x4f7ab8, ground: 0x98a6c4, dull: 0xa4b2cc, sunI: .7 }), states(DAY)] as const
 const summerNight = { ...PRESETS.clear, fog: .0045, horizon: 0x314969, moon: 0xabcaff, sky: 0x92b7ff, ground: 0x554966, sunI: 1.06, fillI: .64, stars: 1, aurora: 0, cloudFloor: .45, cloudAlpha: .78, pile: 0, gloom: 0 }
 const NIGHTS: Record<Warm, WeatherPreset> = {
   clear:  summerNight,
@@ -62,7 +73,7 @@ const DAYS: Record<Warm, WeatherPreset> = {
   storm:  { ...summerDay, fog: .008, horizon: 0x7c8689, moon: 0xb9c5cc, sky: 0x55626e, ground: 0x3d443a, sunI: .3, fillI: .6, stars: 0, wind: 4.2, pile: 1, gloom: 1, rain: 1 },
   mist:   { ...summerDay, fog: .008, horizon: 0xd3dade, moon: 0xfff0d6, sky: 0x9db4c6, sunI: 2.2, stars: .5, wind: .15, mist: 1 },
 }
-const SUMMER = [states(NIGHTS), states(DAYS)] as const, CLEAR_NIGHT = toState(summerNight)
+const SUMMER = [states(NIGHTS), evening(DAYS, { horizon: 0xe8c9ae, moon: 0xffb066, sky: 0x86aed4, ground: 0x6b6048, dull: 0xd8cfd2, sunI: 1.4 }), states(DAYS)] as const, CLEAR_NIGHT = toState(summerNight)
 const MAX_FLAKES = 16000
 const TRANSITION = 30
 const isWeather = (s: string | null): s is Weather => s !== null && ([...COLD, ...WARM] as string[]).includes(s)
@@ -139,8 +150,10 @@ export const windSpeed = uniform(.4)
 
 // The same sky supplies the distant background and the car's reflection probe.
 export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
-  // Towards the moon at night, and by day towards the sun: low in the south-west in winter, high in the south-east in summer.
+  // Towards the moon at night, and towards the sun by day: low in the south-west in winter, high in the south-east in summer.
+  // In the evening it is down in the north-west in summer, and just above the horizon in winter.
   const moonAt = new T.Vector3(-82, 29, 50), sunAt = { winter: new T.Vector3(-58, 29, 77), summer: new T.Vector3(45, 70, 56) }
+  const lowAt = { winter: new T.Vector3(-103, 13, 137), summer: new T.Vector3(-124, 26, -114) }, sunny = new T.Vector3()
   const offset = moonAt.clone(), sunWay = uniform(new T.Vector3())
   const auroraTint = { sky: new T.Color(0x6ad6a6), ground: new T.Color(0x679e8d) }
   const fog = new T.FogExp2(CLEAR_NIGHT.horizon.clone(), .0045)
@@ -152,7 +165,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const h = max(0, d.y)
   const clear = smoothstep(.015, .22, h)
   const skyHorizon = uniform(CLEAR_NIGHT.horizon.clone())
-  const gradient = mix(mix(vec3(.001, .002, .013), vec3(.009, .027, .093), exp(h.mul(-4))).mul(moonlight), skyHorizon, exp(h.mul(-16)))
+  const gradient = mix(mix(vec3(.001, .002, .013), vec3(.009, .027, .093), exp(h.mul(-4))), skyHorizon, exp(h.mul(-16)))
 
   const cell = d.mul(104)
   const hash = fract(floor(cell).mul(vec3(.1031, .1030, .0973)))
@@ -200,24 +213,28 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
 
   const dist = length(d.sub(vec3(moonAt.clone().normalize())))
   const shine = vec3(.48, .70, 1)
-  const halo = shine.mul(exp(dist.mul(-52)).mul(.36).add(exp(dist.mul(-7)).mul(.085))).mul(starVis.mul(.75).add(.25)).mul(moonlight)
+  const halo = shine.mul(exp(dist.mul(-52)).mul(.36).add(exp(dist.mul(-7)).mul(.085))).mul(starVis.mul(.75).add(.25))
   const limb = fwidth(dist)
   const disc = smoothstep(limb.negate().add(.017), limb.add(.017), dist).oneMinus()
-  const moon = disc.mul(vec3(1, 1.09, 1.2)).mul(noiseAt(d.xz.mul(360)).mul(.68).add(.72)).mul(starVis.mul(.85).add(.15)).mul(smoothstep(.5, 1, moonlight))
+  const moon = disc.mul(vec3(1, 1.09, 1.2)).mul(noiseAt(d.xz.mul(360)).mul(.68).add(.72)).mul(starVis.mul(.85).add(.15))
 
   const flow = d.xz.div(h.add(.09)).mul(vec2(1.7, 4.1)).sub(vec2(drift, 0))
   const p = flow.add(vec2(0, noiseAt(flow.mul(.56)).mul(1.6)))
   const mist = noiseAt(p).mul(.48).add(noiseAt(p.mul(2.15)).mul(.28)).add(noiseAt(p.mul(4.6)).mul(.16)).add(noiseAt(p.mul(10.2)).mul(.08))
   const veil = smoothstep(cloudFloor, cloudFloor.add(.39), mist).mul(smoothstep(.01, .14, h))
-  const cloud = vec3(.032, .054, .107).add(shine.mul(.21).mul(exp(dist.mul(-4)))).mul(moonlight)
+  const cloud = vec3(.032, .054, .107).add(shine.mul(.21).mul(exp(dist.mul(-4))))
 
   const zenith = uniform(new T.Color()), sunTint = uniform(new T.Color())
   // The reflection probe sees the ground below the horizon, where the sky itself must meet the fog.
   const groundTint = uniform(new T.Color()), probing = uniform(0)
   const toSun = length(d.sub(sunWay))
-  const glare = sunTint.mul(exp(toSun.mul(-60)).mul(1.6).add(exp(toSun.mul(-6)).mul(.34)).add(smoothstep(.026, .02, toSun).mul(starVis).mul(3))).mul(starVis)
+  // In the evening the sky glows all along the horizon on the sun's side.
+  const dusk = uniform(0), ember = dusk.mul(exp(h.mul(-9))).mul(dot(d.xz, sunWay.xz).mul(.5).add(.5).pow(4)).mul(.6)
+  const glare = sunTint.mul(exp(toSun.mul(-60)).mul(1.6).add(exp(toSun.mul(-6)).mul(.34)).add(smoothstep(.026, .02, toSun).mul(starVis).mul(3)).add(ember)).mul(starVis)
   const blue = mix(zenith, skyHorizon, exp(h.mul(-5.5))).add(glare)
-  const puff = mix(skyHorizon, vec3(1), .55).mul(mix(1, .86, veil)).add(sunTint.mul(starVis).mul(exp(toSun.mul(-4)).mul(.3)))
+  // What the light makes of a cloud: white by day, and in the evening the colour of the low sun.
+  const lightest = mix(vec3(1), mix(skyHorizon, sunTint, .4), dusk.mul(.75))
+  const puff = mix(skyHorizon, lightest, .55).mul(mix(1, .86, veil)).add(sunTint.mul(starVis).mul(exp(toSun.mul(-4)).mul(.3)))
   const daySky = mix(blue, puff, veil.mul(cloudAlpha))
 
   // Heaped clouds, over the streaks: a few white ones in a breeze, and closed into a dark, lumpy ceiling in rain and storm.
@@ -233,7 +250,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const lightAt = mix(vec2(moonAt.x, moonAt.z).mul(.0104), sunWay.xz, daylight)
   const facing = clamp(body.sub(broad(lump.add(lightAt.mul(.35)))).mul(2.6), -.5, .5)
   const thick = smoothstep(level.add(.06), level.add(mix(.42, .75, pile)), heap)
-  const crown = mix(mix(skyHorizon, vec3(.03, .045, .08).mul(moonlight), .45).add(shine.mul(exp(dist.mul(-3)).mul(.22)).mul(dark.oneMinus()).mul(moonlight)), mix(skyHorizon, vec3(1), dark.mul(-1.6).add(.8).max(0)), daylight)
+  const crown = mix(mix(skyHorizon, vec3(.03, .045, .08), .45).add(shine.mul(exp(dist.mul(-3)).mul(.22)).mul(dark.oneMinus())), mix(skyHorizon, lightest, dark.mul(-1.6).add(.8).max(0)), daylight)
   const belly = mix(skyHorizon.mul(mix(.5, .2, dark)), mix(zenith, skyHorizon, mix(.85, .1, dark)).mul(mix(.7, .42, dark)), daylight)
   const underside = mix(crown, belly, clamp(thick.mul(mix(.75, 1, pile)).sub(facing.mul(mix(1.3, .5, dark))), 0, 1))
   // Under a closed ceiling the far edge of the sky stays light.
@@ -271,13 +288,15 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   sun.position.copy(offset)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  Object.assign(sun.shadow.camera, { near: 1, far: 185 })
+  Object.assign(sun.shadow.camera, { near: 1, far: 300 })
   sun.shadow.normalBias = .035
   sun.shadow.bias = -.00022
   // On a breezy day the shadows of the clouds slide over the land, some 150 m across.
   const sunlight = uniform(new T.Color()), dapple = uniform(0)
   const shaded = smoothstep(.42, .62, noiseAt(positionWorld.xz.sub(vec2(blown.mul(.9), 0)).div(150))).mul(dapple).oneMinus()
-  Object.assign(sun, { colorNode: sunlight.mul(shaded) })
+  // Where the shadows of a low sun end, the bare light on the ground beyond would show as an edge, so it is dimmed to what is left between shadows.
+  const beyond = smoothstep(30, 75, distance(positionWorld.xz, cameraPosition.xz)).mul(normalWorldGeometry.y.max(0)).mul(dusk).mul(daylight).mul(.7).oneMinus()
+  Object.assign(sun, { colorNode: sunlight.mul(shaded).mul(beyond) })
   const fill = new T.HemisphereLight(0x92b7ff, 0x554966, .64)
   scene.add(sun, sun.target, fill)
 
@@ -309,26 +328,26 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   only(snowfall, true)
   scene.add(snowfall)
 
-  // The weather as it is now, by night and by day.
-  const cur = [toState(PRESETS.snow), toState(PRESETS.snow)]
+  // The weather as it is now, at each time of day.
+  const cur = [toState(PRESETS.snow), toState(PRESETS.snow), toState(PRESETS.snow)]
   let season = winter
   snapNext = true
-  const target = toState(PRESETS.snow), now = toState(PRESETS.snow)
+  const target = toState(PRESETS.snow), now = toState(PRESETS.snow), bright = toState(PRESETS.snow)
   let mirrored = 0
   // Redraws what the world reflects when the light has changed enough to notice, into the same texture so no shader
   // changes. At night it is always the summer sky the game started with.
   function mirror(k: number) {
     const look = k && k * (1 + +winter + now.sky.r + now.sky.b + now.sunI + now.cloudAlpha - now.gloom)
-    if (Math.abs(look - mirrored) < (k % 1 ? .4 : .05) && (k || !mirrored)) return
+    if (Math.abs(look - mirrored) < (share.evening % 1 || k % 1 ? .4 : .05) && (k || !mirrored)) return
     mirrored = look
-    const drifted = drift.value, flashed = flash.value, moon = moonlight.value
-    flash.value = bow.value = 0; moonlight.value = 1
+    const drifted = drift.value, flashed = flash.value
+    flash.value = bow.value = 0
     if (!k) drift.value = 0
     show(k ? now : CLEAR_NIGHT)
     auroraLevel.value = 0; probing.value = 1
     groundTint.value.copy(now.ground).multiplyScalar(winter ? .75 : .45)
     pmrem.fromScene(probe, 0, .1, 10, { size: 128, renderTarget: reflection })
-    probing.value = 0; drift.value = drifted; flash.value = flashed; moonlight.value = moon
+    probing.value = 0; drift.value = drifted; flash.value = flashed
   }
   function show(state: WeatherState) {
     cloudFloor.value = state.cloudFloor
@@ -340,11 +359,11 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     smother.value = Math.max(0, state.fog - .006) * 90 + state.mist * .1
   }
   const FLASH = new T.Color(.55, .66, 1), NIGHT_AIR = new T.Color(.2, .25, .37), DAY_AIR = new T.Color(.76, .81, .89)
-  const glow = new T.Color(), eye = new T.Vector3(), pace = new T.Vector3()
+  const eye = new T.Vector3(), pace = new T.Vector3()
   let drop = 0, wind = 0, swayT = 0
   function update(camera: T.Camera, dt: number) {
     passTime(dt)
-    const k = daylight.value, moon = moonlight.value
+    const k = daylight.value
     weatherClock += dt
     drift.value += dt * (.009 + Math.max(0, now.wind - .4) * .0035)
     if (season !== winter) { season = winter; snapNext = true }
@@ -356,12 +375,12 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     })
     if (snapNext) wet.value = cur[0].rain
     snapNext = false
-    const [dark, bright] = cur, sunny = sunAt[winter ? 'winter' : 'summer']
+    const dark = cur[0], place = winter ? 'winter' : 'summer'
+    // How low the sun of the evening or the day is. At night it stays where it was.
+    if (k) dusk.value = share.evening / k
+    sunny.lerpVectors(sunAt[place], lowAt[place], dusk.value)
+    mixState(cur[2], cur[1], dusk.value, bright)
     mixState(dark, bright, k, now)
-    // Kaamos is the night's look without its light, so a weather needs no looks of its own for it.
-    now.horizon.multiplyScalar(moon).add(glow.copy(lampGlow).multiplyScalar((1 - moon) * (1 - k)))
-    now.fillI *= moon
-    scene.environmentIntensity = moon
     zenith.value.copy(bright.sky)
     sunTint.value.copy(bright.moon)
     sunWay.value.copy(sunny).normalize()
@@ -382,13 +401,13 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     // One light is moon and sun: it sets, moves across the sky and rises again halfway through the switch.
     const lamp = k < .5 ? dark : bright
     offset.copy(k < .5 ? moonAt : sunny)
-    // Daylight shows from further off where the shadows end.
-    const reach = k < .5 ? 42 : 64
-    if (sun.shadow.camera.right !== reach) {
-      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
+    // Daylight shows from further off where the shadows end. A low sun sees the land from the side, so its picture is wide and low.
+    const reach = k < .5 ? 42 : 64, tall = k > .5 && dusk.value > .5 ? 32 : reach
+    if (sun.shadow.camera.right !== reach || sun.shadow.camera.top !== tall) {
+      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: tall, bottom: -reach })
       sun.shadow.camera.updateProjectionMatrix()
     }
-    sunlight.value.copy(lamp.moon).multiplyScalar(lamp.sunI * moon * Math.abs(1 - 2 * k))
+    sunlight.value.copy(lamp.moon).multiplyScalar(lamp.sunI * Math.abs(1 - 2 * k))
     // Only separate clouds cast shadows one can tell apart.
     dapple.value = winter ? 0 : .72 * k * T.MathUtils.smoothstep(now.pile, .1, .5) * (1 - T.MathUtils.smoothstep(now.pile, .55, .85))
     fill.color.copy(now.sky)
@@ -399,7 +418,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     }
     fill.color.lerp(FLASH, flashing * .6)
     fill.intensity = now.fillI + flashing * (1.5 - .5 * k)
-    air.value.lerpColors(NIGHT_AIR, DAY_AIR, k).multiplyScalar(moon * (1 - .4 * now.gloom * k)).lerp(FLASH, flashing * .5)
+    air.value.lerpColors(NIGHT_AIR, DAY_AIR, k).multiplyScalar((1 - .4 * now.gloom * k) * (1 - .3 * share.evening)).lerp(FLASH, flashing * .5)
     skylight.value.lerpColors(bright.horizon, bright.sky, .4).multiplyScalar(.6 * k)
     drop += dt * now.fall
     wind += dt * now.wind * 1.7

@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {daylight} from './daytime.js'
+import {night as dark} from './daytime.js'
 import {load} from './models.js'
 import {paint} from './stage.js'
 import {groundHeight} from './surfaces.js'
@@ -149,7 +149,7 @@ export async function addTrains(scene:T.Scene,renderer:T.WebGPURenderer,camera:T
   return ()=>{
     const time=performance.now()
     now+=Math.min(.1,(time-last)/1000);last=time
-    const night=1-daylight.value,moving=[...Object.values(wagons).flat(),...bogies,...booms,glows]
+    const night=dark.value,moving=[...Object.values(wagons).flat(),...bogies,...booms,glows]
     for(const mesh of moving)mesh.count=0
     drawTrain(night);drawCrossings(night,now)
     const some=booms[0].count>0

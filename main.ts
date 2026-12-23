@@ -399,6 +399,7 @@ function applyRide(next:Parked){
   audio?.silence()
   const landing=v.ride.flies&&!next.ride.flies,{name}=next
   next.take()
+  model.repair?.()
   mount(next.ride)
   current=next;model=next.model!
   carry(next,true)
@@ -518,7 +519,7 @@ let posed={speed:0,slip:0,orbit:0,yaw:0,pitch:0},gliding=false
 const mode=createMode({
   screens:{
     garage:{
-      enter(){board(true);garage.hidden=false;el('hud').hidden=true;v.lift=0;orbit=.93},
+      enter(){board(true);model.repair?.();garage.hidden=false;el('hud').hidden=true;v.lift=0;orbit=.93},
       exit(){garage.hidden=true;el('hud').hidden=false;v.lift=orbit=0},
     },
     map:{
@@ -851,6 +852,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
 function move(x:number,z:number,reverse=false){
   arrival.stop()
   board(true)
+  model.repair?.()
   drivers.reset()
   place(x,z,reverse)
   orbit=0

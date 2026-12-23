@@ -12,6 +12,7 @@ import {filming} from './timelapse.js'
 import {level} from './volume.js'
 import {Beat,createWipers,glassOf,need,screens} from './wipers.js'
 import type * as driving from './driving.js'
+import {crashed} from './rides.js'
 
 export type VehicleKind='car'|'bus'|'plough'
 export function trafficRoster(cold=winter):VehicleKind[]{
@@ -401,6 +402,8 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
           const dir=v.angle-v.slip
           if(v.speed*(nx*Math.sin(dir)-nz*Math.cos(dir))>=0)continue
         }
+        const dir=v.angle-v.slip,closing=car.speed*(nx*Math.sin(car.angle)-nz*Math.cos(car.angle))-v.speed*(nx*Math.sin(dir)-nz*Math.cos(dir))
+        crashed(v,{x:at.x,z:at.z,dx:nx,dz:nz,lost:Math.max(0,closing),tall:car.height,pole:false})
         v.speed=v.lift=v.slip=0
         if(impact>1){
           const force=Math.min(impact*.58,knock.max)

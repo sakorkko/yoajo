@@ -1,5 +1,6 @@
 type Position={x:number,z:number}
-export type Hit={nx:number,nz:number,depth:number,wall?:boolean}
+/** `tall` is the height of what is met and `pole` whether it is thin. `disc` is the one of a vehicle's discs that met it. */
+export type Hit={nx:number,nz:number,depth:number,wall?:boolean,tall?:number,pole?:boolean,disc?:{x:number,z:number,r:number}}
 /** A box to collide with, as surfaces.ts' `obstacle` takes it. Its height is that of what is drawn, above the ground it stands on. A square under half a metre is a round pole. */
 export type Solid=[x:number,z:number,width:number,depth:number,height:number,angle?:number]
 /**
@@ -71,10 +72,12 @@ export function contact(x:number,z:number,r:number,y?:number,tall=1.9){
     if(d2>=(r+e.radius)**2||passes(e.of,x-dx,z-dz,y,tall))continue
     const d=Math.sqrt(d2),depth=r+e.radius-d
     // What is no higher than a fence gives way to a scrape.
-    if(!hit||depth>hit.depth)hit={nx:d?dx/d:1,nz:d?dz/d:0,depth,wall:e.of.height>2.2&&e.length2>0}
+    if(!hit||depth>hit.depth)hit={nx:d?dx/d:1,nz:d?dz/d:0,depth,wall:e.of.height>2.2&&e.length2>0,tall:e.of.height,pole:!e.length2}
   }
   return hit
 }
+/** The edges near a point, each a wall `radius` thick to both sides along (dx, dz) from (x, z), and at least all within 1.3 m. */
+export const edgesAt=(x:number,z:number):readonly Edge[]=>cells.get(cell(x)*1024+cell(z))?.edges??[]
 /** Whether someone at height y is clear of all that stands at a point which the raster of surfaces.ts, half a metre fine, calls built on. */
 export function clear(x:number,z:number,y:number,tall:number){
   const at=cells.get(cell(x)*1024+cell(z))
@@ -113,29 +116,29 @@ export function support(rest:Rest,x:number,z:number,r:number,p:{x:number,y:numbe
 }
 
 // Project each step onto the contact tangent. A second contact can close a
-// corner, so only accept positions that clear the entire footprint.
+// corner, so only accept positions that clear the entire footprint. Returns what is left of the movement after a hit, and the first one.
 export function move(p:Position,dx:number,dz:number,probe:(x:number,z:number)=>Hit|undefined,driving=false){
   const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.25))
-  let hit=false
+  let first:Hit|undefined
   for(let i=0;i<count;i++){
     let x=p.x+dx/count,z=p.z+dz/count
     let h=probe(x,z)
     for(let j=0;h&&j<3;j++){
-      hit=true
+      first??=h
       const {nx,nz,depth}=h
       const normal=dx*nx+dz*nz
       // A bumper can scrape a flat facade at a shallow angle, but catches
       // sooner than on a round post or a yielding chain-link fence.
       const limit=driving&&h.wall?1/3:.93
-      if(!depth||normal<-limit*Math.hypot(dx,dz))return {dx:0,dz:0}
+      if(!depth||normal<-limit*Math.hypot(dx,dz))return {dx:0,dz:0,first}
       if(normal<0){dx-=normal*nx;dz-=normal*nz}
       x+=nx*(depth+.0001);z+=nz*(depth+.0001)
       h=probe(x,z)
     }
-    if(h)return {dx:0,dz:0}
+    if(h)return {dx:0,dz:0,first:first??h}
     p.x=x;p.z=z
   }
-  if(hit)return {dx,dz}
+  if(first)return {dx,dz,first}
 }
 
 // Only for an invalid starting pose (teleport, landing or a change of vehicle).

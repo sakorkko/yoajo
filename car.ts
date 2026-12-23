@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu'
 import { abs, materialEmissive, mix, normalView, positionGeometry, positionViewDirection, positionWorld, reflectVector, sin, smoothstep, time, uniform, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createDriver, type Seat } from './driver.js'
+import { createWreck, pieces, scratched } from './crash.js'
+import { damaged } from './damage.js'
 import { batchTree } from './models.js'
 import { daylight, night } from './daytime.js'
 import { air, noiseAt } from './weather.js'
@@ -53,6 +55,7 @@ const seats: Record<keyof typeof plates, Seat> = {
   w124: { hips: [-.37, .5, .06], wheel: [-.37, .88, -.3] },
   felicia: { hips: [-.335, .5, -.06], wheel: [-.335, .85, -.42] },
 }
+const tin = new THREE.MeshStandardMaterial({ color: '#8d9298', metalness: .6, roughness: .4 })
 const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
 const paint = new THREE.MeshPhysicalNodeMaterial({
   roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .07,
@@ -70,11 +73,14 @@ paint.userData.fades = true
 paint.emissiveNode = materialEmissive.mul(night).add(mirrored.mul(smoothstep(treetops, treetops.add(.05), up)).mul(grazing.mul(.8).add(.16)).mul(SHINE))
 /** The paint that all the garden gnomes give: real metal, unlike the others. */
 export const GOLD = '#ffb62e'
+const coats = [paint]
 function setPaint(color: THREE.ColorRepresentation) {
   const gold = color === GOLD
-  paint.color.set(color)
-  paint.metalness = gold ? .92 : .36
-  paint.emissive.copy(paint.color).multiplyScalar(gold ? .2 : .115)
+  for (const coat of coats) {
+    coat.color.set(color)
+    coat.metalness = gold ? .92 : .36
+    coat.emissive.copy(coat.color).multiplyScalar(gold ? .2 : .115)
+  }
 }
 setPaint('#246dff')
 const glass = new THREE.MeshPhysicalMaterial({
@@ -97,12 +103,19 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)
   const { group: seated, phone, update } = createDriver(group, seats[model])
-  batchTree(group, swaps, new Set([...wheels, seated]))
+  const breakable = damaged[model], coat = breakable ? scratched(paint) : paint, materials = { ...swaps, paint: coat }
+  if (breakable) coats.push(coat)
+  const parts = pieces(group, breakable ?? {}, materials)
+  batchTree(group, materials, new Set([...wheels, seated, ...[...parts.values()].map(part => part.group)]))
   for (const wheel of wheels) {
     batchTree(wheel, swaps)
     wheel.rotation.order = 'YXZ'
   }
-  const wipe = fitWipers(group, screens[model], glassOf(group.children as THREE.Mesh[], model === 'r32' ? 'laminated' : 'tint'))
+  // Glass that can break is in panes, and the wipers need the front and the rear one together.
+  const pane = (name: string) => parts.get(name)!.group.children[0] as THREE.Mesh
+  const panes = breakable && [...parts.values()].filter(({ kind }) => kind === 'glass').map(({ name }) => pane(name))
+  const glass = breakable ? mergeGeometries([pane('screen_f').geometry, pane('screen_r').geometry]) : glassOf(group.children as THREE.Mesh[], model === 'r32' ? 'laminated' : 'tint')
+  const wipe = fitWipers(group, screens[model], glass, panes)
 
   const plateMap = paintTexture(512, 122, (c, w, h) => {
     const wash = c.createLinearGradient(0, 0, 0, h)
@@ -122,16 +135,18 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     c.font = 'bold 98px sans-serif'
     c.fillText('YÖN-247', 282, 96, 420)
   })
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(.5, .11), new THREE.MeshBasicMaterial({ map: plateMap, toneMapped: false }))
-  plate.position.fromArray(plates[model])
-  group.add(plate)
-  const at = frontPlates[model]
-  if (at) {
-    const front = plate.clone()
-    front.position.fromArray(at)
-    front.rotation.y = Math.PI
-    group.add(front)
+  const face = new THREE.MeshBasicMaterial({ map: plateMap, toneMapped: false })
+  function plate(at: readonly number[], name: string) {
+    const front = at[2] < 0, geometry = new THREE.PlaneGeometry(.5, .11, 8, 2), back = geometry.clone().rotateY(Math.PI)
+    const holder = parts.get(name)?.group ?? group
+    for (const [side, material] of [[geometry, face], [back, tin]] as const) {
+      side.rotateY(front ? Math.PI : 0).translate(at[0], at[1], at[2])
+      holder.add(new THREE.Mesh(side, material))
+    }
   }
+  plate(plates[model], 'plate_r')
+  const at = frontPlates[model]
+  if (at) plate(at, 'plate_f')
   const flames = exhausts[model].map(at => {
     const mesh = new THREE.Mesh(plume, flame)
     mesh.position.fromArray(at); mesh.scale.set(.075, .075, .95)
@@ -139,9 +154,13 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     group.add(mesh)
     return mesh
   })
+  const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], coat), film = bonnetOrChase()
   return {
-    group, phone, setPaint, contacts: tyres(wheels, .21),
+    group, phone, setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair,
     animate(v, frame) {
+      if (v.crash) wreck?.hit(v)
+      v.crash = undefined
+      wreck?.update(v, frame.dt)
       burning.value = THREE.MathUtils.damp(burning.value, +(v.boost && frame.mounted), 14, frame.dt)
       for (const mesh of flames) mesh.visible = burning.value > .02
       turnWheels(wheels, v, frame, wheels[0].position.y)
@@ -149,7 +168,10 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
       wheelie(group, wheels[2].position, liftOf(v) * .215)
       wipe(frame.dt, frame.mounted)
     },
-    camera: bonnetOrChase(),
+    camera(camera, v, view) {
+      film(camera, v, view)
+      wreck?.jolt(camera)
+    },
   }
 }
 

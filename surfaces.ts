@@ -15,7 +15,7 @@ import {ICE_LEVEL,pierHeight,pierWalkable} from './pier.js'
 import {sportsFences,sportsGrass,sportsGravel,sportsPaving,sportsSolids,turfNet} from './sports.js'
 import {sawmillFences,sawmillSolids} from './sawmill.js'
 import {lots,type Profile} from './roads.js'
-import {barrier,block,clear,contact,lean,SLACK,support,type Hit,type Rest,type Solid,type Thing} from './collide.js'
+import {barrier,block,clear,contact,edgesAt,lean,SLACK,support,type Hit,type Rest,type Solid,type Thing} from './collide.js'
 import {snow,winter} from './season.js'
 import type {Ride} from './rides.js'
 import {onStrip,waters} from './strips.js'
@@ -222,6 +222,11 @@ export function movableObstacle(){
     if(now)boxes.add(now)
   }
 }
+/** What stands within a cell of 6 m round a point, as boxes turned by `angle`, for the loose parts of a car to bump into. */
+export function solidsNear(x:number,z:number){
+  const fixed=edgesAt(x,z).filter(e=>!e.of.aloft).map(e=>({x:e.x+e.dx/2,z:e.z+e.dz/2,width:Math.max(.2,2*e.radius),depth:Math.sqrt(e.length2)+Math.max(.2,2*e.radius),foot:e.of.foot(e.x+e.dx/2,e.z+e.dz/2),height:e.of.height,angle:Math.atan2(-e.dx,e.dz)}))
+  return [...fixed,...[...boxes].filter(b=>(!b.cold||winter)&&Math.hypot(b.x-x,b.z-z)<8).map(b=>({x:b.x,z:b.z,width:2*b.hw,depth:2*b.hd,foot:b.foot,height:b.top-b.foot,angle:Math.atan2(b.s,b.c)}))]
+}
 const across=(b:Box,x:number,z:number)=>(x-b.x)*b.c+(z-b.z)*b.s,lengthwise=(b:Box,x:number,z:number)=>(z-b.z)*b.c-(x-b.x)*b.s
 const clamp=(v:number,most:number)=>Math.max(-most,Math.min(most,v))
 function boxHit(x:number,z:number,r:number,y?:number,tall=1.9):Hit|undefined{
@@ -230,7 +235,7 @@ function boxHit(x:number,z:number,r:number,y?:number,tall=1.9):Hit|undefined{
     const lx=across(b,x,z),lz=lengthwise(b,x,z),rx=lx-clamp(lx,b.hw),rz=lz-clamp(lz,b.hd),d2=rx*rx+rz*rz
     if(d2>=r*r)continue
     const d=Math.sqrt(d2),ux=d?rx/d:1,uz=d?rz/d:0
-    return {nx:ux*b.c-uz*b.s,nz:ux*b.s+uz*b.c,depth:r-d,wall:true}
+    return {nx:ux*b.c-uz*b.s,nz:ux*b.s+uz*b.c,depth:r-d,wall:true,tall:b.top-b.foot}
   }
 }
 
@@ -347,8 +352,8 @@ export function vehicleHit(x:number,z:number,angle:number,{ride}:{ride:Ride},y?:
   const bank=y!==undefined&&frozen(surface(x,z,y))?y+(ride.skis?2:1.5):Infinity
   let deepest:Hit|undefined
   for(const [offset,r] of ride.discs){
-    const hit=disc(x+dx*offset,z+dz*offset,r,y,ride.height,bank)
-    if(hit&&(!deepest||hit.depth>deepest.depth))deepest=hit
+    const at={x:x+dx*offset,z:z+dz*offset,r},hit=disc(at.x,at.z,r,y,ride.height,bank)
+    if(hit&&(!deepest||hit.depth>deepest.depth))deepest={...hit,disc:at}
   }
   return deepest
 }

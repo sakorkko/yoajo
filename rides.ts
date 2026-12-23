@@ -58,6 +58,10 @@ export type Ride={
   engine(v:Vehicle,input:Input):{rpm:number,gear:number,label:string,throttle:boolean}
 }
 
+/** A hit in the world: where on the vehicle, which way it pushed, the speed that took in m/s, and what was hit, as in collide.ts' `Hit`. */
+export type Crash={x:number,z:number,dx:number,dz:number,lost:number,tall:number,pole:boolean}
+export function crashed(v:Vehicle,crash:Crash){if(!v.crash||crash.lost>v.crash.lost)v.crash=crash}
+
 // Moves a vehicle on the ground or through the air by its speed and direction, against the map.
 export function advance(v:Vehicle,dt:number,oldAngle:number){
   const p=v.pos
@@ -66,6 +70,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
   const hit=move(p,d*Math.sin(dir),-d*Math.cos(dir),(x,z)=>vehicleHit(x,z,v.angle,v,p.y),true)
   const step=Math.sign(d)*Math.hypot(p.x-x,p.z-z)
   if(hit){
+    const was=v.speed
     if(hit.dx||hit.dz){
       v.speed=Math.sign(d)*Math.hypot(hit.dx,hit.dz)/dt
       const slip=v.angle-Math.atan2(hit.dx/d,-hit.dz/d)
@@ -81,6 +86,9 @@ export function advance(v:Vehicle,dt:number,oldAngle:number){
       v.slip=v.lift=0
       v.speed=Math.abs(v.speed)>4?-Math.sign(v.speed)*Math.min(1.6,Math.abs(v.speed)*.09):0
     }
+    const now=v.angle-v.slip,x=v.speed*Math.sin(now)-was*Math.sin(dir),z=was*Math.cos(dir)-v.speed*Math.cos(now),lost=Math.hypot(x,z)
+    const {disc,nx,nz,depth,tall=2,pole=false}=hit.first!,push=depth||!lost?{x:nx,z:nz}:{x:x/lost,z:z/lost}
+    if(disc)crashed(v,{x:disc.x-push.x*disc.r,z:disc.z-push.z*disc.r,dx:lost?x/lost:nx,dz:lost?z/lost:nz,lost,tall,pole})
   }
   v.knocked=!!hit&&(v.airborne||v.skid<=.2)||v.knocked&&(!!hit||v.airborne||v.skid>.2)
   v.km+=Math.abs(step)*.001

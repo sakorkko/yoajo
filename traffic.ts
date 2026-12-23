@@ -260,7 +260,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
       if(!near(rough,focus,GONE-50))continue
       locate(lane,at,spot)
       if(anywhere?near(spot,focus,120):!hides(spot,focus))continue
-      if(all.some(c=>near(c.mesh.position,spot,60))||others.some(o=>near(o.pos,spot,60)))continue
+      if(all.some(c=>near(c.mesh.position,spot,60))||others.some(o=>near(o.pos,spot,60))||[...stops].some(at=>near(at,spot,40)))continue
       const free=away.filter(c=>!c.trip&&!!c.trailer===lorry),car=free[Math.floor(seed*free.length)]
       if(!car)continue
       car.trip=trip;trip.car=car

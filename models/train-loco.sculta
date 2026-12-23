@@ -1,0 +1,41 @@
+# uses parts/train.sculta
+# The four-axle electric locomotive of the main line, in its green and pale colours without lettering: 18980 over the
+# buffers, 3010 wide, on 9500 between the bogies. A cab at each end; the pantograph behind the leading one is folded.
+_plan = extrude2d([(-1.505, -7.7), (-1.3, -8.75), (-1.05, -8.98), (1.05, -8.98), (1.3, -8.75), (1.505, -7.7), (1.505, 7.7), (1.3, 8.75), (1.05, 8.98), (-1.05, 8.98), (-1.3, 8.75), (-1.505, 7.7)], 0, 6)
+_face = frontView([(-1.45, .95), (1.45, .95), (1.505, 1.1), (1.505, 3.05), (1.42, 3.4), (1.17, 3.78), (.8, 3.92), (-.8, 3.92), (-1.17, 3.78), (-1.42, 3.4), (-1.505, 3.05), (-1.505, 1.1)], -10, 10)
+_side = sideView([(8.93, .95), (8.98, 1.2), (8.96, 1.95), (8.8, 2.3), (8.12, 3.42), (7.75, 3.74), (7.2, 3.92), (-7.2, 3.92), (-7.75, 3.74), (-8.12, 3.42), (-8.8, 2.3), (-8.96, 1.95), (-8.98, 1.2), (-8.93, .95)], -2, 2)
+_body = _plan | intersect(_face) | intersect(_side)
+# The cab side has a grey frame that runs down round the screen; below the roof the body is green with a pale band.
+_roof = sideView([(-10, 3.16), (-7.3, 3.16), (-7.15, 3.24), (7.15, 3.24), (7.3, 3.16), (8.02, 2.88), (8.45, 2.34), (10, 2.34), (10, 5), (-10, 5), (-10, 2.34), (-8.45, 2.34), (-8.02, 2.88), (-7.3, 3.16)], -2, 2)
+_band = box(4, 20, .3, z0=1.42) | add(sideView([(-1.6, 1.2), (.5, 1.2), (2.3, 3.24), (.2, 3.24)], -2, 2)) | add(sideView([(-7.1, 2.62), (1, 2.62), (1, 2.86), (-7.1, 2.86)], -2, 2)) | add(ends(box(1.7, .6, .55, at=(0, 9, 1.52))))
+roof = grey(_body | intersect(_roof))
+_lower = _body | cut(_roof) | cut(box(4, 20, .24, z0=.9))
+band = pale(_lower | intersect(_band))
+hull = green(_lower | cut(_band))
+sill = under(_body | intersect(box(4, 20, .24, z0=.9)))
+_skin = proud(_body, .012, 1.505, 8.98)
+_screenShape = frontView([(-1.16, 2.42), (1.16, 2.42), (.98, 3.44), (-.98, 3.44)], -10, 10) | cut(box(4, 15.9, 6))
+screen = glass(_skin | intersect(_screenShape))
+screenPost = grey(proud(_body, .02, 1.505, 8.98) | intersect(box(.05, 20, 1.05, at=(0, 0, 2.93))) | cut(box(4, 15.9, 6)))
+wipers = dark(ends(both(tube([(.2, 8.76, 2.42), (.62, 8.42, 3.02)], r=.018))))
+sideWindows = glass(_skin | intersect(ends(sideView([(7.95, 2.3), (7.35, 2.3), (7.35, 3.0), (7.7, 3.0)], -2, 2) | add(box(4, .62, .72, at=(0, 6.75, 2.68))))))
+doors = dark(_skin | intersect(ends(union([box(4, .018, 2.1, at=(0, a, 2.15)) for a in [5.5, 6.3]]) | add(box(4, .8, .018, at=(0, 5.9, 3.2))))))
+doorWindows = glass(_skin | intersect(ends(box(4, .46, .66, at=(0, 5.9, 2.68)))))
+rails = steel(ends(both(tube([(1.55, 5.42, 1.25), (1.55, 5.42, 2.5)], r=.016) | add(tube([(1.55, 6.38, 1.25), (1.55, 6.38, 2.5)], r=.016)))))
+# Black lamp housings slant round the corners of the nose; the light over the screen makes the third of the triangle.
+lampBoxes = dark(_skin | intersect(ends(both(frontView([(.72, 1.5), (1.6, 1.42), (1.6, 2.12), (.95, 1.94)], 8, 10)))))
+_eye = both(cyl(.115, .06, axis=y, segs=18, at=(1.0, 8.965, 1.7)))
+headglow = _eye | add(both(box(.13, .05, .07, at=(.2, 7.93, 3.62)))) | mat("headglow", color=(1, .95, .85))
+deadLamps = steel(both(cyl(.115, .04, axis=y, segs=16, at=(1.17, -8.86, 1.8))))
+grin = dark(_skin | intersect(frontView([(-.62, 2.0), (.62, 2.0), (.5, 2.14), (-.5, 2.14)], -10, 10)))
+# Bumper beam, buffers, snow plough and steps.
+beam = under(ends(box(2.7, .42, .42, at=(0, 8.95, 1.05)) | bevel(vertical, .08, 1) | add(extrude2d([(-1.35, 8.5), (1.35, 8.5), (1.2, 8.95), (0, 9.22), (-1.2, 8.95)], .14, .62)))) | add(under(box(2.5, 5.2, .55, z0=.38))) | add(under(ends(both(box(.12, .5, .5, at=(1.3, 5.9, .66))))))
+couplers = buffers(9.49)
+# Roof: air intakes along both edges, gear between them and two pantographs.
+intakes = grey(both(sideView([(-6, 3.3), (4.7, 3.3), (4.5, 4.08), (-5.8, 4.08)], .78, 1.2) | rot(0, 0, 0)))
+louvres = dark(both(union([box(.02, 1.5, .4, at=(1.21, a, 3.72)) for a in [-4.7, -2.9, -1.1, .7, 2.5]])))
+gear = steel(box(.9, 2.2, .24, at=(0, .2, 4.03)) | add(cyl(.05, .34, segs=8, at=[(-.45, 2.2, 4.08), (.45, 2.2, 4.08), (-.45, -2.2, 4.08), (.45, -2.2, 4.08), (0, 1.7, 4.1), (0, -1.7, 4.1)])) | add(tube([(0, -3.6, 4.27), (0, 3.6, 4.27)], r=.025)))
+_foot = union([box(1.1, .08, .1, at=(0, a, 4.0)) for a in [-.55, .55]]) | add(both(box(.08, 1.1, .1, at=(.5, 0, 4.0))))
+def shoe(y, z) = box(1.2, .07, .05, at=[(0, y - .16, z), (0, y + .16, z)]) | add(both(tube([(.6, y - .16, z), (.8, y - .16, z - .1), (.92, y - .16, z - .26)], r=.025) | add(tube([(.6, y + .16, z), (.8, y + .16, z - .1), (.92, y + .16, z - .26)], r=.025)))) | add(both(tube([(.55, y - .16, z - .02), (.55, y + .16, z - .02)], r=.02)))
+raised = _foot | move(0, -5.2, 0) | add(tube([(0, -4.75, 4.05), (0, -6.35, 4.72)], r=.06)) | add(both(tube([(.08, -6.35, 4.72), (.42, -5.25, 5.34)], r=.028))) | add(shoe(-5.2, 5.385)) | mat("train_red", color=(.32, .035, .02), roughness=.5) | smooth(40)
+folded = _foot | move(0, 5.2, 0) | add(tube([(0, 5.6, 4.06), (0, 4.0, 4.16)], r=.05)) | add(both(tube([(.08, 4.0, 4.16), (.42, 5.4, 4.24)], r=.026))) | add(shoe(5.4, 4.27)) | mat("train_red", color=(.32, .035, .02), roughness=.5) | smooth(40)

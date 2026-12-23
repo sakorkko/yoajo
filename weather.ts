@@ -1,31 +1,31 @@
 import * as T from 'three/webgpu'
-import {floor,fract,sin,smoothstep,texture,time,uniform,vec3} from 'three/tsl'
+import {floor,fract,renderGroup,sin,smoothstep,texture,time,uniform,vec3} from 'three/tsl'
 
 // The weather as shaders and scripts read it. atmosphere.ts sets these every frame from its presets; everything else only
 // reads them. All run from 0 to 1 and change smoothly, so an effect is always in the scene and only scales with them.
 
 /** How hard it rains. */
-export const rain=uniform(0)
+export const rain=uniform(0).setGroup(renderGroup)
 /** How thickly it snows. */
-export const snowing=uniform(0)
+export const snowing=uniform(0).setGroup(renderGroup)
 /** How wet the ground is. It soaks in the rain and dries slowly afterwards. */
-export const wet=uniform(0)
+export const wet=uniform(0).setGroup(renderGroup)
 /** Mist lying low over water and fields. */
-export const mist=uniform(0)
+export const mist=uniform(0).setGroup(renderGroup)
 /** How brightly lightning lights the land right now. */
-export const flash=uniform(0)
+export const flash=uniform(0).setGroup(renderGroup)
 /** Towards the lightning that lights the clouds. */
-export const flashWay=uniform(new T.Vector3(0,1,0))
+export const flashWay=uniform(new T.Vector3(0,1,0)).setGroup(renderGroup)
 /** How dark the clouds hang: about .5 in rain and 1 in a thunderstorm. */
-export const gloom=uniform(0)
+export const gloom=uniform(0).setGroup(renderGroup)
 /** The colour that the light around gives to something white in the air, such as a snowflake. */
-export const air=uniform(new T.Color())
+export const air=uniform(new T.Color()).setGroup(renderGroup)
 /** Called with the distance in metres when lightning strikes, for the thunder. */
 export const strikes=new Set<(metres:number)=>void>()
 /** How hard it blows, 0 to 1, a storm. It blows towards +x, as the smoke and the snow go. */
-export const wind=uniform(.2)
+export const wind=uniform(.2).setGroup(renderGroup)
 /** Metres the gusts have travelled. It adds up the wind, so that nothing jumps when the wind changes. */
-export const blown=uniform(0)
+export const blown=uniform(0).setGroup(renderGroup)
 /** How hard a gust blows at `p` just now, 0 to 1. Gusts cross the land with the wind, in fronts some 60 to 140 m apart with ragged edges. */
 export const gust=(p:T.Node<'vec3'>)=>{
   const front=sin(p.x.sub(blown).mul(.045).add(sin(p.z.mul(.021)).mul(1.5))).mul(sin(p.x.mul(.013).sub(blown.mul(.02)).add(p.z.mul(.037))))

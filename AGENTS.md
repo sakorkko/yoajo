@@ -12,6 +12,9 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `focus.ts` is the depth of field: `soften` blurs the scene for `look.ts`, and `main.ts` tells `focusOn` before each drawing what the player looks at. `FAR`, `NEAR` and `POSED` set how strong it is.
 - The style "All effects" draws into another kind of target than the rest, so every shader is built twice; `keepReady` in `main.ts` does that in the background.
 - A `ByLight` in `look.ts` has a value for a summer day, a winter day, night and evening.
+- `lamplight.ts` lights with every point light and spotlight in one loop of the shader, and leaves out those that are off or reach nothing in the picture. At most 16 can reach it at once.
+- A uniform that many objects read belongs in `renderGroup` (`uniform(0).setGroup(renderGroup)`). Without it three.js keeps a copy for each object and sends all of them anew whenever it changes.
+- Loading draws the scene twice behind the bar (`main.ts`): the first time makes the shadows' pipelines side by side, and the second finds them ready.
 - Never change the size of the shadow map or `castShadow` while the game runs.
 
 ## Models
@@ -55,7 +58,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 - `drift.ts` scores slides without the page. `driftHud.ts` shows the score beside the car, keeps each season's best and is off in trials.
 - `network.ts` holds the lanes traffic drives, its trips and their gaps, and `stops`, the points where it must wait. `traffic.ts` drives and draws every vehicle, in town and out.
-- `train.ts` moves the trains without a scene. Its `crossings` says which level crossings are closed, and it tells the traffic through `stops`. `trainModel.ts` draws the trains and barriers, loaded once the game has started, and `trainSound.ts` makes their sound.
+- `train.ts` moves the trains without a scene. Its `crossings` says which level crossings are closed, and it tells the traffic through `stops`. `trainModel.ts` draws the trains and barriers, and `trainSound.ts` makes their sound.
 - Every vehicle standing in the town can be driven. The module that draws it states a `Spot` (`parked.ts`), and adds to its `drawn` what hides that copy; `placement.ts` lists it in `vehicles`. A `Parked` is that vehicle, or a garage ride, wherever it stands: `take`, `leave` and `putBack` move it, its obstacle and the town's copy together. `current` in `main.ts` is the one the player has.
 - Only a `GarageName` has a button in the garage and is remembered as the player's own ride. Vehicles from the town are back in their places after a reload, or once the garage gives another ride.
 
@@ -73,7 +76,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `arrival.ts` is the dive from a map to the vehicle: from the start's, or from the menu's when the player picks a place on it. Its pictures are layers in `#space` that Web Animations move, so they keep gliding while the game loads; the town itself takes over from 800 m. It draws in place of `draw` and hands the camera back as the game left it.
 - `public/space/` holds its pictures: three satellite squares per season for the day and for the night. The evening is the day's under a tint, `DUSK` in `startMap.ts`, matched to the game's ground where the dive hands over. They have the colours the game's own ground has from above, so a clear change to the ground's or the light's colours calls for new ones; and grey tiles (`<i>_<j>.avif`, 2048 m) of the aerial photo's brightness, which the satellite picture colours. New land needs its tiles, and `ROWS` in `arrival.ts` lists them.
 - `land.ts` draws the land under the menu's map and the radar from the same pictures. Where a leg has no grey tiles yet, its strip of `strips.avif` stands in for them. The red over closed land follows `open` in `surfaces.ts` and `openings` in `strips.ts`, and `land.test.ts` holds it to `inside`.
-- `nearby.ts` attaches what stands within 731 m. During the fall it sends 1.5 MB a frame, since a whole new place in one frame stops the screen for half a second.
+- `nearby.ts` attaches what stands within 731 m. During the fall it sends 1.5 MB a frame, since a whole new place in one frame stops the screen for half a second; while the first fall is held back unseen (`arrival.held`), eight times that.
 - Land that repeats along the roads (strip ground, side roads, woods) goes to `later` in `nearby.ts` as plots, whose `build` generator yields every millisecond or so and makes the meshes when the camera comes near. Put first the plot that has every material of its kind: it is built at the start to compile the shaders.
 - Depth is reversed (`main.ts`), 1 at the camera and 0 far away. A `vertexNode` that pins something to the far plane must follow `renderer.reversedDepthBuffer`, as the sky does.
 

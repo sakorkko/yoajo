@@ -149,7 +149,7 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
     const geometry=new T.InstancedBufferGeometry(),buffer=new T.InstancedInterleavedBuffer(new Float32Array(cells*cells*12),12)
     geometry.setAttribute('position',joints);geometry.setIndex(order)
     for(const [k,name] of ['spot','look','land'].entries())geometry.setAttribute(name,new T.InterleavedBufferAttribute(buffer,4,k*4))
-    geometry.boundingSphere=new T.Sphere()
+    geometry.boundingSphere=new T.Sphere();geometry.instanceCount=0
     const m=new T.Mesh(geometry,material)
     m.matrixAutoUpdate=false;m.receiveShadow=true
     group.add(m)
@@ -165,6 +165,8 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
     geometry.boundingSphere!.set(new T.Vector3((i+.5)*side,(low+high)/2,(j+.5)*side),Math.hypot(side*.72,(high-low)/2+.5))
     return m
   }
+  // The first one stands in the scene from the start, so that its shaders are made with all others.
+  spare.push(blank())
   let work:{gap:number,k:number,i:number,j:number,steps:ReturnType<typeof sow>}|undefined
   return (eye:T.Vector3,ms:number)=>{
     const ci=Math.floor(eye.x/side),cj=Math.floor(eye.z/side)

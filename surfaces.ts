@@ -76,30 +76,34 @@ function read(tile:Tile){
   c.setTransform(1,0,0,1,0,0)
   c.clearRect(0,0,canvas.width,canvas.height)
   c.setTransform(2,0,0,2,-2*tile.x,-2*tile.z)
-  let drawn=false
+  // Only the part of the tile that the marks can reach is read.
+  let west=side,east=0,north=side,south=0
   for(const mark of tile.marks){
-    const coords=clip(mark,tile),{style,width,add}=mark
+    const coords=clip(mark,tile),{style,width,add}=mark,pad=width/2+1
     if(!coords)continue
-    drawn=true
     c.globalCompositeOperation=add?'lighter':'source-over'
     c.strokeStyle=c.fillStyle=style
     c.beginPath()
-    for(const p of coords)c.lineTo(p[0],p[1])
+    for(const [x,z] of coords){
+      c.lineTo(x,z)
+      west=Math.min(west,x-tile.x-pad);east=Math.max(east,x-tile.x+pad);north=Math.min(north,z-tile.z-pad);south=Math.max(south,z-tile.z+pad)
+    }
     if(width){c.lineWidth=width;c.stroke()}
     else c.fill()
   }
-  if(!drawn)return blank
+  const x=Math.max(0,Math.floor(2*west)),y=Math.max(0,Math.floor(2*north)),w=Math.min(2*side,Math.ceil(2*east))-x,h=Math.min(2*side,Math.ceil(2*south))-y
+  if(w<=0||h<=0)return blank
   // All that is ever asked of a pixel fits in a byte, a quarter of what the canvas gives: from the lowest bit the kind
   // of ground (3 bits), firmly solid, green, a river outside the town, the stream and loose.
-  const data=new Uint32Array(c.getImageData(0,0,canvas.width,canvas.height).data.buffer),pixels=new Uint8Array(blank.length)
-  for(let i=0,last=0,kind=0;i<pixels.length;i++){
+  const data=new Uint32Array(c.getImageData(x,y,w,h).data.buffer),pixels=new Uint8Array(blank.length)
+  for(let i=0,to=y*2*side+x,last=0,kind=0;i<data.length;to+=2*side-w)for(const end=i+w;i<end;i++,to++){
     const rgba=data[i]
     // Neighbours are mostly alike.
     if(rgba!==last){
       const red=rgba&255,green=rgba>>8&255,blue=rgba>>16&255
       last=rgba;kind=red+32>>6|(red>224?8:0)|(green>127?16:green===64?128:0)|(blue%128?32:0)|(blue>96?64:0)
     }
-    pixels[i]=kind
+    pixels[to]=kind
   }
   return pixels
 }
@@ -231,7 +235,7 @@ const across=(b:Box,x:number,z:number)=>(x-b.x)*b.c+(z-b.z)*b.s,lengthwise=(b:Bo
 const clamp=(v:number,most:number)=>Math.max(-most,Math.min(most,v))
 function boxHit(x:number,z:number,r:number,y?:number,tall=1.9):Hit|undefined{
   for(const b of boxes){
-    if(b.cold&&!winter||y!==undefined&&(y>b.top-SLACK||y+tall<b.foot))continue
+    if(Math.abs(x-b.x)>r+b.hw+b.hd||b.cold&&!winter||y!==undefined&&(y>b.top-SLACK||y+tall<b.foot))continue
     const lx=across(b,x,z),lz=lengthwise(b,x,z),rx=lx-clamp(lx,b.hw),rz=lz-clamp(lz,b.hd),d2=rx*rx+rz*rz
     if(d2>=r*r)continue
     const d=Math.sqrt(d2),ux=d?rx/d:1,uz=d?rz/d:0

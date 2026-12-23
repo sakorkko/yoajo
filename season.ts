@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {diffuseColor,faceDirection,mix,normalWorldGeometry,positionWorld,smoothstep,uniform,vec3} from 'three/tsl'
+import {diffuseColor,faceDirection,mix,normalWorldGeometry,positionWorld,renderGroup,smoothstep,uniform,vec3} from 'three/tsl'
 import {filming,onward} from './timelapse.js'
 import {noiseAt} from './weather.js'
 
@@ -7,7 +7,7 @@ import {noiseAt} from './weather.js'
 // changes at once, and all that is seen follows `snow`, 1 in winter, which a time-lapse film takes there in a few seconds.
 // Neither ever recompiles a shader.
 export let winter=localStorage.getItem('yoajo.season')==='winter'
-export const snow=uniform(+winter)
+export const snow=uniform(+winter).setGroup(renderGroup)
 const seasonal:[object:T.Object3D,cold:boolean,home:number,sinks?:number][]=[]
 function settle([object,cold,home,sinks]:typeof seasonal[number]){
   const here=cold?snow.value:1-snow.value

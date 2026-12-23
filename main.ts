@@ -63,6 +63,7 @@ import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
 import {buildingLights,lighting,shine} from './lights.js'
+import {Lamplight} from './lamplight.js'
 import {atmosphere,pickWeather,pickedWeather,weatherKinds,windSpeed} from './atmosphere.js'
 import {createLightning} from './lightning.js'
 import {createWindborne} from './windborne.js'
@@ -175,6 +176,7 @@ landPhoto.src='./maa.avif'
 stripPhoto.src='./strips.avif'
 // Reversed depth keeps far windows from flickering through the walls a few centimetres behind them.
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true,alpha:false,reversedDepthBuffer:true})
+renderer.lighting=new Lamplight()
 const initRenderer=renderer.init()
 await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),signArt.decode(),plantArt.decode(),document.fonts.load('800 14px Barlow'),document.fonts.load('14px Liikenne'),initRenderer])
 await loaded(.8,'planting')
@@ -214,6 +216,7 @@ const attachNear=nearby(scene,()=>1.7*sight())
 const arrival=createArrival(el('space'),streetLamps.map(lamp=>lamp.foot))
 // Draws the trains, once they are loaded.
 let drawTrains=()=>{}
+const trains=import('./trainModel.js').then(m=>m.addTrains(scene,camera))
 // The mirror lies in the river for whoever stands above it or looks out over it, and else in the road ahead.
 const slope=new T.Vector3(0,1,0),ahead=new T.Vector3()
 let mirrorY=Infinity
@@ -236,9 +239,9 @@ const picture=createPicture(renderer,scene,camera,reflections)
 const WALKER={w:.4,nose:.4,tail:.4,tall:1.9}
 function draw(){
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
-  const eye=arrival.on?v.pos:camera.position
-  const settled=attachNear(eye,arrival.on?1.5e6:Infinity)
-  plants.sowNear(eye,arrival.on);drawTrains()
+  const eye=arrival.on?v.pos:camera.position,pace=arrival.held?8:arrival.on?1:Infinity
+  const settled=attachNear(eye,pace)
+  plants.sowNear(eye,pace);drawTrains()
   if(look.focus)focusOn(camera,walker.active&&mode.open!=='garage'?{pos:walker.pos,angle:walker.facing,box:WALKER}:{pos:v.pos,angle:v.angle,box:v.ride.box},mode.open==='garage'||mode.open==='photo'?mode.open:'road',arrival.landed)
   picture.draw(arrival.landed)
   return settled
@@ -1233,11 +1236,21 @@ function showAll(){
     for(const o of hidden)o.visible=false
   }
 }
+await trains.then(drawn=>drawTrains=drawn,console.error)
 const putBack=showAll()
+// three.js waits for the next picture after every 8 ms of this, but not on a page that nobody sees. Here only the bar moves, which finds time anyway.
+Object.defineProperty(document,'hidden',{value:true,configurable:true})
 await picture.compile()
-// The shadows' pipelines are only made by drawing them.
+Reflect.deleteProperty(document,'hidden')
+// The shadows' pipelines are only made by drawing them, one after the other. Told to collect promises, three.js makes them side by side
+// and leaves out what isn't ready, so draw twice.
+const backend=renderer.backend as typeof renderer.backend&{createRenderPipeline(object:unknown,made:Promise<void>[]|null):void},made:Promise<void>[]=[],speedPicture=createSpeedPicture(renderer,picture.beside,sky.sun),keepShot=createAlbum()
+const make=backend.createRenderPipeline.bind(backend)
+backend.createRenderPipeline=o=>make(o,made)
 picture.draw()
-const speedPicture=createSpeedPicture(renderer,picture.beside,sky.sun),keepShot=createAlbum()
+backend.createRenderPipeline=make
+await Promise.all(made)
+picture.draw()
 speedPicture.warm(speedCameras[0],softbox,v)
 putBack()
 const ready=new Set([picture.samples()])
@@ -1263,4 +1276,3 @@ if(location.hash==='#uutta'){
   history.replaceState(null,'',location.pathname+location.search)
   mode.show('map');(el('news') as HTMLDetailsElement).open=true;el('news').scrollIntoView()
 }
-import('./trainModel.js').then(m=>m.addTrains(scene,renderer,camera)).then(drawn=>drawTrains=drawn).catch(console.error)

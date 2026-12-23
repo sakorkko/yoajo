@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {diffuseColor,materialEmissive,materialOpacity,positionWorld,smoothstep,uniform,vec3} from 'three/tsl'
+import {diffuseColor,materialEmissive,materialOpacity,positionWorld,renderGroup,smoothstep,uniform,vec3} from 'three/tsl'
 import {filming,onward} from './timelapse.js'
 import {noiseAt} from './weather.js'
 
@@ -17,20 +17,20 @@ const HOURS={night:0,day:1,evening:2}
 /** What the time is, from 0 at night over 1 by day and 2 in the evening to 3, the next night. */
 export let clock=HOURS[time]
 /** 1 while the sky and its light are the sun's, by day and in the evening. */
-export const daylight=uniform(1-share.night)
+export const daylight=uniform(1-share.night).setGroup(renderGroup)
 /** 1 at night, less in the evening and 0 by day: how much of a lamp or a glow is left to see. */
-export const night=uniform(1)
+export const night=uniform(1).setGroup(renderGroup)
 /** The other half of `daylight`: multiply by it what a shader gives off to look moonlit. */
 export const moonlight=daylight.oneMinus()
 /** The daylight that reaches Lambert materials, the trees, from the whole sky; three.js gives them none from the environment. */
-export const skylight=uniform(new T.Color(0))
+export const skylight=uniform(new T.Color(0)).setGroup(renderGroup)
 export function setTime(to:Time){
   time=to
   localStorage.setItem('yoajo.time',to)
   if(!filming())passTime()
 }
 // How many of the lamps burn, and how bright those are. `night` is the two together.
-const awake=uniform(1),bright=uniform(1)
+const awake=uniform(1).setGroup(renderGroup),bright=uniform(1).setGroup(renderGroup)
 /** `night` for a lamp or window that stands still: at dusk and dawn they go on and off one after another, by `order`, 0 to 1, or else a street or so at a time. */
 export const burning=(order:T.Node<'float'>=noiseAt(positionWorld.xz.div(23)))=>awake.fract().greaterThan(0).select(smoothstep(order.mul(.85),order.mul(.85).add(.15),awake),awake).mul(bright)
 

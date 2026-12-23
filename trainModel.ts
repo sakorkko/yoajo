@@ -13,8 +13,8 @@ const up=new T.Vector3(0,1,0),frame=new T.Object3D()
 frame.rotation.order='YXZ'
 const REACH=700
 
-/** Adds them once the game runs, so that loading does not wait for them. The function it returns draws the train where train.ts has it now. */
-export async function addTrains(scene:T.Scene,renderer:T.WebGPURenderer,camera:T.PerspectiveCamera){
+/** The function it returns draws the train where train.ts has it now. */
+export async function addTrains(scene:T.Scene,camera:T.PerspectiveCamera){
   const group=new T.Group(),posts=crossings.flatMap(c=>c.posts.map(p=>({...p,c}))),shine=new T.MeshBasicMaterial({color:0xfff6e4})
   const crowd=async(name:string,max:number)=>(await load(name)).map(({geometry,material})=>{
     const mesh=new T.InstancedMesh(geometry,material.name==='headglow'?shine:material,max)
@@ -67,8 +67,6 @@ export async function addTrains(scene:T.Scene,renderer:T.WebGPURenderer,camera:T
     frame.position.set(x,groundHeight(x,z,undefined,false)-.02,z);frame.rotation.set(0,-angle,0);frame.scale.setScalar(1)
     push(stands)
   })
-  // The renderer makes the pipelines before the first train needs them.
-  await renderer.compileAsync(group,camera,scene)
   scene.add(group)
 
   const a=new T.Vector3(),b=new T.Vector3(),way=new T.Vector3(),right=new T.Vector3(),p=new T.Vector3(),ahead=new T.Vector3()

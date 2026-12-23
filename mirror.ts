@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,cross,dot,exp2,float,int,interleavedGradientNoise,ivec2,luminance,max,min,mix,normalView,normalViewGeometry,normalWorld,normalize,outputStruct,positionWorld,property,reflect,screenCoordinate,smoothstep,texture,uniform,uv,vec2,vec3,vec4} from 'three/tsl'
+import {abs,Break,cameraPosition,cameraViewMatrix,cross,dot,exp2,float,Fn,If,int,interleavedGradientNoise,ivec2,Loop,luminance,max,min,mix,normalize,normalView,normalViewGeometry,normalWorld,outputStruct,positionWorld,property,reflect,renderGroup,screenCoordinate,smoothstep,texture,uniform,uv,vec2,vec3,vec4} from 'three/tsl'
 import {graphics} from './graphics.js'
 import {snow} from './season.js'
 import {wet} from './weather.js'
@@ -28,9 +28,9 @@ const found=target({count:2,depthBuffer:false}),soft=target({depthBuffer:false})
 const under=target({samples:4,depthTexture:new T.DepthTexture(1,1,T.FloatType)})
 const below=new T.PerspectiveCamera()
 
-const searching=uniform(0),puddles=uniform(0)
-const size=uniform(new T.Vector2()),lens=uniform(new T.Vector4()),depths=uniform(new T.Vector2()),toView=uniform(new T.Matrix4()),lastView=uniform(new T.Matrix4()),lastLens=uniform(new T.Matrix4())
-const plane=uniform(new T.Vector4(0,1,0,0)),belowView=uniform(new T.Matrix4()),clip=uniform(new T.Vector3()),cut=uniform(1)
+const searching=uniform(0).setGroup(renderGroup),puddles=uniform(0).setGroup(renderGroup)
+const size=uniform(new T.Vector2()).setGroup(renderGroup),lens=uniform(new T.Vector4()).setGroup(renderGroup),depths=uniform(new T.Vector2()).setGroup(renderGroup),toView=uniform(new T.Matrix4()).setGroup(renderGroup),lastView=uniform(new T.Matrix4()).setGroup(renderGroup),lastLens=uniform(new T.Matrix4())
+const plane=uniform(new T.Vector4(0,1,0,0)).setGroup(renderGroup),belowView=uniform(new T.Matrix4()).setGroup(renderGroup),clip=uniform(new T.Vector3()).setGroup(renderGroup),cut=uniform(1).setGroup(renderGroup)
 
 // The last drawing. picture.ts says each time which one that is.
 const seen=texture(new T.Texture()),seenDepth=texture(new T.DepthTexture(1,1,T.FloatType))

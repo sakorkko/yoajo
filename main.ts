@@ -10,6 +10,7 @@ import {day,daylight,fadeAll,setDay} from './daytime.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
+import {createArrival} from './arrival.js'
 import {bays,graves,guardRails,mailboxes,power,streetLamps,tractor,trees,vehicles,yardProps} from './placement.js'
 import {parked,reachable,type Parked} from './parked.js'
 import {createParkedCar} from './parkedCar.js'
@@ -187,6 +188,8 @@ scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
 // The far corners of a wide view lie well past camera.far.
 const attachNear=nearby(scene,1.7*camera.far)
+const arrival=createArrival(el<HTMLCanvasElement>('space'),landPhoto,bounds,streetLamps.map(lamp=>lamp.foot))
+arrival.picture()
 function draw(){attachNear(camera.position);plants.sowNear(camera.position);renderer.render(scene,camera)}
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]
@@ -484,7 +487,7 @@ const mode=createMode({
     photo:{enter:()=>photoMode?.enter(),exit:()=>photoMode?.exit()},
   },
   loadPhoto:ensurePhoto,
-  photoBlocked:()=>!!trial.target(),
+  photoBlocked:()=>!!trial.target()||arrival.on,
   horn(down){
     if(walker.active||muted)return
     if(down)ensureAudio().then(a=>{if(!muted&&mode.held('KeyH'))a.horn(!!v.ride.bulbHorn,true)})
@@ -780,6 +783,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
   c.restore()
 }
 function move(x:number,z:number,reverse=false){
+  arrival.stop()
   board(true)
   drivers.reset()
   place(x,z,reverse)
@@ -804,6 +808,7 @@ function mapPointer(e:MouseEvent){
     trial.quit()
     move(dest.x,dest.z)
     if(open)v.pos.set(x,groundHeight(x,z),z)
+    arrival.start()
     return
   }
   put(help,dest.distance>6&&open?'near':'teleport',dest.street.name,Math.round(Math.hypot(dest.x-(walker.active?walker.pos.x:v.pos.x),dest.z-(walker.active?walker.pos.z:v.pos.z))))
@@ -817,6 +822,7 @@ function setSeason(on:boolean){
   // The yards' snowmobiles are put away for the summer, and so is all that was left on the ice.
   for(const p of strays())if(!on&&p.spot?.winter||icy(p.pos)){p.putBack();carry(p,false)}
   setWinter(on)
+  arrival.picture()
   if(stranded)move(v.pos.x,v.pos.z)
 }
 setting('season',winter,setSeason)
@@ -830,6 +836,7 @@ dialog.onclose=()=>{if(mode.open==='map'&&!dialog.open)mode.show()}
 
 function press(code:string){
   mode.press(code)
+  arrival.hurry()
   if(!walker.active){
     if(!muted&&!v.ride.flies)ensureAudio()
     started=true;el('prompt').hidden=true
@@ -1031,7 +1038,7 @@ function render(dt:number){
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
   syncLamps()
-  draw()
+  arrival.draw(camera,focus,scene.fog as T.FogExp2,dt,draw)
 }
 // Precompile one representative per unique material/instancing/shadow layout so every pipeline is ready without walking all 1,800 meshes.
 // Hidden meshes (the other rides, the walker) are shown for the warm-up too; otherwise their first appearance compiles for seconds.
@@ -1059,6 +1066,7 @@ function frame(now:number){
   if(mode.open!=='map')render(dt)
   requestAnimationFrame(frame)
 }
+arrival.start()
 frame(last)
 if(location.hash==='#uutta'){
   history.replaceState(null,'',location.pathname+location.search)

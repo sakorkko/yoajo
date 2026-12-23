@@ -28,6 +28,11 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - Every vehicle standing in the town can be driven. The module that draws it states a `Spot` (`parked.ts`), and adds to its `drawn` what hides that copy; `placement.ts` lists it in `vehicles`. A `Parked` is that vehicle, or a garage ride, wherever it stands: `take`, `leave` and `putBack` move it, its obstacle and the town's copy together. `current` in `main.ts` is the one the player has.
 - Only a `GarageName` has a button in the garage and is remembered as the player's own ride. Vehicles from the town are back in their places after a reload, or once the garage gives another ride.
 
+## Camera
+
+- `arrival.ts` is the fall from space when the game starts or the player picks a place on the map: satellite pictures on the `space` canvas first, then the town itself from 600 m. It draws in place of `draw` and hands the camera back as the game left it.
+- Depth is reversed (`main.ts`), 1 at the camera and 0 far away. A `vertexNode` that pins something to the far plane must follow `renderer.reversedDepthBuffer`, as the sky does.
+
 ## Player mode
 
 - `mode.ts` owns which overlay is open (garage, map or photo), the held keys and the horn. Ask `mode.open` and `mode.held()`, never the DOM, and open or close through it, so every transition cleans up alike.

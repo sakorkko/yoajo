@@ -7,8 +7,11 @@
 *{box-sizing:border-box}
 html,body{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{margin:0;overflow:hidden;user-select:none}
-#world,#hud,#loading{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#world,#space,#hud,#loading{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #hud{background:linear-gradient(#05061577,transparent 24%,transparent 66%,#03041490);pointer-events:none}
+#space{pointer-events:none}
+#hud{transition:opacity .4s}
+.arriving #hud{opacity:0}
 #hud.off{background:none}
 #hud.off>:not(#touch){visibility:hidden}
 #loading{background:#080e1e;display:grid;place-content:center;transition:opacity .5s}

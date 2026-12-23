@@ -41,13 +41,19 @@ export function nearby(scene:T.Scene,reach:number){
     const {center,radius}=sphereOf(o)
     still.push({mesh:o,parent:o.parent!,x:center.x,z:center.z,r:radius})
   })
-  let x=Infinity,z=0
+  // A mesh goes to the GPU the first time it is drawn. The frame it is attached in draws it even out of view, or a turn
+  // of the camera would send a whole wood at once.
+  let x=Infinity,z=0,fresh:T.Mesh[]=[]
   return (eye:T.Vector3)=>{
+    for(const mesh of fresh)mesh.frustumCulled=true
+    fresh=[]
     if(Math.hypot(eye.x-x,eye.z-z)<slack)return
     x=eye.x;z=eye.z
     for(const {mesh,parent,...at} of still){
       const near=Math.hypot(at.x-x,at.z-z)-at.r<reach+slack
-      if(near!==!!mesh.parent)near?parent.add(mesh):parent.remove(mesh)
+      if(near===!!mesh.parent)continue
+      if(near){parent.add(mesh);mesh.frustumCulled=false;fresh.push(mesh)}
+      else parent.remove(mesh)
     }
   }
 }

@@ -45,8 +45,8 @@ function within({coords:c}:Area,x:number,z:number){
 const grows=(x:number,z:number)=>onGrass(x,z)&&!onRailway(x,z)
 // Plants a square metre. Where nobody has outlined anything it is a `yard` near a house, the `floor` of a wood by trees, or else `rough`.
 const thick:Record<string,number>={lawn:1.5,yard:1.5,meadow:1.4,crop:1.5,wet:1.5,scrub:.9,rough:1.2,floor:.6,bare:0},STEP=.8
-// How much of a square's plants stand, by its distance from the camera in squares.
-const share=(d:number)=>Math.min(1,1.25-.21*d)
+// How much of a square's plants stand, by its least distance from the camera in squares.
+const FULL=1.21,FEWER=.21,share=(d:number)=>Math.min(1,FULL-FEWER*d)
 
 export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
   const map=new T.Texture(picture)
@@ -106,8 +106,9 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
         if(h(5)<thick[land]*STEP*STEP)plant(x,z,seed,pick(land,x,z,h))
       }else if(onVerge(x,z))plant(x,z,seed,pick('lawn',x,z,h))
     }
-    // The ones that also stand from afar come first.
-    return new Float32Array(plants.sort((a,b)=>a[7]-b[7]).flat())
+    // The ones that also stand from afar come first. Luck becomes the rank, so that the shader has shrunk just those that a square leaves out.
+    plants.sort((a,b)=>a[7]-b[7]).forEach((p,n)=>p[7]=n/plants.length)
+    return new Float32Array(plants.flat())
   }
   function sowRows(i:number,j:number){
     const plants:number[]=[],side=2*size,gap=side/8
@@ -123,14 +124,14 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
 
   const group=new T.Group()
   scene.add(group)
-  /** Draws a layer of plants, sown by the square, and returns what keeps those within `reach` of the camera sown: a square a frame, but all of them where it has just jumped to. */
+  /** Draws a layer of plants, sown by the square, and returns what keeps those within `reach` of the camera sown. */
   function layer(side:number,reach:number,most:number,rows:boolean,sow:(i:number,j:number)=>Float32Array,stands:(d:number)=>number){
     const quad=new T.InstancedBufferGeometry()
     quad.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0, 0,0,-.5,0,0,.5,0,1,-.5,0,1,.5],3))
     quad.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,0,1,1,1,0,0,1,0,0,1,1,1],2))
     quad.setIndex([0,1,2,1,3,2,4,5,6,5,7,6])
+    // No DynamicDrawUsage: three.js would send the whole buffer every frame.
     const data=new T.InstancedInterleavedBuffer(new Float32Array(most*8),8)
-    data.setUsage(T.DynamicDrawUsage)
     quad.setAttribute('spot',new T.InterleavedBufferAttribute(data,4,0));quad.setAttribute('look',new T.InterleavedBufferAttribute(data,4,4))
     quad.instanceCount=0
     const spot=attribute<'vec4'>('spot','vec4'),look=attribute<'vec4'>('look','vec4'),{x:turn,y:kind,z:signed,w:luck}=look,shade=signed.abs()
@@ -139,7 +140,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
     const cell=mix(kind,leafy.select(kind.add(5),flower.select(float(9),float(8))),snow)
     const left=low.select(float(0),leafy.select(float(1),luck.lessThan(.55).and(signed.greaterThan(0)).select(flower.select(float(.85),float(.65)),float(0))))
     // They shrink away with the distance, one by one, before their square leaves them out, while the rows rise.
-    const far=spot.xz.sub(cameraPosition.xz).length(),end=float(1.25-.04).sub(luck).mul(size/.21).min(REACH)
+    const far=spot.xz.sub(cameraPosition.xz).length(),end=float(FULL).sub(luck).mul(size/FEWER).min(REACH)
     const height=spot.w.mul(mix(1,left,snow)).mul(rows?smoothstep(40,80,far).mul(smoothstep(FAR,FAR*.9,far)):smoothstep(end,end.mul(.85),far))
     const natural=height.mul(leafy.select(float(1.1),flower.select(float(1.5),float(2.1)))),wide=rows?float(SPAN):mown.select(height.mul(6),natural)
     const p=positionGeometry,x=p.x.mul(cos(turn)).sub(p.z.mul(sin(turn))),z=p.x.mul(sin(turn)).add(p.z.mul(cos(turn)))
@@ -161,30 +162,37 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
     mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.receiveShadow=!rows
     group.add(mesh)
 
-    const sown=new Map<number,Float32Array>(),span=Math.ceil(reach/side)
-    let ci=Infinity,cj=0,missing=true
+    // The squares about the camera's own, nearest first, with the least distance to each. The ones past `reach` come next.
+    const span=Math.ceil(reach/side)+1,steps=Array.from({length:2*span+1},(_,n)=>n-span)
+    const around=steps.flatMap(a=>steps.map(b=>({a,b,gap:Math.hypot(Math.max(0,Math.abs(a)-1),Math.max(0,Math.abs(b)-1))}))).filter(s=>s.gap*side<reach+side).sort((s,t)=>s.gap-t.gap)
+    let sown=new Map<number,Float32Array>(),ci=Infinity,cj=0,next=0
     return (eye:T.Vector3)=>{
-      const i=Math.floor(eye.x/side),j=Math.floor(eye.z/side),jumped=Math.hypot(i-ci,j-cj)>3
-      if(i===ci&&j===cj&&!missing)return
-      ci=i;cj=j;missing=false
-      if(sown.size>1000)sown.clear()
-      let count=0,left=jumped?Infinity:1
-      for(let ring=0;ring<=span;ring++)for(let a=-ring;a<=ring;a++)for(let b=-ring;b<=ring;b++){
-        if(Math.max(Math.abs(a),Math.abs(b))!==ring||Math.hypot(Math.max(0,Math.abs(a)-1),Math.max(0,Math.abs(b)-1))*side>reach)continue
-        const k=key(i+a,j+b)
-        let part=sown.get(k)
-        if(!part){
-          if(!left){missing=true;continue}
-          left--;sown.set(k,part=sow(i+a,j+b))
+      const i=Math.floor(eye.x/side),j=Math.floor(eye.z/side)
+      if(i===ci&&j===cj){
+        // Sown ahead, for 2 ms a frame, so that crossing into the next square finds them there.
+        for(const t=performance.now();next<around.length&&performance.now()-t<2;next++){
+          const {a,b}=around[next],k=key(i+a,j+b)
+          if(!sown.has(k))sown.set(k,sow(i+a,j+b))
         }
-        const stand=part.subarray(0,8*Math.min(most-count/8,Math.ceil(part.length/8*stands(Math.max(0,Math.hypot(a,b)-1.42)))))
+        return
+      }
+      const before=sown
+      sown=new Map();ci=i;cj=j;next=0
+      let count=0
+      for(const {a,b,gap} of around){
+        const k=key(i+a,j+b),inReach=gap*side<reach,part=before.get(k)??(inReach?sow(i+a,j+b):undefined)
+        if(!part)continue
+        sown.set(k,part)
+        if(!inReach)continue
+        const stand=part.subarray(0,8*Math.min(most-count/8,Math.ceil(part.length/8*stands(gap))))
         data.array.set(stand,count);count+=stand.length
       }
       quad.instanceCount=count/8
       data.clearUpdateRanges();data.addUpdateRange(0,count);data.needsUpdate=true
     }
   }
-  const near=layer(size,REACH,45000,false,sow,share),far=layer(2*size,FAR,22000,true,sowRows,()=>1)
+  // The buffers hold the most that any place needs: about 60,000 plants and 21,000 rows. A full one would cut off the outermost squares.
+  const near=layer(size,REACH,66000,false,sow,share),far=layer(2*size,FAR,24000,true,sowRows,()=>1)
   /** Keeps the plants round the camera sown. Hiding `group` stops that. */
   return {group,sowNear(eye:T.Vector3){if(group.visible){near(eye);far(eye)}}}
 }

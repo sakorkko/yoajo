@@ -182,7 +182,8 @@ addSmoke(scene,[...chimneys,paljuFlue])
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
-const attachNear=nearby(scene,camera.far)
+// The far corners of a wide view lie well past camera.far.
+const attachNear=nearby(scene,1.7*camera.far)
 function draw(){attachNear(camera.position);plants.sowNear(camera.position);renderer.render(scene,camera)}
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]

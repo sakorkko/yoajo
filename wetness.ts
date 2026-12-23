@@ -4,7 +4,7 @@ import {daylight,skylight} from './daytime.js'
 import {snow,upturned,winter} from './season.js'
 import {rain,wet} from './weather.js'
 import type {Vehicle} from './driving.js'
-import {flat,glossy,mirrored,mirroring,sheen} from './mirror.js'
+import {flat,mirrored,sheen} from './mirror.js'
 
 // Water on the ground. `soak` darkens a road's material, makes it shine and fills its hollows with puddles as `wet` rises, and
 // `mirrors` draws the long smears of the lamps on it. Tyres ask `puddle` whether they run through one.
@@ -91,24 +91,20 @@ export function soak(m:T.MeshStandardNodeMaterial,color:T.Node<'vec3'>,rough:T.N
     return out
   })().toVar()
   const pool=water.y,mud=vec3(.052,.041,.029)
-  // PROTOTYPE: soaked asphalt. Water fills its pores all over, so it is all but black, and lies thicker in some spots than others,
-  // which shine there, while the tips of its stones stand out as a finer grain.
-  const film=mirroring&&!muddy?mix(water.x,water.x.max(smoothstep(0,.5,damp)),glossy):water.x
+  // Water fills the pores of asphalt all over, so it is all but black, and lies thicker in some spots, which shine.
+  const film=muddy?water.x:water.x.max(smoothstep(0,.5,damp))
   const spots=texture(relief,vec2(positionWorld.x.add(positionWorld.z.mul(.6)),positionWorld.z.sub(positionWorld.x.mul(.6))).div(17)).r.mul(.55).add(texture(relief,vec2(positionWorld.x.sub(positionWorld.z.mul(.35)),positionWorld.z.add(positionWorld.x.mul(.35))).div(6.3)).r.mul(.3)).add(texture(relief,positionWorld.zx.div(1.9)).r.mul(.15))
-  const deep=mirroring&&!muddy?mix(float(.34),spots.mul(-.07).add(.25),glossy):float(muddy?.5:.34),slick=mirroring&&!muddy?mix(float(.36),mix(.31,.19,smoothstep(.25,.75,spots)),glossy):float(muddy?.6:.36)
+  const deep=muddy?float(.5):spots.mul(-.07).add(.25),slick=muddy?float(.6):mix(.31,.19,smoothstep(.25,.75,spots))
   m.colorNode=mix(color.mul(mix(1,deep,film)),muddy?mud:color.mul(.3),pool.mul(muddy?.8:1))
   m.roughnessNode=mix(mix(rough,slick,film),.07,pool)
   const still=cameraViewMatrix.mul(vec4(water.z.mul(.45),0,water.w.mul(.45),0)).xyz
-  m.normalNode=mix(normal,normalView.add(still),film.mul(muddy?.25:mirroring?mix(float(.6),float(.8),glossy):.6).max(pool)).normalize()
-  const open=mix(1,skyline(),film.mul(.5).max(pool))
-  m.aoNode=open
-  if(mirroring){
-    const image=mirrored(pool,film)
-    const hides=image.a.mul(mix(.6,.95,pool))
-    m.aoNode=open.mul(hides.oneMinus())
-    // Occlusion takes the sky's diffuse light too, which the ground under the water still gets.
-    images.set(m,{image,kept:skylight.rgb.mul(hides).mul(.7)});flat.add(m)
-  }
+  m.normalNode=mix(normal,normalView.add(still),film.mul(muddy?.25:.8).max(pool)).normalize()
+  // What is mirrored stands before the sky in place of the skyline. On smooth water three.js lets occlusion take far more of the
+  // sky than its share, so a puddle gets less of it.
+  const image=mirrored(pool,film)
+  m.aoNode=mix(mix(1,skyline(),film.mul(.5).max(pool)),mix(.3,.72,pool),image.a)
+  // Occlusion takes the sky's diffuse light too, which the ground under the water still gets.
+  images.set(m,{image,kept:skylight.rgb.mul(image.a).mul(.5)});flat.add(m)
 }
 
 // Every lamp near enough: where it is, and its light in candela.

@@ -61,7 +61,7 @@ import {rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
 import {addMist} from './mist.js'
 import {mirrors} from './wetness.js'
-import {createMirror,flat,mirroring} from './mirror.js'
+import {createMirror,flat} from './mirror.js'
 import {createSnowFx} from './snowfx.js'
 import {createRain} from './rain.js'
 import {createSpray} from './spray.js'
@@ -208,11 +208,9 @@ let drawTrains=()=>{}
 // The mirror lies in the river for whoever stands above it or looks out over it, and else in the road ahead.
 const slope=new T.Vector3(0,1,0),ahead=new T.Vector3()
 let mirrorY=Infinity
-if(mirroring){
-  for(const m of [floor.lawn,floor.land])flat.add(m)
-  plants.group.traverse(o=>{if(o instanceof T.Mesh)flat.add(o.material)})
-}
-const reflect=mirroring?createMirror(renderer,scene,camera,sky.sun,(at,up)=>{
+for(const m of [floor.lawn,floor.land])flat.add(m)
+plants.group.traverse(o=>{if(o instanceof T.Mesh)flat.add(o.material)})
+const drawScene=createMirror(renderer,scene,camera,sky.sun,(at,up)=>{
   const {x,y,z}=walker.active?walker.pos:v.pos
   camera.getWorldDirection(ahead).setY(0).normalize()
   const eye=camera.position,bridge=deckHeight(x,z,y)!==undefined
@@ -223,11 +221,11 @@ const reflect=mirroring?createMirror(renderer,scene,camera,sky.sun,(at,up)=>{
   up.copy(slope.lerp(new T.Vector3(-ahead.x*steep,1,-ahead.z*steep).normalize(),jump?1:.08).normalize())
   at.set(x,mirrorY,z)
   return river
-}):undefined
+})
 function draw(){
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
   const eye=arrival.on?v.pos:camera.position
-  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);drawTrains();reflect?reflect():renderer.render(scene,camera)
+  attachNear(eye,arrival.on?1.5e6:Infinity);plants.sowNear(eye,arrival.on);drawTrains();drawScene()
 }
 await loaded(.92,'adding')
 const coaches=[coach(logo,false),coach(logo,true)]

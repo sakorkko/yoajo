@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {cameraPosition,clamp,color,cos,dot,exp,float,floor,fract,fwidth,length,max,mix,mx_noise_float,normalize,positionWorld,pow,roughness,sin,smoothstep,texture,time,transformNormalToView,vec2,vec3} from 'three/tsl'
 import {daylight,moonlight,night,skylight} from './daytime.js'
 import {snow,white} from './season.js'
-import {flat,mirrored,mirroring,sheen} from './mirror.js'
+import {flat,mirrored,sheen} from './mirror.js'
 import {blown,gust,mist,rain,wind} from './weather.js'
 
 // A square of waves that repeats seamlessly, running before the wind towards +x: their slopes in red and green and their
@@ -77,13 +77,10 @@ export function waterMaterial(ox:number,oz:number,dirX:number,dirZ:number,length
   // The water's meshes lie on their backs: their own z points up and their y north.
   water.normalNode=transformNormalToView(vec3(vec2(slopes.x.negate(),slopes.y).mul(snow.oneMinus()),1).normalize())
   const glow=mix(open.add(vec3(.1,.12,.15).mul(foam).mul(moonlight)),lamps.mul(swept).mul(.07),snow)
-  water.emissiveNode=glow
-  if(mirroring){
-    const image=mirrored(float(1),float(1))
-    water.aoNode=image.a.mul(.9).oneMinus()
-    // Occlusion takes the light in the water's depth too, which it still has.
-    water.emissiveNode=glow.mul(night).mul(image.a.mul(.6).oneMinus()).add(image.rgb.mul(sheen(roughness).mul(.9))).add(daily.mul(skylight).mul(image.a).mul(.35))
-    water.userData.fades=true;flat.add(water)
-  }
+  const image=mirrored(float(1),float(1),true)
+  water.aoNode=image.a.mul(.9).oneMinus()
+  // Occlusion takes the light in the water's depth too, which it still has.
+  water.emissiveNode=glow.mul(night).mul(image.a.mul(.6).oneMinus()).add(image.rgb.mul(sheen(roughness).mul(.9))).add(daily.mul(skylight).mul(image.a).mul(.35))
+  water.userData.fades=true;flat.add(water)
   return water
 }

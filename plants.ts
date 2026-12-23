@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {attribute,cameraPosition,cos,dFdx,dFdy,float,mix,positionGeometry,positionViewDirection,sin,smoothstep,texture,time,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
+import {attribute,cameraPosition,cos,dFdx,dFdy,float,interleavedGradientNoise,mix,positionGeometry,positionViewDirection,screenCoordinate,sin,smoothstep,texture,time,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
 import {altitude} from './elevation.js'
 import {ditch} from './ditches.js'
 import {drop} from './levels.js'
@@ -139,9 +139,11 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
     // In winter half of the stalks stand out of the snow, dry, and the bushes are bare.
     const cell=mix(kind,leafy.select(kind.add(5),flower.select(float(9),float(8))),snow)
     const left=low.select(float(0),leafy.select(float(1),luck.lessThan(.55).and(signed.greaterThan(0)).select(flower.select(float(.85),float(.65)),float(0))))
-    // They shrink away with the distance, one by one, before their square leaves them out, while the rows rise.
+    // They dissolve with the distance, one by one, before their square leaves them out, while the rows take over. They keep
+    // their height, or they would seem to grow out of the ground ahead of the car.
     const far=spot.xz.sub(cameraPosition.xz).length(),end=float(FULL).sub(luck).mul(size/FEWER).min(REACH)
-    const height=spot.w.mul(mix(1,left,snow)).mul(rows?smoothstep(40,80,far).mul(smoothstep(FAR,FAR*.9,far)):smoothstep(end,end.mul(.85),far))
+    const there=rows?smoothstep(35,90,far).mul(smoothstep(FAR,FAR*.8,far)):smoothstep(end,end.mul(.6),far)
+    const height=spot.w.mul(mix(1,left,snow)).mul(there.greaterThan(0).select(float(1),float(0)))
     const natural=height.mul(leafy.select(float(1.1),flower.select(float(1.5),float(2.1)))),wide=rows?float(SPAN):mown.select(height.mul(6),natural)
     const p=positionGeometry,x=p.x.mul(cos(turn)).sub(p.z.mul(sin(turn))),z=p.x.mul(sin(turn)).add(p.z.mul(cos(turn)))
     const sway=sin(time.mul(1.7).add(spot.x.mul(.35)).add(spot.z.mul(.2)).add(luck.mul(2))).mul(p.y.mul(p.y)).mul(height).mul(.05)
@@ -155,7 +157,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement){
     // Darker towards the ground, and a dust of snow on top of what stands in winter.
     const height01=varying(p.y),tone=varying(shade)
     material.colorNode=mix(drawn.rgb.mul(height01.mul(.75).add(.5)).mul(tone).mul(varying(mown.select(vec3(.62,.72,.7),vec3(1,1,1)))),white,snow.mul(.22))
-    material.opacityNode=drawn.a
+    material.opacityNode=drawn.a.mul(varying(there).greaterThan(interleavedGradientNoise(screenCoordinate.xy).add(varying(luck).mul(7)).fract()).select(float(1),float(0)))
     // Lit like the ground they stand on, and a little from where one looks, so that headlights catch them.
     material.normalNode=transformNormalToView(vec3(0,1,0)).add(positionViewDirection.mul(.55)).normalize()
     const mesh=new T.Mesh(quad,material)

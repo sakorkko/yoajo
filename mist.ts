@@ -137,7 +137,7 @@ export function addMist(scene:T.Scene,trees:Tree[]){
   // The road cuts through the puffs, so they fade towards it. `aim.w` is the lamp's height over it.
   const above=varying(aim.w.add(out.mul(aim.y.sub(aim.y.min(0).mul(.6))))).add(uv().y.sub(.5).mul(varying(size.mul(2))))
   light.colorNode=vec3(.72,.86,1)
-  light.opacityNode=soft.mul(soft).mul(smoothstep(0,.7,above)).mul(varying(shown.mul(exp(out.mul(-.075))).div(out.mul(.16).add(1)).mul(smoothstep(1.5,9,on.sub(cameraPosition).length())))).mul(night).mul(.42)
+  light.opacityNode=soft.mul(soft).mul(smoothstep(0,.7,above)).mul(varying(shown.mul(exp(out.mul(-.075))).div(out.mul(.16).add(1)).mul(smoothstep(1.5,9,on.sub(cameraPosition).length())))).mul(night).mul(moonlight.mul(-.3).add(.72))
   const beams=new T.Sprite(light)
   beams.count=BEAMS*PUFFS;beams.frustumCulled=false
   scene.add(beams)

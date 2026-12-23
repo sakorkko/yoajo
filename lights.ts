@@ -22,6 +22,8 @@ const lampsAt={
 
 /** How thick the air is with drops, 0 to 1, in mist, winter fog or rain: how much of a lamp's light shows beside the lamp. mist.ts sets it. */
 export const murk=uniform(0)
+/** What the lamps near the camera give to thick fog around it, which shows when there is no moon. */
+export const lampGlow=new T.Color(0)
 
 /** The lamps of buildings, which `lighting` shows a few at a time: a light in the scene costs every pixel on the screen, however far off it is. Add to these, never to the scene. */
 export const buildingLights:T.PointLight[]=[]
@@ -146,7 +148,7 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
     return sprite
   })
   let puff=0,interval=0
-  const top=[0,0,0]
+  const top=[0,0,0],glowing=new T.Color(),sodium=new T.Color(1,.6,.3).multiplyScalar(.035)
   return {
     rig,
     tint(color:T.ColorRepresentation){
@@ -192,6 +194,8 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
         lights[i].intensity=155*(1-daylight.value)*share
         street[i].value.set(p.x,p.y,p.z,share)
       }
+      glowing.copy(lampLight.value).multiplyScalar(.012).lerp(sodium,top.reduce((sum,n)=>sum+T.MathUtils.smoothstep(60-focus.distanceTo(lamps[n]),0,45),0)/3)
+      lampGlow.lerp(glowing.multiplyScalar(T.MathUtils.smoothstep(murk.value,.65,1)),1-Math.exp(-dt))
       const order=buildingLights.map(light=>({light,d:light.position.distanceTo(focus)})).sort((a,b)=>a.d-b.d)
       for(const [i,shown] of near.entries()){
         const {light,d}=order[i]

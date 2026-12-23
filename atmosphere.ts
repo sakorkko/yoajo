@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import { acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, dot, exp, float, floor, fwidth, fract, hash as scatter, instanceIndex, length, max, mix, mod, normalize, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { daylight, moonlight, passTime, skylight } from './daytime.js'
 import { only, snow, winter } from './season.js'
-import { airlight } from './lights.js'
+import { airlight, lampGlow } from './lights.js'
 import { air, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, wet, wind as blow } from './weather.js'
 
 // What each season's weather goes through. Clear skies are listed twice in summer, to come round twice as often.
@@ -330,7 +330,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     smother.value = Math.max(0, state.fog - .006) * 90 + state.mist * .1
   }
   const FLASH = new T.Color(.55, .66, 1), NIGHT_AIR = new T.Color(.2, .25, .37), DAY_AIR = new T.Color(.76, .81, .89)
-  const eye = new T.Vector3(), pace = new T.Vector3()
+  const glow = new T.Color(), eye = new T.Vector3(), pace = new T.Vector3()
   let drop = 0, wind = 0, swayT = 0
   function update(camera: T.Camera, dt: number) {
     passTime(dt)
@@ -349,7 +349,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     const [dark, bright] = cur, sunny = sunAt[winter ? 'winter' : 'summer']
     mixState(dark, bright, k, now)
     // Kaamos is the night's look without its light, so a weather needs no looks of its own for it.
-    now.horizon.multiplyScalar(moon)
+    now.horizon.multiplyScalar(moon).add(glow.copy(lampGlow).multiplyScalar((1 - moon) * (1 - k)))
     now.fillI *= moon
     scene.environmentIntensity = moon
     zenith.value.copy(bright.sky)
@@ -368,7 +368,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     auroraLevel.value = strength
     fog.color.copy(now.horizon)
     // Bad weather lies low: from up in the air the land shows through it.
-    fog.density = T.MathUtils.lerp(now.fog, Math.min(now.fog, .0042), .8 * T.MathUtils.smoothstep(camera.position.y, 50, 140))
+    fog.density = T.MathUtils.lerp(now.fog, Math.min(now.fog, .003), .8 * T.MathUtils.smoothstep(camera.position.y, 50, 140))
     // One light is moon and sun: it sets, moves across the sky and rises again halfway through the switch.
     const lamp = k < .5 ? dark : bright
     offset.copy(k < .5 ? moonAt : sunny)

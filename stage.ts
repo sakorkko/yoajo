@@ -233,6 +233,8 @@ export function mainBankHeight(x:number,z:number){
   return mainBanks.height(x,z)
 }
 
+/** For a material cut out by its picture's alpha, with smooth edges. The canvas is left opaque under them, or three.js would darken the edges, which shows against fog. */
+export const cutout={alphaToCoverage:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendDstAlpha:T.OneFactor} as const
 export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:number,h:number)=>void){
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h

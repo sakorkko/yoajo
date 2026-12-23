@@ -8,7 +8,7 @@ import {crossingHeight} from './crossings.js'
 import {lines,lots,type Rgb} from './roads.js'
 import roadside from './roadside.json' with {type:'json'}
 import {RUT,dim,soak} from './wetness.js'
-import {arms,bankGrid,outer,point,type ground,ring,ringEnd,routeStart,section} from './stage.js'
+import {arms,bankGrid,cutout,outer,point,type ground,ring,ringEnd,routeStart,section} from './stage.js'
 
 // Every road but the main route, as three stacked layers that follow the graded ground: a grass verge at the
 // bottom, the gravel shoulder over its inner edge and the carriageway over that. Each reaches under the next,
@@ -383,7 +383,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   const track=smoothstep(.12,.5,across.sub(lane.y.greaterThan(2.9).select(lane.y.mul(.5),0)).abs().sub(.78).abs()).oneMinus()
   const frayed=margin.sub(noise.mul(.65).add(fine.mul(.25)).add(.7).mul(rag))
   const material=(color:T.Node<'vec3'>,roughness:T.Node<'float'>,relief?:T.Texture,repeat=1,depth=.5,muddy=0)=>{
-    const m=new T.MeshStandardNodeMaterial({side:T.DoubleSide,alphaTest:.5,alphaToCoverage:true})
+    const m=new T.MeshStandardNodeMaterial({side:T.DoubleSide,alphaTest:.5,...cutout})
     m.opacityNode=frayed.mul(30).add(.5).clamp()
     if(relief)soak(m,color,roughness,normalMap(texture(relief,uv().mul(repeat)),float(depth)),track.mul(RUT),muddy)
     else{m.colorNode=color;m.roughnessNode=roughness}

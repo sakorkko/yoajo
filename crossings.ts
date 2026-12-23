@@ -7,6 +7,7 @@ import {boxAlong,type Deck,type Solid} from './collide.js'
 import {ICE_LEVEL} from './pier.js'
 import town from './town.js'
 import {railwayHeight} from './railway.js'
+import {roads} from './roads.js'
 import {buildingLights} from './lights.js'
 import {frost,snow,upturned} from './season.js'
 import {spans as nelostie,waters} from './strips.js'
@@ -42,15 +43,28 @@ export const streamRails=[-1,1].flatMap(side=>[
 // 3. The beam bridges over Kaisajoki, whose ends are OSM's: Paakkolantie's, the one of the path beside it, and Nelostie's
 //    Lampelan silta. Decks, railings and the road's two shore piers follow Street View; no photo shows below the others.
 //    Then the rest on the roads out of town, but for the two dams, the only spans over 80 m.
+//    Ossauksentie's bridge over the railway is one deck that bends at its two piers.
+const bend=[[14444.8,-8318],[14450.5,-8306.5],[14457.4,-8295.9],[14467.7,-8284.8]],bent=deckLine(frame(14444.8,-8318,14467.7,-8284.8),20.2)
 const trunk={wide:5.1,legs:[-2.6,2.6],pickets:false,tint:[.92,.94,.97],dashes:[3,12],line:3.6,paint:.9}
-const beams=[
+type Beam={ends:number[],wide:number,piers:number[],legs:number[],pickets:boolean,tint:number[],dashes:number[],line:number,paint:number,joins?:[boolean,boolean],top?:(s:number)=>number}
+const beams=([
   {ends:[-307.7,610,-288.3,564.9],wide:4.4,piers:[-14,14],legs:[-2.3,2.3],pickets:false,tint:[1.15,1.14,1.12],dashes:[3,12],line:3.1,paint:.75},
   {ends:[-319.5,603.1,-300.7,559.4],wide:2.2,piers:[-14,14],legs:[0],pickets:true,tint:[.98,.95,.93],dashes:[0,1],line:0,paint:0},
   {...trunk,ends:[-1273.9,1050.2,-1277.4,1011.4],piers:[-10,10]},
-  ...nelostie.filter(({half})=>half<40).map(({x,z,ux,uz,half})=>({...trunk,ends:[x-ux*half,z-uz*half,x+ux*half,z+uz*half],piers:half>15?[-10,10]:[]})),
-].map(({ends:[x,z,u,v],...rest})=>{
+  ...nelostie.filter(({half})=>half<40).flatMap(({x,z,ux,uz,half}):Beam[]=>{
+    const ends=[x-ux*half,z-uz*half,x+ux*half,z+uz*half],way=roads.find(({coords})=>coords.some(([a,b])=>Math.hypot(a-ends[0],b-ends[1])<.2))!.profile
+    const wide=way.half+.7,own={...trunk,wide,legs:[-wide/2,wide/2],tint:way.tint,dashes:way.dashes??[0,1],line:way.lines?.[0]??0,paint:way.paint}
+    if(Math.hypot(ends[0]-bend[0][0],ends[1]-bend[0][1])>1)return [{...own,ends,piers:half>15?[-10,10]:[]}]
+    let from=-20.2
+    return bend.slice(1).map((b,i)=>{
+      const [a,c]=bend[i],length=Math.hypot(b[0]-a,b[1]-c),middle=from+length/2
+      from+=length
+      return {...own,ends:[a,c,...b],piers:i<2?[length/2]:[],joins:[i>0,i<2],top:s=>bent(middle+s)}
+    })
+  }),
+] satisfies Beam[] as Beam[]).map(({ends:[x,z,u,v],joins=[false,false],...rest})=>{
   const f=frame(x,z,u,v),half=Math.hypot(u-x,v-z)/2
-  return {...rest,f,half,top:deckLine(f,half)}
+  return {top:deckLine(f,half),...rest,f,half,joins}
 })
 // 4. The old timber bridge (OSM 429902435) that carries the running track over Jurvanoja, 1.2 m above the water. Its
 //    deck is measured from the orthophoto; what holds it up and its railings are guessed.
@@ -83,8 +97,8 @@ export const crossingDecks=[...dams.map(({f,half,wide,kerb,top,down}):Deck=>({
 })),{
   x:station.f.cx,z:station.f.cz,ux:station.f.ux,uz:station.f.uz,from:court.from,to:court.to,left:station.wide,right:court.out,
   rails:[],top:s=>station.top(s)+rise,depth:9,piers:[],
-} satisfies Deck,...beams.map(({f,half,wide,piers,legs,top}):Deck=>({
-  x:f.cx,z:f.cz,ux:f.ux,uz:f.uz,from:-half,to:half,left:-wide,right:wide,rails:[.2-wide,wide-.2],top,depth:1.2,
+} satisfies Deck,...beams.map(({f,half,wide,piers,legs,top,joins}):Deck=>({
+  x:f.cx,z:f.cz,ux:f.ux,uz:f.uz,from:-half-(joins[0]?.45:0),to:half+(joins[1]?.45:0),left:-wide,right:wide,rails:[.2-wide,wide-.2],top,depth:1.2,
   piers:piers.flatMap(s=>legs.map(o=>({s,o,along:.8,across:.8}))),
 })),{
   x:timber.f.cx,z:timber.f.cz,ux:timber.f.ux,uz:timber.f.uz,from:-timber.half,to:timber.half,left:-timber.wide,right:timber.wide,
@@ -174,7 +188,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   const batches=new Map<number,T.Matrix4[]>(),obj=new T.Object3D()
   const concrete=0x8a8d87,concreteLight=0x979a93,concreteDark=0x737772,dam=0x8b877c,damLight=0xa19d92
   const planks=[0x84705a,0x6f5d4a,0x927e66],log=0x4d4033
-  const sage=0x8fa38e,galv=0xa7afb2,postGrey=0x767f83,led=0xfff2d8
+  const sage=0x8fa38e,galv=0xa7afb2,milky=0xc6c8ad,postGrey=0x767f83,led=0xfff2d8
 
   // Add a box positioned in a local crossing frame: (s, o) horizontal, y world elevation, sizes (along, height, across).
   function addBox(f:Frame,s:number,o:number,y:number,along:number,height:number,across:number,color:number,turn=0,pitch=0){
@@ -494,7 +508,7 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   }
 
   // === 4. BEAM BRIDGES OVER KAISAJOKI ===
-  for(const {f,half,wide,piers,legs,pickets,top,tint,dashes,line,paint} of beams){
+  for(const {f,half,wide,piers,legs,pickets,top,tint,dashes,line,paint,joins} of beams){
     const mid=top(0),pitch=-Math.atan2(top(half)-top(-half),2*half),length=2*half+.6
     asphaltStrip(f,-half-.6,half+.6,24,wide-.35,s=>top(s)+roadLift,tint,dashes,line,paint,0)
     addBox(f,0,0,mid-.27,length,.5,2*wide-.1,concrete,0,pitch)
@@ -503,11 +517,17 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
       for(const o of legs)addBox(f,s,o,(24.8+top(s)-1.1)/2,.8,top(s)-1.1-24.8,.8,concrete)
       addBox(f,s,0,top(s)-1,.9,.4,1.4*wide,concrete)
     }
-    for(const end of [-1,1])addBox(f,end*(half+.1),0,top(end*half)-3.05,.8,6,2*wide,concreteDark)
+    for(const end of [-1,1])if(!joins[(end+1)/2])addBox(f,end*(half+.1),0,top(end*half)-3.05,.8,6,2*wide,concreteDark)
     for(const side of [-1,1]){
       const o=side*(wide-.2)
       addBox(f,0,o,mid-.2,length,.62,.4,concreteLight,0,pitch)
       railing(f,-half,half,o,top,pickets?[[1.2,.07],[.24,.05]]:pipes,pickets)
+      // Over the railway's wires stand a concrete-grey panel and milky glass behind the railing.
+      if(joins[0]&&joins[1]){
+        addBox(f,0,o+side*.12,mid+.5,2*half,.94,.05,concreteLight,0,pitch);addBox(f,0,o+side*.12,mid+1.5,2*half,.96,.03,milky,0,pitch)
+        for(const h of [1,2])addBox(f,0,o+side*.12,mid+h,2*half,.07,.08,galv,0,pitch)
+        for(let k=0;k<=5;k++)addBox(f,(2*k/5-1)*half,o+side*.12,top((2*k/5-1)*half)+1,.08,2,.08,galv)
+      }
     }
   }
 

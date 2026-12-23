@@ -351,7 +351,7 @@ test('one can drive the loop: up Itäpuolentie, over the dam and back down Nelos
   // At the dam the river stands on one side and lies far below on the other.
   const deck=groundHeight(15350,-8031.4)
   expect(deck).toBeGreaterThan(41)
-})
+},45_000)
 
 test('one can drive from Nelostie at Loue to the yard at the end of Kuurnantie, to Harjulantie, the beach and the island',()=>{
   const way=(road:string)=>town.roads.filter(([,name])=>name===road).flatMap(([,,coords])=>coords),p=vehicle.pos

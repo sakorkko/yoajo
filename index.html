@@ -17,7 +17,7 @@
 </head>
 <body>
 <canvas id="world"></canvas>
-<canvas id="space" hidden></canvas>
+<div id="space" hidden></div>
 <main id="hud">
   <div id="fps"></div>
   <button id="update" hidden data-i18n="update">Päivitys saatavilla</button>
@@ -54,46 +54,37 @@
   <div id="touch"><button id="horn" data-key="KeyH" aria-label="Torvi" data-i18n="horn" data-i18n-aria="horn">Torvi</button><button id="foot" hidden aria-label="Nouse kyytiin tai pois" data-i18n-aria="foot"></button><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><button data-key="ShiftLeft"></button><button id="handbrake" data-key="Space"></button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button></div>
 </main>
 <dialog id="map">
-  <div class="sheet">
-    <div>
-      <div id="actions">
-        <h1>TERVOLA</h1>
-        <button id="resume"></button>
-        <button id="reset" data-i18n="reset">Takaisin tielle</button><button id="reverse" data-i18n="reverse">Käänny ympäri</button>
-      </div>
-      <div id="settings">
-        <h2 data-i18n="driving">Ajaminen</h2>
-        <fieldset id="handling" class="row" aria-label="Ajotuntuma" data-i18n-aria="handling"><span><span data-i18n="handling">Ajotuntuma</span><small data-i18n="handlingNote">Pro vain autoissa ja bussissa</small></span><span class="choice"><label><input type="radio" name="handling"><span data-i18n="easy">Helppo</span></label><label><input type="radio" name="handling"><span data-i18n="pro">Pro</span></label></span></fieldset>
-        <h2 data-i18n="world">Maailma</h2>
-        <fieldset id="season" class="row" aria-label="Vuodenaika" data-i18n-aria="season"><span><span data-i18n="season">Vuodenaika</span></span><span class="choice"><label><input type="radio" name="season"><span data-i18n="winter">Talvi</span></label><label><input type="radio" name="season"><span data-i18n="summer">Kesä</span></label></span></fieldset>
-        <fieldset id="daytime" class="row" aria-label="Vuorokaudenaika" data-i18n-aria="daytime"><span><span data-i18n="daytime">Vuorokaudenaika</span></span><span class="choice"><label><input type="radio" name="daytime"><span data-i18n="night">Yö</span></label><label><input type="radio" name="daytime"><span data-i18n="day">Päivä</span></label></span></fieldset>
-        <label id="traffic" class="row"><span data-i18n="traffic">Liikenne</span><input type="checkbox" role="switch"></label>
-        <h2 data-i18n="soundScreen">Ääni ja näyttö</h2>
-        <label class="row"><span data-i18n="volume">Äänenvoimakkuus</span><input id="volume" type="range" min="0" max="1" step="0.05"></label>
-        <fieldset id="sounds" class="row" aria-label="Äänet" data-i18n-aria="sound"><span><span data-i18n="sound">Äänet</span></span><span class="choice"><label><input type="radio" name="sounds"><span data-i18n="newSounds">Uudet</span></label><label><input type="radio" name="sounds"><span data-i18n="classicSounds">Klassiset</span></label></span></fieldset>
-        <label id="perf" class="row"><span data-i18n="perf">Kevyt grafiikka</span><input type="checkbox" role="switch"></label>
-        <label id="hudToggle" class="row"><span data-i18n="gauges">Mittarit</span><input type="checkbox" role="switch"></label>
-        <label id="guide" class="row"><span data-i18n="guide">Näppäinohje (K)</span><input type="checkbox" role="switch"></label>
-        <fieldset id="lang" class="row" aria-label="Kieli" data-i18n-aria="language"><span><span data-i18n="language">Kieli</span></span><span class="choice"><label><input type="radio" name="lang"><span>Suomi</span></label><label><input type="radio" name="lang"><span>English</span></label></span></fieldset>
-      </div>
-    </div>
-    <div>
-      <div id="place">
-        <canvas id="atlas" width="1200" height="1080" aria-label="Tervolan kartta pikasiirtoon" data-i18n-aria="map"></canvas>
-        <p id="description"></p>
-      </div>
-      <div id="race">
-        <h2 data-i18n="timeTrial">Aika-ajo</h2>
-        <button id="trialStart"></button>
-        <button id="replay" hidden data-i18n="replay">Katso ennätysajo</button>
-        <button id="replayOld" hidden></button>
-        <label id="ghost" class="row"><span data-i18n="ghost">Haamu</span><input type="checkbox" role="switch"></label>
-      </div>
-      <p id="secrets"></p>
-      <details id="news"><summary data-i18n="news">Uutta</summary><div data-i18n="newsList"></div></details>
-    </div>
+  <canvas id="atlas" aria-label="Tervolan kartta pikasiirtoon" data-i18n-aria="map"></canvas>
+  <div class="card go">
+    <h1 id="town"><i></i>TERVOLA</h1>
+    <button id="resume" autofocus></button>
+    <button id="reset"><svg viewBox="0 0 24 24"><path d="M5 21 9 3m10 18L15 3m-3 1v3m0 4v3m0 4v3"/></svg><span data-i18n="reset">Takaisin tielle</span></button>
+    <button id="reverse"><svg viewBox="0 0 24 24"><path d="M6 20V9a5 5 0 0 1 11 0v10m-4-4 4 4 4-4"/></svg><span data-i18n="reverse">Käänny ympäri</span></button>
   </div>
-  <footer data-i18n="footer"></footer>
+  <div class="tools">
+    <fieldset id="season" class="row" aria-label="Vuodenaika" data-i18n-aria="season"><span><span data-i18n="season">Vuodenaika</span></span><span class="choice"><label><input type="radio" name="season"><span data-i18n="winter">Talvi</span></label><label><input type="radio" name="season"><span data-i18n="summer">Kesä</span></label></span></fieldset>
+    <fieldset id="daytime" class="row" aria-label="Vuorokaudenaika" data-i18n-aria="daytime"><span><span data-i18n="daytime">Vuorokaudenaika</span></span><span class="choice"><label><input type="radio" name="daytime"><span data-i18n="night">Yö</span></label><label><input type="radio" name="daytime"><span data-i18n="day">Päivä</span></label></span></fieldset>
+    <details name="menu"><summary><svg viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M15 4.5v5M9 14.5v5"/></svg><span data-i18n="settings">Asetukset</span></summary><div class="panel">
+      <fieldset id="handling" class="row" aria-label="Ajotuntuma" data-i18n-aria="handling"><span><span data-i18n="handling">Ajotuntuma</span><small data-i18n="handlingNote">Pro vain autoissa ja bussissa</small></span><span class="choice"><label><input type="radio" name="handling"><span data-i18n="easy">Helppo</span></label><label><input type="radio" name="handling"><span data-i18n="pro">Pro</span></label></span></fieldset>
+      <label id="traffic" class="row"><span data-i18n="traffic">Liikenne</span><input type="checkbox" role="switch"></label>
+      <label id="loudness" class="row"><span data-i18n="volume">Äänenvoimakkuus</span><input id="volume" type="range" min="0" max="1" step="0.05"></label>
+      <fieldset id="sounds" class="row" aria-label="Äänet" data-i18n-aria="sound"><span><span data-i18n="sound">Äänet</span></span><span class="choice"><label><input type="radio" name="sounds"><span data-i18n="newSounds">Uudet</span></label><label><input type="radio" name="sounds"><span data-i18n="classicSounds">Klassiset</span></label></span></fieldset>
+      <label id="perf" class="row"><span data-i18n="perf">Kevyt grafiikka</span><input type="checkbox" role="switch"></label>
+      <label id="hudToggle" class="row"><span data-i18n="gauges">Mittarit</span><input type="checkbox" role="switch"></label>
+      <label id="guide" class="row"><span data-i18n="guide">Näppäinohje (K)</span><input type="checkbox" role="switch"></label>
+      <fieldset id="lang" class="row" aria-label="Kieli" data-i18n-aria="language"><span><span data-i18n="language">Kieli</span></span><span class="choice"><label><input type="radio" name="lang"><span>Suomi</span></label><label><input type="radio" name="lang"><span>English</span></label></span></fieldset>
+      <p id="secrets"></p>
+    </div></details>
+    <details id="news" name="menu"><summary><svg viewBox="0 0 24 24"><path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/></svg><span data-i18n="news">Uutta</span></summary><div class="panel" data-i18n="newsList"></div></details>
+  </div>
+  <div class="card race">
+    <button id="trialStart"></button>
+    <button id="replay" hidden data-i18n="replay">Katso ennätysajo</button>
+    <button id="replayOld" hidden></button>
+    <label id="ghost" class="row"><span data-i18n="ghost">Haamu</span><input type="checkbox" role="switch"></label>
+  </div>
+  <p id="description"></p>
+  <details id="credits" name="menu"><summary aria-label="Tekijätiedot" data-i18n-aria="credits">©</summary><footer data-i18n="footer"></footer></details>
 </dialog>
 <section id="garage" hidden>
   <div class="label">YÖAJO &nbsp; / &nbsp; TERVOLA</div>

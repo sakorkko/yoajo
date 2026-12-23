@@ -1,0 +1,37 @@
+# uses parts/farm.sculta
+# The dairy barn by Forssellintie: a cowhouse along Y, wider in its middle, and a wing out to the west; with its walled dung yard and two round slurry tanks. Origin at the footprint's north-east corner; +Y runs south-east, +X west.
+# From the orthophoto; only the red walls and the brown tower were seen, from the other bank. The rest of the facades is guessed.
+def tower(m) = m | mat("tower", color=(0.34,0.26,0.21), roughness=0.92)
+def slurry(m) = m | mat("slurry", color=(0.32,0.28,0.24), roughness=0.95)
+def mud(m) = m | mat("mud", color=(0.27,0.20,0.16), roughness=0.98)
+# Cowhouse: X 0..10.6, Y 0..45. Its middle goes out to X -3.3 between Y 16.8 and 37.2. Wing: Y 16.8..28.7, X 8..45.4.
+W = 10.6
+L = 45
+E = 3.3
+R = 5.7
+def wing(m) = across(m,11.9,8,16.8)
+_in = block(-2,14,-2,2.9,0,8)
+_s = slope(0,W,E,R)
+walls = red(union([hall(W,L,E,R,0.3), wing(hall(11.9,37.4,3.1,5.4,0.3)), block(-3.3,1,16.8,37.2,0.3,2.35)]))
+boards = reddark(union([hallboards(W,L,E,R,0.3,0.3), wing(hallboards(11.9,37.4,3.1,5.4,0.3,0.3))] + [block(-3.315,0,16.785,37.215,0.6+i*0.3,0.63+i*0.3) for i in range(6)]))
+plinth = concrete(union([block(0.04,W-0.04,0.04,L-0.04,-1.8,0.3), block(8,45.36,16.84,28.66,-1.8,0.3), block(-3.26,1,16.84,37.16,-1.8,0.3)]))
+roof = tin(union([hallroof(W,L,E,R,0.5), wing(hallroof(11.9,37.4,3.1,5.4,0.5)), alongy([(-3.8,2.3),(0.3,E+0.17),(0.3,E+0.25),(-3.8,2.38)],16.4,37.6)]))
+roof_ribs = tinrib(union([hallribs(W,L,E,R,0.5,0.6), wing(hallribs(11.9,37.4,3.1,5.4,0.5,0.6) | cut(_in))]))
+trims = white(union([halltrims(W,L,E,R,0.5), wing(halltrims(11.9,37.4,3.1,5.4,0.5) | cut(_in)), block(-3.86,-3.78,16.4,37.6,2.2,2.4)]))
+_e = [2.5,6.0,9.5,13.0,40.0,43.0]
+_m = [19,22,25,28,31,34]
+_n = [14,18,22,26,30,34,38,42]
+frames = white(union([west(frame(1.3,0.8,2,0.1),0,y,1.5,1.3) for y in _e] + [west(frame(1.3,0.8,2,0.1),-3.3,y,1.2,1.3) for y in _m] + [south(frame(1.3,0.8,2,0.1),16.8,x,1.5,1.3) for x in _n]))
+panes = lit(union([west(pane(1.3,0.8),0,y,1.5,1.3) for y in _e] + [west(pane(1.3,0.8),-3.3,y,1.2,1.3) for y in _m] + [south(pane(1.3,0.8),16.8,x,1.5,1.3) for x in _n]))
+doors = dark(union([block(3.6,7.0,-0.06,0.02,0.1,2.9), block(45.38,45.46,21,24.5,0.1,2.8), block(3.8,6.8,L-0.02,L+0.06,0.1,2.8)]))
+door_frames = white(union([block(3.46,3.6,-0.1,0,0.1,3.04), block(7.0,7.14,-0.1,0,0.1,3.04), block(3.46,7.14,-0.1,0,2.9,3.04)]))
+chute = tower(union([block(-2.9,0.6,11.8,16.6,-1.5,8.2), block(-2.4,-1.0,13,15,8.2,8.9)]))
+lamps = lamp(union([box(0.4,0.2,0.16,at=(5.3,-0.12,3.5)), box(0.2,0.3,0.16,at=(-0.12,14.6,2.8))]))
+def tank(x,y,r,h) = pipe(r,r-0.22,h+1.8,segs=44) | move(x,y,h/2-0.9) | smooth(20)
+def fill(x,y,r,h) = cyl(r-0.15,h+1.5,segs=44,at=(x,y,h/2-1.05))
+tanks = concrete(union([tank(27.8,57,6.4,1.6), tank(45,77.3,8.7,2.2)]))
+crusts = slurry(union([fill(27.8,57,6.4,1.6), fill(45,77.3,8.7,2.2)]))
+# The dung yard north of the wing, behind a low wall, and the smaller one south of it.
+def wall(a,b,c,d) = tube([(a,b,0),(c,d,0)],r=0.16,segs=4) | scale(1,1,7)
+yard_walls = concrete(union([wall(36,-6,43.5,0), wall(43.5,0,47.8,14.4), wall(47.8,14.4,48.7,29), wall(39.8,32.9,42.8,44.2), wall(42.8,44.2,34,49)]))
+yards = mud(union([extrude2d([(10.7,2),(36,-5.8),(43.3,0.2),(47.6,14.4),(47.6,16.7),(10.7,16.7)],-1.5,0.03), extrude2d([(10.7,28.8),(39.6,28.8),(39.7,33),(42.6,44),(34,48.6),(10.7,40)],-1.5,0.03)]))

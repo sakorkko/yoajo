@@ -76,7 +76,7 @@ function survey({from,ground,posts}:Leg,u:number,v:number){
   return (ground[k]*(1-t)+ground[k+1]*t)*(1-s)+(ground[k+posts]*(1-t)+ground[k+posts+1]*t)*s
 }
 function level({road:{from,heights}}:Leg,u:number){
-  const f=clamp((u-from)/10,1,heights.length-2.001),i=Math.floor(f),t=f-i,[a,b,c,d]=heights.slice(i-1,i+3)
+  const f=clamp((u-from)/10,1,heights.length-2.001),i=Math.floor(f),t=f-i,a=heights[i-1],b=heights[i],c=heights[i+1],d=heights[i+2]
   return b+t*((c-a)/2+t*(a-2.5*b+2*c-d/2+t*(1.5*(b-c)+(d-a)/2)))
 }
 /** The waters by the roads: their outlines, their islands and how high above the datum the survey has their water. */
@@ -95,8 +95,9 @@ export function stripAltitude(x:number,z:number){
   for(const leg of legs){
     const u=leg.turned?z:x,past=Math.max(leg.from-u,u-leg.to)
     if(past>400&&sum)continue
-    const v=(leg.turned?x:z)-across(leg,u),out=Math.max(past,Math.abs(v)-HALF),w=out<0?Math.min(1,-out/40)+1e-6:1e-9/(1+out*out)
+    const v=(leg.turned?x:z)-across(leg,u),out=Math.max(past,Math.abs(v)-HALF)
     if(out>400&&sum)continue
+    const w=out<0?Math.min(1,-out/40)+1e-6:1e-9/(1+out*out)
     h+=w*survey(leg,u,v);sum+=w
   }
   h/=sum

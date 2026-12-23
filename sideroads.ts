@@ -8,6 +8,7 @@ import {crossingHeight} from './crossings.js'
 import {lines,lots,type Rgb} from './roads.js'
 import roadside from './roadside.json' with {type:'json'}
 import {arms,bankGrid,outer,point,type ground,ring,ringEnd,routeStart,section} from './stage.js'
+import {later} from './nearby.js'
 
 // Every road but the main route, as three stacked layers that follow the graded ground: a grass verge at the
 // bottom, the gravel shoulder over its inner edge and the carriageway over that. Each reaches under the next,
@@ -47,7 +48,9 @@ const boxes=lots.map(({coords})=>{
   const xs=coords.map(c=>c[0]),zs=coords.map(c=>c[1])
   return {coords,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}
 })
-const inLot=(x:number,z:number)=>boxes.some(({coords,x0,x1,z0,z1})=>{
+const lotsAt=new Map<number,typeof boxes>()
+for(const box of boxes)for(let i=Math.floor(box.x0/8);i<=box.x1/8;i++)for(let j=Math.floor(box.z0/8);j<=box.z1/8;j++)lotsAt.set(i*4096+j,[...lotsAt.get(i*4096+j)??[],box])
+const inLot=(x:number,z:number)=>!!lotsAt.get(Math.floor(x/8)*4096+Math.floor(z/8))?.some(({coords,x0,x1,z0,z1})=>{
   if(x<x0||x>x1||z<z0||z>z1)return false
   let within=false
   for(let i=0,j=coords.length-1;i<coords.length;j=i++){
@@ -169,7 +172,20 @@ for(const [x,z,code] of roadside.marks as [number,number,string][]){
   if(road)painted.set(road,(painted.get(road)??new Map<number,string>()).set(at,code))
 }
 
-const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],lane:[] as number[],marks:[] as number[],bank:[] as number[],indices:[] as number[]})
+// The roads are drawn, and their snowbanks piled up, by the square of land: the rows `from`-1 to `to` of each road that has its rows there.
+type Stretch={outline:typeof outlines[number],from:number,to:number}
+const wide=300,squareAt=(x:number,z:number)=>Math.floor(x/wide)*1024+Math.floor(z/wide)
+const squares=new Map<number,Stretch[]>()
+for(const outline of outlines){
+  let last:Stretch|undefined,key=0
+  for(let i=1;i<outline.rows.length;i++){
+    const {x,z}=outline.rows[i],k=squareAt(x,z)
+    if(last&&k===key)last.to=i
+    else squares.set(key=k,[...squares.get(k)??[],last={outline,from:i,to:i}])
+  }
+}
+
+const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],lane:[] as number[],marks:[] as number[],bank:[] as number[],indices:[] as number[],beyond:[] as number[]})
 type Buffer=ReturnType<typeof buffer>
 const none=[0,0,99,0]
 
@@ -207,7 +223,7 @@ function ringDistance(x:number,z:number){
 }
 
 const vergeBanks=bankGrid()
-let vergeBanksBuilt=false
+const piled=new Set<number>()
 // Spatial index of flared road edges (carriageway + shoulder + path) for tapering verge snowbanks clear of junctions.
 type Flare={line:number,w:number,x:number,z:number,dx:number,dz:number,d:number}
 const flareCells=new Map<number,Flare[]>()
@@ -267,84 +283,91 @@ function vergeBankAt(x:number,z:number,id:number,t:number,verge:number){
   const clear=t>0&&t<1?bankClearance(x,z,id):0
   return clear>.25?Math.min(t*2.5,(1-t)*1.67)*T.MathUtils.smoothstep(clear,.25,2)*Math.min(1,verge/1.5)*(.45+.12*bankNoise(x*.7,z*.7)):0
 }
-function buildVergeBanks(){
-  vergeBanksBuilt=true;vergeBanks.clear()
-  for(const {line:{id,profile:{shoulder,verge,walk=0,rank}},rows} of outlines){
+// Piles up the snowbanks of a square, a stretch at a time.
+function* pile(key:number){
+  const found:Parameters<typeof vergeBanks.add>[]=[]
+  for(const {outline:{line:{id,profile:{shoulder,verge,walk=0,rank}},rows},from,to} of squares.get(key)??[]){
     if(!verge||rank<2)continue
     for(const side of [-1,1]){
       const rim=(w:number)=>w+(side>0&&walk?.2+walk:0)
-      let last:[number,number,number][]|undefined,hid:boolean[]=[]
-      for(const row of rows){
+      let last:[number,number,number,number][]|undefined,hid:boolean[]=[]
+      for(const row of rows.slice(from-1,to+1)){
         const offs=[-.4,shoulder+.35,shoulder+.3+verge*.55,shoulder+.3+verge],lifts=[-.73,-.73,-.75,-.83],ts=[0,0,.4,1]
         const depths=offs.map(o=>row.double?9:depthUnder(...at(row,side*(rim(row.w)+o)),id,-.2,rank))
         const hidden=depths.map(d=>d>.6)
-        const now=offs.map((o,j):[number,number,number]=>{
-          const [x,z]=at(row,side*(rim(row.w)+o))
-          return [x,altitude(x,z)+lifts[j]-Math.min(.04,Math.max(0,depths[j])*.08)+vergeBankAt(x,z,id,ts[j],verge),z]
+        const now=offs.map((o,j):[number,number,number,number]=>{
+          const [x,z]=at(row,side*(rim(row.w)+o)),bank=vergeBankAt(x,z,id,ts[j],verge)
+          return [x,altitude(x,z)+lifts[j]-Math.min(.04,Math.max(0,depths[j])*.08)+bank,z,bank]
         })
         if(last)for(let j=1;j<4;j++)if(!(hidden[j]&&hidden[j-1]&&hid[j]&&hid[j-1])){
-          const tri=(a:[number,number,number],b:[number,number,number],c:[number,number,number])=>{
-            if(Math.max(a[1]-altitude(a[0],a[2]),b[1]-altitude(b[0],b[2]),c[1]-altitude(c[0],c[2]))>-.729)vergeBanks.add(...a,...b,...c)
-          }
+          const tri=([a,b,c,d]:number[],[e,f,g,h]:number[],[i,j,k,l]:number[])=>{if(Math.max(d,h,l)>.001)found.push([a,b,c,e,f,g,i,j,k])}
           tri(last[j-1],last[j],now[j-1]);tri(now[j-1],last[j],now[j])
         }
         last=now;hid=hidden
       }
     }
+    yield
   }
+  if(piled.has(key))return
+  piled.add(key)
+  for(const tri of found)vergeBanks.add(...tri)
 }
 export function bankHeight(x:number,z:number){
-  if(!vergeBanksBuilt)buildVergeBanks()
+  // A bank reaches at most 25 m from its road's rows, which may be in the next square.
+  for(const u of [x-25,x+25])for(const w of [z-25,z+25])if(!piled.has(squareAt(u,w)))for(const _ of pile(squareAt(u,w)));
   return vergeBanks.height(x,z)
 }
 
 export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,grass_ground:turf,'asphalt-worn':worn,gravel:loose,'gravel-packed':packed,woodchips:chips,'gravel-n':grit},cover}:Awaited<ReturnType<typeof ground>>){
-  vergeBanksBuilt=true;vergeBanks.clear()
-  const layers={asphalt:buffer(),gravel:buffer(),chips:buffer(),verge:buffer()}
   function vertex(to:Buffer,x:number,z:number,lift:number,color:Rgb,lane:number[],marks=none,bank=0){
     to.pos.push(x,altitude(x,z)+lift,z);to.uv.push(x/8,z/8);to.colors.push(...color);to.lane.push(...lane);to.marks.push(...marks);to.bank.push(bank)
     return to.pos.length/3-1
   }
-  for(const outline of outlines){
+  type Layer=keyof typeof materials
+  // Lays the part of a stretch that is of one layer.
+  function lay(layer:Layer,to:Buffer,{outline,from,to:end}:Stretch){
     const {line,rows}=outline,{id,profile,level}=line,{shoulder,verge,tint,edge,ragged,dashes=[0,1],lines:edges,paint,walk=0,rank}=profile
     // One pitch to a road, which its dashes are counted by.
     const codes=painted.get(outline),pitch=codes?strokes[[...codes.values()].join('').match(/[dwtl]/)?.[0]??'d'][1]:dashes[1]
-    let halves=[codes?0:dashes[0]/pitch,0]
+    const started=[...codes?.keys()??[]].sort((a,b)=>b-a)
+    const halvesAt=(i:number)=>{
+      const code=codes?.get(started.find(at=>at<=i)??-1)
+      return code?[...code].map(c=>c==='s'?1:strokes[c][0]/pitch):[codes?0:dashes[0]/pitch,0]
+    }
     // A strip between two stations, `cols` giving offset, lift, colour and attributes across it.
     type Column=[offset:number,lift:number,color:Rgb,lane:number[],marks?:number[],bank?:number]
-    function strip(to:Buffer,under:number,margin:number,cols:(row:typeof rows[0],i:number)=>Column[]){
+    function strip(under:number,margin:number,cols:(row:typeof rows[0],i:number)=>Column[]){
       let last:number[]=[],hid:boolean[]=[]
-      for(const [i,row] of rows.entries()){
-        const c=cols(row,i)
+      // A row more at either end, whose triangles only shape the light at the ends of the stretch.
+      for(let i=Math.max(0,from-2);i<=Math.min(rows.length-1,end+1);i++){
+        const row=rows[i],c=cols(row,i),indices=i<from||i>end?to.beyond:to.indices
         const depths=c.map(([o])=>row.double?9:depthUnder(...at(row,o),id,under,rank)),hidden=depths.map(d=>d>margin)
         // What is partly covered dips under its cover, so the two surfaces never share a height.
         const now=c.map(([o,lift,color,lane,marks,bank],j)=>vertex(to,...at(row,o),lift-Math.min(.04,Math.max(0,depths[j])*.08),color,lane,marks,bank))
-        if(i)for(let j=1;j<c.length;j++)if(!(hidden[j]&&hidden[j-1]&&hid[j]&&hid[j-1]))to.indices.push(last[j-1],last[j],now[j-1],now[j-1],last[j],now[j])
+        if(last.length)for(let j=1;j<c.length;j++)if(!(hidden[j]&&hidden[j-1]&&hid[j]&&hid[j-1]))indices.push(last[j-1],last[j],now[j-1],now[j-1],last[j],now[j])
         last=now;hid=hidden
       }
     }
     const lift=-.704+.005*level
-    strip(layers[profile.surface],level,.5,(row,i)=>{
-      const {w,along,quiet}=row,code=codes?.get(i)
-      if(code)halves=[...code].map(c=>c==='s'?1:strokes[c][0]/pitch)
+    if(layer===profile.surface)strip(level,.5,(row,i)=>{
+      const {w,along,quiet}=row,halves=halvesAt(i)
       return [-1,-.5,0,.5,1].map((f):Column=>{
         const open=f&&joined(...at(row,Math.sign(f)*w),id),o=edges?.[f>0?0:1]
         return [f*w,lift,tint,[f*w,w,along/pitch,open?0:ragged],[halves[0],halves[1],f&&!open&&o?o:99,profile.surface==='asphalt'?codes?paint:paint*quiet:rank>2?1:0]]
       })
     })
     // Causeway: a pale concrete kerb and the raised path behind it, on the left of the way, level across mouths.
-    const mouth=walk?rows.filter(row=>joined(...at(row,row.w+1),id)):[]
-    if(walk)strip(layers.asphalt,level,0,row=>{
+    const raised=walk&&layer==='asphalt',mouth=raised?rows.slice(Math.max(0,from-5),end+5).filter(row=>joined(...at(row,row.w+1),id)):[]
+    if(raised)strip(level,0,row=>{
       const {w,along}=row,up=mouth.some(m=>Math.abs(m.along-along)<6)?.004:.15
       const kerb:Rgb=[2.1,2,1.85],pale:Rgb=[1.45,1.4,1.3],solid=[0,9,along,0]
       return [[w-.01,lift,kerb,solid],[w,lift+up,kerb,solid],[w+.18,lift+up,kerb,solid],[w+.2,lift+up,pale,solid],[w+.2+walk,lift+up,pale,solid],[w+.22+walk,lift-.05,pale,solid]]
     })
-    if(!verge)continue
-    for(const side of [-1,1]){
+    if(verge)for(const side of [-1,1]){
       const rim=(w:number)=>w+(side>0&&walk?.2+walk:0)
-      strip(layers.gravel,-.1,.6,row=>[-.5,shoulder+.16].map((o):Column=>
+      if(layer==='gravel')strip(-.1,.6,row=>[-.5,shoulder+.16].map((o):Column=>
         [side*(rim(row.w)+o),-.715,edge,[rim(row.w)+o,rim(row.w)+shoulder+.16,row.along,.22],none]))
-      strip(layers.verge,-.2,.6,row=>[-.4,shoulder+.35,shoulder+.3+verge*.55,shoulder+.3+verge].map((o,j):Column=>{
+      if(layer==='verge')strip(-.2,.6,row=>[-.4,shoulder+.35,shoulder+.3+verge*.55,shoulder+.3+verge].map((o,j):Column=>{
         const t=[0,0,.4,1][j],p=at(row,side*(rim(row.w)+o))
         const bank=rank>=2?vergeBankAt(p[0],p[1],id,t,verge):0
         return [side*(rim(row.w)+o),[-.73,-.73,-.75,-.83][j],[1,1,1],[t,0,row.along,0],none,bank]
@@ -352,13 +375,12 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
     }
   }
   // Lots: the polygon cut into 3 m cells, with each vertex's distance to the lot's edge.
-  for(const [i,{coords,x0,x1,z0,z1}] of boxes.entries()){
-    const {profile}=lots[i],to=layers[profile.surface]
+  function* pave(to:Buffer,{coords,x0,x1,z0,z1}:typeof boxes[number],profile:typeof lots[number]['profile']){
     const depth=(x:number,z:number)=>Math.min(...coords.map(([a,b],i)=>{
       const [u,v]=coords[(i+1)%coords.length],d=(u-a)**2+(v-b)**2,t=d&&Math.min(1,Math.max(0,((x-a)*(u-a)+(z-b)*(v-b))/d))
       return Math.hypot(x-a-t*(u-a),z-b-t*(v-b))
     }))
-    for(let x=x0;x<x1;x+=3)for(let z=z0;z<z1;z+=3){
+    for(let x=x0;x<x1;x+=3,yield)for(let z=z0;z<z1;z+=3){
       let cell=coords as number[][]
       for(const [axis,limit,sign] of [[0,x,1],[0,x+3,-1],[1,z,1],[1,z+3,-1]]){
         const cut:number[][]=[]
@@ -412,26 +434,35 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   // The plough leaves a bank along the verge, baked into `bank` so it tapers to zero across junctions.
   verges.positionNode=positionLocal.add(vec3(0,snow.mul(attribute('bank','float')),0))
   const materials={asphalt,gravel,chips:wood,verge:verges}
-  for(const [key,b] of Object.entries(layers)){
-    const geo=new T.BufferGeometry()
+  function* build(layer:Layer,key:number,stretches:Stretch[],paved:{box:typeof boxes[number],profile:typeof lots[number]['profile']}[]){
+    if(layer==='verge')yield* pile(key)
+    const b=buffer(),geo=new T.BufferGeometry()
+    for(const s of stretches){lay(layer,b,s);yield}
+    for(const {box,profile} of paved)yield* pave(b,box,profile)
+    if(!b.indices.length)return []
     for(const [name,data,n] of [['position',b.pos,3],['uv',b.uv,2],['color',b.colors,3],['lane',b.lane,4],['marks',b.marks,4]] as const)geo.setAttribute(name,new T.Float32BufferAttribute(data,n))
-    if(key==='verge'){
+    if(layer==='verge'){
       geo.setAttribute('bank',new T.Float32BufferAttribute(b.bank,1))
       geo.setAttribute('photo',new T.Float32BufferAttribute(b.bank.flatMap((_,i)=>{
         const x=b.pos[i*3],z=b.pos[i*3+2],leg=legAt(x,z)
         return leg.turned?photoAt(leg,z,x-roadAt(leg,z)):photoAt(leg,x,z-roadAt(leg,x))
       }),2))
-      for(let i=0;i<b.indices.length;i+=3){
-        const a=b.indices[i],c=b.indices[i+1],d=b.indices[i+2]
-        if(Math.max(b.bank[a],b.bank[c],b.bank[d])>.001)vergeBanks.add(
-          b.pos[a*3],b.pos[a*3+1]+b.bank[a],b.pos[a*3+2],
-          b.pos[c*3],b.pos[c*3+1]+b.bank[c],b.pos[c*3+2],
-          b.pos[d*3],b.pos[d*3+1]+b.bank[d],b.pos[d*3+2])
-      }
     }
-    geo.setIndex(b.indices);geo.computeVertexNormals()
-    const mesh=new T.Mesh(geo,materials[key as keyof typeof materials])
-    mesh.receiveShadow=true;scene.add(mesh)
+    geo.setIndex([...b.indices,...b.beyond]);geo.computeVertexNormals()
+    geo.setIndex(b.indices);geo.computeBoundingSphere()
+    const mesh=new T.Mesh(geo,materials[layer])
+    mesh.receiveShadow=true
+    return [mesh]
+  }
+  for(const layer of Object.keys(materials) as Layer[]){
+    const paved=boxes.flatMap((box,i)=>lots[i].profile.surface===layer?[{box,profile:lots[i].profile,key:squareAt((box.x0+box.x1)/2,(box.z0+box.z1)/2)}]:[])
+    const has=({outline:{line:{profile:{surface,verge,walk}}}}:Stretch)=>surface===layer||layer==='asphalt'&&!!walk||!!verge&&(layer==='gravel'||layer==='verge')
+    const pieces=[...new Set([...squares.keys(),...paved.map(p=>p.key)])].map(key=>({key,stretches:(squares.get(key)??[]).filter(has),paved:paved.filter(p=>p.key===key)})).filter(p=>p.stretches.length+p.paved.length)
+    // The fullest first, for `later`.
+    later(pieces.sort((a,b)=>b.stretches.length-a.stretches.length).map(({key,stretches,paved})=>{
+      const i=Math.round(key/1024),j=key-i*1024
+      return {x:(i+.5)*wide,z:(j+.5)*wide,r:wide*.75+Math.max(0,...paved.map(({box:{x0,x1,z0,z1}})=>Math.hypot(x1-x0,z1-z0)/2)),parent:scene,build:()=>build(layer,key,stretches,paved)}
+    }))
   }
   return Object.values(materials)
 }

@@ -1,5 +1,6 @@
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
+import {later} from './nearby.js'
 import {bounds, centreSpan, kerbOffset, outer, paint, point} from './stage.js'
 import {boxAlong} from './collide.js'
 import {hedges, inTreeData, type Tree, type TreeKind} from './trees.js'
@@ -509,7 +510,7 @@ function addHedges(
   }
 }
 
-type Placement = { x: number; y: number; z: number; sx: number; sy: number; h: number; yaw: number; shade: number; kind: TreeKind; near: boolean }
+type Placement = { x: number; z: number; sx: number; sy: number; h: number; yaw: number; shade: number; kind: TreeKind; near: boolean }
 
 // Draw the real trees from Forest Centre CHM + surveys (placement.ts), with a random woodland rim beyond data bounds.
 export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: { x: number; z: number }) => boolean) {
@@ -592,8 +593,7 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
     const sy = h / spec.h
     const sx = THREE.MathUtils.clamp(r / spec.r, sy * .65, sy * 1.65)
     const u = hash01(x, z)
-    const y = altitude(x, z) - (kind === 'bush' ? .82 : .86)
-    addToSection({ x, y, z, sx, sy, h, yaw: u * tau, shade: .78 + ((u * 7) % 1) * .28, kind, near })
+    addToSection({ x, z, sx, sy, h, yaw: u * tau, shade: .78 + ((u * 7) % 1) * .28, kind, near })
   }
 
   // 2. Random woodland, where the aerial shows any, outside the CHM coverage.
@@ -609,14 +609,19 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
       const h = (9 + random() * 10) * (kind === 'pine' ? 1.08 : 1)
       const sy = h / spec.h
       const sx = sy * (.82 + random() * .38)
-      addToSection({ x, y: altitude(x, z) - .86, z, sx, sy, h, yaw: random() * tau, shade: .74 + random() * .30, kind, near: false })
+      addToSection({ x, z, sx, sy, h, yaw: random() * tau, shade: .74 + random() * .30, kind, near: false })
     }
   }
 
-  // 3. Emit per-section InstancedMeshes for camera frustum culling, merging trunks by bark type.
+  // 3. Emit per-section InstancedMeshes for camera frustum culling, merging trunks by bark type, once the camera comes near.
   const transform = new THREE.Object3D()
   const tint = new THREE.Color()
-  for (const list of sections.values()) {
+  function* plant(list: Placement[]) {
+    const meshes: THREE.Mesh[] = [], ground = new Map<Placement, number>()
+    for (const [i, p] of list.entries()) {
+      ground.set(p, altitude(p.x, p.z) - (p.kind === 'bush' ? .82 : .86))
+      if (i % 100 === 99) yield
+    }
     const crowns = new Map<string, Placement[]>()
     const stems: [Placement[], Placement[], Placement[], Placement[]] = [[], [], [], []] // near dark, near birch, dist dark, dist birch
     for (const p of list) {
@@ -636,7 +641,7 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
       mesh.receiveShadow = near
       for (let i = 0; i < placements.length; i++) {
         const p = placements[i]
-        transform.position.set(p.x, p.y, p.z)
+        transform.position.set(p.x, ground.get(p)!, p.z)
         transform.rotation.set(0, p.yaw, 0)
         transform.scale.set(p.sx, p.sy, p.sx)
         transform.updateMatrix()
@@ -644,8 +649,8 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
         mesh.setColorAt(i, tint.setRGB(p.shade * 1.02, p.shade, p.shade * .92))
       }
       mesh.computeBoundingSphere()
-      mesh.matrixAutoUpdate = false
-      woodland.add(mesh)
+      meshes.push(mesh)
+      yield
     }
 
     for (let s = 0; s < 4; s++) {
@@ -660,17 +665,22 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
         const p = placements[i]
         const spec = specs[p.kind]
         const r = THREE.MathUtils.clamp(p.h * spec.trunkR, barkIdx ? .05 : .07, barkIdx ? .16 : .28) / .21
-        transform.position.set(p.x, p.y, p.z)
+        transform.position.set(p.x, ground.get(p)!, p.z)
         transform.rotation.set(0, p.yaw, 0)
         transform.scale.set(r, p.h * spec.trunkH, r)
         transform.updateMatrix()
         mesh.setMatrixAt(i, transform.matrix)
       }
       mesh.computeBoundingSphere()
-      mesh.matrixAutoUpdate = false
-      woodland.add(mesh)
+      meshes.push(mesh)
+      yield
     }
+    return meshes
   }
+  // The most varied section first, for `later`.
+  const varied = [...sections.values()].map(list => ({ list, kinds: new Set(list.map(p => p.kind + p.near)).size })).sort((a, b) => b.kinds - a.kinds)
+  const middle = (at: number, from: number) => (Math.floor((at - from) / sectionSize) + .5) * sectionSize + from
+  later(varied.map(({ list }) => ({ x: middle(list[0].x, -600), z: middle(list[0].z, -1800), r: sectionSize * .75, parent: woodland, build: () => plant(list) })))
 
   // 4. Add surveyed spruce and leafy hedges.
   addHedges(woodland, leafyHedge, spruceWall, spruceCard, random)

@@ -103,18 +103,20 @@ export function createWipers(list:readonly Screen[],glass=new T.BufferGeometry()
     else for(let k=0;k<4;k++){const b=a+(k+1)%4;index.push(a+k,a+k+4,b,b,a+k+4,b+4)}
   }
   const geometry=new T.BufferGeometry().setIndex(index).setAttribute('position',place)
+  let laid=NaN
   function lay(across:number){
+    if(across===laid)return
+    laid=across
     let i=0
     for(const {at,arm,long,from,to,out=0,z,thick,way,rise} of all){
       const turn=T.MathUtils.degToRad(from+(to-from)*across),cos=Math.cos(turn),sin=Math.sin(turn),middle=arm+out*Math.sin(2*Math.PI*across)**2
-      // A corner `r` out along the blade, `side` beside it and `up` off the glass.
-      const corner=(r:number,side:number,up:number)=>{
-        const x=at[0]+r*cos-side*sin,y=at[1]+(r*sin+side*cos)*rise,depth=z(x,y),p=(z(x+.01,y)-depth)*100,q=(z(x,y+.01)-depth)*100,off=way*up/Math.hypot(p,q,1)
-        place.setXYZ(i++,x-p*off,y-q*off,depth+off)
-      }
+      // Four corners `r` out along the blade, `half` to either side of it and from `low` to `high` off the glass.
       const ring=(r:number,half:number,low:number,high:number)=>{
-        const [a,b,c]=[half,low,high].map(v=>v*thick*-way)
-        corner(r,a,Math.abs(b));corner(r,-a,Math.abs(b));corner(r,-a,Math.abs(c));corner(r,a,Math.abs(c))
+        const u=at[0]+r*cos,v=at[1]+r*sin*rise,depth=z(u,v),p=(z(u+.01,v)-depth)*100,q=(z(u,v+.01)-depth)*100,k=thick/Math.hypot(p,q,1)
+        for(const [side,up] of [[half,low],[-half,low],[-half,high],[half,high]]){
+          const x=u+way*side*thick*sin,y=v-way*side*thick*cos*rise,off=way*up*k
+          place.setXYZ(i++,x-p*off,y-q*off,z(x,y)+off)
+        }
       }
       for(let n=0;n<BLADE;n++)ring(middle+long*(n/(BLADE-1)-.5),.006,.004,.021)
       for(let n=0;n<ARM;n++){const k=n/(ARM-1);ring(middle*k-.02*(1-k),.013-.006*k,n?.024:0,n?.04-.008*k:.034)}

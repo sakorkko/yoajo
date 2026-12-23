@@ -161,7 +161,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   const lens=new T.BoxGeometry(1,1,.045),beam=new T.PlaneGeometry(5,10).rotateX(-Math.PI/2)
   const roundLamp=new T.CircleGeometry(.117,24).rotateY(Math.PI)
   const swaps:Record<string,T.Material>={headglow:head,tailglow:lit,beacon:beaconMaterial()},coats=new Map<number,T.Material>()
-  // Each model's wipers are shared by all its vehicles, and all go to one beat.
+  // Each model's wipers are shared by all its vehicles, and all go to one beat. They are laid when one of them is drawn.
   const beat=new Beat(),wipers=new Map((['parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup','snowplough','timber-lorry'] as const).map(name=>[models[name],createWipers(screens[name],glassOf(models[name]))]))
   // A vehicle of the models' parts, in a colour that all vehicles painted in it share.
   function assemble({parts,half,head}:Spec,color:number,reach=1){
@@ -172,7 +172,11 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
       group.add(new T.Mesh(geometry,swaps[material.name]??(material.name==='paint'?coats.get(color)!:material)))
     }
     const wiper=wipers.get(parts)
-    if(wiper)group.add(wiper.mesh.clone())
+    if(wiper){
+      const blades=wiper.mesh.clone()
+      blades.onBeforeRender=()=>wiper.lay(beat.across)
+      group.add(blades)
+    }
     if(head)addBeam(group,half,reach)
     return group
   }
@@ -313,7 +317,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,y:number,z:number},crossing:readonly {x:number,y?:number,z:number}[]=[],strays:readonly (Pick<driving.Vehicle,'pos'|'ride'>&{speed?:number,angle?:number})[]=[]){
       if(!on)return
       syncSeason()
-      if(beat.tick(dt,need()))for(const {lay} of [busWipers,...wipers.values()])lay(beat.across)
+      if(beat.tick(dt,need()))busWipers.lay(beat.across)
       remaining=Math.max(0,remaining-dt)
       const p=v.pos,{room,knock}=v.ride,focus=foot??p,parked=[v,...strays]
       for(const trip of timetable)trip.at=(trip.at+CRUISE*dt)%trip.lane.length

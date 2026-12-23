@@ -134,13 +134,13 @@ const outside=(x:number,z:number)=>x<EDGE&&z>-2801||waters.some(w=>w.depth(x,z)>
 const onRoad=(leg:Leg,x:number,z:number)=>{const u=leg.turned?z:x;return u>leg.run[0]-12&&u<leg.run[1]+12&&Math.abs((leg.turned?x:z)-across(leg,u,leg.way))<12}
 const heights=[0,2.2,4.2,7,10,13,16.2,19.5],mixes:TreeKind[][]=[['pine','pine','pine','spruce','birch'],['spruce','spruce','spruce','pine','birch'],['birch','birch','birch','spruce','leafy'],['spruce','pine','birch']]
 const hash=(a:number,b:number)=>{const s=Math.sin(a*127.1+b*311.7)*43758.5453;return s-Math.floor(s)}
-/** The strips' woods. Its survey says how tall, thick and mixed they are in each 10 m square within 220 m of the road; the trees in it are invented, fewer the farther off they stand. */
+/** The strips' woods. Its survey says how tall, thick and mixed they are in each 10 m square within 220 m of the road; the trees in it are invented, fewer the farther off they stand, but for Kuurnantie's, among which its lanes and the island's track go. */
 export function stripTrees(){
   const out:Tree[]=farmTrees.map(([x,z,h,kind])=>({x,z,h,r:h*(kind==='spruce'?.2:.23),kind,near:true}))
   for(const [n,leg] of legs.entries())for(let j=0;j<leg.woods.length/44;j++)for(let i=0;i<44;i++){
     const code=leg.woods.charCodeAt(j*44+i)-40
     if(code<0)continue
-    const tall=heights[1+(code>>3)],thick=code&1,kinds=mixes[code>>1&3],aside=across(leg,leg.from+j*10+5)-across(leg,leg.from+j*10+5,leg.way),off=Math.abs((i-21.5)*10+aside)
+    const tall=heights[1+(code>>3)],thick=code&1,kinds=mixes[code>>1&3],aside=across(leg,leg.from+j*10+5)-across(leg,leg.from+j*10+5,leg.way),off=Math.min(leg.way===leg.line?999:60,Math.abs((i-21.5)*10+aside))
     const count=(off<35?3.4:off<65?1.9:off<110?.9:.45)*(thick?1:.45)*(tall<3?.7:1)
     for(let k=0;k<count;k++){
       const seed=j*44+i+n*1e5+k*.37,r=(m:number)=>hash(seed,m)

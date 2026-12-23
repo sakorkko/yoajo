@@ -12,6 +12,7 @@ import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
 import {createArrival} from './arrival.js'
 import {createLand,drawClosed} from './land.js'
+import {lay} from './startMap.js'
 import {bays,graves,guardRails,mailboxes,power,streetLamps,tractor,trees,vehicles,yardProps} from './placement.js'
 import {parked,reachable,type Parked} from './parked.js'
 import {createParkedCar} from './parkedCar.js'
@@ -858,7 +859,7 @@ function mapPointer(e:MouseEvent){
     // The camera dives into the map as it is now.
     const picture=document.createElement('canvas')
     picture.width=atlas.width;picture.height=atlas.height
-    drawMap(picture,true,dest)
+    drawMap(picture,true,dest);lay(picture,area.x,area.z,area.w/atlas.width)
     trial.quit()
     move(dest.x,dest.z)
     if(open)v.pos.set(x,groundHeight(x,z),z)
@@ -1126,10 +1127,9 @@ function frame(now:number){
   if(mode.open!=='map')render(dt)
   requestAnimationFrame(frame)
 }
-arrival.start(v.pos,v.angle)
+arrival.start(v.pos,v.angle,finish())
 frame(last)
 if(location.hash==='#uutta'){
   history.replaceState(null,'',location.pathname+location.search)
   mode.show('map');(el('news') as HTMLDetailsElement).open=true;el('news').scrollIntoView()
 }
-finish()

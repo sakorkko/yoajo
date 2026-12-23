@@ -2,10 +2,11 @@ import * as T from 'three/webgpu'
 import {day,onDay} from './daytime.js'
 import {winter} from './season.js'
 import {region} from './surfaces.js'
+import {SQUARE,lay,type Chart} from './startMap.js'
 
 // Squares of satellite photo from all of southern Lapland to the river valley, `public/space/<season>-<time>-<n>.avif`,
 // coloured like the game's own ground: pixels, west and north edge and width in metres, and the heights between which it fades in.
-const SQUARES=[[2048,-61000,-67000,130000,1,0],[2080,-18500,-27500,52000,45000,28000],[2560,-5300,-14300,25600,22000,13000]] as const
+const SQUARES=[[2048,-61000,-67000,130000,1,0],[2080,-18500,-27500,52000,45000,28000],[2560,...SQUARE,22000,13000]] as const
 // Aerial photo round the place one falls to, drawn from tiles: pixels, metres in each, and its heights as above.
 const NEAR=[[2048,4,9000,6000],[3072,2,4000,2600]] as const
 // The tiles are grey, brighter and darker than 128 as the ground is against its surroundings, for the satellite photo
@@ -52,12 +53,9 @@ export function feather(c:CanvasRenderingContext2D,w:number,h:number){
   c.globalCompositeOperation='source-over'
 }
 
-export type Area={x:number,z:number,w:number,h:number}
-/** The map that fills the screen when the player picks a place: its picture and what it shows in metres. */
-export type Chart={picture:HTMLCanvasElement,area:Area}
 type View={d:number,x:number,z:number,heading:number}
 
-// The camera's fall to the vehicle, from space or from the map. start() begins it,
+// The camera's dive to the vehicle from a map: the one the game loads behind, or the menu's. start() begins it,
 // and draw() then shows each frame in place of the game's own draw, given the camera where the game wants it. hurry() is
 // for a player who already drives. The pictures are layers that the browser moves by itself (Web Animations), so
 // they glide on while the game is busy loading the new place.
@@ -67,8 +65,6 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     return el
   }
   const photo=layer(space,'div'),ground=layer(photo,'div')
-  // Puts a canvas where it belongs in the world, whose unit is a metre.
-  const lay=(canvas:HTMLCanvasElement,x:number,z:number,metres:number)=>{canvas.style.transform=`translate(${x}px,${z}px) scale(${metres})`}
   const squares=SQUARES.map(([px,x,z,w])=>{const el=layer(ground,'canvas');el.width=el.height=px;lay(el,x,z,w/px);return el})
   const near=NEAR.map(()=>layer(ground,'canvas'))
   const clouds=CLOUDS.map(()=>{const world=layer(photo,'div'),bank=layer(world,'canvas');bank.width=bank.height=1024;return {world,bank}})
@@ -143,19 +139,17 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     /** Draws the satellite photo on a map whose unit is a metre. */
     under(c:CanvasRenderingContext2D){for(const [n,[,x,z,w]] of SQUARES.entries())c.drawImage(squares[n],x,z,w,w)},
     get on(){return films.length>0},
-    /** Falls to `to`, where the vehicle faces `angle`: from space, or from the `chart` the player clicked on. */
-    start(to:{x:number,z:number},angle:number,chart?:Chart){
-      stop()
-      if(!shown||shown!==aimed||matchMedia('(prefers-reduced-motion:reduce)').matches)return
-      const w=innerWidth,h=innerHeight,focal=h/2/Math.tan(FOV/2),turned=-Math.atan2(Math.sin(angle),Math.cos(angle))
-      let from:View={d:100000*focal/Math.max(w,h),x:to.x,z:to.z,heading:turned+.9}
-      ;[high,low]=Math.max(Math.abs(to.x-region.x-region.w/2)-region.w/2,Math.abs(to.z-region.z-region.h/2)-region.h/2)<-500?TOWN:STRIP
-      if(chart){
-        const {picture,area}=chart
-        from={d:focal*area.w/w,x:area.x+area.w/2,z:area.z+area.h/2,heading:0}
-        picture.style.width=area.w+'px';picture.style.height=area.h+'px';picture.style.transform=`translate(${area.x}px,${area.z}px)`
-        table.append(picture)
+    /** Dives to `to`, where the vehicle faces `angle`, from the `chart` on the screen. Without a dive the chart fades away. */
+    start(to:{x:number,z:number},angle:number,{picture,area}:Chart){
+      if(!shown||shown!==aimed||matchMedia('(prefers-reduced-motion:reduce)').matches){
+        space.animate({opacity:[1,0]},500).onfinish=()=>{stop();picture.remove()}
+        return
       }
+      stop()
+      const w=innerWidth,h=innerHeight,focal=h/2/Math.tan(FOV/2),turned=-Math.atan2(Math.sin(angle),Math.cos(angle))
+      const from:View={d:focal*area.w/w,x:area.x+area.w/2,z:area.z+area.h/2,heading:0}
+      ;[high,low]=Math.max(Math.abs(to.x-region.x-region.w/2)-region.w/2,Math.abs(to.z-region.z-region.h/2)-region.h/2)<-500?TOWN:STRIP
+      table.append(picture)
       length=900+285*Math.log(from.d/END)
       view=ms=>{
         const k=smoothstep(ms/length,0,1),d=from.d*(END/from.d)**k,off=(1-smoothstep(k,0,.6))*d/from.d
@@ -168,7 +162,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       world(ground);world(table)
       fade(photo,d=>smoothstep(d,low,high))
       fade(rim,d=>smoothstep(d,8000,60000))
-      if(chart)fade(table,(_,ms)=>1-smoothstep(ms/length,.06,.34))
+      fade(table,(_,ms)=>1-smoothstep(ms/length,.06,.34))
       for(const [n,el] of squares.entries())if(n)fade(el,d=>1-smoothstep(d,SQUARES[n][5],SQUARES[n][4]))
       for(const [n,el] of near.entries())fade(el,d=>1-smoothstep(d,NEAR[n][3],NEAR[n][2]))
       for(const [n,{world:sky,bank}] of clouds.entries()){

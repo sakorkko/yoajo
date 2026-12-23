@@ -1,4 +1,5 @@
-import {TILE,feather,tile,type Area} from './arrival.js'
+import {TILE,feather,tile} from './arrival.js'
+import type {Area} from './startMap.js'
 import {HALF,across,legs,openings} from './strips.js'
 import {open} from './surfaces.js'
 import {townBounds} from './stage.js'

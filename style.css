@@ -12,12 +12,18 @@ body{margin:0;overflow:hidden;user-select:none}
 #space{pointer-events:none;overflow:hidden}
 #space *{position:absolute;top:0;left:0;transform-origin:0 0;will-change:transform,opacity}
 #space div{width:100%;height:100%}
+#chart img:not(.seen){opacity:0}#chart img{transition:opacity .4s}
+#chart .roads{animation:appear .8s}
+@keyframes appear{from{opacity:0}}
 #space .rim{background:radial-gradient(farthest-corner,#02061600 35%,#020616)}
 #hud{transition:opacity .4s}
 .arriving #hud{opacity:0}
 #hud.off{background:none}
 #hud.off>:not(#touch){visibility:hidden}
-#loading{background:#080e1e;display:grid;place-content:center;transition:opacity .5s}
+/* Behind the map until its picture is there; once the dive has the map, the town shows through. */
+#space:has(>#chart){background:#080e1e}
+#loading{display:grid;place-content:end center;padding-bottom:calc(6vh + env(safe-area-inset-bottom));transition:opacity .5s}
+#loading>div{padding:16px 22px;background:#0b1124e0;border:1px solid #6b94aa70;border-radius:14px;box-shadow:0 6px 24px #0006}
 #loading.done{opacity:0;pointer-events:none}
 #bar{--p:2%;position:relative;height:3px;margin:22px 0 0 2px;background:#849bb733}
 #bar i{display:block;height:100%;width:var(--p);background:linear-gradient(90deg,var(--pink),#34cfea,var(--accent));box-shadow:0 0 10px #56fff088;transition:width .3s;position:relative;overflow:hidden}

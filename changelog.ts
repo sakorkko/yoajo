@@ -6,8 +6,8 @@ type Update=Record<Lang,readonly [title:string,...changes:string[]]>
 export const latest='2026-12-23.3'
 const updates:Update[]=[
   {
-    fi:['23.12. Uusinnat ja Paakkolantie','Aika-ajon ennätyksen voi katsoa uusintana (valikosta)','Aika-ajo alkaa aina täydellä nitrolla','Paakkolantie jatkuu puoli kilometriä etelään','Mankka Felician takapenkille','Peli kertoo, kun siitä on uusi versio'],
-    en:['23 Dec: Replays and Paakkolantie','Watch a replay of your best time trial (in the menu)','Time trials always start with full nitrous','Paakkolantie goes on half a kilometre further south','A boombox on the Felicia’s back seat','The game tells you when a new version is out'],
+    fi:['23.12. Uusinnat ja Paakkolantie','Aika-ajon ennätyksen voi katsoa uusintana (valikosta)','Aika-ajo alkaa aina täydellä nitrolla','Paakkolantie jatkuu puoli kilometriä etelään','Mankka Felician takapenkille','Peli kertoo, kun siitä on uusi versio','Peli jatkuu siitä, mihin ajoneuvo viimeksi jäi'],
+    en:['23 Dec: Replays and Paakkolantie','Watch a replay of your best time trial (in the menu)','Time trials always start with full nitrous','Paakkolantie goes on half a kilometre further south','A boombox on the Felicia’s back seat','The game tells you when a new version is out','The game starts where you last left your vehicle'],
   },
   {
     fi:['23.12. Felicia ja näppäinohje','Škoda Felicia vuodelta 1996 talliin','Jokainen auto muistaa oman värinsä','Näppäinohje, jonka saa näkyviin ja piiloon (K)','Uutta-luettelo valikossa','Peli yrittää uudelleen, jos jonkin tiedoston lataus katkeaa'],

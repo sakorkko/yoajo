@@ -379,7 +379,7 @@ function syncLamps(){
 }
 const softbox=new T.PointLight(0xb9cfff,24,8)
 scene.add(softbox)
-// Start at the foot of the big bridge's west ramp, facing across the river towards town.
+// A first visit starts at the foot of the big bridge's west ramp, facing across the river towards town.
 place(...town.bridge[0] as [number,number])
 await loaded(.95,'warming')
 
@@ -517,6 +517,15 @@ const startName:RideName=rideNames.includes(initialRide)&&(!unlocked[initialRide
 pendingRide=startName
 await ensureRide(startName,false)
 applyRide(startName)
+// Later ones start where the vehicle was left, or on the nearest road if it can't stand there now.
+const left=JSON.parse(localStorage.getItem('yoajo.place')??'null') as {x:number,y:number,z:number,angle:number}|null
+if(left){
+  const {x,y,z,angle}=left
+  place(x,z,Math.cos(angle-nearest(x,z).street.angle)<0)
+  if(!blocked(x,z,angle,v,y)){v.pos.set(x,groundHeight(x,z,y),z);v.angle=angle;v.road=nearest(x,z)}
+}
+const keepPlace=()=>localStorage.setItem('yoajo.place',JSON.stringify({...v.pos,angle:v.angle}))
+addEventListener('pagehide',keepPlace)
 
 // Vite can swap handling code live. Preserve the parked location on a full scene rebuild.
 if(import.meta.hot){
@@ -789,6 +798,7 @@ world.onlostpointercapture=()=>dragging=false
 // page whenever the host app takes focus.
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
+    keepPlace()
     audio?.silence()
     if(!mode.open&&(started||music))mode.show('map')
   }

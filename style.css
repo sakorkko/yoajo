@@ -2,6 +2,7 @@
 @import '@fontsource/barlow-condensed/latin-800-italic.css';
 @import '@fontsource/barlow/latin-600.css';
 @import '@fontsource/barlow/latin-800.css';
+@font-face{font-family:Liikenne;src:url(./liikenne.woff2)}
 :root{--accent:#56fff0;--pink:#ff438e;--pad:clamp(16px,2.7vw,52px);color:white;font:600 16px Barlow,sans-serif;background:#070c1b}
 *{box-sizing:border-box}
 html,body{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}

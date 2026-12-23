@@ -23,7 +23,7 @@ const records={
     lights:[{at:[26.5,13,3.4],color:0xffe9b0,intensity:40,distance:22,decay:1.8},{at:[29,29,3.2],color:0xfff0d0,intensity:22,distance:16,decay:1.8}],
     solids:[
       [27.2,10.5,.12,.12],[27.2,13,.12,.12],[27.2,15.5,.12,.12], // banner poles
-      [27.2,29,1.3,7],[35,42.5,1.2,2.6],[8,39,1.2,5.8],[27.7,52,1.9,.4],[45,-10.8,.2,4], // pumps, bins, price tower and road sign
+      [27.2,29,1.3,7],[35,42.5,1.2,2.6],[8,39,1.2,5.8],[27.7,52,1.9,.4], // pumps, bins and price tower
     ],
   },
   'louen-teboil':{

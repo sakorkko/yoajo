@@ -44,6 +44,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 - Roads, buildings, river and parking come from OpenStreetMap through `town.json`; terrain is the NLS 10 m elevation model embedded in `elevation.ts`. Both carry attribution in `public/credits.txt`, so keep it current when adding data or assets.
 - `town.json` holds one entry per line. A building's last element is its id, which keys the looks in `houses.ts`: never renumber or reuse one, and give a new building the next unused id. Delete the look of a house that gets a model.
+- `signs.json` holds the road signs, a post per line, and `signs.ts` explains its format and draws them. A post finds its own spot beside the road. Signs that belong to a structure, like a zebra or a gantry, are put up with `signpost` where that is built.
 - `strips.ts` holds the land along the roads out of the town (`strips.json`, `strips.avif`), in three legs: Lehmikummuntie, Kivalontie, and Nelostie to Loue. Ground, woods and photo are measured along each road instead of on the town's grids. `altitude`, `inside` and `trees` hand over to it past `EDGE` in the east and `TOP` in the north.
 - Read the map through `town.ts`, which types the JSON's tuples.
 - Driving collides against a canvas raster of the map (`surfaces.ts`), which is why `driving.test.ts` runs in headless Chromium.

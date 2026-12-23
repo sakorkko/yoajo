@@ -29,6 +29,7 @@ import {addPeople} from './peopleModel.js'
 import {trials} from './trials.js'
 import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
+import {addSigns} from './signs.js'
 import {addGraves} from './graves.js'
 import {addPalju,paljuFlue} from './palju.js'
 import {bath} from './bath.js'
@@ -137,14 +138,15 @@ fsBtn.onclick=()=>{
 }
 fsHint.onclick=()=>fsHint.hidden=true
 const world=el<HTMLCanvasElement>('world'),dialog=el<HTMLDialogElement>('map'),garage=el('garage')
-const photo=new Image(),landPhoto=new Image(),stripPhoto=new Image(),logo=new Image()
+const photo=new Image(),landPhoto=new Image(),stripPhoto=new Image(),logo=new Image(),signArt=new Image()
 logo.src='./salmela.webp'
+signArt.src='./signs.webp'
 photo.src='./paakontie.avif'
 landPhoto.src='./maa.avif'
 stripPhoto.src='./strips.avif'
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true})
 const initRenderer=renderer.init()
-await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),document.fonts.load('800 14px Barlow'),initRenderer])
+await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),signArt.decode(),document.fonts.load('800 14px Barlow'),document.fonts.load('14px Liikenne'),initRenderer])
 await loaded(.8,'planting')
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
@@ -164,6 +166,7 @@ await loaded(.9,'placing')
 const lamps=streets(scene,models,streetLamps,guardRails,floor.asphalt,floor.lawn,paving[0])
 scenery(scene,models,bays)
 addYards(scene,models,yardProps)
+addSigns(scene,signArt)
 addPalju(scene,models)
 addGraves(scene,graves)
 const tractor=parkTractor(scene,models)

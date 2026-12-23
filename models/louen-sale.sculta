@@ -74,7 +74,3 @@ _faces = union([
 ])
 faces = union([_faces, _faces | rot(0,0,180)]) | move(27.7,52,0)
 
-# The road sign across from Louentie: Kemi to the left, Rovaniemi to the right.
-sign_posts = steel(cyl(0.05,2.5,segs=8,at=[(45,-12.4,1.25),(45,-10.8,1.25),(45,-9.2,1.25)]))
-boards = box(0.05,4,0.62,at=[(45.08,-10.8,2.2),(45.08,-10.8,1.5)]) | mat("sign_blue", color=(0.02,0.2,0.52), roughness=0.5)
-directions = union([south(txt("55     KEMI",0.36)) | move(45.12,-10.8,2.2), south(txt("ROVANIEMI  62",0.36)) | move(45.12,-10.8,1.5)]) | mat("sign_white", color=(0.93,0.94,0.95), roughness=0.5)

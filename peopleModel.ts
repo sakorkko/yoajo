@@ -1,9 +1,10 @@
 import * as T from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cos,dot,float,instancedDynamicBufferAttribute,mix,normalGeometry,normalLocal,normalize,positionGeometry,sin,smoothstep,step,uniform,vec3} from 'three/tsl'
+import {Fn,attribute,cameraPosition,cos,dot,float,instancedDynamicBufferAttribute,mix,normalGeometry,normalLocal,normalize,positionGeometry,sin,smoothstep,step,vec3} from 'three/tsl'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createPeople,type Passing,type Person} from './people.js'
 import {winter} from './season.js'
 import type {Vehicle} from './driving.js'
+import {lampAt,lampDir} from './signs.js'
 
 // The townspeople's bodies: one jointed figure and one dog, each a single instanced mesh posed in the vertex stage.
 // A figure carries every garment there is; a bit per garment says which of them someone wears, and the rest shrink to nothing.
@@ -127,8 +128,6 @@ function spitz(){
   return geometry()
 }
 
-// The player's headlights as reflectors see them.
-const lampAt=uniform(new T.Vector3()),lampDir=uniform(new T.Vector3())
 const width=24
 /** An instanced jointed body. Each instance is six vec4s: place and heading; the legs' swing and bend; the arms'; tilt, head turn, girth and arm spread; dyes; hair, garments, lamplight and size. */
 function crowd(geometry:T.BufferGeometry,max:number){

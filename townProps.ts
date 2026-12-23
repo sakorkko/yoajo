@@ -12,6 +12,7 @@ import { only } from './season.js'
 import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
 import { KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_YAW, KMARKET_LOT_Z, kmarketBackLamps } from './kmarketBack.js'
 import { farmLamp, farmProps } from './farm.js'
+import { signpost } from './signs.js'
 import { addSports } from './sports.js'
 import { addSawmill } from './sawmill.js'
 import { MAST_X, MAST_Y, MAST_YAW, MAST_Z, beacons } from './mast.js'
@@ -244,43 +245,6 @@ export function placeRails() {
   return rails
 }
 
-type Face = 'limit' | 'zone' | 'town' | 'street'
-// Signs seen in Street View; west of the river and north of Vuolukantie the limits are OpenStreetMap's and the
-// street names stand at their junctions. Each stands on its road's right-hand side for the traffic that it faces.
-const signs: [road: string, at: number[], side: number[], face: Face, text: string][] = [
-  ['Itäpuolentie', [1160, 325], east, 'limit', '60'],
-  ['causeway', [-46, -3], north, 'limit', '60'],
-  ['Seurantie', [1292, -753], west, 'limit', '30'],
-  ['Viiantie', [1463, -507], south, 'zone', '40'],
-  ['Siltatie', [1091, 369], north, 'town', 'TERVOLA'],
-  ['Nelostie', [-1250, 654], east, 'limit', '80'],
-  ['Loue', [7700, -6615], east, 'limit', '80'],
-  ['Loue', [8036, -6867], east, 'street', 'Louentie'],
-  ['Nelostie', [-1250, 654], west, 'limit', '100'],
-  ['Siltatie', [-660, -89], south, 'limit', '60'],
-  ['Paakkolantie pohjoinen', [-185, 45], west, 'limit', '60'],
-  ['Paakkolantie', [-265, 510], west, 'limit', '50'],
-  ['Paakkolantie', [-340, 685], east, 'limit', '60'],
-  ['Asemantie', [-268, 436], north, 'limit', '40'],
-  ['Konepajantie', [-630, -45], west, 'limit', '40'],
-  ['Purotie', [-614, -100], east, 'limit', '40'],
-  ['causeway', [-176, 20], north, 'street', 'Paakkolantie'],
-  ['Siltatie', [-617, -71], north, 'street', 'Purotie'],
-  ['Siltatie', [-637, -79], south, 'street', 'Konepajantie'],
-  ['Paakkolantie pohjoinen', [-236, 437], west, 'street', 'Asemantie'],
-  ['Paakkolantie', [-491, 1159], west, 'street', 'Tuunivaarantie'],
-  ['Nelostie', [-1157, 394], east, 'street', 'Konepajantie'],
-  ['Itäpuolentie', [1939, -1703], east, 'street', 'Pelimanninkuja'],
-  ['Itäpuolentie', [2024, -1824], east, 'street', 'Kaasilantie'],
-  ['Itäpuolentie', [2323, -2133], east, 'street', 'Riiheläntie'],
-  ['Keskustie', [878, 609], west, 'street', 'Annalantie'],
-  ['Keskustie', [901, 936], west, 'street', 'Lainranta'],
-  ['Keskustie', [939, 1096], west, 'street', 'Hermannintie'],
-  ['Itäpuolentie', [1090, 528], east, 'street', 'Marjamiehentie'],
-  ['Lehmikummuntie', [1390, 474], south, 'street', 'Kiviahontie'],
-  ['Lehmikummuntie itäinen', [1735, 650], south, 'street', 'Kiviahontie'],
-  ['Lehmikummuntie itäinen', [1840, 697], north, 'street', 'Viiantie'],
-]
 // Zebras over the side roads, with a sign for each direction.
 export const zebras: [road: string, at: number[]][] = [
   ['Siltatie', [-203, 24]],
@@ -289,119 +253,6 @@ export const zebras: [road: string, at: number[]][] = [
   ['Paakkolantie', [-492, 1150]],
   ['Paakkolantie', [-359.6, 1656]],
 ]
-
-function shape(c: CanvasRenderingContext2D, fill: string, points: [number, number][]) {
-  c.fillStyle = fill
-  c.beginPath()
-  c.moveTo(...points[0])
-  for (const point of points.slice(1)) c.lineTo(...point)
-  c.closePath()
-  c.fill()
-}
-
-function crossingSign() {
-  return paint(256, 256, (c, w, h) => {
-    c.fillStyle = '#07588d'
-    c.fillRect(0, 0, w, h)
-    c.lineWidth = 2
-    c.strokeStyle = '#6190a9'
-    c.strokeRect(4, 4, w - 8, h - 8)
-    shape(c, '#f3f5ef', [[128, 27], [228, 213], [28, 213]])
-    for (let x = 56; x <= 183; x += 31) {
-      shape(c, '#192126', [[x, 199], [x + 25, 199], [x + 14, 179], [x + 3, 179]])
-    }
-    c.fillStyle = '#192126'
-    c.beginPath()
-    c.arc(143, 88, 14, 0, 2 * Math.PI)
-    c.fill()
-    c.strokeStyle = '#192126'
-    c.lineCap = 'round'
-    c.lineJoin = 'round'
-    function stroke(width: number, points: [number, number][]) {
-      c.lineWidth = width
-      c.beginPath()
-      c.moveTo(...points[0])
-      for (const point of points.slice(1)) c.lineTo(...point)
-      c.stroke()
-    }
-    stroke(21, [[136, 111], [125, 141]])
-    stroke(14, [[123, 140], [108, 167], [98, 182]])
-    stroke(14, [[127, 141], [143, 158], [151, 181]])
-    stroke(10, [[136, 112], [151, 130], [163, 128]])
-    stroke(10, [[134, 111], [117, 118], [108, 137]])
-  })
-}
-
-function keepRight() {
-  return paint(128, 128, (c) => {
-    c.fillStyle = '#f3f5ef'
-    c.beginPath(); c.arc(64, 64, 63, 0, 2 * Math.PI); c.fill()
-    c.fillStyle = '#0a5aa0'
-    c.beginPath(); c.arc(64, 64, 58, 0, 2 * Math.PI); c.fill()
-    c.translate(64, 64); c.rotate(-Math.PI / 4)
-    shape(c, '#f3f5ef', [[-9, -38], [9, -38], [9, 14], [24, 14], [0, 40], [-24, 14], [-9, 14]])
-  })
-}
-
-// A speed limit, alone or on a zone sign's square plate.
-function speedLimit(text: string, zone: boolean) {
-  return paint(256, zone ? 320 : 256, (c, w, h) => {
-    if (zone) {
-      c.fillStyle = '#f2b51d'; c.fillRect(0, 0, w, h)
-      c.strokeStyle = '#1b1c1c'; c.lineWidth = 5; c.strokeRect(6, 6, w - 12, h - 12)
-      c.fillStyle = '#1b1c1c'; c.font = '600 56px Barlow'; c.textAlign = 'center'; c.fillText('ALUE', w / 2, 298)
-    }
-    const r = zone ? 108 : 126
-    c.fillStyle = '#b5202b'; c.beginPath(); c.arc(128, 128, r, 0, 2 * Math.PI); c.fill()
-    c.fillStyle = '#f2b51d'; c.beginPath(); c.arc(128, 128, r * 0.8, 0, 2 * Math.PI); c.fill()
-    c.fillStyle = '#1b1c1c'; c.font = `600 ${r * 1.12}px Barlow`; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.fillText(text, 128, 136)
-  })
-}
-
-// The built-up area sign: a skyline on yellow, over the town's name where it has one.
-function builtUpArea(name: string) {
-  return paint(512, name ? 420 : 300, (c, w) => {
-    const plate = (y: number, h: number) => {
-      c.fillStyle = '#f2b51d'; c.fillRect(0, y, w, h)
-      c.strokeStyle = '#1b1c1c'; c.lineWidth = 8; c.strokeRect(10, y + 10, w - 20, h - 20)
-    }
-    plate(0, 300)
-    shape(c, '#1b1c1c', [[40, 262], [40, 176], [78, 148], [116, 176], [116, 196], [146, 196], [146, 150], [172, 34], [198, 150], [198, 186], [236, 186], [236, 168], [276, 142], [316, 168], [316, 186], [336, 186], [336, 160], [374, 138], [412, 160], [412, 120], [472, 120], [472, 262]])
-    if (!name) return
-    plate(304, 116)
-    c.fillStyle = '#1b1c1c'; c.font = '600 76px Barlow'; c.textAlign = 'center'; c.fillText(name, w / 2, 388)
-  })
-}
-
-/** A street's name on its blue plate, 2.15 m by .37 m. */
-export function streetPlate(name: string) {
-  return paint(640, 110, (c, w, h) => {
-    c.fillStyle = '#153969'; c.fillRect(0, 0, w, h)
-    c.strokeStyle = 'white'; c.lineWidth = 5; c.strokeRect(5, 5, w - 10, h - 10)
-    c.fillStyle = 'white'; c.font = '600 74px Barlow'; c.textAlign = 'center'
-    c.fillText(name, w / 2, 80, w - 46)
-  })
-}
-
-// One plate of the gantry at Kuksa: a place over an arrow, straight on or to the right, and road numbers.
-function guide(place: string, right: boolean, numbers: [text: string, color: string, ink: string][]) {
-  return paint(384, 192, (c, w, h) => {
-    c.fillStyle = '#0b4a94'; c.fillRect(0, 0, w, h)
-    c.strokeStyle = c.fillStyle = 'white'; c.lineWidth = 5; c.strokeRect(5, 5, w - 10, h - 10)
-    c.font = '600 62px Barlow'; c.textAlign = 'center'; c.fillText(place, w / 2, 76, w - 40)
-    const x = right ? 90 : w / 2
-    c.lineWidth = 13; c.beginPath()
-    if (right) { c.moveTo(x - 30, 174); c.lineTo(x - 30, 128); c.lineTo(x + 16, 128) } else { c.moveTo(x, 174); c.lineTo(x, 126) }
-    c.stroke()
-    shape(c, 'white', right ? [[x + 12, 104], [x + 44, 128], [x + 12, 152]] : [[x - 24, 132], [x, 98], [x + 24, 132]])
-    numbers.forEach(([text, color, ink], i) => {
-      const middle = right ? 260 : [70, 306][i]
-      c.fillStyle = color; c.fillRect(middle - 46, 110, 92, 58)
-      c.fillStyle = ink; c.font = '600 48px Barlow'; c.fillText(text, middle, 156, 84)
-    })
-  })
-}
 
 // A give-way triangle in a lane, its point towards v = 0.
 function giveWay() {
@@ -439,15 +290,12 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, streetLamps
   const post = new THREE.CylinderGeometry(0.29, 0.5, 1, 10)
   const rounded = new THREE.SphereGeometry(0.5, 12, 7)
   const bulb = new THREE.IcosahedronGeometry(0.5, 0)
-  const plane = new THREE.PlaneGeometry(1, 1)
   const planterBody = new THREE.CylinderGeometry(0.5, 0.41, 1, 13)
   // A bell shade's outline, also the cap of a post-top lantern, and a guard rail's W-section beam, 1 m long.
   const bell = new THREE.LatheGeometry([[0.26, 0], [0.22, 0.1], [0.1, 0.2], [0.04, 0.25], [0, 0.26]].map(([x, y]) => new THREE.Vector2(x, y)), 14)
   const wave = [[0, -0.155], [0.075, -0.11], [0.075, -0.06], [0, -0.015], [0, 0.015], [0.075, 0.06], [0.075, 0.11], [0, 0.155]]
   const rail = new THREE.ExtrudeGeometry(new THREE.Shape([...wave, ...wave.map(([x, y]) => [x - 0.02, y]).reverse()].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5)
   const structure = new THREE.MeshStandardMaterial({ roughness: 0.73, metalness: 0.13 })
-  const crossTexture = new THREE.MeshStandardMaterial({ map: crossingSign(), roughness: 0.68 })
-  const keepTexture = new THREE.MeshStandardMaterial({ map: keepRight(), alphaTest: 0.5, roughness: 0.68 })
   const zebra = new THREE.MeshStandardMaterial({ map: stripePaint(), alphaTest: 0.41, roughness: 0.94 })
   const solid = new Set([structure, ...[...models.bench, ...models['kmarket-lot'], ...models['litter-bin'], ...models.ornament, ...models.radiomasto, ...models.venesatama].map(p => p.material)])
   const white = new THREE.Color()
@@ -471,7 +319,6 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, streetLamps
   type Pose = Parameters<typeof part> extends [unknown, ...infer A] ? A : never
   const block = (...args: Pose) => part(box, ...args)
   const cylinder = (...args: Pose) => part(tube, ...args)
-  const sign = (...args: Pose) => part(plane, ...args)
 
   // Stretch a part's unit length along local z between two points, whatever the current pose.
   function stretch(geometry: THREE.BufferGeometry, color: number, a: THREE.Vector3, b: THREE.Vector3, width: number, height: number) {
@@ -518,19 +365,11 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, streetLamps
 
   // A keep-right sign over a striped reflector post, facing local +z.
   function keepRightPost() {
-    cylinder(metal, 0, 1.1, 0, 0.05, 2.2, 0.05)
     for (let i = 0; i < 6; i++) cylinder(i % 2 ? 0xf2f2ee : 0x1c5aa0, 0, 0.12 + i * 0.16, 0.02, 0.13, 0.16, 0.13)
-    sign(0xffffff, 0, 1.85, 0.03, 0.62, 0.62, 1, keepTexture)
+    signpost(origin, yaw, ['D3.1'])
   }
 
-  function crossingPost() {
-    cylinder(metal, 0, 1.31, 0, 0.062, 2.62, 0.062)
-    block(0x9ba5a6, 0, 2.26, 0.027, 0.55, 0.55, 0.027)
-    sign(0xffffff, 0, 2.26, 0.042, 0.524, 0.524, 1, crossTexture)
-    for (const height of [2.065, 2.455]) {
-      block(0x788589, 0, height, -0.005, 0.19, 0.04, 0.052)
-    }
-  }
+  const crossingPost = () => signpost(origin, yaw, ['E1'])
 
   // Zebra bars 0.5 m wide on a 1 m pitch, 3 m long; around a refuge island they run from the island to each kerb.
   function crosswalk(s: number) {
@@ -646,36 +485,17 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, streetLamps
     }
   }
 
-  // Signs on grey posts, facing the traffic that has them on its right.
-  function board(face: Face, text: string) {
-    if (face === 'street') {
-      cylinder(metal, 0, 1.26, 0, 0.08, 2.52, 0.08)
-      sign(0xffffff, 0, 2.45, 0.05, 2.15, 0.37, 1, new THREE.MeshStandardMaterial({ map: streetPlate(text), side: THREE.DoubleSide }))
-      return
-    }
-    const town = face === 'town', [width, height] = town ? [1.2, text ? 0.98 : 0.7] : [0.64, face === 'zone' ? 0.8 : 0.64], middle = 2 + height / 2
-    const material = new THREE.MeshStandardMaterial({ map: town ? builtUpArea(text) : speedLimit(text, face === 'zone'), alphaTest: 0.5, roughness: 0.68 })
-    for (const x of town ? [-0.35, 0.35] : [0]) cylinder(metal, x, middle / 2, 0, 0.06, middle, 0.06)
-    if (face === 'limit') cylinder(0x9ba5a6, 0, middle, 0.035, width - 0.02, 0.015, width - 0.02, structure, 0, Math.PI / 2)
-    else block(0x9ba5a6, 0, middle, 0.035, width, height, 0.015)
-    sign(0xffffff, 0, middle, 0.045, width, height, 1, material)
+  // The gantries over Nelostie on either side of the junction at Kuksa, each arm carrying two plates over the lanes.
+  for (const [spot, plates] of [
+    [[-787, -70], ['%^ROVANIEMI|4 E75', '%>TERVOLA|928']],
+    [[-700, -181], ['%^KEMI|4 E75', '%<TERVOLA|928']],
+  ] as const) {
+    const { line, d } = locate(lines.Nelostie.filter(line => line.profile === carriageway), [...spot])
+    stand(besideRoad(along(line, d, edge(line, 1) + 2.4), 1))
+    block(0x5f6669, 0, 3.3, 0, 0.42, 6.6, 0.42)
+    block(0x5f6669, -4, 6.3, 0, 8.4, 0.24, 0.24)
+    plates.forEach((plate, i) => signpost(new THREE.Vector3([-7, -3.6][i], 6.2, 0.15).applyAxisAngle(yAxis, yaw).add(origin), yaw, [plate], true))
   }
-  for (const [road, spot, towards, face, text] of signs) {
-    const { line, d } = locate(lines[road], spot), side = facing(line, towards)
-    stand(besideRoad(along(line, d, side * (edge(line, side) + (face === 'town' ? 2 : 1))), side))
-    board(face, text)
-  }
-  // The mast beside Nelostie at Kuksa, its arm carrying two plates over the northbound lanes.
-  const kuksa = locate(lines.Nelostie.filter(line => line.profile === carriageway), [-787, -70])
-  stand(besideRoad(along(kuksa.line, kuksa.d, edge(kuksa.line, 1) + 2.4), 1))
-  block(0x5f6669, 0, 3.3, 0, 0.42, 6.6, 0.42)
-  block(0x5f6669, -4, 6.3, 0, 8.4, 0.24, 0.24)
-  for (const [x, map] of [[-7, guide('ROVANIEMI', false, [['4', '#b5202b', 'white'], ['E75', '#1d7a3c', 'white']])], [-3.6, guide('TERVOLA', true, [['928', 'white', '#1b1c1c']])]] as const) {
-    block(0x9ba5a6, x, 6.6, 0.15, 2.4, 1.2, 0.04)
-    sign(0xffffff, x, 6.6, 0.18, 2.4, 1.2, 1, new THREE.MeshStandardMaterial({ map, roughness: 0.68 }))
-  }
-  at(-44, outer(-44, 1) + 1.2)
-  board('town', '')
 
   // The crane with an onion on the island's crown walks west-south-west, side-on to Keskustie and three-quarters
   // to the bridge road. Its ground spots wash only its own materials, strongest low down and on undersides.

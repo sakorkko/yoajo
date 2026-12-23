@@ -5,7 +5,8 @@ import {addCrossings} from './crossings.js'
 import {addRailway} from './railway.js'
 import {addBuildings} from './buildings.js'
 import {addChurches} from './churches.js'
-import {streetPlate,townProps,type GuardRail,type StreetLamp} from './townProps.js'
+import {signpost} from './signs.js'
+import {townProps,type GuardRail,type StreetLamp} from './townProps.js'
 import type {models as loaded} from './models.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
@@ -163,15 +164,9 @@ export function streets(scene:T.Scene,models:typeof loaded,streetLamps:StreetLam
   parts.forEach((matrix,i)=>span.setMatrixAt(i,matrix))
   span.receiveShadow=true
   scene.add(span)
-  const pole=new T.CylinderGeometry(.036,.045,2.52,8)
   for(const [s,side,name] of [[29,1,'Löökintie'],[92,-1,'Seurantie'],[184,1,'Keskustie'],[211,1,'Ahontie'],[356,1,'Välikuja'],[525,-1,'Päiväkodintie'],[666,-1,'Hakalantie'],[1000,-1,'Jurvantie'],[1088,1,'Kirkkokuja'],[1197,-1,'Lapinniementie']] as const){
     const p=point(s-7,side*(rural(s-7,side)?5.5:centre(s-7)?Math.max(5.96,kerbOffset(s-7,side)+1.2):outer(s-7,side)+.5))
-    const post=new T.Mesh(pole,steel)
-    post.position.copy(p);post.position.y+=1.26
-    post.castShadow=true;scene.add(post)
-    const plate=new T.Mesh(new T.PlaneGeometry(2.15,.37),new T.MeshStandardMaterial({map:streetPlate(name),side:T.DoubleSide}))
-    plate.position.copy(p);plate.position.y+=2.45
-    plate.rotation.y=-heading(s-7);scene.add(plate)
+    signpost(p,-heading(s-7),[`-${Math.round((heading(s-7)*180/Math.PI+side*90+360)%360)}:${name}`])
   }
   addBridge(scene,lamps,asphalt)
   addIceTrack(scene)

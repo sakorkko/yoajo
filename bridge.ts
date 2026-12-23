@@ -3,7 +3,6 @@ import {altitude} from './elevation.js'
 import {crossingDecks,crossingHeight} from './crossings.js'
 import {railwayDecks} from './railway.js'
 import type {Deck,Hit} from './collide.js'
-import {paint} from './stage.js'
 import town from './town.js'
 import {waterMaterial} from './water.js'
 
@@ -152,25 +151,4 @@ export function addBridge(scene:T.Scene,lamps:T.Vector3[],asphalt:T.Material){
   geo.setIndex(indices);geo.computeVertexNormals()
   const road=new T.Mesh(geo,asphalt)
   road.receiveShadow=true;scene.add(road)
-
-  const sign=paint(768,192,(c,w,h)=>{
-    c.fillStyle='#13529b';c.fillRect(0,0,w,h)
-    c.strokeStyle='white';c.lineWidth=7;c.strokeRect(7,7,w-14,h-14)
-    c.fillStyle='white';c.font='600 108px Barlow';c.fillText('Kemijoki',198,128)
-    for(const y of [65,99,133]){
-      c.beginPath();c.moveTo(32,y)
-      for(let x=32;x<161;x++)c.lineTo(x,y+7*Math.sin((x-32)*.1))
-      c.stroke()
-    }
-  })
-  for(const side of [-1,1]){
-    const s=side===1?start-8:end+8
-    const panel=new T.Mesh(new T.PlaneGeometry(3.2,.8),new T.MeshBasicMaterial({map:sign}))
-    // On the north it stands behind the causeway's path and guard rail.
-    panel.position.copy(at(s,side>0?5.62:-8.6,bank(s)+2.5))
-    panel.rotation.y=angle-side*Math.PI/2
-    const pole=new T.Mesh(new T.CylinderGeometry(.055,.055,2.8,8),new T.MeshStandardMaterial({color:metal}))
-    pole.position.copy(panel.position);pole.position.y-=1.4
-    scene.add(panel,pole)
-  }
 }

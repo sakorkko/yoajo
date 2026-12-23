@@ -2,25 +2,30 @@ import * as T from 'three/webgpu'
 import { cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, dot, exp, float, floor, fract, fwidth, hash as scatter, instanceIndex, length, max, mix, mod, normalize, positionLocal, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { daylight, passTime, skylight } from './daytime.js'
 import { only, snow, winter } from './season.js'
+import { blown, mist as haze, rain, wet, wind as blow } from './weather.js'
 
-export type Weather = 'clear' | 'snow' | 'blizzard' | 'fog'
+// What each season's weather goes through. Clear skies are listed twice in summer, to come round twice as often.
+const COLD = ['clear', 'snow', 'blizzard', 'fog'] as const, WARM = ['clear', 'breeze', 'clear', 'rain', 'storm', 'mist'] as const
+type Cold = typeof COLD[number]
+type Warm = typeof WARM[number]
+export type Weather = Cold | Warm
 type WeatherColors = { horizon: T.Color; moon: T.Color; sky: T.Color; ground: T.Color }
 type WeatherScalars = {
   fog: number; sunI: number; fillI: number; snow: number; snowSize: number; fall: number; wind: number
-  sway: number; cloudFloor: number; stars: number; aurora: number; cloudAlpha: number
+  sway: number; cloudFloor: number; stars: number; aurora: number; cloudAlpha: number; rain: number; mist: number
 }
 type WeatherPreset = WeatherScalars & { horizon: number; moon: number; sky: number; ground: number }
 type WeatherState = WeatherScalars & WeatherColors
 // Fog densities keep the road ahead legible beyond 60 m even in the thickest states
 // (at 60 m, FogExp2 .0115 retains 62% contrast and .0135 retains 52%).
-const PRESETS: Record<Weather, WeatherPreset> = {
-  clear:    { fog: .0046, horizon: 0x314e73, moon: 0xa4cbff, sky: 0x8bb2ff, ground: 0x7687ac, sunI: 1.18, fillI: .68, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .68, stars: 1.15, aurora: 1,   cloudAlpha: .55 },
-  snow:     { fog: .0062, horizon: 0x3b587c, moon: 0x9cc3ff, sky: 0x8fb3ff, ground: 0x7d8cb0, sunI: 1.12, fillI: .72, snow: .56, snowSize: .065, fall: 1.1, wind: .4,  sway: 1,   cloudFloor: .45, stars: 1,    aurora: .52, cloudAlpha: .78 },
-  blizzard: { fog: .0115, horizon: 0x3f536e, moon: 0x8ba7cf, sky: 0x8a9eb9, ground: 0x7c8aa3, sunI: .78,  fillI: .80, snow: 1,   snowSize: .082, fall: 2.9, wind: 4.2, sway: 2.4, cloudFloor: .16, stars: 0,    aurora: 0,   cloudAlpha: .94 },
-  fog:      { fog: .0135, horizon: 0x485f7c, moon: 0x93b0d4, sky: 0x94a8c4, ground: 0x8493aa, sunI: .74,  fillI: .84, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .26, stars: .08,  aurora: 0,   cloudAlpha: .92 },
+const PRESETS: Record<Cold, WeatherPreset> = {
+  clear:    { fog: .0046, horizon: 0x314e73, moon: 0xa4cbff, sky: 0x8bb2ff, ground: 0x7687ac, sunI: 1.18, fillI: .68, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .68, stars: 1.15, aurora: 1,   cloudAlpha: .55, rain: 0, mist: 0 },
+  snow:     { fog: .0062, horizon: 0x3b587c, moon: 0x9cc3ff, sky: 0x8fb3ff, ground: 0x7d8cb0, sunI: 1.12, fillI: .72, snow: .56, snowSize: .065, fall: 1.1, wind: .4,  sway: 1,   cloudFloor: .45, stars: 1,    aurora: .52, cloudAlpha: .78, rain: 0, mist: 0 },
+  blizzard: { fog: .0115, horizon: 0x3f536e, moon: 0x8ba7cf, sky: 0x8a9eb9, ground: 0x7c8aa3, sunI: .78,  fillI: .80, snow: 1,   snowSize: .082, fall: 2.9, wind: 4.2, sway: 2.4, cloudFloor: .16, stars: 0,    aurora: 0,   cloudAlpha: .94, rain: 0, mist: 0 },
+  fog:      { fog: .0135, horizon: 0x485f7c, moon: 0x93b0d4, sky: 0x94a8c4, ground: 0x8493aa, sunI: .74,  fillI: .84, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .26, stars: .08,  aurora: 0,   cloudAlpha: .92, rain: 0, mist: 0 },
 }
 // The same weather by day: "moon" is the sun, "sky" also the colour overhead, and "stars" how clearly the sun shows.
-const DAY: Record<Weather, WeatherPreset> = {
+const DAY: Record<Cold, WeatherPreset> = {
   clear:    { ...PRESETS.clear,    fog: .0026, horizon: 0xe9e4dd, moon: 0xffc488, sky: 0x7fabda, ground: 0xd6d3d2, sunI: 5.8, fillI: .25, stars: 1,   cloudFloor: .58, cloudAlpha: .7 },
   snow:     { ...PRESETS.snow,     fog: .0046, horizon: 0xcbd3da, moon: 0xffe3c0, sky: 0x9fb2c6, ground: 0xb9c4d0, sunI: 1.5, fillI: .5, stars: .35, cloudFloor: .3 },
   blizzard: { ...PRESETS.blizzard, fog: .0108, horizon: 0xc3cad1, moon: 0xe9edf2, sky: 0xaeb8c3, ground: 0xb4bdc8, sunI: .5,  fillI: .5 },
@@ -35,16 +40,29 @@ const mixState = (a: WeatherState, b: WeatherState, k: number, out: WeatherState
   for (const key of SCALARS) out[key] = a[key] + (b[key] - a[key]) * k
   for (const key of COLORS) out[key].lerpColors(a[key], b[key], k)
 }
-const states = (presets: Record<Weather, WeatherPreset>) =>
-  Object.fromEntries((Object.entries(presets) as [Weather, WeatherPreset][]).map(([k, v]) => [k, toState(v)])) as Record<Weather, WeatherState>
+const states = (presets: Record<string, WeatherPreset>) => new Map(Object.entries(presets).map(([k, v]) => [k, toState(v)]))
 // Night first, then day.
 const WINTER = [states(PRESETS), states(DAY)] as const
 const summerNight = { ...PRESETS.clear, fog: .0045, horizon: 0x314969, moon: 0xabcaff, sky: 0x92b7ff, ground: 0x554966, sunI: 1.06, fillI: .64, stars: 1, aurora: 0, cloudFloor: .45, cloudAlpha: .78 }
-const SUMMER = [toState(summerNight), toState({ ...summerNight, fog: .0021, horizon: 0xc6dbea, moon: 0xfff1dc, sky: 0x4687d2, ground: 0x66704f, sunI: 4.5, fillI: .5, cloudFloor: .5, cloudAlpha: .8 })] as const
-const STATES: Weather[] = ['clear', 'snow', 'blizzard', 'fog']
+const NIGHTS: Record<Warm, WeatherPreset> = {
+  clear:  summerNight,
+  breeze: { ...summerNight, wind: 2.2, cloudFloor: .4 },
+  rain:   { ...summerNight, fog: .0068, horizon: 0x2c3d54, moon: 0x93abcf, sky: 0x7f97bd, sunI: .7, fillI: .62, stars: 0, wind: 1.4, cloudFloor: .12, cloudAlpha: .95, rain: .55 },
+  storm:  { ...summerNight, fog: .0095, horizon: 0x243247, moon: 0x7f95b8, sky: 0x6e84a8, sunI: .5, fillI: .6, stars: 0, wind: 4.2, cloudFloor: .05, cloudAlpha: 1, rain: 1 },
+  mist:   { ...summerNight, fog: .0072, horizon: 0x3c5068, sunI: .85, stars: .6, wind: .15, cloudFloor: .5, mist: 1 },
+}
+const summerDay = { ...summerNight, fog: .0021, horizon: 0xc6dbea, moon: 0xfff1dc, sky: 0x4687d2, ground: 0x66704f, sunI: 4.5, fillI: .5, cloudFloor: .5, cloudAlpha: .8 }
+const DAYS: Record<Warm, WeatherPreset> = {
+  clear:  summerDay,
+  breeze: { ...summerDay, wind: 2.2, cloudFloor: .4 },
+  rain:   { ...summerDay, fog: .0052, horizon: 0xaab6bf, moon: 0xe6ecf0, sky: 0x8a99a8, ground: 0x5d6552, sunI: .9, fillI: .75, stars: 0, wind: 1.4, cloudFloor: .12, cloudAlpha: .95, rain: .55 },
+  storm:  { ...summerDay, fog: .0085, horizon: 0x7d8993, moon: 0xccd6de, sky: 0x66737f, ground: 0x4b5346, sunI: .4, fillI: .7, stars: 0, wind: 4.2, cloudFloor: .05, cloudAlpha: 1, rain: 1 },
+  mist:   { ...summerDay, fog: .0062, horizon: 0xd3dade, moon: 0xfff0d6, sky: 0x9db4c6, sunI: 2.2, stars: .5, wind: .15, mist: 1 },
+}
+const SUMMER = [states(NIGHTS), states(DAYS)] as const, CLEAR_NIGHT = toState(summerNight)
 const MAX_FLAKES = 16000
 const TRANSITION = 30
-const isWeather = (s: string | null): s is Weather => s !== null && (STATES as string[]).includes(s)
+const isWeather = (s: string | null): s is Weather => s !== null && ([...COLD, ...WARM] as string[]).includes(s)
 
 const params = new URLSearchParams(location.search)
 const seedParam = params.has('seed') ? Number(params.get('seed')) : Math.floor(Math.random() * 1e9)
@@ -60,11 +78,12 @@ function seeded(n: number) {
   return x - Math.floor(x)
 }
 function weatherState(step: number): Weather {
-  const first = STATES[Math.floor(seeded(0) * STATES.length)]
+  const kinds: readonly Weather[] = winter ? COLD : WARM
+  const first = kinds[Math.floor(seeded(0) * kinds.length)]
   if (step <= 0) return first
   let prev = first
   for (let i = 1; i <= step; i++) {
-    const others = STATES.filter(s => s !== prev)
+    const others = kinds.filter(s => s !== prev)
     prev = others[Math.floor(seeded(i * 3 + 1) * others.length)]
   }
   return prev
@@ -111,7 +130,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const moonAt = new T.Vector3(-82, 29, 50), sunAt = { winter: new T.Vector3(-58, 29, 77), summer: new T.Vector3(45, 70, 56) }
   const offset = moonAt.clone(), sunWay = uniform(new T.Vector3())
   const auroraTint = { sky: new T.Color(0x6ad6a6), ground: new T.Color(0x679e8d) }
-  const fog = new T.FogExp2(SUMMER[0].horizon.clone(), .0045)
+  const fog = new T.FogExp2(CLEAR_NIGHT.horizon.clone(), .0045)
   scene.fog = fog
 
   const noise = new T.DataTexture(Uint8Array.from({ length: 256 ** 2 }, () => Math.random() * 256), 256, 256, T.RedFormat)
@@ -129,7 +148,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const d = normalize(positionLocal)
   const h = max(0, d.y)
   const clear = smoothstep(.015, .22, h)
-  const skyHorizon = uniform(SUMMER[0].horizon.clone())
+  const skyHorizon = uniform(CLEAR_NIGHT.horizon.clone())
   const gradient = mix(mix(vec3(.001, .002, .013), vec3(.009, .027, .093), exp(h.mul(-4))), skyHorizon, exp(h.mul(-16)))
 
   const cell = d.mul(104)
@@ -246,12 +265,10 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   only(snowfall, true)
   scene.add(snowfall)
 
-  const { from: s0, to: s1, k: k0 } = sampleSchedule(0)
-  const cur = WINTER.map(states => {
-    const state = toState(PRESETS.snow)
-    mixState(states[weatherOverride ?? s0], states[weatherOverride ?? s1], weatherOverride ? 0 : k0, state)
-    return state
-  })
+  // The weather as it is now, by night and by day.
+  const cur = [toState(PRESETS.snow), toState(PRESETS.snow)]
+  let season = winter
+  snapNext = true
   const target = toState(PRESETS.snow), now = toState(PRESETS.snow)
   let mirrored = 0
   // Redraws what the world reflects when the light has changed enough to notice, into the same texture so no shader
@@ -262,7 +279,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     mirrored = look
     const drifted = drift.value
     if (!k) drift.value = 0
-    show(k ? now : SUMMER[0])
+    show(k ? now : CLEAR_NIGHT)
     auroraLevel.value = 0; probing.value = 1
     groundTint.value.copy(now.ground).multiplyScalar(winter ? .75 : .45)
     pmrem.fromScene(probe, 0, .1, 10, { size: 128, renderTarget: reflection })
@@ -280,15 +297,16 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     const k = daylight.value
     weatherClock += dt
     drift.value += dt * (.009 + (winter ? now.wind * .002 : 0))
-    if (winter) {
-      const { from, to, k: along } = weatherOverride ? { from: weatherOverride, to: weatherOverride, k: 0 } : sampleSchedule(weatherClock)
-      WINTER.forEach((states, i) => {
-        mixState(states[from], states[to], along, target)
-        mixState(cur[i], target, snapNext ? 1 : 1 - Math.exp(-dt * (3 / TRANSITION)), cur[i])
-      })
-      snapNext = false
-    }
-    const [dark, bright] = winter ? cur : SUMMER, sunny = sunAt[winter ? 'winter' : 'summer']
+    if (season !== winter) { season = winter; snapNext = true }
+    const forced = weatherOverride && (winter ? WINTER : SUMMER)[0].has(weatherOverride) && weatherOverride
+    const { from, to, k: along } = forced ? { from: forced, to: forced, k: 0 } : sampleSchedule(weatherClock)
+    ;(winter ? WINTER : SUMMER).forEach((states, i) => {
+      mixState(states.get(from)!, states.get(to)!, along, target)
+      mixState(cur[i], target, snapNext ? 1 : 1 - Math.exp(-dt * (3 / TRANSITION)), cur[i])
+    })
+    if (snapNext) wet.value = cur[0].rain
+    snapNext = false
+    const [dark, bright] = cur, sunny = sunAt[winter ? 'winter' : 'summer']
     mixState(dark, bright, k, now)
     zenith.value.copy(bright.sky)
     sunTint.value.copy(bright.moon)
@@ -326,6 +344,12 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     snowDrop.value = drop
     snowWind.value = wind
     windSpeed.value = now.wind
+    blow.value = Math.min(1, .12 + now.wind * .2)
+    blown.value += dt * (4 + 12 * blow.value)
+    rain.value = now.rain
+    haze.value = now.mist
+    // Everything is soaked in half a minute and dries in three.
+    wet.value = T.MathUtils.clamp(wet.value + dt * (now.rain > .05 ? now.rain / 30 : -1 / 180), 0, 1)
     snowSway.value = swayT
     snowDensity.value = now.snow
     snowSize.value = now.snowSize

@@ -907,7 +907,7 @@ document.addEventListener('visibilitychange',()=>{
 const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked&&(winter||!onGravel(v.pos.x,v.pos.z)),skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>{
   const fog=(scene.fog as T.FogExp2|null)?.density??.0046
-  const wind=winter?Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7)):0
+  const wind=Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7))
   return {wind,fog:winter?Math.min(1,Math.max(0,(fog-.0085)/.005))*(1-.75*wind):0}
 }
 

@@ -4,8 +4,9 @@ import {bounds, centreSpan, kerbOffset, outer, paint, point} from './stage.js'
 import {boxAlong} from './collide.js'
 import {hedges, inTreeData, type Tree, type TreeKind} from './trees.js'
 import * as THREE from 'three/webgpu'
-import {abs,faceDirection,float,mix,mx_noise_float,normalWorldGeometry,positionWorld,smoothstep,texture,uv,vec3,vec4,vertexColor} from 'three/tsl'
+import {abs,attribute,faceDirection,float,mix,mx_noise_float,normalWorldGeometry,positionLocal,positionWorld,sin,smoothstep,time,texture,uv,vec3,vec4,vertexColor} from 'three/tsl'
 import {frost,snow,white} from './season.js'
+import {lean,wind} from './weather.js'
 
 const tau = Math.PI * 2
 
@@ -87,6 +88,7 @@ function crown(random: () => number, kind: TreeKind, distant: boolean) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geo.setAttribute('lift', new THREE.Float32BufferAttribute(pos.filter((_, i) => i % 3 === 1).map(y => (kind === 'bush' ? .25 : 1) * Math.max(0, y / height) ** 2), 1))
   geo.setIndex(indices)
   geo.computeVertexNormals()
   return geo
@@ -559,11 +561,21 @@ export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: {
   pineBark.repeat.y = 5
   birchBark.repeat.y = 5
   const bark = [
-    new THREE.MeshLambertMaterial({ map: pineBark }),
-    new THREE.MeshLambertMaterial({ map: birchBark, color: 0xf4f6f8 }),
+    new THREE.MeshLambertNodeMaterial({ map: pineBark }),
+    new THREE.MeshLambertNodeMaterial({ map: birchBark, color: 0xf4f6f8 }),
   ]
-  const nearTrunk = new THREE.CylinderGeometry(.026, .21, 1, 7, 1, true).translate(0, .5, 0)
-  const distTrunk = new THREE.CylinderGeometry(.026, .21, 1, 5, 1, true).translate(0, .5, 0)
+  // Four lengths of trunk, so that it bends with its crown.
+  const trunk = (sides: number) => {
+    const geo = new THREE.CylinderGeometry(.026, .21, 1, sides, 4, true).translate(0, .5, 0), { position } = geo.attributes
+    geo.setAttribute('lift', new THREE.Float32BufferAttribute(Array.from({ length: position.count }, (_, i) => (.93 * position.getY(i)) ** 2), 1))
+    return geo
+  }
+  const nearTrunk = trunk(7), distTrunk = trunk(5)
+  // The needles and leaves also flutter, each by itself.
+  const bend = lean(positionLocal, attribute<'float'>('lift', 'float').mul(3.2), 1.1)
+  const flutter = sin(time.mul(6).add(positionLocal.x.mul(2.1)).add(positionLocal.y.mul(3.3))).mul(wind).mul(.07)
+  for (const m of foliage) m.positionNode = positionLocal.add(bend).add(vec3(0, flutter, 0))
+  for (const m of bark) m.positionNode = positionLocal.add(bend)
 
   const random = randomSource(81413)
   const models: Record<string, THREE.BufferGeometry> = {}

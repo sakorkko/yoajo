@@ -6,6 +6,7 @@ import {bridgeHeight,deckHeight} from './bridge.js'
 import {crossingHeight} from './crossings.js'
 import {lines,lots,type Rgb} from './roads.js'
 import roadside from './roadside.json' with {type:'json'}
+import {RUT,dim,soak} from './wetness.js'
 import {arms,bankGrid,outer,point,type ground,ring,ringEnd,routeStart,section} from './stage.js'
 
 // Every road but the main route, as three stacked layers that follow the graded ground: a grass verge at the
@@ -378,10 +379,11 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   // Distance from the wheel tracks, .78 m to each side of a lane's centre, or of the road's where it has one lane.
   const track=smoothstep(.12,.5,across.sub(lane.y.greaterThan(2.9).select(lane.y.mul(.5),0)).abs().sub(.78).abs()).oneMinus()
   const frayed=margin.sub(noise.mul(.65).add(fine.mul(.25)).add(.7).mul(rag))
-  const material=(color:T.Node<'vec3'>,roughness:T.Node<'float'>,relief?:T.Texture,repeat=1,depth=.5)=>{
+  const material=(color:T.Node<'vec3'>,roughness:T.Node<'float'>,relief?:T.Texture,repeat=1,depth=.5,muddy=0)=>{
     const m=new T.MeshStandardNodeMaterial({side:T.DoubleSide,alphaTest:.5,alphaToCoverage:true})
-    m.colorNode=color;m.roughnessNode=roughness;m.opacityNode=frayed.mul(30).add(.5).clamp()
-    if(relief)m.normalNode=normalMap(texture(relief,uv().mul(repeat)),float(depth))
+    m.opacityNode=frayed.mul(30).add(.5).clamp()
+    if(relief)soak(m,color,roughness,normalMap(texture(relief,uv().mul(repeat)),float(depth)),track.mul(RUT),muddy)
+    else{m.colorNode=color;m.roughnessNode=roughness}
     return m
   }
   // Tints are relative to the main street's asphalt, so each texture is first scaled to its brightness.
@@ -401,9 +403,9 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   const stones=texture(loose,uv().mul(4.3)).rgb.div(vec3(.402,.381,.328)).mul(.1),bed=texture(packed,uv().mul(3.1)).rgb.div(vec3(.423,.366,.305)).mul(.118)
   const crown=smoothstep(.1,.5,across.add(noise.mul(.3))).oneMinus().mul(marks.w).mul(.45)
   const lanes=mix(stones,bed,track.mul(marks.w).mul(.8).add(noise.mul(.25)).clamp()).mul(tint).mul(broad.mul(.15).add(1))
-  const gravel=material(ploughed(mix(lanes,vec3(.085,.085,.035),crown)),float(.95),grit,4.3,.8)
-  const wood=material(mix(texture(chips,uv().mul(5)).rgb.mul(2.6).mul(tint),white,snow.mul(.9)),float(1))
-  const grass=texture(turf,uv().mul(1.35)).rgb.mul(broad.mul(.2).add(noise.mul(.12)).add(.86)).mul(vec3(.82,.95,.8))
+  const gravel=material(ploughed(mix(lanes,vec3(.085,.085,.035),crown)),float(.95),grit,4.3,.8,1)
+  const wood=material(mix(texture(chips,uv().mul(5)).rgb.mul(2.6).mul(tint).mul(dim),white,snow.mul(.9)),float(1))
+  const grass=texture(turf,uv().mul(1.35)).rgb.mul(broad.mul(.2).add(noise.mul(.12)).add(.86)).mul(vec3(.82,.95,.8)).mul(dim)
   const verges=new T.MeshStandardNodeMaterial({roughness:1,side:T.DoubleSide})
   verges.colorNode=mix(mix(grass,white,snow),cover,smoothstep(-.4,.95,lane.x.add(noise.mul(.15))))
   // The plough leaves a bank along the verge, baked into `bank` so it tapers to zero across junctions.

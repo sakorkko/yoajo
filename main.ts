@@ -48,10 +48,12 @@ import {find,has,whenFound,type Secret} from './secrets.js'
 import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
-import {lighting} from './lights.js'
+import {buildingLights,lighting} from './lights.js'
 import {atmosphere,windSpeed} from './atmosphere.js'
 import {trails} from './trails.js'
+import {mirrors} from './wetness.js'
 import {createSnowFx} from './snowfx.js'
+import {createSpray} from './spray.js'
 import * as driving from './driving.js'
 import {body as felt} from './pro.js'
 import './tuning.js'
@@ -217,9 +219,10 @@ function setPaint(color:string){
 }
 car.add(bus.group)
 scene.add(car)
-const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene)
+const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene),spray=createSpray(scene)
 scene.add(person.group)
 const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving])
+const mirror=mirrors([floor.asphalt,...paving.slice(0,2)],lamps,buildingLights)
 // three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
 // disappear recompiled every material in town on a ride switch (seconds). The ride lamps stay hidden as
 // templates; this fixed pool copies the active ride's lamps every frame.
@@ -1033,10 +1036,11 @@ function render(dt:number){
   const contacts=model.contacts()
   const skidding=v.ride.smokes&&mounted&&!tuning&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
   sky.update(camera,dt);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
-  drivers.draw(v,focus)
+  drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking)
   if(!tuning)secrets(dt)
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!tuning)
+  spray(v,contacts,drivers.cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
   syncLamps()
   arrival.draw(camera,focus,scene.fog as T.FogExp2,dt,draw)
 }

@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu'
-import { cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, dot, exp, float, floor, fract, fwidth, hash as scatter, instanceIndex, length, max, mix, mod, normalize, positionLocal, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, dot, exp, float, floor, fwidth, fract, hash as scatter, instanceIndex, length, max, mix, mod, normalize, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { daylight, passTime, skylight } from './daytime.js'
 import { only, snow, winter } from './season.js'
-import { blown, mist as haze, rain, wet, wind as blow } from './weather.js'
+import { air, beam, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, wet, wind as blow } from './weather.js'
 
 // What each season's weather goes through. Clear skies are listed twice in summer, to come round twice as often.
 const COLD = ['clear', 'snow', 'blizzard', 'fog'] as const, WARM = ['clear', 'breeze', 'clear', 'rain', 'storm', 'mist'] as const
@@ -13,21 +13,23 @@ type WeatherColors = { horizon: T.Color; moon: T.Color; sky: T.Color; ground: T.
 type WeatherScalars = {
   fog: number; sunI: number; fillI: number; snow: number; snowSize: number; fall: number; wind: number
   sway: number; cloudFloor: number; stars: number; aurora: number; cloudAlpha: number; rain: number; mist: number
+  // How much of the sky heaped clouds take, 1 all of it, and how dark their bellies are.
+  pile: number; gloom: number
 }
 type WeatherPreset = WeatherScalars & { horizon: number; moon: number; sky: number; ground: number }
 type WeatherState = WeatherScalars & WeatherColors
 // Fog densities keep the road ahead legible beyond 60 m even in the thickest states
 // (at 60 m, FogExp2 .0115 retains 62% contrast and .0135 retains 52%).
 const PRESETS: Record<Cold, WeatherPreset> = {
-  clear:    { fog: .0046, horizon: 0x314e73, moon: 0xa4cbff, sky: 0x8bb2ff, ground: 0x7687ac, sunI: 1.18, fillI: .68, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .68, stars: 1.15, aurora: 1,   cloudAlpha: .55, rain: 0, mist: 0 },
-  snow:     { fog: .0062, horizon: 0x3b587c, moon: 0x9cc3ff, sky: 0x8fb3ff, ground: 0x7d8cb0, sunI: 1.12, fillI: .72, snow: .56, snowSize: .065, fall: 1.1, wind: .4,  sway: 1,   cloudFloor: .45, stars: 1,    aurora: .52, cloudAlpha: .78, rain: 0, mist: 0 },
-  blizzard: { fog: .0115, horizon: 0x3f536e, moon: 0x8ba7cf, sky: 0x8a9eb9, ground: 0x7c8aa3, sunI: .78,  fillI: .80, snow: 1,   snowSize: .082, fall: 2.9, wind: 4.2, sway: 2.4, cloudFloor: .16, stars: 0,    aurora: 0,   cloudAlpha: .94, rain: 0, mist: 0 },
-  fog:      { fog: .0135, horizon: 0x485f7c, moon: 0x93b0d4, sky: 0x94a8c4, ground: 0x8493aa, sunI: .74,  fillI: .84, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .26, stars: .08,  aurora: 0,   cloudAlpha: .92, rain: 0, mist: 0 },
+  clear:    { fog: .0046, horizon: 0x314e73, moon: 0xa4cbff, sky: 0x8bb2ff, ground: 0x7687ac, sunI: 1.18, fillI: .68, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .68, stars: 1.15, aurora: 1,   cloudAlpha: .55, rain: 0, mist: 0, pile: 0, gloom: 0 },
+  snow:     { fog: .0062, horizon: 0x3b587c, moon: 0x9cc3ff, sky: 0x8fb3ff, ground: 0x7d8cb0, sunI: 1.12, fillI: .72, snow: .56, snowSize: .065, fall: 1.1, wind: 1.3, sway: 1,   cloudFloor: .45, stars: 1,    aurora: .52, cloudAlpha: .78, rain: 0, mist: 0, pile: 0, gloom: 0 },
+  blizzard: { fog: .0115, horizon: 0x3f536e, moon: 0x8ba7cf, sky: 0x8a9eb9, ground: 0x7c8aa3, sunI: .78,  fillI: .80, snow: 1,   snowSize: .082, fall: 2.9, wind: 4.2, sway: 2.4, cloudFloor: .16, stars: 0,    aurora: 0,   cloudAlpha: .94, rain: 0, mist: 0, pile: 1, gloom: .3 },
+  fog:      { fog: .0135, horizon: 0x485f7c, moon: 0x93b0d4, sky: 0x94a8c4, ground: 0x8493aa, sunI: .74,  fillI: .84, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .26, stars: .08,  aurora: 0,   cloudAlpha: .92, rain: 0, mist: 0, pile: 0, gloom: 0 },
 }
 // The same weather by day: "moon" is the sun, "sky" also the colour overhead, and "stars" how clearly the sun shows.
 const DAY: Record<Cold, WeatherPreset> = {
   clear:    { ...PRESETS.clear,    fog: .0026, horizon: 0xe9e4dd, moon: 0xffc488, sky: 0x7fabda, ground: 0xd6d3d2, sunI: 5.8, fillI: .25, stars: 1,   cloudFloor: .58, cloudAlpha: .7 },
-  snow:     { ...PRESETS.snow,     fog: .0046, horizon: 0xcbd3da, moon: 0xffe3c0, sky: 0x9fb2c6, ground: 0xb9c4d0, sunI: 1.5, fillI: .5, stars: .35, cloudFloor: .3 },
+  snow:     { ...PRESETS.snow,     fog: .0046, horizon: 0xcbd3da, moon: 0xffe3c0, sky: 0x9fb2c6, ground: 0xb9c4d0, sunI: 1.5, fillI: .5, stars: .35, cloudFloor: .3, pile: .85, gloom: .1 },
   blizzard: { ...PRESETS.blizzard, fog: .0108, horizon: 0xc3cad1, moon: 0xe9edf2, sky: 0xaeb8c3, ground: 0xb4bdc8, sunI: .5,  fillI: .5 },
   fog:      { ...PRESETS.fog,      fog: .0112, horizon: 0xcdd3d7, moon: 0xfff0dc, sky: 0xb4bec8, ground: 0xb9c1c9, sunI: .7,  fillI: .5, stars: .12 },
 }
@@ -43,20 +45,20 @@ const mixState = (a: WeatherState, b: WeatherState, k: number, out: WeatherState
 const states = (presets: Record<string, WeatherPreset>) => new Map(Object.entries(presets).map(([k, v]) => [k, toState(v)]))
 // Night first, then day.
 const WINTER = [states(PRESETS), states(DAY)] as const
-const summerNight = { ...PRESETS.clear, fog: .0045, horizon: 0x314969, moon: 0xabcaff, sky: 0x92b7ff, ground: 0x554966, sunI: 1.06, fillI: .64, stars: 1, aurora: 0, cloudFloor: .45, cloudAlpha: .78 }
+const summerNight = { ...PRESETS.clear, fog: .0045, horizon: 0x314969, moon: 0xabcaff, sky: 0x92b7ff, ground: 0x554966, sunI: 1.06, fillI: .64, stars: 1, aurora: 0, cloudFloor: .45, cloudAlpha: .78, pile: 0, gloom: 0 }
 const NIGHTS: Record<Warm, WeatherPreset> = {
   clear:  summerNight,
-  breeze: { ...summerNight, wind: 2.2, cloudFloor: .4 },
-  rain:   { ...summerNight, fog: .0068, horizon: 0x2c3d54, moon: 0x93abcf, sky: 0x7f97bd, sunI: .7, fillI: .62, stars: 0, wind: 1.4, cloudFloor: .12, cloudAlpha: .95, rain: .55 },
-  storm:  { ...summerNight, fog: .0095, horizon: 0x243247, moon: 0x7f95b8, sky: 0x6e84a8, sunI: .5, fillI: .6, stars: 0, wind: 4.2, cloudFloor: .05, cloudAlpha: 1, rain: 1 },
+  breeze: { ...summerNight, wind: 2.2, cloudFloor: .6, pile: .5, gloom: .1 },
+  rain:   { ...summerNight, fog: .0068, horizon: 0x2c3b50, moon: 0x93abcf, sky: 0x7f97bd, sunI: .6, fillI: .58, stars: 0, wind: 1.4, pile: 1, gloom: .5, rain: .55 },
+  storm:  { ...summerNight, fog: .0095, horizon: 0x222d3d, moon: 0x7f95b8, sky: 0x687d9f, sunI: .35, fillI: .5, stars: 0, wind: 4.2, pile: 1, gloom: 1, rain: 1 },
   mist:   { ...summerNight, fog: .0072, horizon: 0x3c5068, sunI: .85, stars: .6, wind: .15, cloudFloor: .5, mist: 1 },
 }
 const summerDay = { ...summerNight, fog: .0021, horizon: 0xc6dbea, moon: 0xfff1dc, sky: 0x4687d2, ground: 0x66704f, sunI: 4.5, fillI: .5, cloudFloor: .5, cloudAlpha: .8 }
 const DAYS: Record<Warm, WeatherPreset> = {
   clear:  summerDay,
-  breeze: { ...summerDay, wind: 2.2, cloudFloor: .4 },
-  rain:   { ...summerDay, fog: .0052, horizon: 0xaab6bf, moon: 0xe6ecf0, sky: 0x8a99a8, ground: 0x5d6552, sunI: .9, fillI: .75, stars: 0, wind: 1.4, cloudFloor: .12, cloudAlpha: .95, rain: .55 },
-  storm:  { ...summerDay, fog: .0085, horizon: 0x7d8993, moon: 0xccd6de, sky: 0x66737f, ground: 0x4b5346, sunI: .4, fillI: .7, stars: 0, wind: 4.2, cloudFloor: .05, cloudAlpha: 1, rain: 1 },
+  breeze: { ...summerDay, sky: 0x3b7ccb, wind: 2.2, cloudFloor: .62, pile: .5, gloom: .1 },
+  rain:   { ...summerDay, fog: .0052, horizon: 0xaab5bc, moon: 0xe6ecf0, sky: 0x84929f, ground: 0x59614f, sunI: .8, fillI: .7, stars: 0, wind: 1.4, pile: 1, gloom: .5, rain: .55 },
+  storm:  { ...summerDay, fog: .008, horizon: 0x7c8689, moon: 0xb9c5cc, sky: 0x55626e, ground: 0x3d443a, sunI: .3, fillI: .6, stars: 0, wind: 4.2, pile: 1, gloom: 1, rain: 1 },
   mist:   { ...summerDay, fog: .0062, horizon: 0xd3dade, moon: 0xfff0d6, sky: 0x9db4c6, sunI: 2.2, stars: .5, wind: .15, mist: 1 },
 }
 const SUMMER = [states(NIGHTS), states(DAYS)] as const, CLEAR_NIGHT = toState(summerNight)
@@ -101,7 +103,7 @@ function sampleSchedule(t: number): { from: Weather, to: Weather, k: number } {
     }
     acc += dur; step++
   }
-  return { from: 'snow', to: 'snow', k: 0 }
+  return { from: 'clear', to: 'clear', k: 0 }
 }
 
 // Test hooks: force weather or aurora state (pass null to restore automatic cycling).
@@ -133,18 +135,8 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const fog = new T.FogExp2(CLEAR_NIGHT.horizon.clone(), .0045)
   scene.fog = fog
 
-  const noise = new T.DataTexture(Uint8Array.from({ length: 256 ** 2 }, () => Math.random() * 256), 256, 256, T.RedFormat)
-  noise.wrapS = noise.wrapT = T.RepeatWrapping
-  noise.magFilter = T.LinearFilter
-  noise.minFilter = T.LinearMipmapLinearFilter
-  noise.generateMipmaps = true
-  noise.needsUpdate = true
   const drift = uniform(0), auroraTime = uniform(0), auroraLevel = uniform(0)
   const cloudFloor = uniform(.45), cloudAlpha = uniform(.78), starVis = uniform(1)
-  const noiseAt = (p: T.Node<'vec2'>) => {
-    const i = floor(p), f = fract(p)
-    return texture(noise, i.add(f.mul(f).mul(f.mul(-2).add(3))).add(.5).div(256)).r
-  }
   const d = normalize(positionLocal)
   const h = max(0, d.y)
   const clear = smoothstep(.015, .22, h)
@@ -202,7 +194,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const disc = smoothstep(limb.negate().add(.017), limb.add(.017), dist).oneMinus()
   const moon = disc.mul(vec3(1, 1.09, 1.2)).mul(noiseAt(d.xz.mul(360)).mul(.68).add(.72)).mul(starVis.mul(.85).add(.15))
 
-  const flow = d.xz.div(h.add(.09)).mul(vec2(1.7, 4.1)).add(vec2(drift, 0))
+  const flow = d.xz.div(h.add(.09)).mul(vec2(1.7, 4.1)).sub(vec2(drift, 0))
   const p = flow.add(vec2(0, noiseAt(flow.mul(.56)).mul(1.6)))
   const mist = noiseAt(p).mul(.48).add(noiseAt(p.mul(2.15)).mul(.28)).add(noiseAt(p.mul(4.6)).mul(.16)).add(noiseAt(p.mul(10.2)).mul(.08))
   const veil = smoothstep(cloudFloor, cloudFloor.add(.39), mist).mul(smoothstep(.01, .14, h))
@@ -217,10 +209,36 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const puff = mix(skyHorizon, vec3(1), .55).mul(mix(1, .86, veil)).add(sunTint.mul(starVis).mul(exp(toSun.mul(-4)).mul(.3)))
   const daySky = mix(blue, puff, veil.mul(cloudAlpha))
 
+  // Heaped clouds, over the streaks: a few white ones in a breeze, and closed into a dark, lumpy ceiling in rain and storm.
+  // `pile` lowers the level they show above, so that they gather and merge as the weather turns.
+  const pile = uniform(0), dark = gloom
+  const spread = d.xz.div(h.add(.16)).mul(1.7).sub(vec2(drift.mul(1.6), 0))
+  const bend = noiseAt(spread.mul(.55).add(37))
+  const lump = spread.add(vec2(bend.mul(.8), bend.mul(1.2)))
+  const broad = (at: T.Node<'vec2'>) => noiseAt(at).mul(.6).add(noiseAt(at.mul(2.1).add(5)).mul(.4))
+  const body = broad(lump), heap = body.mul(.68).add(noiseAt(lump.mul(4.7).add(vec2(0, drift))).mul(.2)).add(noiseAt(lump.mul(10.3)).mul(.12))
+  const level = mix(.95, .02, pile), heaped = smoothstep(level, level.add(.11), heap).mul(smoothstep(.0, .09, h)).mul(smoothstep(0, .05, pile))
+  // Brighter where the cloud thins out towards the light, darker under its thick middle.
+  const lightAt = mix(vec2(moonAt.x, moonAt.z).mul(.0104), sunWay.xz, daylight)
+  const facing = clamp(body.sub(broad(lump.add(lightAt.mul(.35)))).mul(2.6), -.5, .5)
+  const thick = smoothstep(level.add(.06), level.add(mix(.42, .75, pile)), heap)
+  const crown = mix(mix(skyHorizon, vec3(.03, .045, .08), .45).add(shine.mul(exp(dist.mul(-3)).mul(.22)).mul(dark.oneMinus())), mix(skyHorizon, vec3(1), dark.mul(-1.6).add(.8).max(0)), daylight)
+  const belly = mix(skyHorizon.mul(mix(.5, .2, dark)), mix(zenith, skyHorizon, mix(.85, .1, dark)).mul(mix(.7, .42, dark)), daylight)
+  const underside = mix(crown, belly, clamp(thick.mul(mix(.75, 1, pile)).sub(facing.mul(mix(1.3, .5, dark))), 0, 1))
+  // Under a closed ceiling the far edge of the sky stays light.
+  const ceiling = mix(underside, skyHorizon, exp(h.mul(-11)).mul(pile))
+  // Lightning lights the clouds from inside, most where it strikes.
+  const lit = vec3(.6, .7, 1).mul(flash).mul(exp(length(d.sub(flashWay)).mul(-2.4)).mul(1.1).add(.06)).mul(heap.mul(1.5).add(.1)).mul(smoothstep(0, .12, h))
+
+  // A rainbow stands opposite the sun. The summer sun is too high for one, so its centre is raised.
+  const bow = uniform(0), bowWay = uniform(new T.Vector3(0, 0, 1))
+  const hue = acos(clamp(dot(d, bowWay), -1, 1)).sub(.7).div(.052)
+  const ringOf = (at: number) => exp(hue.sub(at).mul(hue.sub(at)).mul(-16))
+  const rainbow = vec3(ringOf(.85).add(ringOf(-.02).mul(.3)), ringOf(.52).mul(.85), ringOf(.18)).mul(.2).add(smoothstep(.1, -.6, hue).mul(.035)).mul(bow).mul(smoothstep(.01, .1, h))
+
   const material = new T.MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
-  material.colorNode = mix(
-    mix(gradient.add(stars).add(aurora).add(halo).add(moon), cloud, veil.mul(cloudAlpha)),
-    mix(daySky, groundTint, smoothstep(.02, -.06, d.y).mul(probing)), daylight)
+  const open = mix(mix(gradient.add(stars).add(aurora).add(halo).add(moon), cloud, veil.mul(cloudAlpha)), daySky, daylight)
+  material.colorNode = mix(mix(open, ceiling, heaped).add(lit).add(rainbow), groundTint, smoothstep(.02, -.06, d.y).mul(probing).mul(daylight))
   // Rotate the cube with the camera but never translate it, and pin it to the far plane.
   const onScreen = cameraProjectionMatrix.mul(vec4(cameraViewMatrix.mul(vec4(positionLocal, 0)).xyz, 1))
   material.vertexNode = renderer.reversedDepthBuffer ? onScreen.mul(vec4(1, 1, 0, 1)) : onScreen.xyww
@@ -243,22 +261,34 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   Object.assign(sun.shadow.camera, { near: 1, far: 185 })
   sun.shadow.normalBias = .035
   sun.shadow.bias = -.00022
+  // On a breezy day the shadows of the clouds slide over the land, some 150 m across.
+  const sunlight = uniform(new T.Color()), dapple = uniform(0)
+  const shaded = smoothstep(.42, .62, noiseAt(positionWorld.xz.sub(vec2(blown.mul(.9), 0)).div(150))).mul(dapple).oneMinus()
+  Object.assign(sun, { colorNode: sunlight.mul(shaded) })
   const fill = new T.HemisphereLight(0x92b7ff, 0x554966, .64)
   scene.add(sun, sun.target, fill)
 
   // Falling snow: fixed GPU pool driven purely by uniforms (no reallocation, no per-frame uploads).
   // Inactive flakes collapse to scale 0; phase uniforms integrate smoothly so speed changes never jump.
   const snowDensity = uniform(.56), snowSize = uniform(.065), snowAlpha = uniform(1)
-  const snowDrop = uniform(0), snowWind = uniform(0), snowSway = uniform(0)
+  const snowDrop = uniform(0), snowWind = uniform(0), snowSway = uniform(0), rushing = uniform(new T.Vector3())
   const flakes = new T.SpriteNodeMaterial({ transparent: true, depthWrite: false })
-  const box = vec3(70, 36, 70), flake = vec3(scatter(instanceIndex), scatter(instanceIndex.add(65537)), scatter(instanceIndex.add(131071)))
+  const box = vec3(54, 26, 54), flake = vec3(scatter(instanceIndex), scatter(instanceIndex.add(65537)), scatter(instanceIndex.add(131071)))
   const sway = snowSway.mul(flake.y.mul(.6).add(.5)).add(flake.x.mul(6.28))
-  const fall = vec3(sin(sway).mul(.5).add(snowWind), snowDrop.mul(flake.z.mul(.5).add(.9)).negate(), cos(sway).mul(.5))
-  flakes.positionNode = mod(flake.mul(box).add(fall).sub(cameraPosition), box).sub(box.mul(.5)).add(cameraPosition)
+  const fall = vec3(sin(sway).mul(.5).add(snowWind.mul(flake.y.mul(.35).add(.85))), snowDrop.mul(flake.z.mul(.5).add(.9)).negate(), cos(sway).mul(.5))
+  const beside = mod(flake.mul(box).add(fall).sub(cameraPosition), box).sub(box.mul(.5)), flakeAt = beside.add(cameraPosition)
+  flakes.positionNode = flakeAt
+  // A flake smears along its way across the picture while the shutter is open. `rushing` is how the air moves past the camera.
+  const seen = cameraViewMatrix.mul(vec4(beside, 0)).xyz, past = cameraViewMatrix.mul(vec4(rushing, 0)).xyz
+  const smear = past.xy.sub(seen.xy.mul(past.z).div(seen.z.min(-.5))).mul(.014)
   const active = float(instanceIndex).lessThan(snowDensity.mul(MAX_FLAKES)).select(1, 0)
-  flakes.scaleNode = snowSize.mul(active)
-  flakes.colorNode = vec3(.72, .78, .88)
-  flakes.opacityNode = smoothstep(.5, .2, length(uv().sub(.5))).mul(snowAlpha)
+  // Mostly small ones, and now and then a big clump.
+  const grain = snowSize.mul(flake.x.mul(flake.x).mul(flake.x).mul(1.1).add(.5)).mul(active), long = length(smear).min(.9)
+  flakes.scaleNode = vec2(grain.add(long.mul(active)), grain)
+  flakes.rotationNode = atan(smear.y, smear.x)
+  const away = length(beside)
+  flakes.colorNode = air.rgb.add(beam(flakeAt)).min(1.1)
+  flakes.opacityNode = smoothstep(.5, .08, length(uv().sub(.5))).mul(snowAlpha).mul(grain.div(grain.add(long)).pow(.6)).mul(smoothstep(.5, 2.4, away)).mul(smoothstep(27, 20, away))
   const snowfall = new T.Sprite(flakes)
   snowfall.count = MAX_FLAKES
   snowfall.frustumCulled = false
@@ -274,29 +304,34 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   // Redraws what the world reflects when the light has changed enough to notice, into the same texture so no shader
   // changes. At night it is always the summer sky the game started with.
   function mirror(k: number) {
-    const look = k && k * (1 + +winter + now.sky.r + now.sky.b + now.sunI + now.cloudAlpha)
+    const look = k && k * (1 + +winter + now.sky.r + now.sky.b + now.sunI + now.cloudAlpha - now.gloom)
     if (Math.abs(look - mirrored) < (k % 1 ? .4 : .05) && (k || !mirrored)) return
     mirrored = look
-    const drifted = drift.value
+    const drifted = drift.value, flashed = flash.value
+    flash.value = bow.value = 0
     if (!k) drift.value = 0
     show(k ? now : CLEAR_NIGHT)
     auroraLevel.value = 0; probing.value = 1
     groundTint.value.copy(now.ground).multiplyScalar(winter ? .75 : .45)
     pmrem.fromScene(probe, 0, .1, 10, { size: 128, renderTarget: reflection })
-    probing.value = 0; drift.value = drifted
+    probing.value = 0; drift.value = drifted; flash.value = flashed
   }
   function show(state: WeatherState) {
     cloudFloor.value = state.cloudFloor
     cloudAlpha.value = state.cloudAlpha
     starVis.value = state.stars
+    pile.value = state.pile
+    gloom.value = state.gloom
     skyHorizon.value.copy(state.horizon)
   }
+  const FLASH = new T.Color(.55, .66, 1), NIGHT_AIR = new T.Color(.2, .25, .37), DAY_AIR = new T.Color(.76, .81, .89)
+  const eye = new T.Vector3(), pace = new T.Vector3()
   let drop = 0, wind = 0, swayT = 0
   function update(camera: T.Camera, dt: number) {
     passTime(dt)
     const k = daylight.value
     weatherClock += dt
-    drift.value += dt * (.009 + (winter ? now.wind * .002 : 0))
+    drift.value += dt * (.009 + Math.max(0, now.wind - .4) * .0035)
     if (season !== winter) { season = winter; snapNext = true }
     const forced = weatherOverride && (winter ? WINTER : SUMMER)[0].has(weatherOverride) && weatherOverride
     const { from, to, k: along } = forced ? { from: forced, to: forced, k: 0 } : sampleSchedule(weatherClock)
@@ -311,7 +346,12 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     zenith.value.copy(bright.sky)
     sunTint.value.copy(bright.moon)
     sunWay.value.copy(sunny).normalize()
+    bowWay.value.set(-sunny.x, -Math.hypot(sunny.x, sunny.z) * .38, -sunny.z).normalize()
     mirror(k)
+    // It shows while the land is still wet and the sun is out again.
+    bow.value = winter ? 0 : k * T.MathUtils.smoothstep(wet.value, .5, .9) * T.MathUtils.smoothstep(now.stars, .3, .9) * (1 - T.MathUtils.smoothstep(now.rain, .02, .2))
+    const flashing = flash.value
+    now.horizon.lerp(FLASH, flashing * .16)
     show(now)
     const at = auroraTimeOverride ?? weatherClock
     auroraTime.value = at
@@ -328,18 +368,26 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
       sun.shadow.camera.updateProjectionMatrix()
     }
-    sun.color.copy(lamp.moon)
-    sun.intensity = lamp.sunI * Math.abs(1 - 2 * k)
+    sunlight.value.copy(lamp.moon).multiplyScalar(lamp.sunI * Math.abs(1 - 2 * k))
+    // Only separate clouds cast shadows one can tell apart.
+    dapple.value = winter ? 0 : .72 * k * T.MathUtils.smoothstep(now.pile, .1, .5) * (1 - T.MathUtils.smoothstep(now.pile, .55, .85))
     fill.color.copy(now.sky)
     fill.groundColor.copy(now.ground)
     if (strength > 0) {
       fill.color.lerp(auroraTint.sky, strength * .16)
       fill.groundColor.lerp(auroraTint.ground, strength * .1)
     }
-    fill.intensity = now.fillI
+    fill.color.lerp(FLASH, flashing * .6)
+    fill.intensity = now.fillI + flashing * (1.5 - .5 * k)
+    air.value.lerpColors(NIGHT_AIR, DAY_AIR, k).multiplyScalar(1 - .4 * now.gloom * k).lerp(FLASH, flashing * .5)
     skylight.value.lerpColors(bright.horizon, bright.sky, .4).multiplyScalar(.6 * k)
     drop += dt * now.fall
-    wind += dt * now.wind
+    wind += dt * now.wind * 1.7
+    if (dt) pace.subVectors(camera.position, eye).divideScalar(dt)
+    eye.copy(camera.position)
+    // A jump of the camera is no speed.
+    if (pace.length() > 90) pace.set(0, 0, 0)
+    rushing.value.lerp(pace.set(now.wind * 1.7 - pace.x, -now.fall - pace.y, -pace.z), 1 - Math.exp(-dt * 12))
     swayT += dt * now.sway
     snowDrop.value = drop
     snowWind.value = wind

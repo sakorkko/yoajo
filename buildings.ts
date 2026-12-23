@@ -386,7 +386,7 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
     const road=nearest(cx,cz)
     const [rx,rz]=road.position!
     const close=road.distance<150
-    const key=`${Math.floor(cx/300)}:${Math.floor(cz/300)}`
+    const key=`${Math.floor(cx/600)}:${Math.floor(cz/600)}`
     if(!chunks.has(key))chunks.set(key,{surfaces:new Map(),trim:[]})
     chunk=chunks.get(key)!
     const groundMin=Math.min(...points.map(([x,z])=>altitude(x,z)-drop.land))

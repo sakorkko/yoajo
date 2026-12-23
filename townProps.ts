@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { diffuseColor, normalGeometry, positionGeometry, vec3 } from 'three/tsl'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paint, heading, junctions, point, centre, centreSpan, crossings, island, kerbOffset, outer, rural, ringEnd, ring, arms, polar, splitterWidth } from './stage.js'
 import { altitude } from './elevation.js'
 import { drop } from './levels.js'
@@ -397,8 +398,16 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
       if (i) for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; index.push(base + k, base + n, base + k - 4, base + n, base + n - 4, base + k - 4) }
     }
   }
+  function lay(geometry: THREE.BufferGeometry, material: THREE.Material) {
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.receiveShadow = true
+    only(mesh, false)
+    scene.add(mesh)
+  }
+  // The bars of all zebras, which make one mesh.
+  const bars: THREE.BufferGeometry[] = []
   // A patch of road paint following the surface: u runs across from `left` to `right`, v along from `from` to `to`.
-  function decal(from: number, to: number, left: number, right: number, material: THREE.Material) {
+  function decal(from: number, to: number, left: number, right: number) {
     const vertices: number[] = [], uvs: number[] = [], indices: number[] = []
     const rows = Math.ceil(Math.abs(to - from)) * 2, flip = (to - from) * (right - left) < 0
     for (let row = 0; row <= rows; row++) {
@@ -415,10 +424,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
     geometry.setIndex(indices)
     geometry.computeVertexNormals()
-    const mesh = new THREE.Mesh(geometry, material)
-    mesh.receiveShadow = true
-    only(mesh, false)
-    scene.add(mesh)
+    return geometry
   }
 
   // One bar of a zebra on a side road, from its corners two by two.
@@ -428,9 +434,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2))
     geometry.setIndex([0, 1, 2, 1, 3, 2])
     geometry.computeVertexNormals()
-    const mesh = new THREE.Mesh(geometry, zebra)
-    only(mesh, false)
-    scene.add(mesh)
+    bars.push(geometry)
   }
 
   // A keep-right sign over a striped reflector post, facing local +z.
@@ -444,8 +448,8 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
   // Zebra bars 0.5 m wide on a 1 m pitch, 3 m long; around a refuge island they run from the island to each kerb.
   function crosswalk(s: number) {
     const refuge = island(s), splitter = s > ringEnd - 30
-    const bars = refuge ? [1.55, 2.55, 3.55, 4.55].flatMap(o => [o + refuge - 1, 1 - o - refuge]).filter(o => Math.abs(o) + 0.25 < kerbOffset(s, Math.sign(o))) : [-3, -2, -1, 0, 1, 2, 3]
-    for (const [i, o] of bars.entries()) decal(i % 2 ? s + 1.5 : s - 1.5, i % 2 ? s - 1.5 : s + 1.5, o - 0.25, o + 0.25, zebra)
+    const offsets = refuge ? [1.55, 2.55, 3.55, 4.55].flatMap(o => [o + refuge - 1, 1 - o - refuge]).filter(o => Math.abs(o) + 0.25 < kerbOffset(s, Math.sign(o))) : [-3, -2, -1, 0, 1, 2, 3]
+    for (const [i, o] of offsets.entries()) bars.push(decal(i % 2 ? s + 1.5 : s - 1.5, i % 2 ? s - 1.5 : s + 1.5, o - 0.25, o + 0.25))
 
     for (const side of [-1, 1]) {
       const kerb = kerbOffset(s, side)
@@ -663,7 +667,8 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     model(models.bench, 0, 0)
     model(models['litter-bin'], 0.04, -1.34)
   }
-  decal(ringEnd - 27, ringEnd - 23.5, 0.9, 3.3, rinse(new THREE.MeshStandardNodeMaterial({ map: giveWay(), alphaTest: 0.5, roughness: 0.9 })))
+  lay(decal(ringEnd - 27, ringEnd - 23.5, 0.9, 3.3), rinse(new THREE.MeshStandardNodeMaterial({ map: giveWay(), alphaTest: 0.5, roughness: 0.9 })))
+  lay(mergeGeometries(bars), zebra)
 
   const line = new THREE.MeshStandardNodeMaterial({ color: 0x1b1e20, roughness: 0.73, side: THREE.DoubleSide })
   line.positionNode = swinging()

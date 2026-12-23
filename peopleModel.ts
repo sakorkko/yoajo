@@ -9,9 +9,9 @@ import {lampAt,lampDir} from './lights.js'
 
 // The townspeople's bodies: one jointed figure and one dog, each a single instanced mesh posed in the vertex stage.
 // A figure carries every garment there is; a bit per garment says which of them someone wears, and the rest shrink to nothing.
-enum Limb {body,legL,legR,armL,armR,head}
-enum Dye {plain,coat,trousers,hat,skin,hair,reflector}
-enum Kit {always,winter,summer,pompom,longHair,backpack,vest,shorts,longs,bag,leash,fur,beard,hood,umbrella}
+export enum Limb {body,legL,legR,armL,armR,head}
+export enum Dye {plain,coat,trousers,hat,skin,hair,reflector}
+export enum Kit {always,winter,summer,pompom,longHair,backpack,vest,shorts,longs,bag,leash,fur,beard,hood,umbrella}
 
 // `axis` is a line, from one point to another, that the part folds in on as an umbrella does.
 type Part={limb?:Limb,dye?:Dye,kit?:Kit,color?:number,axis?:[T.Vector3,T.Vector3]}
@@ -47,7 +47,8 @@ const box=(w:number,h:number,d:number,x:number,y:number,z:number)=>new T.BoxGeom
 // A turned shape from [radius, height] pairs, bottom up.
 const turned=(profile:[number,number][],x=0,z=0,depth=1,sides=12)=>new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),sides).scale(1,1,depth).translate(x,0,z)
 
-function figure(other:Kit){
+/** The figure standing at the origin, facing -z, without what is worn in the `other` season. */
+export function figure(other:Kit){
   // Umbrellas are for the summer's rain.
   const {add,geometry}=builder(person,other,...other===Kit.summer?[Kit.umbrella]:[])
   // Trunk: a quilted parka to mid-thigh, or a T-shirt over the hips.

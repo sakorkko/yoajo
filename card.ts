@@ -3,9 +3,9 @@ import {t} from './i18n.js'
 import {winter} from './season.js'
 
 const [W,H]=[1280,720]
-export const stamp=()=>{
-  const d=new Date(),p=(n:number)=>String(n).padStart(2,'0')
-  return `yoajo-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`
+export const stamp=(d=new Date(),kind='png')=>{
+  const p=(n:number)=>String(n).padStart(2,'0')
+  return `yoajo-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${kind}`
 }
 export function download(blob:Blob,name:string){
   const url=URL.createObjectURL(blob),a=document.createElement('a')

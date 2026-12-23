@@ -69,7 +69,7 @@ surrounds = gloss(_skin | intersect(_sideBand) | cut(_doorGlass) | cut(_quarterG
 cowl = rubber(_skin | intersect(_cowl) | move(0,0,-5))
 # Transmissive glass: blended glass sorts badly as one mesh, and transmission keeps full-strength reflections.
 _panes = _doorGlass | add(_quarterGlass) | add(_screenF) | add(_screenR)
-windows = _skin | intersect(_panes) | smooth(50,weighted=false) | mat("laminated",color=(.4,.45,.48),transmission=1,ior=1.5,roughness=.02)
+windows = _skin | intersect(_panes) | smooth(50,weighted=false) | mat("laminated",color=(.62,.67,.69),transmission=1,ior=1.5,roughness=.02)
 waistRails = gloss(both(tube([(738,600,893),(735,440,900),(732,0,912),(731,-300,918),(729,-560,924),(727,-800,928),(724,-1040,932)],r=5)))
 
 # Bumpers: plan outlines lofted from the bottom up. d is the reach on the centreline, w the half width at the arches.

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { abs, mix, normalView, positionGeometry, sin, smoothstep, time, uniform, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { createDriver, type Seat } from './driver.js'
 import { batchTree } from './models.js'
 import { bonnetOrChase, chase, followWheels, liftOf, turnWheels, tyres, wheelie, type RideModel } from './rideModel.js'
 
@@ -44,6 +45,11 @@ function batchMeshes(group: THREE.Group) {
 // pivot at the hubs. Plates sit on each model's rear recess, in glb space.
 const plates = { r32: [0, .484, 2.242], w124: [0, .728, 2.482], felicia: [0, .706, 1.856] } as const
 const frontPlates = { r32: undefined, w124: [0, .428, -2.17], felicia: [0, .428, -1.992] } as const
+const seats: Record<keyof typeof plates, Seat> = {
+  r32: { hips: [.345, .46, -.08], wheel: [.375, .85, -.165] },
+  w124: { hips: [-.37, .5, .06], wheel: [-.37, .88, -.3] },
+  felicia: { hips: [-.335, .5, -.06], wheel: [-.335, .85, -.42] },
+}
 const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
 const paint = new THREE.MeshPhysicalMaterial({
   roughness: .23, metalness: .36, clearcoat: 1, clearcoatRoughness: .105, envMapIntensity: 1.45,
@@ -76,7 +82,8 @@ const plume = new THREE.ConeGeometry(1, 1, 20, 8, true).rotateX(Math.PI / 2).tra
 export function createCar(model: keyof typeof plates, group: THREE.Group): RideModel {
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)
-  batchTree(group, swaps, new Set(wheels))
+  const { group: seated, phone, update } = createDriver(group, seats[model])
+  batchTree(group, swaps, new Set([...wheels, seated]))
   for (const wheel of wheels) {
     batchTree(wheel, swaps)
     wheel.rotation.order = 'YXZ'
@@ -118,11 +125,12 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     return mesh
   })
   return {
-    group, setPaint, contacts: tyres(wheels, .21),
+    group, phone, setPaint, contacts: tyres(wheels, .21),
     animate(v, frame) {
       burning.value = THREE.MathUtils.damp(burning.value, +(v.boost && frame.mounted), 14, frame.dt)
       for (const mesh of flames) mesh.visible = burning.value > .02
       turnWheels(wheels, v, frame, wheels[0].position.y)
+      update(v.steer, frame.mounted)
       wheelie(group, wheels[2].position, liftOf(v) * .215)
     },
     camera: bonnetOrChase(),

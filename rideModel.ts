@@ -19,6 +19,8 @@ export type RideModel={
   // Where it touches the ground now: the front pair first, then whatever drives it and throws snow.
   contacts():Contact[]
   setPaint?(color:T.ColorRepresentation):void
+  // Gives the driver a phone to hold to the ear for a speed camera's picture, and takes it away.
+  phone?(held:boolean):void
 }
 
 export const tyres=(wheels:T.Object3D[],width:number)=>()=>wheels.map(({position:{x,z}}):Contact=>[x,z,width,TYRE])

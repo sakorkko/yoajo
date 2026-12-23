@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {clear,createDriver,line} from './driver.js'
 import {tractorAt} from './farm.js'
 import {batchTree,scultaMaterial,type models} from './models.js'
 import {chase,followWheels,tyres,type RideModel} from './rideModel.js'
@@ -32,8 +33,10 @@ const about=([a,b]:Point,[p,q]:Point,angle:number):Point=>{
 export function createTractor(group:T.Group,brakes:T.Material):RideModel{
   const part=(name:string)=>group.getObjectByName(name)!
   const wheels=['wheel_fl','wheel_fr','wheel_rl','wheel_rr'].map(part),[arms,bucket,liftRam,liftRod,tipRam,tipRod]=['arms','bucket','lift_ram','lift_rod','tilt_ram','tilt_rod'].map(part)
+  const {group:seated,phone,update}=createDriver(group,{hips:[0,1.68,.5],wheel:[0,1.98,.05]})
   const moving=new Set([...wheels,arms,bucket,liftRam,liftRod,tipRam,tipRod])
-  batchTree(group,{tail:brakes,lens:new T.MeshBasicMaterial({color:0xffefd2,toneMapped:false})},moving)
+  batchTree(group,{tail:brakes,lens:new T.MeshBasicMaterial({color:0xffefd2,toneMapped:false}),glass:clear},new Set([...moving,seated]))
+  line(group)
   for(const o of moving)batchTree(o,{})
   for(const [parent,child] of [[liftRam,liftRod],[tipRam,tipRod],[arms,bucket],[arms,tipRam]])parent.attach(child)
   for(const wheel of wheels)wheel.rotation.order='YXZ'
@@ -52,8 +55,9 @@ export function createTractor(group:T.Group,brakes:T.Material):RideModel{
   const contacts=tyres(wheels,.46)
   let raised=0
   return {
-    group,contacts,
+    group,phone,contacts,
     animate(v,{travelled,mounted,input,dt}){
+      update(v.steer,mounted)
       wheels.forEach((wheel,i)=>wheel.rotation.x-=travelled/(i>1?.85:.65))
       wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.52
       raised=damp(raised,mounted?input.shift?.95:.2:0,2.2,dt)

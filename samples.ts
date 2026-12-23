@@ -75,11 +75,8 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   const gain = (to: AudioNode, level = 0) => { const g = node(audio.createGain(), to); g.gain.value = level; return g }
 
   const master = gain(out)
-  // Fog muffles the world as it does the vehicles; the compressor keeps stacked layers off the ceiling.
-  const fog = node(audio.createBiquadFilter(), master)
-  fog.frequency.value = 18000
-  fog.Q.value = .55
-  const mix = node(audio.createDynamicsCompressor(), fog)
+  // Keeps stacked layers off the ceiling.
+  const mix = node(audio.createDynamicsCompressor(), master)
   mix.threshold.value = -12
   mix.knee.value = 12
   mix.ratio.value = 4
@@ -146,7 +143,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
 
   function update(state: SampleState) {
     const { rpm, speed, muted, vehicle, weather, sled, cues } = state
-    const wind = clamp(weather?.wind ?? 0), haze = clamp(weather?.fog ?? 0)
+    const wind = clamp(weather?.wind ?? 0)
     // A sled idles on its recording and hands over to the synthesised engine before the clutch bites at .43 rpm.
     const volume = clamp(sled?.volume ?? 1), rev = clamp((rpm - .17) / .2) * Math.PI / 2
     let engine = 1
@@ -179,7 +176,6 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
 
     loop('wind', .55 * wind * Math.cos(wind * Math.PI / 2))
     loop('blizzard', .55 * wind * Math.sin(wind * Math.PI / 2))
-    fog.frequency.setTargetAtTime(18000 * (1350 / 18000) ** haze, now, .22)
 
     if (cues && !muted) {
       const around = (x: number, z: number) => {

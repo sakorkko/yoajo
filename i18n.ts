@@ -27,7 +27,7 @@ const en={
   controlsCar:keys('W: accelerate • S: brake, reverse • A D: steer • Space: handbrake • Shift: nitrous • Ctrl / E: clutch • W + S: tighten a drift (Pro) • J: handling sliders (Pro) • F: get out • H: horn • R: return to road'),
   controlsBus:keys('W: accelerate • S: brake, reverse • A D: steer • Space: handbrake • Shift: wheelie • Shift + Space: drift on a wheelie • J: handling sliders (Pro) • F: get out • H: horn • R: return to road'),
   help:keys('M: map, menu • G: garage • C: camera • B: radio • V: sound • O: photo mode • U: hide the gauges • T: restart the time trial • K: this guide'),
-  mapHint:'Pick a spot to teleport there<span class="mouse"> • Scroll to zoom</span>',near:'Near {0} • {1} m',teleport:'Teleport to {0} • {1} m',map:'Tervola fast travel map',
+  mapHint:'Pick a spot to teleport there<span class="mouse"> • Scroll to zoom</span>',near:'Near {0} • {1} m',teleport:'Teleport to {0} • {1} m',closed:'You can’t drive here',map:'Tervola fast travel map',
   keskustieBridge:'Keskustie Bridge',kemijokiBridge:'Kemijoki Bridge',churches:'Churches',
   resumeDrive:'Resume drive',resumeRide:'Resume ride',resumeWalk:'Resume walk',resumeFlight:'Resume flight',reset:'Return to road',reverse:'Turn around',
   driving:'Driving',handling:'Handling',easy:'Easy',pro:'Pro',handlingNote:'Pro is for cars and the bus',
@@ -48,6 +48,7 @@ const en={
   controlsTractor:keys('W: accelerate • S: brake, reverse • A D: steer • Space: handbrake • Shift: raise the bucket • F: get out • H: horn • R: return to road'),
   promptKick:'<kbd>W</kbd> Kick <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Shift</kbd> Hurry <kbd>Space</kbd> Brake <kbd>F</kbd> Exit <kbd>M</kbd> Map <kbd>K</kbd> Keys',
   controlsKick:keys('W: kick • S: brake • A D: steer • Shift: kick faster • F: get off • H: horn • R: return to road'),
+  driftBest:'Best drift<span>Winter <b>{0}</b></span><span>Summer <b>{1}</b></span>',
   secrets:'Secrets found {0}/{1} • Gnomes {2}/{3}',bathe:'<kbd>F</kbd> Climb in the tub',getUp:'<kbd>F</kbd> Climb out',
   loading:'Loading',downloading:'Downloading',planting:'Planting trees',paving:'Paving roads',placing:'Placing buildings',adding:'Adding traffic',warming:'Warming up',
 }
@@ -73,7 +74,7 @@ const fi:Record<Key,string>={
   controlsCar:keys('W: kaasuta • S: jarruta, peruuta • A D: ohjaa • Välilyönti: käsijarru • Shift: nitro • Ctrl / E: kytkin • W + S: tiukenna luisua (Pro) • J: ajotuntuman säätimet (Pro) • F: nouse ulos • H: torvi • R: takaisin tielle'),
   controlsBus:keys('W: kaasuta • S: jarruta, peruuta • A D: ohjaa • Välilyönti: käsijarru • Shift: keuli • Shift + välilyönti: luisuta keulien • J: ajotuntuman säätimet (Pro) • F: nouse ulos • H: torvi • R: takaisin tielle'),
   help:keys('M: kartta, valikko • G: talli • C: kamera • B: radio • V: äänet • O: kuvaustila • U: piilota mittarit • T: aloita aika-ajo alusta • K: tämä ohje'),
-  mapHint:'Valitse paikka, niin siirryt sinne<span class="mouse"> • Lähennä rullalla</span>',near:'Lähelle: {0} • {1} m',teleport:'Siirry: {0} • {1} m',map:'Tervolan kartta pikasiirtoon',
+  mapHint:'Valitse paikka, niin siirryt sinne<span class="mouse"> • Lähennä rullalla</span>',near:'Lähelle: {0} • {1} m',teleport:'Siirry: {0} • {1} m',closed:'Täällä ei voi ajaa',map:'Tervolan kartta pikasiirtoon',
   keskustieBridge:'Keskustien silta',kemijokiBridge:'Kemijoen silta',churches:'Kirkot',
   resumeDrive:'Jatka ajoa',resumeRide:'Jatka ajoa',resumeWalk:'Jatka kävelyä',resumeFlight:'Jatka lentoa',reset:'Takaisin tielle',reverse:'Käänny ympäri',
   driving:'Ajaminen',handling:'Ajotuntuma',easy:'Helppo',pro:'Pro',handlingNote:'Pro vain autoissa ja bussissa',
@@ -94,6 +95,7 @@ const fi:Record<Key,string>={
   controlsTractor:keys('W: kaasuta • S: jarruta, peruuta • A D: ohjaa • Välilyönti: käsijarru • Shift: nosta kauha • F: nouse ulos • H: torvi • R: takaisin tielle'),
   promptKick:'<kbd>W</kbd> Potki <kbd>A</kbd><kbd>D</kbd> Ohjaa <kbd>Shift</kbd> Vauhtia <kbd>Välilyönti</kbd> Jarru <kbd>F</kbd> Pois <kbd>M</kbd> Kartta <kbd>K</kbd> Näppäimet',
   controlsKick:keys('W: potki • S: jarruta • A D: ohjaa • Shift: potki nopeammin • F: nouse pois • H: torvi • R: takaisin tielle'),
+  driftBest:'Paras luisu<span>Talvi <b>{0}</b></span><span>Kesä <b>{1}</b></span>',
   secrets:'Salaisuuksia löydetty {0}/{1} • Tonttuja {2}/{3}',bathe:'<kbd>F</kbd> Astu paljuun',getUp:'<kbd>F</kbd> Nouse paljusta',
   loading:'Ladataan',downloading:'Ladataan',planting:'Istutetaan puita',paving:'Päällystetään teitä',placing:'Rakennetaan taloja',adding:'Lisätään liikennettä',warming:'Lämmitellään',
 }

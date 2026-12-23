@@ -1,4 +1,5 @@
-// Evaluates models/*.sculta into meshopt-compressed public/models/*.glb.
+// Evaluates models/*.sculta into meshopt-compressed public/models/*.glb, and writes the roads of town.json as lines for
+// the map that shows while the game loads (startMap.ts).
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -12,6 +13,16 @@ import { MeshoptEncoder } from 'meshoptimizer'
 const exec = promisify(execFile)
 const outDir = 'public/models'
 fs.mkdirSync(outDir, { recursive: true })
+
+const town = JSON.parse(fs.readFileSync('town.json', 'utf8'))
+const line = coords => 'M' + coords.map(p => p.map(Math.round)).join('L')
+const named = town.roads.filter(([kind, name]) => name && kind !== 'cycleway' && kind !== 'footway')
+const [[x, z], [u, w]] = town.bridge
+fs.writeFileSync(path.join(outDir, 'roads.json'), JSON.stringify({
+  roads: [...named.map(([, , coords]) => coords), town.bridge].map(line).join(''), route: line(town.route),
+  // A first visit starts at the bridge's end.
+  first: { x, z, angle: Math.atan2(u - x, z - w) },
+}))
 
 await MeshoptEncoder.ready
 const io = new NodeIO()

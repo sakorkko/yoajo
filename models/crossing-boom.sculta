@@ -1,0 +1,6 @@
+# uses parts/train.sculta
+# A barrier's boom lying along +X from its axle, 1 m of red and yellow at a time over 3 m; train models scale it to the lane.
+bands = union([box(.3, .045, .11, at=(.45 + .6 * i, 0, 0)) for i in range(5)]) | mat("post_red", color=(.6, .02, .015), roughness=.5)
+boom = union([box(.3, .045, .11, at=(.15 + .6 * i, 0, 0)) for i in range(5)]) | mat("post_yellow", color=(.85, .55, .02), roughness=.5)
+hub = cyl(.12, .1, axis=y, segs=14) | add(box(.5, .06, .16, at=(-.2, 0, 0))) | mat("post_galv", color=(.42, .45, .46), metallic=.45, roughness=.5)
+weight = box(.16, .14, .3, at=(-.44, 0, 0)) | mat("train_dark", color=(.012, .013, .016), roughness=.7)

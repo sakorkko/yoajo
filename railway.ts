@@ -30,7 +30,8 @@ const smoothstep=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x
 const spot=({x,z,ux,uz}:Bridge,s:number,o:number):[number,number]=>[x+s*ux-o*uz,z+s*uz+o*ux]
 
 // A station every 5 m at the formation's height, which follows the graded survey but runs level over the bridges.
-const tracks=town.railway.map(coords=>{
+/** Every track as drawn, the main line first and its two stretches north of the town last. */
+export const tracks=town.railway.map(coords=>{
   const rows:Station[]=[]
   let along=0
   for(let i=1;i<coords.length;i++){

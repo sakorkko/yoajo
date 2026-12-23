@@ -1,0 +1,11 @@
+# uses parts/train.sculta
+# A two-axle bogie on 920 mm wheels, 2.5 m between the axles. trainModel.ts puts two under every vehicle, larger under the locomotive.
+axles = [-1.25, 1.25]
+_wheel = revolve([(0, -.03), (.3, -.03), (.33, -.05), (.46, -.065), (.488, -.065), (.488, -.035), (.46, -.025), (.455, .07), (.41, .07), (.38, .02), (.16, .02), (.14, .08), (0, .08)], segs=22) | rot(0, 90, 0)
+wheels = steel(both(union([_wheel | move(.762, a, .46) for a in axles])) | add(union([cyl(.075, 1.6, axis=x, segs=8, at=(0, a, .46)) for a in axles])))
+_side = [(-1.75, .5), (-1.62, .68), (-.75, .68), (-.55, .5), (.55, .5), (.75, .68), (1.62, .68), (1.75, .5), (1.62, .42), (.95, .4), (.6, .3), (-.6, .3), (-.95, .4), (-1.62, .42)]
+frame = under(both(sideView(_side, .92, 1.08)) | add(box(2, .5, .22, z0=.42)) | add(box(2.05, .1, .12, at=[(0, 1.7, .5), (0, -1.7, .5)])))
+boxes = under(both(union([box(.18, .34, .3, at=(1.1, a, .46)) | bevel(all, .04, 1) for a in axles])))
+caps = steel(both(union([cyl(.1, .05, axis=x, segs=12, at=(1.21, a, .46)) for a in axles])))
+springs = steel(both(cyl(.12, .3, segs=10, at=[(1.06, -.32, .74), (1.06, .32, .74), (1.02, -1.25, .74), (1.02, 1.25, .74)])))
+dampers = under(both(tube([(1.18, -.62, .5), (1.2, -.1, .86)], r=.04)))

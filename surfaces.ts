@@ -23,7 +23,7 @@ import {onStrip,waters} from './strips.js'
 export const region={x:-1400,z:-2700,w:4100,h:4580}
 // The whole world with the strips, in the same proportions, for the map.
 export const world={x:-2600,z:-11300,w:20200,h:20200*region.h/region.w}
-const open=[{...region,h:4100},{...region,x:-700,w:760}]
+export const open=[{...region,h:4100},{...region,x:-700,w:760}]
 /** Whether one can go there, `edge` metres or more from where the open land ends. */
 export const inside=(x:number,z:number,edge=0)=>open.some(b=>x>=b.x+edge&&x<b.x+b.w-edge&&z>=b.z+edge&&z<b.z+b.h-edge)||onStrip(x,z,edge)
 const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255

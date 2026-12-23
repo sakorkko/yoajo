@@ -3,7 +3,7 @@ import {finish,loaded} from './loading.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {loadCar,models} from './models.js'
-import {region,world as everywhere,blocked,cover,groundHeight,onStream,piled,onGravel} from './surfaces.js'
+import {region,world as everywhere,blocked,inside,cover,groundHeight,onStream,piled,onGravel} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,winter} from './season.js'
 import {day,daylight,fadeAll,setDay} from './daytime.js'
@@ -11,13 +11,13 @@ import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
 import {createArrival} from './arrival.js'
+import {createLand,drawClosed} from './land.js'
 import {bays,graves,guardRails,mailboxes,power,streetLamps,tractor,trees,vehicles,yardProps} from './placement.js'
 import {parked,reachable,type Parked} from './parked.js'
 import {createParkedCar} from './parkedCar.js'
 import {addNature} from './nature.js'
 import {addPlants} from './plants.js'
-import {EDGE,HALF,TOP,across,legs} from './strips.js'
-import {ground,landCover,townBounds,bounds} from './stage.js'
+import {ground,landCover,bounds} from './stage.js'
 import {streets} from './streets.js'
 import {sideRoads} from './sideroads.js'
 import {coach,playableBus} from './bus.js'
@@ -717,19 +717,11 @@ new ResizeObserver(fitAtlas).observe(atlas)
 const help=el('description')
 put(help,'mapHint')
 const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000],['Nelostie',4600,-5070],['Loue',7950,-6800],['Itäpuolentie',7000,-3560],['Nelostie',11300,-7800],['Ossauksentie',15800,-7960]] as const
-// The strips' photo lies along their roads, so it goes on the map in slices, those within `reach` metres of a point.
-function drawStrip(c:CanvasRenderingContext2D,x:number,z:number,reach:number){
-  for(const leg of legs){
-    c.save()
-    // Nelostie's leg starts at the edge of the town's picture.
-    if(leg===legs[2]){c.beginPath();c.rect(leg.from,TOP-2e4,2e4,2e4);c.clip()}
-    // Where a leg runs south, the picture's width goes down the map.
-    if(leg.turned)c.transform(0,1,1,0,0,0)
-    const at=leg.turned?z:x
-    for(let u=Math.max(leg.from===2700?EDGE+5:leg.from,Math.floor((at-reach)/20)*20);u<Math.min(leg.to,at+reach);u+=20)c.drawImage(stripPhoto,leg.column+(u-leg.from)/2,leg.row*HALF,10,HALF,u,across(leg,u+10)-HALF,20.5,2*HALF)
-    c.restore()
-  }
-}
+const land=createLand(arrival.under,photo,stripPhoto,redraw)
+// Draws the maps anew with what has loaded since.
+function redraw(){radarAt.x=Infinity;lastMap=-1;if(mode.open==='map')drawMap(atlas,true)}
+const repicture=()=>void arrival.picture().then(()=>{land.renew();redraw()})
+repicture()
 // The radar's static layer, a metre per pixel and 1200 m across, drawn again when the marker nears its edge. So most
 // updates only blit it and draw the marker. The radar shows more ground the faster one goes: `radarScale` pixels a metre.
 const NEAR=1.55,FAR=.8,radarBg=document.createElement('canvas'),radarAt={x:Infinity,z:0}
@@ -740,13 +732,9 @@ function getRadarBg({x,z}:{x:number,z:number}){
   radarAt.x=x;radarAt.z=z
   const rc=radarBg.getContext('2d')!
   rc.setTransform(1,0,0,1,0,0)
-  rc.fillStyle='#080d1f';rc.fillRect(0,0,1200,1200)
   rc.translate(600-x,600-z)
-  rc.globalAlpha=.28
-  rc.drawImage(landPhoto,bounds.x,bounds.z,bounds.w,bounds.h)
-  rc.drawImage(photo,townBounds.x,townBounds.z,townBounds.w,townBounds.h)
-  drawStrip(rc,x,z,800)
-  rc.globalAlpha=1
+  land.draw(rc,{x:x-600,z:z-600,w:1200,h:1200},1)
+  rc.fillStyle='#080d1fb0';rc.fillRect(x-600,z-600,1200,1200)
   rc.lineJoin='round';rc.lineCap='round'
   for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
     rc.lineWidth=8.5;rc.strokeStyle='#071423';rc.stroke(path)
@@ -760,20 +748,19 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
   // Lettering and marks are sized by `scale`, in screen pixels.
   const px=full?sharp():1,scale=full?w/area.w/px:radarScale
   c.save()
-  c.fillStyle='#080d1f';c.fillRect(0,0,w,h)
   if(full){
     c.scale(scale*px,scale*px);c.translate(-area.x,-area.z)
-    c.globalAlpha=.65
-    c.drawImage(landPhoto,bounds.x,bounds.z,bounds.w,bounds.h)
-    c.drawImage(photo,townBounds.x,townBounds.z,townBounds.w,townBounds.h)
-    drawStrip(c,area.x+area.w/2,area.z+area.h/2,Math.max(area.w,area.h)/2+HALF)
-    c.globalAlpha=1
+    land.draw(c,area,area.w/w)
+    // Bright snow would drown the roads, and a summer night's woods are all but black.
+    c.fillStyle=day||winter?'#080d1f50':'#3a5a8028';c.fillRect(area.x,area.z,area.w,area.h)
+    drawClosed(c,area,px)
     c.lineJoin='round';c.lineCap='round'
     for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
       c.lineWidth=6/scale;c.strokeStyle='#071423';c.stroke(path)
       c.lineWidth=3/scale;c.strokeStyle=color;c.stroke(path)
     }
   }else{
+    c.fillStyle='#080d1f';c.fillRect(0,0,w,h)
     c.translate(w*.5,h*.57);c.rotate(-heading);c.scale(scale,scale)
     c.translate(-p.x,-p.z)
     c.drawImage(getRadarBg(p),radarAt.x-600,radarAt.z-600)
@@ -861,6 +848,9 @@ function mapPointer(e:MouseEvent){
   const x=area.x+u*area.w,z=area.z+w*area.h
   if(e.type==='wheel'){e.preventDefault();zoomMap(Math.exp((e as WheelEvent).deltaY*.0015),u,w)}
   if(dragged&&(e.type==='click'||fingers.size))return
+  const closed=!inside(x,z)
+  atlas.classList.toggle('closed',closed)
+  if(closed){put(help,'closed');drawMap(atlas,true);return}
   const dest=nearest(x,z)
   const open=!blocked(x,z,dest.street.angle,v)
   if(open){dest.x=x;dest.z=z}
@@ -887,11 +877,11 @@ function setSeason(on:boolean){
   // The yards' snowmobiles are put away for the summer, and so is all that was left on the ice.
   for(const p of strays())if(!on&&p.spot?.winter||icy(p.pos)){p.putBack();carry(p,false)}
   setWinter(on)
-  void arrival.picture()
+  repicture()
   if(stranded)move(v.pos.x,v.pos.z)
 }
 setting('season',winter,setSeason)
-setting('daytime',!day,night=>setDay(!night))
+setting('daytime',!day,night=>{setDay(!night);repicture()})
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
 el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}

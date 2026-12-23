@@ -10,8 +10,12 @@ const SQUARES=[[2048,-61000,-67000,130000,1,0],[2080,-18500,-27500,52000,45000,2
 const NEAR=[[2048,4,9000,6000],[3072,2,4000,2600]] as const
 // The tiles are grey, brighter and darker than 128 as the ground is against its surroundings, for the satellite photo
 // to colour. They are 2048 m squares: the first and last one in each row from the north.
-const TILE=2048,ROWS=[[3,8],[1,8],[0,8],[-2,5],[-2,2],[-2,4],[-2,6],[3,6],[4,5],[4,5]],TOP=-5
+export const TILE=2048
+const ROWS=[[3,8],[1,8],[0,8],[-2,5],[-2,2],[-2,4],[-2,6],[3,6],[4,5],[4,5]],TOP=-5
 const CLOUDS=[24000,7000,2400]
+const load=async(name:string)=>createImageBitmap(await (await fetch(`./space/${name}.avif`)).blob())
+/** The detail of the i-th square from the west and the j-th from the north, counted from the world's middle, if there is one. */
+export const tile=(i:number,j:number)=>{const row=ROWS[j-TOP];return row&&i>=row[0]&&i<=row[1]?load(`${i}_${j}`):undefined}
 // The picture gives way to the game's own land between these heights: in the town from high up, and along the roads
 // out of it, where that land is a strip 640 m wide, once the strip fills the screen.
 const TOWN=[800,430],STRIP=[400,240]
@@ -38,8 +42,19 @@ function drawClouds(){
   return cloud
 }
 
+/** Softens a picture's edges into the coarser one under it. */
+export function feather(c:CanvasRenderingContext2D,w:number,h:number){
+  c.globalCompositeOperation='destination-in'
+  for(const [x,y] of [[w,0],[0,h]]){
+    const g=c.createLinearGradient(0,0,x,y);g.addColorStop(0,'#0000');g.addColorStop(.12,'#000');g.addColorStop(.88,'#000');g.addColorStop(1,'#0000')
+    c.fillStyle=g;c.fillRect(0,0,w,h)
+  }
+  c.globalCompositeOperation='source-over'
+}
+
+export type Area={x:number,z:number,w:number,h:number}
 /** The map that fills the screen when the player picks a place: its picture and what it shows in metres. */
-export type Chart={picture:HTMLCanvasElement,area:{x:number,z:number,w:number,h:number}}
+export type Chart={picture:HTMLCanvasElement,area:Area}
 type View={d:number,x:number,z:number,heading:number}
 
 // The camera's fall to the vehicle, from space or from the map. start() begins it,
@@ -59,17 +74,8 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   const clouds=CLOUDS.map(()=>{const world=layer(photo,'div'),bank=layer(world,'canvas');bank.width=bank.height=1024;return {world,bank}})
   const rim=layer(photo,'div','rim'),table=layer(space,'div')
   const cloud=drawClouds(),offset=new T.Vector3(),ahead=new T.Vector3(),rest=new T.Vector3(),up=new T.Vector3(0,1,0),settled=new T.Quaternion(),spot=new T.Vector3()
-  let films:Animation[]=[],view=(_:number):View=>({d:0,x:0,z:0,heading:0}),length=0,high=0,low=0,run=0,aimed='',shown=''
+  let films:Animation[]=[],view=(_:number):View=>({d:0,x:0,z:0,heading:0}),length=0,high=0,low=0,run=0,aimed='',shown='',ready=Promise.resolve()
 
-  // Softens a canvas's edges into the coarser picture under it.
-  function feather(c:CanvasRenderingContext2D,n:number){
-    c.globalCompositeOperation='destination-in'
-    for(const [x,y] of [[n,0],[0,n]]){
-      const g=c.createLinearGradient(0,0,x,y);g.addColorStop(0,'#0000');g.addColorStop(.12,'#000');g.addColorStop(.88,'#000');g.addColorStop(1,'#0000')
-      c.fillStyle=g;c.fillRect(0,0,n,n)
-    }
-    c.globalCompositeOperation='source-over'
-  }
   // Street lamps at night, on a canvas with (x, z) in its corner.
   function light(c:CanvasRenderingContext2D,x:number,z:number,metres:number){
     if(day)return
@@ -78,18 +84,19 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     for(const lamp of lamps)c.fillRect((lamp.x-x)/metres-size/2,(lamp.z-z)/metres-size/2,size,size)
     c.globalAlpha=1
   }
-  const load=async(name:string)=>createImageBitmap(await (await fetch(`./space/${name}.avif`)).blob())
   // Gets the pictures of the season and the time of day ready. Until they are, there is no fall.
-  async function picture(){
+  function picture(){
     const look=`${winter?'winter':'summer'}-${day?'day':'night'}`
-    if(look===aimed)return
-    aimed=look
+    if(look!==aimed)ready=paint(aimed=look)
+    return ready
+  }
+  async function paint(look:string){
     const images=await Promise.all(SQUARES.map((_,n)=>load(`${look}-${n}`)))
     if(look!==aimed)return
     for(const [n,[px,x,z,w]] of SQUARES.entries()){
       const c=squares[n].getContext('2d')!
       c.clearRect(0,0,px,px);c.drawImage(images[n],0,0);images[n].close()
-      if(n){light(c,x,z,w/px);feather(c,px)}
+      if(n){light(c,x,z,w/px);feather(c,px,px)}
     }
     for(const [n,{bank}] of clouds.entries()){
       const c=bank.getContext('2d')!
@@ -112,18 +119,18 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     })
     const [{left,top,px,m}]=sheets
     for(let j=Math.floor(top/TILE);j*TILE<top+px*m;j++)for(let i=Math.floor(left/TILE);i*TILE<left+px*m;i++){
-      const row=ROWS[j-TOP]
-      if(row&&i>=row[0]&&i<=row[1])tiles.push([i,j,load(`${i}_${j}`)])
+      const image=tile(i,j)
+      if(image)tiles.push([i,j,image])
     }
-    for(const [i,j,tile] of tiles){
-      const image=await tile
+    for(const [i,j,loading] of tiles){
+      const image=await loading
       if(own!==run)return
       for(const {c,m,left,top} of sheets){c.globalCompositeOperation='overlay';c.drawImage(image,(i*TILE-left)/m,(j*TILE-top)/m,TILE/m,TILE/m)}
       image.close()
       await new Promise(requestAnimationFrame)
     }
     if(own!==run)return
-    for(const {el,c,px,m,left,top} of sheets){c.globalCompositeOperation='source-over';light(c,left,top,m);feather(c,px);el.style.visibility=''}
+    for(const {el,c,px,m,left,top} of sheets){c.globalCompositeOperation='source-over';light(c,left,top,m);feather(c,px,px);el.style.visibility=''}
   }
   function stop(){
     for(const film of films)film.cancel()
@@ -133,6 +140,8 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   }
   return {
     stop,picture,
+    /** Draws the satellite photo on a map whose unit is a metre. */
+    under(c:CanvasRenderingContext2D){for(const [n,[,x,z,w]] of SQUARES.entries())c.drawImage(squares[n],x,z,w,w)},
     get on(){return films.length>0},
     /** Falls to `to`, where the vehicle faces `angle`: from space, or from the `chart` the player clicked on. */
     start(to:{x:number,z:number},angle:number,chart?:Chart){

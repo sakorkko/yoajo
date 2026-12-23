@@ -35,6 +35,10 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `nearby.ts` attaches what stands within 731 m. During the fall it sends 1.5 MB a frame, since a whole new place in one frame stops the screen for half a second.
 - Depth is reversed (`main.ts`), 1 at the camera and 0 far away. A `vertexNode` that pins something to the far plane must follow `renderer.reversedDepthBuffer`, as the sky does.
 
+## Time of day
+
+- `daytime.ts` holds the three times of day. Kaamos is a night: `day` is false and `night` is 1, so what is lit at night is lit in it. Its darkness is one uniform, `moonlight`, and `atmosphere.ts` scales every weather's night look by it, so a new weather needs no kaamos look. What gives off moonlit colour of its own (`emissiveNode`, unlit and sprite materials) must multiply it by `moonlight`, or by `airlight` from `lights.ts` if lamps and headlights should light it.
+
 ## Player mode
 
 - `mode.ts` owns which overlay is open (garage, map or photo), the held keys and the horn. Ask `mode.open` and `mode.held()`, never the DOM, and open or close through it, so every transition cleans up alike.

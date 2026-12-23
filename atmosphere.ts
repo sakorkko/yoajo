@@ -1,7 +1,8 @@
 import * as T from 'three/webgpu'
 import { cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, dot, exp, float, floor, fract, fwidth, hash as scatter, instanceIndex, length, max, mix, mod, normalize, positionLocal, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
-import { daylight, passTime, skylight } from './daytime.js'
+import { daylight, moonlight, passTime, skylight } from './daytime.js'
 import { only, snow, winter } from './season.js'
+import { airlight } from './lights.js'
 
 export type Weather = 'clear' | 'snow' | 'blizzard' | 'fog'
 type WeatherColors = { horizon: T.Color; moon: T.Color; sky: T.Color; ground: T.Color }
@@ -130,7 +131,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const h = max(0, d.y)
   const clear = smoothstep(.015, .22, h)
   const skyHorizon = uniform(SUMMER[0].horizon.clone())
-  const gradient = mix(mix(vec3(.001, .002, .013), vec3(.009, .027, .093), exp(h.mul(-4))), skyHorizon, exp(h.mul(-16)))
+  const gradient = mix(mix(vec3(.001, .002, .013), vec3(.009, .027, .093), exp(h.mul(-4))).mul(moonlight), skyHorizon, exp(h.mul(-16)))
 
   const cell = d.mul(104)
   const hash = fract(floor(cell).mul(vec3(.1031, .1030, .0973)))
@@ -178,16 +179,16 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
 
   const dist = length(d.sub(vec3(moonAt.clone().normalize())))
   const shine = vec3(.48, .70, 1)
-  const halo = shine.mul(exp(dist.mul(-52)).mul(.36).add(exp(dist.mul(-7)).mul(.085))).mul(starVis.mul(.75).add(.25))
+  const halo = shine.mul(exp(dist.mul(-52)).mul(.36).add(exp(dist.mul(-7)).mul(.085))).mul(starVis.mul(.75).add(.25)).mul(moonlight)
   const limb = fwidth(dist)
   const disc = smoothstep(limb.negate().add(.017), limb.add(.017), dist).oneMinus()
-  const moon = disc.mul(vec3(1, 1.09, 1.2)).mul(noiseAt(d.xz.mul(360)).mul(.68).add(.72)).mul(starVis.mul(.85).add(.15))
+  const moon = disc.mul(vec3(1, 1.09, 1.2)).mul(noiseAt(d.xz.mul(360)).mul(.68).add(.72)).mul(starVis.mul(.85).add(.15)).mul(smoothstep(.5, 1, moonlight))
 
   const flow = d.xz.div(h.add(.09)).mul(vec2(1.7, 4.1)).add(vec2(drift, 0))
   const p = flow.add(vec2(0, noiseAt(flow.mul(.56)).mul(1.6)))
   const mist = noiseAt(p).mul(.48).add(noiseAt(p.mul(2.15)).mul(.28)).add(noiseAt(p.mul(4.6)).mul(.16)).add(noiseAt(p.mul(10.2)).mul(.08))
   const veil = smoothstep(cloudFloor, cloudFloor.add(.39), mist).mul(smoothstep(.01, .14, h))
-  const cloud = vec3(.032, .054, .107).add(shine.mul(.21).mul(exp(dist.mul(-4))))
+  const cloud = vec3(.032, .054, .107).add(shine.mul(.21).mul(exp(dist.mul(-4)))).mul(moonlight)
 
   const zenith = uniform(new T.Color()), sunTint = uniform(new T.Color())
   // The reflection probe sees the ground below the horizon, where the sky itself must meet the fog.
@@ -238,8 +239,9 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   flakes.positionNode = mod(flake.mul(box).add(fall).sub(cameraPosition), box).sub(box.mul(.5)).add(cameraPosition)
   const active = float(instanceIndex).lessThan(snowDensity.mul(MAX_FLAKES)).select(1, 0)
   flakes.scaleNode = snowSize.mul(active)
-  flakes.colorNode = vec3(.72, .78, .88)
-  flakes.opacityNode = smoothstep(.5, .2, length(uv().sub(.5))).mul(snowAlpha)
+  const lit = airlight(flakes.positionNode as T.Node<'vec3'>)
+  flakes.colorNode = vec3(.72, .78, .88).mul(lit)
+  flakes.opacityNode = smoothstep(.5, .2, length(uv().sub(.5))).mul(snowAlpha).mul(lit.x.mul(4).min(1))
   const snowfall = new T.Sprite(flakes)
   snowfall.count = MAX_FLAKES
   snowfall.frustumCulled = false
@@ -260,13 +262,14 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     const look = k && k * (1 + +winter + now.sky.r + now.sky.b + now.sunI + now.cloudAlpha)
     if (Math.abs(look - mirrored) < (k % 1 ? .4 : .05) && (k || !mirrored)) return
     mirrored = look
-    const drifted = drift.value
+    const drifted = drift.value, moon = moonlight.value
+    moonlight.value = 1
     if (!k) drift.value = 0
     show(k ? now : SUMMER[0])
     auroraLevel.value = 0; probing.value = 1
     groundTint.value.copy(now.ground).multiplyScalar(winter ? .75 : .45)
     pmrem.fromScene(probe, 0, .1, 10, { size: 128, renderTarget: reflection })
-    probing.value = 0; drift.value = drifted
+    probing.value = 0; drift.value = drifted; moonlight.value = moon
   }
   function show(state: WeatherState) {
     cloudFloor.value = state.cloudFloor
@@ -277,7 +280,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   let drop = 0, wind = 0, swayT = 0
   function update(camera: T.Camera, dt: number) {
     passTime(dt)
-    const k = daylight.value
+    const k = daylight.value, moon = moonlight.value
     weatherClock += dt
     drift.value += dt * (.009 + (winter ? now.wind * .002 : 0))
     if (winter) {
@@ -290,6 +293,10 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     }
     const [dark, bright] = winter ? cur : SUMMER, sunny = sunAt[winter ? 'winter' : 'summer']
     mixState(dark, bright, k, now)
+    // Kaamos is the night's look without its light, so a weather needs no looks of its own for it.
+    now.horizon.multiplyScalar(moon)
+    now.fillI *= moon
+    scene.environmentIntensity = moon
     zenith.value.copy(bright.sky)
     sunTint.value.copy(bright.moon)
     sunWay.value.copy(sunny).normalize()
@@ -311,7 +318,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
       sun.shadow.camera.updateProjectionMatrix()
     }
     sun.color.copy(lamp.moon)
-    sun.intensity = lamp.sunI * Math.abs(1 - 2 * k)
+    sun.intensity = lamp.sunI * moon * Math.abs(1 - 2 * k)
     fill.color.copy(now.sky)
     fill.groundColor.copy(now.ground)
     if (strength > 0) {

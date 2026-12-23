@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {cameraPosition,clamp,color,cos,dot,floor,fwidth,length,max,mix,mx_noise_float,normalize,positionWorld,pow,sin,smoothstep,time,vec2,vec3} from 'three/tsl'
-import {daylight} from './daytime.js'
+import {daylight,moonlight} from './daytime.js'
 import {snow,white} from './season.js'
 
 // Open water in summer and ice in winter, lit by `lampBays` lamps spread over `lengthSpan` metres from (ox, oz) along a bridge.
@@ -15,7 +15,7 @@ export function waterMaterial(ox:number,oz:number,dirX:number,dirZ:number,length
   const lamp=clamp(floor(along.div(lengthSpan/lampBays).add(.5)),0,lampBays).mul(lengthSpan/lampBays)
   const delta=vec2(along.sub(lamp).add(wave),across.add(3.5))
   const lamps=vec3(.82,.43,.13).div(dot(delta,delta).mul(.014).add(1))
-  const open=vec3(.11,.23,.38).mul(glint.add(.1)).mul(silver.add(.32)).add(lamps.mul(glint.add(.08))).add(color(calm?0x11283c:0x183853))
+  const open=vec3(.11,.23,.38).mul(glint.add(.1)).mul(silver.add(.32)).add(color(calm?0x11283c:0x183853)).mul(moonlight).add(lamps.mul(glint.add(.08)))
   // Frozen, it is lit ice under blown snow, bared in darker swept patches that catch the bridge lamps.
   const swept=smoothstep(.15,.4,mx_noise_float(p.mul(.04)).add(mx_noise_float(p.mul(.31)).mul(.3)))
   // By day open water is dark, ruffled in the wind and mirrors the sky.

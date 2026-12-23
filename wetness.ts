@@ -1,9 +1,10 @@
 import * as T from 'three/webgpu'
-import {Fn,If,Loop,atan,cameraPosition,cameraViewMatrix,clamp,dot,float,floor,fract,length,materialColor,materialRoughness,max,mix,normalView,normalWorld,positionView,positionWorld,reflect,renderGroup,roughness,sin,smoothstep,texture,time,uniform,uniformArray,vec2,vec3,vec4} from 'three/tsl'
-import {daylight} from './daytime.js'
+import {Fn,If,Loop,atan,cameraPosition,cameraViewMatrix,clamp,diffuseColor,dot,float,floor,fract,length,materialColor,materialRoughness,max,mix,normalView,normalWorld,positionView,positionWorld,reflect,renderGroup,roughness,sin,smoothstep,texture,time,uniform,uniformArray,vec2,vec3,vec4} from 'three/tsl'
+import {daylight,skylight} from './daytime.js'
 import {snow,upturned,winter} from './season.js'
 import {rain,wet} from './weather.js'
 import type {Vehicle} from './driving.js'
+import {flat,glossy,mirrored,mirroring,sheen} from './mirror.js'
 
 // Water on the ground. `soak` darkens a road's material, makes it shine and fills its hollows with puddles as `wet` rises, and
 // `mirrors` draws the long smears of the lamps on it. Tyres ask `puddle` whether they run through one.
@@ -75,6 +76,7 @@ const skyline=Fn(()=>{
   return seen
 })
 
+const images=new Map<T.Material,{image:T.Node<'vec4'>,kept:T.Node<'vec3'>}>()
 /** Wets a road's material. `hollow` is how much lower the ground lies in its ruts and along its kerbs, `muddy` how brown its puddles are. */
 export function soak(m:T.MeshStandardNodeMaterial,color:T.Node<'vec3'>,rough:T.Node<'float'>,normal:T.Node<'vec3'>,hollow:T.Node<'float'>,muddy=0){
   // The film of water, the puddles on it, and the slopes of the rings.
@@ -88,12 +90,25 @@ export function soak(m:T.MeshStandardNodeMaterial,color:T.Node<'vec3'>,rough:T.N
     })
     return out
   })().toVar()
-  const film=water.x,pool=water.y,mud=vec3(.052,.041,.029)
-  m.colorNode=mix(color.mul(mix(1,muddy?.5:.34,film)),muddy?mud:color.mul(.3),pool.mul(muddy?.8:1))
-  m.roughnessNode=mix(mix(rough,muddy?.6:.36,film),.07,pool)
+  const pool=water.y,mud=vec3(.052,.041,.029)
+  // PROTOTYPE: soaked asphalt. Water fills its pores all over, so it is all but black, and lies thicker in some spots than others,
+  // which shine there, while the tips of its stones stand out as a finer grain.
+  const film=mirroring&&!muddy?mix(water.x,water.x.max(smoothstep(0,.5,damp)),glossy):water.x
+  const spots=texture(relief,vec2(positionWorld.x.add(positionWorld.z.mul(.6)),positionWorld.z.sub(positionWorld.x.mul(.6))).div(17)).r.mul(.55).add(texture(relief,vec2(positionWorld.x.sub(positionWorld.z.mul(.35)),positionWorld.z.add(positionWorld.x.mul(.35))).div(6.3)).r.mul(.3)).add(texture(relief,positionWorld.zx.div(1.9)).r.mul(.15))
+  const deep=mirroring&&!muddy?mix(float(.34),spots.mul(-.07).add(.25),glossy):float(muddy?.5:.34),slick=mirroring&&!muddy?mix(float(.36),mix(.31,.19,smoothstep(.25,.75,spots)),glossy):float(muddy?.6:.36)
+  m.colorNode=mix(color.mul(mix(1,deep,film)),muddy?mud:color.mul(.3),pool.mul(muddy?.8:1))
+  m.roughnessNode=mix(mix(rough,slick,film),.07,pool)
   const still=cameraViewMatrix.mul(vec4(water.z.mul(.45),0,water.w.mul(.45),0)).xyz
-  m.normalNode=mix(normal,normalView.add(still),film.mul(muddy?.25:.6).max(pool)).normalize()
-  m.aoNode=mix(1,skyline(),film.mul(.5).max(pool))
+  m.normalNode=mix(normal,normalView.add(still),film.mul(muddy?.25:mirroring?mix(float(.6),float(.8),glossy):.6).max(pool)).normalize()
+  const open=mix(1,skyline(),film.mul(.5).max(pool))
+  m.aoNode=open
+  if(mirroring){
+    const image=mirrored(pool,film)
+    const hides=image.a.mul(mix(.6,.95,pool))
+    m.aoNode=open.mul(hides.oneMinus())
+    // Occlusion takes the sky's diffuse light too, which the ground under the water still gets.
+    images.set(m,{image,kept:skylight.rgb.mul(hides).mul(.7)});flat.add(m)
+  }
 }
 
 // Every lamp near enough: where it is, and its light in candela.
@@ -121,7 +136,11 @@ type Traffic={mesh:{position:T.Vector3},half:number,width:number,angle:number,sp
 const REACH=150
 /** Adds the lamps' smears to the paving. Call it after `lighting`, and what it returns every frame; `spare` leaves them out. */
 export function mirrors(paving:T.MeshStandardNodeMaterial[],lamps:T.Vector3[],signs:T.PointLight[]){
-  for(const m of paving)m.emissiveNode=vec3(m.emissiveNode as T.Node<'vec3'>).add(smears())
+  for(const m of paving){
+    m.emissiveNode=vec3(m.emissiveNode as T.Node<'vec3'>).add(smears())
+    const wetted=images.get(m)
+    if(wetted)m.emissiveNode=vec3(m.emissiveNode as T.Node<'vec3'>).add(wetted.image.rgb.mul(sheen(roughness))).add(diffuseColor.rgb.mul(wetted.kept))
+  }
   const sodium=new T.Color(0xffc285),white=new T.Color(0xcceaff),red=new T.Color(0xff0a24),ahead=new T.Vector3
   let n=0
   return (camera:T.Camera,focus:T.Vector3,cars:readonly Traffic[],v:Vehicle,braking:boolean,spare:boolean)=>{

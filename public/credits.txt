@@ -114,11 +114,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
 The sprays of the spruces and pines are drawn for the game. Their barks are adapted from "Pine Bark" and "Knotted Pine Bark" by Dimitrios Savva, Poly Haven (CC0 1.0).
 https://polyhaven.com/a/pine_bark
 https://polyhaven.com/a/knotted_pine_bark
 
-/* Adapted foliage and bark textures from EZ Tree
+/* Pallastunturi's needles (pine.avif), adapted from EZ Tree
 MIT License
 
 Copyright (c) 2024 Daniel Greenheck

@@ -30,7 +30,7 @@ function randomSource(seed:number){
 const own=(x:number,z:number,n=0)=>{const s=Math.sin(x*12.9898+z*78.233+n*37.719)*43758.5453;return s-floor(s)}
 
 // Which of its kind's shapes a tree takes: conifers have their last two for one that stands in the open and for a young one.
-function variant({kind,h,r}:Tree,u:number){
+export function variant({kind,h,r}:Tree,u:number){
   const many=(kind==='spruce'||kind==='pine'?conifers:broadleaves).variants(kind)
   if(kind!=='spruce'&&kind!=='pine')return floor(u*many)
   return h<6?many-1:r/h>.27||u>.96?many-2:floor(u/.96*(many-2))
@@ -78,7 +78,7 @@ async function layers(names:string[]){
 }
 
 /** Every tree as `WIDE` numbers, the ones of each square together: those of the Forest Centre's data and of the strips where they stand, and beyond them invented ones where the aerial shows a wood. */
-function plan(trees:Tree[],wooded:(p:{x:number,z:number})=>boolean,shapeOf:(tree:Tree,u:number)=>number,shapes:Shape[]){
+export function plan(trees:Tree[],wooded:(p:{x:number,z:number})=>boolean,shapeOf:(tree:Tree,u:number)=>number,shapes:Pick<Shape,'tall'|'wide'>[]){
   const all=[...trees],random=randomSource(167278505),step=140
   for(let gx=bounds.x;gx<bounds.x+bounds.w;gx+=step)for(let gz=bounds.z;gz<bounds.z+bounds.h;gz+=step){
     if(inTreeData(gx,gz)&&inTreeData(gx+step,gz)&&inTreeData(gx,gz+step)&&inTreeData(gx+step,gz+step))continue
@@ -87,7 +87,7 @@ function plan(trees:Tree[],wooded:(p:{x:number,z:number})=>boolean,shapeOf:(tree
       if(inTreeData(x,z)||!wooded({x,z}))continue
       const u=random(),kind=u<.43?'spruce':u<.86?'birch':'pine',h=(9+random()*10)*(kind==='pine'?1.08:1),slim=.82+random()*.38
       random();random()
-      all.push({x,z,h,r:h*{spruce:.223,birch:.233,pine:.227}[kind]*slim,kind,near:false})
+      all.push({x,z,h,r:h*{spruce:.223,birch:.233,pine:.227}[kind]*slim,kind})
     }
   }
   const squares=new Map<number,Tree[]>()

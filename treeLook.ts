@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {attribute,cameraPosition,cameraViewMatrix,cos,dFdx,dFdy,diffuseColor,distance,float,instanceIndex,int,interleavedGradientNoise,mix,normalGeometry,normalView,outputStruct,positionGeometry,positionViewDirection,positionWorld,renderGroup,screenCoordinate,sin,smoothstep,texture,time,uniform,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {attribute,cameraPosition,cameraViewMatrix,cos,dFdx,dFdy,diffuseColor,distance,float,instanceIndex,int,interleavedGradientNoise,luminance,mix,normalGeometry,normalView,outputStruct,positionGeometry,positionViewDirection,positionWorld,renderGroup,screenCoordinate,sin,smoothstep,texture,time,uniform,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {frost,snow,turning,white} from './season.js'
 import {cutout} from './stage.js'
 import {gust,lean,noiseAt,wet,wind} from './weather.js'
@@ -57,25 +57,27 @@ class Foliage extends T.MeshLambertNodeMaterial{
 
 // How much of the snow lies: on what is level and open to the sky, in clumps.
 const lumps=()=>{const p=positionWorld,at=(k:number)=>noiseAt(vec2(p.x.add(p.y.mul(.6)),p.z.sub(p.y.mul(.7))).mul(k));return at(1.9).mul(.55).add(at(6.5).mul(.45))}
-const laden=(normal:Vec3,sky:Float,level:Float)=>smoothstep(.3,.56,level.mul(.42).add(normal.y.mul(.34)).add(sky.mul(.2)).add(lumps().sub(.5).mul(.95)))
+/** `holds` is `holding`, how level a spray lies and faces the sky. The needles on top show through it, by how bright `rgb`, the picture there, is. */
+const laden=(holds:Float,sky:Float,rgb:Vec3)=>smoothstep(.25,.75,holds.mul(sky.mul(.5).add(.5)).add(lumps().sub(.5).mul(.7)).add(luminance(rgb).sub(.05).mul(2.5)).add(.12))
+const holding=(level:Float,normal:Vec3)=>level.mul(.85).add(normal.y.mul(.2))
 const hoar=(sky:Float)=>lumps().mul(.7).add(sky.mul(.35)).clamp(0,.85)
 /** How bare a tree is: each loses its leaves in its own time. */
 const bare=snow.mul(1.5).sub(size.w.mul(.5)).clamp()
 const yellow=mix(vec3(1),vec3(2.1,1.25,.5),turning.mul(size.w.mul(.5).add(.5)))
-/** Darker inside the crown, down to `least`. */
+/** Sprays are darker inside the crown, down to `least`. Their alpha rises by `filled` with each mip level, which keeps crowns as full far off as near by, and is cut at `cut`. */
 const deep=(sky:Float,least:number)=>mix(float(least),float(1.15),sky)
-const NEEDLES=.4,LEAVES=.45,GREEN=1.5
-/** The mip level that is read, for keeping crowns as full far off as near by. */
+const NEEDLES={least:.5,filled:.14,cut:.5},LEAVES={least:.45,filled:.2,cut:.4},GREEN=1.35
+/** The mip level that is read. */
 const coarse=(at:Vec2,wide:number)=>{const step=at.mul(wide),x=dFdx(step),y=dFdy(step);return x.dot(x).max(y.dot(y)).max(1).log2().mul(.5)}
 
 export type Pictures={needles:T.Texture,leaves:T.Texture,bark:T.DataArrayTexture}
 /** The materials of trees near by, and of what casts their shadows, which are drawn from instances of their own. */
 export function near({needles,leaves,bark}:Pictures){
   const soaked=mix(float(1),light.x.mul(.3).add(.62),wet),normal=varying(turned(normalGeometry.div(size.xyx),root.w).normalize())
-  const spray=(map:T.Texture,least:number,through:number,move:[number,number,number],color:(rgb:Vec3)=>Vec3,left:Float)=>{
-    const m=new Foliage(light.x.mul(through),{side:T.DoubleSide,alphaTest:.4,...cutout}),q=texture(map,uv())
+  const spray=(map:T.Texture,{least,filled,cut}:typeof NEEDLES,through:number,move:[number,number,number],color:(rgb:Vec3)=>Vec3,left:Float)=>{
+    const m=new Foliage(light.x.mul(through),{side:T.DoubleSide,alphaTest:cut,...cutout}),q=texture(map,uv())
     m.maskNode=shown;m.receivedShadowPositionNode=lit;m.positionNode=standing(...move);m.normalNode=lifted(normal)
-    m.colorNode=vec4(color(q.rgb).mul(deep(light.x,least)).mul(soaked).mul(varying(more.y)),q.a.mul(coarse(uv(),2048).mul(.2).add(1)).mul(left))
+    m.colorNode=vec4(color(q.rgb).mul(deep(light.x,least)).mul(soaked).mul(varying(more.y)),q.a.mul(coarse(uv(),2048).mul(filled).add(1)).mul(left))
     const shade=new T.MeshBasicNodeMaterial({side:T.DoubleSide,alphaTest:.4})
     shade.positionNode=m.positionNode;shade.colorNode=vec4(0,0,0,q.a.mul(left))
     return {m,shade}
@@ -86,7 +88,7 @@ export function near({needles,leaves,bark}:Pictures){
   const leafy=spray(leaves,LEAVES,1,[.42,.17,.045],rgb=>rgb.mul(mix(vec3(1),vec3(1.3,1.32,1.5),varying(blow.mul(flutter.mul(.5).add(.5)).mul(give.x)))).mul(varying(yellow)),smoothstep(0,.15,tuft.add(.2).sub(lost.mul(1.25))))
   const twigs=spray(leaves,LEAVES,.2,[.2,.1,.01],rgb=>rgb,smoothstep(.1,.6,lost))
   const shaded=white.mul(light.x.mul(.5).add(.5))
-  frost(fir.m,laden(normal,light.x,light.y),shaded)
+  frost(fir.m,laden(holding(light.y,normal),light.x,texture(needles,uv()).rgb),shaded)
   frost(twigs.m,hoar(light.x),shaded)
   const wood=new T.MeshLambertNodeMaterial(),shade=new T.MeshBasicNodeMaterial()
   wood.maskNode=shown;wood.positionNode=shade.positionNode=standing(.1,.05,0);wood.normalNode=inView(normal)
@@ -98,7 +100,7 @@ const tone=attribute<'vec2'>('tone','vec2')
 /** The colour of bark: `tone` is where it has changed and which bark it is. A birch's is dark where it isn't white, a pine's turns from grey to orange. */
 function stem(bark:T.DataArrayTexture){
   const q=texture(bark,uv()).depth(int(varying(tone.y).add(.5))).rgb
-  return tone.y.lessThan(1.5).select(q.mul(mix(vec3(.8),vec3(1.5,.98,.62),tone.x)),mix(vec3(.045,.03,.028),q,tone.x))
+  return tone.y.lessThan(1.5).select(mix(q,vec3(.5,.21,.09).mul(luminance(q).mul(5).add(.35)),tone.x),mix(vec3(.045,.03,.028),q,tone.x))
 }
 
 /** Views round a tree and how high they are taken from, a cell of the picture in pixels, and how many shapes lie beside each other. */
@@ -118,10 +120,10 @@ export function taken(renderer:T.WebGPURenderer,shapes:Shape[],{needles,leaves,b
     m.maskNode=alpha.greaterThan(.4)
     m.colorNode=vec4(color.max(0).sqrt().min(1),1)
     // The picture of these is cleared to an alpha of 1. The normal's height goes with how level the spray is, since both say how much snow it holds.
-    m.outputNode=outputStruct(vec4(color.max(0).sqrt().min(1),1),vec4(n.x.mul(.5).add(.5),n.z.mul(.5).add(.5),sky,level.mul(.42).add(n.y.mul(.34)).mul(.7).add(.3))) as T.Node
+    m.outputNode=outputStruct(vec4(color.max(0).sqrt().min(1),1),vec4(n.x.mul(.5).add(.5),n.z.mul(.5).add(.5),sky,holding(level,n).add(.2).div(1.25))) as T.Node
     return m
   }
-  const spray=(map:T.Texture,least:number)=>{const q=texture(map,uv());return print(q.rgb.mul(map===needles?GREEN:1).mul(deep(light.x,least)),q.a.mul(coarse(uv(),2048).mul(.2).add(1)),light.x,light.y)}
+  const spray=(map:T.Texture,{least,filled}:typeof NEEDLES)=>{const q=texture(map,uv());return print(q.rgb.mul(map===needles?GREEN:1).mul(deep(light.x,least)),q.a.mul(coarse(uv(),2048).mul(filled).add(1)),light.x,light.y)}
   const fir=spray(needles,NEEDLES),leaf=spray(leaves,LEAVES),wood=print(stem(bark),float(1),float(.6),float(0))
   const target=(w:number,h:number,depthBuffer:boolean)=>new T.RenderTarget(w,h,{count:2,depthBuffer,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter})
   const sheet=target(W*FINER*ROUND,H*FINER*HIGH.length,true),all=target(W*ROUND*ACROSS,H*HIGH.length*Math.ceil(shapes.length/ACROSS),false)
@@ -164,11 +166,11 @@ export function taken(renderer:T.WebGPURenderer,shapes:Shape[],{needles,leaves,b
   const spot=vec2(which.mod(ACROSS).mul(ROUND).add(column).add(inCell.x),which.div(ACROSS).floor().mul(HIGH.length).add(line).add(inCell.y.oneMinus())).div(cells)
   const steps=[dFdx(inCell).div(cells),dFdy(inCell).div(cells)] as const,read=(i:number)=>texture(all.textures[i],spot).grad(...steps)
   const colour=read(0).toVar(),shape2=read(1).div(colour.a.max(.004)).toVar(),nx=shape2.x.mul(2).sub(1),nz=shape2.y.mul(2).sub(1),sky=shape2.z
-  const n=turned(vec3(nx,nx.mul(nx).add(nz.mul(nz)).oneMinus().max(0).sqrt(),nz),varying(root.w)),holds=read(1).a.sub(colour.a.oneMinus()).div(colour.a.max(.004)).sub(.3).div(.7)
+  const n=turned(vec3(nx,nx.mul(nx).add(nz.mul(nz)).oneMinus().max(0).sqrt(),nz),varying(root.w)),holds=read(1).a.sub(colour.a.oneMinus()).div(colour.a.max(.004)).mul(1.25).sub(.2)
   const leafy=conifer.oneMinus().mul(lost.oneMinus())
   m.normalNode=lifted(n)
-  m.colorNode=vec4(colour.rgb.div(colour.a.max(.004)).pow(2).mul(mix(vec3(1),varying(yellow),leafy)).mul(mix(float(1),sky.mul(.3).add(.62),wet)).mul(varying(more.y)),colour.a.mul(coarse(inCell.mul(vec2(W,H)),1).mul(.22).add(1)))
-  const load=smoothstep(.3,.56,holds.add(sky.mul(.2)).add(lumps().sub(.5).mul(.95)))
-  frost(m,mix(hoar(sky).mul(smoothstep(.1,.6,lost)),load,conifer),white.mul(sky.mul(.5).add(.5)))
+  const own=colour.rgb.div(colour.a.max(.004)).pow(2)
+  m.colorNode=vec4(own.mul(mix(vec3(1),varying(yellow),leafy)).mul(mix(float(1),sky.mul(.3).add(.62),wet)).mul(varying(more.y)),colour.a.mul(coarse(inCell.mul(vec2(W,H)),1).mul(.22).add(1)))
+  frost(m,mix(hoar(sky).mul(smoothstep(.1,.6,lost)),laden(holds,sky,own),conifer),white.mul(sky.mul(.5).add(.5)))
   return m as T.Material
 }

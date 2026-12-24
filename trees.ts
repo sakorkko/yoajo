@@ -4,13 +4,13 @@
 // https://creativecommons.org/licenses/by/4.0/
 // Tree tops detected from the 1 m CHM, cleaned against town.json roads, paths, car parks, water and buildings,
 // thinned in unseen interior forest, with species from the 16 m grid, NLS orthophoto and Street View surveys.
-// Binary format: 7 bytes/tree little-endian [x:u16 (0.1 m + -1503), z:u16 (0.1 m + -2801), h:u8 (0.125 m), r:u8 (0.05 m), flags:u8 (kind | near<<3)].
+// Binary format: 7 bytes/tree little-endian [x:u16 (0.1 m + -1503), z:u16 (0.1 m + -2801), h:u8 (0.125 m), r:u8 (0.05 m), flags:u8 (kind in the lowest three bits)].
 
 import { bounds } from './stage.js'
 
 export const treeKinds = ['spruce', 'pine', 'birch', 'leafy', 'willow', 'bush'] as const
 export type TreeKind = (typeof treeKinds)[number]
-export type Tree = { x: number; z: number; h: number; r: number; kind: TreeKind; near: boolean }
+export type Tree = { x: number; z: number; h: number; r: number; kind: TreeKind }
 export type Hedge = readonly [kind: 0 | 1, height: number, width: number, coords: readonly number[]]
 
 const raw = atob(`
@@ -4181,7 +4181,7 @@ export function loadTrees(): Tree[] {
     if (h <= 4.5 && nearSpruceHedge(x, z, 2.8)) continue
     const r = raw.charCodeAt(o + 5) * .05
     const f = raw.charCodeAt(o + 6)
-    out.push({ x, z, h, r, kind: treeKinds[f & 7], near: (f & 8) !== 0 })
+    out.push({ x, z, h, r, kind: treeKinds[f & 7] })
   }
   return out
 }

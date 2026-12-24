@@ -191,7 +191,7 @@ const heights=[0,2.2,4.2,7,10,13,16.2,19.5],mixes:TreeKind[][]=[['pine','pine','
 const hash=(a:number,b:number)=>{const s=Math.sin(a*127.1+b*311.7)*43758.5453;return s-Math.floor(s)}
 /** The strips' woods. Its survey says how tall, thick and mixed they are in each 10 m square within 220 m of the road; the trees in it are invented, fewer the farther off they stand, but for Kuurnantie's, among which its lanes and the island's track go. */
 export function stripTrees(){
-  const out:Tree[]=farmTrees.map(([x,z,h,kind])=>({x,z,h,r:h*(kind==='spruce'?.2:.23),kind,near:true}))
+  const out:Tree[]=farmTrees.map(([x,z,h,kind])=>({x,z,h,r:h*(kind==='spruce'?.2:.23),kind}))
   for(const [n,leg] of legs.entries())for(let j=0;j<leg.woods.length/44;j++)for(let i=0;i<44;i++){
     const code=leg.woods.charCodeAt(j*44+i)-40
     if(code<0)continue
@@ -205,7 +205,7 @@ export function stripTrees(){
       if(Math.abs(v+aside)<9.5+r(4)*3)continue
       const [x,z]=spot(leg,u,v),h=tall*(.75+.45*r(5)),kind=h<2.4?'bush':kinds[Math.floor(r(6)*kinds.length)]
       if(outside(x,z)||onFarm(x,z)||legs.some(other=>other!==leg&&onRoad(other,x,z)))continue
-      out.push({x,z,h,r:h*(.2+.06*r(7)),kind,near:Math.abs(v+aside)<24})
+      out.push({x,z,h,r:h*(.2+.06*r(7)),kind})
     }
   }
   // A belt of tall ones all round, just past where one can go, hides the edge of the land.
@@ -213,7 +213,7 @@ export function stripTrees(){
     const [x,z]=spot(leg,u,v),r=(m:number)=>hash(u+v*3.1,m)
     if(onStrip(x,z,-8)||outside(x,z))return
     const h=11+r(1)*7,kind=mixes[0][Math.floor(r(2)*4)]
-    out.push({x,z,h,r:h*(.2+.06*r(3)),kind,near:false})
+    out.push({x,z,h,r:h*(.2+.06*r(3)),kind})
   }
   // It is closer by Kuurnantie, whose lanes run right up to it.
   for(const leg of legs)for(let u=leg.from,i=0;u<leg.to;u+=leg.way===leg.line?4.5:2,i++)for(const side of [-1,1])belt(leg,u+hash(i,side)*4,side*(OPEN+10+hash(side,i)*45))

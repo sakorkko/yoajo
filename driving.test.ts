@@ -544,7 +544,7 @@ test('the roundabout island is drivable over its mound and only the statue plint
 
 test('real snow lies on the verges in winter, and none on the carriageways, islands or paths',()=>{
   setWinter(false)
-  const verge=point(240,5.2),middle=point(432,0),side=[995.6,257.43] as const,summer=groundHeight(...side)
+  const verge=point(240,5.2),middle=point(432,0),side=[995.6,254.43] as const,summer=groundHeight(...side)
   expect([fallen(verge.x,verge.z),fallen(...side)]).toEqual([0,0])
   setWinter(true)
   expect(groundHeight(...side)).toBe(summer)

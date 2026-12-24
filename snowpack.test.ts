@@ -1,9 +1,11 @@
 import {Scene} from 'three/webgpu'
 import {beforeEach,expect,test} from 'vitest'
 import {coast,mount,rides,vehicle as v} from './driving.js'
-import './placement.js'
+import {walks} from './buildings.js'
+import {vehicles} from './placement.js'
 import {setThick,setWinter} from './season.js'
-import {depthAt,fallen,press,smoothOver,snowTop,thaw,wading} from './snowpack.js'
+import {depthAt,fallen,press,smoothOver,snowTop,survey,thaw,wading} from './snowpack.js'
+import town from './town.js'
 import {cover,groundHeight,onRiver} from './surfaces.js'
 import {SKI,TRACK,trails} from './trails.js'
 import {createWalker} from './walking.js'
@@ -23,6 +25,16 @@ test('snow lies deep on open land, not on roads, ice or in summer',()=>{
   for(let i=0;i<60;i+=3){expect(fallen(at.x+i,at.z)).toBeGreaterThan(.3);expect(fallen(at.x+i,at.z)).toBeLessThan(.95)}
   setWinter(false)
   expect(fallen(at.x,at.z)).toBe(0)
+})
+
+test('parked vehicles and doors are clear of snow, near and from afar',()=>{
+  const post=new Float32Array(2),far=(x:number,z:number)=>{survey(x,z,1.6,post,0);return post[1]}
+  const doors=town.buildings.slice(0,300).flatMap(building=>[...walks(building)].slice(0,1))
+  expect(doors.length).toBeGreaterThan(100)
+  for(const [x,z] of [...vehicles.map(({pos})=>[pos.x,pos.z]),...doors]){
+    expect(fallen(x,z)).toBeLessThan(.3)
+    expect(far(x,z)).toBeLessThan(.3)
+  }
 })
 
 test('a track stays pressed, beside another, and is never raised',()=>{

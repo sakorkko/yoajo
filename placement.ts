@@ -5,6 +5,7 @@
 // The order counts: the lamps keep clear of the trees, the rails of the lamps and the yard clutter of all the rest.
 // Each batch of obstacles makes surfaces.ts read its raster back on the next query, so queries and batches alternate
 // as rarely as they can.
+import {walks} from './buildings.js'
 import {churchSolids} from './churches.js'
 import {crossingSolids} from './crossings.js'
 import {nearest} from './driving.js'
@@ -12,8 +13,9 @@ import {farmCars,farmSolids,farmTrees,inYard,tractorAt} from './farm.js'
 import {kmarketBackSolids} from './kmarketBack.js'
 import {inBelts,islandCar,kuurnaSolids,kuurnaTrees} from './kuurna.js'
 import {mastSolid} from './mast.js'
-import {graveSolids,placeGraves} from './graves.js'
+import {graveSolids,placeGraves,walks as graveWalks} from './graves.js'
 import {hedgeSolids} from './hedges.js'
+import {landmarks,modelAt} from './landmarks.js'
 import {paljuSled,paljuSolids} from './palju.js'
 import {parked,type Spot} from './parked.js'
 import {parkCars} from './scenery.js'
@@ -23,6 +25,7 @@ import {fishermanSolids} from './river.js'
 import {shovelled} from './snowpack.js'
 import {cover,inside,obstacle,winterObstacle} from './surfaces.js'
 import {placeLamps,placeMailboxes,placePower,placeRails,shelterSolids,styles,underPowerLine} from './townProps.js'
+import town from './town.js'
 import {crossingPosts} from './train.js'
 import {loadTrees} from './trees.js'
 import {speedCameraSolids} from './speedCameras.js'
@@ -67,5 +70,21 @@ export const yardProps=placeYardProps()
 for(const {solid,winter} of yardProps)if(solid)winter?winterObstacle(...solid):obstacle(...solid)
 vehicles.push(tractor,...yardProps.flatMap(({sled})=>sled?found(sled):[]))
 
-// People keep the snow off what they use: vehicles, the graves, and the doorsteps with what stands by them.
-shovelled.push(...vehicles.map(({pos}):[number,number,number]=>[pos.x,pos.z,2.4]),...paljuSolids.map(([x,z]):[number,number,number]=>[x,z,2]),...graves.filter(({lantern})=>lantern).map(({x,z}):[number,number,number]=>[x,z,.8]),...yardProps.map(({matrix:{elements:e}}):[number,number,number]=>[e[12],e[14],1.3]))
+// People keep the snow off what they use: vehicles, the graves with a candle, what stands by the houses, and the ways to doors.
+for(const {pos:{x,z}} of vehicles)shovelled.push([x,z,2.4])
+// The cars in the farms' yards can also get out of them.
+for(const {x,z} of [...farmCars,tractorAt]){const road=nearest(x,z);shovelled.push([x,z,1.8,road.x,road.z])}
+for(const {x,z,lantern} of graves)if(lantern)shovelled.push([x,z,.8])
+for(const {matrix:{elements:e}} of yardProps)shovelled.push([e[12],e[14],1.3])
+for(const {foot} of mailboxes)shovelled.push([foot.x,foot.z,1.8])
+for(const [x,z,w,d] of [...paljuSolids,...churchSolids,...shelterSolids,...speedCameraSolids,vanSolid(policeVan)])shovelled.push([x,z,Math.max(w,d)/2+1])
+for(const line of graveWalks)line.slice(1).forEach(([u,w],i)=>shovelled.push([line[i][0],line[i][1],1,u,w]))
+for(const building of town.buildings){
+  shovelled.push(...walks(building))
+  const [,name,[[x,z],[u,v]]]=building,model=modelAt.get(name),l=Math.hypot(u-x,v-z),sin=(x-u)/l,cos=(z-v)/l
+  if(!model)continue
+  const {lights=[],solids=[]}=landmarks[model],near=(a:number,b:number,r:number)=>shovelled.push([x+a*cos-b*sin,z-a*sin-b*cos,r])
+  for(const {at:[a,b,c]} of lights)if(c<5)near(a,b,2)
+  // Pumps, bins, steps and boards, but neither posts nor what is as big as a house.
+  for(const [a,b,w,d] of solids)if(Math.max(w,d)>.5&&Math.max(w,d)<8)near(a,b,Math.max(w,d)/2+.8)
+}

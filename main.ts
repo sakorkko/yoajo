@@ -72,7 +72,7 @@ import {createWindborne} from './windborne.js'
 import {rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
 import {addSnow} from './snowfield.js'
-import {lands,snowTop,thaw} from './snowpack.js'
+import {fallen,lands,snowTop,thaw} from './snowpack.js'
 import {addMist} from './mist.js'
 import {mirrors} from './wetness.js'
 import {createMirror,flat} from './mirror.js'
@@ -1237,6 +1237,19 @@ function hud({rpm,label}:ReturnType<Ride['engine']>,dt:number){
   el('nos').classList.toggle('on',v.boost)
   el('speed').textContent=String(Math.round(Math.abs(v.speed)*3.6)).padStart(3,'0')
 }
+// What was left standing in the snow comes up and sinks with it when the player has more or less of it.
+let piled=thick
+function heave(){
+  const more=thick/piled-1
+  if(!more)return
+  piled=thick
+  for(const p of [...strays(),...walker.active?[{pos:v.pos,model:undefined}]:[]]){
+    const {x,y,z}=p.pos,up=y-groundHeight(x,z,y)
+    if(onFell(x,z)||up<=0||up>fallen(x,z,y)/(1+more)*1.1)continue
+    p.pos.y+=up*more
+    if(p.model)p.model.group.position.y+=up*more
+  }
+}
 let dead=false
 function secrets(dt:number){
   eggs({dt,p:walker.active?walker.pos:v.pos,v,walker,camera,photo:mode.open==='photo',honking:!walker.active&&!muted&&mode.held('KeyH'),racing:!!trial.target()})
@@ -1373,7 +1386,7 @@ function render(dt:number){
   sky.sun.position.copy(focus).add(sunward.copy(sky.offset))
   const contacts=model.contacts()
   const skidding=v.ride.smokes&&mounted&&!still&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
-  lightning(dt,camera);sky.update(camera,dt);carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
+  lightning(dt,camera);sky.update(camera,dt);heave();carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
   if(asleep&&fellLand)for(const live of fellLife)live(dt,camera.position)
   if(!asleep){drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,graphics.weather==='light')}
   if(!still&&!asleep){secrets(dt);hearTrains(dt,camera)}

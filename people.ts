@@ -4,7 +4,7 @@ import {bridgeHeight} from './bridge.js'
 import {lines} from './roads.js'
 import {at,outlines} from './sideroads.js'
 import {arms,centreSpan,crossings,heading,kerbOffset,kerbed,outer,point,polar,ring,ringEnd,routeStart,rural,section,widening} from './stage.js'
-import {fallen,press,wading} from './snowpack.js'
+import {fallen,press,shovelled,wading} from './snowpack.js'
 import {disc,groundHeight,inside} from './surfaces.js'
 import {zebras} from './townProps.js'
 import town from './town.js'
@@ -216,7 +216,7 @@ export function createPeople(){
       nerve:0,indoors:false,hooded:false,cover:0,route:[],seen:false,trod:{x,z,side:1}}
     // Two who talk go in together, and nobody stands about in a storm.
     p.nerve=luck===undefined?.1+.97*(p.seed*71%1):.3+.5*luck
-    if(does==='chat')p.chats=yaw
+    if(does==='chat'){p.chats=yaw;shovelled.push([x,z,1.1])}
     if(does==='walk'&&!child&&random()<.24)p.with=random()<.6?'dog':'sled'
     light(p);people.push(p)
   }

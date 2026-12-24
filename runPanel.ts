@@ -45,8 +45,8 @@ export function createRunPanel(){
       countdown.hidden=!shown
       countdown.textContent=time<0?String(Math.ceil(-time)):t('go')
     },
-    /** Turns the arrow to a place, as the camera sees it, with a small one for the place after it. Returns the distance. */
-    aim(v:Vehicle,cam:T.Camera|undefined,to:Place,after?:Place&{last:boolean}){
+    /** Turns the arrow to a place, as the camera sees it, with a small one for the place after it. `on` is how many metres the way goes on from there. Returns the distance to it. */
+    aim(v:Vehicle,cam:T.Camera|undefined,to:Place,after?:Place&{last:boolean},on=0){
       let fx=Math.sin(v.angle),fz=-Math.cos(v.angle)
       if(cam){
         cam.getWorldDirection(look)
@@ -54,9 +54,9 @@ export function createRunPanel(){
         if(len>.05){fx=look.x/len;fz=look.z/len}
       }
       const turn=(p:Place)=>`rotate(${(Math.atan2(-fz*(p.x-v.pos.x)+fx*(p.z-v.pos.z),fx*(p.x-v.pos.x)+fz*(p.z-v.pos.z))*180/Math.PI).toFixed(1)} 24 24)`
-      const dist=Math.hypot(to.x-v.pos.x,to.z-v.pos.z),tick=el('trialAfter')
+      const dist=Math.hypot(to.x-v.pos.x,to.z-v.pos.z),way=dist+on,tick=el('trialAfter')
       el('trialArrow').setAttribute('transform',turn(to))
-      el('trialDist').textContent=dist<2000?Math.round(dist)+' m':decimal(dist/1000,1)+' km'
+      el('trialDist').textContent=way<2000?Math.round(way)+' m':decimal(way/1000,1)+' km'
       tick.style.display=after?'':'none'
       if(after){
         tick.setAttribute('transform',turn(after))

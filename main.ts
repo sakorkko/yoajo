@@ -46,6 +46,7 @@ import {trials} from './trials.js'
 import {createRunPanel} from './runPanel.js'
 import {errandRuns} from './errandHud.js'
 import {errands} from './errandPlaces.js'
+import {twelvePack} from './mayrakoira.js'
 import {stepTrains} from './train.js'
 import {trainSound} from './trainSound.js'
 import {drifting} from './driftHud.js'
@@ -514,11 +515,9 @@ function fromGarage(name:GarageName,lent=false){
   if(!lent)errand.quit()
   hand(garageRides[name],lent)
 }
-// Stands in for models.mayrakoira.
-const pack=[{geometry:new T.BoxGeometry(.4,.25,.27).translate(0,.125,0),material:new T.MeshStandardMaterial({color:0x8a5a1c})}]
 // What the player came to an errand with, while it lends them another.
 let own:Parked|undefined
-const errand=errandRuns(scene,panel,pack,{
+const errand=errandRuns(scene,panel,twelvePack(models),{
   riding:()=>current.name,
   fetch:name=>ensureRide(garageRides[name]),
   lend(name){own??=current;fromGarage(name,true)},

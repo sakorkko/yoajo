@@ -8,7 +8,6 @@ import type {GarageName,Input,RideName} from './rides.js'
 import {hold,type RunPanel} from './runPanel.js'
 import {winter} from './season.js'
 import {find,has} from './secrets.js'
-import type {Models} from './eggs.js'
 import {at as byTub,tub} from './palju.js'
 import {speedCameras} from './speedCameras.js'
 import {snowTop} from './snowpack.js'
@@ -43,7 +42,7 @@ const reason=(errand:Errand,why:Lost):Key=>why==='late'&&LATE[errand.id]||`lost:
 const spaced=(n:number)=>n.toLocaleString('fi')
 
 /** `pack` is the twelve-pack that the first errand fetches and the last one brings to the sauna. */
-export function errandRuns(scene:T.Scene,panel:RunPanel,pack:Models['lahja'],page:Page){
+export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
   const el=(id:string)=>document.getElementById(id)!
   // All of it is made now, hidden, so that nothing compiles on the road.
   const sheen=paint(4,64,(c,w,h)=>{
@@ -61,9 +60,8 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:Models['lahja'],pag
   }
   const ring=mark(0xffb547,RING),goal=mark(0xff438e,5),beam=lightBeam()
   beam.material.color.set(0xff438e);goal.group.add(...beam.sheets)
-  const crate=new T.Group(),[tubX,tubZ]=byTub(-1.35,1.15)
-  for(const {geometry,material} of pack){const mesh=new T.Mesh(geometry,material);mesh.castShadow=mesh.receiveShadow=true;crate.add(mesh)}
-  crate.visible=false;scene.add(crate)
+  const [tubX,tubZ]=byTub(-1.35,1.15)
+  pack.visible=false;scene.add(pack)
   const stand=(group:T.Group,x:number,z:number,near:boolean)=>group.position.set(x,near?snowTop(x,z):groundHeight(x,z),z)
 
   // A run is fetching until its ride is there, counts down, is on, and is over when it is won or lost.
@@ -158,10 +156,10 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:Models['lahja'],pag
     const [first,last]=[errands[0],errands.at(-1)!],on=busy()?run!.errand:undefined
     const [shop]=first.stops.slice(-1),[a,b,angle]=last.start
     const at=on===first?[shop[0],shop[1]]:(on??open())===last&&(!on||state!=='on')?[a+2.3*Math.cos(angle),b+2.3*Math.sin(angle)]:has(last.id)&&on!==last?[tubX,tubZ]:undefined
-    crate.visible=!!at&&Math.hypot(at[0]-x,at[1]-z)<150
-    if(!at||!crate.visible)return
-    stand(crate,at[0],at[1],true)
-    if(at[0]===tubX)crate.position.y=tub.y
+    pack.visible=!!at&&Math.hypot(at[0]-x,at[1]-z)<150
+    if(!at||!pack.visible)return
+    stand(pack,at[0],at[1],true)
+    if(at[0]===tubX)pack.position.y=tub.y
   }
   /** Shows the ring near the player, and starts the open errand for whoever stops in it. */
   function guard(dt:number,v:Vehicle,foot:boolean){
@@ -210,10 +208,12 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:Models['lahja'],pag
       shot=Math.max(shot,seen.flash)
       panel.clock.textContent=clock(run);panel.count.textContent=count(run,left,gap,seen.pot)
       if(end){finish(run,end);return}
-      panel.aim(v,cam,at)
+      // The arrow points at the next turn, and the distance is to where one has to get.
+      const {stops}=run.errand,to=due(run)
+      panel.aim(v,cam,at,undefined,run.errand.photo?0:stops.slice(run.next,to).reduce((sum,[x,z],i)=>sum+Math.hypot(stops[run!.next+i+1][0]-x,stops[run!.next+i+1][1]-z),0))
       panel.bar.hidden=!tail;panel.bar.style.setProperty('--left',run.bar.toFixed(3))
       // Only what has to be reached is marked in the world: the next halt or the goal. The traffic marks the car to follow.
-      const stop=run.errand.points?undefined:run.errand.stops[due(run)]
+      const stop=run.errand.points?undefined:stops[to]
       goal.group.visible=!!stop
       if(stop)stand(goal.group,stop[0],stop[1],Math.hypot(stop[0]-v.pos.x,stop[1]-v.pos.z)<150)
       goal.material.opacity=.7+.3*Math.sin(pulse*5);beam.material.opacity=.48+.2*Math.sin(pulse*4)

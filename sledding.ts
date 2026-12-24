@@ -87,7 +87,7 @@ export function carve(v:Vehicle,dt:number,input:Input){
   // Stuck snow gives way in the end: the track packs a floor under itself, faster when rocked to and fro or with the
   // rider's weight thrown about. Moving on, it comes to loose snow again.
   if(drive&&drive!==felt.way){if(felt.way&&slow>.6)felt.firm+=.22;felt.way=drive}
-  felt.firm=clamp(felt.firm+dt*((drive?slow*(shift?.9:.34):0)-felt.firm*speed*.09),0,1)
+  felt.firm=clamp(felt.firm+dt*((drive?slow*(shift?1.6:.8):0)-felt.firm*speed*.09),0,1)
   const loose=snow.powder*(1-.7*felt.firm)
 
   // The engine's torque and power against the hold of the track, which spins with what is left.
@@ -106,7 +106,7 @@ export function carve(v:Vehicle,dt:number,input:Input){
   // It settles by its weight, planes up with speed and goes down where the track digs.
   const heavy=weight**.7/sledTune.float,planing=1/(1+(speed/(6.2*heavy))**2)
   const sink=Math.min(snow.left*.92,loose*(.5*heavy*(.13+.87*planing)+.3*felt.dig)+.03*Math.min(1,snow.left*4))
-  const wading=(10*sink+Math.min(1.1,.25+.7*snow.powder)*(1.2+.15*speed)+5*slow*smoothstep(snow.powder,.8,1.4))*(1-.65*felt.firm)*(x<0?.5:1)*(1-.3*v.lift)*deep
+  const wading=(10*sink+Math.min(1.1,.25+.7*snow.powder)*(1.2+.15*speed)+3*slow*smoothstep(snow.powder,.8,1.4))*(1-.65*felt.firm)*(x<0?.5:1)*(1-.3*v.lift)*deep
   const braking=hand||brake&&x>.1
   const drag=ground.roll+speed*speed*ground.air+wading+(drive||x<0?0:.9)+Math.max(0,-x-6)*1.5+(braking?hold*(hand?.75:.9):0)
   x+=(push-G*felt.up*cosOf(felt.up))*dt

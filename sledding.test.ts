@@ -33,7 +33,7 @@ test('a sled sinks in where it stands and floats up with speed, slower the deepe
 test('a sled standing in very deep snow digs in for a moment, and Shift gets it out sooner',()=>{
   const out=(depth:number,shift:boolean)=>{stand(depth);return run(10,{gas:true,shift},()=>v.speed>3)}
   expect(out(.55,false)).toBeLessThan(1)
-  expect(out(1.4,false)).toBeGreaterThan(1.5);expect(out(1.4,false)).toBeLessThan(5)
+  expect(out(1.4,false)).toBeGreaterThan(1);expect(out(1.4,false)).toBeLessThan(2)
   expect(out(1.4,true)).toBeLessThan(out(1.4,false)*.7)
 })
 test('a sled climbs 25 degrees from a standstill, slides back off 45 and holds there on the brake',()=>{

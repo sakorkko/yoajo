@@ -100,7 +100,10 @@ export function trails(scene:T.Scene){
       // How much snow is left under it, and under its belly, which lies `clear` metres higher.
       const left=Math.max(.03,p.y-groundHeight(p.x,p.z,p.y,false)),clear=v.ride.skis?.16:.2
       if(contacts.length&&!v.airborne&&fallen(p.x,p.z,p.y)>left+clear){
-        if(belly&&Math.hypot(p.x-belly.x,p.z-belly.z)<8)press(belly.x,belly.z,p.x,p.z,2*Math.max(...contacts.map(([x,,width])=>Math.abs(x)+width/2)),left+clear,SMOOTH,0,belly.left)
+        const wide=2*Math.max(...contacts.map(([x,,width])=>Math.abs(x)+width/2)),{nose,tail}=v.ride.box,fore=nose-wide/2,aft=tail-wide/2
+        if(belly&&Math.hypot(p.x-belly.x,p.z-belly.z)<8)press(belly.x,belly.z,p.x,p.z,wide,left+clear,SMOOTH,0,belly.left)
+        // Where it is set down or lands, all its length sinks in.
+        else press(p.x-s*aft,p.z+c*aft,p.x+s*fore,p.z-c*fore,wide,left+clear)
         belly={x:p.x,z:p.z,left:left+clear}
       }else belly=undefined
       contacts.forEach(([lx,lz,width,type],i)=>{

@@ -112,9 +112,9 @@ function ease(v:Vehicle,dt:number){
   const way=v.angle-v.slip,dx=Math.sin(way)*Math.sign(v.speed),dz=-Math.cos(way)*Math.sign(v.speed)
   for(const [left,out,turn] of [[x-fell.x,-dx,dz*Math.sign(dx)],[fell.x+fell.w-x,dx,dz*Math.sign(dx)],[z-fell.z,-dz,-dx*Math.sign(dz)],[fell.z+fell.h-z,dz,-dx*Math.sign(dz)]]){
     if(left>HEED||out<=0)continue
-    const most=Math.max(0,left-4)*.3,fast=Math.abs(v.speed)*out
+    const most=Math.max(.4,(left-4)*.3),fast=Math.abs(v.speed)*out
     if(fast>most)v.speed=MathUtils.damp(v.speed,v.speed*most/fast,4,dt)
-    v.angle+=Math.sign(turn||1)*out*(1-left/HEED)*Math.min(1,Math.abs(v.speed)/6)*1.4*dt
+    v.angle+=Math.sign(turn||1)*(out+.2)*(1-left/HEED)*Math.min(1,Math.abs(v.speed)/6)*1.4*dt
   }
 }
 export function drive(dt:number,input:Input){

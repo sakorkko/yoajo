@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,If,cameraPosition,cameraViewMatrix,cos,dFdx,dFdy,float,floor,fract,int,ivec2,mix,normalize,positionLocal,positionWorld,renderGroup,sin,smoothstep,texture,textureLoad,uniform,vec2,vec3,vec4} from 'three/tsl'
 import {CELL,DEEP,FLAT,GRAIN,PITCH,SIDE,changed,lay,pressedAt,scale,smoothOver,survey,thaw,tileKey,untouched} from './snowpack.js'
 import {upland} from './fell.js'
+import {glint} from './glints.js'
 import {snow,white} from './season.js'
 import {EDGE,TOP,across,legAt,photoAt} from './strips.js'
 import {noiseAt} from './weather.js'
@@ -125,18 +126,16 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
     return out
   })().toVar()
   const inTrack=mix(marked(),shadeOf(relief.z.max(0)).mul(relief.w),near)
-  // Here and there a crystal catches the light, another one as one moves.
-  const flake=floor(p.mul(70)),glint=fract(sin(flake.dot(vec2(12.9898,78.233)).mod(6.2831)).mul(43758.5453)),turned=fract(glint.mul(57).add(cameraPosition.x.add(cameraPosition.z).add(cameraPosition.y).mul(.9)))
-  const sparkle=smoothstep(.985,1,glint).mul(smoothstep(.55,.5,turned.sub(.5).abs().add(.4))).mul(smoothstep(11,3,far))
   // Small shapes near the camera are drawn steeper than they are, so that they show in flat light.
   const crisp=smoothstep(26,3,far).mul(4).add(1)
-  /** A material for the squares: the snow of a land, given its color and slope without tracks from the slope of the snow's top. */
-  function clad(color:T.Node<'vec3'>,slope:Place){
+  /** A material for the squares: the snow of a land, given its color, its slope without tracks from the slope of the snow's top and how fresh it is, 0 to 1. */
+  function clad(color:T.Node<'vec3'>,slope:Place,fresh:Node=float(1)){
     const material=new T.MeshStandardNodeMaterial({roughness:1}),bumpy=slope.add(relief.xy.mul(near).mul(crisp)).toVar()
     material.positionNode=vec3(positionLocal.x,corner.w,positionLocal.z)
     // In the world, not by the squares, whose sizes would bend it.
     material.normalNode=cameraViewMatrix.mul(vec4(normalize(vec3(bumpy.x.negate(),1,bumpy.y.negate())),0)).xyz.normalize()
-    material.colorNode=color.mul(inTrack).mul(sparkle.mul(1.6).add(1))
+    material.colorNode=color.mul(inTrack)
+    glint(material,fresh.mul(smoothstep(.06,.01,relief.z.abs())))
     return material
   }
   // Wind ripples and grain, which fade before they would flicker.

@@ -52,7 +52,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
   <button id="tuning" hidden></button>
   <div id="legend" hidden><div id="controls"></div><div data-i18n="help"></div></div>
   <div id="prompt"></div>
-  <div id="touch"><button id="horn" data-key="KeyH" aria-label="Torvi" data-i18n="horn" data-i18n-aria="horn">Torvi</button><button id="foot" hidden aria-label="Nouse kyytiin tai pois" data-i18n-aria="foot"></button><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><button data-key="ShiftLeft"></button><button id="handbrake" data-key="Space"></button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button></div>
+  <div id="touch"><button id="horn" data-key="KeyH" aria-label="Torvi" data-i18n="horn" data-i18n-aria="horn">Torvi</button><button id="foot" hidden aria-label="Nouse kyytiin tai pois" data-i18n-aria="foot"></button><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><button data-key="ShiftLeft"></button><button id="back" data-key="ControlLeft" data-i18n="weightBack" hidden>Taakse</button><button id="handbrake" data-key="Space"></button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button></div>
 </main>
 <dialog id="map">
   <canvas id="atlas" aria-label="Tervolan kartta pikasiirtoon" data-i18n-aria="map"></canvas>
@@ -68,7 +68,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
     <fieldset id="daytime" class="row" aria-label="Vuorokaudenaika" data-i18n-aria="daytime"><span><span data-i18n="daytime">Vuorokaudenaika</span></span><span class="choice three"><label><input type="radio" name="daytime"><span data-i18n="night">Yö</span></label><label><input type="radio" name="daytime"><span data-i18n="evening">Ilta</span></label><label><input type="radio" name="daytime"><span data-i18n="day">Päivä</span></label></span></fieldset>
     <select id="weather" aria-label="Sää" data-i18n-aria="weather"></select>
     <details name="menu"><summary><svg viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M15 4.5v5M9 14.5v5"/></svg><span data-i18n="settings">Asetukset</span></summary><div class="panel">
-      <fieldset id="handling" class="row" aria-label="Ajotuntuma" data-i18n-aria="handling"><span><span data-i18n="handling">Ajotuntuma</span><small data-i18n="handlingNote">Pro vain autoissa ja bussissa</small></span><span class="choice"><label><input type="radio" name="handling"><span data-i18n="easy">Helppo</span></label><label><input type="radio" name="handling"><span data-i18n="pro">Pro</span></label></span></fieldset>
+      <fieldset id="handling" class="row" aria-label="Ajotuntuma" data-i18n-aria="handling"><span><span data-i18n="handling">Ajotuntuma</span><small data-i18n="handlingNote">Pro autoissa, bussissa ja moottorikelkoissa</small></span><span class="choice"><label><input type="radio" name="handling"><span data-i18n="easy">Helppo</span></label><label><input type="radio" name="handling"><span data-i18n="pro">Pro</span></label></span></fieldset>
       <label id="moreSnow" class="row"><span><span data-i18n="moreSnow">Paljon lunta</span><small data-i18n="moreSnowNote">Kolminkertainen määrä talvella</small></span><input type="checkbox" role="switch"></label>
       <label id="traffic" class="row"><span data-i18n="traffic">Liikenne</span><input type="checkbox" role="switch"></label>
       <label id="loudness" class="row"><span data-i18n="volume">Äänenvoimakkuus</span><input id="volume" type="range" min="0" max="1" step="0.05"></label>

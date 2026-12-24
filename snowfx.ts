@@ -90,15 +90,17 @@ export function createSnowFx(scene: T.Scene) {
     }
     if (deep < .03 || v.airborne) return
     const quick = ramp(speed, 2, 18), spin = Math.max(v.spin, wheelspin(v)), churn = Math.min(1, spin / 13 + speed / 30 * (throttle ? 1 : .4))
+    // Out of its own hole a stuck sled throws it low, as clods, so that one sees how it lies.
+    const low = v.loose ? 1 - ramp(speed, .5, 4) : 0
     const front = contacts.slice(0, 2), driven = contacts.slice(2), share = (sled ? 1 : .7) / driven.length
     for (const [x, z, width] of driven) {
       // The rooster tail, and the dust that is left hanging behind it.
-      for (let n = some(260 * deep * churn * share); n--;) {
+      for (let n = some(260 * deep * churn * share * (1 - .75 * low)); n--;) {
         const high = rand()
-        fling(x + (rand() - .5) * width, .05, z + .3 + rand() * .3, speed * .2 - (spin * .55 + 1) * (.5 + rand() * .7), 1.2 + churn * (1.5 + 4.2 * high), (rand() - .5) * (1.2 + churn * 1.6),
-          .75 + high * .6, .45 + .5 * churn, .6 + .3 * churn, .65 + rand() * .35)
+        fling(x + (rand() - .5) * width, .05, z + .3 + rand() * .3, speed * .2 - (spin * .55 + 1) * (.5 + rand() * .7), (1.2 + churn * (1.5 + 4.2 * high)) * (1 - .45 * low), (rand() - .5) * (1.2 + churn * 1.6),
+          .75 + high * .6, (.45 + .5 * churn) * (1 - .5 * low), .6 + .3 * churn, .65 + rand() * .35)
       }
-      for (let n = some(42 * deep * churn * share); n--;)
+      for (let n = some(42 * deep * churn * share * (1 - .9 * low)); n--;)
         fling(x + (rand() - .5) * .5, .3, z + .6 + rand(), speed * .22, .8 + churn * 1.6 * rand(), (rand() - .5) * 1.4, 1.8 + rand() * 1.9, 1.15, .16 + .12 * churn, 0)
     }
     // The bow wave that rolls off each ski or front wheel.

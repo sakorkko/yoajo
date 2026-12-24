@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {snowTop,wading} from './snowpack.js'
-import {disc,perch,pointBlocked} from './surfaces.js'
+import {blocked,disc,perch,pointBlocked} from './surfaces.js'
+import {heave} from './sledding.js'
 import type {Vehicle} from './driving.js'
 import {depthAt} from './snowpack.js'
 import {move,recover} from './collide.js'
@@ -94,7 +95,7 @@ export function exitCar(w:Walker,v:Vehicle){
     const px=v.pos.x+lx*c+lz*s,pz=v.pos.z+lx*s-lz*c
     const py=wading(px,pz,v.pos.y)
     if(py-v.pos.y<step&&!footBlocked(px,pz,py,v)){
-      v.speed=v.slip=v.steer=v.lift=0
+      v.speed=v.slip=v.steer=v.lift=v.spin=v.heft=0
       w.active=true;w.pos.set(px,py,pz)
       w.vy=0;w.grounded=true
       w.yaw=w.facing=v.angle;w.pitch=-.18
@@ -117,7 +118,7 @@ function wrapAngle(a:number){
 }
 
 // Advance on-foot horizontal movement, wall sliding, ground following and jump physics.
-export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing){
+export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing&Partial<Pick<Vehicle,'loose'>>){
   recover(w.pos,(x,z)=>footBlocked(x,z,w.pos.y,v))
   let f=input.forward,r=input.right
   const mag=Math.hypot(f,r)
@@ -135,6 +136,11 @@ export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing){
     move(w.pos,dx*moveSpeed*dt,dz*moveSpeed*dt,(x,z)=>footHit(x,z,w.pos.y,v))
     moved=Math.hypot(w.pos.x-ox,w.pos.z-oz)
     w.distance+=moved
+    // Whoever walks against the nose or the tail of a sled that is ridden the pro way pulls it round.
+    if(v?.loose&&w.grounded&&carOffset(w.pos.x,w.pos.z,v).d<FOOT_RADIUS+.05){
+      const across=(w.pos.x-v.pos.x)*dz-(w.pos.z-v.pos.z)*dx,turn=Math.sign(across)*T.MathUtils.smoothstep(Math.abs(across),.5,1.4)*.25*dt
+      if(turn&&!blocked(v.pos.x,v.pos.z,v.angle+turn,v,v.pos.y))heave(v,turn)
+    }
     if(moved>1e-5)w.phase+=moved*(w.sprint?2.1:3.2)
     const targetFacing=Math.atan2(dx,-dz)
     w.facing+=wrapAngle(targetFacing-w.facing)*(1-Math.exp(-14*dt))

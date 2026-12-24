@@ -6,7 +6,8 @@ import {LUGS,PITCH,SMOOTH,TREAD,fallen,press} from './snowpack.js'
 import {snow,winter} from './season.js'
 import type {Vehicle} from './driving.js'
 import type {Ride} from './rides.js'
-import type {Walker} from './walking.js'
+import {ease} from './sledding.js'
+import {carOffset,type Walker} from './walking.js'
 
 // Tracks: where loose snow lies deep all that touches the ground presses it down (snowpack.ts), and on packed roads and the river
 // ice they are marks, like those of skidding tyres on any other ground. main.ts
@@ -89,8 +90,10 @@ export function trails(scene:T.Scene){
           stride=w.distance+(w.sprint?.95:.62);side=-side
           const dx=Math.sin(w.facing),dz=-Math.cos(w.facing),x=w.pos.x-dz*side*.1,z=w.pos.z+dx*side*.1
           const deep=fallen(x,z,w.pos.y)
+          // Beside a sled that is ridden the pro way they stamp the snow to a floor.
+          if(v.loose&&deep>DEEP&&carOffset(x,z,v).d<1.8){press(x-dx*.4,z-dz*.4,x+dx*.4,z+dz*.4,1.3,deep*.5);ease()}
           // A foot drags its heel in and its toe out.
-          if(deep>DEEP){press(x-dx*.12,z-dz*.12,x+dx*.12,z+dz*.12,.2,deep*.4);press(x-dx*.3,z-dz*.3,x+dx*.34,z+dz*.34,.16,deep*.78)}
+          else if(deep>DEEP){press(x-dx*.12,z-dz*.12,x+dx*.12,z+dz*.12,.2,deep*.4);press(x-dx*.3,z-dz*.3,x+dx*.34,z+dz*.34,.16,deep*.78)}
           else lay(x-dx*.14,z-dz*.14,x+dx*.14,z+dz*.14,w.pos.y,.12,FOOT,strength,0,1)
         }
         return

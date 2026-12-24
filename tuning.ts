@@ -21,6 +21,9 @@ const sliders:Record<keyof typeof tune|keyof typeof sledTune,readonly [label:str
   slide:['Sled: side grip',40,200],
   power:['Sled: power',50,200],
   weight:['Sled: rider and load',60,180],
+  dig:['Pro sled: digging in',30,250],
+  deep:['Pro sled: deepest hole',40,150],
+  free:['Pro sled: getting free',40,250],
 }
 const all={...tune,...sledTune},names=Object.keys(sliders) as (keyof typeof all)[],factory={...all},key='yoajo.tuning'
 const saved:Partial<typeof all>=JSON.parse(localStorage.getItem(key)??'{}')

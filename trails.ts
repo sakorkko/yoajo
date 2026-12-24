@@ -2,15 +2,19 @@ import * as T from 'three/webgpu'
 import {abs,attribute,fract,fwidth,instanceIndex,length,max,mix,positionView,smoothstep,uniform,uv,vec2,vec3} from 'three/tsl'
 import {cover,groundHeight,onGravel,ploughed} from './surfaces.js'
 import {wheelspin} from './pro.js'
+import {LUGS,PITCH,SMOOTH,TREAD,fallen,press} from './snowpack.js'
 import {snow,winter} from './season.js'
 import type {Vehicle} from './driving.js'
 import type {Ride} from './rides.js'
 import type {Walker} from './walking.js'
 
-// Tracks pressed into snow and scuffed on the river ice, and the marks of skidding tyres on any other ground. main.ts
+// Tracks: where loose snow lies deep all that touches the ground presses it down (snowpack.ts), and on packed roads, snowbanks and the river
+// ice they are marks, like those of skidding tyres on any other ground. main.ts
 // calls `update` once a frame after moving the player, with the handbrake in `hand`. As the season turns they fade, and the other one starts clean. Every mark is a ground-hugging quad in one ring buffer, so the oldest go first;
 // they fade with age, unlit and multiplied over whatever lights the snow, so they add no light to the scene.
-const N=16384,STEP=.5,LIFT=.03,PITCH=.0762
+const N=16384,STEP=.5,LIFT=.03
+// From how many metres of snow on it is pressed.
+const DEEP=.06
 export const TYRE=0,TRACK=1,SKI=2
 const FOOT=3,SKID=4
 export type Contact=[x:number,z:number,width:number,kind:number]
@@ -20,7 +24,7 @@ export function trails(scene:T.Scene){
   const data=new T.InstancedBufferAttribute(new Float32Array(N*4),4)
   plane.setAttribute('trail',data)
   const material=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,blending:T.MultiplyBlending,premultipliedAlpha:true,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4})
-  const head=uniform(0),left=uniform(1)
+  const head=uniform(0),shown=uniform(1)
   // Per mark: pattern, strength and the distance along the trail at its start and end (u runs across, v from end to start).
   const mark=attribute<'vec4'>('trail','vec4'),kind=mark.x
   // 1 up to `lo`, easing to 0 at `hi` (Metal leaves smoothstep with swapped edges undefined). Multisampling can
@@ -36,7 +40,7 @@ export function trails(scene:T.Scene){
   const shape=kind.greaterThan(3.5).select(rubber,kind.lessThan(.5).select(tyre,kind.lessThan(1.5).select(track,kind.lessThan(2.5).select(ski,foot))))
   const age=head.sub(instanceIndex.toFloat()).add(N-1).mod(N).div(N)
   material.colorNode=kind.greaterThan(3.5).select(vec3(.2,.19,.19),vec3(.5,.58,.8))
-  material.opacityNode=shape.mul(mark.y).mul(fall(.55,1,age)).mul(fall(90,200,positionView.z.negate())).mul(left)
+  material.opacityNode=shape.mul(mark.y).mul(fall(.55,1,age)).mul(fall(90,200,positionView.z.negate())).mul(shown)
   const mesh=new T.InstancedMesh(plane,material,N)
   mesh.count=0
   mesh.frustumCulled=false
@@ -56,7 +60,7 @@ export function trails(scene:T.Scene){
     mesh.count=Math.max(mesh.count,++next)
     next%=N;head.value=next
   }
-  const press=(x:number,z:number,y:number)=>{
+  const packed=(x:number,z:number,y:number)=>{
     const ground=cover(x,z,y)
     return ground==='snow'||winter&&ploughed(x,z)==='main'?1:ground==='ice'?.55:0
   }
@@ -70,32 +74,49 @@ export function trails(scene:T.Scene){
 
   // Where each contact last left a mark, and how far along its trail that was.
   const last:({x:number,z:number,d:number}|undefined)[]=[]
-  let ride:Ride|undefined,stride=0,side=1,cold=winter
+  let belly:{x:number,z:number}|undefined,ride:Ride|undefined,stride=0,side=1,cold=winter
   return {
     update(v:Vehicle,contacts:Contact[],w:Walker,hand:boolean){
       if(cold!==winter){
-        left.value=cold?snow.value:1-snow.value
-        if(left.value)return
-        left.value=1;cold=winter;next=mesh.count=last.length=0
+        shown.value=cold?snow.value:1-snow.value
+        if(shown.value)return
+        shown.value=1;cold=winter;next=mesh.count=last.length=0
       }
       if(w.active){
-        const strength=w.grounded?press(w.pos.x,w.pos.z,w.pos.y):0
+        const strength=w.grounded?packed(w.pos.x,w.pos.z,w.pos.y):0
         if(!strength||w.distance<stride)stride=Math.max(stride,w.distance)
         else{
           stride=w.distance+(w.sprint?.95:.62);side=-side
           const dx=Math.sin(w.facing),dz=-Math.cos(w.facing),x=w.pos.x-dz*side*.1,z=w.pos.z+dx*side*.1
-          lay(x-dx*.14,z-dz*.14,x+dx*.14,z+dz*.14,w.pos.y,.12,FOOT,strength,0,1)
+          const deep=fallen(x,z,w.pos.y)
+          // A foot drags its heel in and its toe out.
+          if(deep>DEEP){press(x-dx*.12,z-dz*.12,x+dx*.12,z+dz*.12,.2,deep*.4);press(x-dx*.3,z-dz*.3,x+dx*.34,z+dz*.34,.16,deep*.78)}
+          else lay(x-dx*.14,z-dz*.14,x+dx*.14,z+dz*.14,w.pos.y,.12,FOOT,strength,0,1)
         }
         return
       }
       if(ride!==v.ride){ride=v.ride;last.length=0}
       const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos,sliding=skid(v,hand)
+      // How much snow is left under it, and under its belly, which lies `clear` metres higher.
+      const left=Math.max(.03,p.y-groundHeight(p.x,p.z,p.y,false)),clear=v.ride.skis?.16:.2
+      if(contacts.length&&!v.airborne&&fallen(p.x,p.z,p.y)>left+clear){
+        if(belly&&Math.hypot(p.x-belly.x,p.z-belly.z)<8)press(belly.x,belly.z,p.x,p.z,2*Math.max(...contacts.map(([x,,width])=>Math.abs(x)+width/2)),left+clear)
+        belly={x:p.x,z:p.z}
+      }else belly=undefined
       contacts.forEach(([lx,lz,width,type],i)=>{
         const x=p.x+lx*c-lz*s,z=p.z+lx*s+lz*c
         // A wheelie lifts the front contacts off the ground.
-        const track=v.airborne||lz<0&&v.lift>.3?0:press(x,z,p.y)
+        const track=v.airborne||lz<0&&v.lift>.3?0:packed(x,z,p.y)
         const strength=track||(lz>0?sliding*(winter?.5:onGravel(x,z)?.45:cover(x,z,p.y)==='grass'?.55:.85):0)
         const t=last[i],gap=t?Math.hypot(x-t.x,z-t.z):Infinity
+        if(track&&fallen(x,z,p.y)>DEEP){
+          if(gap>8)last[i]={x,z,d:0}
+          else{
+            press(t!.x,t!.z,x,z,Math.max(.17,width),left,type===TRACK?LUGS:type===TYRE?TREAD:SMOOTH,t!.d)
+            if(gap>.05){t!.x=x;t!.z=z;t!.d=(t!.d+gap)%(PITCH*1000)}
+          }
+          return
+        }
         if(!strength)last[i]=undefined
         else if(gap>8)last[i]={x,z,d:0}
         else if(gap>=STEP){

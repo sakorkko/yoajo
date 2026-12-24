@@ -20,6 +20,7 @@ import {parkCars} from './scenery.js'
 import {parkingLampSolids} from './sports.js'
 import {onRailway,railwaySolids} from './railway.js'
 import {fishermanSolids} from './river.js'
+import {shovelled} from './snowpack.js'
 import {cover,inside,obstacle,winterObstacle} from './surfaces.js'
 import {placeLamps,placeMailboxes,placePower,placeRails,shelterSolids,styles,underPowerLine} from './townProps.js'
 import {crossingPosts} from './train.js'
@@ -65,3 +66,6 @@ for(const solid of graveSolids(graves))obstacle(...solid)
 export const yardProps=placeYardProps()
 for(const {solid,winter} of yardProps)if(solid)winter?winterObstacle(...solid):obstacle(...solid)
 vehicles.push(tractor,...yardProps.flatMap(({sled})=>sled?found(sled):[]))
+
+// People keep the snow off what they use: vehicles, the graves, and the doorsteps with what stands by them.
+shovelled.push(...vehicles.map(({pos}):[number,number,number]=>[pos.x,pos.z,2.4]),...paljuSolids.map(([x,z]):[number,number,number]=>[x,z,2]),...graves.filter(({lantern})=>lantern).map(({x,z}):[number,number,number]=>[x,z,.8]),...yardProps.map(({matrix:{elements:e}}):[number,number,number]=>[e[12],e[14],1.3]))

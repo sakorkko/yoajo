@@ -318,11 +318,17 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     // Snow shades a little with the photo, so woods and clearings still read from afar.
     return mix(summery(aerial.rgb,turf),white.mul(aerial.g.mul(.4).add(.78)),lying)
   }
+  // The photo at `p`, where `photo` is its place on the strips' picture.
+  const aerialAt=({x,z}:T.Node<'vec3'>,photo:T.Node<'vec2'>)=>{
+    const from=(tex:T.Texture,b:typeof bounds)=>texture(tex,vec2(x.sub(b.x).div(b.w),z.sub(b.z).div(b.h).oneMinus())).level(float(0)).rgb,b=townBounds
+    const inTown=x.greaterThan(b.x).and(x.lessThan(b.x+b.w)).and(z.greaterThan(b.z)).and(z.lessThan(b.z+b.h))
+    return z.lessThan(TOP-4).or(x.greaterThan(EDGE+7)).select(texture(stripMap,photo).level(float(0)).rgb,inTown.select(from(map,townBounds),from(landMap,bounds)))
+  }
+  /** How bright the snow on the land is at `p`. */
+  const brightness=(p:T.Node<'vec3'>,photo:T.Node<'vec2'>)=>aerialAt(p,photo).g.mul(.4).add(.78)
   /** The ground in summer at `p`, for what grows out of it: its colour, which is the land's (`photo` is its place on the strips' picture) or `verge` of a road's, 1, or the main street's, 2, and how green the photo is there. */
   const under=(p:T.Node<'vec3'>,photo:T.Node<'vec2'>,verge:T.Node<'float'>)=>{
-    const {x,z}=p,from=(tex:T.Texture,b:typeof bounds)=>texture(tex,vec2(x.sub(b.x).div(b.w),z.sub(b.z).div(b.h).oneMinus())).level(float(0)).rgb,b=townBounds,mean=vec3(.179,.227,.051)
-    const inTown=x.greaterThan(b.x).and(x.lessThan(b.x+b.w)).and(z.greaterThan(b.z)).and(z.lessThan(b.z+b.h))
-    const aerial=z.lessThan(TOP-4).or(x.greaterThan(EDGE+7)).select(texture(stripMap,photo).level(float(0)).rgb,inTown.select(from(map,townBounds),from(landMap,bounds))).toVar()
+    const aerial=aerialAt(p,photo).toVar(),mean=vec3(.179,.227,.051)
     return {color:mix(summery(aerial,mean),mean.mul(verge.greaterThan(1.5).select(vec3(1),vec3(.7,.82,.69))),verge.clamp()),green:smoothstep(.95,1.08,aerial.g.div(aerial.r.max(.001)))}
   }
   const cover=covered(beyond),stripMaterial=new T.MeshStandardNodeMaterial({roughness:1})
@@ -433,5 +439,5 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   frost(lawn,float(.95))
   // Ploughed snow piles up on the main route's verges, tapered to zero at junctions and lips via the `bank` attribute.
   lawn.positionNode=positionLocal.add(vec3(0,snow.mul(attribute('bank','float')),0))
-  return {asphalt,lawn,land:landMaterial,cover,under,blades,maps}
+  return {asphalt,lawn,land:landMaterial,strip:stripMaterial,cover,under,brightness,blades,maps}
 }

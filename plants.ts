@@ -59,7 +59,7 @@ const thick:Record<string,number>={kept:.01,lawn:.045,yard:.045,meadow:1.4,crop:
 // How much of a square's plants stand, by its least distance from the camera in squares.
 const FULL=1.21,FEWER=.21,share=(d:number)=>Math.min(1,FULL-FEWER*d)
 
-export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,under:Awaited<ReturnType<typeof ground>>['under']){
+export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,under:Awaited<ReturnType<typeof ground>>['under'],whole:(p:T.Node<'vec2'>)=>T.Node<'float'>){
   const map=new T.Texture(picture)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.needsUpdate=true
   const rows=new Map<number,[line:number,row:number][]>()
@@ -153,7 +153,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
     // their height, or they would seem to grow out of the ground ahead of the car.
     const far=spot.xz.sub(cameraPosition.xz).length(),end=float(FULL).sub(luck).mul(size/FEWER).min(nearEnd)
     const there=rows?smoothstep(35,90,far).mul(smoothstep(FAR,FAR*.8,far)):smoothstep(end,end.mul(.6),far)
-    const height=spot.w.mul(frozen.select(left,float(1))).mul(own.mul(2).sub(1).abs()).mul(there.greaterThan(0).select(float(1),float(0)))
+    const height=spot.w.mul(frozen.select(left,float(1))).mul(own.mul(2).sub(1).abs()).mul(there.greaterThan(0).select(float(1),float(0))).mul(rows?float(1):whole(spot.xz))
     const natural=height.mul(leafy.select(float(1.1),flower.select(float(1.5),float(2.1)))),wide=rows?float(SPAN):natural
     const p=positionGeometry,x=p.x.mul(cos(turn)).sub(p.z.mul(sin(turn))),z=p.x.mul(sin(turn)).add(p.z.mul(cos(turn)))
     // Grass bows in waves, flowers nod and bushes only sway.

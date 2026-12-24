@@ -21,7 +21,7 @@ test('the parked tractor is solid until the player takes it, and drives out of t
   tractor.putBack()
 })
 
-test('the tractor does 40 km/h on the road and keeps most of it on a field and in snow',()=>{
+test('the tractor does 40 km/h on the road and keeps most of it on a field and half in deep snow',()=>{
   const top=(x:number,z:number,ground:string)=>{
     mount(rides.tractor);vehicle.angle=ground==='road'?nearest(x,z).street.angle:0
     for(let i=0;i<2400;i++){
@@ -36,6 +36,6 @@ test('the tractor does 40 km/h on the road and keeps most of it on a field and i
     setWinter(winter)
     const road=top(247,80.2,'road')
     expect(road).toBeGreaterThan(37);expect(road).toBeLessThan(43)
-    expect(top(2075,-1935,winter?'snow':'grass')).toBeGreaterThan(28)
+    expect(top(2075,-1935,winter?'snow':'grass')).toBeGreaterThan(winter?16:28)
   }
 })

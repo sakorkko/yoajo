@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu'
-import {disc,groundHeight,perch,pointBlocked} from './surfaces.js'
+import {snowTop,wading} from './snowpack.js'
+import {disc,perch,pointBlocked} from './surfaces.js'
 import type {Vehicle} from './driving.js'
+import {depthAt} from './snowpack.js'
 import {move,recover} from './collide.js'
 
 export const WALK_SPEED=1.6
@@ -89,7 +91,7 @@ export function exitCar(w:Walker,v:Vehicle){
   ]
   for(const [lx,lz] of spots){
     const px=v.pos.x+lx*c+lz*s,pz=v.pos.z+lx*s-lz*c
-    const py=groundHeight(px,pz,v.pos.y)
+    const py=wading(px,pz,v.pos.y)
     if(!footBlocked(px,pz,py,v)){
       v.speed=v.slip=v.steer=v.lift=0
       w.active=true;w.pos.set(px,py,pz)
@@ -121,7 +123,8 @@ export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing){
   if(mag>1){f/=mag;r/=mag}
   const moving=mag>.01
   const top=input.sprint?SPRINT_SPEED:WALK_SPEED
-  const moveSpeed=moving?top*Math.min(1,mag):0
+  // Loose snow is slow to wade.
+  const moveSpeed=moving?top*Math.min(1,mag)/(1+Math.min(2,2.2*depthAt(w.pos.x,w.pos.z,w.pos.y))):0
   w.sprint=moving&&input.sprint
   let moved=0
   if(moving){
@@ -141,7 +144,7 @@ export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing){
   w.speed=T.MathUtils.damp(w.speed,actualSpeed,moving?18:16,dt)
 
   // A walker can stand on whatever they come down on.
-  const ground=groundHeight(w.pos.x,w.pos.z,w.pos.y)
+  const ground=wading(w.pos.x,w.pos.z,w.pos.y)
   const gh=Math.max(ground,w.pos.y>ground&&perch(w.pos,feet)?.top||ground)
   if(w.grounded){
     if(input.jump){
@@ -188,7 +191,7 @@ export function updateFootCamera(w:Walker,camera:T.PerspectiveCamera,dt:number){
   }
   w.camDist=T.MathUtils.damp(w.camDist,maxDist,maxDist<w.camDist?24:9,dt)
   const cx=pivotX-fx*w.camDist,cz=pivotZ-fz*w.camDist
-  const cy=Math.max(pivotY-fy*w.camDist,groundHeight(cx,cz,pivotY)+.28)
+  const cy=Math.max(pivotY-fy*w.camDist,snowTop(cx,cz,pivotY)+.28)
   camera.position.set(cx,cy,cz)
   camera.lookAt(pivotX+fx*6,pivotY+.14+fy*6,pivotZ+fz*6)
   camera.fov=T.MathUtils.damp(camera.fov,w.sprint?58:54,10,dt)
@@ -286,7 +289,7 @@ export function createPerson(){
       if(!group.visible)return
       group.position.copy(w.pos)
       group.rotation.y=-w.facing
-      const gh=groundHeight(w.pos.x,w.pos.z,w.pos.y)
+      const gh=wading(w.pos.x,w.pos.z,w.pos.y)
       const air=Math.max(0,w.pos.y-gh)
       shadow.position.y=gh-w.pos.y+.03
       shadow.scale.setScalar(Math.max(.55,1-air*.35))

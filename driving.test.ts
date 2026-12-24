@@ -1,6 +1,7 @@
 import {beforeEach,expect,test} from 'vitest'
 import {coast,drive,mount,place,rides,vehicle} from './driving.js'
-import {advance,type Input} from './rides.js'
+import {advance} from './moving.js'
+import type {Input} from './rides.js'
 import {body} from './pro.js'
 import {heading,kerbOffset,point,ring} from './stage.js'
 import {at,outlines} from './sideroads.js'
@@ -281,7 +282,7 @@ test.for([['Kuksa',-664,-170],['Kaisajoki school',-600,860],['the Kaisajoki cros
 test('one long step cannot cross the thin fence on Viiantie',()=>{
   vehicle.pos.set(1992,groundHeight(1992,-320),-320)
   vehicle.angle=Math.PI/2;vehicle.speed=50
-  advance(vehicle,.16,vehicle.angle)
+  advance(vehicle,.16,vehicle.angle,{left:0,sink:0,rise:0})
   expect(vehicle.pos.x).toBeLessThan(1997)
 })
 
@@ -307,7 +308,8 @@ function follow(route:number[][]){
     const off=Math.atan2(x-p.x,p.z-z)-vehicle.angle
     const near=Math.hypot(x-p.x,z-p.z)<60
     run(.1,{gas:vehicle.speed<(near?12:34),brake:near&&vehicle.speed>16,steer:Math.max(-1,Math.min(1,3*Math.atan2(Math.sin(off),Math.cos(off))))})
-    if(left<0||cover(p.x,p.z)!=='road'||vehicle.airborne)throw Error(`Off the road, stuck or in the air at ${p.x.toFixed()}, ${p.z.toFixed()} on the way to ${x}, ${z}`)
+    // A corner may be cut by one square of the map, half a metre.
+    if(left<0||![0,-.5,.5].some(d=>cover(p.x+d,p.z)==='road')||vehicle.airborne)throw Error(`Off the road, stuck or in the air at ${p.x.toFixed()}, ${p.z.toFixed()} on the way to ${x}, ${z}`)
   }
 }
 
@@ -486,7 +488,7 @@ test('a snowmobile on the ice stops at the timber bridge instead of climbing its
 
 test('the fire station hose tower stops the car',()=>{
   vehicle.pos.set(1584,groundHeight(1584,-1119.8),-1119.8);vehicle.angle=-Math.PI/2
-  run(6,{gas:true})
+  run(12,{gas:true})
   expect(vehicle.speed).toBe(0)
   expect(vehicle.pos.x).toBeGreaterThan(1571)
 })

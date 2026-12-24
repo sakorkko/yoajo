@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { abs, materialEmissive, mix, normalView, positionGeometry, positionViewDirection, positionWorld, reflectVector, sin, smoothstep, time, uniform, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createDriver, type Seat } from './driver.js'
+import { createEggs } from './basketModel.js'
 import { createWreck, pieces, scratched } from './crash.js'
 import { damaged } from './damage.js'
 import { batchTree } from './models.js'
@@ -270,8 +271,9 @@ export function createTrike():RideModel{
     tube(silver,.012,[s*.158,.739,.85],[s*.158,.739,.428])
     tube(silver,.012,[s*.158,.739,.428],[0,.79,.2])
   }
-  const basket=new THREE.Mesh(new THREE.CylinderGeometry(.243,.192,.244,40),wicker)
-  basket.position.set(0,.866,.664);basket.scale.z=.87;group.add(basket)
+  const basket=new THREE.Mesh(new THREE.CylinderGeometry(.243,.192,.244,40,1,true),wicker),under=new THREE.Mesh(new THREE.CircleGeometry(.192,40).rotateX(Math.PI/2),wicker)
+  basket.position.set(0,.866,.664);under.position.set(0,.744,.664)
+  for(const part of [basket,under]){part.scale.z=.87;group.add(part)}
   for(let i=0;i<13;i++){
     const hoop=ring(group,i%2?cane:wicker,0,.748+i*.02,.664,.195+i*.0042,i===12?.016:.009)
     hoop.rotation.set(Math.PI/2,0,0);hoop.scale.y=.87
@@ -280,6 +282,8 @@ export function createTrike():RideModel{
     const a=i*Math.PI/16,x=Math.cos(a),z=Math.sin(a)*.87
     tube(cane,.006,[.197*x,.75,.664+.197*z],[.248*x,.99,.664+.248*z])
   }
+  // The cat and its cushion, which make room for eggs.
+  const seated=new THREE.Group(),bodyStart=group.children.length
   oval(shorts,0,.99,.664,.234,.026,.202)
   oval(fur,0,.994,.674,.143,.157,.129)
   oval(cream,0,1.02,.779,.09,.116,.048)
@@ -287,7 +291,8 @@ export function createTrike():RideModel{
   const tail=new THREE.CatmullRomCurve3([[.13,1,.68],[.24,1.034,.713],[.295,.945,.738],[.288,.811,.768],[.342,.799,.8]].map(p=>new V(...p)))
   group.add(new THREE.Mesh(new THREE.TubeGeometry(tail,24,.029,10,false),fur))
   oval(cream,.342,.799,.8,.034,.033,.031)
-  batchMeshes(group)
+  seated.add(...group.children.slice(bodyStart))
+  batchMeshes(seated);batchMeshes(group)
   const cat=new THREE.Group(),pink=finish(0xf47f83)
   const faceStart=group.children.length
   oval(fur,0,0,0,.142,.118,.119)
@@ -308,7 +313,8 @@ export function createTrike():RideModel{
   cat.add(...group.children.slice(faceStart))
   batchMeshes(cat)
   cat.position.set(0,1.147,.744)
-  group.add(cat)
+  seated.add(cat);group.add(seated)
+  const {eggs,update,settle}=createEggs(group,seated)
   const bulb=oval(jersey,-.17,1.123,-.306,.048,.049,.067)
   const lamp=new THREE.SpotLight(0xe4f6ff,55,26,.55,.72,1.45)
   lamp.position.set(0,1.05,-.46)
@@ -336,7 +342,7 @@ export function createTrike():RideModel{
   }
   pedal(0)
   return {
-    group,contacts:tyres(wheels,.05),setPaint(color){frame.color.set(color);frame.metalness=color===GOLD?.8:0;frame.roughness=color===GOLD?.28:.52},
+    group,eggs,repair:settle,contacts:tyres(wheels,.05),setPaint(color){frame.color.set(color);frame.metalness=color===GOLD?.8:0;frame.roughness=color===GOLD?.28:.52},
     animate(v,frame){
       const {travelled,input:{gas,brake,hand,shift},honking,dt}=frame
       const lift=liftOf(v)
@@ -345,6 +351,7 @@ export function createTrike():RideModel{
       wheelie(group,wheels[2].position,lift*.83)
       bulb.scale.y=THREE.MathUtils.damp(bulb.scale.y,honking?.024:.049,24,dt)
       cat.rotation.set(-.35*lift,.34*Math.sin(performance.now()*.0016),-.16*v.steer)
+      update(dt)
     },
     camera(camera,v,view){
       const {tuning,mode}=view,hood=!tuning&&mode===2,lift=liftOf(v)

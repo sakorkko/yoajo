@@ -1,0 +1,18 @@
+# uses parts/car.sculta parts/trailer.sculta
+# A low flatbed trailer for a snowmobile, whose bed is 3300 x 1300 mm between the wheels and tips on its axle to be driven onto.
+wheelY = -600
+frame = galv(both(box(50, 3300, 80, at=(520, -450, 400))) | add(box(1250, 60, 60, at=[(0, 1160, 400), (0, 300, 390), (0, -1100, 390), (0, -2060, 400)])))
+floor = ply(box(1270, 3300, 18, at=(0, -450, 449)))
+# A raised lip round the bed, the bow that the skis go under and lashing rails.
+edge = galv(both(box(24, 3320, 70, at=(642, -450, 470))) | add(box(1300, 24, 70, at=(0, 1206, 470))))
+bow = galv(tube([(-600, 1190, 460), (-600, 1190, 820), (-520, 1190, 880), (520, 1190, 880), (600, 1190, 820), (600, 1190, 460)], r=20, segs=8))
+rails = trim(both(tube([(662, 1000, 500), (662, -2000, 500)], r=10, segs=6)))
+strips = trim(box(120, 3200, 6, at=[(-420, -450, 460), (0, -450, 460), (420, -450, 460)]))
+# Orange straps over the skis and over the tail of what it carries.
+straps = mat(both(tube([(648, 830, 500), (520, 800, 590), (380, 790, 590)], r=9, segs=6)) | add(tube([(-650, -1700, 500), (-330, -1700, 690), (330, -1700, 690), (650, -1700, 500)], r=9, segs=6)), "strap", color=(.75, .2, .02), roughness=.8)
+beam = axle(wheelY)
+pole = vee(1220, 2330) | add(coupling(2330))
+wheelGuards = guards(wheelY)
+rear = lamps(-2115)
+lit = glow(-2115)
+markers = amber(both(box(10, 70, 32, at=[(660, 700, 440), (660, -100, 440), (660, -1500, 440)])))

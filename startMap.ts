@@ -18,7 +18,7 @@ export type Chart={picture:HTMLElement,area:Area}
 export const lay=(el:HTMLElement,x:number,z:number,metres:number)=>{el.style.transform=`translate(${x}px,${z}px) scale(${metres})`}
 
 /** What is laid over the day's pictures to make them the evening's. */
-export const DUSK={summer:'#27181259',winter:'#17329170'}
+export const DUSK={summer:'#1a1216a6',winter:'#0e1a40b4'}
 /** What the fell's pictures are multiplied by at night. */
 export const DARK='#26375c'
 

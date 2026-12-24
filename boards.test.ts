@@ -1,6 +1,7 @@
 import {beforeEach,expect,test} from 'vitest'
 import {errands} from './errandPlaces.js'
 import {results,score,scoring} from './results.js'
+import {setWinter} from './season.js'
 import {WAYS} from './server/boards.js'
 import {courses} from './courses.js'
 
@@ -15,6 +16,7 @@ test('the server knows every course and every errand with a clock, and how long 
 
 beforeEach(()=>localStorage.clear())
 test('only a better result takes the place of the last, and a lap is better when it is shorter',()=>{
+  setWinter(false)
   scoring.riding=()=>({ride:'coupe',pro:true})
   for(const value of [100,110,90])score('kylan-kierros',value)
   for(const value of [500,900,700])score('drift',value)

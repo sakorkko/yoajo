@@ -12,7 +12,7 @@ import {paint} from './stage.js'
 import {winter} from './season.js'
 import {groundHeight,cover} from './surfaces.js'
 import {cut} from './timelapse.js'
-import {decimal,put,t} from './i18n.js'
+import {decimal,put,t,type Key} from './i18n.js'
 
 // driving.nearest skips unnamed service roads, so fall back to town roads for snapping gates on service lanes.
 function snapRoad(x:number,z:number){
@@ -224,12 +224,11 @@ export function trials(scene:T.Scene,panel:RunPanel,page:Page){
     courses.forEach((c,i)=>{
       const [name,facts,time]=rows[i].querySelectorAll<HTMLElement>('b,small,i'),mine=best(c),own=ride.split('.')[0] as RideName
       put(name,nameOf(c))
-      facts.replaceChildren(...([['plain',decimal(c.length/1000,1)+' km'],c.laps&&['laps',c.laps],c.season&&!winter&&['turnsWinter'],!!ride&&!suits(c,own)&&['onLoan',page.named(c.lends)]] as const).flatMap(fact=>{
-        if(!fact)return []
-        const span=document.createElement('span'),[key,...params]=fact
-        put(span,key,...params)
-        return [span]
-      }))
+      const said:[Key,...(string|number)[]][]=[['plain',decimal(c.length/1000,1)+' km']]
+      if(c.laps)said.push(['laps',c.laps])
+      if(c.season&&!winter)said.push(['turnsWinter'])
+      if(ride&&!suits(c,own))said.push(['onLoan',page.named(c.lends)])
+      facts.replaceChildren(...said.map(fact=>{const span=document.createElement('span');put(span,...fact);return span}))
       time.classList.toggle('par',!mine)
       put(time,mine?'plain':'par',mine?clock(mine):clock(c.par).slice(0,-3))
     })

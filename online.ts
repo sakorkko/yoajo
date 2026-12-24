@@ -7,6 +7,7 @@ import {ownPlate} from './plate.js'
 import {CLOSED,NAME,RATE,SIZE,TALK,TIMES,VERSION,cleanName,cleanTalk,isCode,randomCode,readNews,readPose,writePose,type Ask,type News,type Pose,type RIDES,type World} from './server/protocol.js'
 import type {RideName} from './rides.js'
 import {setThick,thick,winter} from './season.js'
+import {retune,tuned} from './tuning.js'
 import {showWeather} from './ui.js'
 
 // Playing online: everybody who is there drives in the same world. One is offline until one goes in under a name. This has the connection to the
@@ -50,7 +51,7 @@ function field(name:Key,maxLength:number,done:(text:string)=>void){
 export function online(server:string,game:Game){
   const company=others(game)
   // `key` is there while one is online, or trying to be.
-  let key:string|undefined,socket:WebSocket|undefined,id=0,name='',tries=0,again=0,shared='',status:Key|undefined,asking=false
+  let key:string|undefined,socket:WebSocket|undefined,id=0,name='',tries=0,again=0,shared:Partial<World>={},status:Key|undefined,asking=false
 
   const box=document.querySelector('#company')!,tab=document.querySelector<HTMLElement>('#toCompany')!,start=make('button',{id:'together'}),leaves=make('button',{id:'leave'}),list=make('ul',{id:'players'}),log=make('ul',{id:'talk'}),note=make('p')
   const login=field('nickname',NAME,text=>{
@@ -106,35 +107,42 @@ export function online(server:string,game:Game){
     log.scrollTop=log.scrollHeight
   }
 
-  const world=():World=>({winter,deep:thick>1,time,weather:weatherNow()})
+  const world=():World=>({winter,deep:thick>1,time,weather:weatherNow(),tune:tuned()})
   // What the player had before, with no weather or time if that changes by itself.
   type Own=Omit<World,'weather'|'time'>&{weather:World['weather']|null,time:World['time']|null}
-  let own:Own|undefined
-  function setWorld(to:Own){
+  let own:Partial<Own>|undefined
+  const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
+  /** Makes the world so in the parts that are named. */
+  function setWorld(to:Partial<Own>){
     // The others' world is not what the player chose for their own drives.
     const kept=['season','time','cycle','weather','snow'].map(name=>['yoajo.'+name,localStorage.getItem('yoajo.'+name)] as const)
-    game.film(4)
-    if(to.winter!==winter)game.setSeason(to.winter)
-    if(to.deep!==thick>1)setThick(to.deep)
-    if(!to.time)cycle()
-    else if(to.time!==time){setTime(to.time);game.repicture()}
-    if(to.weather!==pickedWeather())pickWeather(to.weather)
+    if(to.tune)retune(to.tune)
+    if(Object.keys(to).some(part=>part!=='tune'))game.film(4)
+    if(to.winter!==undefined&&to.winter!==winter)game.setSeason(to.winter)
+    if(to.deep!==undefined&&to.deep!==thick>1)setThick(to.deep)
+    if(to.time===null)cycle()
+    else if(to.time&&(cycling||to.time!==time)){setTime(to.time);game.repicture()}
+    if(to.weather!==undefined&&to.weather!==pickedWeather())pickWeather(to.weather)
     for(const [name,value] of kept)if(value===null)localStorage.removeItem(name);else localStorage.setItem(name,value)
     const tick=(id:string,at:number)=>{document.querySelectorAll<HTMLInputElement>(`#${id} input`)[at].checked=true}
-    tick('season',+!to.winter);tick('daytime',cycling?TIMES.length:TIMES.indexOf(time))
-    document.querySelector<HTMLInputElement>('#moreSnow input')!.checked=to.deep
-    document.querySelector<HTMLSelectElement>('#weather')!.value=to.weather??''
+    tick('season',+!winter);tick('daytime',cycling?TIMES.length:TIMES.indexOf(time))
+    document.querySelector<HTMLInputElement>('#moreSnow input')!.checked=thick>1
+    document.querySelector<HTMLSelectElement>('#weather')!.value=pickedWeather()??''
     showWeather()
   }
 
   const say=(ask:Ask)=>socket?.send(JSON.stringify(ask))
   const hello=()=>say({is:'hello',name,plate:ownPlate,key:key!,world:world()})
-  function share(to:World){
-    if(JSON.stringify(to)!==JSON.stringify(world()))setWorld(to)
-    shared=JSON.stringify(world())
+  /** What the player has changed since the others were told. */
+  function changes():Partial<World>{const is=world();return Object.fromEntries(Object.entries(is).filter(([part,value])=>!same(value,shared[part as keyof World])))}
+  /** Takes over what came from the server, but for what the player has changed meanwhile, which goes out next and comes last. */
+  function share(parts:Partial<World>,mine:Partial<World>={}){
+    const is=world(),news=Object.fromEntries(Object.entries(parts).filter(([part,value])=>!(part in mine)&&!same(value,is[part as keyof World])))
+    if(Object.keys(news).length)setWorld(news)
+    shared={...world(),...Object.fromEntries(Object.keys(mine).map(part=>[part,{...shared,...parts}[part as keyof World]]))}
   }
   function hear(news:News){
-    if(news.is==='world'){share(news.world);return}
+    if(news.is==='world'){share(news.world,changes());return}
     if(news.is==='chat'){
       const who=news.id===id?name:company.players.get(news.id)?.name
       if(who)line(news.id,who,news.text)
@@ -147,7 +155,10 @@ export function online(server:string,game:Game){
     }else if(news.is==='join'){company.join(news);line(news.id,news.name)}
     else{
       id=news.id;tries=0;status=undefined
-      own??={...world(),weather:pickedWeather(),time:cycling?null:time};share(news.world)
+      own??={...world(),weather:pickedWeather(),time:cycling?null:time}
+      // Where others are already, nothing goes on changing by itself here.
+      if(news.players.length)setWorld(news.world)
+      share(news.world)
       news.players.forEach(company.join)
     }
     refresh()
@@ -225,14 +236,20 @@ export function online(server:string,game:Game){
     const now=performance.now()
     if(now-before>1e3)send(now,now)
     if(!id)return
-    const is=world(),text=JSON.stringify(is)
-    if(text!==shared){shared=text;own=undefined;say({is:'world',world:is})}
+    const mine=changes(),parts=Object.keys(mine) as (keyof World)[]
+    if(!parts.length)return
+    shared={...shared,...mine}
+    // What they choose for all is their own choice too.
+    for(const part of parts)delete own?.[part]
+    say({is:'world',world:mine})
   },1e3)
 
   refresh()
   const kept=sessionStorage.getItem('yoajo.online')
   if(isCode(kept)&&login.input.value)enter(kept)
   return {
+    /** Whether one is online, or trying to be. */
+    get on(){return !!key},
     /** Where the others are, for the maps. */
     get places(){return [...company.players.values()].filter(p=>p.placed)},
     /** To be called before each frame is made: what the player's ride did in the last one goes out, and the others are put where they are by now. Says ten times a second whether anybody is there. */

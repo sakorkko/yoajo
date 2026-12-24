@@ -8,7 +8,10 @@ import {roads} from './roads.js'
 import {polar} from './stage.js'
 import {cover,groundHeight} from './surfaces.js'
 import town from './town.js'
-import {advance,checkpoints,route} from './trials.js'
+import {courses} from './courses.js'
+import {advance,checkpoints} from './trials.js'
+
+const [route]=courses,[x0,z0]=route.start
 
 const rd=(i:number,rev=false)=>rev?[...town.roads[i][2]].reverse():[...town.roads[i][2]]
 const concat=(...polys:[number,number][][])=>{
@@ -73,7 +76,7 @@ test('the lap closes on the same gate and every gate sits on a paved road',()=>{
   const gates=checkpoints(route.gates)
   expect(gates.length).toBe(26)
   expect(gates[0]).toEqual(gates.at(-1))
-  expect(nearest(...route.start).distance).toBeLessThan(1)
+  expect(nearest(x0,z0).distance).toBeLessThan(1)
   for(const g of gates){
     expect(cover(g.x,g.z)).toBe('road')
     const hit=roads.some(rd=>rd.profile.surface==='asphalt'&&rd.coords.some(([x,z])=>Math.hypot(x-g.x,z-g.z)<120))
@@ -166,6 +169,16 @@ test('a replay gets back the speed, the slide and the held keys of the run',()=>
   // Runs saved before the keys were kept: read from the motion.
   expect(keysAt({samples:run.samples},10)).toMatchObject({gas:true,brake:false,shift:false})
   expect(keysAt({samples:run.samples},10).steer).toBeLessThan(0)
+})
+
+test('a long course keeps a sample less often, and reads back the same',()=>{
+  const rec=createRecorder();rec.reset(.3)
+  for(let k=0;k<=60*30;k++)rec.push(k/30,1000+k/30*20,12,-300,Math.PI/2,{...coast,gas:k<900})
+  const saved=decodeGhost(encodeGhost(60,[30,60],rec.samples(),rec.keys(),.3),2,60),pose={x:0,y:0,z:0,angle:0}
+  expect([saved.step,saved.samples!.length/4]).toEqual([.3,201])
+  sampleGhost(saved.samples!,30.1,pose,saved.step)
+  expect(pose.x).toBeCloseTo(1602,0);expect(motionAt(saved.samples!,30.1,saved.step).speed).toBeCloseTo(20,1)
+  expect([20,40].map(t=>keysAt({samples:saved.samples!,keys:saved.keys,step:saved.step},t).gas)).toEqual([true,false])
 })
 
 test('corrupt or mismatched ghost data is ignored',()=>{

@@ -45,6 +45,8 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
 <symbol id="i-deep" viewBox="0 0 24 24"><path d="M3 17c3-3 5-3 9 0s6 3 9 0M3 21h18M12 3v8M8.5 5l7 4M15.5 5l-7 4"/></symbol>
 <symbol id="i-radio" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/></symbol>
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 9a2 2 0 0 1 2-2h3l1.5-2.5h5L16 7h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="i-siren" viewBox="0 0 24 24"><path d="M4.5 19.5h15M6.5 19.5V14a5.5 5.5 0 0 1 11 0v5.5M12 5V2.5M5.5 7.5 3.8 5.8M18.5 7.5l1.7-1.7M12 13v2.5"/></symbol>
+<symbol id="i-sirens" viewBox="0 0 24 24"><path d="M2 19.5h20M3.5 19.5V15a3.5 3.5 0 0 1 7 0v4.5M13.5 19.5V15a3.5 3.5 0 0 1 7 0v4.5M7 8.5V6M17 8.5V6M12 9.5V7"/></symbol>
 <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></symbol>
 <symbol id="i-gauges" viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/></symbol>
 <symbol id="i-keys" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10v.1M12 10v.1M17 10v.1M8 14h8"/></symbol>
@@ -84,6 +86,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
 <symbol id="i-fish" viewBox="0 0 24 24"><path d="M3 12c3.5-6 10-6 14 0-4 6-10.5 6-14 0zM17 12l4-4v8zM7.5 11v.1"/></symbol>
 <symbol id="i-ufo" viewBox="0 0 24 24"><path d="M7.5 10a4.5 4.5 0 0 1 9 0M12 9.5c5.5 0 9 1.3 9 3s-3.5 3-9 3-9-1.3-9-3 3.5-3 9-3zM7.5 18.5l-1 2.5M12 18.5V21M16.5 18.5l1 2.5"/></symbol>
 <symbol id="i-monster" viewBox="0 0 24 24"><path d="M2.5 19c0-5 5-5 5 0M10 19c0-6 5-6 5 0M18 19V8.5a3 3 0 0 0-3-3h-2.5M2 21.5h20"/></symbol>
+<symbol id="i-moose" viewBox="0 0 24 24"><path d="M9.5 11.5C6 11.5 2.5 9.5 2.5 4.5l2.5 2.5.5-3.5L7.5 7l2-1.5c0 2 .5 3.5 1.5 4.5M14.5 11.5c3.5 0 7-2 7-7L19 7l-.5-3.5L16.5 7l-2-1.5c0 2-.5 3.5-1.5 4.5M9.5 11c0 3.5-.5 4.5-.5 7 0 1.7 1.3 2.5 3 2.5s3-.8 3-2.5c0-2.5-.5-3.5-.5-7M10.8 17.8v.1M13.2 17.8v.1"/></symbol>
 <symbol id="i-duck" viewBox="0 0 24 24"><path d="M10.5 12V7.5a3.7 3.7 0 0 1 7.4 0c0 2-1.4 2.7-1.4 4.2 0 1 3 1.5 3 4 0 2.5-2 4.3-4.5 4.3H9.5C6 20 3.5 17.5 3.5 13c2 1 4.5.7 7-1zM17.9 7H21l-1.5 2h-1.7M14 7v.1"/></symbol>
 <symbol id="i-disco" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 2.5V6M4.5 13.5h15M6 9.5h12M6 17.5h12M12 6c-4 4-4 11 0 15M12 6c4 4 4 11 0 15"/></symbol>
 <symbol id="i-gnome" viewBox="0 0 24 24"><path d="M12 2.5 17.5 12h-11zM7.5 12c0 5 1.5 9 4.5 9s4.5-4 4.5-9M10.5 15.3h3"/></symbol>
@@ -102,11 +105,12 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
   <div id="fps"><b></b> FPS <span id="ping" hidden><b></b> PING</span><canvas hidden></canvas></div>
   <button id="camera" aria-label="Kamera" data-i18n-aria="camera"><svg><use href="#i-camera"/></svg></button>
   <div id="countdown" hidden></div>
-  <button id="tuning" hidden></button>
   <div id="legend" hidden><div id="controls"></div><div data-i18n="help"></div></div>
   <div id="moment">
     <div id="hint" hidden></div>
+    <div id="fine" hidden></div>
     <button id="free" hidden data-i18n="unstick"><kbd>Z</kbd> Irrota</button>
+    <button id="tow" hidden></button>
     <button id="foot" hidden><svg><use href="#i-out"/></svg><span></span></button>
     <div id="prompt"></div>
   </div>
@@ -146,11 +150,13 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
       <fieldset id="handling" class="row" aria-label="Ajotuntuma" data-i18n-aria="handling"><span><span data-i18n="handling">Ajotuntuma</span><small data-i18n="handlingNote">Autoille ja kelkoille erikseen, kelkoissa oletuksena Pro</small></span><span class="choice"><label><input type="radio" name="handling"><span data-i18n="easy">Helppo</span></label><label><input type="radio" name="handling"><span data-i18n="pro">Pro</span></label></span></fieldset>
       <div class="tiles">
         <label id="traffic" class="tile"><input type="checkbox"><svg><use href="#i-traffic"/></svg><span data-i18n="traffic">Liikenne</span></label>
+        <label id="police" class="tile"><input type="checkbox"><svg><use href="#i-siren"/></svg><span data-i18n="police">Poliisi</span></label>
         <label id="moreSnow" class="tile"><input type="checkbox"><svg><use href="#i-deep"/></svg><span data-i18n="moreSnow">Paljon lunta</span></label>
         <button id="radio" class="tile" title="Yöradio (B)" data-i18n-title="radioTitle" aria-pressed="false"><svg><use href="#i-radio"/></svg><span data-i18n="radio">Yöradio</span></button>
         <label id="hudToggle" class="tile"><input type="checkbox"><svg><use href="#i-gauges"/></svg><span data-i18n="gauges">Mittarit</span></label>
         <button id="photo" class="tile" title="Kuvaustila (O)" data-i18n-title="photoTitle"><svg><use href="#i-photo"/></svg><span data-i18n="photoMode">Kuvaustila</span></button>
         <label id="guide" class="tile"><input type="checkbox"><svg><use href="#i-keys"/></svg><span data-i18n="guide">Näppäinohje (K)</span></label>
+        <button id="tuning" class="tile"><svg><use href="#i-settings"/></svg><span data-i18n="tuning">Ajon säädöt (J)</span></button>
         <button id="fs" class="tile" hidden><svg><use href="#i-full"/></svg><span data-i18n="fullscreen">Koko näyttö</span></button>
       </div>
       <div id="fs-hint" hidden data-i18n="fsHint">Napauta <b>Jaa</b> → <b>Lisää Koti-valikkoon</b></div>
@@ -170,8 +176,8 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
       <details id="errands"><summary data-i18n="errandsDone">Ajetut tehtävät</summary><div id="errandList"></div><button id="startOver" data-i18n="startOver">Aloita alusta</button></details>
     </section>
     <section id="info" class="panel" hidden>
-      <details id="news" name="info"><summary data-i18n="news">Uutta</summary><div class="panel" data-i18n="newsList"></div></details>
-      <details id="shots" name="info" hidden><summary data-i18n="shotsTitle">Nopeuskameran kuvat</summary><div class="panel"></div></details>
+      <details id="news" name="info"><summary data-i18n="news">Uutta</summary><div data-i18n="newsList"></div></details>
+      <details id="shots" name="info" hidden><summary data-i18n="shotsTitle">Nopeuskameran kuvat</summary><div></div></details>
       <details id="move" name="info"><summary data-i18n="move">Siirrä toiselle laitteelle</summary><div></div></details>
       <details id="credits" name="info"><summary data-i18n="credits">Tekijätiedot</summary><footer data-i18n="footer"></footer></details>
       <p id="secrets"></p>

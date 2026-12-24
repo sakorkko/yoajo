@@ -11,7 +11,7 @@ type Prop = { prop: keyof typeof sizes, x: number, z: number, yaw: number }
 // Width, length, height and how far ahead of the origin the middle is, along each model's own axes.
 const sizes = {
   'bale-stack': [6.4, 1.2, 2.3, 0], maitolaituri: [1.5, 2.8, 3, 0.5], bale: [1.2, 1.2, 1.2, 0], 'silage-clamp': [8.6, 34.6, 1.8, 0],
-  'slurry-tanker': [2.4, 7.4, 3.1, 0.2], 'farm-trailer': [2.4, 6, 1.85, 0.6], woodpile: [6, 4, 1.55, 0],
+  'slurry-tanker': [2.4, 7.4, 3.1, 0.2], woodpile: [6, 4, 1.55, 0],
 }
 export const farmProps: Prop[] = [
   { prop: 'bale-stack', x: 1991.3, z: -1992, yaw: 0.916 },
@@ -19,7 +19,6 @@ export const farmProps: Prop[] = [
   { prop: 'maitolaituri', x: 2032.9, z: -1844.4, yaw: -2.27 },
   // By Varejoki, from the orthophoto and Street View: the yard, the bales over the road, and the clamps on the field and by Forssellintie.
   { prop: 'slurry-tanker', x: -989.5, z: -4491.9, yaw: 1.356 },
-  { prop: 'farm-trailer', x: -1017.3, z: -4488, yaw: 0.15 },
   { prop: 'woodpile', x: -1034.5, z: -4508.5, yaw: -0.23 },
   { prop: 'bale-stack', x: -989.2, z: -4502.4, yaw: -0.335 },
   { prop: 'bale-stack', x: -976.2, z: -4544.7, yaw: 1.3 },

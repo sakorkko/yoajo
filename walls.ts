@@ -97,7 +97,7 @@ export const surfaced=Fn(([base]:[T.Node<'vec3'>])=>{
     const under=size.y.sub(p.y).max(0),runs=smoothstep(.55,.95,streak).mul(exp(under.mul(-.8))).mul(step(size.y,10)).mul(.4)
     const splash=smoothstep(1,0,p.y).mul(wide.mul(.5).add(grit.mul(.3)).add(.1))
     color.assign(mix(color,vec3(.085,.075,.055).add(color.mul(.25)),max(runs,splash.mul(.7)).mul(wall)))
-    const lichen=smoothstep(.62,.8,wide.mul(.45).add(grit.mul(.55))).mul(float(is('tiles','felt','concrete')).mul(.26)).mul(upturned)
+    const lichen=smoothstep(.55,.9,wide.mul(.65).add(grit.mul(.35))).mul(float(is('tiles','felt','concrete')).mul(.26)).mul(upturned)
     color.assign(mix(color,vec3(.27,.29,.22),lichen))
     finish.x.assign(finish.x.add(grit.sub(.5).mul(.16)).add(lichen.mul(.2)).clamp(.05,1))
     const unit=across.dot(across).max(up.dot(up)).max(1e-12).inverseSqrt()
@@ -128,7 +128,7 @@ export const surfaced=Fn(([base]:[T.Node<'vec3'>])=>{
     const pale=is('glass').select(vec3(.62,.6,.55),base),dark=is('glass').select(base.mul(.35),vec3(.012,.015,.018)).add(room.mul(.012))
     const edge=min(min(p.x,size.x.sub(p.x)),min(p.y,size.y.sub(p.y))),frame=smoothstep(0,.05,edge).mul(.5).add(.5)
     color.assign(mix(dark,vec3(.02,.045,.015),plant))
-    const sky=vec3(.085,.115,.145).mul(smoothstep(-.12,.4,into.y.add(wide.sub(.5).mul(.35)))).toVar()
+    const sky=vec3(.085,.115,.145).mul(smoothstep(-.12,.4,into.y.add(wide.sub(.5).mul(.2)))).toVar()
     color.assign(mix(color,pale.mul(cloth).mul(.4),hung).mul(frame).add(sky))
     // Every pane sits a little askew, so each mirrors its own piece of the sky. Smooth glass alone would mirror too little of it.
     finish.assign(vec2(.06,0))

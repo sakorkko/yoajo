@@ -80,8 +80,8 @@ export function lay(geometry:BufferGeometry,kind:Kind,seed:number){
     }else{
       // A face no wider than a board or a log is one, modelled by itself, and only gets its grain.
       const one=kind==='boards'&&w<.3||(kind==='planks'||kind==='logs')&&h<.3,at=one?BARE:own
-      // The grain runs along the longer side of bare wood, and so do the boards of a floor.
-      if(at===BARE?w>h:tilt>.985&&(kind==='boards'?w>h:kind==='planks'&&h>w)){pbr.setZ(i,v);pbr.setW(i,u)}
+      // The grain runs along the longer side of bare wood, but up a wall, and so do the boards of a floor.
+      if(at===BARE?w>h&&(h<1||tilt>.985):tilt>.985&&(kind==='boards'?w>h:kind==='planks'&&h>w)){pbr.setZ(i,v);pbr.setW(i,u)}
       glow.setW(i,at|seed<<5|steps(top)<<17)
     }
   }

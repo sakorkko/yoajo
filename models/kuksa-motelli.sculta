@@ -1,6 +1,6 @@
 # Motelli Tervakuksa behind the service station (2026). Origin at the front's SE corner, +Y NW along the front, +X to the rear.
 # The front (-X) faces the station's yard. The rear is unseen in every photo: plain, with one window a room.
-def wall(m) = m | mat("log_blue", color=(0.16,0.31,0.43), roughness=0.85)
+def wall(m) = m | mat("logs_blue", color=(0.16,0.31,0.43), roughness=0.85)
 def seam(m) = m | mat("log_seam", color=(0.10,0.21,0.31), roughness=0.95)
 def white(m) = m | mat("white", color=(0.93,0.94,0.94), roughness=0.6)
 def roof(m) = m | mat("roof_black", color=(0.17,0.175,0.19), metallic=0.2, roughness=0.55)

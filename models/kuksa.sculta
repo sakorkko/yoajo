@@ -1,6 +1,6 @@
 # Neste Tervakuksa, Siltatie 1 (2026). Origin at the SW corner of the long gable's footprint, +Y NE along the shop front, +X SE to the rear.
 # The front faces -X (Nelostie), the south gable -Y (Siltatie). Ground: -0.1 at the walls, -0.3 at the patio, -0.5 along the west edge of the yard, -0.7 at the motel sign.
-def wall(m) = m | mat("log_blue", color=(0.16,0.31,0.43), roughness=0.85)
+def wall(m) = m | mat("logs_blue", color=(0.16,0.31,0.43), roughness=0.85)
 def seam(m) = m | mat("log_seam", color=(0.10,0.21,0.31), roughness=0.95)
 def white(m) = m | mat("white", color=(0.93,0.94,0.94), roughness=0.6)
 def roof(m) = m | mat("roof_black", color=(0.17,0.175,0.19), metallic=0.2, roughness=0.55)

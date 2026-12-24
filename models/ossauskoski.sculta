@@ -1,8 +1,8 @@
 # The power station of Ossauskoski. Origin at the corner of the entrance recess, +Y east along the road, +X south, downstream.
 # The road deck lies at 5.7, the yard at -1.6, the water above the dam at 4.1 and the water below at -9.7.
 def concrete(m) = m | mat("concrete", color=(0.5,0.48,0.43), roughness=0.92)
-def pale(m) = m | mat("pale", color=(0.62,0.61,0.57), roughness=0.9)
-def rib(m) = m | mat("rib", color=(0.55,0.53,0.475), roughness=0.92)
+def pale(m) = m | mat("concrete_pale", color=(0.62,0.61,0.57), roughness=0.9)
+def rib(m) = m | mat("concrete_rib", color=(0.55,0.53,0.475), roughness=0.92)
 def shade(m) = m | mat("shade", color=(0.33,0.32,0.29), roughness=0.95)
 def roofing(m) = m | mat("roof", color=(0.36,0.32,0.3), roughness=0.95)
 def yellow(m) = m | mat("yellow", color=(0.86,0.62,0.07), roughness=0.6)

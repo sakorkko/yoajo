@@ -697,6 +697,19 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
       const [px, pz] = trackWorld(end, 47.2)
       placeBox(px, gy + 1.25, pz, 0.10, 2.40, 0.10, TRACK_YAW, 0x9aa2a8, metalMat)
     }
+    // The steel frame outside the plates: uprights, rails and a kickboard, and a beam that carries the roof's front.
+    for (let u = u0; u <= u1; u += len / 5) {
+      const [x, z] = trackWorld(u, 49.88)
+      placeBox(x, gy + 1.15, z, 0.07, 2.15, 0.08, TRACK_YAW, 0x9aa2a8, metalMat, false)
+    }
+    const [ox, oz] = trackWorld(uc, 49.88), [fx, fz] = trackWorld(uc, 47.2)
+    for (const h of [0.75, 1.5]) placeBox(ox, gy + h, oz, len, 0.05, 0.06, TRACK_YAW, 0x9aa2a8, metalMat, false)
+    placeBox(ox, gy + 0.22, oz, len, 0.3, 0.05, TRACK_YAW, 0x8a7a62, solidMat, false)
+    placeBox(fx, gy + 2.36, fz, len, 0.12, 0.08, TRACK_YAW, 0x9aa2a8, metalMat)
+    for (const end of [u0 - 0.03, u1 + 0.03]) for (const h of [0.75, 1.5]) {
+      const [x, z] = trackWorld(end, 48.5)
+      placeBox(x, gy + h, z, 0.06, 0.05, dep, TRACK_YAW, 0x9aa2a8, metalMat, false)
+    }
     // Sloped pale-grey metal roof (higher at front facing track, lower at back)
     dummy.position.set(cx, gy + 2.32, cz)
     dummy.rotation.set(-0.11, TRACK_YAW, 0, 'YXZ')

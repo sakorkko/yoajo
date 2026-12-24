@@ -1,7 +1,8 @@
 import {beforeEach,expect,test} from 'vitest'
-import {automatic,choose,chooseAutomatic,chooseFocus,choosePreset,chooseStyle,createJudge,graphics,judging,look,names,preset,presets,restore,settings} from './graphics.js'
+import {forgive,recall} from './guard.js'
+import {automatic,choose,chooseAutomatic,chooseFocus,choosePreset,chooseStyle,chooseTarget,graphics,look,names,preset,presets,restore,scale,settings,target,watched} from './graphics.js'
 
-beforeEach(()=>{for(const key of ['yoajo.graphics','yoajo.graphics.auto','yoajo.perf'])localStorage.removeItem(key);restore()})
+beforeEach(()=>{for(const key of ['yoajo.graphics','yoajo.graphics.taken','yoajo.target','yoajo.loading','yoajo.perf'])localStorage.removeItem(key);restore()})
 
 test('a new player gets the full look, and every preset is told apart from the others',()=>{
   expect(preset()).toBe('high')
@@ -46,40 +47,47 @@ test('the old switch for light graphics becomes the low preset, once',()=>{
   expect(preset()).toBe('high')
 })
 
-// Frames as they come on a machine that takes `ms` for one, by preset, with a hitch now and then.
-function drive(ms:Record<string,number>,seconds:number,driving=true,work=(gap:number)=>gap){
-  const judge=createJudge(),seen=[preset()]
-  for(let t=0,n=0;t<seconds*1000&&judging;n++){
-    const gap=n%50===49?180:ms[preset()!]
-    t+=gap;judge(gap,work(gap),driving)
-    if(preset()!==seen.at(-1))seen.push(preset())
-  }
-  return seen
+/** So many seconds of driving with frames that take the processor and the graphics card so many ms. */
+function drive(seconds:number,work:number,gpu:number){
+  for(let t=0;t<seconds*1000;){const gap=Math.max(16.7,work,gpu);t+=gap;watched({gap,work,gpu,driving:true})}
 }
-test('the game finds the preset that a machine manages, and keeps it on the next visit',()=>{
-  expect(automatic&&judging).toBe(true)
-  expect(drive({high:16.7,medium:16.7,low:16.7},20)).toEqual(['high'])
-  for(const [ms,way] of [[{high:28,medium:17,low:17},['high','medium']],[{high:28,medium:24,low:17},['high','medium','low']],[{high:90,medium:50,low:30},['high','low']]] as const){
-    chooseAutomatic()
-    expect(drive(ms,60)).toEqual(way)
-    expect(judging).toBe(false)
-    restore()
-    expect([preset(),automatic,judging]).toEqual([way.at(-1),true,false])
-  }
-})
-
-test('neither the dive, a menu nor a browser that holds the frame rate at 30 counts against a machine',()=>{
-  expect(drive({high:70},20,false)).toEqual(['high'])
-  expect(judging).toBe(true)
-  expect(drive({high:33.3},20,true,()=>8)).toEqual(['high'])
-  expect(judging).toBe(false)
-})
-
-test('what the player chooses ends the judging and stands',()=>{
-  choosePreset('high')
-  expect([automatic,judging]).toEqual([false,false])
+test('left to itself the game draws a smaller picture first and keeps the plants, and starts from there on the next visit',()=>{
+  expect([automatic,scale(),target]).toEqual([true,1,60])
+  drive(2.5,6,24)
+  const size=scale(),found={...graphics}
+  expect(size).toBeLessThan(1)
+  expect(graphics.fsr).not.toBe('off')
+  expect(graphics.plants).toBe('full')
   restore()
-  expect([preset(),automatic,judging]).toEqual(['high',false,false])
+  expect([automatic,scale(),{...graphics}]).toEqual([true,size,found])
+})
+
+test('a processor that is late gives up other things than the size of the picture, and a machine that never manages all of it',()=>{
+  drive(4,24,6)
+  expect(scale()).toBe(1)
+  expect(preset()).toBeUndefined()
+  drive(60,60,90)
+  expect(graphics.plants).toBe('off')
+  expect([graphics.fsr,Number.isInteger(1/scale())]).toEqual(['potato',true])
+})
+
+test('what the player chooses ends it and stands, with the picture as large as FSR’s name for it says',()=>{
+  drive(2.5,6,24)
+  choose('glow','off')
+  expect(automatic).toBe(false)
+  const own={...graphics}
+  drive(20,60,60);restore()
+  expect(graphics).toEqual(own)
+  expect(own.fsr).not.toBe('off')
+  chooseAutomatic();chooseTarget(120);restore()
+  expect([automatic,target,graphics.glow]).toEqual([true,120,'on'])
+})
+
+test('after a loading that died the game starts light and never raises that by itself',()=>{
+  localStorage.setItem('yoajo.loading','{"deaths":1}');recall();restore()
+  drive(120,4,4)
+  expect(preset()).toBe('low')
+  forgive();recall()
 })
 
 test('a picture style is the player’s own choice, which no preset touches',()=>{

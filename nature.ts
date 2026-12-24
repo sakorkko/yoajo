@@ -1,7 +1,7 @@
 import {broadleaves} from './broadleaves.js'
 import {conifers} from './conifers.js'
 import {altitude} from './elevation.js'
-import {graphics,sight} from './graphics.js'
+import {graphics,sight,toward} from './graphics.js'
 import {addHedges} from './hedges.js'
 import {drop} from './levels.js'
 import {merged} from './merge.js'
@@ -208,9 +208,11 @@ export async function addNature(renderer:THREE.WebGPURenderer,scene:THREE.Scene,
     cell.ready=true
     far.addUpdateRange(cell.from*WIDE,cell.n*WIDE);far.needsUpdate=true
   }
+  let range=RANGE[graphics.trees]
   // Chooses what `camera` sees of the trees around, and in which detail.
   function see(camera:THREE.PerspectiveCamera){
-    const [fine,plain,rough]=RANGE[graphics.trees]
+    range=range.map((d,i)=>toward(d,RANGE[graphics.trees][i],.5))
+    const [fine,plain,rough]=range
     edges.value.set(max(fine,.01),max(plain,.02),rough)
     camera.updateMatrixWorld()
     eye.value.copy(at.setFromMatrixPosition(camera.matrixWorld))

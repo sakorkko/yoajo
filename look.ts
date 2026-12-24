@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,agxToneMapping,clamp,convertToTexture,dot,float,fract,length,luminance,max,min,mix,mrt,neutralToneMapping,output,pass,perspectiveDepthToViewZ,positionWorld,rand,reference,sRGBTransferOETF,saturation,screenSize,smoothstep,time,uniform,uv,vec2,vec3,vec4,velocity} from 'three/tsl'
+import {Fn,If,agxToneMapping,clamp,convertToTexture,dot,float,fract,length,luminance,max,min,mix,mrt,neutralToneMapping,output,pass,perspectiveDepthToViewZ,positionWorld,rand,reference,sRGBTransferOETF,saturation,screenSize,smoothstep,time,uniform,uv,vec2,vec3,vec4,velocity} from 'three/tsl'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
 import {bloom as spreading} from 'three/addons/tsl/display/BloomNode.js'
 import {motionBlur} from 'three/addons/tsl/display/MotionBlur.js'
@@ -64,19 +64,32 @@ export const keep=<N extends {dispose():void}>(node:N)=>{made.push(node);return 
 /** Frees what was made for the style before. */
 export const discard=()=>{for(const node of made.splice(0))node.dispose()}
 
+/** Has a node of three.js's draw its pictures only while `on` is not 0. What it drew last must count for nothing then. */
+function spared<N extends {updateBefore(frame:T.NodeFrame):unknown}>(node:N,on:{value:number}){
+  const draw=node.updateBefore.bind(node)
+  node.updateBefore=frame=>{if(on.value)draw(frame)}
+  return node
+}
+/** How much there is of the shade where things meet and of bloom, 0 to 1. At 0 they take no time, and need no new shaders for that. */
+export const contacts=uniform(1),glow=uniform(1)
+
 /** Dark where things meet, 1 in the open, fading out by 80 m. Drawn at half size, then smoothed with 16 samples that keep to the surface they lie on. */
 function contact(scene:T.PassNode,camera:T.PerspectiveCamera){
   const depth=scene.getTextureNode('depth'),far=(at:T.Node<'vec2'>)=>perspectiveDepthToViewZ(depth.sample(at).r,reference('near','float',camera),reference('far','float',camera)).negate()
-  const raw=keep(ao(depth,null as unknown as T.Node,camera))
+  const raw=spared(keep(ao(depth,null as unknown as T.Node,camera)),contacts)
   raw.resolutionScale=.5;raw.radius.value=1.1;raw.thickness.value=1.5;raw.samples.value=12
   const map=raw.getTextureNode()
   return Fn(()=>{
-    const at=uv(),here=far(at).toVar(),sum=float(0).toVar(),weight=float(1e-4).toVar(),texel=vec2(2.5).div(screenSize)
-    for(const x of [-1.5,-.5,.5,1.5])for(const y of [-1.5,-.5,.5,1.5]){
-      const p=at.add(texel.mul(vec2(x,y))),w=max(0,far(p).sub(here).abs().div(here.mul(.04).add(.05)).oneMinus()).toVar()
-      sum.addAssign(map.sample(p).r.mul(w));weight.addAssign(w)
-    }
-    return mix(mix(1,sum.div(weight),weight.min(1)),1,smoothstep(25,80,here))
+    const shade=float(1).toVar()
+    If(contacts.greaterThan(0),()=>{
+      const at=uv(),here=far(at).toVar(),sum=float(0).toVar(),weight=float(1e-4).toVar(),texel=vec2(2.5).div(screenSize)
+      for(const x of [-1.5,-.5,.5,1.5])for(const y of [-1.5,-.5,.5,1.5]){
+        const p=at.add(texel.mul(vec2(x,y))),w=max(0,far(p).sub(here).abs().div(here.mul(.04).add(.05)).oneMinus()).toVar()
+        sum.addAssign(map.sample(p).r.mul(w));weight.addAssign(w)
+      }
+      shade.assign(mix(1,mix(mix(1,sum.div(weight),weight.min(1)),1,smoothstep(25,80,here)),contacts))
+    })
+    return shade
   })()
 }
 
@@ -99,11 +112,11 @@ const lens=(scene:T.PassNode,frame=scene.getTextureNode())=>keep(soften(frame,sc
 export const shutter=uniform(1)
 /** How far the picture has turned from the game's own colours to the style's, 0 to 1. The dive's pictures are in the game's own. */
 export const developed=uniform(1)
-/** The scene in the look's colours, ready for the screen but without its grain. `contacts`, `glow` and `focus` say whether to spend time on shade, bloom and a lens that blurs. */
-export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,contacts:boolean,glow:boolean,focus:boolean):T.Node<'vec4'>{
+/** The scene in the look's colours, ready for the screen but without its grain. `focus` says whether to spend time on a lens that blurs. */
+export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,focus:boolean):T.Node<'vec4'>{
   const seen=scene.getTextureNode(),depth=scene.getTextureNode('depth'),moved=scene.getMRT()?scene.getTextureNode('moved'):null
   let light:T.Node<'vec3'>=clamp(focus&&!look.temporal?lens(scene).rgb:seen.rgb,0,60)
-  if(look.ao&&contacts){
+  if(look.ao){
     // Lamps and what glows keep their light.
     const lit=smoothstep(.7,1.6,luminance(light)).mul(daylight.oneMinus())
     const shade=mix(1,contact(scene,camera),float(look.ao).mul(lit.oneMinus()))
@@ -115,11 +128,11 @@ export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,co
   // After the smoothing over time, which would take a blurred picture for one that moved.
   if(look.temporal&&focus)frame=lens(scene,keep(convertToTexture(frame)))
   let picture:T.Node<'vec3'>=frame.rgb
-  if(look.bloom&&glow){
-    const spread=keep(spreading(seen,1,.55,look.tape?.9:1))
+  if(look.bloom){
+    const spread=spared(keep(spreading(seen,1,.55,look.tape?.9:1)),glow)
     spread.smoothWidth.value=.6
     if(look.halation)spread.bloomTintColors=[[1.5,.45,.18],[1.4,.55,.25],[1.1,.8,.6],[1,.9,.8],[1,.95,.9]].map(c=>new T.Vector3(...c))
-    picture=picture.add(spread.rgb.min(40).mul(byLight(look.bloom)))
+    picture=picture.add(spread.rgb.min(40).mul(byLight(look.bloom)).mul(glow))
   }
   const out=uv().sub(.5)
   if(look.tape){

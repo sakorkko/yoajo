@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {abs,Break,cameraPosition,cameraViewMatrix,cross,dot,exp2,float,Fn,If,int,interleavedGradientNoise,ivec2,Loop,luminance,max,min,mix,normalize,normalView,normalViewGeometry,normalWorld,outputStruct,positionWorld,property,reflect,renderGroup,screenCoordinate,smoothstep,texture,uniform,uv,vec2,vec3,vec4} from 'three/tsl'
-import {graphics} from './graphics.js'
+import {graphics,toward} from './graphics.js'
 import {snow} from './season.js'
 import {wet} from './weather.js'
 
@@ -103,7 +103,7 @@ export const mirrored=(still:Float,film:Float,river=false)=>Fn(()=>{
     const inside=smoothstep(0,.03,min(at.x,at.x.oneMinus())).mul(at.y.lessThan(1.02).select(1,0)),way=texture(found.textures[1],at).level(float(0)).r
     const shift=vec2(tilt.x,tilt.y.negate()).mul(way).toVar()
     const blurred=(bend:number)=>texture(soft.texture,at.add(shift.mul(bend))).level(float(0))
-    out.assign((river?blurred(.9).mul(smoothstep(30,170,p.z.negate()).oneMinus()).mul(.6):mix(blurred(.12).mul(film),texture(found.textures[0],at.add(shift.mul(.5))).level(float(0)),still)).mul(inside))
+    out.assign((river?blurred(.9).mul(smoothstep(30,170,p.z.negate()).oneMinus()).mul(.6):mix(blurred(.12).mul(film),texture(found.textures[0],at.add(shift.mul(.5))).level(float(0)),still)).mul(inside).mul(searching))
   })
   If(puddles.greaterThan(0),()=>{
     const eye=positionWorld.sub(cameraPosition).toVar(),off=dot(plane.xyz,positionWorld).add(plane.w).toVar(),near=smoothstep(2.6,.9,abs(off)).toVar()
@@ -149,7 +149,8 @@ export function createMirror(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.Pe
   // A picture with multisampling needs a shader of its own to read its depth.
   const tracing=both(search()),tracingPlain=both(search()),spreading=quad(spread())
   const at=new T.Vector3(),up=new T.Vector3(0,1,0),wide=new T.Vector2(),x=new T.Vector3(),y=new T.Vector3(),z=new T.Vector3(),basis=new T.Matrix4(),old=new T.Color(),corner=new T.Vector3()
-  let turn=0
+  // How much there is of them, 0 to 1.
+  let turn=0,shown=+(graphics.mirrors!=='off')
   renderer.drawingPipeline=new Drawing()
   const hidden:{visible:boolean}[]=[]
   // Left out of the view from below: the ground, and all that glows or drifts without standing in the way of anything.
@@ -195,7 +196,8 @@ export function createMirror(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.Pe
     /** Gets ready for a drawing as large as `renderer` says the screen is. Says whether anything mirrors now; if not, it is free. */
     before(){
       const mode=graphics.mirrors
-      if(mode==='off'||snow.value===1||!wet.value){searching.value=puddles.value=0;stale=true;return false}
+      shown=toward(shown,+(mode!=='off'),.02)
+      if(!shown||snow.value===1||!wet.value){searching.value=puddles.value=0;stale=true;return false}
       camera.updateMatrixWorld()
       renderer.getDrawingBufferSize(wide)
       const w=Math.round(wide.x*SCALE),h=Math.round(wide.y*SCALE),p=camera.projectionMatrix.elements
@@ -203,7 +205,7 @@ export function createMirror(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.Pe
       if(mode==='both')under.setSize(w,h)
       if(!size.value.equals(wide)){size.value.copy(wide);found.setSize(w,h);soft.setSize(w,h);stale=true}
       puddles.value=+(mode==='both'&&drawBelow())
-      searching.value=+!stale
+      searching.value=stale?0:shown
       return true
     },
     /** Searches the drawing for what the next one is to mirror. */

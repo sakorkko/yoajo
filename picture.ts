@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu'
 import {floor,interleavedGradientNoise,texture,uniform,uv,vec4} from 'three/tsl'
-import {Upscale} from './fsr.js'
-import {graphics,look as chosen,scale} from './graphics.js'
-import {bare,createPasses,develop,developed,discard,film,keep,looks,shutter} from './look.js'
+import {sharpen,Upscale} from './fsr.js'
+import {automatic,graphics,look as chosen,scale,square,toward} from './graphics.js'
+import {bare,contacts,createPasses,develop,developed,discard,film,glow,keep,looks,shutter} from './look.js'
 import type {createMirror} from './mirror.js'
 
 // How the scene becomes the picture on the screen: drawn, as large as FSR wants it; developed into the picture style; enlarged and
@@ -19,27 +19,29 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
   const look=()=>chosen.style==='own'?undefined:looks[chosen.style]
   // The camcorder's picture is smaller than any that FSR starts from.
   const part=()=>look()?.tape&&graphics.fsr!=='potato'?1:scale()
-  // The small picture in squares of a few colours.
+  // The small picture in even squares of fewer colours. The last ones may reach past the edge of the canvas.
+  const many=uniform(new T.Vector2()),fit=uniform(new T.Vector2()),STEPS=24
   function squares(){
-    const many=uniform(size),cell=floor(uv().mul(many))
-    return vec4(floor(texture(small.texture,cell.add(.5).div(many)).rgb.mul(5).add(interleavedGradientNoise(cell))).div(5),1)
+    const cell=floor(uv().mul(fit))
+    return vec4(floor(texture(small.texture,cell.add(.5).div(many)).rgb.mul(STEPS).add(interleavedGradientNoise(cell))).div(STEPS),1)
   }
   function build(mirrors:boolean){
-    const potato=graphics.fsr==='potato',style=look(),enlarge=part()<1,contacts=graphics.shadows!=='off',glow=graphics.glow==='on',key=[chosen.style,enlarge,potato,contacts,glow,chosen.focus,!style&&mirrors].join()
+    // The automatic quality changes the size as one drives, so there FSR stands ready though the picture is whole.
+    const potato=graphics.fsr==='potato',style=look(),enlarge=part()<1||automatic&&!style?.tape,key=[chosen.style,enlarge,potato,chosen.focus,!style&&!enlarge&&mirrors].join()
     if(key===built)return
     built=key;aside?.dispose();aside=undefined;first?.dispose();last?.dispose();first=last=undefined;discard()
     const drawn=style||enlarge||mirrors||chosen.focus?passes.from(style):undefined
     if(from!==drawn)from?.renderTarget.dispose()
     from=drawn
     if(!drawn)return
-    const print=style?develop(style,drawn,camera,contacts,glow,chosen.focus):bare(drawn,chosen.focus),sharp=potato?squares():enlarge?keep(new Upscale(texture(small.texture))) as unknown as T.Node<'vec4'>:print
+    const print=style?develop(style,drawn,camera,chosen.focus):bare(drawn,chosen.focus),sharp=potato?squares():enlarge?keep(new Upscale(texture(small.texture))) as unknown as T.Node<'vec4'>:print
     if(enlarge)first=pipeline(print)
     last=pipeline(style&&!potato?film(style,sharp):sharp)
   }
   // Runs with the passes and every effect in them told that the screen is as small as the scene is to be drawn.
   function shrunk<R>(draw:()=>R){
     const by=part()
-    renderer.getDrawingBufferSize=to=>full(to).multiplyScalar(by).floor()
+    renderer.getDrawingBufferSize=to=>graphics.fsr==='potato'?full(to).divideScalar(square()).ceil():full(to).multiplyScalar(by).floor()
     try{return draw()}finally{renderer.getDrawingBufferSize=full}
   }
   return {
@@ -49,10 +51,11 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
       const target=renderer.getRenderTarget(),mrt=renderer.getMRT()
       renderer.setRenderTarget(null);renderer.setMRT(null)
       const mirrors=shrunk(()=>mirror.before())
-      build(mirrors);shutter.value=renderer.toneMappingExposure;developed.value=landed
+      build(mirrors);shutter.value=renderer.toneMappingExposure;sharpen(part());developed.value=landed;contacts.value=toward(contacts.value,+(graphics.contacts==='on'),.02);glow.value=toward(glow.value,+(graphics.glow==='on'),.02)
       if(last&&from){
         passes.follow()
-        if(first)shrunk(()=>{const {x,y}=renderer.getDrawingBufferSize(size);small.setSize(x,y);renderer.setRenderTarget(small);first!.render();renderer.setRenderTarget(null)})
+        if(first)shrunk(()=>{const {x,y}=renderer.getDrawingBufferSize(size);small.setSize(x,y);many.value.set(x,y);renderer.setRenderTarget(small);first!.render();renderer.setRenderTarget(null)})
+        full(fit.value).divideScalar(square())
         last.render()
         if(mirrors)shrunk(()=>mirror.after(from!.renderTarget))
       }else renderer.render(scene,camera)

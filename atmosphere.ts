@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import { acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, distance, dot, exp, float, floor, fwidth, fract, hash as scatter, instanceIndex, length, max, mix, mod, normalize, normalWorldGeometry, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { clock, daylight, passTime, share, skylight } from './daytime.js'
 import { onFell } from './fell.js'
-import { graphics } from './graphics.js'
+import { graphics, toward } from './graphics.js'
 import { passSeason, snow, winter } from './season.js'
 import { filming, onward, wind as windOn } from './timelapse.js'
 import { airlight } from './lights.js'
@@ -90,6 +90,8 @@ const weatherSeed = Number.isFinite(seedParam) ? seedParam | 0 : 1
 const picked = params.get('weather') ?? localStorage.getItem('yoajo.weather') ?? 'rain'
 let weatherPick = isWeather(picked) ? picked : null, weatherOverride: Weather | null = null
 let weatherClock = 0, snapNext = false
+// The haze that covers the edge of a short view.
+let drawnIn = 0
 let auroraOverride: number | null = params.has('aurora') ? T.MathUtils.clamp(Number(params.get('aurora')), 0, 1) : null
 let auroraTimeOverride: number | null = params.has('auroraTime') ? Number(params.get('auroraTime')) : null
 
@@ -428,9 +430,12 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     auroraLevel.value = strength
     fog.color.copy(now.horizon)
     // Bad weather lies low: from up in the air the land shows through it.
-    // Haze covers the edge of a short view.
     const { x, y, z } = camera.position
-    fog.density = onFell(x, z) ? now.open : Math.max(graphics.view === 'short' ? .0065 : 0, T.MathUtils.lerp(now.fog, Math.min(now.fog, .003), .8 * T.MathUtils.smoothstep(y, 50, 140)))
+    drawnIn = toward(drawnIn, { near: .0075, short: .0065, full: 0 }[graphics.view], .00005)
+    // The light goes on casting shadows, unseen: one that casts none would recompile every material.
+    sun.shadow.intensity = toward(sun.shadow.intensity, +(graphics.shadows === 'on'), .03)
+    sun.shadow.autoUpdate = sun.shadow.intensity > 0
+    fog.density = onFell(x, z) ? now.open : Math.max(drawnIn, T.MathUtils.lerp(now.fog, Math.min(now.fog, .003), .8 * T.MathUtils.smoothstep(y, 50, 140)))
     sea.value = now.sea
     // One light is moon and sun. It is dark while neither is up.
     const risen = clock > .27 && clock < 2.4, lamp = risen ? bright : dark

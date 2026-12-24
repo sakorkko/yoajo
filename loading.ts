@@ -118,8 +118,8 @@ export function fail(why:unknown,lighter=false){
   console.error(why)
   if(!box.classList.contains('stopped'))stop('broke',[`${at} ${percent.textContent}`,reason(why),...troubles].join(' · ').slice(0,400),lighter)
 }
-// Whatever nobody catches would leave the bar where it is for good.
-addEventListener('error',e=>{if(!ended)fail(e.error??e.message)})
+// Whatever nobody catches would leave the bar where it is for good. The browser's own notices, and what other sites' scripts do, come without an error.
+addEventListener('error',e=>{if(!ended&&e.error)fail(e.error)})
 addEventListener('unhandledrejection',e=>{if(!ended)trouble(reason(e.reason))})
 document.addEventListener('visibilitychange',()=>watch(document.visibilityState==='visible'))
 addEventListener('pagehide',()=>watch(false));addEventListener('pageshow',()=>watch(true))

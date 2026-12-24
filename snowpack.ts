@@ -18,8 +18,8 @@ const N=32,ROOM=3,EDGE=1.3,TILES=2500,TRACKS=3000
 
 /** Lands with a snow of their own: each says how many metres lie at a place, or undefined where it isn't theirs. Roads, ice, walls and trunks thin it all the same. */
 export const lands:((x:number,z:number)=>number|undefined)[]=[]
-/** Where somebody shovels, `r` metres round a place or to each side of a walk from there to (u, w): placement.ts lists the yards and doorsteps, and whoever places signs, benches and people adds theirs before any snow is asked for. */
-export const shovelled:[x:number,z:number,r:number,u?:number,w?:number][]=[]
+/** Where somebody shovels, `r` metres round a place or to each side of a walk from there to (u, w): placement.ts lists the yards and doorsteps, and whoever places signs, benches and people adds theirs before any snow is asked for. `left` is the share of the snow that stays. */
+export const shovelled:[x:number,z:number,r:number,u?:number,w?:number,left?:number][]=[]
 // They by squares of BED metres, up to where the last of their slopes ends.
 const BED=16,SLOPE=1.4,ROUGH=1.2,beds=new Map<number,typeof shovelled>()
 let bedded=0
@@ -34,13 +34,13 @@ function left(x:number,z:number,coarse=0){
   }
   const bed=beds.get(key(Math.floor(x/BED),Math.floor(z/BED)))
   if(!bed)return 1
-  let least=1
+  let share=1
   const rough=.9*wave(x/1.7,z/1.7)+.3*wave(x*1.7,z*1.7)
-  for(const [a,b,own,u=a,w=b] of bed){
+  for(const [a,b,own,u=a,w=b,left=.12] of bed){
     const dx=u-a,dz=w-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1))),r=Math.max(own,coarse*.7)
-    least=Math.min(least,smoothstep(r*.7,r+SLOPE,Math.hypot(x-a-t*dx,z-b-t*dz)+rough*Math.min(1,own/1.6)))
+    share=Math.min(share,left+(1-left)*smoothstep(r*.7,r+SLOPE,Math.hypot(x-a-t*dx,z-b-t*dz)+rough*Math.min(1,own/1.6)))
   }
-  return .12+.88*least
+  return share
 }
 
 const smoothstep=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
@@ -54,12 +54,14 @@ const drifted=(x:number,z:number)=>{
   for(const land of lands){const own=land(x,z);if(own!==undefined)return own*(1+.12*wave(x/9+z/23,z/31)+.05*wave(x/2.7,z/4.1))}
   return .56+.1*wave(x/11+z/29,z/37)+.035*wave(x/3.1,z/5.3)+.02*wave(x/1.1+40,z/1.3)
 }
-const OPEN=0,SHUT=1,WALL=2
+// PACKED is ploughed too, but not paved: the end of a road, or a railway.
+const OPEN=0,SHUT=1,WALL=2,PACKED=3
 /** How many times the usual amount lies there now. The fell keeps its own. */
 export const scale=(z:number)=>snow.value*(upland(z)?1:thick)
 // What a place is, given how far from the ploughed edge.
 function kindOf(x:number,z:number,edge:number){
-  return cover(x,z)==='solid'&&!onRiver(x,z)?inside(x,z)?WALL:OPEN:edge<=0||onDeck(x,z)?SHUT:OPEN
+  const kind=cover(x,z)
+  return kind==='solid'&&!onRiver(x,z)?inside(x,z)?WALL:OPEN:onDeck(x,z)?SHUT:edge>0?OPEN:(kind==='snow'||kind==='grass')&&!onRiver(x,z)&&!upland(z)?PACKED:SHUT
 }
 // How far from the edge a post is, less than 0 on what is ploughed or frozen. Snow hangs a little way out over the ice, or lies as far as a bank stands clear of it.
 const river=shoreOf(town.river)
@@ -91,7 +93,7 @@ function settle(x0:number,z0:number):Tile{
   for(let a=0;a<R;a++)for(let b=0;b<R;b++){
     const x=x0+(a-ROOM)*CELL,z=z0+(b-ROOM)*CELL,k=a*R+b,high=altitude(x,z)
     far[k]=edgeAt(x,z,high-drop.land);kinds[k]=kindOf(x,z,far[k])
-    land[k]=kinds[k]===SHUT?high-drop.land:bare(x,z,high)
+    land[k]=kinds[k]===SHUT||kinds[k]===PACKED?high-drop.land:bare(x,z,high)
     low[k]=kinds[k]===SHUT&&far[k]<=0&&!upland(z)?high-bed(x,z,true):-Infinity
   }
   const all=new Float32Array(R*R),tile={ground:new Float32Array(P*P),deep:new Float32Array(P*P)}
@@ -104,18 +106,18 @@ function settle(x0:number,z0:number):Tile{
     const hollow=(land[k-2]+land[k+2]+land[k-2*R]+land[k+2*R])/4-land[k]
     let d=(drifted(x,z)+Math.max(-.12,Math.min(.3,hollow*.8)))*smoothstep(0,EDGE,far[k])
     // The plough cuts it off at the edge and heaps it up along that.
-    if(!upland(z))d+=.1*Math.min(1,far[k]/CELL)+smoothstep(.1,1,far[k])*smoothstep(2.4,1.1,far[k])*(.2+.09*wave(x/2.3,z/2.3)+.05*wave(x*1.3,z*1.3))
+    if(!upland(z))d+=smoothstep(2.4,1.1,far[k])*(.1*Math.min(1,far[k]/CELL)+smoothstep(.1,1,far[k])*(.2+.09*wave(x/2.3,z/2.3)+.05*wave(x*1.3,z*1.3)))
     if(wall)d*=1-.45*Math.min(1,wall.depth/1.3)**2
     all[k]=d*left(x,z)
   }
   for(let a=0;a<P;a++)for(let b=0;b<P;b++){
     const k=(a+ROOM)*R+b+ROOM
     const d=all[k]
-    let y=land[k],by=-Infinity
-    for(let v=-1;v<2;v++)for(let u=-1;u<2;u++)by=Math.max(by,low[k+v*R+u])
+    let y=land[k],by=-Infinity,packed=false
+    for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){by=Math.max(by,low[k+v*R+u]);packed||=kinds[k+v*R+u]===PACKED}
     // The way it lies on a road's shoulder, whose gravel is higher than the land.
-    if(by===-Infinity)y-=smoothstep(.06,0,d)*HIDDEN
-    else y=far[k]>0?Math.max(y,by+(y-by)*Math.min(1,far[k]/.6)):by+dip(far[k],CELL)
+    if(by===-Infinity)y-=packed?0:smoothstep(.06,0,d)*HIDDEN
+    else if(kinds[k]!==PACKED)y=far[k]>0?Math.max(y,by+(y-by)*Math.min(1,far[k]/.6)):by+dip(far[k],CELL)
     tile.deep[a*P+b]=d;tile.ground[a*P+b]=y
   }
   return tile
@@ -132,7 +134,7 @@ export function survey(x:number,z:number,coarse:number,to:Float32Array,at:number
   let kind=kindOf(x,z,edge)
   // What is narrower than a trunk or a wall makes no hole.
   if(kind===WALL&&kindOf(x+1,z,edge)===OPEN)kind=edge>0?OPEN:SHUT
-  to[at]=kind===OPEN?bare(x,z,high):edge>0||kind===WALL?high-drop.land-HIDDEN:high-bed(x,z,true)+dip(edge,coarse)
+  to[at]=kind===OPEN?bare(x,z,high):kind===PACKED?high-drop.land:edge>0||kind===WALL?high-drop.land-HIDDEN:high-bed(x,z,true)+dip(edge,coarse)
   to[at+1]=kind===OPEN?drifted(x,z)*left(x,z,coarse)*Math.min(1,edge/coarse):0
 }
 function deepAt(x:number,z:number){

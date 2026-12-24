@@ -331,8 +331,8 @@ export function addSigns(scene:T.Scene,drawings:HTMLImageElement){
   }
   const pole=(x:number,y:number,z:number,tall:number)=>poles.push(new T.Matrix4().makeScale(1,tall+.5,1).setPosition(x,y+tall/2-.25,z))
   for(const {foot,yaw,boards,hung,road=foot.y} of standing){
-    // The plough's bank is cut low before the boards, towards whoever reads them.
-    if(!hung)shovelled.push([foot.x,foot.z,1.2,foot.x+Math.sin(yaw)*9,foot.z+Math.cos(yaw)*9])
+    // The plough's bank is cut low before the boards, towards whoever reads them, but not so low that a verge or an island shows.
+    if(!hung)shovelled.push([foot.x,foot.z,1.2,foot.x+Math.sin(yaw)*9,foot.z+Math.cos(yaw)*9,.4])
     const facing=new T.Vector3(Math.sin(yaw),0,Math.cos(yaw)),right=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw))
     if(boards[0][0]==='-'){
       // Street names stick out from the top of their post like flags and read from both sides.

@@ -8,7 +8,7 @@ import {depthAt,fallen,press,smoothOver,snowTop,survey,thaw,wading} from './snow
 import town from './town.js'
 import {at as beside,outlines} from './sideroads.js'
 import {point} from './stage.js'
-import {groundHeight,ploughed} from './surfaces.js'
+import {cover,groundHeight,ploughed} from './surfaces.js'
 import {SKI,TRACK,trails} from './trails.js'
 import {createWalker} from './walking.js'
 
@@ -43,6 +43,22 @@ test('snow lies up to the edge of the paving, which is straight beside a slantin
   const island=point(341.5,0),crossing=point(345,0)
   expect(fallen(island.x,island.z)).toBeGreaterThan(.1)
   expect(fallen(crossing.x,crossing.z)).toBe(0)
+})
+
+test('a car stands clear of the snow at the end of every road, however much of it lies',()=>{
+  const ends=outlines.flatMap(({rows,line:{profile}})=>profile.rank>1?[rows.slice(0,2).reverse(),rows.slice(-2)]:[]),buried:string[]=[]
+  for(const thick of [false,true]){
+    setThick(thick)
+    for(const [before,{x,z}] of ends){
+      const d=Math.hypot(x-before.x,z-before.z),ux=(x-before.x)/d,uz=(z-before.z)/d
+      let most=0
+      if(cover(x,z)!=='solid')for(let a=-2.3;a<2.4;a+=.46)for(let o=-.9;o<1;o+=.3)most=Math.max(most,fallen(x+a*ux-o*uz,z+a*uz+o*ux))
+      if(most)buried.push([thick?'triple':'usual',Math.round(x),Math.round(z),most.toFixed(2)].join(' '))
+    }
+  }
+  setThick(false)
+  expect(ends.length).toBeGreaterThan(800)
+  expect(buried).toEqual([])
 })
 
 test('parked vehicles and doors are clear of snow, near and from afar',()=>{
@@ -114,7 +130,7 @@ test('three times the snow still has a metre under a sled on its tenth pass',()=
     }
   }
   setThick(false)
-  expect(least).toBeGreaterThan(-.8)
+  expect(least).toBeGreaterThan(-.75)
 })
 
 test('a strip pressed in uneven steps is as even as one pressed at once',()=>{

@@ -119,7 +119,7 @@ const RIM=4,ROW=2*(side+2*RIM),sweeps=new Map<number,Tile<Int8Array>>(),far=new 
 const sheet=document.createElement('canvas')
 sheet.width=sheet.height=ROW
 const s=sheet.getContext('2d',{willReadFrequently:true})!
-s.lineJoin='round'
+s.lineJoin=s.lineCap='round'
 /** Marks an area, or a line `width` metres wide, as ploughed, or as left under the snow. The last mark of a place counts. */
 function plough(coords:number[][],clear=true,width=0){stamp(sweeps,coords,clear?'#fff':'#000',width,false,RIM)}
 function measure(tile:Tile<Int8Array>){
@@ -181,12 +181,14 @@ for(const {line:{profile:{walk}},rows} of outlines)if(walk){
 const stacked=[...outlines].sort((a,b)=>a.line.level-b.line.level)
 for(const under of [true,false]){
   for(const {line:{level,profile},rows} of stacked)if(level<lotLevel===under){
-    const {half,shoulder,ragged}=profile
+    const {half,shoulder,ragged,rank}=profile
     mark(rows.map(r=>[r.x,r.z]),paving(profile),2*half)
     mark([...rows.map(r=>at(r,r.w+shoulder)),...rows.map(r=>at(r,-r.w-shoulder)).reverse()],paving(profile))
     // The snow lies on the shoulders, up to where the paving crumbles.
     plough(rows.slice(1,-1).map(r=>[r.x,r.z]),true,2*(half-ragged))
     plough([...rows.map(r=>at(r,r.w-ragged)),...rows.map(r=>at(r,ragged-r.w)).reverse()])
+    // At a road's end the plough goes on past the paving, far enough for a car to stand there.
+    if(rank>1)for(const end of [rows.slice(0,2),rows.slice(-2)])plough(end.map(r=>[r.x,r.z]),true,6.4)
   }
   if(under)for(const {coords,profile} of lots){mark(coords,paving(profile));plough(coords)}
 }
@@ -202,21 +204,23 @@ const band=(from:number,to:number,inside:(s:number)=>number,outside:(s:number)=>
 const snowy=(from:number,to:number,has:(s:number)=>boolean,inside:(s:number)=>number,outside:(s:number)=>number,past=0)=>{
   for(let s=from,start=from;s<=to;s++)if(!has(s))start=s+1;else if(s===to||!has(s+1))plough(band(start,s+past,inside,outside),false)
 }
+// It hangs over the kerbs, or its edge would fray where they stand higher than what is before them.
+const DRAPE=.15
 const kerbAt=(s:number,side:number)=>Math.min(kerbOffset(s,side),outer(s,side))
 for(const side of [-1,1]){
   mark(band(routeStart,ringEnd,()=>0,s=>side*outer(s,side)),kerb);plough(band(routeStart,ringEnd,()=>0,s=>side*(rural(s,side)?4:outer(s,side))))
   mark(band(routeStart,ringEnd,()=>0,s=>side*(kerbed(s)&&paved(s,side)?outer(s,side):kerbAt(s,side))),street)
   // The verge is grass, then gravel.
   mark(band(routeStart,ringEnd,s=>side*kerbAt(s,side),s=>side*(kerbed(s)&&!paved(s,side)?Math.max(kerbAt(s,side),Math.min(pathEdge(s,side),outer(s,side))):kerbAt(s,side))),'rgb(0,64,0)',0,true)
-  const rim=(s:number)=>Math.min(kerbOffset(s,side)+.15,outer(s,side))
-  snowy(routeStart,ringEnd,s=>kerbed(s)&&!paved(s,side),s=>side*rim(s),s=>side*Math.max(rim(s),Math.min(pathEdge(s,side),outer(s,side))),1)
+  const rim=(s:number)=>Math.min(kerbOffset(s,side)-DRAPE,outer(s,side))
+  snowy(routeStart,ringEnd,s=>kerbed(s)&&!paved(s,side),s=>side*rim(s),s=>side*Math.max(rim(s),Math.min(pathEdge(s,side)+DRAPE,outer(s,side))),1)
 }
 const mouth=(s:number)=>junctions.some(j=>Math.abs(s-j)<6)
 mark(band(1001,1249,()=>4,()=>4.9),loose)
 mark(band(1001,1249,s=>mouth(s)?6.5:4.9,()=>6.5),grass)
 for(const [from,to] of [...islands.map(c=>[c-6,c+6]),[1272,ringEnd]]){
   mark(band(from,to,s=>island(s),s=>-island(s)),kerb)
-  snowy(from,to,s=>!crossings.some(c=>Math.abs(s-c)<2),s=>island(s),s=>-island(s))
+  snowy(from,to,s=>!crossings.some(c=>Math.abs(s-c)<2),s=>island(s)+DRAPE,s=>-island(s)-DRAPE)
 }
 // Guard rails along the embankment over the stream.
 for(const [side,from] of [[1,750],[-1,800]])fence(along(from,865,()=>side*6.2),.74,.75)
@@ -233,7 +237,7 @@ mark(circle(12.2),kerb)
 mark(circle(7.6),grass);plough(circle(7.6),false)
 barrier(ring.x,ring.z,ring.x,ring.z,1.25,{height:4.3,foot})
 mark(circle(1.25),solid)
-for(const island of [...arms.slice(1).map(([bearing,nose])=>splitterOutline(bearing,nose)),...medians]){mark(island,kerb);plough(island,false)}
+for(const island of [...arms.slice(1).map(([bearing,nose])=>splitterOutline(bearing,nose)),...medians]){mark(island,kerb);plough(island,false);plough([...island,island[0]],false,2*DRAPE)}
 for(const area of sportsPaving){mark(area,pavement);plough(area)}
 for(const area of sportsGravel){mark(area,loose);plough(area)}
 for(const area of sportsGrass){mark(area,grass);plough(area,false)}
@@ -344,7 +348,7 @@ function surface(x:number,z:number,y?:number){
 /** How far below altitude() the ground lies under the snow at a place, or, on what is ploughed, somewhat lower than that is drawn. */
 export function bed(x:number,z:number,clear:boolean){
   const type=(pixelAt(x,z)&7)*64,raised=type===street||type===kerb
-  return clear?type===street?.67:type===kerb?.56:.72:raised?drop.kerb:drop.land
+  return clear?type===street?.67:type===kerb?.56:type?.72:drop.land:raised?drop.kerb:drop.land
 }
 export function onStream(x:number,z:number,y?:number){return surface(x,z,y)===streamIce}
 export const onRiver=(x:number,z:number)=>!!(pixelAt(x,z)&16)

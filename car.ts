@@ -122,7 +122,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?
   const glass = breakable ? mergeGeometries([pane('screen_f').geometry, pane('screen_r').geometry]) : glassOf(group.children as THREE.Mesh[], 'tint')
   const wipe = own ? undefined : fitWipers(group, screens[model], glass, panes, parts.get('screen_r')?.home)
 
-  const plateMap = paintTexture(512, 122, (c, w, h) => {
+  const numberPlate = (text: string) => paintTexture(512, 122, (c, w, h) => {
     const wash = c.createLinearGradient(0, 0, 0, h)
     wash.addColorStop(0, '#ffffff')
     wash.addColorStop(1, '#a7b5ca')
@@ -138,9 +138,9 @@ export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?
     for (let i = 0; i < 12; i++) c.fillRect(26 + 18 * Math.sin(i * Math.PI / 6), 36 + 18 * Math.cos(i * Math.PI / 6), 5, 5)
     c.fillStyle = '#091021'
     c.font = 'bold 98px sans-serif'
-    c.fillText(ownPlate, 282, 96, 420)
+    c.fillText(text, 282, 96, 420)
   })
-  const face = new THREE.MeshBasicMaterial({ map: plateMap, toneMapped: false })
+  const face = new THREE.MeshBasicMaterial({ map: numberPlate(own ? '' : ownPlate), toneMapped: false })
   function plate(at: readonly number[], name: string) {
     const front = at[2] < 0, geometry = new THREE.PlaneGeometry(.5, .11, 8, 2), back = geometry.clone().rotateY(Math.PI)
     const holder = parts.get(name)?.group ?? group
@@ -162,6 +162,10 @@ export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?
   const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], coat, seats[model].hips[0]), film = bonnetOrChase()
   return {
     group, phone, setPaint: own ? color => dye(own, color) : setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair,
+    setPlate(text) {
+      face.map!.dispose()
+      face.map = numberPlate(text)
+    },
     animate(v, frame) {
       if (v.crash) wreck?.hit(v)
       if (!own) burning.value = THREE.MathUtils.damp(burning.value, +(v.boost && frame.mounted), 14, frame.dt)

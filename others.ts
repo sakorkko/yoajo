@@ -10,7 +10,7 @@ import {lampsAt} from './lights.js'
 import {loadCar,models,type CarName as ModelName} from './models.js'
 import {createParkedCar} from './parkedCar.js'
 import {createPotkuri} from './potkuri.js'
-import type {Pose} from './protocol.js'
+import type {Player as Joined,Pose} from './server/protocol.js'
 import type {RideModel} from './rideModel.js'
 import {rides,type CarName,type RideName} from './rides.js'
 import {createSled} from './skidoo.js'
@@ -81,7 +81,7 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
     return body
   }
 
-  function nameplate(){
+  function label(){
     const canvas=document.createElement('canvas');canvas.width=512;canvas.height=80
     const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace
     const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthWrite:false,fog:false,toneMapped:false,opacity:0}))
@@ -94,13 +94,13 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
       texture.needsUpdate=true
     }}
   }
-  const newcomer=(name:string)=>({name,track:follow(),plate:nameplate(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
+  const newcomer=(name:string,plate:string)=>({name,plate,track:follow(),label:label(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
   type Player=ReturnType<typeof newcomer>
   const players=new Map<number,Player>(),leaving=new Set<Player>()
 
   function undress(p:Player){
     if(p.guest)guests.splice(guests.indexOf(p.guest),1)
-    p.guest=undefined;p.plate.sprite.visible=false
+    p.guest=undefined;p.label.sprite.visible=false
     if(p.body){p.body.beam.visible=p.body.model.group.visible=false;spare.push(p.body);p.body=undefined}
   }
   function dress(p:Player,ride:RideName){
@@ -109,7 +109,7 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
       const body=await getBody(ride)
       undress(p)
       if(p.gone){spare.push(body);return}
-      p.body=body
+      p.body=body;body.model.setPlate?.(p.plate)
       p.guest={mesh:body.holder,angle:0,brake:0,...lamps[ride]}
     }).catch(console.error).finally(()=>{p.coming=false})
   }
@@ -117,11 +117,11 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
     const pose=p.track.at(now),there=!!pose&&!p.gone&&!p.track.silent(now)
     // The name and the lamps fade, and halfway the vehicle goes too.
     p.seen=T.MathUtils.clamp(p.seen+(there&&p.body?dt:-dt)/.8,0,1)
-    if(p.gone&&!p.seen){undress(p);leaving.delete(p);scene.remove(p.plate.sprite);p.plate.sprite.material.map!.dispose();p.plate.sprite.material.dispose();return}
+    if(p.gone&&!p.seen){undress(p);leaving.delete(p);scene.remove(p.label.sprite);p.label.sprite.material.map!.dispose();p.label.sprite.material.dispose();return}
     if(!pose)return
     p.pos.set(pose.x,pose.y,pose.z);p.angle=pose.angle
     if(p.body?.ride!==pose.ride&&!p.coming)dress(p,pose.ride)
-    const {body,guest,plate:{sprite}}=p
+    const {body,guest,label:{sprite}}=p
     if(!body||!guest)return
     const far=p.pos.distanceTo(camera.position),near=far<sight()+20,{holder,model,beam,v}=body,shown=near&&p.seen>.5&&body.ride===pose.ride
     holder.position.copy(p.pos);holder.rotation.set(pose.pitch,-pose.angle,pose.roll)
@@ -146,11 +146,11 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
   }
   return {
     players,
-    join(id:number,name:string){
+    join({id,name,plate}:Joined){
       const known=players.get(id)
-      if(known){known.name=name;known.plate.write(name);return}
-      const p=newcomer(name)
-      p.plate.write(name);scene.add(p.plate.sprite);players.set(id,p)
+      if(known){known.name=name;known.label.write(name);return}
+      const p=newcomer(name,plate)
+      p.label.write(name);scene.add(p.label.sprite);players.set(id,p)
     },
     leave(id:number){
       const p=players.get(id)

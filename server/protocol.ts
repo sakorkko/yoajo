@@ -1,9 +1,9 @@
-// What the pages in one room and the server in `server/` say to each other. Both import this file, so it knows neither the page nor three.js.
+// What the pages in one room and the server beside this file say to each other. Both import this file, so it knows neither the page nor three.js.
 // Poses are bytes and all else is JSON. Whoever reads a message checks it here first: nothing that comes from another player is trusted.
 
 /** Goes up with every change that an older page or server would read wrong. A page of another version is told to reload. */
-export const VERSION=1
-/** Players in a room, and poses that each sends in a second. Every twentieth message that reaches the server counts as one of the day's 100 000 requests. */
+export const VERSION=2
+/** Players in a room, and poses that each sends in a second. */
 export const SEATS=8,RATE=10
 
 /** The rides by their number in a pose: add new ones to the end. online.ts holds the list to `RideName`. */
@@ -53,10 +53,12 @@ export function readPose(bytes:Uint8Array):Pose|undefined{
   return {...Object.fromEntries(numbers),...Object.fromEntries(FLAGS.map((flag,i)=>[flag,!!(flags>>i&1)])),ride,paint:view.getUint32(0)&0xffffff,t:view.getUint32(5)} as Pose
 }
 
+/** Another player, as the server tells of them: their nickname, and the number plate of their cars. */
+export type Player={id:number,name:string,plate:string}
 /** What a page asks: to come in, or under a new name if it is in, and, if it made the room, to change the world. `key` is the page's own secret, by which it gets its place back. */
-export type Ask={is:'hello',name:string,key:string,world:World}|{is:'world',world:World}
+export type Ask={is:'hello',name:string,plate:string,key:string,world:World}|{is:'world',world:World}
 /** What the server tells: who is there and which world it is to the one who came in, and to all what changes. `mine` is whether one may change the world. */
-export type News={is:'welcome',id:number,mine:boolean,world:World,players:{id:number,name:string}[]}|{is:'join',id:number,name:string}|{is:'leave',id:number}|{is:'world',world:World}
+export type News={is:'welcome',id:number,mine:boolean,world:World,players:Player[]}|({is:'join'}&Player)|{is:'leave',id:number}|{is:'world',world:World}
 /** No message in JSON is longer. */
 export const LONGEST=1000
 
@@ -71,6 +73,9 @@ export const isCode=(code:unknown):code is string=>typeof code==='string'&&/^[a-
 /** A nickname as it may be shown: one line of at most 16 characters, with no control or combining ones. */
 export const cleanName=(name:string)=>[...name.normalize('NFC').replace(/[\p{Z}\s]+/gu,' ').replace(/[\p{C}\p{M}]/gu,'').trim()].slice(0,16).join('').trim()
 
+/** A number plate, such as HÖK-123. */
+const isPlate=(plate:unknown):plate is string=>typeof plate==='string'&&/^[A-ZÅÄÖ]{2,3}-\d{1,3}$/.test(plate)
+
 type Loose=Record<string,unknown>
 const isObject=(value:unknown):value is Loose=>typeof value==='object'&&value!==null
 const isId=(id:unknown):id is number=>Number.isInteger(id)&&Number(id)>=1&&Number(id)<=SEATS
@@ -83,14 +88,14 @@ function readWorld(value:unknown):World|undefined{
   const {winter,deep}=value,time=TIMES.find(t=>t===value.time),weather=WEATHERS.find(w=>w===value.weather)
   return typeof winter==='boolean'&&typeof deep==='boolean'&&time&&weather?{winter,deep,time,weather}:undefined
 }
-function readPlayer(value:unknown){
-  return isObject(value)&&isId(value.id)&&typeof value.name==='string'?{id:value.id,name:cleanName(value.name)}:undefined
+function readPlayer(value:unknown):Player|undefined{
+  return isObject(value)&&isId(value.id)&&typeof value.name==='string'&&isPlate(value.plate)?{id:value.id,name:cleanName(value.name),plate:value.plate}:undefined
 }
 export function readAsk(text:string):Ask|undefined{
   const ask=parse(text),world=readWorld(ask?.world)
   if(!ask||!world)return
   if(ask.is==='world')return {is:'world',world}
-  if(ask.is==='hello'&&typeof ask.name==='string'&&isCode(ask.key))return {is:'hello',name:cleanName(ask.name),key:ask.key,world}
+  if(ask.is==='hello'&&typeof ask.name==='string'&&isPlate(ask.plate)&&isCode(ask.key))return {is:'hello',name:cleanName(ask.name),plate:ask.plate,key:ask.key,world}
 }
 export function readNews(text:string):News|undefined{
   const news=parse(text)

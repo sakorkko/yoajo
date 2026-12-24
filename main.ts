@@ -1599,7 +1599,7 @@ if(phone||late){
   backend.createRenderPipeline=(o,made)=>makeNow(o,made??(o.scene===scene?[]:null))
 }
 pipelines.run()
-// The online game, if the page was built with a server's address and that answers in time.
+// The online game, if the page was built with a server's address, from when that answers.
 let company:ReturnType<typeof import('./online.js').online>|undefined
 const server:string|undefined=import.meta.env.VITE_SERVER
 function me(){
@@ -1607,9 +1607,12 @@ function me(){
   return {ride:current.name,paint:color,x,y,z,angle:Math.atan2(Math.sin(v.angle),Math.cos(v.angle)),pitch:car.rotation.x,roll:car.rotation.z,speed,steer,lean,rpm,lift,sink,
     mounted:!walker.active,brake:doing.braking,gas:doing.input.gas,hand:doing.input.hand,shift:doing.input.shift,horn:doing.honking,aloft:v.airborne||v.height>0,broken:!!broken}
 }
-if(server)fetch(server+'/health',{signal:AbortSignal.timeout(4000)}).then(async({ok})=>{
-  if(ok)company=(await import('./online.js')).online(server,{scene,camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,setSeason,repicture,film})
-}).catch(()=>{})
+// A host that sleeps while nobody plays holds the first question until it is up, or turns it away.
+async function meet(server:string,tries:number){
+  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{scene,camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,setSeason,repicture,film})
+  else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)
+}
+if(server)meet(server,5).catch(console.error)
 let last=performance.now()
 function frame(now:number){
   const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now

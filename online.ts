@@ -1,9 +1,10 @@
 import './online.css'
-import {weatherNow,pickWeather} from './atmosphere.js'
+import {pickWeather,pickedWeather,weatherNow} from './atmosphere.js'
 import {setTime,time} from './daytime.js'
 import {put,t,type Key} from './i18n.js'
 import {others,type Stage} from './others.js'
-import {CLOSED,RATE,SIZE,TIMES,VERSION,cleanName,isCode,randomCode,readNews,readPose,writePose,type Ask,type News,type Pose,type RIDES,type World} from './protocol.js'
+import {ownPlate} from './plate.js'
+import {CLOSED,RATE,SIZE,TIMES,VERSION,cleanName,isCode,randomCode,readNews,readPose,writePose,type Ask,type News,type Pose,type RIDES,type World} from './server/protocol.js'
 import type {RideName} from './rides.js'
 import {setThick,thick,winter} from './season.js'
 
@@ -54,32 +55,35 @@ export function online(server:string,game:Game){
   }
 
   const world=():World=>({winter,deep:thick>1,time,weather:weatherNow()})
-  function setWorld(to:World){
-    // It is the room's and not what the player chose for their own drives.
+  // What a guest had before the room's, with no weather if it changes by itself.
+  type Own=Omit<World,'weather'>&{weather:World['weather']|null}
+  let own:Own|undefined
+  function setWorld(to:Own){
+    // The room's is not what the player chose for their own drives.
     const kept=['season','time','weather','snow'].map(name=>['yoajo.'+name,localStorage.getItem('yoajo.'+name)] as const)
     game.film(4)
     if(to.winter!==winter)game.setSeason(to.winter)
     if(to.deep!==thick>1)setThick(to.deep)
     if(to.time!==time){setTime(to.time);game.repicture()}
-    if(to.weather!==weatherNow())pickWeather(to.weather)
+    if(to.weather!==pickedWeather())pickWeather(to.weather)
     for(const [name,value] of kept)if(value===null)localStorage.removeItem(name);else localStorage.setItem(name,value)
     const tick=(id:string,at:number)=>{document.querySelectorAll<HTMLInputElement>(`#${id} input`)[at].checked=true}
     tick('season',+!to.winter);tick('daytime',TIMES.indexOf(to.time))
     document.querySelector<HTMLInputElement>('#moreSnow input')!.checked=to.deep
-    document.querySelector<HTMLSelectElement>('#weather')!.value=to.weather
+    document.querySelector<HTMLSelectElement>('#weather')!.value=to.weather??''
   }
 
   const say=(ask:Ask)=>socket?.send(JSON.stringify(ask))
-  const hello=()=>say({is:'hello',name:nick.value,key,world:world()})
+  const hello=()=>say({is:'hello',name:nick.value,plate:ownPlate,key,world:world()})
   function hear(news:News){
     if(news.is==='leave')company.leave(news.id)
-    else if(news.is==='join')company.join(news.id,news.name||t('driver',news.id))
+    else if(news.is==='join')company.join({...news,name:news.name||t('driver',news.id)})
     else if(news.is==='world')setWorld(news.world)
     else{
       ({id,mine}=news);tries=0;status=undefined
-      if(!mine)setWorld(news.world)
+      if(!mine){own??={...world(),weather:pickedWeather()};setWorld(news.world)}
       shared=JSON.stringify(news.world)
-      for(const {id,name} of news.players)company.join(id,name||t('driver',id))
+      for(const player of news.players)company.join({...player,name:player.name||t('driver',player.id)})
     }
     refresh()
   }
@@ -132,7 +136,12 @@ export function online(server:string,game:Game){
     // Without leave to copy it is still in the address bar.
     await navigator.clipboard.writeText(url).then(()=>{put(invite,'linkCopied');setTimeout(refresh,2e3)},()=>{})
   }
-  leaves.onclick=()=>{clearTimeout(again);hangUp();room=status=undefined;sessionStorage.removeItem('yoajo.room');address();refresh()}
+  leaves.onclick=()=>{
+    clearTimeout(again);hangUp();room=status=undefined;sessionStorage.removeItem('yoajo.room');address()
+    if(own)setWorld(own)
+    own=undefined
+    refresh()
+  }
   nick.onchange=()=>{nick.value=cleanName(nick.value);localStorage.setItem('yoajo.nickname',nick.value);if(id)hello();refresh()}
   // The letters of a name are no shortcuts.
   nick.onkeydown=nick.onkeyup=e=>{e.stopPropagation();if(e.code==='Enter')nick.blur()}
@@ -157,7 +166,7 @@ export function online(server:string,game:Game){
     if(now-before>1e3)send(now,now)
     if(!id||!mine)return
     const is=world(),text=JSON.stringify(is)
-    if(text!==shared){shared=text;say({is:'world',world:is})}
+    if(text!==shared){shared=text;own=undefined;say({is:'world',world:is})}
   },1e3)
 
   refresh()

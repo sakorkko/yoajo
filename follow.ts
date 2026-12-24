@@ -1,5 +1,5 @@
 import {wrapAngle} from './ghost.js'
-import type {Pose} from './protocol.js'
+import type {Pose} from './server/protocol.js'
 
 // The way of another player between the poses that come over the net. They are shown this many milliseconds late, so that the next ones are
 // already here when they are needed, and by the sender's clock, so that it does not show if they came unevenly.

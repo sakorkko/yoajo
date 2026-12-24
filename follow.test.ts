@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest'
 import {follow} from './follow.js'
-import type {Pose} from './protocol.js'
+import type {Pose} from './server/protocol.js'
 
 const still:Pose={t:0,ride:'coupe',paint:0,x:0,y:0,z:0,angle:0,pitch:0,roll:0,speed:0,steer:0,lean:0,rpm:0,lift:0,sink:0,mounted:true,brake:false,gas:false,hand:false,shift:false,horn:false,aloft:false,broken:false}
 // 20 m/s round a circle of 50 m, whose heading passes half a turn on the way, by a clock 5 s off.

@@ -110,8 +110,8 @@ export const fallen=(x:number,z:number,y?:number)=>snow.value&&!(y!==undefined&&
 // the way it was pressed, how far along its tread was then, and the tread.
 export const DEEP=135,FLAT=40
 export const untouched=()=>{const cells=new Uint8Array(SIDE*SIDE*4);for(let k=0;k<cells.length;k+=4)cells[k]=FLAT;return cells}
-// How far beside a track the snow is pushed up.
-const RIM=.34
+// How wide the walls of a deep track are, and how far beside them the snow is pushed up.
+const WALLS=.36,RIM=.38
 export const SMOOTH=0,LUGS=1,TREAD=2
 /** The length of a track's or a tyre's pattern, in metres. */
 export const PITCH=.0762
@@ -137,23 +137,25 @@ export function depthAt(x:number,z:number,y?:number){
   const a=Math.round(x/GRAIN),b=Math.round(z/GRAIN),tile=pressed.get(key(a>>6,b>>6))
   return tile?Math.max(0,all-Math.max(0,tile.cells[((b&63)*SIDE+(a&63))*4]-FLAT)/DEEP*snow.value):all
 }
-/** Presses a strip `width` metres wide from one point to another down to `left` metres of snow. It never raises any. `tread` is
- * the pattern it leaves in the bottom, and `along` how many metres of that have gone before. */
-export function press(x0:number,z0:number,x1:number,z1:number,width:number,left:number,tread=SMOOTH,along=0){
+/** Presses a strip `width` metres wide from one point to another down to `left` metres of snow, evenly from the `before` metres
+ * at its start. It never raises any. `tread` is the pattern it leaves in the bottom, and `along` how many metres of that have gone before. */
+export function press(x0:number,z0:number,x1:number,z1:number,width:number,left:number,tread=SMOOTH,along=0,before=left){
   if(!snow.value)return
-  const r=width/2,wide=r+RIM,dx=x1-x0,dz=z1-z0,l2=dx*dx+dz*dz,l=Math.sqrt(l2),angle=Math.round((Math.atan2(dz,dx)/2/Math.PI+1)*256)&255,turn=angle/128*Math.PI
+  const r=width/2,wide=Math.max(.05+WALLS,r+WALLS/2)+RIM,dx=x1-x0,dz=z1-z0,l2=dx*dx+dz*dz,l=Math.sqrt(l2),angle=Math.round((Math.atan2(dz,dx)/2/Math.PI+1)*256)&255,turn=angle/128*Math.PI
   for(let b=Math.ceil((Math.min(z0,z1)-wide)/GRAIN);b<=(Math.max(z0,z1)+wide)/GRAIN;b++)for(let a=Math.ceil((Math.min(x0,x1)-wide)/GRAIN);a<=(Math.max(x0,x1)+wide)/GRAIN;a++){
-    const x=a*GRAIN,z=b*GRAIN,t=l2?Math.max(0,Math.min(1,((x-x0)*dx+(z-z0)*dz)/l2)):0
+    const x=a*GRAIN,z=b*GRAIN,on=l2?((x-x0)*dx+(z-z0)*dz)/l2:-1,t=Math.max(0,Math.min(1,on))
     const off=Math.hypot(x-x0-t*dx,z-z0-t*dz)
     if(off>wide)continue
-    const down=(deepAt(x,z)-left/snow.value)*DEEP
+    const down=(deepAt(x,z)-(before+(left-before)*t)/snow.value)*DEEP
     if(down<1)continue
     const tile=cells(a>>6,b>>6),k=((b&63)*SIDE+(a&63))*4,was=tile.cells[k]
-    // The walls slope over a cell or two, or a track aslant to the cells would have teeth.
-    const share=Math.min(1,(r-off)/Math.min(.24,width*.9)+.5)
+    // The deeper it is, the wider the walls slope, round at both ends, and the bottom always has a cell in it, or a track aslant to the cells would have teeth.
+    const walls=Math.min(WALLS,Math.max(.14,down/DEEP*.85)),edge=Math.max(.05,r-walls/2)+walls,share=smoothstep(edge,edge-walls,off)
     if(share<=0){
+      // Only beside the strip: what it heaped up ahead of itself would stay too high for where its own edge comes to be.
+      if(on>1||on*l<-.06)continue
       // Lumps of it lie along the edge, where nothing has gone.
-      const up=down*.4*(1-(off-r)/RIM)**2*(.75+.45*wave(x*1.9,z*1.9)+.3*wave(x*6,z*6))
+      const u=Math.min(1,(off-edge)/RIM),up=down*4*(u*(1-u))**2*(.8+.45*wave(x*1.9,z*1.9)+.15*wave(x*3.1,z*3.1))
       if(was<=FLAT&&FLAT-up<was-.5){tile.cells[k]=Math.max(0,FLAT-up);changed.add(key(tile.i,tile.j))}
       continue
     }

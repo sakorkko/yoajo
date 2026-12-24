@@ -73,8 +73,8 @@ export function trails(scene:T.Scene){
   }
 
   // Where each contact last left a mark, and how far along its trail that was.
-  const last:({x:number,z:number,d:number}|undefined)[]=[]
-  let belly:{x:number,z:number}|undefined,ride:Ride|undefined,stride=0,side=1,cold=winter
+  const last:({x:number,z:number,d:number,left:number}|undefined)[]=[]
+  let belly:{x:number,z:number,left:number}|undefined,ride:Ride|undefined,stride=0,side=1,cold=winter
   return {
     update(v:Vehicle,contacts:Contact[],w:Walker,hand:boolean){
       if(cold!==winter){
@@ -100,8 +100,8 @@ export function trails(scene:T.Scene){
       // How much snow is left under it, and under its belly, which lies `clear` metres higher.
       const left=Math.max(.03,p.y-groundHeight(p.x,p.z,p.y,false)),clear=v.ride.skis?.16:.2
       if(contacts.length&&!v.airborne&&fallen(p.x,p.z,p.y)>left+clear){
-        if(belly&&Math.hypot(p.x-belly.x,p.z-belly.z)<8)press(belly.x,belly.z,p.x,p.z,2*Math.max(...contacts.map(([x,,width])=>Math.abs(x)+width/2)),left+clear)
-        belly={x:p.x,z:p.z}
+        if(belly&&Math.hypot(p.x-belly.x,p.z-belly.z)<8)press(belly.x,belly.z,p.x,p.z,2*Math.max(...contacts.map(([x,,width])=>Math.abs(x)+width/2)),left+clear,SMOOTH,0,belly.left)
+        belly={x:p.x,z:p.z,left:left+clear}
       }else belly=undefined
       contacts.forEach(([lx,lz,width,type],i)=>{
         const x=p.x+lx*c-lz*s,z=p.z+lx*s+lz*c
@@ -110,15 +110,15 @@ export function trails(scene:T.Scene){
         const strength=track||(lz>0?sliding*(winter?.5:onGravel(x,z)?.45:cover(x,z,p.y)==='grass'?.55:.85):0)
         const t=last[i],gap=t?Math.hypot(x-t.x,z-t.z):Infinity
         if(track&&fallen(x,z,p.y)>DEEP){
-          if(gap>8)last[i]={x,z,d:0}
+          if(gap>8)last[i]={x,z,d:0,left}
           else{
-            press(t!.x,t!.z,x,z,Math.max(.17,width),left,type===TRACK?LUGS:type===TYRE?TREAD:SMOOTH,t!.d)
-            if(gap>.05){t!.x=x;t!.z=z;t!.d=(t!.d+gap)%(PITCH*1000)}
+            press(t!.x,t!.z,x,z,Math.max(.17,width),left,type===TRACK?LUGS:type===TYRE?TREAD:SMOOTH,t!.d,t!.left)
+            if(gap>.05){t!.x=x;t!.z=z;t!.left=left;t!.d=(t!.d+gap)%(PITCH*1000)}
           }
           return
         }
         if(!strength)last[i]=undefined
-        else if(gap>8)last[i]={x,z,d:0}
+        else if(gap>8)last[i]={x,z,d:0,left}
         else if(gap>=STEP){
           lay(t!.x,t!.z,x,z,p.y,width,track?type:SKID,strength,t!.d,t!.d+gap)
           t!.x=x;t!.z=z;t!.d=(t!.d+gap)%(PITCH*1000)

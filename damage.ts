@@ -17,7 +17,7 @@ export const WRECK=27
 
 const both=(name:string,[x,y,z]:Place,part:(side:1|-1,letter:string)=>Omit<Part,'at'>)=>Object.fromEntries(([[-1,'l'],[1,'r']] as const).map(([side,letter])=>[name+letter,{at:[side*x,y,z],...part(side,letter)}] as const))
 const door=(side:1|-1):Omit<Part,'at'>=>({reach:.62,loose:8.5,off:19,mass:24,hinge:{axis:'y',from:side>0?.06:-1.15,to:side>0?1.15:-.06}})
-/** Another car gets a record here once its model has such groups. */
+/** The parts of each car that breaks, by the names of the groups in its model. crash.ts takes the size of the car from them: the bonnet, both screens and the wheels it must have. */
 export const damaged:Record<string,Record<string,Part>>={
   w124:{
     bonnet:{at:[0,.86,-1.35],reach:.75,loose:10,off:19,mass:18,hinge:{axis:'x',from:.08,to:1.05}},
@@ -38,6 +38,47 @@ export const damaged:Record<string,Record<string,Part>>={
     screen_r:{at:[0,1.15,1.5],reach:.55,loose:9,off:19,kind:'glass'},
     ...both('wheel_f',[.75,.31,-1.4],()=>({reach:.35,off:23,mass:19,kind:'wheel'})),
     ...both('wheel_r',[.75,.31,1.4],()=>({reach:.35,off:23,mass:19,kind:'wheel'})),
+  },
+  r32:{
+    bonnet:{at:[0,.83,-1.5],reach:.75,loose:10,off:19,mass:15,hinge:{axis:'x',from:.08,to:1.05}},
+    boot:{at:[0,.88,1.95],reach:.6,loose:9.5,off:21,mass:14,hinge:{axis:'x',from:-1.25,to:-.07}},
+    wing:{at:[0,1.05,2],reach:.6,off:14,mass:4,on:'boot'},
+    ...both('door_f',[.8,.72,-.06],side=>({...door(side),reach:.7,mass:28})),
+    ...both('mirror_',[.85,.96,-.4],(_,l)=>({reach:.15,off:9,mass:1,on:'door_f'+l})),
+    ...both('pane_f',[.65,1.08,-.05],(_,l)=>({reach:.4,loose:6,off:9.5,kind:'glass',on:'door_f'+l})),
+    ...both('pane_r',[.64,1.08,.8],()=>({reach:.3,loose:6,off:9.5,kind:'glass'})),
+    bumper_f:{at:[0,.42,-2.1],reach:.75,loose:8,off:15,mass:10,hinge:{axis:'z',from:-.13,to:.13,far:true}},
+    bumper_r:{at:[0,.5,2.15],reach:.75,loose:8,off:15,mass:9,hinge:{axis:'z',from:-.13,to:.13,far:true}},
+    plate_r:{at:[0,.48,2.24],reach:.25,off:6,mass:.4,on:'bumper_r'},
+    grille:{at:[0,.63,-2.1],reach:.3,off:8,mass:1.5},
+    exhaust:{at:[-.45,.28,2.1],reach:.4,loose:9,off:18,mass:12,hinge:{axis:'x',from:.05,to:.2}},
+    ...both('lamp_f',[.56,.63,-2.06],()=>({reach:.27,off:5.5,kind:'lamp'})),
+    ...both('lamp_r',[.56,.76,2.17],()=>({reach:.22,off:5.5,kind:'lamp'})),
+    screen_f:{at:[0,1.1,-.6],reach:.6,loose:9,off:23,kind:'glass'},
+    screen_r:{at:[0,1.13,1.35],reach:.55,loose:9,off:19,kind:'glass'},
+    ...both('wheel_f',[.74,.32,-1.31],()=>({reach:.35,off:23,mass:20,kind:'wheel'})),
+    ...both('wheel_r',[.74,.32,1.31],()=>({reach:.35,off:23,mass:20,kind:'wheel'})),
+  },
+  // Its tailgate stays on its hinge, a little open once the lock is broken.
+  felicia:{
+    bonnet:{at:[0,.8,-1.35],reach:.7,loose:10,off:19,mass:13,hinge:{axis:'x',from:.08,to:1.05}},
+    tailgate:{at:[0,.95,1.65],reach:.65,loose:9.5,mass:15,hinge:{axis:'x',from:-1.2,to:-.32}},
+    ...both('door_f',[.78,.72,-.32],side=>door(side)),
+    ...both('door_r',[.78,.72,.6],side=>door(side)),
+    ...both('mirror_',[.86,.96,-.62],(_,l)=>({reach:.15,off:9,mass:.8,on:'door_f'+l})),
+    ...both('pane_f',[.67,1.1,-.2],(_,l)=>({reach:.35,loose:6,off:9.5,kind:'glass',on:'door_f'+l})),
+    ...both('pane_r',[.67,1.1,.6],(_,l)=>({reach:.35,loose:6,off:9.5,kind:'glass',on:'door_r'+l})),
+    bumper_f:{at:[0,.37,-1.85],reach:.7,loose:8,off:15,mass:7,hinge:{axis:'z',from:-.13,to:.13,far:true}},
+    bumper_r:{at:[0,.41,1.78],reach:.7,loose:8,off:15,mass:7,hinge:{axis:'z',from:-.13,to:.13,far:true}},
+    plate_f:{at:[0,.43,-1.99],reach:.25,off:6,mass:.4,on:'bumper_f'},
+    plate_r:{at:[0,.71,1.86],reach:.25,off:6,mass:.4,on:'tailgate'},
+    grille:{at:[0,.65,-1.93],reach:.35,off:9,mass:1},
+    ...both('lamp_f',[.6,.64,-1.86],()=>({reach:.25,off:5.5,kind:'lamp'})),
+    ...both('lamp_r',[.64,.75,1.77],()=>({reach:.22,off:5.5,kind:'lamp'})),
+    screen_f:{at:[0,1.12,-.62],reach:.6,loose:9,off:23,kind:'glass'},
+    screen_r:{at:[0,1.15,1.4],reach:.5,loose:9,off:19,kind:'glass',on:'tailgate'},
+    ...both('wheel_f',[.7,.28,-1.225],()=>({reach:.35,off:23,mass:14,kind:'wheel'})),
+    ...both('wheel_r',[.7,.28,1.225],()=>({reach:.35,off:23,mass:14,kind:'wheel'})),
   },
 }
 

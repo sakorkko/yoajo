@@ -64,11 +64,7 @@ const cracks=new T.MeshStandardNodeMaterial({name:'cracks',color:0xdfe8ea,roughn
 }
 
 const {clamp,smoothstep:ease}=T.MathUtils
-/** How far the bodywork gives way at a place, 1 at both ends: the cabin holds, so that nobody in it is hurt. */
-const gives=(y:number,z:number)=>Math.max(ease(-z,.75,1.5),ease(z,1.35,1.9),y>1?.16:.34)
 const DEEPEST=.52,CHIPS=140
-// A flank is thin: it caves in as far as the seats, less on the driver's side.
-const flank=(x:number,y:number)=>(x<0?.55:1)*(y>1?.6:1)
 
 /** The smoke of a wreck, whose last number says how dark it is. The wind takes it. */
 function fumes(car:T.Group){
@@ -90,8 +86,8 @@ function ask(){
   asked=true
   import('./loose.js').then(({createLoose})=>createLoose()).then(made=>loose=made,console.error)
 }
-/** Makes the `car` whose `parts` were taken out breakable, all but the wheels and whatever `spare` holds. `paint` is the material that scratches. */
-export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3D[],spare:T.Object3D[],paint:T.MeshPhysicalNodeMaterial){
+/** Makes the `car` whose `parts` were taken out breakable, all but the wheels and whatever `spare` holds. `paint` is the material that scratches, and `driver` is how far to the right the driver sits. */
+export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3D[],spare:T.Object3D[],paint:T.MeshPhysicalNodeMaterial,driver:number){
   const worn=new Map<string,number>(),table=Object.fromEntries(parts),skins:{attributes:Record<'position'|'normal',T.BufferAttribute>&{wear?:T.BufferAttribute},index:T.BufferAttribute,mesh:T.Object3D,place:Float32Array,facing:Float32Array}[]=[]
   const kept=new Set([...wheels,...spare]),seen=new Set<T.BufferGeometry>()
   const take=(o:T.Object3D)=>{
@@ -120,6 +116,11 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
   for(let i=0;i<CHIPS;i++)chips.setColorAt(i,new T.Color())
   car.add(chips)
   const flying=Array.from({length:CHIPS},()=>({at:new T.Vector3(),way:new T.Vector3(),turn:new T.Vector3(),floor:0,left:0})),shard=new T.Object3D()
+  const {bonnet,screen_f,screen_r,wheel_fr,wheel_rr}=table
+  /** How far the bodywork gives way at a place, 1 at both ends: the cabin between the screens holds, so that nobody in it is hurt. */
+  const gives=(y:number,z:number)=>Math.max(ease(screen_f.at[2]-z,.15,.9),ease(z-screen_r.at[2],-.15,.4),y>1?.16:.34)
+  // A flank is thin: it caves in as far as the seats, less on the driver's side.
+  const flank=(x:number,y:number)=>(x*driver>0?.55:1)*(y>1?.6:1)
   const out=new T.Vector3(),spin=new T.Vector3(),hinge=new T.Vector3()
   let next=0,shake=0,shaking=0,crushed=0,wreck=0,puffed=0
   const smoke=fumes(car),steam=new T.Vector3(),sunk=new T.Vector3()
@@ -161,7 +162,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
         const fold=Math.sin(w*15+Math.sin(u*7)*1.3)*Math.cos(u*5+h*6),fine=Math.sin(u*23-h*19+w*11),bulge=Math.sin(Math.PI*clamp(s/far,0,1))*deep*spread*soft
         const along=push*(1+.12*fold)
         a[k]+=px*along-pz*push*.08*fine+buckle*Math.sin(w*4.3+h*3.1)*Math.sin(h*3)
-        a[k+1]+=(h>.72?bulge*(.34+.22*fold):0)+push*.05*fine+buckle*Math.sin(u*4.1+w*3.3)*ease(h,.5,1.2)
+        a[k+1]+=ease(h,.67,.77)*bulge*(.34+.22*fold)+push*.05*fine+buckle*Math.sin(u*4.1+w*3.3)*ease(h,.5,1.2)
         a[k+2]+=pz*along+px*push*.08*fine
         const ox=a[k]-u,oy=a[k+1]-h,oz=a[k+2]-w,moves=Math.hypot(ox,oy,oz),most=Math.max(before,crushed*soft)
         if(moves>most){const f=most/moves;a[k]=u+ox*f;a[k+1]=h+oy*f;a[k+2]=w+oz*f}
@@ -228,7 +229,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
     const drop=wheeled.map(part=>gone(part)?.19:0),[fl=0,fr=0,rl=0,rr=0]=drop
     for(const [axis,to] of [['x',(fl+fr-rl-rr)/2],['y',(fl+fr+rl+rr)/4],['z',(fl+rl-fr-rr)/2]] as const)sunk[axis]=T.MathUtils.damp(sunk[axis],to,7,dt)
     if(!sunk.lengthSq())return
-    car.rotation.x-=sunk.x/2.8;car.rotation.z=sunk.z/1.5;car.position.y-=sunk.y
+    car.rotation.x-=sunk.x/(wheel_rr.at[2]-wheel_fr.at[2]);car.rotation.z=sunk.z/(2*wheel_fr.at[0]);car.position.y-=sunk.y
   }
   /** Steam and smoke from the engine of a wreck: thick at first, then a thin dark trail. */
   function fume(dt:number){
@@ -236,7 +237,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
     if(!smoke.mesh.visible){smoke.mesh.visible=true;let root:T.Object3D=car;while(root.parent)root=root.parent;root.add(smoke.mesh)}
     wreck+=dt;puffed+=dt*(wreck<12?26:11);smoke.tick(dt)
     for(;puffed>1;puffed--){
-      const {rand}=smoke;car.localToWorld(steam.set((rand()-.5)*.8,.85,-1.1-rand()*.5))
+      const {rand}=smoke;car.localToWorld(steam.set((rand()-.5)*.8,bonnet.at[1],bonnet.at[2]+(rand()-.5)*.5))
       smoke.emit(steam.x,steam.y,steam.z,(rand()-.5)*.5,.9+rand()*.7,(rand()-.5)*.5,2.4+rand()*1.6,.5+rand()*.4,wreck<12?.34:.26,T.MathUtils.smoothstep(wreck,5,16))
     }
     smoke.flush()
@@ -261,6 +262,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
       dent(blow)
       if(scrape)return
       if(lost>=WRECK)wreck||=1e-6
+      loose?.fit(v.ride.box)
       way.set(crash.dx,0,crash.dz);shake=Math.min(1,shake+lost/22)
       if(lost>3)burst(blow.at,Math.min(40,lost*2),[paint.color,black],v,way)
       for(const {name,off} of suffer(worn,table,blow,!loose)){

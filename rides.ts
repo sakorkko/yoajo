@@ -68,8 +68,8 @@ function rear(v:Vehicle,dt:number,{shift,brake}:Input){
 }
 
 // Loose snow holds a car back the more, the deeper it is and the faster the car, down to a crawl from which it can always
-// drive on, more easily `back` along its own ruts: one that pushes with `push` m/s² comes through half a metre at 10 km/h, and with four-wheel drive at 25.
-const wade=(powder:number,speed:number,push:number,back:boolean,rough=1,cap=1.15)=>Math.min(cap*push,Math.min(1.7,powder/.55)*(3+1.85*speed)*rough*(back?.4:1)*push/9.3)
+// drive on, more easily `back` along its own ruts: one that pushes with `push` m/s² comes through half a metre at 20 km/h, and with four-wheel drive faster.
+const wade=(powder:number,speed:number,push:number,back:boolean,rough=1,cap=1.15)=>Math.min(cap*push,Math.min(1.7,powder/.55)*(2.4+.65*speed)*rough*(back?.4:1)*push/9.3)
 // Wheels press the snow down to a third.
 const bedded=({left,powder}:ReturnType<typeof snowAhead>)=>({left,sink:.67*powder,rise:1})
 
@@ -251,7 +251,7 @@ const sled:Ride={
   discs:body(1.55,.59,5),height:1.9,box:{w:.59,nose:1.6,tail:1.6,tall:1.3},door:.1,skis:[1,.52],sled:true,
   pivot:2.1,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
   spray:{rate:48,gas:1.45,back:.36,kick:.34,fan:1.6,lift:1.35,wide:.34,life:1.2,size:.48,alpha:1.15,tail:[.68,1.55]},
-  shadow:[.34,.66],squash:.6,options:[],idle:.34,
+  shadow:[.34,.66],squash:0,options:[],idle:.34,
   words:{resume:'resumeRide',prompt:'promptSled',controls:'controlsSled',shift:'lift',hand:'brake',on:'getOn',off:'getOff'},
   step:carve,
   engine:(v,{gas,brake,hand})=>({rpm:v.rpm,gear:1,label:v.speed<0?'R':'D',throttle:!hand&&(brake?v.speed<0:gas)}),

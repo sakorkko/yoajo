@@ -3,7 +3,7 @@
 # North and west walls are unphotographed (river/trees) and left as plain modular panels with vertical seams.
 def wall_grey(m) = m | mat("wall_grey", color=(0.39,0.41,0.43), roughness=0.72)
 def wall_white(m) = m | mat("wall_white", color=(0.91,0.91,0.89), roughness=0.68)
-def seam(m) = m | mat("seam", color=(0.24,0.255,0.27), roughness=0.78)
+def seam(m) = m | mat("joints", color=(0.24,0.255,0.27), roughness=0.78)
 def roof_dark(m) = m | mat("roof_dark", color=(0.20,0.21,0.225), roughness=0.82)
 def roof_top(m) = m | mat("roof_top", color=(0.56,0.57,0.58), roughness=0.88)
 def wood_warm(m) = m | mat("wood_warm", color=(0.58,0.38,0.24), roughness=0.88)

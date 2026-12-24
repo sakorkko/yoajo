@@ -1,20 +1,17 @@
+# uses parts/fittings.sculta
 # The two low brick-and-white row houses of Päiväkodintie 6, one design and its mirror image. Origin at the south house's east step, +Y south along its 22 m east wall, +X west.
 # One model covers both houses, so town.json's north footprint carries no model of its own. The ground lies between z -0.4 and 0.2, so the concrete runs down to -1.
-def brick(m) = m | mat("brick", color=(0.56,0.25,0.19), roughness=0.88)
-def mortar(m) = m | mat("mortar", color=(0.66,0.47,0.4), roughness=0.95)
+def brick(m) = m | mat("brick", color=(0.5,0.25,0.195), roughness=0.88)
 def concrete(m) = m | mat("concrete", color=(0.58,0.57,0.54), roughness=0.9)
-def boards(m) = m | mat("boards", color=(0.86,0.85,0.8), roughness=0.75)
-def batten(m) = m | mat("battens", color=(0.72,0.71,0.66), roughness=0.8)
+def boards(m) = m | mat("boards_white", color=(0.83,0.82,0.77), roughness=0.75)
 def white(m) = m | mat("white", color=(0.93,0.93,0.91), roughness=0.6)
-def tile(m) = m | mat("tiles", color=(0.6,0.27,0.19), roughness=0.75)
-def course(m) = m | mat("tile_edges", color=(0.45,0.19,0.14), roughness=0.8)
+def tile(m) = m | mat("tiles", color=(0.52,0.265,0.2), roughness=0.75)
 def flue(m) = m | mat("flues", color=(0.78,0.78,0.76), roughness=0.7)
 def glass(m) = m | mat("glass", color=(0.16,0.2,0.23), emissive=(0.03,0.04,0.05), roughness=0.15)
 def lit(m) = m | mat("lit", color=(0.93,0.86,0.7), emissive=(0.62,0.48,0.28), roughness=0.3)
 def steel(m) = m | mat("galvanized", color=(0.36,0.38,0.4), metallic=0.3, roughness=0.6)
 def timber(m) = m | mat("timber", color=(0.5,0.4,0.28), roughness=0.85)
 def postbox(m) = m | mat("postboxes", color=(0.07,0.08,0.12), roughness=0.45)
-def ink(m) = m | mat("ink", color=(0.06,0.06,0.07), roughness=0.5)
 def lamp(m) = m | mat("light", color=(1,0.97,0.88), emissive=(1,0.86,0.62))
 
 # The north house is the south one mirrored end for end, 1.5 degrees askew and a little higher up the slope.
@@ -23,11 +20,10 @@ def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0
 # Solids with the (x,z) section p between y0 and y1, or the (y,z) section p between x0 and x1.
 def along_y(p,y0,y1) = extrude2d(p,-y1,-y0) | rot(90,0,0)
 def along_x(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,0) | rot(0,0,90)
-# Gable roof with its ridge at c and h half-width: the section, the raised edges of its n tile courses a side, and the white soffit under it.
+# Gable roof with its ridge at c and h half-width: the section and the white soffit under it.
 S = 0.4
 E = 2.9
 def roof_section(c,h) = [(c-h,E-0.04),(c-h,E+0.06),(c,E+0.06+h*S),(c+h,E+0.06),(c+h,E-0.04),(c,E-0.04+h*S)]
-def courses(c,h,n,y0,y1) = box(0.05,y1-y0,0.05,at=[(c-h+0.1+i*0.36,(y0+y1)/2,E+0.1+i*0.36*S) for i in range(n)]+[(c+h-0.1-i*0.36,(y0+y1)/2,E+0.1+i*0.36*S) for i in range(n)])
 def soffit(c,h) = [(c-h+0.1,E-0.1),(c,E-0.14+h*S),(c+h-0.1,E-0.1),(c+h-0.1,E-0.03),(c,E-0.05+h*S),(c-h+0.1,E-0.03)]
 def verge(c,h) = [(c-h-0.04,E-0.2),(c,E-0.2+h*S),(c+h+0.04,E-0.2),(c+h+0.04,E+0.07),(c,E+0.1+h*S),(c-h-0.04,E+0.07)]
 def gable(c,h,w0,w1) = [(w0,0.15),(w1,0.15),(w1,E-0.1+(c+h-w1)*S),(c,E-0.08+h*S),(w0,E-0.1+(w0-c+h)*S)]
@@ -37,12 +33,8 @@ base = concrete(both(union([block(0.95,10.55,0.5,18.35,-1,0.15), block(4.45,14.3
 walls = boards(both(union([along_y(gable(5.7,6,0.97,10.53),0.5,18.34), along_y(gable(9.35,5.8,4.47,14.33),-12.84,1.2), along_y([(10.5,0.15),(14.33,0.15),(14.33,3.05),(10.9,4.45),(10.5,4.3)],-15.14,-12)])))
 # Brick stands a centimetre or two proud of the boards: high at the corners, lower under the windows.
 brickwork = brick(both(union([block(0.9,10.6,10.4,18.4,0.15,1.95), block(0.9,10.6,0.5,18.4,0.15,1.2), block(0.9,4,16.2,18.42,0.15,2.35), block(7,10.6,16.2,18.42,0.15,2.35), block(0.89,2,13,18.4,0.15,2.35), block(9,10.61,13.8,18.4,0.15,2.35), block(4.4,14.4,-12.9,1.2,0.15,1.2), block(4.4,10,-12.9,-9,0.15,2.35), block(10,14.41,-12.9,-11,0.15,1.9), block(9,14.41,-1.5,1.22,0.15,2.35), block(11,14.4,-15.2,-13,0.15,1.6)])))
-joints = mortar(both(union([box(9.73,0.03,0.02,at=[(5.75,18.41,0.45+i*0.3) for i in range(5)]), box(0.03,17.9,0.02,at=[(0.895,9.45,0.45+i*0.3) for i in range(3)]+[(10.605,9.45,0.45+i*0.3) for i in range(3)]), box(0.03,8,0.02,at=[(0.895,14.4,1.35+i*0.3) for i in range(2)]), box(3.9,0.03,0.02,at=[(12.7,-15.205,0.45+i*0.3) for i in range(4)]), box(0.03,14.1,0.02,at=[(4.395,-5.85,0.45+i*0.3) for i in range(3)]+[(14.405,-5.85,0.45+i*0.3) for i in range(3)])])))
-# Vertical boarding in the gables and under the eaves.
-battens = batten(both(union([block(x,x+0.04,18.3,18.38,2.35,E-0.1+(6-abs(x-5.7))*S) for x in [1.1+i*0.5 for i in range(19)]] + [block(x,x+0.04,-12.9,-12.8,2.35,E-0.1+(5.8-abs(x-9.35))*S) for x in [4.6+i*0.5 for i in range(20)]] + [box(0.06,0.04,1,at=[(0.97,0.7+i*0.5,2.4) for i in range(36)]+[(10.53,0.7+i*0.5,2.4) for i in range(36)]), box(0.06,0.04,1,at=[(4.47,-12.7+i*0.5,2.4) for i in range(28)]+[(14.33,-12.7+i*0.5,2.4) for i in range(28)]), box(0.04,0.06,1.35,at=[(10.7+i*0.4,-15.15,2.4) for i in range(10)])])))
 
 roofs = tile(both(union([along_y(roof_section(5.7,6),-0.2,19.6), along_y(roof_section(9.35,5.8),-13.9,1.9), along_y(roof_section(10.9,4.15),-15.9,-12.5)])))
-tile_edges = course(both(union([courses(5.7,6,17,-0.18,19.58), courses(9.35,5.8,16,-13.88,1.88), courses(10.9,4.15,11,-15.88,-13.9)])))
 soffits = boards(both(union([along_y(soffit(5.7,6),-0.2,19.6), along_y(soffit(9.35,5.8),-13.9,1.9), along_y(soffit(10.9,4.15),-15.9,-12.5)])))
 verges = white(both(union([along_y(verge(5.7,6),19.6,19.72), along_y(verge(5.7,6),-0.3,-0.18), along_y(verge(9.35,5.8),-14,-13.88), along_y(verge(9.35,5.8),1.9,2.02), along_y(verge(10.9,4.15),-16,-15.88), box(0.14,19.8,0.22,at=[(-0.3,9.7,E-0.08),(11.7,9.7,E-0.08)]), box(0.14,15.8,0.22,at=[(3.55,-6,E-0.08),(15.15,-6,E-0.08)])])))
 flues = flue(both(union([box(0.5,0.5,1.3,at=[(5.1,17,5.3),(5.1,11,5.3),(5.1,3.6,5.3),(8.7,-3.6,5.2),(8.7,-11.2,5.2)]), box(0.62,0.62,0.06,at=[(5.1,17,5.97),(5.1,11,5.97),(5.1,3.6,5.97),(8.7,-3.6,5.87),(8.7,-11.2,5.87)])])))
@@ -82,11 +74,11 @@ screens = boards(both(union([screen(10.6,18.3), screen(10.6,11.2), screen(10.6,4
 decks = timber(both(union([block(10.6,12.6,4.7,18.3,-0.6,0.05), block(14.4,16.6,-11.2,0.9,-0.6,0.05)])))
 pickets = white(both(union([box(0.04,0.1,1.05,at=[(16.76,-6+i*0.17,0.45) for i in range(40)]), box(0.05,6.9,0.08,at=[(16.7,-2.6,0.15),(16.7,-2.6,0.75)])])))
 
-# The south house's roof ladder and address, and the row of five postboxes where the footpath leaves the road.
+# The south house's roof ladder, and the row of five postboxes where the footpath leaves the road.
 ladder = steel(union([tube([(x,18.6,0.4),(x,18.6,3.9)],r=0.025,segs=6) for x in [7.6,8.05]] + [box(0.45,0.03,0.03,at=[(7.825,18.6,0.6+i*0.33) for i in range(10)])]))
-# The font has no Ä: dots for the second and fifth letters of an n-letter PÄIVÄKODINTIE line of height h, whose glyphs are 5/7 h wide and 6/7 h apart.
-def umlauts(n,h) = box(0.13*h,0.03,0.13*h,at=[((9-3*n+i)*h/7,0,0.66*h) for i in [-1,1,17,19]])
-address = ink(union([text3d("PAIVAKODINTIE 6",height=0.17,depth=0.03) | rot(90,0,0), umlauts(15,0.17)]) | rot(0,0,180) | move(9.3,18.42,2.58))
 def row(m) = m | rot(0,0,-18) | move(-10.2,22.4,0)
 postboxes = postbox(row(union([box(0.34,0.3,0.46,at=[(-0.84+i*0.42,0,0.62) for i in range(5)]), box(0.38,0.36,0.05,at=[(-0.84+i*0.42,0,0.87) for i in range(5)])])))
 postbox_posts = timber(row(union([box(0.09,0.09,1.5,at=[(x,-0.2,-0.05) for x in [-0.95,0,0.95]]), box(2.2,0.05,0.1,at=[(0,-0.18,0.5),(0,-0.18,0.8)])])))
+# Rails against sliding snow over the doors, vents, grilles in the gables and meter cabinets.
+def snow(x,a,b) = onto(roof_rail(a,b,0,0),x,0,90) | move(0,0,E+0.06+0.8*S)
+fittings = steel(both(union([snow(0.5,2.4,19.2), snow(10.9,2.4,19.2), snow(4.35,-12,1.6), snow(14.35,-12,1.6), roof_vent([(6.7,13.4,4.7),(6.7,6.6,4.7),(10.4,-1.4,4.55),(10.4,-9,4.55)],0.5,0.09), onto(fit_louvre(-6,0.6,4.2,4.7),0,18.34,180), onto(fit_louvre(9.05,0.6,4.1,4.6),0,-12.84,0), onto(fit_cabinet(-9.4,1.3,0.45,0.6),0.9,0,-90), onto(fit_cabinet(-4.1,1.3,0.45,0.6),0.9,0,-90), onto(fit_cabinet(4.4,1.3,0.45,0.6),4.4,0,-90)])))

@@ -46,7 +46,7 @@ export function tendPipelines(renderer:T.WebGPURenderer){
   })
   // Counted in ticks, since the clock also runs while the page sleeps or is busy.
   setInterval(()=>{
-    if(!making.size||document.hidden){quiet=0;return}
+    if(!making.size||document.visibilityState!=='visible'){quiet=0;return}
     if((quiet+=500)<PATIENCE)return
     given=true;trouble(`pipelines ${made}/${asked}`)
     for(const byHand of [...making])byHand()

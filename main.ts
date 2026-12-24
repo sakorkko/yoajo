@@ -34,7 +34,7 @@ import {focusOn} from './focus.js'
 import {createPicture} from './picture.js'
 import {createGraphicsScreen} from './graphicsScreen.js'
 import {nearby} from './nearby.js'
-import {fell,fellHeight,fellNames,fellReady,fellSlope,fellSnow,loadFell,onFell} from './fell.js'
+import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell.js'
 import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
 import type {RideModel} from './rideModel.js'
@@ -246,6 +246,8 @@ const picture=createPicture(renderer,scene,camera,reflections)
 const WALKER={w:.4,nose:.4,tail:.4,tall:1.9}
 // The fell, the second place one can go to. Its land, its woods and its buildings are built when one first goes there.
 let fellLand:FellLand|undefined,fellOpens:Promise<void>|undefined,fellMap:Partial<Record<'contours'|'tracks'|'lifts',Path2D>>={}
+// Stamps the trunks and stones round a place on the fell, which must be there before its snow is laid.
+let wooded=(_x:number,_z:number)=>{}
 const fellLife:((dt:number,eye:T.Vector3)=>void)[]=[]
 /** Lines for a map, from the coordinates of their points with a pair of NaN after each line. */
 function drawn(points:ArrayLike<number>){
@@ -262,7 +264,12 @@ async function buildFell(warm:boolean){
   fellMap={...fellMap,contours:drawn(land.contours),tracks:drawn(fellTracks.flatMap(([,line])=>[...line.flat(),NaN,NaN])),lifts:drawn(fellLifts.flatMap(line=>[...line.flat(),NaN,NaN]))}
   if(warm)redraw()
   for(const solid of places.fellSolids(fellHeight))obstacle(...solid)
-  lands.push((x,z)=>onFell(x,z)?fellSnow(x,z):undefined);thaw()
+  const {addFellNature,driftAt}=await import('./fellNature.js')
+  const nature=await addFellNature(uplands,models,{height:fellHeight,snow:fellSnow,free:places.fellFree(fellPacked,fellRoad)})
+  lands.push((x,z)=>onFell(x,z)?fellSnow(x,z)+driftAt(x,z):undefined);thaw()
+  wooded=(x,z)=>{for(const solid of nature.solids(x,z))obstacle(...solid)}
+  wooded(v.pos.x,v.pos.z)
+  fellLife.push(dt=>{wooded(v.pos.x,v.pos.z);nature.update(dt,camera,v)})
   // What lives there: each is told the time that has passed and where the camera is, while one is there.
   fellLife.push(places.addFellPlaces(uplands,await places.loadFellPlaces(),fellHeight))
   // The shaders are made before anyone gets there, or the first picture would stop the game.
@@ -1038,7 +1045,7 @@ async function pickFell(x:number,z:number,go:boolean){
     if(!suits(v.ride,x,z)){await ensureRide(garageRides.skidoo);fromGarage('skidoo')}
     if(mode.open!=='map'||!high)return
     const picture=snapshot({x,z}),road=nearest(x,z)
-    trial.quit();cut()
+    trial.quit();cut();wooded(x,z)
     move(x,z)
     v.pos.set(x,snowTop(x,z),z);v.road=road
     if(cover(x,z)!=='road')v.angle=Math.atan2(fellHeight(x-4,z)-fellHeight(x+4,z),fellHeight(x,z+4)-fellHeight(x,z-4))

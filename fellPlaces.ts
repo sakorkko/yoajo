@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {positionLocal,positionWorld,sin,smoothstep,time,vec3} from 'three/tsl'
-import type {Solid} from './collide.js'
+import {contact,type Solid} from './collide.js'
 import data from './fellPlaces.json' with {type:'json'}
 import {buildingLights} from './lights.js'
 import type {load} from './models.js'
@@ -30,7 +30,7 @@ export const fellPlay:{kind:'kicker'|'bowl',x:number,z:number,angle:number,long:
   {kind:'kicker',x:7105,z:20560,angle:1.9,long:13,wide:9,high:2.1},
   {kind:'kicker',x:7180,z:20840,angle:1.65,long:10,wide:8,high:1.5},
   {kind:'kicker',x:7420,z:19560,angle:1.5,long:16,wide:11,high:2.6},
-  {kind:'bowl',x:7480,z:20692,angle:0,long:34,wide:34,high:3},
+  {kind:'bowl',x:7492,z:20816,angle:0,long:34,wide:34,high:3},
 ]
 
 // A box of a model in its own frame: its middle, how far it is turned from +X towards +Y in degrees, its size, and how high its eaves and its ridge along its length are.
@@ -113,6 +113,13 @@ for(const [width,line] of fellTracks)if(width>2)for(const p of along(line,55,40)
 }
 const poles=wires.flat(),LIFT=7.6
 
+/** Says of a place whether nature has it to itself, given how far it is from the groomed and the ploughed ground: no building, lift, trail or jump is in its way. Ask once the solids stand. */
+export const fellFree=(packed:Height,road:Height)=>{
+  // The squares of 3 m under a lift's ropes and next to them.
+  const cell=(x:number,z:number)=>Math.floor(x/3)*8192+Math.floor(z/3),ropes=new Set(lifts.flatMap(line=>[...along(line,2)]).flatMap(p=>[-3,0,3].flatMap(a=>[-3,0,3].map(b=>cell(p.x+a,p.z+b)))))
+  return (x:number,z:number)=>packed(x,z)>1.5&&road(x,z)>1.5&&!ropes.has(cell(x,z))&&!contact(x,z,1.3)
+    &&!fellPlay.some(p=>Math.hypot(p.x-x,p.z-z)<p.long+p.wide/2)
+}
 /** All that a sled would hit, given the ground's height: roofs in strips that rise to the ridge, so that one can land on them. */
 export function fellSolids(height:Height):Solid[]{
   const solids:Solid[]=[]

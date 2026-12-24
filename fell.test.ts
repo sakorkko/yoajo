@@ -1,11 +1,11 @@
-import {fellPlay,fellTracks} from './fellPlaces.js'
+import {fellFree,fellPlay,fellSolids,fellTracks} from './fellPlaces.js'
 import {beforeAll,expect,test} from 'vitest'
 import {drive,place,vehicle as v} from './driving.js'
-import {fell,fellHeight,fellRoad,fellSnow,loadFell,onFell} from './fell.js'
+import {fell,fellHeight,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell.js'
 import {coast,rides,type Input} from './rides.js'
 import {setWinter} from './season.js'
 import {lands} from './snowpack.js'
-import {cover,groundHeight,inside} from './surfaces.js'
+import {cover,groundHeight,inside,obstacle} from './surfaces.js'
 
 beforeAll(async()=>{setWinter(true);await loadFell();lands.push((x,z)=>onFell(x,z)?fellSnow(x,z):undefined)})
 const put=(x:number,z:number,angle:number,speed=0)=>{place(x,z);v.pos.set(x,groundHeight(x,z),z);Object.assign(v,{angle,speed})}
@@ -45,4 +45,9 @@ test('what is built stands on the ground, and what is groomed lies thin and even
   expect(v.pitch).toBeGreaterThan(.1)
   const [,line]=fellTracks[0]
   for(const [x,z] of line)expect(fellSnow(x,z)).toBeLessThan(.16)
+})
+test('nothing grows in the hotel, on a road, a trail or a jump',()=>{
+  for(const solid of fellSolids(fellHeight))obstacle(...solid)
+  const free=fellFree(fellPacked,fellRoad),[,[on]]=fellTracks[0],[x,z]=fellSolids(fellHeight)[0]
+  expect([[x,z],[7606,21612.5],on,[fellPlay[0].x,fellPlay[0].z],[6700,21900]].map(([x,z])=>free(x,z))).toEqual([false,false,false,false,true])
 })

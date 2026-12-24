@@ -32,49 +32,53 @@ export const surfaced=Fn(([base]:[T.Node<'vec3'>])=>{
   const left=(soft:T.Node<'float'>,period:number)=>smoothstep(period*.22,period*.6,soft).oneMinus()
   // How far from the nearest joint of such a pattern.
   const joint=(x:T.Node<'float'>)=>fract(x.add(.5)).sub(.5)
-  // A ridge `half` wide each way from there: how much of it is here, and its slope at the edges.
+  // A ridge `half` wide each way from there: how much of it is here, and its slope at the edges. Where it is finer than a point of the picture, it is
+  // spread over the points beside it, and the slopes of its two sides cancel out.
   const ridge=(d:T.Node<'float'>,half:number,soft:T.Node<'float'>)=>{
-    const edge=soft.max(.004)
-    return {on:smoothstep(float(half).sub(edge),edge.add(half),d.abs()).oneMinus(),slope:smoothstep(edge.mul(1.5).add(.004),0,d.abs().sub(half).abs()).mul(d.sign())}
+    const edge=soft.mul(1.2).max(.004)
+    return {
+      on:smoothstep(float(half).sub(edge),edge.add(half),d.abs()).oneMinus().mul(float(half*1.3).div(edge).add(.25).min(1)),
+      slope:smoothstep(edge.mul(1.2).add(.004),0,d.abs().sub(half).abs()).mul(d.sign()).mul(smoothstep(half*2.2,half*.7,soft)),
+    }
   }
   If(kind.greaterThan(0).and(pane.not()),()=>{
-    const shade=float(1).toVar(),dull=mix(1,.35,float(is('steel')))
+    const shade=float(1).toVar(),dull=mix(1,.55,float(is('steel')))
     If(is('boards'),()=>{
-      const x=p.x.div(.15),d=joint(x).mul(.15).toVar(),seen=left(soft.x,.15),batten=ridge(d,.024,soft.x)
-      slope.x.assign(batten.slope.mul(1.1).mul(seen))
-      shade.assign(mix(.95,dice(floor(x),seed).mul(.16).add(.92).mul(mix(smoothstep(.024,.05,d.abs()).mul(.3).add(.7),1.04,batten.on)),seen))
+      const x=p.x.div(.17),d=joint(x).mul(.17).toVar(),seen=left(soft.x,.17),batten=ridge(d,.027,soft.x)
+      slope.x.assign(batten.slope.mul(1.6).mul(seen))
+      shade.assign(mix(.9,dice(floor(x),seed).mul(.26).add(.86).mul(mix(smoothstep(.027,.06,d.abs()).mul(.45).add(.55),1.08,batten.on)),seen))
     }).ElseIf(is('planks'),()=>{
-      const y=p.y.div(.145),row=floor(y).toVar(),d=joint(y).mul(.145).toVar(),seen=left(soft.y,.145).toVar(),gap=ridge(d,.006,soft.y)
+      const y=p.y.div(.16),row=floor(y).toVar(),d=joint(y).mul(.16).toVar(),seen=left(soft.y,.16).toVar(),gap=ridge(d,.01,soft.y)
       const end=ridge(joint(p.x.div(4.2).add(dice(row,3))).mul(4.2),.003,soft.x).on.mul(left(soft.x,.05))
-      slope.y.assign(gap.slope.mul(-.9).add(.1).mul(seen))
-      shade.assign(mix(.95,dice(row,seed.add(floor(p.x.div(4.2).add(dice(row,3)).add(.5)))).mul(.16).add(.92).mul(max(gap.on.mul(.6),end.mul(.4)).oneMinus()),seen))
+      slope.y.assign(gap.slope.mul(-1.3).add(.16).mul(seen))
+      shade.assign(mix(.89,dice(row,seed.add(floor(p.x.div(4.2).add(dice(row,3)).add(.5)))).mul(.26).add(.87).mul(max(gap.on.mul(.78),end.mul(.5)).oneMinus()).mul(sin(y.add(.2).mul(Math.PI*2)).mul(-.1).add(1)),seen))
     }).ElseIf(is('logs'),()=>{
       const y=p.y.div(.2),d=joint(y).mul(2).toVar(),seen=left(soft.y,.2)
       slope.y.assign(d.sign().mul(d.abs().oneMinus()).mul(-1.1).mul(seen))
-      shade.assign(mix(.86,smoothstep(0,.35,d.abs()).mul(.62).add(.38).mul(dice(floor(y),seed).mul(.14).add(.93)),seen))
+      shade.assign(mix(.86,smoothstep(0,.35,d.abs()).mul(.7).add(.3).mul(dice(floor(y),seed).mul(.24).add(.9)),seen))
     }).ElseIf(is('brick'),()=>{
       const y=p.y.div(.075),row=floor(y).toVar(),x=p.x.div(.285).add(row.mul(.5)),seen=left(soft.y,.075).toVar()
-      const bed=ridge(joint(y).mul(.075),.006,soft.y),head=ridge(joint(x).mul(.285),.006,soft.x),mortar=max(bed.on,head.on.mul(left(soft.x,.12)))
+      const bed=ridge(joint(y).mul(.075),.0075,soft.y),head=ridge(joint(x).mul(.285),.0075,soft.x),mortar=max(bed.on,head.on.mul(left(soft.x,.12)))
       slope.assign(vec2(head.slope,bed.slope).mul(-.7).mul(seen))
       // From afar the joints still lighten the wall.
       color.assign(mix(color,vec3(.34,.32,.29),mix(.16,mortar.mul(.8),seen)))
-      shade.assign(mix(1,dice(floor(x),row.add(seed)).mul(.3).add(.85),seen))
+      shade.assign(mix(1,dice(floor(x),row.add(seed)).mul(.44).add(.78),seen).mul(grit.sub(.5).mul(.24).add(1)))
     }).ElseIf(is('sheet'),()=>{
       const d=joint(p.x.div(.2)).mul(.2),seen=left(soft.x,.2),rib=ridge(d,.05,soft.x),lap=ridge(joint(p.x).mul(1),.003,soft.x).on.mul(left(soft.x,.06))
-      slope.x.assign(rib.slope.mul(.9).mul(seen))
-      shade.assign(mix(.97,mix(.9,1.03,rib.on),seen).mul(lap.mul(.4).oneMinus()))
+      slope.x.assign(rib.slope.mul(1.3).mul(seen))
+      shade.assign(mix(.92,mix(.78,1.06,rib.on),seen).mul(lap.mul(.4).oneMinus()))
     }).ElseIf(is('seam'),()=>{
-      const x=p.x.div(.56),d=joint(x).mul(.56),seen=left(soft.x,.3),seam=ridge(d,.014,soft.x)
+      const x=p.x.div(.56),d=joint(x).mul(.56),seen=left(soft.x,.4),seam=ridge(d,.02,soft.x)
       slope.assign(vec2(seam.slope.mul(1.3).mul(seen).add(wide.sub(.5).mul(.05)),grit.sub(.5).mul(.03)))
-      shade.assign(mix(1,smoothstep(.014,.06,d.abs()).mul(.3).add(.7).max(seam.on).mul(dice(floor(x.add(.5)),seed).mul(.08).add(.96)),seen))
+      shade.assign(mix(1,smoothstep(.02,.09,d.abs()).mul(.45).add(.55).max(seam.on.mul(1.08)).mul(dice(floor(x.add(.5)),seed).mul(.14).add(.93)),seen))
     }).ElseIf(is('tiles'),()=>{
       const y=p.y.div(.34),row=fract(y).toVar(),x=p.x.div(.3),seen=left(soft.x,.3).toVar(),rows=left(soft.y,.34).toVar(),edge=soft.y.div(.34).max(.03)
       slope.assign(vec2(sin(x.mul(Math.PI*2)).mul(.55).mul(seen),rows.mul(.12)))
       const under=smoothstep(edge.add(.07),edge.mul(.5),row).mul(rows)
-      shade.assign(under.mul(.55).oneMinus().mul(mix(1,dice(floor(x),floor(y).add(seed)).mul(.18).add(.91),seen.mul(rows))).mul(mix(1,sin(x.mul(Math.PI*2).add(1.57)).mul(.1).add(.97),seen)))
+      shade.assign(under.mul(.68).oneMinus().mul(mix(1,dice(floor(x),floor(y).add(seed)).mul(.3).add(.85),seen.mul(rows))).mul(mix(1,sin(x.mul(Math.PI*2).add(1.57)).mul(.1).add(.97),seen)))
     }).ElseIf(is('felt'),()=>{
       const lap=ridge(joint(p.y.div(.9)).mul(.9),.008,soft.y).on.mul(left(soft.y,.12))
-      shade.assign(lap.mul(.4).oneMinus().mul(dice(floor(p.y.div(.9).add(.5)),seed).mul(.1).add(.95)))
+      shade.assign(lap.mul(.55).oneMinus().mul(dice(floor(p.y.div(.9).add(.5)),seed).mul(.18).add(.91)))
       slope.assign(vec2(grit,grain).sub(.5).mul(.2))
     }).ElseIf(is('stone'),()=>{
       const y=p.y.div(.26),row=floor(y).toVar(),x=p.x.div(.48).add(dice(row,1)),wall=float(upturned.lessThan(.01)).mul(left(soft.y,.26)).toVar()
@@ -83,20 +87,23 @@ export const surfaced=Fn(([base]:[T.Node<'vec3'>])=>{
       shade.assign(max(bed.on,head.on).mul(.5).mul(wall).oneMinus().mul(mix(1,dice(floor(x.add(.5)),floor(y.add(.5)).add(seed)).mul(.4).add(.8),wall)).mul(grit.mul(.3).add(.85)))
     }).ElseIf(is('plaster','concrete'),()=>{
       slope.assign(vec2(grit.sub(.5),grit.oneMinus().sub(.5)).mul(.16))
-      shade.assign(grit.mul(.1).add(.95).mul(mix(1,wide.mul(.25).add(.87),float(is('concrete')))))
+      shade.assign(grit.mul(.1).add(.95).mul(mix(1,wide.mul(.35).add(.82),float(is('concrete')))))
     })
     // The grain of wood, cracks in it, and its lighter and darker years.
     If(is('boards','planks','logs','timber'),()=>{
       const bare=mix(.45,1,float(is('timber','logs')))
-      shade.mulAssign(grain.sub(.5).mul(.34).mul(bare).add(1));slope.x.addAssign(grain.sub(.5).mul(.16).mul(bare))
+      shade.mulAssign(grain.sub(.5).mul(.5).mul(bare).add(1));slope.x.addAssign(grain.sub(.5).mul(.16).mul(bare))
     })
+    // Under a blue sky a yellow wall in the shade would turn as green as the grass, so yellow leans towards red.
+    const yellow=min(color.r,color.g).sub(color.b).max(0).div(max(color.r,color.g).max(.01))
+    color.mulAssign(vec3(1,-2.2,3.6).mul(yellow.mul(.1)).add(1))
     // Wear: the sun bleaches in blotches, rain runs down from the eaves and splashes earth up from the ground, and lichen grows on roofs.
     const wall=smoothstep(.6,.25,normalWorldGeometry.y.abs()).mul(mix(dull,0,float(is('timber')))).toVar(),tone=dice(seed,7).sub(.5)
-    shade.mulAssign(wide.sub(.5).mul(.2).mul(dull).add(1).mul(tone.mul(.12).add(1)))
+    shade.mulAssign(wide.sub(.5).mul(.28).mul(dull).add(1).mul(tone.mul(.12).add(1)))
     color.mulAssign(vec3(tone.mul(.04).add(1),1,tone.mul(-.06).add(1)).mul(shade))
-    const under=size.y.sub(p.y).max(0),runs=smoothstep(.55,.95,streak).mul(exp(under.mul(-.8))).mul(step(size.y,10)).mul(.4)
+    const under=size.y.sub(p.y).max(0),runs=smoothstep(.55,.95,streak).mul(exp(under.mul(-.8))).mul(step(size.y,10)).mul(.55)
     const splash=smoothstep(1,0,p.y).mul(wide.mul(.5).add(grit.mul(.3)).add(.1))
-    color.assign(mix(color,vec3(.085,.075,.055).add(color.mul(.25)),max(runs,splash.mul(.7)).mul(wall)))
+    color.assign(mix(color,vec3(.09,.07,.05).add(color.mul(.25)),max(runs,splash.mul(.85)).mul(wall)))
     const lichen=smoothstep(.55,.9,wide.mul(.65).add(grit.mul(.35))).mul(float(is('tiles','felt','concrete')).mul(.26)).mul(upturned)
     color.assign(mix(color,vec3(.27,.29,.22),lichen))
     finish.x.assign(finish.x.add(grit.sub(.5).mul(.16)).add(lichen.mul(.2)).clamp(.05,1))
@@ -125,7 +132,7 @@ export const surfaced=Fn(([base]:[T.Node<'vec3'>])=>{
     const thing=floor(hit.x.div(.75)).toVar(),stands=back.and(hit.y.lessThan(dice(thing,seed).mul(1.5).add(.2))),hangs=back.and(hit.y.sub(1.65).abs().lessThan(.26)).and(fract(hit.x.div(.75)).sub(.5).abs().lessThan(.3)).and(dice(thing,seed.add(9)).greaterThan(.6))
     const room=flat.select(into.y.greaterThan(0).select(vec3(1.05),vec3(.42,.3,.2)),mix(vec3(.95,.86,.7),vec3(.72,.82,.8),step(.7,dice(seed,4)))).mul(mix(1,.3,float(stands)).mul(mix(1,.45,float(hangs)))).mul(float(1.7).div(lamp.mul(lamp).mul(.5).add(.75))).toVar()
     // By day one sees little but the curtains, dimly, and the sky in the glass. A pale colour is the cloth's, a dark one the glass's.
-    const pale=is('glass').select(vec3(.62,.6,.55),base),dark=is('glass').select(base.mul(.35),vec3(.012,.015,.018)).add(room.mul(.012))
+    const pale=is('glass').select(vec3(.62,.6,.55),is('lit').select(base.max(vec3(.42,.38,.31)),base)),dark=is('glass').select(base.mul(.35),vec3(.012,.015,.018)).add(room.mul(.012))
     const edge=min(min(p.x,size.x.sub(p.x)),min(p.y,size.y.sub(p.y))),frame=smoothstep(0,.05,edge).mul(.5).add(.5)
     color.assign(mix(dark,vec3(.02,.045,.015),plant))
     const sky=vec3(.085,.115,.145).mul(smoothstep(-.12,.4,into.y.add(wide.sub(.5).mul(.2)))).toVar()

@@ -3,9 +3,9 @@ import {finish,loaded} from './loading.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {loadCar,models} from './models.js'
-import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,piled,footing,onDeck,onVerge} from './surfaces.js'
+import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,footing,onDeck,onVerge} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
-import {setWinter,snow,winter} from './season.js'
+import {setThick,setWinter,snow,thick,winter} from './season.js'
 import {burning,daylight,fadeAll,night,setTime,time,times} from './daytime.js'
 import {cut,roll} from './timelapse.js'
 import * as T from 'three/webgpu'
@@ -90,28 +90,12 @@ const grade=(x:number,z:number,y:number)=>{
   if(cover(x,z,y)==='ice')return groundHeight(x,z,y)
   const bridge=bridgeHeight(x,z,y)
   if(bridge!==undefined)return bridge
-  const base=altitude(x,z)-.686
-  return v.ride.skis?piled(x,z,base):base
+  return altitude(x,z)-.686
 }
-// Winter banks have steep edges; average across the ski footprint so the body tilts smoothly without snapping.
-function attitude(p:T.Vector3,dx:number,dz:number,skis?:readonly [number,number]){
-  if(!skis)return [
+function attitude(p:T.Vector3,dx:number,dz:number){
+  return [
     (grade(p.x+dx*2,p.z+dz*2,p.y)-grade(p.x-dx*2,p.z-dz*2,p.y))*.25,
     (grade(p.x-dz,p.z+dx,p.y)-grade(p.x+dz,p.z-dx,p.y))*.5,
-  ] as const
-  const [hl,hw]=skis
-  let front=0,back=0,left=0,right=0
-  for(const f of [-1,0,1]){
-    const u=f*hl
-    for(const s of [-1.15,-.85,.85,1.15]){
-      const w=s*hw,h=grade(p.x+dx*u-dz*w,p.z+dz*u+dx*w,p.y)
-      if(f>0)front+=h;else if(f<0)back+=h
-      if(s>0)right+=h;else left+=h
-    }
-  }
-  return [
-    T.MathUtils.clamp(Math.atan((front-back)/4/(hl*2)),-.32,.32),
-    T.MathUtils.clamp(Math.atan((right-left)/6/(hw*2)),-.32,.32),
   ] as const
 }
 import town from './town.js'
@@ -1114,6 +1098,7 @@ function listWeathers(){
 listWeathers()
 weather.onchange=()=>{film(3.5);pickWeather([null,...weatherKinds()][weather.selectedIndex])}
 setting('season',winter,setSeason)
+setting('moreSnow',thick>1,on=>{film(3.5);setThick(on)})
 function leaveFell(){turnMap(false);area.w=bounds.w;area.h=area.w*atlas.height/atlas.width;showArea(bounds.x,bounds.z);drawMap(atlas,true)}
 setting('place',!high,tervola=>{
   if(tervola){leaveFell();return}
@@ -1330,12 +1315,12 @@ function render(dt:number){
   updateActionHint()
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
-  const {skis,flies}=v.ride,banked=winter&&skis&&cover(p.x,p.z,p.y)!=='ice'
-  const sled=v.ride.sled,[slope,rawBank]=sled?[v.pitch,v.roll]:attitude(p,dx,dz,banked?skis:undefined)
+  const {flies}=v.ride
+  const sled=v.ride.sled,[slope,rawBank]=sled?[v.pitch,v.roll]:attitude(p,dx,dz)
   const path=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24):slope
   // Level the axles with the landing surface before the nose digs in.
-  const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y,!!skis):2
-  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x-squat,path,banked?10:13,dt),T.MathUtils.smoothstep(clearance,0,2))
+  const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y):2
+  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x-squat,path,13,dt),T.MathUtils.smoothstep(clearance,0,2))
   const bank=v.airborne?0:rawBank
   car.position.copy(p);car.position.y+=.028
   car.scale.y=1-v.dip*v.ride.squash
@@ -1347,7 +1332,7 @@ function render(dt:number){
     rocking+=(((v.pro?-.055*Math.tanh(felt.ay/5):0)-lean)*75-rocking*8)*dt
     lean+=rocking*dt
     squat=v.pro&&!v.airborne?felt.ax*.0025:0
-    car.rotation.set(pitch+squat,-angle,T.MathUtils.damp(level,roll,banked?10:14,dt)+lean,'YXZ')
+    car.rotation.set(pitch+squat,-angle,T.MathUtils.damp(level,roll,14,dt)+lean,'YXZ')
   }
   const braking=!flies&&mounted&&(input.brake||input.hand)
   brakes.color.set(braking?'#ff6655':'#ff0625')

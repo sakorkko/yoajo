@@ -233,7 +233,6 @@ const props=[
   'snow-shovel',
   'firewood-rack',
   'wheelie-bin',
-  'snow-pile',
   'reindeer',
   'palju',
   'tractor',

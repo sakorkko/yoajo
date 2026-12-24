@@ -639,7 +639,6 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   gGeo.setAttribute('position',new T.Float32BufferAttribute(gPos,3))
   gGeo.setAttribute('uv',new T.Float32BufferAttribute(gUv,2))
   gGeo.setAttribute('color',new T.Float32BufferAttribute(gCol,3))
-  gGeo.setAttribute('bank',new T.Float32BufferAttribute(new Float32Array(gPos.length/3),1))
   gGeo.setIndex(gIdx);gGeo.computeVertexNormals()
   const gMesh=new T.Mesh(gGeo,lawn)
   gMesh.receiveShadow=true;scene.add(gMesh)

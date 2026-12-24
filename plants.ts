@@ -94,7 +94,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
   }
   function sow(i:number,j:number){
     const plants:number[][]=[]
-    const plant=(x:number,z:number,seed:number,[kind,height,sign=1]:ReturnType<typeof pick>)=>plants.push([x,groundHeight(x,z,undefined,false)-.04,z,height,seed*40,kind,sign*(.8+.4*hash(seed,3)),hash(seed,4)])
+    const plant=(x:number,z:number,seed:number,[kind,height,sign=1]:ReturnType<typeof pick>)=>plants.push([x,groundHeight(x,z)-.04,z,height,seed*40,kind,sign*(.8+.4*hash(seed,3)),hash(seed,4)])
     for(const [l,r] of rows.get(key(i,j))??[]){
       const {line:{profile:{shoulder,half,ditch:deep,walk=0}},rows:stations}=outlines[l],row=stations[r]
       for(const side of [-1,1])for(let n=0;n<(deep?64:18);n++){

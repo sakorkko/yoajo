@@ -45,7 +45,7 @@ test('tracks over many kilometres are kept, and asking is quick',()=>{
 })
 
 test('someone on foot sinks in without reaching the ground',()=>{
-  const ground=groundHeight(at.x,at.z,undefined,false),feet=wading(at.x,at.z)
+  const ground=groundHeight(at.x,at.z),feet=wading(at.x,at.z)
   expect(feet).toBeGreaterThan(ground+.1)
   expect(feet).toBeLessThan(ground+fallen(at.x,at.z)-.1)
   thaw()
@@ -60,7 +60,7 @@ test('a sled runs in the snow, and shallower and faster on a trail it has packed
     // Past the place it is measured at, so that the trail goes on ahead of it there.
     while(v.pos.x<x+45){
       v.ride.step(v,1/120,{...coast,gas:true});v.angle=Math.PI/2
-      const p=v.pos,over=p.y-groundHeight(p.x,p.z,p.y,false)
+      const p=v.pos,over=p.y-groundHeight(p.x,p.z,p.y)
       if(!v.airborne){expect(over).toBeGreaterThan(-.01);expect(over).toBeLessThan(fallen(p.x,p.z)+.12)}
       if(v.pos.x<x+30)runs[i]={speed:v.speed,sink:v.sink}
       tracks.update(v,[[-.5,-1,.17,SKI],[.5,-1,.17,SKI],[0,.6,.5,TRACK]],walker,false)

@@ -8,6 +8,14 @@ import {noiseAt} from './weather.js'
 // Neither ever recompiles a shader.
 export let winter=localStorage.getItem('yoajo.season')==='winter'
 export const snow=uniform(+winter).setGroup(renderGroup)
+/** How many times the usual snow lies in the town in winter: once, or 3 times for who wants more. */
+export let thick=localStorage.getItem('yoajo.snow')==='more'?3:1
+let most=thick
+export function setThick(on:boolean){
+  most=on?3:1
+  localStorage.setItem('yoajo.snow',on?'more':'usual')
+  if(!filming())thick=most
+}
 const seasonal:[object:T.Object3D,cold:boolean,home:number,sinks?:number][]=[]
 function settle([object,cold,home,sinks]:typeof seasonal[number]){
   const here=cold?snow.value:1-snow.value
@@ -21,6 +29,7 @@ export function setWinter(on:boolean){
 }
 /** Moves what is seen of the season along with the film. */
 export function passSeason(){
+  thick=onward(thick,most)
   if(snow.value===+winter)return
   snow.value=onward(snow.value,+winter)
   seasonal.forEach(settle)

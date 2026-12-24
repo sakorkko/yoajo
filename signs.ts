@@ -268,7 +268,7 @@ function site([x,z,degrees,boards,far]:Post,width:number){
     const free=(d:number)=>onGrass(px+u*d,pz+w*d)&&bridgeHeight(px+u*d,pz+w*d)===undefined
     for(let d=1;d<(far?18:8);d+=.25)if(free(d)){
       const out=d+([.6+(far?0:width/2),.6,.2].find(more=>free(d+more))??0)
-      return {foot:new T.Vector3(px+u*out,groundHeight(px+u*out,pz+w*out,undefined,false),pz+w*out),road:groundHeight(px,pz,undefined,false)}
+      return {foot:new T.Vector3(px+u*out,groundHeight(px+u*out,pz+w*out),pz+w*out),road:groundHeight(px,pz)}
     }
   }
 }
@@ -354,7 +354,7 @@ export function addSigns(scene:T.Scene,drawings:HTMLImageElement){
     const count=w>3?4:w>2?3:w>1.05?2:1
     for(let i=0;i<count;i++){
       const at=foot.clone().addScaledVector(right,count<2?0:(i/(count-1)-.5)*w*.78)
-      pole(at.x,Math.min(foot.y,groundHeight(at.x,at.z,undefined,false)),at.z,y-foot.y-.08)
+      pole(at.x,Math.min(foot.y,groundHeight(at.x,at.z)),at.z,y-foot.y-.08)
     }
   }
   const geometry=new T.BufferGeometry()

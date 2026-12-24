@@ -21,7 +21,7 @@ const LOOPS=12,LANE=4.6
 /** Where a camera looks and flashes from. */
 export const lens=({x,z,heading,van}:SpeedCamera)=>{
   const a=heading*Math.PI/180,out=van?.12:.5
-  return new T.Vector3(x-Math.sin(a)*out,groundHeight(x,z,undefined,false)+(van?1.76:3.35),z+Math.cos(a)*out)
+  return new T.Vector3(x-Math.sin(a)*out,groundHeight(x,z)+(van?1.76:3.35),z+Math.cos(a)*out)
 }
 
 type Place={x:number,z:number}
@@ -49,7 +49,7 @@ export function addSpeedCameras(scene:T.Scene,models:typeof loaded){
     const {x,z,heading,road}=camera,a=heading*Math.PI/180,u=Math.sin(a),w=-Math.cos(a)
     for(const {geometry,material} of models['speed-camera']){
       const mesh=new T.Mesh(geometry,material)
-      mesh.position.set(x,groundHeight(x,z,undefined,false),z);mesh.rotation.y=Math.PI-a
+      mesh.position.set(x,groundHeight(x,z),z);mesh.rotation.y=Math.PI-a
       mesh.castShadow=mesh.receiveShadow=true
       scene.add(mesh);mesh.updateMatrixWorld();mesh.matrixAutoUpdate=false
     }
@@ -58,7 +58,7 @@ export function addSpeedCameras(scene:T.Scene,models:typeof loaded){
       const l=Math.hypot(t-s,q-o),e=(t-s)/l*.02,f=(q-o)/l*.02,i=at.length/3
       for(const [b,c] of [[s-f,o+e],[s+f,o-e],[t-f,q+e],[t+f,q-e]]){
         const px=x+u*(b-LOOPS)-w*(c-road),pz=z+w*(b-LOOPS)+u*(c-road)
-        at.push(px,groundHeight(px,pz,undefined,false)+.012,pz)
+        at.push(px,groundHeight(px,pz)+.012,pz)
       }
       index.push(i,i+1,i+2,i+2,i+1,i+3)
     }

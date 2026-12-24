@@ -7,7 +7,8 @@ import {body as felt,grounds,ride as proStep,specs,wheelspin,type Spec} from './
 import {onFell} from './fell.js'
 import {winter} from './season.js'
 import {carve} from './sledding.js'
-import {bankDepth,cover,groundHeight,inside} from './surfaces.js'
+import {depthAt} from './snowpack.js'
+import {cover,groundHeight,inside} from './surfaces.js'
 
 // What each player ride is, free of models and the page: its size, handling and everything traffic, walkers, snow,
 // sound and the HUD need to know about it. The vehicle carries its ride as `v.ride`, so nothing else asks which one
@@ -29,8 +30,8 @@ export type Ride={
   // Too wide for the centreline: spawns in its lane, and traffic keeps its distance even while it drives.
   wide?:boolean
   flies?:boolean
-  // Half length and half width of skis that climb snowbanks instead of ploughing through them.
-  skis?:readonly [number,number]
+  // On skis or runners it goes on top of the snow and climbs steeper shores.
+  skis?:boolean
   // A snowmobile, whose body sledding.ts tilts.
   sled?:boolean
   // Fastest turn, rad/s.
@@ -71,8 +72,8 @@ function rear(v:Vehicle,dt:number,{shift,brake}:Input){
 // Loose snow holds a car back the more, the deeper it is and the faster the car, down to a crawl from which it can always
 // drive on, more easily `back` along its own ruts: one that pushes with `push` m/s² comes through half a metre at 20 km/h, and with four-wheel drive faster.
 const wade=(powder:number,speed:number,push:number,back:boolean,rough=1,cap=1.15)=>Math.min(cap*push,Math.min(1.7,powder/.55)*(2.4+.65*speed)*rough*(back?.4:1)*push/9.3)
-// Wheels press the snow down to a third.
-const bedded=({left,powder}:ReturnType<typeof snowAhead>)=>({left,sink:.67*powder,rise:1})
+// Wheels press the snow down to a third, or as far as the car's floor lets them.
+const bedded=({left,powder}:ReturnType<typeof snowAhead>)=>({left,sink:Math.min(.6,.67*powder),rise:1})
 
 // Handling shared by everything on wheels. `roll` updates the speed and returns the yaw rate and the slip of rolling tyres.
 type Roll=(v:Vehicle,dt:number,i:Input,s:{speed:number,grass:boolean,powder:number,ice:boolean,slide:number,combo:boolean,steering:number})=>readonly [yaw:number,slip:number]
@@ -100,23 +101,23 @@ const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=
   return advance(v,dt,oldAngle,bedded(snow))
 }
 
-// How deep each front corner, `hw` to the side and `front` ahead, is in a winter snowbank, and how hard that holds the
-// ride back, in m/s².
+// How deep each front corner, `hw` to the side and `front` ahead, is in the snow beside a road, and how hard that holds the
+// ride back, in m/s². Once all of it is in `powder`, `wade` does.
 // `fade` and `air` are what the push loses with speed and its square, which sets the top speed.
 // `rough` is how much of the drag of soft ground and snowbanks it feels, all of it unless given.
 type Motor={push:number,fade:number,air:number,turn:number,drift:number,hw:number,front:number,rough?:number}
-function clip(v:Vehicle,speed:number,soft:boolean,{hw,front}:Motor){
+function clip(v:Vehicle,speed:number,powder:number,{hw,front}:Motor){
   const {x,z}=v.pos,c=Math.cos(v.angle),s=Math.sin(v.angle)
   const depth=(side:number)=>{
-    const d=winter&&speed>4?bankDepth(x+side*c+front*s,z+side*s-front*c):0
+    const d=winter&&speed>4?Math.min(.5,depthAt(x+side*c+front*s,z+side*s-front*c,v.pos.y)):0
     return d<.05?0:d
   }
   const left=v.clip.left=depth(-hw),right=v.clip.right=depth(hw)
-  return Math.max(left,right)*(1.35+speed*.18)*(soft?.4:1)
+  return powder?0:Math.max(left,right)*(1.35+speed*.18)
 }
 
 const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand,shift},{speed,grass,powder,ice,slide,combo,steering})=>{
-  const rough=m.rough??1,bankDrag=clip(v,speed,grass,m)*rough
+  const rough=m.rough??1,bankDrag=clip(v,speed,powder,m)*rough
   const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:m.push-speed*m.fade+(v.boost?6:0)):0
   const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
   const drag=(hand?handDrag:.84)+speed*speed*m.air+(grass?1.2+speed*.19:0)*rough+bankDrag+wade(powder,speed,m.push,brake&&v.speed<.4,rough)
@@ -188,7 +189,7 @@ function pro(v:Vehicle,spec:Spec,dt:number,i:Input,m:Motor){
   }
   const speed=Math.abs(v.speed),ground=cover(p.x,p.z,p.y)
   rear(v,dt,i)
-  const drag=clip(v,speed,ground==='grass'||ground==='snow',m)+wade(snow.powder,speed,4.2,i.brake&&v.speed<.4,m.rough,2),nudge=(v.clip.right-v.clip.left)*Math.min(1,speed/12)*1.4
+  const drag=clip(v,speed,snow.powder,m)+wade(snow.powder,speed,4.2,i.brake&&v.speed<.4,m.rough,2),nudge=(v.clip.right-v.clip.left)*Math.min(1,speed/12)*1.4
   proStep(v,spec,grounds[ground==='road'||ground==='solid'?winter?'winter':'summer':ground],{...i,nos:v.boost,input:i.steer,lift:v.lift,drag,nudge},dt)
   v.skid=felt.skid
   const before=v.speed,step=advance(v,dt,angle,bedded(snow))
@@ -249,7 +250,7 @@ const car:Ride={
 }
 const sled:Ride={
   voice:'skidoo',
-  discs:body(1.55,.59,5),height:1.9,box:{w:.59,nose:1.6,tail:1.6,tall:1.3},door:.1,skis:[1,.52],sled:true,
+  discs:body(1.55,.59,5),height:1.9,box:{w:.59,nose:1.6,tail:1.6,tall:1.3},door:.1,skis:true,sled:true,
   pivot:2.1,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
   spray:{rate:48,gas:1.45,back:.36,kick:.34,fan:1.6,lift:1.35,wide:.34,life:1.2,size:.48,alpha:1.15,tail:[.68,1.55]},
   shadow:[.34,.66],squash:0,options:[],idle:.34,
@@ -307,7 +308,7 @@ export const rides:Record<RideName,Ride>={
   lynx:{...sled,voice:'lynx'},
   potkuri:{
     voice:'potkuri',
-    discs:body(.98,.3,4),height:1.9,box:{w:.28,nose:1.05,tail:.82,tall:.92},door:-.4,skis:[.75,.2],
+    discs:body(.98,.3,4),height:1.9,box:{w:.28,nose:1.05,tail:.82,tall:.92},door:-.4,skis:true,
     pivot:1.7,room:{gap:3.4,hold:4,side:1.1},knock:{max:7,spin:.92},
     squash:.4,options:[],bulbHorn:true,
     words:{resume:'resumeRide',prompt:'promptKick',controls:'controlsKick',shift:'run',hand:'brake',on:'getOn',off:'getOff'},

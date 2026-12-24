@@ -47,7 +47,7 @@ const inBuilding=(x:number,z:number)=>bldBoxes.some(b=>x>=b.minX&&x<=b.maxX&&z>=
 const sledPaints=[0x8d2424,0x1f3654,0x274734,0x2c3035,0xb88b1e,0xd6dbe0,0x4f2c38]
 
 // The clutter by model, and whether it is out only in winter.
-const clutter={'parked-snowmobile':true,trailer:false,'kick-sled':true,'snow-shovel':true,'firewood-rack':false,'wheelie-bin':false,'snow-pile':true}
+const clutter={'parked-snowmobile':true,trailer:false,'kick-sled':true,'snow-shovel':true,'firewood-rack':false,'wheelie-bin':false}
 type Clutter=keyof typeof clutter
 export type YardProp={model:Clutter,winter:boolean,matrix:T.Matrix4,solid?:Solid,sled?:Spot}
 
@@ -94,7 +94,7 @@ export function placeYardProps(){
     taken.push([x,z,r])
   }
   function push(model:Clutter,x:number,z:number,yaw:number,scale:number,r:number,paint?:number,solid?:[number,number,number]){
-    dummy.position.set(x,Math.min(groundHeight(x,z,undefined,false),altitude(x,z)-.72),z)
+    dummy.position.set(x,Math.min(groundHeight(x,z),altitude(x,z)-.72),z)
     dummy.rotation.set(0,yaw,0)
     dummy.scale.setScalar(scale)
     add(model,r*scale,solid&&[solid[0]*scale,solid[1]*scale,solid[2]*scale],paint)
@@ -171,40 +171,15 @@ export function placeYardProps(){
     }
   }
 
-  // Car park corners: ploughed snow piles (winter) and occasional parked trailers (all year).
+  // Car park corners: occasional parked trailers.
   for(const raw of town.parking){
     const poly=raw.filter(([x,z],k)=>k===0||x!==raw[k-1][0]||z!==raw[k-1][1]).map(([x,z])=>[x,z] as Pt)
     if(poly.length<3)continue
     const signed=area(poly)
-    if(Math.abs(signed)<220)continue
+    if(Math.abs(signed)<450)continue
     if(signed<0)poly.reverse()
 
-    let placedPiles=0
-    const maxPiles=Math.abs(signed)>1100?2:1
-    for(let k=0;k<poly.length&&placedPiles<maxPiles;k++){
-      const prev=poly[(k+poly.length-1)%poly.length],curr=poly[k],next=poly[(k+1)%poly.length]
-      let ax=prev[0]-curr[0],az=prev[1]-curr[1],al=Math.hypot(ax,az)
-      let bx=next[0]-curr[0],bz=next[1]-curr[1],bl=Math.hypot(bx,bz)
-      if(al<2||bl<2)continue
-      ax/=al;az/=al;bx/=bl;bz/=bl
-      if(ax*bx+az*bz>.75)continue
-      const mx=ax+bx,mz=az+bz,ml=Math.hypot(mx,mz)
-      if(ml<.1)continue
-      const step=2.6,px=curr[0]+mx/ml*step,pz=curr[1]+mz/ml*step
-      if(!insidePoly(px,pz,poly)||!free(px,pz,2.6))continue
-      if(cover(px,pz)!=='road'||roadDist(px,pz)<5.5||disc(px,pz,2.1))continue
-      const clear=[[0,0],[1.7,0],[-1.7,0],[0,1.4],[0,-1.4]].every(([u,v])=>cover(px+u,pz+v)!=='solid')
-      if(!clear)continue
-      const yaw=Math.atan2(mx,mz)+rng()*.7-.35
-      const scale=.82+rng()*.38
-      dummy.position.set(px,groundHeight(px,pz,undefined,false)-.04,pz)
-      dummy.rotation.set(0,yaw,0)
-      dummy.scale.set(scale,scale*.9+rng()*.18,scale)
-      add('snow-pile',2.4*scale,[3.2*scale,2.3*scale,1.64*dummy.scale.y])
-      placedPiles++
-    }
-
-    if(Math.abs(signed)>=450&&rng()<.36){
+    if(rng()<.36){
       for(let k=0;k<poly.length;k++){
         const prev=poly[(k+poly.length-1)%poly.length],curr=poly[k],next=poly[(k+1)%poly.length]
         let bx=next[0]-curr[0],bz=next[1]-curr[1],bl=Math.hypot(bx,bz)
@@ -216,7 +191,7 @@ export function placeYardProps(){
         if(!insidePoly(px,pz,poly)||!free(px,pz,2.5))continue
         if(cover(px,pz)!=='road'||roadDist(px,pz)<6.5||disc(px,pz,1.9))continue
         const yaw=Math.atan2(bx,bz)
-        dummy.position.set(px,groundHeight(px,pz,undefined,false),pz)
+        dummy.position.set(px,groundHeight(px,pz),pz)
         dummy.rotation.set(0,yaw,0)
         dummy.scale.setScalar(1)
         add('trailer',2.2,[1.65,2.75,.79])

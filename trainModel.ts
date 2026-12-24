@@ -64,7 +64,7 @@ export async function addTrains(scene:T.Scene,camera:T.PerspectiveCamera){
   }
 
   posts.forEach(({x,z,angle})=>{
-    frame.position.set(x,groundHeight(x,z,undefined,false)-.02,z);frame.rotation.set(0,-angle,0);frame.scale.setScalar(1)
+    frame.position.set(x,groundHeight(x,z)-.02,z);frame.rotation.set(0,-angle,0);frame.scale.setScalar(1)
     push(stands)
   })
   scene.add(group)
@@ -124,7 +124,7 @@ export async function addTrains(scene:T.Scene,camera:T.PerspectiveCamera){
   function drawCrossings(night:number,now:number){
     posts.forEach(({x,z,angle,reach,c},i)=>{
       if(Math.hypot(x-camera.position.x,z-camera.position.z)>REACH)return
-      const y=groundHeight(x,z,undefined,false)-.02,sin=Math.sin(angle),cos=Math.cos(angle)
+      const y=groundHeight(x,z)-.02,sin=Math.sin(angle),cos=Math.cos(angle)
       // From beside the post towards the driver it stops.
       const at=(o:number,h:number,back:number)=>p.set(x+cos*o-sin*back,y+h,z+sin*o+cos*back)
       at(-.1,1.02,-.3);frame.position.copy(p)

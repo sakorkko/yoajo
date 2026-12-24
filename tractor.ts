@@ -16,7 +16,7 @@ export function parkTractor(scene:T.Scene,{tractor}:Pick<typeof models,'tractor'
     mesh.castShadow=mesh.receiveShadow=true
     group.add(mesh)
   }
-  group.position.set(x,groundHeight(x,z,undefined,false),z);group.rotation.y=-angle
+  group.position.set(x,groundHeight(x,z),z);group.rotation.y=-angle
   scene.add(group)
   tractorAt.drawn.push(shown=>{group.visible=shown})
 }

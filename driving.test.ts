@@ -5,10 +5,11 @@ import type {Input} from './rides.js'
 import {body} from './pro.js'
 import {heading,kerbOffset,point,ring} from './stage.js'
 import {at,outlines} from './sideroads.js'
-import {blocked,cover,fence,footing,groundHeight,movableObstacle,obstacle,onGrass,onGravel,onStream,ploughed,pointBlocked,region} from './surfaces.js'
+import {blocked,cover,fence,footing,groundHeight,movableObstacle,obstacle,onGrass,onGravel,onStream,pointBlocked,region} from './surfaces.js'
 import './placement.js'
 import {onIceTrack} from './iceTrack.js'
-import {setWinter} from './season.js'
+import {setThick,setWinter} from './season.js'
+import {fallen} from './snowpack.js'
 import {field} from './sports.js'
 import town from './town.js'
 
@@ -538,22 +539,23 @@ test('the roundabout island is drivable over its mound and only the statue plint
   expect(vehicle.pos.y).toBeCloseTo(groundHeight(vehicle.pos.x,vehicle.pos.z),4)
 })
 
-test('winter snowbanks raise ground height on verges without affecting carriageways',()=>{
-  const main=point(240,5.2),mid=point(432,0)
-  setWinter(true)
-  const sideWinter=groundHeight(995.6,257.43)
-  const mainWinter=groundHeight(main.x,main.z)
-  const midWinter=groundHeight(mid.x,mid.z)
-  const bare=groundHeight(995.6,257.43,undefined,false)
+test('real snow lies on the verges in winter, and none on the carriageways, islands or paths',()=>{
   setWinter(false)
-  expect(bare).toBe(groundHeight(995.6,257.43))
-  expect(sideWinter).toBeGreaterThan(groundHeight(995.6,257.43)+.4)
-  expect(mainWinter).toBeGreaterThan(groundHeight(main.x,main.z)+.15)
-  expect(midWinter).toBe(groundHeight(mid.x,mid.z))
-  expect([ploughed(995.6,257.43),ploughed(main.x,main.z),ploughed(mid.x,mid.z)]).toEqual(['side','main',undefined])
+  const verge=point(240,5.2),middle=point(432,0),side=[995.6,257.43] as const,summer=groundHeight(...side)
+  expect([fallen(verge.x,verge.z),fallen(...side)]).toEqual([0,0])
+  setWinter(true)
+  expect(groundHeight(...side)).toBe(summer)
+  expect(cover(verge.x,verge.z)).toBe('snow')
+  expect(fallen(verge.x,verge.z)).toBeGreaterThan(.3)
+  expect(fallen(...side)).toBeGreaterThan(.3)
+  expect(fallen(middle.x,middle.z)).toBe(0)
+  const usual=fallen(...side)
+  setThick(true)
+  expect(fallen(...side)).toBeCloseTo(3*usual,5)
+  setThick(false)
 })
 
-test('clipping a winter snowbank slows the car and nudges yaw toward the bank',()=>{
+test('clipping the snow beside a road slows the car and nudges yaw toward it',()=>{
   const sample=(winter:boolean)=>{
     setWinter(winter)
     const ko=kerbOffset(230,1),p=point(230,ko-.25),a=heading(230)
@@ -571,7 +573,7 @@ test('clipping a winter snowbank slows the car and nudges yaw toward the bank',(
   expect(cold.dAngle).toBeGreaterThan(warm.dAngle+.005)
 })
 
-test('switching to a snowmobile or the helicopter off a snowbank forgets the clip',()=>{
+test('switching to a snowmobile or the helicopter off the snow beside a road forgets the clip',()=>{
   const p=point(230,kerbOffset(230,1)-.25)
   for(const ride of [rides.skidoo,rides.heli]){
     mount(rides.coupe)

@@ -3,10 +3,10 @@ import {detail} from './detail.js'
 import {nearDitch} from './ditches.js'
 import {drop} from './levels.js'
 import * as T from 'three/webgpu'
-import {abs,attribute,float,int,ivec2,min,mix,positionLocal,positionWorld,smoothstep,normalMap,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
+import {abs,attribute,float,int,ivec2,min,mix,positionWorld,smoothstep,normalMap,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
 import {EDGE,HALF,TOP,across,legAt,legs,photoAt,spot,waters,type Leg} from './strips.js'
 import {later} from './nearby.js'
-import {frost,lying,snow,turning,white} from './season.js'
+import {frost,lying,turning,white} from './season.js'
 import {RUT,dim,soak} from './wetness.js'
 
 import town from './town.js'
@@ -159,82 +159,6 @@ export function landCover(photo:HTMLImageElement){
     return g>r*1.05&&g>b*.94&&g<130
   }
 }
-// Spatial index of raised winter snowbank triangles for exact trail height queries.
-export function bankGrid(){
-  type Tri=[number,number,number,number,number,number,number,number,number]
-  const size=8,cells=new Map<number,Tri[]>()
-  return {
-    clear(){cells.clear()},
-    add(ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number){
-      const tri:Tri=[ax,ay,az,bx,by,bz,cx,cy,cz]
-      for(let i=Math.floor(Math.min(ax,bx,cx)/size);i<=Math.floor(Math.max(ax,bx,cx)/size);i++)
-        for(let j=Math.floor(Math.min(az,bz,cz)/size);j<=Math.floor(Math.max(az,bz,cz)/size);j++){
-          const key=i*4096+j
-          let list=cells.get(key)
-          if(!list)cells.set(key,list=[])
-          list.push(tri)
-        }
-    },
-    height(x:number,z:number){
-      const list=cells.get(Math.floor(x/size)*4096+Math.floor(z/size))
-      if(!list)return -Infinity
-      let top=-Infinity
-      for(const [ax,ay,az,bx,by,bz,cx,cy,cz] of list){
-        const d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz)
-        if(Math.abs(d)<1e-6)continue
-        const u=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d
-        const v=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d
-        const w=1-u-v
-        if(u>=-.01&&v>=-.01&&w>=-.01){
-          const y=u*ay+v*by+w*cy
-          if(y>top)top=y
-        }
-      }
-      return top
-    },
-  }
-}
-
-// Ploughed snow height on a main-route grass verge at station `s`, tapering to 0 across paved spots and openings.
-export function mainVergeBank(s:number,side:number){
-  if(!kerbed(s)||paved(s,side))return 0
-  const open=kerbOffset(s,side)
-  if(!Number.isFinite(open))return 0
-  const next=Math.min(...[-1,1].flatMap(d=>!Number.isFinite(kerbOffset(s+d*2,side))||paved(s+d*2,side)?[1]:[]))
-  return .25*widening(s)*(next===1?.4:1)
-}
-export const mainBanks=bankGrid()
-let mainBanksBuilt=false
-export function setMainBanksBuilt(on:boolean){mainBanksBuilt=on}
-function buildMainBanks(){
-  mainBanksBuilt=true;mainBanks.clear()
-  const addQuad=(pts:[number,number,number][])=>{mainBanks.add(...pts[0],...pts[1],...pts[2]);mainBanks.add(...pts[2],...pts[1],...pts[3])}
-  for(let s=routeStart;s<centreSpan[1];s++)for(const side of [-1,1]){
-    if(paved(s,side))continue
-    const b0=mainVergeBank(s,side),b1=mainVergeBank(s+1,side)
-    if(b0<=.001&&b1<=.001)continue
-    const pts=([[s,b0],[s+1,b1]] as const).flatMap(([d,b])=>{
-      const k=Math.min(99,kerbOffset(d,side)),out=outer(d,side),l=Math.min(k+.15,out),r=Math.min(Math.max(k+.15,T.MathUtils.lerp(k+.15,side>0?7.6:7.25,widening(d))),out)
-      return [l,r].map(o=>{const p=point(d,side*o);return [p.x,p.y+b,p.z] as [number,number,number]})
-    })
-    addQuad(pts)
-  }
-  arms.forEach(([,,mouth,half],i)=>{
-    const [,,next,gap]=arms[(i+1)%arms.length],from=mouth+half,to=next-gap+(i+1<arms.length?0:360),n=Math.ceil((to-from)/3)
-    for(let j=0;j<n;j++){
-      const pts=[from+(to-from)*j/n,from+(to-from)*(j+1)/n].flatMap(deg=>[19.3,23].map(r=>{
-        const [x,z]=polar(deg,r),b=.22*T.MathUtils.smoothstep(r,19.3,20.5)*T.MathUtils.smoothstep(Math.min(deg-from,to-deg),0,8)
-        return [x,altitude(x,z)-drop.street+.13-.26*(r-19.3)/3.7+b,z] as [number,number,number]
-      }))
-      addQuad(pts)
-    }
-  })
-}
-export function mainBankHeight(x:number,z:number){
-  if(!mainBanksBuilt)buildMainBanks()
-  return mainBanks.height(x,z)
-}
-
 /** For a material cut out by its picture's alpha, with smooth edges. The canvas is left opaque under them, or three.js would darken the edges, which shows against fog. */
 export const cutout={alphaToCoverage:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendDstAlpha:T.OneFactor} as const
 export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:number,h:number)=>void){
@@ -437,7 +361,5 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   soak(asphalt,texture(maps.asphalt).rgb,float(.48),normalMap(texture(maps['asphalt-n']),float(.42)),rut.mul(RUT).max(gutter.mul(.3)))
   frost(asphalt,float(.85),mix(vec3(.5,.52,.56),vec3(.3,.31,.33),rut).mul(grain.add(.7)))
   frost(lawn,float(.95))
-  // Ploughed snow piles up on the main route's verges, tapered to zero at junctions and lips via the `bank` attribute.
-  lawn.positionNode=positionLocal.add(vec3(0,snow.mul(attribute('bank','float')),0))
   return {asphalt,lawn,land:landMaterial,strip:stripMaterial,cover,under,brightness,blades,maps}
 }

@@ -3,11 +3,11 @@ import {attribute,cameraPosition,cos,cross,dot,float,hash,instanceIndex,length,m
 import {airlight} from './lights.js'
 import {puffs,ring} from './puffs.js'
 import {only,snow,winter} from './season.js'
-import {cover,groundHeight,onGravel,ploughed} from './surfaces.js'
+import {cover,groundHeight,onGravel} from './surfaces.js'
 import {blown,gustAt,noiseAt,rain,wet,wind} from './weather.js'
 
 // What the wind carries. In summer leaves and pollen fly round the camera, and gusts lift dust off dry gravel. In winter
-// snow snakes low across the roads and blows off the snowbanks and roofs. It all goes towards +x, as the wind does.
+// snow snakes low across the roads and blows off the roofs and the snow beside them. It all goes towards +x, as the wind does.
 const LEAVES=170,POLLEN=700,PUFFS=260,SNAKES=110,SOURCES=9
 /** A snake is a strip of ground this long and wide that the snow streams over, with its height known at eight places. */
 const LONG=15.4,WIDE=3.4
@@ -97,7 +97,7 @@ export function createWindborne(scene:T.Scene,roofs:[x:number,y:number,z:number]
       s.x=x;s.y=y-.7;s.z=z
     }else{
       const {x,z}=somewhere(42),y=near.y
-      if(winter?!ploughed(x,z):!onGravel(x,z)||cover(x,z,y)!=='road')return
+      if(winter?cover(x,z,y)!=='snow'||![-2,2].some(d=>cover(x+d,z)==='road'||cover(x,z+d)==='road'):!onGravel(x,z)||cover(x,z,y)!=='road')return
       s.x=x;s.z=z;s.y=groundHeight(x,z,y)
     }
     s.until=clock.value+.8+Math.random()*1.8

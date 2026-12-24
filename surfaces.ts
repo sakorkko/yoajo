@@ -3,8 +3,8 @@ import {landmarks,modelAt,roofHeights,roofs} from './landmarks.js'
 import {altitude,culvert} from './elevation.js'
 import {fellReady,fellRoad,fellRoads,fellYards,onFell} from './fell.js'
 import {drop} from './levels.js'
-import {at,bankHeight,lotLevel,outlines} from './sideroads.js'
-import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,pathEdge,island,islands,ring,arms,polar,splitterOutline,mainBankHeight} from './stage.js'
+import {at,lotLevel,outlines} from './sideroads.js'
+import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,pathEdge,island,islands,ring,arms,polar,splitterOutline} from './stage.js'
 
 import {bridgeHeight,deckHeight,deckHit,decks} from './bridge.js'
 import {plan} from './buildings.js'
@@ -17,7 +17,7 @@ import {sportsFences,sportsGrass,sportsGravel,sportsPaving,sportsSolids,turfNet}
 import {sawmillFences,sawmillSolids} from './sawmill.js'
 import {lots,type Profile} from './roads.js'
 import {barrier,block,clear,contact,edgesAt,lean,SLACK,support,type Hit,type Rest,type Solid,type Thing} from './collide.js'
-import {snow,winter} from './season.js'
+import {winter} from './season.js'
 import type {Ride} from './rides.js'
 import {onStrip,waters} from './strips.js'
 
@@ -215,7 +215,7 @@ for(const [,name,[[x,z],[u,v]]] of town.buildings){
   const model=modelAt.get(name),yaw=Math.atan2(x-u,z-v),sin=Math.sin(yaw),cos=Math.cos(yaw)
   if(model)for(const [a,b,width,depth,height] of landmarks[model].solids??[])obstacle(x+a*cos-b*sin,z-a*sin-b*cos,width,depth,height,-yaw)
 }
-// Oriented solid boxes that come and go: vehicles, and those that are there only while `winter` is true (snow piles).
+// Oriented solid boxes that come and go: vehicles, and those that are there only while `winter` is true.
 type Box={x:number,z:number,hw:number,hd:number,c:number,s:number,foot:number,top:number,cold:boolean}
 const box=([x,z,width,depth,height,angle=0]:Solid,cold:boolean,under=foot(x,z)):Box=>({x,z,hw:width/2,hd:depth/2,c:Math.cos(angle),s:Math.sin(angle),foot:under,top:under+height,cold})
 const boxes=new Set<Box>()
@@ -287,36 +287,20 @@ export const onRiver=(x:number,z:number)=>!!(pixelAt(x,z)&16)
 export function onGrass(x:number,z:number){return surface(x,z)===grass&&!contact(x,z,0)}
 /** The grass between the main street's kerb and its path. */
 export const onVerge=(x:number,z:number)=>surface(x,z)===kerb&&onGravel(x,z)
-// What a point is, for handling: road (any paving), snow (unpaved ground in winter), grass, ice (the frozen river) or solid.
+// What a point is, for handling: road (any paving), snow (unpaved ground in winter, the main street's verges too), grass, ice (the frozen river) or solid.
 export function cover(x:number,z:number,y?:number){
   const type=surface(x,z,y)
-  return frozen(type)?'ice':type===grass?winter?'snow':'grass':type>kerb?'solid':'road'
+  return frozen(type)?'ice':winter&&type===kerb&&onGravel(x,z)?'snow':type===grass?winter?'snow':'grass':type>kerb?'solid':'road'
 }
-// Which snowbank a point lies on, in either season: the main route's verge, a side road's or none.
-export function ploughed(x:number,z:number){
-  return mainBankHeight(x,z)>-Infinity?'main':bankHeight(x,z)>-Infinity?'side':undefined
-}
-// How deep a car wades there, at most 1 m, measured from the kerb on the main route and from the land beside a side road.
-export function bankDepth(x:number,z:number){
-  const base=altitude(x,z)
-  return Math.max(0,Math.min(1,Math.max(bankHeight(x,z)-(base-drop.land),mainBankHeight(x,z)-(base-drop.kerb))))
-}
-// The top of the winter snowbank on ground at height `base`, or `base` where none lies. It grows and melts with what is seen of it. A bank 1.5 m or more above belongs to another level.
-export function piled(x:number,z:number,base:number){
-  if(!snow.value)return base
-  const bank=Math.max(bankHeight(x,z),mainBankHeight(x,z))
-  return bank>base&&bank-base<1.5?base+(bank-base)*snow.value:base
-}
-// Cars plough through the winter snowbanks; only snowmobiles and walkers ride up them (banks=true).
-// Street furniture passes banks=false, because it stays when the banks melt.
-export function groundHeight(x:number,z:number,y?:number,banks=true){
+export function groundHeight(x:number,z:number,y?:number){
   if(onFell(x,z))return altitude(x,z)-drop.land
   const type=surface(x,z,y)
   if(type===streamIce)return streamY
   const r=Math.hypot(x-ring.x,z-ring.z)
-  if(r<12.1)return altitude(x,z)-drop.street+(r>7.8?.07:r>7.6?.15:.15+.35*(1-(r/7.6)**2)+.3*snow.value)
-  const base=bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?iceHeight(x,z):altitude(x,z)-(type===street?drop.street:type===kerb?drop.kerb:type===pavement?drop.paving:drop.land))
-  return banks?piled(x,z,base):base
+  if(r<12.1)return altitude(x,z)-drop.street+(r>7.8?.07:r>7.6?.15:.15+.35*(1-(r/7.6)**2))
+  // The bank of grass behind its outer kerb.
+  if(type===grass&&r<23)return altitude(x,z)-drop.street+.13-.26*(r-19.3)/3.7
+  return bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?iceHeight(x,z):altitude(x,z)-(type===street?drop.street:type===kerb?drop.kerb:type===pavement?drop.paving:drop.land))
 }
 
 export function pointBlocked(x:number,z:number,y?:number){

@@ -35,7 +35,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number,{left,sink,rise}:Bed
   const p=v.pos
   recover(p,(x,z)=>blocked(x,z,oldAngle,v,p.y))
   // What it rides on in the snow is this high above the bare ground.
-  const carried=left&&p.y-groundHeight(p.x,p.z,p.y,false)
+  const carried=left&&p.y-groundHeight(p.x,p.z,p.y)
   const x=p.x,z=p.z,d=v.speed*level*dt,dir=v.angle-v.slip
   const hit=move(p,d*Math.sin(dir),-d*Math.cos(dir),(x,z)=>vehicleHit(x,z,v.angle,v,p.y),true)
   const step=Math.sign(d)*Math.hypot(p.x-x,p.z-z)
@@ -64,8 +64,8 @@ export function advance(v:Vehicle,dt:number,oldAngle:number,{left,sink,rise}:Bed
   v.km+=Math.abs(step)*.001
 
   const gravity=9.81
-  const y=p.y+(v.vy-gravity*dt/2)*dt,bare=left?groundHeight(p.x,p.z,p.y,false):0
-  let floor=groundHeight(p.x,p.z,p.y,!!v.ride.skis)
+  const y=p.y+(v.vy-gravity*dt/2)*dt,bare=left?groundHeight(p.x,p.z,p.y):0
+  let floor=groundHeight(p.x,p.z,p.y)
   if(left){
     // The faster it comes down, the deeper it goes in, and the snow slows it on the way.
     if(v.airborne&&p.y<bare+left)v.vy*=Math.exp(-4*dt)

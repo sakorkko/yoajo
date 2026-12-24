@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {abs,attribute,fract,fwidth,instanceIndex,length,max,mix,positionView,smoothstep,uniform,uv,vec2,vec3} from 'three/tsl'
-import {cover,groundHeight,onGravel,ploughed} from './surfaces.js'
+import {cover,groundHeight,onGravel} from './surfaces.js'
 import {wheelspin} from './pro.js'
 import {LUGS,PITCH,SMOOTH,TREAD,fallen,press} from './snowpack.js'
 import {snow,winter} from './season.js'
@@ -8,7 +8,7 @@ import type {Vehicle} from './driving.js'
 import type {Ride} from './rides.js'
 import type {Walker} from './walking.js'
 
-// Tracks: where loose snow lies deep all that touches the ground presses it down (snowpack.ts), and on packed roads, snowbanks and the river
+// Tracks: where loose snow lies deep all that touches the ground presses it down (snowpack.ts), and on packed roads and the river
 // ice they are marks, like those of skidding tyres on any other ground. main.ts
 // calls `update` once a frame after moving the player, with the handbrake in `hand`. As the season turns they fade, and the other one starts clean. Every mark is a ground-hugging quad in one ring buffer, so the oldest go first;
 // they fade with age, unlit and multiplied over whatever lights the snow, so they add no light to the scene.
@@ -62,7 +62,7 @@ export function trails(scene:T.Scene){
   }
   const packed=(x:number,z:number,y:number)=>{
     const ground=cover(x,z,y)
-    return ground==='snow'||winter&&ploughed(x,z)==='main'?1:ground==='ice'?.55:0
+    return ground==='snow'?1:ground==='ice'?.55:0
   }
   // How dark a mark the sliding, locked or spinning rear tyres leave: rubber on asphalt, a scuff on anything looser.
   const clamp=(x:number)=>Math.max(0,Math.min(1,x))
@@ -98,7 +98,7 @@ export function trails(scene:T.Scene){
       if(ride!==v.ride){ride=v.ride;last.length=0}
       const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos,sliding=skid(v,hand)
       // How much snow is left under it, and under its belly, which lies `clear` metres higher.
-      const left=Math.max(.03,p.y-groundHeight(p.x,p.z,p.y,false)),clear=v.ride.skis?.16:.2
+      const left=Math.max(.03,p.y-groundHeight(p.x,p.z,p.y)),clear=v.ride.skis?.16:.2
       if(contacts.length&&!v.airborne&&fallen(p.x,p.z,p.y)>left+clear){
         const wide=2*Math.max(...contacts.map(([x,,width])=>Math.abs(x)+width/2)),{nose,tail}=v.ride.box,fore=nose-wide/2,aft=tail-wide/2
         if(belly&&Math.hypot(p.x-belly.x,p.z-belly.z)<8)press(belly.x,belly.z,p.x,p.z,wide,left+clear,SMOOTH,0,belly.left)

@@ -35,7 +35,7 @@ const grounds={
 // as at a jump's lip, the skis go on straight over the edge.
 function slopes({pos:p,angle}:Vehicle){
   const s=Math.sin(angle),c=Math.cos(angle)
-  const at=(ahead:number,right:number)=>groundHeight(p.x+ahead*s+right*c,p.z-ahead*c+right*s,p.y,true)
+  const at=(ahead:number,right:number)=>groundHeight(p.x+ahead*s+right*c,p.z-ahead*c+right*s,p.y)
   const d=at(-1.4,-.5),e=at(-1.4,.5),on=2*at(0,0)-(d+e)/2-.2,a=Math.max(at(1.4,-.5),on),b=Math.max(at(1.4,.5),on)
   return [clamp((a+b-d-e)/5.6,-1.4,1.4),clamp((b+e-a-d)/2,-1.4,1.4)] as const
 }
@@ -44,7 +44,7 @@ const cosOf=(...rises:number[])=>1/Math.hypot(1,...rises)
 // In the air the throttle lifts the nose and the brake drops it. Else it follows the arc, and the ground as it comes near.
 function soar(v:Vehicle,dt:number,{gas,brake,hand,steer}:Input){
   const {pos:p,angle}=v,[up,side]=slopes(v),falling=v.vy,going=Math.max(8,Math.abs(v.speed))
-  const near=falling<0?1-smoothstep(p.y-groundHeight(p.x,p.z,p.y,true),.5,5):0
+  const near=falling<0?1-smoothstep(p.y-groundHeight(p.x,p.z,p.y),.5,5):0
   const aim=lerp(Math.atan(falling/going)*.6,Math.atan(up),near)
   felt.tumble=damp(felt.tumble,(gas?.9:0)-(brake||hand?1.5:0)+clamp((aim-v.pitch)*(gas||brake||hand?.8:2.2),-1.6,1.6),5,dt)
   v.pitch=clamp(v.pitch+felt.tumble*dt,-1.1,1.1)

@@ -42,7 +42,7 @@ function lane(knots:Knot[],closed:boolean,grip:number,corners:[number,number,num
 /** Writes where `u` metres along a lane is. */
 export function locate({x,z,y,closed}:Lane,u:number,to:{x:number,y:number,z:number}){
   const n=x.length,f=closed?MathUtils.euclideanModulo(u/STEP,n):MathUtils.clamp(u/STEP,0,n-1.001),i=Math.floor(f)%n,j=(i+1)%n,t=f-Math.floor(f)
-  for(const k of [i,j])if(isNaN(y[k]))y[k]=groundHeight(x[k],z[k],undefined,false)
+  for(const k of [i,j])if(isNaN(y[k]))y[k]=groundHeight(x[k],z[k])
   to.x=x[i]+(x[j]-x[i])*t;to.y=y[i]+(y[j]-y[i])*t;to.z=z[i]+(z[j]-z[i])*t
 }
 export const limitAt=({limit,closed}:Lane,u:number)=>limit[closed?Math.floor(u/STEP)%limit.length:MathUtils.clamp(Math.round(u/STEP),0,limit.length-1)]

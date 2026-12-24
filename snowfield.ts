@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {Fn,If,cameraPosition,cameraViewMatrix,cos,dFdx,dFdy,float,floor,fract,int,ivec2,mix,normalize,positionLocal,positionWorld,renderGroup,sin,smoothstep,texture,textureLoad,uniform,vec2,vec3,vec4} from 'three/tsl'
-import {CELL,DEEP,FLAT,GRAIN,PITCH,SIDE,changed,lay,pressedAt,smoothOver,survey,thaw,tileKey,untouched} from './snowpack.js'
+import {CELL,DEEP,FLAT,GRAIN,PITCH,SIDE,changed,lay,pressedAt,scale,smoothOver,survey,thaw,tileKey,untouched} from './snowpack.js'
 import {upland} from './fell.js'
 import {snow,white} from './season.js'
 import {EDGE,TOP,across,legAt,photoAt} from './strips.js'
@@ -33,8 +33,8 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
   const posts=new Float32Array(POSTS*POSTS*4*LAYERS),heights=array(posts,POSTS,LAYERS,T.RGBAFormat)
   const fineCells=new Uint8Array(SIDE*SIDE*4*WIDE*WIDE).map((_,k)=>k%4?0:FLAT),fine=array(fineCells,SIDE,WIDE*WIDE,T.RGBAFormat)
   const coarseCells=new Uint8Array(COARSE*COARSE*WIDE*WIDE),coarse=array(coarseCells,COARSE,WIDE*WIDE,T.RedFormat,T.LinearFilter)
-  // Where the squares are, for the shaders: their middle, and whether anything has been pressed at all.
-  const middle=uniform(new T.Vector2()).setGroup(renderGroup),tracked=uniform(0).setGroup(renderGroup)
+  // Where the squares are, for the shaders: their middle, and whether anything has been pressed at all, and how much more than the usual lies there.
+  const middle=uniform(new T.Vector2()).setGroup(renderGroup),tracked=uniform(0).setGroup(renderGroup),thick=uniform(1).setGroup(renderGroup)
   const level=uniform(0).onObjectUpdate(({object})=>object!.userData.level as number)
 
   // What the maps have at a place. The big numbers keep all of it above 0 before the remainders.
@@ -44,7 +44,7 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
     return mix(mix(post(i,layer),post(i.add(ivec2(1,0)),layer),f.x),mix(post(i.add(ivec2(0,1)),layer),post(i.add(ivec2(1,1)),layer),f.x),f.y)
   })
   // How much of what fell lies there: all of it in winter, and in patches as it comes and goes.
-  const risen=(p:Place,deep:Node)=>deep.mul(snow).sub(noiseAt(p.div(5)).mul(snow.oneMinus()).mul(snow.min(.4))).max(0)
+  const risen=(p:Place,deep:Node)=>deep.mul(snow).sub(noiseAt(p.div(5)).mul(snow.oneMinus()).mul(snow.min(.4))).max(0).mul(thick)
   const cellOf=(at:T.Node<'ivec2'>)=>{
     const wrapped=at.add(WIDE*SIDE*1024).mod(WIDE*SIDE).toVar(),tile=wrapped.div(SIDE)
     return textureLoad(fine,wrapped.mod(SIDE),int(0)).depth(tile.x.add(tile.y.mul(WIDE))) as unknown as T.Node<'vec4'>
@@ -73,7 +73,7 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
       If(n.lessThan(FINE-.5),()=>{cut.assign(finely(p).x)}).ElseIf(n.lessThan(FINE+.5),()=>{cut.assign(widely(p).x)})
     })
     // Where none lies it is out of sight under the ground.
-    y.assign(here.x.add(deep).sub(cut.mul(snow).min(deep)).sub(smoothstep(.06,0,deep).mul(.14)))
+    y.assign(here.x.add(deep).sub(cut.mul(snow).mul(thick).min(deep)).sub(smoothstep(.06,0,deep).mul(.14)))
     return vec4(slope,here.y,y)
   })
   const local=positionLocal.xz,step=float(GRAIN).mul(float(2).pow(level)),place=local.mul(step).add(middleOf()).toVar()
@@ -120,7 +120,7 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
       // The lugs' prints lie across the track, and a tyre's run aslant.
       const print=lugs.select(sin(ridge.mul(Math.PI*2)),tread.select(sin(ridge.add(aside.abs().mul(9)).mul(Math.PI*2)).mul(.5),float(0))).mul(smoothstep(12,5,far)).toVar()
       const face=lugs.select(cos(ridge.mul(Math.PI*2)).mul(.55),float(0)).mul(smoothstep(12,5,far))
-      out.assign(vec4(d.yz.negate().add(way.mul(face)),d.x,print.mul(.13).add(1)))
+      out.assign(vec4(d.yz.mul(thick).negate().add(way.mul(face)),d.x,print.mul(.13).add(1)))
     })
     return out
   })().toVar()
@@ -270,7 +270,7 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
         while(ready&&performance.now()<most&&extend(layer,ci,cj,POSTS/2));
       }
       if(!ready)return false
-      middle.value.set(goal.x,goal.z)
+      middle.value.set(goal.x,goal.z);thick.value=scale(goal.z)/snow.value
       for(const [n,mesh] of squares.entries()){
         const s=spacing(n),x=home(n,goal.x)*s,z=home(n,goal.z)*s
         mesh.visible=n>=first

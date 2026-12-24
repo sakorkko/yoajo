@@ -57,7 +57,7 @@ export function chase(camera:T.PerspectiveCamera,{pos:p}:Vehicle,{tuning,pitch,d
   // Never in the hillside, nor behind a crest close by.
   const {x,z}=camera.position,over=(share:number)=>{
     const u=x+(p.x-x)*share,w=z+(p.z-z)*share
-    return groundHeight(u,w,p.y,true)+depthAt(u,w,p.y)+.75*(1-share)
+    return groundHeight(u,w,p.y)+depthAt(u,w,p.y)+.75*(1-share)
   }
   if(back>1)camera.position.y=Math.max(camera.position.y,over(0),over(.5))
 }

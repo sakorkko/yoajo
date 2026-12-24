@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import { cameraPosition, cos, cross, distance, dot, exp, length, mix, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { puffs } from './puffs.js'
 import { wheelspin } from './pro.js'
-import { cover, groundHeight, ploughed } from './surfaces.js'
+import { cover, groundHeight } from './surfaces.js'
 import { only, winter } from './season.js'
 import { depthAt } from './snowpack.js'
 import { night } from './daytime.js'
@@ -51,12 +51,11 @@ export function createSnowFx(scene: T.Scene) {
   })
   only(mesh, true)
 
-  // Ground snow factor at a wheel contact: highest on snowbanks and off-road snow, subtle on ploughed road/ice.
+  // Ground snow factor at a wheel contact: highest in off-road snow, subtle on ploughed road/ice.
   const snowAt = (x: number, z: number, y: number, ox = 0, oz = 0) => {
     const ground = cover(x, z, y)
     if (ground === 'solid') return 0
-    if (ploughed(x, z) || ploughed(x + ox, z + oz) === 'main') return 1.45
-    if (ground === 'snow') return 1.25
+    if (ground === 'snow' || cover(x + ox, z + oz, y) === 'snow') return 1.35
     if (ground === 'ice') return .55
     return .38
   }
@@ -191,7 +190,7 @@ export function createSnowFx(scene: T.Scene) {
           }
         })
 
-        // Bank-clip bursts from the front wheels when driving into a snowbank at speed.
+        // Bank-clip bursts from the front wheels when driving into the snow beside a road at speed.
         const clips: [number, number][] = [[0, v.clip.left], [1, v.clip.right]]
         for (const [wi, strength] of clips) {
           if (strength <= .08) continue

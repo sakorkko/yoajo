@@ -160,7 +160,7 @@ const beside = (s: number, offset: number, rotate = 0): Spot => ({ foot: point(s
 const chunkAt = (x: number, z: number) => `${Math.floor(x / 500)},${Math.floor(z / 500)}`
 // On the ground beside a side road, local -x towards (x, z) turned a quarter left of the direction (u, w).
 const besideRoad = ({ x, z, u, w }: ReturnType<typeof along>, turn: number): Spot =>
-  ({ foot: new THREE.Vector3(x, groundHeight(x, z, undefined, false), z), yaw: Math.atan2(-u * turn, -w * turn), chunk: chunkAt(x, z) })
+  ({ foot: new THREE.Vector3(x, groundHeight(x, z), z), yaw: Math.atan2(-u * turn, -w * turn), chunk: chunkAt(x, z) })
 const ringGround = (x: number, z: number) => altitude(x, z) - drop.street
 
 // A street lamp's column, whose arm reaches along local -x (and a second one along +x where it has two `heads`).
@@ -232,7 +232,7 @@ export function placeRails() {
     const posts: (THREE.Vector3 | undefined)[] = []
     for (let d = start; d <= end; d += 4) {
       const foot = [0.5, 1, 1.5, 2, 2.5].map(out => along(line, d, side * (edge(line, side) + out))).find(({ x, z }) => bridgeHeight(x, z) === undefined && onGrass(x, z))
-      posts.push(foot && new THREE.Vector3(foot.x, groundHeight(foot.x, foot.z, undefined, false), foot.z))
+      posts.push(foot && new THREE.Vector3(foot.x, groundHeight(foot.x, foot.z), foot.z))
     }
     posts.forEach((foot, i) => {
       const next = posts[i + 1]
@@ -439,7 +439,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
   // One bar of a zebra on a side road, from its corners two by two.
   function stripe(corners: number[][]) {
     const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(([u, v]) => [u, groundHeight(u, v, undefined, false) + 0.03, v]), 3))
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(([u, v]) => [u, groundHeight(u, v) + 0.03, v]), 3))
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2))
     geometry.setIndex([0, 1, 2, 1, 3, 2])
     geometry.computeVertexNormals()
@@ -542,7 +542,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     if (!other || next && lamp.wire) continue
     stand(lamp)
     const away = lamp.foot.clone().sub(other).setY(0).setLength(3.2).add(lamp.foot)
-    if (onGrass(away.x, away.z)) stretch(box, 0x6d7476, away.setY(groundHeight(away.x, away.z, undefined, false)), lamp.foot.clone().setY(lamp.foot.y + 7.6), 0.025, 0.025)
+    if (onGrass(away.x, away.z)) stretch(box, 0x6d7476, away.setY(groundHeight(away.x, away.z)), lamp.foot.clone().setY(lamp.foot.y + 7.6), 0.025, 0.025)
   }
   for (const pole of power) {
     const { kv, before } = pole, grid = kv > 100, height = grid ? 21 : 9.6, arms = grid ? [-8, 0, 8] : [-1.05, 0, 1.05]
@@ -648,19 +648,19 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
   model(models.radiomasto, 0, 0)
   beacons(scene)
   for (const prop of farmProps) {
-    origin = new THREE.Vector3(prop.x, groundHeight(prop.x, prop.z, undefined, false), prop.z)
+    origin = new THREE.Vector3(prop.x, groundHeight(prop.x, prop.z), prop.z)
     yaw = prop.yaw
     chunk = chunkAt(prop.x, prop.z)
     model(models[prop.prop], 0, 0)
   }
   chunk = 'kuurna'
-  for (const { prop, x, z, yaw: turn, y = groundHeight(x, z, undefined, false) } of kuurnaProps) {
+  for (const { prop, x, z, yaw: turn, y = groundHeight(x, z) } of kuurnaProps) {
     origin = new THREE.Vector3(x, y, z)
     yaw = turn
     model(models[prop], 0, 0)
   }
   for (const [x, z, angle] of shelters) {
-    origin = new THREE.Vector3(x, groundHeight(x, z, undefined, false), z)
+    origin = new THREE.Vector3(x, groundHeight(x, z), z)
     yaw = angle
     chunk = chunkAt(x, z)
     model(models['bus-shelter-red'], 0, 0)

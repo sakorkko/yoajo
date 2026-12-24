@@ -1,14 +1,14 @@
 import * as T from 'three/webgpu'
-import {attribute,float,mix,mx_noise_float,normalMap,positionLocal,positionWorld,smoothstep,texture,uv,vec3} from 'three/tsl'
-import {lying,snow,white} from './season.js'
+import {attribute,float,mix,mx_noise_float,normalMap,positionWorld,smoothstep,texture,uv,vec3} from 'three/tsl'
+import {lying,white} from './season.js'
 import {altitude} from './elevation.js'
 import {across as roadAt,legAt,photoAt} from './strips.js'
-import {bridgeHeight,deckHeight} from './bridge.js'
+import {deckHeight} from './bridge.js'
 import {crossingHeight} from './crossings.js'
 import {lines,lots,type Rgb} from './roads.js'
 import roadside from './roadside.json' with {type:'json'}
 import {RUT,dim,soak} from './wetness.js'
-import {arms,bankGrid,cutout,outer,point,type ground,ring,ringEnd,routeStart,section} from './stage.js'
+import {cutout,outer,point,type ground,ring,ringEnd,routeStart,section} from './stage.js'
 import {later} from './nearby.js'
 
 // Every road but the main route, as three stacked layers that follow the graded ground: a grass verge at the
@@ -173,7 +173,7 @@ for(const [x,z,code] of roadside.marks as [number,number,string][]){
   if(road)painted.set(road,(painted.get(road)??new Map<number,string>()).set(at,code))
 }
 
-// The roads are drawn, and their snowbanks piled up, by the square of land: the rows `from`-1 to `to` of each road that has its rows there.
+// The roads are drawn by the square of land: the rows `from`-1 to `to` of each road that has its rows there.
 type Stretch={outline:typeof outlines[number],from:number,to:number}
 const wide=300,squareAt=(x:number,z:number)=>Math.floor(x/wide)*1024+Math.floor(z/wide)
 const squares=new Map<number,Stretch[]>()
@@ -186,79 +186,10 @@ for(const outline of outlines){
   }
 }
 
-const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],lane:[] as number[],marks:[] as number[],bank:[] as number[],indices:[] as number[],beyond:[] as number[]})
+const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],lane:[] as number[],marks:[] as number[],indices:[] as number[],beyond:[] as number[]})
 type Buffer=ReturnType<typeof buffer>
 const none=[0,0,99,0]
 
-// Smooth deterministic noise in [-1, 1] so snowbank heights match between the GPU shader and trail placement.
-const hash2=(i:number,j:number)=>{const s=Math.sin(i*127.1+j*311.7)*43758.5453123;return (s-Math.floor(s))*2-1}
-function bankNoise(x:number,z:number){
-  const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz
-  const ux=fx*fx*(3-2*fx),uz=fz*fz*(3-2*fz)
-  const a=hash2(ix,iz),b=hash2(ix+1,iz),c=hash2(ix,iz+1),d=hash2(ix+1,iz+1)
-  return a+(b-a)*ux+(c-a)*uz+(a-b-c+d)*ux*uz
-}
-function lotDistance(x:number,z:number){
-  let best=Infinity
-  for(const {coords,x0,x1,z0,z1} of boxes){
-    if(x<x0-2.5||x>x1+2.5||z<z0-2.5||z>z1+2.5)continue
-    let within=false,d=Infinity
-    for(let i=0,j=coords.length-1;i<coords.length;j=i++){
-      const [a,b]=coords[i],[u,v]=coords[j]
-      if(b>z!==v>z&&x<a+(z-b)*(u-a)/(v-b))within=!within
-      const l2=(u-a)**2+(v-b)**2,t=l2?Math.max(0,Math.min(1,((x-a)*(u-a)+(z-b)*(v-b))/l2)):0
-      const dist=Math.hypot(x-a-t*(u-a),z-b-t*(v-b))
-      if(dist<d)d=dist
-    }
-    const sd=within?-d:d
-    if(sd<best)best=sd
-  }
-  return best
-}
-function ringDistance(x:number,z:number){
-  const dx=x-ring.x,dz=z-ring.z,r=Math.hypot(dx,dz)
-  if(r>26)return r-19.3
-  const deg=(Math.atan2(dx,-dz)*180/Math.PI+360)%360
-  const mouth=arms.some(([,,m,h])=>{const d=Math.abs(((deg-m+540)%360)-180);return d<h+6})
-  return r-(mouth?21.5:19.3)
-}
-
-const vergeBanks=bankGrid()
-const piled=new Set<number>()
-// Spatial index of flared road edges (carriageway + shoulder + path) for tapering verge snowbanks clear of junctions.
-type Flare={line:number,w:number,x:number,z:number,dx:number,dz:number,d:number}
-const flareCells=new Map<number,Flare[]>()
-function addFlare(line:number,w:number,[x,z]:number[],[u,v]:number[]){
-  const seg={line,w,x,z,dx:u-x,dz:v-z,d:(u-x)**2+(v-z)**2},r=w+3
-  for(let i=Math.floor((Math.min(x,u)-r)/size);i<=(Math.max(x,u)+r)/size;i++)for(let j=Math.floor((Math.min(z,v)-r)/size);j<=(Math.max(z,v)+r)/size;j++){
-    const key=i*4096+j
-    if(!flareCells.has(key))flareCells.set(key,[])
-    flareCells.get(key)!.push(seg)
-  }
-}
-for(const {line:{id,profile:{rank,shoulder,walk=0}},rows} of outlines){
-  if(rank<1)continue
-  for(let i=1;i<rows.length;i++){
-    const a=rows[i-1],b=rows[i],w=Math.max(a.w,b.w)+shoulder+(walk?.2+walk:0)
-    addFlare(id,w,[a.x,a.z],[b.x,b.z])
-  }
-}
-for(let s=routeStart;s<ringEnd;s+=3){
-  const r=outer(s,1),l=outer(s,-1),mid=(r-l)/2,a=point(s,mid),b=point(s+3,mid)
-  addFlare(-1,(r+l)/2,[a.x,a.z],[b.x,b.z])
-}
-function bankClearance(x:number,z:number,self:number){
-  if(bridgeHeight(x,z)!==undefined)return -1
-  let clear=Math.min(ringDistance(x,z),lotDistance(x,z))
-  const list=flareCells.get(Math.floor(x/size)*4096+Math.floor(z/size))
-  if(list)for(let i=0;i<list.length;i++){
-    const seg=list[i]
-    if(seg.line===self)continue
-    const d=segDistance(seg,x,z)-seg.w
-    if(d<clear)clear=d
-  }
-  return clear
-}
 // Roads below this level run hidden under the car parks and yards they cross.
 export const lotLevel=2.99
 // How far inside something higher that hides it the point is: the main route, the bridge, a lot or another road.
@@ -280,48 +211,9 @@ function depthUnder(x:number,z:number,self:number,level:number,rank:number){
   }
   return depth
 }
-function vergeBankAt(x:number,z:number,id:number,t:number,verge:number){
-  const clear=t>0&&t<1?bankClearance(x,z,id):0
-  return clear>.25?Math.min(t*2.5,(1-t)*1.67)*T.MathUtils.smoothstep(clear,.25,2)*Math.min(1,verge/1.5)*(.45+.12*bankNoise(x*.7,z*.7)):0
-}
-// Piles up the snowbanks of a square, a stretch at a time.
-function* pile(key:number){
-  const found:Parameters<typeof vergeBanks.add>[]=[]
-  for(const {outline:{line:{id,profile:{shoulder,verge,walk=0,rank}},rows},from,to} of squares.get(key)??[]){
-    if(!verge||rank<2)continue
-    for(const side of [-1,1]){
-      const rim=(w:number)=>w+(side>0&&walk?.2+walk:0)
-      let last:[number,number,number,number][]|undefined,hid:boolean[]=[]
-      for(const row of rows.slice(from-1,to+1)){
-        const offs=[-.4,shoulder+.35,shoulder+.3+verge*.55,shoulder+.3+verge],lifts=[-.73,-.73,-.75,-.83],ts=[0,0,.4,1]
-        const depths=offs.map(o=>row.double?9:depthUnder(...at(row,side*(rim(row.w)+o)),id,-.2,rank))
-        const hidden=depths.map(d=>d>.6)
-        const now=offs.map((o,j):[number,number,number,number]=>{
-          const [x,z]=at(row,side*(rim(row.w)+o)),bank=vergeBankAt(x,z,id,ts[j],verge)
-          return [x,altitude(x,z)+lifts[j]-Math.min(.04,Math.max(0,depths[j])*.08)+bank,z,bank]
-        })
-        if(last)for(let j=1;j<4;j++)if(!(hidden[j]&&hidden[j-1]&&hid[j]&&hid[j-1])){
-          const tri=([a,b,c,d]:number[],[e,f,g,h]:number[],[i,j,k,l]:number[])=>{if(Math.max(d,h,l)>.001)found.push([a,b,c,e,f,g,i,j,k])}
-          tri(last[j-1],last[j],now[j-1]);tri(now[j-1],last[j],now[j])
-        }
-        last=now;hid=hidden
-      }
-    }
-    yield
-  }
-  if(piled.has(key))return
-  piled.add(key)
-  for(const tri of found)vergeBanks.add(...tri)
-}
-export function bankHeight(x:number,z:number){
-  // A bank reaches at most 25 m from its road's rows, which may be in the next square.
-  for(const u of [x-25,x+25])for(const w of [z-25,z+25])if(!piled.has(squareAt(u,w)))for(const _ of pile(squareAt(u,w)));
-  return vergeBanks.height(x,z)
-}
-
 export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,grass_ground:turf,'asphalt-worn':worn,gravel:loose,'gravel-packed':packed,woodchips:chips,'gravel-n':grit},cover,blades}:Awaited<ReturnType<typeof ground>>){
-  function vertex(to:Buffer,x:number,z:number,lift:number,color:Rgb,lane:number[],marks=none,bank=0){
-    to.pos.push(x,altitude(x,z)+lift,z);to.uv.push(x/8,z/8);to.colors.push(...color);to.lane.push(...lane);to.marks.push(...marks);to.bank.push(bank)
+  function vertex(to:Buffer,x:number,z:number,lift:number,color:Rgb,lane:number[],marks=none){
+    to.pos.push(x,altitude(x,z)+lift,z);to.uv.push(x/8,z/8);to.colors.push(...color);to.lane.push(...lane);to.marks.push(...marks)
     return to.pos.length/3-1
   }
   type Layer=keyof typeof materials
@@ -336,7 +228,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
       return code?[...code].map(c=>c==='s'?1:strokes[c][0]/pitch):[codes?0:dashes[0]/pitch,0]
     }
     // A strip between two stations, `cols` giving offset, lift, colour and attributes across it.
-    type Column=[offset:number,lift:number,color:Rgb,lane:number[],marks?:number[],bank?:number]
+    type Column=[offset:number,lift:number,color:Rgb,lane:number[],marks?:number[]]
     function strip(under:number,margin:number,cols:(row:typeof rows[0],i:number)=>Column[]){
       let last:number[]=[],hid:boolean[]=[]
       // A row more at either end, whose triangles only shape the light at the ends of the stretch.
@@ -344,7 +236,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
         const row=rows[i],c=cols(row,i),indices=i<from||i>end?to.beyond:to.indices
         const depths=c.map(([o])=>row.double?9:depthUnder(...at(row,o),id,under,rank)),hidden=depths.map(d=>d>margin)
         // What is partly covered dips under its cover, so the two surfaces never share a height.
-        const now=c.map(([o,lift,color,lane,marks,bank],j)=>vertex(to,...at(row,o),lift-Math.min(.04,Math.max(0,depths[j])*.08),color,lane,marks,bank))
+        const now=c.map(([o,lift,color,lane,marks],j)=>vertex(to,...at(row,o),lift-Math.min(.04,Math.max(0,depths[j])*.08),color,lane,marks))
         if(last.length)for(let j=1;j<c.length;j++)if(!(hidden[j]&&hidden[j-1]&&hid[j]&&hid[j-1]))indices.push(last[j-1],last[j],now[j-1],now[j-1],last[j],now[j])
         last=now;hid=hidden
       }
@@ -369,9 +261,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
       if(layer==='gravel')strip(-.1,.6,row=>[-.5,shoulder+.16].map((o):Column=>
         [side*(rim(row.w)+o),-.715,edge,[rim(row.w)+o,rim(row.w)+shoulder+.16,row.along,.22],none]))
       if(layer==='verge')strip(-.2,.6,row=>[-.4,shoulder+.35,shoulder+.3+verge*.55,shoulder+.3+verge].map((o,j):Column=>{
-        const t=[0,0,.4,1][j],p=at(row,side*(rim(row.w)+o))
-        const bank=rank>=2?vergeBankAt(p[0],p[1],id,t,verge):0
-        return [side*(rim(row.w)+o),[-.73,-.73,-.75,-.83][j],[1,1,1],[t,0,row.along,0],none,bank]
+        return [side*(rim(row.w)+o),[-.73,-.73,-.75,-.83][j],[1,1,1],[[0,0,.4,1][j],0,row.along,0],none]
       }))
     }
   }
@@ -433,22 +323,18 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   const grass=texture(turf,uv().mul(1.35)).rgb.mul(blades).mul(broad.mul(.2).add(noise.mul(.12)).add(.86)).mul(vec3(.82,.95,.8)).mul(dim)
   const verges=new T.MeshStandardNodeMaterial({roughness:1,side:T.DoubleSide})
   verges.colorNode=mix(mix(grass,white,lying),cover,smoothstep(-.4,.95,lane.x.add(noise.mul(.15))))
-  // The plough leaves a bank along the verge, baked into `bank` so it tapers to zero across junctions.
-  verges.positionNode=positionLocal.add(vec3(0,snow.mul(attribute('bank','float')),0))
   const materials={asphalt,gravel,chips:wood,verge:verges}
   function* build(layer:Layer,key:number,stretches:Stretch[],paved:{box:typeof boxes[number],profile:typeof lots[number]['profile']}[]){
-    if(layer==='verge')yield* pile(key)
     const b=buffer(),geo=new T.BufferGeometry()
     for(const s of stretches){lay(layer,b,s);yield}
     for(const {box,profile} of paved)yield* pave(b,box,profile)
     if(!b.indices.length)return []
     for(const [name,data,n] of [['position',b.pos,3],['uv',b.uv,2],['color',b.colors,3],['lane',b.lane,4],['marks',b.marks,4]] as const)geo.setAttribute(name,new T.Float32BufferAttribute(data,n))
     if(layer==='verge'){
-      geo.setAttribute('bank',new T.Float32BufferAttribute(b.bank,1))
-      geo.setAttribute('photo',new T.Float32BufferAttribute(b.bank.flatMap((_,i)=>{
+      geo.setAttribute('photo',new T.Float32BufferAttribute(Array.from({length:b.pos.length/3},(_,i)=>{
         const x=b.pos[i*3],z=b.pos[i*3+2],leg=legAt(x,z)
         return leg.turned?photoAt(leg,z,x-roadAt(leg,z)):photoAt(leg,x,z-roadAt(leg,x))
-      }),2))
+      }).flat(),2))
     }
     geo.setIndex([...b.indices,...b.beyond]);geo.computeVertexNormals()
     geo.setIndex(b.indices);geo.computeBoundingSphere()

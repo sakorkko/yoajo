@@ -45,7 +45,7 @@ Object.assign(scultaMaterial,{frostNode:mix(surfaced(diffuseColor.rgb).mul(mix(1
 /** The windows one sees through: those of the town's cars, and of the rides that have solid, dark `glass` until someone drives them. */
 export const clear=new MeshStandardMaterial({name:'clear',color:0x090c0f,metalness:.3,roughness:.08,transparent:true,opacity:.42,depthWrite:false})
 
-const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow','driver','dry_hay','wiper'])
+const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow','driver','dry_hay','wiper','carton'])
 const noKeep=new Set<string>()
 function canBake(m:Material,keep:Set<string>):m is MeshStandardMaterial{
   const s=m as MeshStandardMaterial
@@ -281,6 +281,7 @@ const props=[
   'pipo',
   'disco-lato',
   'speed-camera',
+  'mayrakoira',
 ] as const
 const names=[...vehicles,...props,...landmarkModels],plain=new Set<string>(vehicles)
 /** Every model but the player's rides, by the name of its models/*.sculta. */

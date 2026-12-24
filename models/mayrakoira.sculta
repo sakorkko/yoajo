@@ -1,0 +1,12 @@
+# The twelve-pack of beer (mayrakoira.ts): two rows of six cans of 0.33 l in a carton of 400 x 133 x 117 mm, its long side towards +Y. Origin on the ground under its middle.
+# What is `carton` gets its print from there; the strap and its slots are plain.
+def printed(m) = m | mat("carton", color=(0.02, 0.018, 0.017), roughness=0.5) | smooth(40)
+def corner(y, z, r, a) = [(y + r * cos(a + pi / 8 * i), z + r * sin(a + pi / 8 * i)) for i in range(5)]
+# Outlines are (y, z), drawn out along x.
+wrap = printed(extrude2d(corner(0.0575, 0.108, 0.009, 0) + corner(-0.0575, 0.108, 0.009, pi / 2) + corner(-0.0635, 0.003, 0.003, pi) + corner(0.0635, 0.003, 0.003, 1.5 * pi), -0.1978, 0.1978) | rot(90, 0, 90))
+# The ends: the side flaps lie flush with the wrap, the lower one is glued over them and the upper one over that, both cut aslant.
+low = printed(extrude2d([(-0.0635, 0.002), (0.0635, 0.002), (0.0635, 0.028), (0.053, 0.066), (-0.053, 0.066), (-0.0635, 0.028)], 0.197, 0.1989) | rot(90, 0, 90) | mirror(x))
+high = printed(extrude2d([(-0.0575, 0.1155), (-0.0635, 0.108), (-0.0635, 0.092), (-0.051, 0.046), (0.051, 0.046), (0.0635, 0.092), (0.0635, 0.108), (0.0575, 0.1155)], 0.197, 0.2) | rot(90, 0, 90) | mirror(x))
+def rise(x) = 0.1165 + 0.019 * (1 - (x / 0.1) * (x / 0.1) * (x / 0.1) * (x / 0.1))
+strap = extrude2d([(0.1 - 0.0125 * i, rise(0.1 - 0.0125 * i) + 0.0016) for i in range(17)] + [(-0.1 + 0.0125 * i, rise(-0.1 + 0.0125 * i)) for i in range(17)], -0.011, 0.011) | rot(90, 0, 0) | mat("strap", color=(0.8, 0.79, 0.75), roughness=0.4) | smooth(40)
+slots = box(0.007, 0.03, 0.0012, at=(0.1, 0, 0.1172)) | mirror(x) | mat("slots", color=(0.004, 0.004, 0.004), roughness=0.9)

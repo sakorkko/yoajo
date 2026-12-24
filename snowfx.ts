@@ -36,7 +36,7 @@ export function createSnowFx(scene: T.Scene) {
     const fade = smoothstep(0, .05, t).mul(smoothstep(.3, 1, t).oneMinus())
     // It thins out into the snow it falls on, right before the camera, and where it would hide the vehicle from the camera.
     const far = distance(cameraPosition, pos), sight = uTailPos.sub(cameraPosition), aside = length(cross(pos.sub(cameraPosition), sight.normalize())).div(far.max(.1))
-    const veil = smoothstep(.08, .5, aside).max(smoothstep(-.3, 1.5, far.sub(length(sight)))).mul(.78).add(.22)
+    const veil = smoothstep(.04, .26, aside).max(smoothstep(-.3, 1.5, far.sub(length(sight)))).mul(.68).add(.32)
     const above = smoothstep(-.25, .25, rise.add(q.y.mul(size)).add(.2)).mul(smoothstep(.7, 3.2, far).mul(veil).toVarying())
     const delta = pos.sub(uTailPos)
     const tailGlow = exp(dot(delta, delta).mul(-.55)).mul(uTailStr).mul(night).mul(.55)

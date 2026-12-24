@@ -1,4 +1,3 @@
-import {ARENA} from './server/protocol.js'
 import {latest} from './changelog.js'
 import {fail,finish,loaded,onLeave,picked,reached,trouble,within} from './loading.js'
 import {breathe} from './pace.js'
@@ -1081,7 +1080,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
   }
   // The edge of the arena of a chase.
   const arena=company?.contest.arena
-  if(arena){c.beginPath();c.arc(arena.x,arena.z,ARENA,0,Math.PI*2);c.lineWidth=3/scale;c.strokeStyle='#6fa8ff';c.stroke()}
+  if(arena){c.beginPath();c.arc(arena.x,arena.z,arena.r,0,Math.PI*2);c.lineWidth=3/scale;c.strokeStyle='#6fa8ff';c.stroke()}
   // Where the next errand starts.
   if(errand.dot){
     c.beginPath();c.arc(errand.dot.x,errand.dot.z,8/scale,0,Math.PI*2)

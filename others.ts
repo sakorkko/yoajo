@@ -103,6 +103,8 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp}:Stag
   const beacons=createBeacons(),mine=beacons.make()
   mine.group.visible=false;own.add(mine.group)
   type Beacon=typeof mine
+  const lamp=beacons.make().group
+  lamp.visible=false;scene.add(lamp)
   const newcomer=(name:string,plate:string,color:string)=>({name,plate,color,placed:false,track:follow(),label:label(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,chases:false,ride:undefined as Ride|undefined,beacon:undefined as Beacon|undefined,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
   type Player=ReturnType<typeof newcomer>
   const players=new Map<number,Player>(),leaving=new Set<Player>()
@@ -160,6 +162,8 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp}:Stag
   }
   return {
     players,
+    /** A blue light that nobody has, to make its shaders with. */
+    lamp,
     join({id,name,plate}:Joined){
       const p=newcomer(name,plate,tint(id))
       p.label.write(name,p.color);scene.add(p.label.sprite);players.set(id,p)

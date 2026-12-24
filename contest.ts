@@ -272,15 +272,15 @@ export function contests({scene,panel,vehicle,pose,close,company,say,id,warmUp}:
     timed(asked:number,now:number){const at=performance.now(),took=at-asked;if(took<trip){trip=took;offset=now-(asked+at)/2}},
     /** The connection is gone. The player drives on, and the gates are told once it is back. */
     gone(){lost??=performance.now();trip=Infinity;asked=-Infinity;contest=undefined;company.mark(new Set());refresh()},
-    /** Makes the gates' shaders, before any race. */
-    prepare(){if(!warm){warm=true;warmUp(marks.all).catch(console.error)}},
+    /** Makes the shaders of the gates and the blue lights before any contest. */
+    prepare(){if(!warm){warm=true;warmUp(marks.all).then(()=>warmUp(company.lamp)).catch(console.error)}},
     quit:()=>runner.quit(),
     /** Whether the player is in one that has started, when nothing may get in its way. */
     get racing(){return !!part&&part.contest.stage==='on'&&!part.done},
     /** Where the arrow points. */
     get target(){return aim},
     /** The circle that a chase stays in. */
-    get arena(){return contest?.kind==='chase'&&contest.stage==='on'?contest:undefined},
+    get arena(){return contest?.kind==='chase'&&contest.stage==='on'?{x:contest.x,z:contest.z,r:ARENA}:undefined},
     /** The colour of a player on the maps while a chase is on. */
     color(of:number){const p=contest?.kind==='chase'&&contest.stage==='on'?contest.players.find(p=>p.id===of&&!p.out):undefined;return p&&(p.chases?COP:ROBBER)},
   }

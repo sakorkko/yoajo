@@ -83,11 +83,11 @@ export function loaded(next:Step){
   put(step,next)
   return paint()
 }
-/** Waits for `promise`, but for `ms` at most: `name` is noted down and the game goes on without it. */
+/** Waits for `promise`, but for `ms` at most: then `name` is noted down and the game goes on without it. An error in it stays one. */
 export async function within<R>(ms:number,name:string,promise:Promise<R>){
   let timer=0
   const late=new Promise<undefined>(resolve=>{timer=window.setTimeout(()=>{trouble(name+' late');resolve(undefined)},ms)})
-  try{return await Promise.race([promise.catch(error=>{trouble(`${name}: ${reason(error)}`);return undefined}),late])}finally{clearTimeout(timer)}
+  try{return await Promise.race([promise,late])}finally{clearTimeout(timer)}
 }
 
 // Fills the bar and fades it out, off the map behind it.

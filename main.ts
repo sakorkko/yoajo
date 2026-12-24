@@ -1462,7 +1462,7 @@ function showAll(rest=true){
     for(const o of hidden)o.visible=false
   }
 }
-await within(15000,'trains',trains.then(drawn=>{drawTrains=drawn}))
+await within(15000,'trains',trains.then(drawn=>{drawTrains=drawn}).catch(error=>trouble(`trains: ${error}`)))
 // A phone's browser takes long over each pipeline, so there the load makes those of what one sees at first, and the rest follow while the game runs.
 const putBack=showAll(!phone)
 // three.js waits for the next picture after every 8 ms of this, but not on a page that nobody sees. Here only the bar moves, which finds time anyway.
@@ -1505,7 +1505,7 @@ function frame(now:number){
   requestAnimationFrame(frame)
 }
 // A first visit may still be waiting for the fall's pictures. Without them the map only fades.
-await within(10000,'space',arrival.picture(onFell(v.pos.x,v.pos.z)))
+await within(10000,'space',arrival.picture(onFell(v.pos.x,v.pos.z)).catch(error=>trouble(`space: ${error}`)))
 arrival.start(v.pos,v.angle,takeOff(),()=>{finish(`${pipelines.made} pipelines`);if(phone)setTimeout(()=>warmRest().catch(console.error),6000)})
 last=performance.now()
 frame(last)

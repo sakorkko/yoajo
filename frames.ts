@@ -12,10 +12,10 @@ export function note(ms:number){
 function* recent(span:number){
   for(let i=1,past=0;i<=kept&&past<span;i++){const ms=times[(next-i+MOST)%MOST];past+=ms;yield ms}
 }
-/** The mean and the longest frame of the last `span` ms, and the mean of its slowest hundredth. */
+/** The mean frame of the last `span` ms, and the mean of its slowest hundredth. */
 export function summary(span=SPAN){
   const all=[...recent(span)].sort((a,b)=>b-a),mean=(l:number[])=>l.reduce((sum,ms)=>sum+ms,0)/Math.max(1,l.length)
-  return {mean:mean(all),longest:all[0]??0,slowest:mean(all.slice(0,Math.ceil(all.length/100)))}
+  return {mean:mean(all),slowest:mean(all.slice(0,Math.ceil(all.length/100)))}
 }
 
 /** Draws the last ten seconds as a line, the newest at the right, over marks at 60 and 30 frames a second. */

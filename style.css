@@ -53,7 +53,7 @@ svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:ro
 nav,#gps,#dial,#hint,#prompt,#touch,#fs-hint{position:absolute}
 #fps{position:absolute;top:calc(var(--pad) + env(safe-area-inset-top));left:calc(var(--pad) + env(safe-area-inset-left));font-size:13px;font-variant-numeric:tabular-nums;text-shadow:0 0 3px #000,0 1px 4px #000}
 #fps b{font:italic 800 22px/1 'Barlow Condensed'}
-#fps span{margin-left:6px;color:#d3dde6}
+#fps span{margin-left:8px}
 #fps canvas{display:block;width:210px;height:64px;margin-top:6px;border-radius:6px;background:#0b1124b0}
 #tuner{position:absolute;z-index:2;top:calc(var(--pad) + 22px);left:var(--pad);width:330px;max-height:calc(100% - 2*var(--pad) - 250px);overflow-y:auto;padding:10px 12px;border-radius:9px;background:#0b1124e6;border:1px solid #56fff066;font-size:12px;pointer-events:auto}
 #tuner[hidden]{display:none}

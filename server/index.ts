@@ -10,6 +10,8 @@ if(!ORIGINS)throw Error('ORIGINS must list the addresses of the game, such as ht
 const origins=ORIGINS.split(',')
 /** Rooms open at once. */
 const ROOMS=20
+/** How many of them may have been opened from one address, so that nobody fills them all. */
+const OPENED=3
 /** Milliseconds after which a silent player's place is free: a page in the background speaks once a minute. */
 const GONE=9e4
 // Not one of the reasons to stay away: its page may come back.
@@ -19,7 +21,8 @@ const BEHIND=3e4
 
 // One has no `id` until it has said hello. `maker` is the key of whoever made the room.
 type Member={socket:WebSocket,id:number,name:string,plate:string,key:string,heard:number,left:number}
-type Room={code:string,maker:string,world?:World,members:Set<Member>}
+// `from` is the address it was opened from.
+type Room={code:string,maker:string,from?:string,world?:World,members:Set<Member>}
 const rooms=new Map<string,Room>()
 
 const seated=({members}:Room)=>[...members].filter(m=>m.id)
@@ -74,16 +77,18 @@ const http=createServer(({url,headers:{origin}},answer)=>{
 })
 const asked=(url='')=>{const at=URL.parse(url,'http://server');return {code:at?.pathname.match(/^\/room\/(.+)$/)?.[1],version:at?.searchParams.get('v')}}
 const line=new WebSocketServer({server:http,maxPayload:4*LONGEST,verifyClient:({origin,req}:{origin:string,req:IncomingMessage})=>origins.includes(origin)&&isCode(asked(req.url).code)})
-line.on('connection',(socket,{url})=>{
+line.on('connection',(socket,{url,headers})=>{
   const {code,version}=asked(url)
   // An error is followed by a close.
   socket.on('error',()=>{})
   if(version!==String(VERSION)){socket.close(CLOSED.reload);return}
+  // Railway says here who asks, whatever the page claims. Without a proxy it is missing, and nothing is counted.
+  const from=headers['x-real-ip']?.toString()
   const old=rooms.get(code!)
-  if(!old&&rooms.size>=ROOMS){socket.close(CLOSED.crowded);return}
+  if(!old&&(rooms.size>=ROOMS||from&&[...rooms.values()].filter(r=>r.from===from).length>=OPENED)){socket.close(CLOSED.crowded);return}
   // One more than there are seats may wait, since it may be a player who comes back before the old connection has ended.
   if(old&&old.members.size>SEATS){socket.close(CLOSED.full);return}
-  const room=old??{code:code!,maker:'',members:new Set()},me:Member={socket,id:0,name:'',plate:'',key:'',heard:Date.now(),left:RATE}
+  const room=old??{code:code!,maker:'',from,members:new Set()},me:Member={socket,id:0,name:'',plate:'',key:'',heard:Date.now(),left:RATE}
   rooms.set(room.code,room);room.members.add(me)
   socket.on('message',(data,binary)=>{if(room.members.has(me))hear(room,me,data as Buffer,binary)})
   socket.on('close',()=>leave(room,me))

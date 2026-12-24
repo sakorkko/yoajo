@@ -39,7 +39,7 @@ import {nearby} from './nearby.js'
 import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell.js'
 import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
-import type {RideModel} from './rideModel.js'
+import type {Frame,RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
 import {addPeople} from './peopleModel.js'
 import {trials} from './trials.js'
@@ -346,7 +346,7 @@ function registerLamps(group:T.Object3D){
 registerLamps(bus.group)
 fadeAll(bus.group)
 async function buildCar(name:'r32'|'w124'|'felicia'){
-  const built=createCar(name,await loadCar(name) as T.Group)
+  const built=createCar(name,(await loadCar(name)).clone() as T.Group)
   light.rig(name,built.group)
   return built
 }
@@ -369,7 +369,7 @@ const builders:Record<GarageName,()=>Promise<RideModel>>={
   skidoo:()=>buildSled('skidoo',.42),
   lynx:()=>buildSled('lynx',.381),
   potkuri:async()=>createPotkuri(models),
-  tractor:async()=>createTractor(await loadCar('tractor') as T.Group,brakes),
+  tractor:async()=>createTractor((await loadCar('tractor')).clone() as T.Group,brakes),
 }
 const rideLoads=new Map<Parked,Promise<void>>(),compiled=new Set<RideName>()
 // Objects of the same kind share their pipelines.
@@ -384,35 +384,36 @@ async function drawAhead(){
   backend.createRenderPipeline=make
   await Promise.all(made)
 }
+// Makes the pipelines of a hidden model in the scene while the game goes on. It is shown, far underground, only while the renderer looks for what to make:
+// an ordinary frame that found it there would make them all at once.
+async function warmUp(group:T.Object3D){
+  const show=()=>{
+    const {position:{y}}=group,culled:T.Object3D[]=[],shown:T.Object3D[]=[],seen=new Set<string>()
+    group.position.y=-1000;group.visible=true
+    group.traverse(o=>{
+      if(o instanceof T.Light)return
+      if(!o.visible){shown.push(o);o.visible=true}
+      const m=(o as T.Mesh).material as T.Material|undefined
+      if(!m||!o.frustumCulled)return
+      const key=kindOf(o,m)
+      if(seen.has(key))return
+      seen.add(key);o.frustumCulled=false;culled.push(o)
+    })
+    return ()=>{
+      for(const o of culled)o.frustumCulled=true
+      for(const o of shown)o.visible=false
+      group.visible=false;group.position.y=y
+    }
+  }
+  for(const make of [()=>picture.compile(),drawAhead]){const hide=show(),made=make();hide();await made}
+}
 async function buildRide(p:Parked,warm:boolean){
   const {name,spot}=p,created=await (owned(name)?builders[name]():name==='parked-snowmobile'?buildSled(name,.5,spot!.paint):buildParked(name,spot!.paint))
   registerLamps(created.group)
   fadeAll(created.group)
   created.group.visible=false
   car.add(created.group)
-  if(warm&&!compiled.has(name)){
-    // Its pipelines are made while the game goes on. It is shown, far underground, only while the renderer looks for what to make:
-    // an ordinary frame that found it there would make them all at once.
-    const show=()=>{
-      const {position:{y}}=created.group,culled:T.Object3D[]=[],shown:T.Object3D[]=[],seen=new Set<string>()
-      created.group.position.y=-1000;created.group.visible=true
-      created.group.traverse(o=>{
-        if(o instanceof T.Light)return
-        if(!o.visible){shown.push(o);o.visible=true}
-        const m=(o as T.Mesh).material as T.Material|undefined
-        if(!m||!o.frustumCulled)return
-        const key=kindOf(o,m)
-        if(seen.has(key))return
-        seen.add(key);o.frustumCulled=false;culled.push(o)
-      })
-      return ()=>{
-        for(const o of culled)o.frustumCulled=true
-        for(const o of shown)o.visible=false
-        created.group.visible=false;created.group.position.y=y
-      }
-    }
-    for(const make of [()=>picture.compile(),drawAhead]){const hide=show(),made=make();hide();await made}
-  }
+  if(warm&&!compiled.has(name))await warmUp(created.group)
   compiled.add(name)
   created.setPaint?.(paintColor)
   p.model=created
@@ -984,6 +985,12 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.fillRect(-7,-13,14,26);c.strokeRect(-7,-13,14,26)
     c.restore()
   }
+  for(const {pos,angle} of company?.places??[]){
+    c.save();c.translate(pos.x,pos.z);c.rotate(angle);c.scale(1/scale,1/scale)
+    c.beginPath();c.moveTo(0,-19);c.lineTo(13,13);c.lineTo(0,8);c.lineTo(-13,13);c.closePath()
+    c.lineWidth=5;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ffd166';c.fill()
+    c.restore()
+  }
   c.translate(p.x,p.z);c.rotate(heading);c.scale(1/scale,1/scale)
   c.beginPath();c.moveTo(0,-24);c.lineTo(17,17);c.lineTo(0,11);c.lineTo(-17,17);c.closePath()
   c.lineWidth=6;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ff418b';c.fill()
@@ -1270,6 +1277,8 @@ function heave(){
     if(p.model)p.model.group.position.y+=up*more
   }
 }
+// What the ride was told in the last frame, which the others online see too.
+let doing:Frame={dt:0,travelled:0,driven:0,input:coast,braking:false,honking:false,mounted:true,rider:true}
 let dead=false
 function secrets(dt:number){
   eggs({dt,p:walker.active?walker.pos:v.pos,v,walker,camera,photo:mode.open==='photo',honking:!walker.active&&!muted&&mode.held('KeyH'),racing:!!trial.target()})
@@ -1370,7 +1379,8 @@ function render(dt:number){
   }
   const braking=!flies&&mounted&&(input.brake||input.hand)
   brakes.color.set(braking?'#ff6655':'#ff0625')
-  model.animate(v,{dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&(posing||view!==2)})
+  doing={dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&(posing||view!==2)}
+  model.animate(v,doing)
   person.update(walker,dt)
   if(walker.active&&!tuning){
     updateFootCamera(walker,camera,dt)
@@ -1462,9 +1472,21 @@ function keepReady(){
   ready.add(picture.samples())
   const putBack=showAll();picture.compile().catch(console.error);putBack()
 }
+// The online game, if the page was built with a server's address and that answers in time.
+let company:ReturnType<typeof import('./online.js').online>|undefined
+const server:string|undefined=import.meta.env.VITE_SERVER
+function me(){
+  const {ride,speed,steer,lean,rpm,lift,sink,broken}=v,{x,y,z}=car.position,color=bus===model?+(localStorage.getItem('yoajo.green')==='true'):current.spot&&!ride.options.includes('paint')?current.spot.paint:parseInt(paintColor.slice(1),16)
+  return {ride:current.name,paint:color,x,y,z,angle:Math.atan2(Math.sin(v.angle),Math.cos(v.angle)),pitch:car.rotation.x,roll:car.rotation.z,speed,steer,lean,rpm,lift,sink,
+    mounted:!walker.active,brake:doing.braking,gas:doing.input.gas,hand:doing.input.hand,shift:doing.input.shift,horn:doing.honking,aloft:v.airborne||v.height>0,broken:!!broken}
+}
+if(server)fetch(server+'/health',{signal:AbortSignal.timeout(4000)}).then(async({ok})=>{
+  if(ok)company=(await import('./online.js')).online(server,{scene,camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,setSeason,repicture,film})
+}).catch(()=>{})
 let last=performance.now()
 function frame(now:number){
   const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now
+  company?.frame(dt,now)
   if(mode.open!=='map'){render(dt);keepReady();graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on)}
   requestAnimationFrame(frame)
 }

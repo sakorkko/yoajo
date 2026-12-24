@@ -75,13 +75,14 @@ paint.emissiveNode = materialEmissive.mul(night).add(mirrored.mul(smoothstep(tre
 export const GOLD = '#ffb62e'
 // The paint of the cars that a crash can break.
 const coat = scratched(paint), coats = [paint, coat]
-function setPaint(color: THREE.ColorRepresentation) {
+function dye(coat: THREE.MeshPhysicalNodeMaterial, color: THREE.ColorRepresentation) {
   const gold = color === GOLD
-  for (const coat of coats) {
-    coat.color.set(color)
-    coat.metalness = gold ? .92 : .36
-    coat.emissive.copy(coat.color).multiplyScalar(gold ? .2 : .115)
-  }
+  coat.color.set(color)
+  coat.metalness = gold ? .92 : .36
+  coat.emissive.copy(coat.color).multiplyScalar(gold ? .2 : .115)
+}
+function setPaint(color: THREE.ColorRepresentation) {
+  for (const coat of coats) dye(coat, color)
 }
 setPaint('#246dff')
 const glass = new THREE.MeshPhysicalMaterial({
@@ -100,22 +101,23 @@ flame.positionNode = positionGeometry.mul(vec3(1, 1, burning.mul(flicker)))
 flame.colorNode = mix(vec3(.75, .9, 1.6), vec3(.08, .22, 1.5), smoothstep(0, .45, along)).mul(smoothstep(0, .55, abs(normalView.z))).mul(along.oneMinus()).mul(burning).mul(1.6)
 const plume = new THREE.ConeGeometry(1, 1, 20, 8, true).rotateX(Math.PI / 2).translate(0, 0, .5)
 
-export function createCar(model: keyof typeof plates, group: THREE.Group): RideModel {
+/** One of the player's cars. With `lamps`, the material of its tail lamps, it is another player's: in a paint of its own, whole and with few parts to draw, as crashes and wipers are for one's own. */
+export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?: THREE.Material): RideModel {
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)
   const { group: seated, phone, update } = createDriver(group, seats[model])
-  const breakable = damaged[model], materials = breakable ? { ...swaps, paint: coat } : swaps
+  const own = lamps && paint.clone(), breakable = own ? undefined : damaged[model], materials = own ? { ...swaps, paint: own, taillight: lamps } : breakable ? { ...swaps, paint: coat } : swaps
   const parts = pieces(group, breakable ?? {}, materials)
   batchTree(group, materials, new Set([...wheels, seated, ...[...parts.values()].map(part => part.group)]))
   for (const wheel of wheels) {
-    if (!breakable) batchTree(wheel, swaps)
+    if (!breakable) batchTree(wheel, materials)
     wheel.rotation.order = 'YXZ'
   }
   // Glass that can break is in panes, and the wipers need the front and the rear one together.
   const pane = (name: string) => parts.get(name)!.group.children[0] as THREE.Mesh
   const panes = breakable && [...parts.values()].filter(({ kind }) => kind === 'glass').map(({ name }) => pane(name))
   const glass = breakable ? mergeGeometries([pane('screen_f').geometry, pane('screen_r').geometry]) : glassOf(group.children as THREE.Mesh[], 'tint')
-  const wipe = fitWipers(group, screens[model], glass, panes, parts.get('screen_r')?.home)
+  const wipe = own ? undefined : fitWipers(group, screens[model], glass, panes, parts.get('screen_r')?.home)
 
   const plateMap = paintTexture(512, 122, (c, w, h) => {
     const wash = c.createLinearGradient(0, 0, 0, h)
@@ -156,17 +158,17 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
   })
   const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], coat, seats[model].hips[0]), film = bonnetOrChase()
   return {
-    group, phone, setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair,
+    group, phone, setPaint: own ? color => dye(own, color) : setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair,
     animate(v, frame) {
       if (v.crash) wreck?.hit(v)
       v.crash = undefined
-      burning.value = THREE.MathUtils.damp(burning.value, +(v.boost && frame.mounted), 14, frame.dt)
-      for (const mesh of flames) mesh.visible = burning.value > .02
+      if (!own) burning.value = THREE.MathUtils.damp(burning.value, +(v.boost && frame.mounted), 14, frame.dt)
+      for (const mesh of flames) mesh.visible = !own && burning.value > .02
       turnWheels(wheels, v, frame, wheels[0].position.y)
       update(v.steer, frame.mounted)
       wheelie(group, wheels[2].position, liftOf(v) * .215)
       v.broken = !!wreck?.update(v, frame.dt)
-      wipe(frame.dt, frame.mounted)
+      wipe?.(frame.dt, frame.mounted)
     },
     camera(camera, v, view) {
       film(camera, v, view)

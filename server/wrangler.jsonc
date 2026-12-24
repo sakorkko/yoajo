@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "yoajo",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  // The address of the page, without a path. `pnpm dev` gives the local ones instead.
+  "vars": { "ORIGINS": "https://<account>.github.io" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "HALL", "class_name": "Hall" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Hall"] }]
+}

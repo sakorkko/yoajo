@@ -1,0 +1,55 @@
+import {wrapAngle} from './ghost.js'
+import type {Pose} from './protocol.js'
+
+// The way of another player between the poses that come over the net. They are shown this many milliseconds late, so that the next ones are
+// already here when they are needed, and by the sender's clock, so that it does not show if they came unevenly.
+const LATE=200
+/** How long it goes on as it was going when nothing new comes. */
+const ON=250
+/** Faster than anything drives, in metres a millisecond: whoever did that was moved, and is not seen flying there. */
+const LEAP=.13
+
+const curved=['x','y','z','angle','pitch','roll'] as const,straight=['speed','steer','lean','rpm','lift','sink'] as const
+const turns=new Set<string>(['angle','pitch','roll'])
+
+export function follow(){
+  let poses:Pose[]=[],lag=Infinity,heard=-Infinity
+  return {
+    push(pose:Pose,now:number){
+      const last=poses.at(-1)
+      if(last&&pose.t<=last.t)return
+      heard=now
+      // How far the clocks are apart, with the quickest way over the net. It creeps up, for clocks that drift and connections that change.
+      const behind=now-pose.t
+      lag=behind<lag?behind:lag+(behind-lag)*.01
+      poses.push(pose)
+      while(poses.length>3&&poses[2].t<now-lag-LATE)poses.shift()
+    },
+    /** Whether nothing has come for longer than a pause: three seconds from one who was moving, twelve from one who stood. */
+    silent(now:number){const last=poses.at(-1);return !last||now-heard>(Math.abs(last.speed)>.5?3e3:12e3)},
+    at(now:number):Pose|undefined{
+      const t=now-lag-LATE,next=poses.findIndex(p=>p.t>t),last=poses.at(-1)
+      if(!last)return
+      if(next===0)return poses[0]
+      if(next<0){
+        const before=poses.at(-2),span=before?last.t-before.t:Infinity
+        if(!before||span>4e2||Math.abs(last.speed)<.1||leapt(before,last))return last
+        const on=Math.min(ON,t-last.t)/span
+        return {...last,x:last.x+(last.x-before.x)*on,y:last.y+(last.y-before.y)*on,z:last.z+(last.z-before.z)*on,angle:last.angle+wrapAngle(last.angle-before.angle)*on}
+      }
+      const b=poses[next-1],c=poses[next]
+      if(leapt(b,c))return b
+      const a=poses[next-2]??b,d=poses[next+1]??c,span=c.t-b.t,u=(t-b.t)/span,out={...b}
+      for(const k of curved){
+        const off=(p:Pose)=>turns.has(k)?wrapAngle(p[k]-b[k]):p[k]-b[k],to=off(c)
+        // The slopes at either end, per this span, as steep as between the poses on both sides of it.
+        const m=a===b||leapt(a,b)?to:(to-off(a))/(c.t-a.t)*span,n=d===c||leapt(c,d)?to:off(d)/(d.t-b.t)*span
+        out[k]=b[k]+u*(m+u*(3*to-2*m-n+u*(m+n-2*to)))
+      }
+      // What starts over, like the kicks of the kick-sled, does not run backwards.
+      for(const k of straight)out[k]=Math.abs(c[k]-b[k])>.5&&k==='rpm'?c[k]:b[k]+(c[k]-b[k])*u
+      return out
+    },
+  }
+}
+const leapt=(a:Pose,b:Pose)=>Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)>5+LEAP*(b.t-a.t)

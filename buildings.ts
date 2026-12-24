@@ -718,10 +718,10 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
       }
       if(i||shed)continue
       if(home&&len>5){
-        // The chimney stands by the ridge, with a hat, and a ladder leads to it from the eaves.
-        const n=row?Math.floor(len/15)+1:1
+        // The chimney stands by the ridge, with a hat, and a ladder leads to it from the eaves, at the back if the door is under them.
+        const n=row?Math.floor(len/15)+1:1,facing=front.dx*dx+front.dz*dz
         for(let k=0;k<n;k++){
-          const a=n>1?(k+.5)*len/n:len*(.36+roll(21)*.28),side=roll(22)<.5?1:-1,c=side*.25,tall=old?1.05:.8,stack=low||row?.95:.62
+          const a=n>1?(k+.5)*len/n:len*(.36+roll(21)*.28),side=Math.abs(facing)>.5?Math.sign(facing):roll(22)<.5?1:-1,c=side*.25,tall=old?1.05:.8,stack=low||row?.95:.62
           const [x,y,z]=P(a,c,top(.6)),bricks=own?.stack??(roll(23)<.55?0x8d5546:roll(23)<.8?0x55575a:0xc8c3b8),metal=bricks===0x55575a
           block(metal?'seam':'brick',bricks,[x,y,z],[dx,dz],stack,tall,.56)
           block('plain',0x4a4a49,[x,y+tall,z],[dx,dz],stack+.12,.07,.7)

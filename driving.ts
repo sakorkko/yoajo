@@ -64,14 +64,16 @@ export type Vehicle={
   broken?:boolean
   // The snowmobiles' engine speed, or how far through a kick (0-1) the kick-sled's rider is, and whether a snowmobile runs on snow or grass.
   rpm:number,soft:boolean
+  // In loose snow: how far below its top the ride is, in metres, how the rider leans (-1 left to 1 right), and how much faster the track runs than the ground, in m/s.
+  sink:number,lean:number,spin:number
   // What is left in the nitrous bottle (0-1), whether it feeds the engine now, and whether it ran dry and waits for the key to come up.
   bottle:number,boost:boolean,dry:boolean
   // Set while the ride is driven the pro way.
   pro?:Spec
 }
-export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false,bottle:1,boost:false,dry:false}
+export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false,sink:0,lean:0,spin:0,bottle:1,boost:false,dry:false}
 function rest(v:Vehicle){
-  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.clip.left=v.clip.right=0
+  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.sink=v.lean=v.spin=v.clip.left=v.clip.right=0
   v.boost=v.broken=false;v.crash=undefined
 }
 // Swaps the ride at a standstill, wherever the vehicle is.

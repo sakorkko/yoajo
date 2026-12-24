@@ -336,8 +336,6 @@ export function createTrike():RideModel{
   }
   pedal(0)
   return {
-    // Stands in until the eggs are there.
-    eggs:{load:async()=>{},left:()=>12,clear(){}},
     group,contacts:tyres(wheels,.05),setPaint(color){frame.color.set(color);frame.metalness=color===GOLD?.8:0;frame.roughness=color===GOLD?.28:.52},
     animate(v,frame){
       const {travelled,input:{gas,brake,hand,shift},honking,dt}=frame

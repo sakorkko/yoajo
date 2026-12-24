@@ -10,7 +10,7 @@ await MeshoptSimplifier.ready
 const UPPER = .25, LOWER = .225
 const WRIST = -UPPER - LOWER
 
-const { sqrt, abs, min, max, sin, cos, atan2, exp } = Math
+const { sqrt, abs, min, max, sin, cos, exp } = Math
 // Math.hypot is ten times as slow.
 const hypot = (a, b, c = 0) => sqrt(a * a + b * b + c * c)
 const clamp = t => max(0, min(1, t)), step = (a, b, t) => { const s = clamp((t - a) / (b - a)); return s * s * (3 - 2 * s) }
@@ -49,8 +49,8 @@ const grown = (f, by) => (x, y, z) => f(x, y, z) - by(x, y, z)
 const rgb = hex => [hex >> 16, hex >> 8 & 255, hex & 255].map(v => (v / 255) ** 2.2)
 const blend = (a, b, t) => a.map((v, i) => lerp(v, b[i], t))
 
-/** Skins a field with about `tris` triangles, coloured by `paint` and darker in its hollows. A fourth number of a colour is its roughness, or 0 for what shines by itself. */
-function skin(field, lo, hi, cell, tris, paint, keep = () => true) {
+/** Skins a field with about `tris` triangles, coloured by `paint`, and darker in its hollows if `worn`. A fourth number of a colour is its roughness, or 0 for what shines by itself. */
+function skin(field, lo, hi, cell, tris, paint, keep = () => true, worn = false) {
   const [nx, ny, nz] = lo.map((v, i) => Math.ceil((hi[i] - v) / cell) + 2), at = (i, j, k) => i + nx * (j + ny * k)
   const values = new Float32Array(nx * ny * nz), B = 4
   for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
@@ -79,7 +79,7 @@ function skin(field, lo, hi, cell, tris, paint, keep = () => true) {
     { const d = max(-cell, min(cell, field(...p))), g = slope(...p, cell * .5); p = p.map((v, r) => v - g[r] * d * .8) }
     const g = slope(...p, cell * .6)
     let shade = 0
-    for (let q = 1; q < 6; q++) shade += max(0, q * .006 - field(...p.map((v, r) => v + g[r] * q * .006))) / q
+    if (worn) for (let q = 1; q < 6; q++) shade += max(0, q * .006 - field(...p.map((v, r) => v + g[r] * q * .006))) / q
     const [r, s, t, rough = .8] = paint(...p, g)
     const dark = rough ? exp(-shade * 34) : 1
     ids[at(i, j, k)] = position.length / 3
@@ -116,82 +116,51 @@ function pack(index, position, look) {
 const merged = (...parts) => parts.reduce((all, p) => ({
   index: [...all.index, ...p.index.map(i => i + all.position.length / 3)], position: [...all.position, ...p.position], normal: [...all.normal, ...p.normal], color: [...all.color, ...p.color],
 }))
+const tan = rgb(0xdcab8b), rosy = rgb(0xc98270), brown = rgb(0x4a3322), black = rgb(0x17130f), lip = rgb(0xc07a68)
+const plain = (color, rough = .7) => () => [...color, rough]
 
-const tan = rgb(0xdcab8b), rosy = rgb(0xc98270), lip = rgb(0xb06a5e), brown = rgb(0x4a3322), stubble = rgb(0xa98a76)
-const wave = (x, y, z) => sin(x * 61 + sin(y * 47) * 1.7) * sin(y * 53 + 1.3 + sin(z * 41) * 1.4) * sin(z * 57 + 2.1)
+// Three plain faces to pick from: the nose's size, how thick the eyebrows are, and what else there is to see.
+const faces = {
+  dots: { nose: [.011, .0115, .013], brow: .0024 },
+  bearded: { nose: [.0125, .014, .016], brow: .0034, mouth: true, beard: true },
+  rugged: { nose: [.0165, .0225, .024], brow: .0048, mouth: true, stubble: true, whites: true },
+}
+const look = faces.bearded
 
-const EYE = [.0315, .001, .0705]
-// `open` drops the jaw, `brow` lifts the eyebrows and `wide` the eyelids, in metres.
-function face({ open, brow, wide }, tris = 3900, keep) {
-  const j = -open * .75, m = -.0685 - open * .4
-  const brows = both(chain([[.0125, .0225 + brow * 1.25, .0912], [.031, .0258 + brow * 1.05, .0855], [.0515, .0175 + brow * .55, .067]], [.0033, .0033, .0016]))
-  const lips = both(join(.003, chain([[0, m + .0052 + open * .5, .0965], [.009, m + .006 + open * .45, .095], [.0245 - open * .3, m, .0845]], [.0039, .0041, .0026]), chain([[0, m - .0058 - open * .55, .0955 - open * .15], [.012, m - .005 - open * .45, .0925 - open * .15], [.0225 - open * .3, m - .001, .0845]], [.005, .0043, .0026])))
-  const mouth = oval([0, m, .092], [.0205 - open * .25, .0008 + open * .62, .02])
-  const flesh = both(join(.016,
-    oval([0, .036, -.013], [.0755, .081, .095]), oval([0, .006, .03], [.0665, .082, .057]), oval([0, -.056 + j, .034], [.048, .046, .052]),
-    rod([.045, -.054 + j * .5, .004], [.014, -.1 + j, .066], .0165, .0125), oval([0, -.1 + j, .074], [.0155, .013, .0125]), oval([.038, -.05 + j * .5, .038], [.02, .024, .026]),
-    oval([.043, -.024, .055], [.022, .016, .023]), rod([.012, .0165, .083], [.048, .019, .064], .0105, .009), oval([0, -.064 + j * .5, .066], [.032, .029, .0285])))
-  const nose = both(join(.009, rod([0, .013, .086], [0, -.029, .1035], .0068, .0092), oval([0, -.034, .105], [.0108, .0098, .0112]), oval([.0125, -.0375, .0935], [.0075, .0075, .0105])))
-  const socket = oval([.0325, .001, .096], [.02, .0125, .0165]), lids = oval(EYE, [.0162, .0148, .0146]), gap = oval([EYE[0], .0008 + wide * .3, .087], [.0142, .0052 + wide, .02])
-  const ear = cut(.004, join(.006, oval([.079, .001, -.006], [.0075, .031, .0185], .25, -.35), oval([.0765, -.025, .003], [.006, .011, .009])), oval([.0865, .003, -.001], [.0075, .0195, .0105], .25, -.35))
-  const neck = both(join(.02, rod([0, -.05, -.024], [0, -.148, -.018], .049, .047), rod([.052, -.05, -.025], [.013, -.16, .014], .011, .012), oval([0, -.13, .017], [.011, .014, .012])))
-  let field = join(.018, flesh, neck)
-  field = join(.007, field, nose)
-  field = cut(.012, field, both(socket))
-  field = join(.0045, field, both(lids))
-  field = cut(.0022, field, both(gap))
-  field = join(.005, field, both(ear))
-  field = join(.0035, field, lips)
-  field = cut(.0025, field, mouth)
-  field = cut(.003, field, both(oval([.0062, -.0455, .0985], [.0036, .0045, .0048])))
-  field = join(.0015, field, brows)
-  const paint = (x, y, z) => {
-    const u = abs(x)
-    let c = blend(tan, rosy, .5 * exp(-(((u - .043) / .02) ** 2 + ((y + .03) / .018) ** 2)) * +(z > 0) + .4 * exp(-(((y + .034) / .012) ** 2 + (u / .015) ** 2)) * +(z > .08) + .45 * step(.074, .084, u) * +(y > -.05))
-    c = blend(c, stubble, .55 * step(-.03, -.052, y) * step(-.015, .012, z) * step(-.135, -.105, y) + .35 * step(.016, .006, u) * step(-.043, -.047, y) * step(-.064, -.058, y))
-    c = blend(c, lip, step(.0016, -.0004, lips(x, y, z)) * .65)
-    if (mouth(x, y, z) < .0008) c = blend(c, rgb(0x3a1512), z > .0885 - open ? .5 : 1)
-    if (gap(u, y, z) < .0012 && z > .07) c = blend(c, brown, .55)
-    return [...blend(c, brown, step(.0011, .0001, brows(x, y, z))), .62]
+const skull = join(.05, oval([0, .03, -.01], [.078, .084, .09]), oval([0, -.042, .014], [.06, .066, .066]))
+const bare = ({ nose: [r, s, t] }) => join(.012, skull, rod([0, -.06, -.018], [0, -.108, 0], .046, .047), oval([0, -.02, .087], [r, s, t]), both(oval([.079, -.004, -.006], [.009, .021, .014])))
+// Down from the cheeks and round the chin.
+const jaw = by => cut(.008, grown(skull, () => by), (x, y, z) => min(lerp(.012, -.037, step(0, .06, z)) - y, z + .008))
+/** The face, `caught` with its eyebrows up and its mouth a small round hole. */
+function face({ nose, brow, mouth, beard, stubble, whites }, caught, tris = 1300) {
+  const over = beard ? join(.001, skull, jaw(.009)) : stubble ? join(.001, skull, jaw(.0025)) : skull
+  // Where the face's surface is, seen from the front.
+  const on = (x, y, out = 0) => { let z = .2; for (let i = 0; i < 40; i++) z -= over(x, y, z) * .9; return [x, y, z + out] }
+  const small = (field, cell, tris, color, rough) => skin(field, [-.06, -.09, .02], [.06, .07, .13], cell, tris, plain(color, rough))
+  const parts = [skin(bare({ nose }), [-.1, -.225, -.12], [.1, .13, .13], .0036, tris, plain(tan))]
+  const lift = caught ? .011 : 0, eye = [.0295, .002]
+  if (beard) parts.push(skin(jaw(.009), [-.1, -.14, -.03], [.1, .04, .12], .0036, 420, plain(brown, .8)))
+  if (stubble) parts.push(skin(jaw(.0025), [-.1, -.14, -.03], [.1, .04, .12], .003, 420, plain(blend(tan, brown, .4), .8)))
+  if (whites) parts.push(small(both(oval(on(...eye, -.001), [.0135, .0135, .005])), .0016, 200, rgb(0xf4f0e8), .4))
+  parts.push(small(both(oval(on(...eye, whites ? .002 : 0), whites ? [.006, .0065, .0045] : [.0075, .0095, .0045])), .0013, 160, black, .35))
+  parts.push(small(both(chain([on(.0175, .025 + lift), on(.03, .0265 + lift), on(.0425, .0235 + lift)], [brow, brow, brow * .8])), .0014, 200, brown))
+  if (caught) {
+    parts.push(small(oval(on(0, -.058), [.0095, .0125, .004]), .0014, 120, rgb(0x2a0e0c)))
+    if (beard) parts.push(small(oval(on(0, -.058, -.001), [.0135, .0165, .0035]), .0016, 120, lip))
   }
-  const made = skin(field, [-.1, -.215, -.13], [.1, .13, .13], .0025, tris, paint, keep)
-  if (open < .004) return made
-  // The upper teeth, just inside.
-  return merged(made, skin(join(.001, oval([0, m + open * .46, .0745], [.0165, .0042, .0125])), [-.02, m - .01, .06], [.02, m + .02, .09], .0012, 90, () => [...rgb(0xe9e2d2), .3]))
-}
-// An eyeball in rings about where it looks, so that the iris and the pupil have clean edges.
-function eyes(up, N = 14) {
-  const rings = [[0, 0x0a0a0c], [.2, 0x0a0a0c], [.2, 0x4f7388], [.44, 0x35525f], [.44, 0xf6f3ee], [.8, 0xefe8e0], [1.25, 0xc9a99c]].filter(([a]) => N > 9 || a < .9)
-  return merged(...[-1, 1].map(s => {
-    const index = [], position = [], look = []
-    rings.forEach(([a, hex], i) => {
-      for (let q = 0; q < N; q++) {
-        const t = q / N * 2 * Math.PI, u = sin(a) * sin(t), n = [sin(a) * cos(t) - s * .05, u * cos(up) + cos(a) * sin(up), cos(a) * cos(up) - u * sin(up)]
-        position.push(...n.map((v, k) => (k ? EYE[k] : s * EYE[0]) + v * .0131)); look.push(...rgb(hex), i > 3 ? .28 : .2, ...n)
-        const v = i * N + q, w = i * N + (q + 1) % N
-        if (i) index.push(v - N, v, w, v - N, w, w - N)
-      }
-    })
-    return pack(index, position, look)
-  }))
+  else if (mouth) parts.push(small(both(chain([on(0, -.0565), on(.011, -.0555), on(.02, -.053)], [.0019, .0019, .0016])), .001, 160, beard ? lip : rgb(0x7a3f35)))
+  return merged(...parts)
 }
 
-const skull = join(.02, oval([0, .036, -.013], [.0755, .081, .095]), oval([0, .02, .02], [.066, .075, .062]))
-const thatch = (() => {
-  // Combed forward from the crown and over to one side.
-  const strands = (x, y, z) => { const a = atan2(x + .01, z + .045), r = hypot(x + .01, z + .045); return .0021 * sin(a * 26 + r * 60 + 2 * sin(y * 70)) + .0016 * sin(a * 47 - r * 45) }
-  const mass = join(.02, grown(skull, (x, y, z) => .0085 + .006 * step(.03, .1, y) + strands(x, y, z)), oval([.012, .1, .043], [.05, .021, .042], .35))
-  const line = (x, y, z) => { const u = abs(x); return -(y - lerp(.072 - 6 * u * u + .1 * x + .0025 * sin(x * 190), -.075, step(.055, -.075, z)) + .0025 * sin(z * 260)) * .8 }
-  const beard = both(rod([.075, .03, .014], [.0735, -.014, .012], .0065, .0045)), clear = both(oval([.088, 0, -.004], [.016, .036, .024], .2))
-  return join(.004, (x, y, z) => max(cut(.004, grown(mass, (x, y, z) => .4 * strands(x, y, z)), clear)(x, y, z), line(x, y, z)), beard)
-})()
-const hairs = (x, y, z) => { const a = atan2(x + .01, z + .045); return [...blend(brown, rgb(0x6d4c31), .5 + .5 * sin(a * 26 + 2 * sin(y * 70) + 60 * hypot(x + .01, z + .045))), .7] }
+// The hairline runs over the forehead, down in front of the ears, round them and low into the neck.
+const thatch = cut(.008, join(.02, grown(skull, (x, y) => .01 + .005 * step(.03, .1, y)), oval([0, .098, .03], [.055, .022, .045], .3)),
+  (x, y, z) => (y - lerp(lerp(lerp(-.062, .032, step(-.06, -.024, z)), .016, step(.014, .024, z)), .07, step(.028, .062, z))) * .8)
 // The cuff's lower edge: over the eyebrows, halfway down the ears and low in the neck.
-const brim = (y, z) => y - lerp(.047, -.022, step(.075, -.08, z))
-const beanie = (() => {
-  const ribs = (x, z) => .0013 * sin(atan2(x, z + .012) * 44), dome = join(.03, skull, oval([0, .098, -.03], [.052, .045, .062]))
-  return (x, y, z) => { const e = brim(y, z); return max(dome(x, y, z) - .0125 - .0055 * step(.05, .043, e) * step(-.004, .004, e) - ribs(x, z), -e * .95, dome(x, y, z) * -1 + .002 - .03 * step(.02, .1, e)) }
-})()
+const brim = (y, z) => y - lerp(.048, -.022, step(.075, -.08, z))
+const dome = join(.03, skull, oval([0, .085, -.02], [.066, .046, .074]))
+const cap = by => (x, y, z) => dome(x, y, z) - by
+const cuff = cut(.007, cap(.018), (x, y, z) => max(-brim(y, z), brim(y, z) - .043) * -1)
+const red = rgb(0xb3262e)
 
 const HOLD = Math.PI / 3
 // The hand hangs with its fingers down and the thumb ahead; `y` here runs from the wrist towards the fingertips.
@@ -217,12 +186,7 @@ const skinned = (x, y, z, g) => {
   const down = WRIST - y, knuckle = max(0, g[0]) * exp(-(((down - .089) / .009) ** 2))
   return [...blend(tan, rosy, .35 * knuckle + .3 * step(.1, .13, down)), .62]
 }
-// Of the townspeople peopleModel.ts wants the head as far as a hat or the hair leaves it bare, and one hand from the wrist.
-const crowd = {
-  head: () => merged(face(calm, 640, (x, y, z) => y > -.13 && y < .075 && (z > -.05 || y < -.03)), eyes(0, 6)),
-  palm: () => skin(join(.016, wrist, hands.rest), [-.075, WRIST - .19, -.07], [.06, WRIST + .03, .1], .003, 190, skinned, (x, y) => y < WRIST + .015),
-}
-const arm = name => skin(join(.02, limb, join(.016, wrist, hands[name])), [-.075, WRIST - .175, -.07], [.06, -.06, .1], .0022, 2000, skinned, (x, y) => y < -.12)
+const arm = name => skin(join(.02, limb, join(.016, wrist, hands[name])), [-.075, WRIST - .175, -.07], [.06, -.06, .1], .0022, 2000, skinned, (x, y) => y < -.12, true)
 
 const phone = (() => {
   const L = .0735, W = .0355, T = .0043, face = (l, w, r) => { const u = max(abs(l) - L + .011, 0), v = max(abs(w) - W + .011, 0); return hypot(u, v) - .011 + r }
@@ -239,55 +203,50 @@ const phone = (() => {
   })
 })
 
-// Creases across a sleeve, most of them inside the elbow, and a seam at its end.
-const creases = (y, a, deep) => deep * (exp(-(((y + UPPER) / .075) ** 2)) * 1.3 + .35) * sin(y * 175 + 2.2 * sin(a + 1) + 1.4 * sin(y * 47))
-const along = (y, z) => y * .97 - z * .24, hemmed = f => (x, y, z) => max(f(x, y, z), -.055 - along(y, z))
 const shirt = rgb(0x6f8a96), coat = rgb(0x35506e), jeans = rgb(0x2d3f5c), dark = rgb(0x232a36)
-const sleeves = {
-  shirt: () => skin(cut(.002, grown(join(.02, oval([-.01, -.01, 0], [.052, .052, .057]), rod([0, -.02, 0], [.002, -.17, .002], .056, .061)), (x, y, z) => creases(y - .16, atan2(z, x), .0022) + .0018 * step(-.152, -.155, y)), rod([0, -.168, 0], [0, -.3, 0], .055, .08)),
-    [-.09, -.19, -.09], [.09, .08, .09], .0042, 560, (x, y) => [...blend(shirt, [0, 0, 0], y > -.151 && y < -.147 ? .3 : 0), .88], (x, y, z) => y > -.171),
-  coat: () => skin(join(.012, grown(join(.03, oval([-.004, 0, 0], [.066, .064, .07]), rod([0, -.02, 0], [0, -UPPER, 0], .064, .057), rod([0, -UPPER, 0], [0, WRIST + .035, 0], .057, .046)), (x, y, z) => creases(y, atan2(z, x), .004)), rod([0, WRIST + .036, 0], [0, WRIST + .012, 0], .0405, .0385)),
-    [-.1, WRIST - .04, -.1], [.1, .1, .1], .0046, 1000, (x, y) => [...y < WRIST + .038 ? dark : coat, .85]),
+// The shoulders slope from the neck to where the sleeves begin, as wide as those are.
+const SHOULDER = [.183, .45, 0]
+const squashed = f => (x, y, z) => f(x * .64, y, z)
+const trunk = by => cut(.012, join(.07, squashed(rod([0, -.08, 0], [0, .36, .005], .106 + by, .104 + by)), both(rod([.015, .5, .008], SHOULDER, .046 + by, .049 + by))), (x, y) => y + .06)
+const ring = (y, r, thick) => (x, u, z) => { const q = hypot(x, (z - .016) * .95) - r, h = u - y + z * .3; return hypot(q, h) - thick }
+// A sleeve is turned in rings from [height, radius] pairs downwards, so that it bends evenly.
+const sleeve = (rings, color, N = 12) => {
+  const index = [], position = [], look = []
+  rings.forEach(([y, r], i) => {
+    const [p, q] = [rings[max(0, i - 1)], rings[min(rings.length - 1, i + 1)]], l = hypot(p[0] - q[0], q[1] - p[1])
+    for (let k = 0; k < N; k++) {
+      const a = k / N * 2 * Math.PI, v = i * N + k, w = i * N + (k + 1) % N, u = (p[0] - q[0]) / l
+      position.push(r * cos(a), y, r * sin(a)); look.push(...color, .85, u * cos(a), (q[1] - p[1]) / l, u * sin(a))
+      if (i) index.push(v - N, w, v, v - N, w - N, w)
+    }
+  })
+  return pack(index, position, look)
 }
-
-const fold = (x, y, z) => .0032 * sin((y * .8 - abs(x) * .9) * 95 + 3 * sin(x * 23 + 1) + 2 * sin(y * 17)) * exp(-(((y - .27) / .15) ** 2)) + .0045 * sin(y * 120 + 2.4 * sin(x * 19 + .6)) * exp(-(((y - .09) / .06) ** 2)) + .0015 * wave(x, y, z)
-const trunk = by => both(join(.05, oval([0, .02, -.002], [.156 + by, .17, .112 + by]), oval([0, .16, -.035], [.143 + by, .14, .098 + by]), oval([0, .325, -.075], [.158 + by, .15, .102 + by]), rod([.05, .468, -.113], [.17, .432, -.105], .046 + by * .6, .05 + by * .6), rod([.02, .53, -.125], [.13, .465, -.11], .042 + by * .4, .036 + by * .4), oval([0, .475, -.135], [.095 + by * .5, .062, .058 + by * .5])))
+const shoulder = r => [90, 60, 30].map(a => a * Math.PI / 180).map(a => [r * sin(a), r * cos(a)])
 const legs = both(join(.02, oval([.05, -.01, .0], [.115, .085, .11]), rod([.085, -.005, .03], [.115, -.05, .37], .079, .058), rod([.115, -.05, .37], [.12, -.3, .67], .057, .044)))
-const shoes = both(oval([.12, -.325, .72], [.045, .04, .125], -.5))
-const lower = grown(legs, (x, y, z) => .004 * sin(z * 90 + 3 * sin(x * 30)) * step(.25, .02, z) + .003 * sin(z * 140 + y * 60) * exp(-(((z - .37) / .06) ** 2)))
-const body = {
-  shirt: () => {
-    const cloth = cut(.004, grown(trunk(0), fold), oval([0, .575, -.105], [.064, .075, .072], .3))
-    // A collar folded over, open at the throat.
-    const collar = both(join(.012, chain([[0, .561, -.18], [.045, .556, -.162], [.066, .54, -.115], [.047, .508, -.05], [.024, .48, -.027]], [.009, .01, .011, .011, .009]), chain([[0, .54, -.19], [.054, .535, -.166], [.076, .518, -.112], [.06, .482, -.036], [.047, .455, -.014]], [.009, .01, .011, .011, .009]), rod([.058, .5, -.045], [.034, .468, -.02], .0115, .01), rod([.072, .53, -.115], [.052, .496, -.044], .0105, .0105)))
-    const band = (x, y, z) => max(abs(x) - .0135, y - .465, .02 - y), front = (x, y, z) => cloth(x, y, z) - .0022 * +(band(x, y, z) < 0 && z > -.06)
-    return skin(hemmed(join(.006, front, collar)), [-.27, -.1, -.24], [.27, .6, .15], .005, 2050, (x, y, z) => {
-      const button = z > -.06 && abs(x) < .0062 && abs((y - .03) % .085 - .042) < .0062
-      return [...button ? rgb(0xe8e6de) : blend(shirt, [0, 0, 0], abs(abs(x) - .0145) < .003 && z > -.06 && y < .46 ? .25 : 0), .88]
-    })
-  },
-  coat: () => {
-    // Quilted across, with a zip and a collar that stands round the neck.
-    const quilt = (x, y, z) => { const a = along(y, z) / .058; return .0085 * (sqrt(abs(sin(a * Math.PI))) - .55) * step(.5, .46, along(y, z)) + .002 * wave(x * .8, y, z) }
-    const puffed = grown(trunk(.014), quilt), around = (x, y, z) => { const q = hypot(x, (z + .108) * .95), h = y - .541 + (z + .108) * .55; return hypot(max(abs(q - .08) - .003, 0), max(abs(h) - .021, 0)) - .0125 - .0016 * sin(h * 190) }
-    const throat = (x, y, z) => max(hypot(x, (z + .108) * .95) - .066, .5 - y), zip = (x, y, z) => max(abs(x) - .007, .02 - y)
-    const cloth = cut(.004, join(.012, puffed, around), throat)
-    return skin(hemmed((x, y, z) => cloth(x, y, z) + .003 * +(zip(x, y, z) < 0 && z > -.07)), [-.29, -.1, -.26], [.29, .63, .17], .0062, 2200, (x, y, z) => [...abs(x) < .0085 && z > -.07 && y > .02 ? rgb(0x15171a) : coat, abs(x) < .0085 ? .5 : .8])
-  },
-}
-const leg = join(.02, rod([0, .02, 0], [0, -.4, .012], .083, .06), rod([0, -.4, .012], [0, -.745, -.006], .06, .053)), shoe = join(.02, oval([0, -.795, .05], [.047, .04, .125]), rod([0, -.79, -.02], [0, -.72, -.01], .042, .04))
-const standing = color => skin(join(.003, grown(leg, (x, y, z) => .0045 * sin(y * 95 + 2 * sin(atan2(z, x) + 1)) * (exp(-(((y + .69) / .07) ** 2)) + .5 * exp(-(((y + .41) / .07) ** 2)))), cut(.002, shoe, (x, y) => y + .825)), [-.1, -.84, -.1], [.1, .12, .19], .0062, 620,
-  (x, y, z) => y < -.812 ? [.5, .49, .46, .8] : shoe(x, y, z) < .003 ? [.02, .02, .022, .6] : [...color, .9])
-const seated = color => skin(join(.004, lower, shoes), [-.21, -.4, -.14], [.21, .12, .87], .0085, 600, (x, y, z) => z > .64 && shoes(x, y, z) < .004 ? [.02, .02, .022, .6] : [...color, .9])
+const leather = [.02, .02, .022, .6]
+const seated = color => merged(skin(legs, [-.21, -.4, -.14], [.21, .12, .87], .0085, 420, plain(color, .9)), skin(both(oval([.12, -.325, .72], [.045, .04, .125], -.5)), [-.21, -.45, .55], [.21, -.2, .87], .0085, 160, () => leather))
+const standing = color => merged(
+  skin(cut(.006, join(.03, rod([0, .02, 0], [0, -.4, .008], .073, .062), rod([0, -.4, .008], [0, -.8, 0], .062, .054)), (x, y) => y + .765), [-.1, -.8, -.1], [.1, .12, .1], .007, 260, plain(color, .9)),
+  skin(cut(.004, join(.03, oval([0, -.795, .045], [.048, .046, .125]), rod([0, -.79, -.02], [0, -.72, -.01], .042, .04)), (x, y) => y + .825), [-.08, -.84, -.12], [.08, -.67, .2], .006, 160, () => leather))
+const box = [[-.28, -.1, -.15], [.28, .6, .16]]
+const jacket = join(.02, trunk(.012), join(.012, ring(.55, .064, .017), ring(.575, .064, .015)))
+const zip = () => skin((x, y, z) => max(jacket(x, y, z) - .003, abs(x) - .006, .03 - z, -.05 - y, y - .58), [-.02, -.07, .02], [.02, .6, .16], .003, 90, plain(dark, .5))
 
-const calm = { open: 0, brow: 0, wide: 0 }, caught = { open: .0125, brow: .0085, wide: .0042 }
-const tufts = (x, y, z) => max(thatch(x, y, z), brim(y, z) - .008)
 /** What makes each part: its index, position, normal and colour. */
 export const parts = {
-  calm: () => merged(face(calm), eyes(0)), caught: () => merged(face(caught), eyes(.1)),
-  hair: () => skin(thatch, [-.115, -.11, -.14], [.115, .16, .12], .0026, 1600, hairs), tufts: () => skin(tufts, [-.115, -.11, -.14], [.115, .1, .12], .0026, 350, hairs),
-  beanie: () => skin(beanie, [-.12, -.05, -.15], [.12, .18, .13], .0026, 1300, (x, y, z) => [...blend(rgb(0xb3262e), rgb(0x6d1218), .35 - .35 * sin(atan2(x, z + .012) * 44)), .95]),
-  grip: () => arm('grip'), hold: () => merged(arm('hold'), phone()),
-  shirtSleeve: sleeves.shirt, coatSleeve: sleeves.coat, shirt: body.shirt, coat: body.coat, rest: () => arm('rest'),
-  ...crowd, jeans: () => seated(jeans), trousers: () => seated(dark), jeansLeg: () => standing(jeans), trousersLeg: () => standing(dark),
+  calm: () => face(look, false), caught: () => face(look, true),
+  hair: () => skin(thatch, [-.115, -.11, -.14], [.115, .16, .12], .0036, 700, plain(brown)),
+  beanie: () => merged(skin(cut(.004, cap(.012), (x, y, z) => brim(y, z) - .03), [-.12, -.05, -.15], [.12, .18, .13], .0036, 500, plain(red, .95)), skin(cuff, [-.12, -.05, -.15], [.12, .18, .13], .0036, 500, plain(blend(red, [0, 0, 0], .25), .95))),
+  grip: () => arm('grip'), hold: () => merged(arm('hold'), phone()), rest: () => arm('rest'),
+  shirtSleeve: () => sleeve([...shoulder(.05), [0, .05], [-.08, .051], [-.165, .054], [-.17, .052], [-.168, .036]], shirt),
+  coatSleeve: () => merged(sleeve([...shoulder(.06), ...[0, .08, .15, .19, .22, .25, .28, .31, .35, .39, .42].map(y => [-y, lerp(.06, .044, y / .42)])], coat), sleeve([[-.405, .04], [-.405, .047], [-.408, .049], [-.445, .046], [-.448, .044], [-.446, .03]], dark)),
+  shirt: () => skin(join(.004, trunk(0), ring(.537, .055, .01)), ...box, .0075, 700, plain(shirt, .88)),
+  coat: () => merged(skin(jacket, ...box, .0075, 800, plain(coat, .85)), zip()),
+  jeans: () => seated(jeans), trousers: () => seated(dark), jeansLeg: () => standing(jeans), trousersLeg: () => standing(dark),
+  // For the townspeople, whose colours peopleModel.ts gives.
+  head: () => merged(skin(bare(faces.dots), [-.1, -.225, -.12], [.1, .13, .13], .0055, 380, plain(tan), (x, y, z) => y > -.14 && y < .08), skin(both(oval([.0295, .002, .0725], [.0075, .0095, .006])), [-.05, -.02, .05], [.05, .02, .09], .002, 56, plain(black, .35))),
+  crop: () => skin(thatch, [-.115, -.11, -.14], [.115, .16, .12], .006, 170, plain(tan)), chin: () => skin(jaw(.01), [-.1, -.14, -.03], [.1, .04, .12], .006, 90, plain(tan)),
+  tee: () => skin(trunk(0), ...box, .009, 220, plain(tan)), parka: () => skin(trunk(.022), ...box, .009, 240, plain(tan)),
+  palm: () => skin(join(.016, wrist, hands.rest), [-.075, WRIST - .19, -.07], [.06, WRIST + .03, .1], .003, 190, skinned, (x, y) => y < WRIST + .015, true),
 }

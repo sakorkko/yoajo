@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { cameraPosition, cos, distance, dot, exp, length, mix, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { cameraPosition, cos, cross, distance, dot, exp, length, mix, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { puffs } from './puffs.js'
 import { wheelspin } from './pro.js'
 import { cover, groundHeight, ploughed } from './surfaces.js'
@@ -34,8 +34,10 @@ export function createSnowFx(scene: T.Scene) {
     const torn = texture(relief, q.mul(1.3).add(vec2(turn, turn.mul(1.7)))).r.mul(.5).add(texture(relief, q.mul(4.3).add(vec2(turn.mul(2.3), turn))).r.mul(.5))
     const body = mix(wisp, smoothstep(.34, .66, torn.add(soft.mul(.3)).sub(t.mul(.12))), heavy)
     const fade = smoothstep(0, .05, t).mul(smoothstep(.3, 1, t).oneMinus())
-    // It thins out into the snow it falls on, and right before the camera.
-    const above = smoothstep(-.25, .25, rise.add(q.y.mul(size)).add(.2)).mul(smoothstep(.7, 3.2, distance(cameraPosition, pos)).toVarying())
+    // It thins out into the snow it falls on, right before the camera, and where it would hide the vehicle from the camera.
+    const far = distance(cameraPosition, pos), sight = uTailPos.sub(cameraPosition), aside = length(cross(pos.sub(cameraPosition), sight.normalize())).div(far.max(.1))
+    const veil = smoothstep(.08, .5, aside).max(smoothstep(-.3, 1.5, far.sub(length(sight)))).mul(.78).add(.22)
+    const above = smoothstep(-.25, .25, rise.add(q.y.mul(size)).add(.2)).mul(smoothstep(.7, 3.2, far).mul(veil).toVarying())
     const delta = pos.sub(uTailPos)
     const tailGlow = exp(dot(delta, delta).mul(-.55)).mul(uTailStr).mul(night).mul(.55)
     // Lit from above, and shaded below where it is thick.

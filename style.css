@@ -101,7 +101,7 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 @media(orientation:portrait){
  .touch #camera{top:calc(var(--t) + 64px)}.touch #gps{top:calc(var(--t) + 64px)}.touch #fps{top:calc(var(--t) + 164px)}
  .touch #hud:has(#trial:not([hidden],.done)) :is(#gps,#camera){top:calc(var(--t) + 126px)}.touch #hud:has(#trial:not([hidden],.done)) #fps{top:calc(var(--t) + 226px)}
- .touch #hud #top{left:var(--l);right:var(--r);transform:none;max-width:none;flex-direction:column;align-items:center}.touch #hud:has(#runNote:not([hidden])) :is(#gps,#camera,#fps){display:none}
+ .touch #hud #top{left:var(--l);right:var(--r);transform:none;max-width:none;flex-direction:column;align-items:center}.touch #hud:has(#trial:not([hidden]) #runNote:not([hidden])) :is(#gps,#camera,#fps){display:none}
  .touch #trial.errand{gap:0 8px}.touch #trial.errand #trialTime{min-width:0;font-size:22px}
 }
 
@@ -135,9 +135,9 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #runNote{width:0;min-width:100%;margin:0;padding:4px 12px 8px;white-space:normal;line-height:1.35}#runNote b{display:block;color:var(--accent)}
 #runBar{height:5px;margin:4px 10px;border-radius:3px;background:linear-gradient(90deg,var(--accent) calc(var(--left)*100%),var(--soft) 0)}
 @media(orientation:landscape){#hud:has(#trial.errand) #top{align-items:flex-start}}
-#hud:has(#runNote:not([hidden])) #countdown{top:43%}
+#hud:has(#trial:not([hidden]) #runNote:not([hidden])) #countdown{top:43%}
 #trial.done :is(#runNote,#runBar){grid-column:1/-1}
-@media(max-height:460px){#trial.done{top:50dvh;padding:14px 22px;gap:7px}#trial.done #trialTime{font-size:42px}#countdown{top:36%}#hud:has(#runNote:not([hidden])) #countdown{top:52%}}
+@media(max-height:460px){#trial.done{top:50dvh;padding:14px 22px;gap:7px}#trial.done #trialTime{font-size:42px}#countdown{top:36%}#hud:has(#trial:not([hidden]) #runNote:not([hidden])) #countdown{top:52%}}
 
 /* The drift score. driftHud.ts sets its classes and properties. */
 #drift{--of:white;position:absolute;top:0;left:0;pointer-events:none;opacity:0;text-shadow:0 2px 8px #000b,0 0 2px #000;font:900 clamp(26px,2.6vw,40px)/1 Nunito;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--of);transition:opacity .45s}
@@ -291,7 +291,7 @@ footer{line-height:1.7}
  #go button{width:48px;height:48px}#go #resume{font-size:15px;gap:6px;padding:0 4px}
  #sky>*,#sky>label:has(select){height:70px;border-radius:20px}#sky label{padding:9px 10px}#sky b{font-size:13px}#sky svg{width:24px;height:24px}
  #cards>.panel{z-index:2;padding:10px;background:#1b1e2a;max-height:calc(100dvh - var(--t) - var(--b) - 62px - var(--gap))}
- #dock button{font-size:10px}
+ #dock,#cards>.panel{width:max(var(--side),272px)}#dock button{font-size:10px}
  #place span{height:34px;padding:0 16px}
  .tiles{grid-template-columns:repeat(3,1fr)}#settings .row{gap:6px}#settings .choice span{padding:0 9px;font-size:12px}
 }

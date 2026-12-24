@@ -44,7 +44,7 @@ export function lay(){
   openPanel();level()
   dock.scrollIntoView({block:'end'})
   const {clientWidth:w,clientHeight:h}=map,upright=getComputedStyle(cards).display!=='contents'
-  return upright?{x:.5,y:(el('where').offsetHeight+cards.offsetTop-sheet.scrollTop)/2/h}:{x:(el('ride').offsetLeft+el('ride').offsetWidth+dock.offsetLeft)/2/w,y:.5}
+  return upright?{x:.5,y:(el('where').offsetHeight+cards.offsetTop-sheet.scrollTop)/2/h}:{x:(el('ride').offsetLeft+el('ride').offsetWidth+el('sky').offsetLeft)/2/w,y:.5}
 }
 
 // The arrows by a ride's name go through all of them, and only the one the player stops at is loaded. One that is locked is a silhouette with the hint that its button gives.

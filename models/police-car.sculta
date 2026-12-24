@@ -1,0 +1,15 @@
+# uses parts/car.sculta car-estate.sculta
+# The estate as a patrol car: a blue band and the word along its sides, the word on its bonnet and tail too, and a bar of blue lamps, whose two halves policeModel.ts flashes in turn.
+def blue(m) = m | mat("police", color=(.008, .05, .27), metallic=.2, roughness=.35)
+def word(h) = text3d("POLIISI", height=h, depth=600)
+band = blue(decal(_skin, both(box(500, 4200, 105, at=(900, -40, 612))), 13) | cut(_wells) | cut(box(1300, 9000, 3000)))
+sideName = blue(decal(_skin, word(140) | align(x, center, 0) | rot(90, 0, 90) | move(700, -330, 746), 7) | add(decal(_skin, word(140) | align(x, center, 0) | rot(90, 0, -90) | move(-700, -330, 746), 7)) | cut(box(1300, 9000, 3000)))
+bonnetName = blue(decal(_skin, word(215) | align(x, center, 0) | rot(0, 0, 180) | move(0, 1560, 600), 6) | cut(box(4000, 9000, 1400)))
+tailName = blue(decal(_skin, word(62) | align(x, center, 0) | rot(90, 0, 0) | move(0, -2000, 948), 12) | intersect(box(1000, 500, 200, at=(0, -2350, 950))))
+
+barBase = trim(box(1180, 300, 34, at=(0, -420, 1515)) | bevel(vertical, 60, 2) | add(both(box(60, 160, 60, at=(500, -420, 1480)))))
+def lamp(u) = box(440, 270, 92, at=(u, -420, 1578)) | bevel(vertical, 50, 2) | bevel(top_rim, 22, 1)
+lampRight = lamp(365) | mat("blue_r", color=(.02, .09, .55), roughness=.15)
+lampLeft = lamp(-365) | mat("blue_l", color=(.02, .09, .55), roughness=.15)
+barMiddle = white(box(280, 230, 78, at=(0, -420, 1571)) | bevel(all, 14, 1))
+barName = blue(text3d("POLIISI", height=44, depth=8) | align(x, center, 0) | rot(90, 0, 0) | move(0, -534, 1550) | add(text3d("POLIISI", height=44, depth=8) | align(x, center, 0) | rot(90, 0, 180) | move(0, -306, 1550)))

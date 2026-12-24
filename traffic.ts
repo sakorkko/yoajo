@@ -90,8 +90,8 @@ function put(car:Car){
 const bodies=(car:Car):Body[]=>car.trailer?[car,car.trailer]:[car]
 const tailOf=(car:Car)=>car.trailer?car.trailer.back+car.trailer.half:car.half
 
-// Test both vehicles' longitudinal and lateral axes, retaining the shortest exit.
-function contact(v:driving.Vehicle,car:Body){
+/** Tests both vehicles' longitudinal and lateral axes, retaining the shortest exit. */
+export function contact<Met extends Pick<Body,'half'|'width'|'angle'>&{mesh:{position:{x:number,z:number}}}>(v:Pick<driving.Vehicle,'pos'|'angle'|'ride'>,car:Met){
   // The box's centre lies behind the origin when the tail is longer than the nose.
   const p=car.mesh.position,{w,nose,tail}=v.ride.box,l=(nose+tail)/2,back=(tail-nose)/2
   const dx=v.pos.x-Math.sin(v.angle)*back-p.x,dz=v.pos.z+Math.cos(v.angle)*back-p.z
@@ -125,7 +125,7 @@ export function struck({pos,angle,ride:{box:{w,nose,tail}}}:Pick<driving.Vehicle
 }
 
 // The speed that leaves room to stop or to fall in behind something `room` metres off that moves `lead` m/s the same way.
-const follow=(room:number,lead:number)=>{
+export const follow=(room:number,lead:number)=>{
   const spare=room-1.1*lead
   return spare<0?Math.max(0,room/1.1):Math.sqrt(lead*lead+5.6*spare)
 }
@@ -342,6 +342,8 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
 
   return {
     shout,addBeam,guests,
+    /** Whether nobody who looks from the camera, near `focus`, would see something come or go at a place. */
+    hides,
     reset,
     roster():VehicleKind[]{syncSeason();return town.map(c=>c.bus?'bus':c.plough?'plough':'car')},
     plough(){syncSeason();const {mesh:{position:{x,y,z}},angle,half,width}=plough;return {x,y,z,angle,half,width,active:on&&winter&&plough.plough}},

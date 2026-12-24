@@ -379,7 +379,7 @@ export function createPeople(){
   }
   return {
     people,crossing,near,
-    step(dt:number,v:Vehicle,focus:Spot,foot:Spot|undefined,cars:readonly Passing[]){
+    step(dt:number,v:Vehicle,focus:Spot,foot:Spot|undefined,cars:readonly Passing[],police:readonly Vehicle[]=[]){
       near.length=crossing.length=0
       bad=foul()
       for(const p of people){
@@ -419,6 +419,7 @@ export function createPeople(){
             else move(p,nx*Math.min(.3-d+.01,6*dt),nz*Math.min(.3-d+.01,6*dt),probe)
           }else if(!down&&p.does!=='leap')dodge(p,v)
         }
+        for(const car of police)if(!down&&p.does!=='leap'&&(p.x-car.pos.x)**2+(p.z-car.pos.z)**2<70*70)dodge(p,car)
         switch(p.does){
           case 'leap':
             fly(p,dt)

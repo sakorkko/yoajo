@@ -233,6 +233,8 @@ export function online(server:string,game:Game){
   const kept=sessionStorage.getItem('yoajo.online')
   if(isCode(kept)&&login.input.value)enter(kept)
   return {
+    /** Whether one is online, or trying to be. */
+    get on(){return !!key},
     /** Where the others are, for the maps. */
     get places(){return [...company.players.values()].filter(p=>p.placed)},
     /** To be called before each frame is made: what the player's ride did in the last one goes out, and the others are put where they are by now. Says ten times a second whether anybody is there. */

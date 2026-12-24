@@ -21,7 +21,7 @@ export const grounds={
   ice:{grip:.36,bite:9,drag:.05},
 }
 type Motion={speed:number,slip:number,angle:number,steer:number}
-type Controls={gas:boolean,brake:boolean,hand:boolean,clutch?:boolean,nos?:boolean,input:number,lift?:number,drag?:number,nudge?:number}
+type Controls={gas:boolean,brake:boolean,hand:boolean,clutch?:boolean,nos?:boolean,input:number,open?:number,press?:number,lift?:number,drag?:number,nudge?:number}
 
 // What the car carries over between steps besides its velocity: turning rate, rear wheel surface speed, felt
 // acceleration along and across the car, the driver's hands and foot, and the angle the rear tyres slide at. `crank` is
@@ -44,7 +44,7 @@ function curve(s:number,bite:number,grip:number,loose:number,slide:number){
   return Math.sign(s)*(a<Math.PI/2?peak*f:end*slide+(peak-end*slide)*(f-end)/(1-end))
 }
 
-export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas:pedal,brake,hand,clutch:foot=false,nos=false,input,lift=0,drag:extra=0,nudge=0}:Controls,dt:number){
+export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas:pedal,brake,hand,clutch:foot=false,nos=false,input,open=1,press:pressed=1,lift=0,drag:extra=0,nudge=0}:Controls,dt:number){
   const s=body,clutch=foot||hand,gas=pedal&&!clutch // the handbrake opens the clutch too
   // Anything that parks the car (a teleport, a crash) also stops its spin.
   if(!v.speed&&!v.slip){s.yaw=s.ax=s.ay=0;if(!pedal)s.wheel=s.foot=0}
@@ -66,7 +66,7 @@ export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas:pedal,brake,ha
   const fling=hand?0:tune.assist*smoothstep(-s.hands*Math.sign(s.sway),.7,.95)*smoothstep(Math.abs(s.sway),.03,.15)*smoothstep(Math.abs(v.speed),3,7)
   // With the wheel left alone outside a slide the driver wants to go straight, and lets a fishtail die out.
   const calm=hand?0:1-Math.min(1,Math.abs(s.hands)*2.5)
-  s.foot=damp(s.foot,pedal?1-Math.max(.25*smoothstep(drift,.38,.8),.92*calm*(1-held)*smoothstep(drift,.03,.2)):0,pedal?5:11,dt)
+  s.foot=damp(s.foot,pedal?(1-Math.max(.25*smoothstep(drift,.38,.8),.92*calm*(1-held)*smoothstep(drift,.03,.2)))*open:0,pedal?5:11,dt)
   // Caster: once the tail slides the front wheels swing towards where the car is going; the hands steer from there, and
   // barely wind on more lock into the slide, which would only scrub off speed.
   const sliding=x>1?smoothstep(Math.abs(Math.atan2(ry,ref)),.04,.28):0
@@ -77,9 +77,9 @@ export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas:pedal,brake,ha
 
   const cos=Math.cos(turn),sin=Math.sin(turn),leftFoot=gas&&brake&&x>.4,stopping=brake&&x>.4&&!gas||gas&&x<-.4
   const capF=grip*.97*nf,capR=grip*nr
-  const press=stopping?Math.sign(x)*Math.min(1,Math.abs(x)):0
+  const press=stopping?Math.sign(x)*Math.min(1,Math.abs(x))*(brake&&x>.4?pressed:open):0
   // Braked against the throttle, only the front slows: the weight goes to the nose and the car draws a tighter line.
-  const bitten=leftFoot?Math.min(.9,.55*tune.leftFoot)*Math.min(1,x):press*.9
+  const bitten=leftFoot?Math.min(.9,.55*tune.leftFoot)*Math.min(1,x)*pressed:press*.9
   const fl=-bitten*capF*tune.frontGrip
   const ft=-capF*curve((fy*cos-x*sin)/ref,bite,tune.frontGrip,tune.frontBreak,tune.frontSlide)*(stopping?.62:Math.sqrt(1-bitten*bitten))
   const fx=fl*cos-ft*sin,fs=fl*sin+ft*cos
@@ -89,7 +89,7 @@ export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas:pedal,brake,ha
   const slow=1-smoothstep(Math.abs(v.speed),4,11),drive=1.25+.75*(1-smoothstep(Math.abs(v.speed),4,16))
   let push=0
   if(gas&&x>=-.4)push=s.foot*(nos?1+.7*tune.nos:1)*Math.min(c.force,c.power/Math.max(1,Math.abs(s.wheel)))
-  else if(brake&&!clutch&&x<=.4&&x>-8)push=-.45*c.force
+  else if(brake&&!clutch&&x<=.4&&x>-8)push=-.45*c.force*pressed
   if(stopping)push-=press*.7*capR*tune.rearGrip
   // The wheel answers implicitly: its grip is far stiffer than a step is long.
   const inertia=c.mass*(clutch?.02:.09)

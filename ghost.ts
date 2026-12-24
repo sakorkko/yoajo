@@ -16,9 +16,18 @@ export const wrapAngle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 const round2=(n:number)=>Math.round(n*100)/100
 
 const held=['gas','brake','hand','clutch','shift'] as const
-const pack=(i:Input)=>String.fromCharCode(48+held.reduce((bits,key,n)=>bits|Number(i[key])<<n,(Math.sign(i.steer)+1)<<5))
+// Keys go as they always have, below GRADUAL. A stick, a thumb or a trigger lies above it: the pedals in sevenths and the steering in fifteenths.
+const GRADUAL=256
+const sevenths=(on:boolean,far=1)=>on?Math.max(1,Math.round(far*7)):0
+const pack=(i:Input)=>String.fromCharCode(i.steer%1||(i.open??1)<1||(i.press??1)<1?
+  GRADUAL+(Number(i.hand)|Number(i.clutch)<<1|Number(i.shift)<<2|Math.round(i.steer*15)+15<<3|sevenths(i.gas,i.open)<<8|sevenths(i.brake,i.press)<<11):
+  48+held.reduce((bits,key,n)=>bits|Number(i[key])<<n,(Math.sign(i.steer)+1)<<5))
 function unpack(keys:string,n:number):Input{
-  const bits=keys.charCodeAt(n)-48,on=(n:number)=>!!(bits>>n&1)
+  const code=keys.charCodeAt(n),gradual=code>=GRADUAL,bits=code-(gradual?GRADUAL:48),on=(n:number)=>!!(bits>>n&1)
+  if(gradual){
+    const open=bits>>8&7,press=bits>>11
+    return {hand:on(0),clutch:on(1),shift:on(2),steer:((bits>>3&31)-15)/15,gas:!!open,brake:!!press,open:open/7,press:press/7}
+  }
   return {gas:on(0),brake:on(1),hand:on(2),clutch:on(3),shift:on(4),steer:(bits>>5)-1}
 }
 

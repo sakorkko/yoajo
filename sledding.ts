@@ -63,16 +63,16 @@ export function heave(v:Pick<Vehicle,'angle'>,turn:number){v.angle+=turn;felt.ho
 const cosOf=(...rises:number[])=>1/Math.hypot(1,...rises)
 
 // In the air the throttle lifts the nose and the brake drops it. Else it follows the arc, and the ground as it comes near.
-function soar(v:Vehicle,dt:number,{gas,brake,hand,steer,shift,clutch}:Input){
+function soar(v:Vehicle,dt:number,{gas,brake,hand,steer,shift,clutch,open=1,press=1}:Input){
   if(v.loose)v.heft=damp(v.heft,Number(clutch)-Number(shift),7,dt)
   const {pos:p,angle}=v,[up,side]=slopes(v),falling=v.vy,going=Math.max(8,Math.abs(v.speed))
   const near=falling<0?1-smoothstep(p.y-groundHeight(p.x,p.z,p.y),.5,5):0
   const aim=lerp(Math.atan(falling/going)*.6,Math.atan(up),near)
-  felt.tumble=damp(felt.tumble,(gas?.9:0)-(brake||hand?1.5:0)+1.1*v.heft+clamp((aim-v.pitch)*(gas||brake||hand?.8:2.2),-1.6,1.6),5,dt)
+  felt.tumble=damp(felt.tumble,(gas?.9*open:0)-(hand?1.5:brake?1.5*press:0)+1.1*v.heft+clamp((aim-v.pitch)*(gas||brake||hand?.8:2.2),-1.6,1.6),5,dt)
   v.pitch=clamp(v.pitch+felt.tumble*dt,-1.1,1.1)
   v.roll=damp(v.roll,lerp(-steer*.22,Math.atan(side),near),3,dt)
   v.lean=damp(v.lean,steer,4,dt);v.steer=damp(v.steer,steer,8,dt)
-  v.spin=damp(v.spin,gas?18:0,4,dt);v.lift=damp(v.lift,0,6,dt)
+  v.spin=damp(v.spin,gas?18*open:0,4,dt);v.lift=damp(v.lift,0,6,dt)
   v.rpm=damp(v.rpm,gas?1:.45,8,dt)
   // The rider's weight turns it a little, on an unchanged course.
   const yaw=v.steer*.55*dt
@@ -93,7 +93,7 @@ function soar(v:Vehicle,dt:number,{gas,brake,hand,steer,shift,clutch}:Input){
 /** Advances a snowmobile, as rides.ts' `Ride.step`. */
 export function carve(v:Vehicle,dt:number,input:Input){
   if(v.airborne)return soar(v,dt,input)
-  const {gas,brake,hand,steer,shift,clutch}=input,angle=v.angle
+  const {gas,brake,hand,steer,shift,clutch,open=1,press=1}=input,angle=v.angle
   const kind=cover(v.pos.x,v.pos.z,v.pos.y),build=v.ride.sled!,pro=v.loose,snap=pro?.snap??1,snow=snowAhead(v,pro&&brake&&v.speed<=.1?-1:undefined),ground=grounds[kind==='solid'||kind==='road'?winter?'road':'bare':kind]
   v.soft=kind==='snow'||kind==='grass'
   // On the pro way Shift throws the rider's weight forward and Ctrl back, and either also to the side steered to.
@@ -110,14 +110,15 @@ export function carve(v:Vehicle,dt:number,input:Input){
   const deep=smoothstep(powder,.03,.35),{power,weight}=sledTune
   const [up,side]=slopes(v)
   felt.up=damp(felt.up,up,14,dt);felt.side=damp(felt.side,side,14,dt)
-  const press=G*cosOf(felt.up,felt.side)
+  const weighs=G*cosOf(felt.up,felt.side)
 
   // Along and across the sled, forwards and to the right.
   let x=v.speed*Math.cos(v.slip),y=-v.speed*Math.sin(v.slip)
   const speed=Math.abs(v.speed),slow=1/(1+(speed/(pro?4:3.5))**2),drive=hand?0:brake?(x>.1?0:-1):gas?1:pro&&felt.thumb>.15&&(felt.way>0||x<=.1)?felt.way:0
   // Keys are all or nothing, so on the pro way the thumb comes down and up slowly at a crawl, and tapping keeps it halfway.
   if(drive&&drive!==felt.way)felt.thumb=0
-  const pressed=gas||brake,thumb=pro?felt.thumb=damp(felt.thumb,Number(pressed),lerp(pressed?12:8,pressed?3:2.6,slow)*snap,dt):1
+  // A trigger says by itself how far, and the thumb follows it at once.
+  const pressed=gas||brake,far=brake?press:open,thumb=pro?felt.thumb=damp(felt.thumb,Number(pressed)*far,(pressed&&(brake?input.press:input.open)!==undefined?12:lerp(pressed?12:8,pressed?3:2.6,slow))*snap,dt):far
 
   // Stuck snow gives way in the end: the track packs a floor under itself, faster when rocked to and fro or with the
   // rider's weight thrown about. Moving on, it comes to loose snow again.
@@ -131,7 +132,7 @@ export function carve(v:Vehicle,dt:number,input:Input){
 
   // The engine's torque and power against the hold of the track, which spins with what is left.
   const grip=pro?lerp(pro.fast,pro.slow,slow)*(1+.22*back*slow)*(1-.34*Math.min(1.8,light))*(1-(.36*Math.min(1,powder/1.1)+.3*clamp(v.spin/12,0,1))*deep*slow*(1-free))*(1+.6*free*slow*deep)*(1-(drive<0?.45:.74)*hung):1-.4*felt.dig*deep*smoothstep(powder,.4,1.1)
-  const hold=press*ground.pull*grip,strength=230*build.power*power/weight*(pro?.power??1)*thumb
+  const hold=weighs*ground.pull*grip,strength=230*build.power*power/weight*(pro?.power??1)*thumb
   let push=0
   if(drive>0){
     const most=15*build.torque*power/weight*(pro?.power??1)*thumb,wants=Math.min(most,strength/Math.max(4,x+v.spin))
@@ -172,7 +173,7 @@ export function carve(v:Vehicle,dt:number,input:Input){
   const wading=((pro?6*settles:10*sink)+Math.min(1.1,.25+.7*powder)*(1.2+.15*speed)+(pro?0:3*slow*smoothstep(powder,.8,1.4)))*(1-.65*felt.firm)*(x<0?.5:1)*(1-.3*v.lift)*(1-.75*free)*deep
     +pit*(drive<0?5:12)*(1-.85*free)+fore*deep*(1-light)*(.5+.13*speed)*(1-smoothstep(felt.up,.1,.3))
   const braking=hand||brake&&x>.1
-  const drag=ground.roll+speed*speed*ground.air+wading+(drive||x<0?0:.9)+Math.max(0,-x-6)*1.5+(braking?hold*(hand?.75:.9):0)
+  const drag=ground.roll+speed*speed*ground.air+wading+(drive||x<0?0:.9)+Math.max(0,-x-6)*1.5+(braking?hold*(hand?.75:.9*press):0)
   x+=(push-G*felt.up*cosOf(felt.up))*dt
   // The locked track of the handbrake slides whichever way the sled goes, and holds that back as a whole.
   if(!hand)x-=Math.sign(x)*Math.min(Math.abs(x),drag*dt)
@@ -184,7 +185,7 @@ export function carve(v:Vehicle,dt:number,input:Input){
   v.lift=damp(v.lift,(pro?clutch&&!shift:shift)&&drive>0?smoothstep(x,.5,6/snap)*(1-Math.min(1,Math.abs(v.steer)*1.4)):0,6*snap,dt)
   const steep=Math.abs(felt.side),uphill=v.lean*Math.sign(felt.side),leaned=Math.abs(v.lean)
   const spinning=clamp(v.spin/16,0,1)*(1-.7*deep)
-  const edge=press*ground.edge*sledTune.slide*(1+.35*Math.max(0,leaned-.6)*(1+deep))*(hand?.42:1)*(1-.3*spinning)
+  const edge=weighs*ground.edge*sledTune.slide*(1+.35*Math.max(0,leaned-.6)*(1+deep))*(hand?.42:1)*(1-.3*spinning)
     *(1-clamp((steep-(pro?.2:.3))*(pro?1.5:1.1)*(1-uphill),0,.6))
 
   // The skis turn it by the weight on them. Power takes that off them on hard ground, and a lifted throttle puts it back.

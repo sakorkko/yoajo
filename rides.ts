@@ -15,7 +15,8 @@ import {cover,groundHeight,inside} from './surfaces.js'
 // it is. Lengths are metres from the ride's origin; rideModel.ts describes the visible half.
 const {clamp,damp,smoothstep}=MathUtils
 
-export type Input={gas:boolean,brake:boolean,hand:boolean,clutch:boolean,steer:number,shift:boolean}
+/** A key holds a pedal all the way down. A gamepad's trigger says how far, over 0 to 1: `open` for the gas and `press` for the brake, 1 if left out. */
+export type Input={gas:boolean,brake:boolean,hand:boolean,clutch:boolean,steer:number,shift:boolean,open?:number,press?:number}
 export const coast:Input={gas:false,brake:false,hand:false,clutch:false,steer:0,shift:false}
 
 type Spray={rate:number,gas:number,back:number,kick:number,fan:number,lift:number,wide:number,life:number,size:number,alpha:number,tail:readonly [y:number,z:number]}
@@ -122,9 +123,9 @@ function clip(v:Vehicle,speed:number,{left:inside}:Snow,{hw,front}:Motor){
   return Math.max(left,right)*(1.35+speed*.18)
 }
 
-const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand,shift},{speed,grass,snow,ice,slide,combo,steering})=>{
+const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand,shift,open=1,press=1},{speed,grass,snow,ice,slide,combo,steering})=>{
   const rough=m.rough??1,bankDrag=clip(v,speed,snow,m)*rough
-  const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:m.push-speed*m.fade+(v.boost?6:0)):0
+  const push=brake?(v.speed>0?-17:-5)*press:gas?(v.speed<0?15:m.push-speed*m.fade+(v.boost?6:0))*open:0
   const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
   const drag=(hand?handDrag:.84)+speed*speed*m.air+(grass?1.2+speed*.19:0)*rough+bankDrag+wade(snow.powder,speed,m.push,brake&&v.speed<.4,rough)
   v.speed=clamp(v.speed+push*(ice?.45:1)*dt,-9,75)
@@ -134,8 +135,8 @@ const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand,shift},{speed,grass,snow,ice,s
     steering*Math.min(ice?.4:.2,speed*(grass?.012:ice?.02:.004))]
 }
 
-const pedals:Roll=(v,dt,{gas,brake,hand},{speed,grass,snow:{powder},slide,combo,steering})=>{
-  const effort=brake?(v.speed>0?-5:-2):gas?2.45:0
+const pedals:Roll=(v,dt,{gas,brake,hand,open=1,press=1},{speed,grass,snow:{powder},slide,combo,steering})=>{
+  const effort=brake?(v.speed>0?-5:-2)*press:gas?2.45*open:0
   const resistance=.15+speed*speed*.023+(grass?.7:0)+Math.min(1.35,powder*2)*(brake&&v.speed<.4?.4:1)
   v.speed=Math.max(-2,v.speed+effort*dt)
   v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),dt*(hand&&!combo?5:resistance+slide*.6))
@@ -145,11 +146,11 @@ const pedals:Roll=(v,dt,{gas,brake,hand},{speed,grass,snow:{powder},slide,combo,
 // The kick-sled's rider pushes during the first `KICK` of each kick and glides through the rest. What the runners run on
 // sets how freely: `still` and `fast` are the drag at a standstill and what it gains with the square of the speed.
 export const KICK=.4
-const kicks:Roll=(v,dt,{gas,brake,hand,shift},{speed,grass,snow:{powder},ice,slide,steering})=>{
+const kicks:Roll=(v,dt,{gas,brake,hand,shift,open=1,press=1},{speed,grass,snow:{powder},ice,slide,steering})=>{
   const [still,fast,top]=ice?[.1,.002,8.1]:grass?[1.1+Math.min(.4,powder*.5),.1,6]:winter?[.22,.012,6]:[.9,.1,6]
   const pushing=gas&&!brake&&!hand,hurry=shift?1.25:1
   if(pushing||v.rpm){const next=v.rpm+dt*(.85+.06*speed)*hurry;v.rpm=next<1?next:pushing?next-1:0}
-  const push=brake?(v.speed>0?-3:v.speed>-1?-2:0):pushing&&v.rpm<KICK?1.8/KICK*hurry*Math.max(0,1-v.speed/(top*hurry)):0
+  const push=brake?(v.speed>0?-3:v.speed>-1?-2:0)*press:pushing&&v.rpm<KICK?1.8/KICK*hurry*Math.max(0,1-v.speed/(top*hurry))*open:0
   v.speed+=push*dt
   v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),(still+speed*speed*fast+(hand?ice?1.7:3.6:0))*dt)
   return [steering*Math.sign(v.speed)*Math.min(speed*.55,1.7)*(1+slide*.5),steering*Math.min(ice?.4:.1,speed*(ice?.07:.02))]
@@ -178,7 +179,7 @@ function motorised(m:Motor,limit:number):Ride['step']{
     }
     if(v.ride.nos)inject(v,dt,i)
     // With the clutch in, the engine revs by itself and the wheels roll.
-    if(freed(v,i)){const {gear,span}=inGear(v,true);felt.crank=damp(felt.crank,i.gas?(gear*span+5)/3.6:0,i.gas?6:3,dt)}
+    if(freed(v,i)){const {gear,span}=inGear(v,true);felt.crank=damp(felt.crank,i.gas?(gear*span+5)/3.6*(i.open??1):0,i.gas?6:3,dt)}
     else if(!v.pro)felt.crank=Math.abs(v.speed)
     const step=v.pro?pro(v,v.pro,dt,i,m):easy(v,dt,i.clutch?{...i,gas:false,brake:i.brake&&v.speed>0}:i)
     if(i.hand)v.knocked=false
@@ -204,8 +205,8 @@ function pro(v:Vehicle,spec:Spec,dt:number,i:Input,m:Motor){
   return step
 }
 
-function fly(v:Vehicle,dt:number,{gas,brake,hand,steer,shift}:Input){
-  const p=v.pos,forward=Number(gas)-Number(brake),climb=Number(hand)-Number(shift)
+function fly(v:Vehicle,dt:number,{gas,brake,hand,steer,shift,open=1,press=1}:Input){
+  const p=v.pos,forward=Number(gas)*open-Number(brake)*press,climb=Number(hand)-Number(shift)
   v.steer=damp(v.steer,steer,6,dt)
   v.angle+=v.steer*dt*1.35
   v.speed=damp(v.speed,forward*(forward>0?42:19)*Math.min(1,v.height),forward?1.1:2.6,dt)

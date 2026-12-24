@@ -47,27 +47,16 @@ export function lay(){
   return upright?{x:.5,y:(el('where').offsetHeight+cards.offsetTop-sheet.scrollTop)/2/h}:{x:(el('ride').offsetLeft+el('ride').offsetWidth+el('sky').offsetLeft)/2/w,y:.5}
 }
 
-// The arrows by a ride's name go through all of them, and only the one the player stops at is loaded. One that is locked is a silhouette with the hint that its button gives.
-const rides=[...el('rides').children] as HTMLElement[],card=el('ride'),picture=el('tune').querySelector('img')!,paint=el('tune').querySelector('i')!
-const painted=['coupe','w124','felicia','trike']
-let shown='',settling=0
-function draw(name:string,label:string){
-  shown=name;card.classList.toggle('locked',!!el(name)?.classList.contains('locked'))
-  for(const title of document.querySelectorAll('.name h2'))title.textContent=label
+const picture=el('tune').querySelector('img')!,paint=el('tune').querySelector('i')!,painted=['coupe','w124','felicia','trike']
+/** Shows what the player rides on its card, by its name in rides.ts and as it is called. */
+export function showRide(name:string,label:string){
+  document.querySelector('.name h2')!.textContent=label
   picture.hidden=!el(name)
   if(!picture.hidden)picture.src=`./rides/${name}.webp`
   paint.hidden=!painted.includes(name)
   paint.style.maskImage=paint.style.webkitMaskImage=`url(./rides/${name}-paint.webp)`
 }
-/** Shows what the player rides on the cards, by its name in rides.ts and as it is called. */
-export function showRide(name:string,label:string){clearTimeout(settling);draw(name,label)}
 export const showPaint=(color:string)=>{paint.style.backgroundColor=`color-mix(in srgb,${color} 76%,white)`}
-for(const arrow of document.querySelectorAll<HTMLElement>('[data-turn]'))arrow.onclick=()=>{
-  const {length}=rides,at=rides.findIndex(ride=>ride.id===shown),next=rides[(at+Number(arrow.dataset.turn)+length)%length]
-  clearTimeout(settling);draw(next.id,next.textContent!)
-  if(next.classList.contains('locked'))next.click()
-  else settling=window.setTimeout(()=>next.click(),350)
-}
 
 /** Names an element that shows only an icon. */
 export function name(e:HTMLElement,key:Key){e.dataset.i18nAria=e.dataset.i18nTitle=key;apply(e.parentElement!)}

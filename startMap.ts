@@ -3,6 +3,7 @@
 // takeOff() hands it to arrival.ts, which dives from the very view it has come to.
 
 import {fell,onFell} from './fell.js'
+import {unit} from './phone.js'
 import {kept} from './saves.js'
 
 /** The satellite square in public/space that ends in -2: its west and north edge and its width in metres. */
@@ -43,7 +44,7 @@ function add<E extends HTMLElement>(el:E,x:number,z:number,metres:number){
 function mark({x,z,angle}:{x:number,z:number,angle:number}){
   const el=add(document.createElement('canvas'),0,0,1),c=el.getContext('2d')!
   el.width=el.height=128;marked=true
-  el.style.transform=`translate(${x}px,${z}px) rotate(${angle}rad) scale(${.5/scale()}) translate(-64px,-64px)`
+  el.style.transform=`translate(${x}px,${z}px) rotate(${angle}rad) scale(${.5*unit()/scale()}) translate(-64px,-64px)`
   c.translate(64,64);c.scale(2,2)
   c.beginPath();c.moveTo(0,-24);c.lineTo(17,17);c.lineTo(0,11);c.lineTo(-17,17);c.closePath()
   c.lineWidth=6;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ff418b';c.fill()

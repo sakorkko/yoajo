@@ -34,8 +34,6 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
 <symbol id="i-out" viewBox="0 0 24 24"><path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M10 12h10.5m-4-4 4 4-4 4"/></symbol>
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 14.5l6-6 6 6"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
-<symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
-<symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 <symbol id="i-winter" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></symbol>
 <symbol id="i-summer" viewBox="0 0 24 24"><path d="M5 19C5 9 11 5 20 4c0 9-4 15-13 14M5 20c1-5 4-8 9-10"/></symbol>
@@ -128,14 +126,13 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
     </div>
     <div id="sky">
       <fieldset id="season" class="next" aria-label="Vuodenaika" data-i18n-aria="season"><label><input type="radio" name="season"><svg><use href="#i-winter"/></svg><b data-i18n="winter">Talvi</b></label><label><input type="radio" name="season"><svg><use href="#i-summer"/></svg><b data-i18n="summer">Kesä</b></label></fieldset>
-      <fieldset id="daytime" class="next" aria-label="Vuorokaudenaika" data-i18n-aria="daytime"><label><input type="radio" name="daytime"><svg><use href="#i-night"/></svg><b data-i18n="night">Yö</b></label><label><input type="radio" name="daytime"><svg><use href="#i-evening"/></svg><b data-i18n="evening">Ilta</b></label><label><input type="radio" name="daytime"><svg><use href="#i-day"/></svg><b data-i18n="day">Päivä</b></label></fieldset>
+      <fieldset id="daytime" class="next" aria-label="Vuorokaudenaika" data-i18n-aria="daytime"><label><input type="radio" name="daytime"><svg><use href="#i-night"/></svg><b data-i18n="night">Yö</b></label><label><input type="radio" name="daytime"><svg><use href="#i-evening"/></svg><b data-i18n="evening">Ilta</b></label><label><input type="radio" name="daytime"><svg><use href="#i-day"/></svg><b data-i18n="day">Päivä</b></label><label><input type="radio" name="daytime"><svg><use href="#i-changing"/></svg><b data-i18n="dayCycle">Vuorokausi</b></label></fieldset>
       <label><svg><use href="#i-clear"/></svg><b></b><select id="weather" aria-label="Sää" data-i18n-aria="weather"></select></label>
     </div>
     <div id="ride">
       <fieldset id="mode" class="choice" aria-label="Pelitapa" data-i18n-aria="mode"><label><input type="radio" name="mode"><span data-i18n="freePlay">Vapaa ajo</span></label><label><input type="radio" name="mode"><span data-i18n="story">Tarina</span></label></fieldset>
       <button id="tune" title="Talli (G)" aria-label="Talli" data-i18n-title="garageTitle" data-i18n-aria="garage"><img alt=""><i></i></button>
-      <div class="name"><button data-turn="-1" aria-label="Edellinen kulkupeli" data-i18n-aria="previousRide"><svg><use href="#i-left"/></svg></button><h2></h2><button data-turn="1" aria-label="Seuraava kulkupeli" data-i18n-aria="nextRide"><svg><use href="#i-right"/></svg></button></div>
-      <p class="finding"></p>
+      <div class="name"><h2></h2><button id="swap" data-i18n="changeRide">Vaihda ajoneuvo</button></div>
     </div>
     <div id="dock">
       <button id="toCompany" data-panel="company" aria-expanded="false" hidden><svg><use href="#i-people"/></svg><span data-i18n="company">Verkossa</span><b></b></button>
@@ -180,7 +177,6 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
   </div></div>
 </dialog>
 <section id="garage" hidden aria-label="Talli" data-i18n-aria="garage">
-  <div class="name"><button data-turn="-1" aria-label="Edellinen kulkupeli" data-i18n-aria="previousRide"><svg><use href="#i-left"/></svg></button><h2></h2><button data-turn="1" aria-label="Seuraava kulkupeli" data-i18n-aria="nextRide"><svg><use href="#i-right"/></svg></button></div>
   <div id="rides">
     <button id="coupe" title="Nissan Skyline GT-R (BNR32)"><img src="./rides/coupe.webp" alt=""><span>Skyline R32</span></button>
     <button id="w124"><img src="./rides/w124.webp" alt=""><span>W124</span></button>

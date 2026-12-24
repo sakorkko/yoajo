@@ -1,6 +1,6 @@
 import './online.css'
 import {pickWeather,pickedWeather,weatherNow} from './atmosphere.js'
-import {setTime,time} from './daytime.js'
+import {cycle,cycling,setTime,time} from './daytime.js'
 import {apply,put,t,type Key} from './i18n.js'
 import {others,tint,type Stage} from './others.js'
 import {ownPlate} from './plate.js'
@@ -107,20 +107,21 @@ export function online(server:string,game:Game){
   }
 
   const world=():World=>({winter,deep:thick>1,time,weather:weatherNow()})
-  // What the player had before, with no weather if it changes by itself.
-  type Own=Omit<World,'weather'>&{weather:World['weather']|null}
+  // What the player had before, with no weather or time if that changes by itself.
+  type Own=Omit<World,'weather'|'time'>&{weather:World['weather']|null,time:World['time']|null}
   let own:Own|undefined
   function setWorld(to:Own){
     // The others' world is not what the player chose for their own drives.
-    const kept=['season','time','weather','snow'].map(name=>['yoajo.'+name,localStorage.getItem('yoajo.'+name)] as const)
+    const kept=['season','time','cycle','weather','snow'].map(name=>['yoajo.'+name,localStorage.getItem('yoajo.'+name)] as const)
     game.film(4)
     if(to.winter!==winter)game.setSeason(to.winter)
     if(to.deep!==thick>1)setThick(to.deep)
-    if(to.time!==time){setTime(to.time);game.repicture()}
+    if(!to.time)cycle()
+    else if(to.time!==time){setTime(to.time);game.repicture()}
     if(to.weather!==pickedWeather())pickWeather(to.weather)
     for(const [name,value] of kept)if(value===null)localStorage.removeItem(name);else localStorage.setItem(name,value)
     const tick=(id:string,at:number)=>{document.querySelectorAll<HTMLInputElement>(`#${id} input`)[at].checked=true}
-    tick('season',+!to.winter);tick('daytime',TIMES.indexOf(to.time))
+    tick('season',+!to.winter);tick('daytime',cycling?TIMES.length:TIMES.indexOf(time))
     document.querySelector<HTMLInputElement>('#moreSnow input')!.checked=to.deep
     document.querySelector<HTMLSelectElement>('#weather')!.value=to.weather??''
     showWeather()
@@ -146,7 +147,7 @@ export function online(server:string,game:Game){
     }else if(news.is==='join'){company.join(news);line(news.id,news.name)}
     else{
       id=news.id;tries=0;status=undefined
-      own??={...world(),weather:pickedWeather()};share(news.world)
+      own??={...world(),weather:pickedWeather(),time:cycling?null:time};share(news.world)
       news.players.forEach(company.join)
     }
     refresh()

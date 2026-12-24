@@ -7,7 +7,7 @@ import {loadCar,models} from './models.js'
 import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,footing,onDeck,onVerge} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setThick,setWinter,snow,thick,winter} from './season.js'
-import {burning,daylight,fadeAll,night,setTime,time,times} from './daytime.js'
+import {burning,cycle,cycling,daylight,fadeAll,night,setTime,time,times} from './daytime.js'
 import {cut,filming,roll} from './timelapse.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
@@ -29,7 +29,7 @@ import {coach,playableBus} from './bus.js'
 import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
-import {large,phone} from './phone.js'
+import {large,phone,unit} from './phone.js'
 import {deaths,survived} from './guard.js'
 import {createMode} from './mode.js'
 import {createThumbs} from './thumbs.js'
@@ -604,7 +604,8 @@ async function selectRide(name:GarageName){
 // Paints that open once a secret has been found or an errand won. garage.ts says what opens the rides.
 const paintSecrets:Partial<Record<Key,Opener>>={Iris:'disco',Pacific:'bath',Arctic:'fisher',Cherry:'santa',Citrus:'duck',Lagoon:'monster',Graphite:'ufo',Gold:'gnomes',Lager:'errand7'}
 function hint(secret?:Opener){
-  for(const e of document.querySelectorAll<HTMLElement>('.finding'))switch(secret){
+  const e=el('finding')
+  switch(secret){
     case undefined:put(e,'findOut');break
     case 'gnomes':put(e,'find:gnomes',gnomesFound(),GNOMES);break
     case 'errand1':case 'errand2':case 'errand3':case 'errand4':case 'errand5':case 'errand6':case 'errand7':put(e,'errandHint',secret.slice(-1),t(secret));break
@@ -931,7 +932,7 @@ function palette(id:string,colors:[Key,string][],pick:(color:string)=>void,key:(
 }
 // Each ride keeps its own colour. The Felicia starts out red, the others in the colour they once shared.
 repaint=palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#cc0a0c'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD],['Lager','#a34a08']],setPaint,()=>`paint.${current.name}`,()=>current.name==='felicia'?'Cherry':kept('paint'))
-el('tune').onclick=el('done').onclick=()=>mode.toggle('garage')
+el('tune').onclick=el('swap').onclick=el('done').onclick=()=>mode.toggle('garage')
 el('startOver').onclick=startOver
 
 const shownArea={...region},area=shownArea
@@ -1027,7 +1028,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
   const p=walker.active?walker.pos:v.pos,heading=walker.active?walker.yaw:v.angle
   if(canvas===atlas)aimed=target
   // Lettering and marks are sized by `scale`, in screen pixels.
-  const px=full?sharp():1,scale=full?w/area.w/px:radarScale
+  const px=full?sharp()*unit():1,scale=full?w/area.w/px:radarScale
   c.save()
   if(full){
     c.scale(scale*px,scale*px);c.translate(-area.x,-area.z)
@@ -1186,7 +1187,7 @@ function mapPointer(e:MouseEvent){
   if(closed){put(help,'closed');drawMap(atlas,true);return}
   if(high){pickFell(x,z,e.type==='click');return}
   // Fourteen pixels are close to a road.
-  const dest=pull(x,z,14*area.w/r.width),{street}=dest.road,spot=dest.free?clearing(dest.x,dest.z,street.angle,v):dest
+  const dest=pull(x,z,14*unit()*area.w/r.width),{street}=dest.road,spot=dest.free?clearing(dest.x,dest.z,street.angle,v):dest
   if(!spot){atlas.classList.add('closed');put(help,'closed');drawMap(atlas,true);return}
   // Nobody is taken to the Lynx: one drives or flies there.
   if(lynx.home&&Math.hypot(dest.x-lynx.pos.x,dest.z-lynx.pos.z)<2000){
@@ -1248,7 +1249,7 @@ setting('place',!high,tervola=>{
   turnMap(true)
   showRound(fell.x+fell.w/2,fell.z+fell.h/2,Math.max(fell.w*1.06,fell.h*1.12*atlas.width/atlas.height))
 })
-el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=times[i]===time;input.onchange=()=>{film(4);setTime(times[i]);repicture()}})
+el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=i===(cycling?times.length:times.indexOf(time));input.onchange=()=>{if(!times[i]){cycle();return}film(4);setTime(times[i]);repicture()}})
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
 // The menu's map shows the town first, so its pictures are made once the player has landed.
 const readyMap=setInterval(()=>{if(arrival.on||mode.open||high)return;clearInterval(readyMap);land.gather(bounds).catch(console.error)},1000)
@@ -1460,7 +1461,7 @@ function render(dt:number){
   if(!posing)trial.update(tuning&&played?0:dt,v,input,camera)
   const locked=!!trial.target()||errand.busy
   if(locked!==trialLocked){trialLocked=locked;photoBtn.disabled=locked}
-  const score=still?undefined:scoreDrift(dt,v,camera,!!trial.target()||replaying||abduction.dead)
+  const score=still?undefined:scoreDrift(dt,v,!!trial.target()||replaying||abduction.dead)
   if(!posing){
     // Only what is drifted on the ice counts for an errand.
     const {x,y,z}=v.pos,{banked,pot}=score&&cover(x,z,y)==='ice'?score:{banked:0,pot:0}
@@ -1541,7 +1542,7 @@ function render(dt:number){
   sky.sun.position.copy(focus).add(sunward.copy(sky.offset))
   const contacts=model.contacts()
   const skidding=v.ride.smokes&&mounted&&!still&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
-  lightning(dt,camera);sky.update(camera,dt);heave();carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
+  lightning(dt,camera);const hour=time;sky.update(camera,dt);if(time!==hour)repicture();heave();carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
   if(asleep&&fellLand)for(const live of fellLife)live(dt,camera.position)
   if(!asleep){drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,graphics.weather==='light')}
   if(!still&&!asleep){secrets(dt);hearTrains(dt,camera)}

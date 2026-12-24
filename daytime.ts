@@ -13,7 +13,7 @@ const saved=localStorage.getItem('yoajo.time')
 export let time:Time=saved==='kaamos'?'evening':times.find(t=>t===saved)??'night'
 /** How much of each time of day there is now, of 1 in all. */
 export const share={night:0,evening:0,day:0,[time]:1}
-const HOURS={night:0,day:1,evening:2}
+const HOURS={night:0,day:1,evening:2},NEXT={night:'day',day:'evening',evening:'night'} as const
 /** What the time is, from 0 at night over 1 by day and 2 in the evening to 3, the next night. */
 export let clock=HOURS[time]
 /** 1 while the sky and its light are the sun's, by day and in the evening. */
@@ -26,8 +26,29 @@ export const moonlight=daylight.oneMinus()
 export const skylight=uniform(new T.Color(0)).setGroup(renderGroup)
 export function setTime(to:Time){
   time=to
+  localStorage.removeItem('yoajo.cycle');cycling=false
   localStorage.setItem('yoajo.time',to)
   if(!filming())passTime()
+}
+// How many seconds each time of day stays and how long it takes to pass when they follow each other by themselves, and how long it has been the present one.
+const STAYS=180,PASSES=120
+let since=0,from=time
+/** Whether day and night follow each other by themselves. */
+export let cycling=localStorage.getItem('yoajo.cycle')==='true'
+/** Lets them, beginning with the next one in a moment. */
+export function cycle(){
+  if(cycling)return
+  localStorage.setItem('yoajo.cycle','true')
+  cycling=true;from=time;since=STAYS-5
+}
+/** How far the clock is on its own way. `time` turns halfway, and is kept for the next visit. */
+function turn(dt:number){
+  if(!filming())since+=dt
+  const gone=T.MathUtils.smoothstep(since,STAYS,STAYS+PASSES),to=(HOURS[from]+gone)%3
+  // A film that was on its way to this time still gets there.
+  clock=onward(clock,to<clock?to+3:to)%3
+  if(gone>=.5&&time===from)localStorage.setItem('yoajo.time',time=NEXT[from])
+  if(gone===1){from=time;since=0}
 }
 // How many of the lamps burn, and how bright those are. `night` is the two together.
 const awake=uniform(1).setGroup(renderGroup),bright=uniform(1).setGroup(renderGroup)
@@ -52,10 +73,11 @@ export function fadeAll(root:T.Object3D,level?:T.Node<'float'>){
     for(const m of [(o as T.Mesh).material??[]].flat())if(m.name!=='flames')fade(m,level)
   })
 }
-/** Moves the light on towards the chosen time of day, along with the film. */
-export function passTime(){
+/** Moves the light on towards the chosen time of day, along with the film, or by `dt` seconds if the times follow each other. */
+export function passTime(dt=0){
   const to=HOURS[time]
-  clock=onward(clock,to<clock?to+3:to)%3
+  if(cycling)turn(dt)
+  else clock=onward(clock,to<clock?to+3:to)%3
   // Dawn is early on the way to the day, the evening comes late, and night falls once the sun is down.
   const [before,after,from,till]=clock<1?['night','day',.1,.8] as const:clock<2?['day','evening',1.3,2] as const:['evening','night',2,2.7] as const
   const turned=T.MathUtils.smoothstep(clock,from,till)

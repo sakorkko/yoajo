@@ -1,4 +1,5 @@
 import {decimal} from './i18n.js'
+import {unit} from './phone.js'
 
 // How long the frames of the last ten seconds took, for the counter in the corner and the graphics screen.
 const SPAN=10_000,MOST=2400,times=new Float32Array(MOST)
@@ -20,7 +21,7 @@ export function summary(span=SPAN){
 
 /** Draws the last ten seconds as a line, the newest at the right, over marks at 60 and 30 frames a second. */
 export function graph(canvas:HTMLCanvasElement){
-  const px=Math.min(devicePixelRatio,2),w=canvas.clientWidth,h=canvas.clientHeight,c=canvas.getContext('2d')!
+  const px=Math.min(devicePixelRatio,2)*unit(),w=canvas.clientWidth/unit(),h=canvas.clientHeight/unit(),c=canvas.getContext('2d')!
   if(canvas.width!==Math.round(w*px)||canvas.height!==Math.round(h*px)){canvas.width=Math.round(w*px);canvas.height=Math.round(h*px)}
   c.setTransform(px,0,0,px,0,0);c.clearRect(0,0,w,h)
   const top=42,left=48,y=(ms:number)=>h-1.5-(h-3)*Math.min(ms,top)/top

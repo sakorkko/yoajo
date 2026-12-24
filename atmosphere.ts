@@ -390,7 +390,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   let drop = 0, wind = 0, swayT = 0
   function update(camera: T.Camera, dt: number) {
     const film = filming()
-    windOn(dt); passSeason(); passTime()
+    windOn(dt); passSeason(); passTime(dt)
     const k = daylight.value
     weatherClock += dt
     drift.value += dt * (film ? 12 : 1) * (.009 + Math.max(0, now.wind - .4) * .0035)

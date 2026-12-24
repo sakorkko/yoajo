@@ -108,7 +108,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `snowfx.ts` throws the snow. In deep snow `powder` does it, by `depthAt` ahead of the nose, speed and `v.spin`, for sleds and cars alike; elsewhere it is the light spray that `spray` in `rides.ts` describes. The last number of a puff is how heavy it is, from dust that hangs in the wind to clods.
 - `tune` in `pro.ts` holds the multipliers that the panel on J (`tuning.ts`) sets while driving. To keep values someone copied from it, multiply them into the constants they scale and leave `tune` at 1.
 
-- `drift.ts` scores slides without the page. `driftHud.ts` shows the score beside the car, keeps each season's best and is off in trials.
+- `drift.ts` scores slides without the page. `driftHud.ts` shows the score at the top, keeps each season's best and is off in trials.
 - `network.ts` holds the lanes traffic drives, its trips and their gaps, and `stops`, the points where it must wait. `traffic.ts` drives and draws every vehicle, in town and out.
 - `errandPlaces.ts` holds the errands' starts, ways, clocks and targets. `errandPlaces.test.ts` drives them with the real physics, so measure a clock again there after a change to handling or to a road on the way. `tail(x, z)` of `traffic.ts` lays the town's loop out anew for errand 5, and `end` lets it slow down again.
 - `train.ts` moves the trains without a scene. Its `crossings` says which level crossings are closed, and it tells the traffic through `stops`. `trainModel.ts` draws the trains and barriers, and `trainSound.ts` makes their sound.
@@ -141,11 +141,11 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Time of day
 
-- `daytime.ts` holds the three times of day, night, evening and day, and `clock`, which passes through them. Shaders and scripts ask for one of its uniforms: `daylight`, 1 while the sky is the sun's (day and evening), or `night`, how much of a lamp or a glow is left to see (1 at night, 0.75 in the evening, 0 by day). What gives off moonlit colour of its own multiplies it by `moonlight`, the other half of `daylight`. `share` says how much of each time there is during a switch.
+- `daytime.ts` holds the three times of day, night, evening and day, and `clock`, which passes through them. Shaders and scripts ask for one of its uniforms: `daylight`, 1 while the sky is the sun's (day and evening), or `night`, how much of a lamp or a glow is left to see (1 at night, 0.75 in the evening, 0 by day). What gives off moonlit colour of its own multiplies it by `moonlight`, the other half of `daylight`. `share` says how much of each time there is during a switch. With `cycling`, the menu's fourth choice, the times follow each other by themselves (`STAYS`, `PASSES`), and `time` turns halfway.
 
 ## Player mode
 
-- `style.css` has one look: cards of `--glass`, amber for what is on or goes on, Nunito for all text of the page (`nunito.woff2` holds only the letters of Finnish and English) and one sprite of icons in `index.html`, drawn by `<use href="#i-name">`. No card blurs what is behind it, since that costs every frame.
+- `style.css` has one look: cards of `--glass`, amber for what is on or goes on, Nunito for all text of the page (`nunito.woff2` holds only the letters of Finnish and English) and one sprite of icons in `index.html`, drawn by `<use href="#i-name">`. No card blurs what is behind it, since that costs every frame. Sizes are in rem, tenths of one for a pixel, which grow with a window larger than 1920 x 1080; `unit` in `phone.ts` tells scripts by how much.
 - The menu's map fills the screen and the cards lie in its corners, or upright in a sheet that scroll snapping stops at three heights. `ui.ts` opens its panels and tells `main.ts` with `lay` where the middle of the free part is: what the map is to show goes there. A new thing in the menu goes into one of the panels, and a new panel needs its button in `#dock`. `online.ts` fills the panel `#company` and shows its button, `#toCompany`, with how many drive together.
 - `thumbs.ts` is the touch control: the left thumb steers from wherever it lands, the right one drives, and each way it slides is a key. `jobs` in it says which, by ride. Marks show the ways until the player has used each (`yoajo.thumbs` in localStorage). Nothing else may lie in the lower two thirds of a phone's screen but `#moment`, between the thumbs, for what the moment offers.
 - `public/rides/` has a picture of each ride for the cards, and `<name>-paint.webp` is the mask of its paint.

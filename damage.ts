@@ -59,6 +59,27 @@ export const damaged:Record<string,Record<string,Part>>={
     ...both('wheel_f',[.74,.32,-1.31],()=>({reach:.35,off:23,mass:20,kind:'wheel'})),
     ...both('wheel_r',[.74,.32,1.31],()=>({reach:.35,off:23,mass:20,kind:'wheel'})),
   },
+  // Its tailgate stays on its hinge, a little open once the lock is broken.
+  felicia:{
+    bonnet:{at:[0,.8,-1.35],reach:.7,loose:10,off:19,mass:13,hinge:{axis:'x',from:.08,to:1.05}},
+    tailgate:{at:[0,.95,1.65],reach:.65,loose:9.5,mass:15,hinge:{axis:'x',from:-1.2,to:-.32}},
+    ...both('door_f',[.78,.72,-.32],side=>door(side)),
+    ...both('door_r',[.78,.72,.6],side=>door(side)),
+    ...both('mirror_',[.86,.96,-.62],(_,l)=>({reach:.15,off:9,mass:.8,on:'door_f'+l})),
+    ...both('pane_f',[.67,1.1,-.2],(_,l)=>({reach:.35,loose:6,off:9.5,kind:'glass',on:'door_f'+l})),
+    ...both('pane_r',[.67,1.1,.6],(_,l)=>({reach:.35,loose:6,off:9.5,kind:'glass',on:'door_r'+l})),
+    bumper_f:{at:[0,.37,-1.85],reach:.7,loose:8,off:15,mass:7,hinge:{axis:'z',from:-.13,to:.13,far:true}},
+    bumper_r:{at:[0,.41,1.78],reach:.7,loose:8,off:15,mass:7,hinge:{axis:'z',from:-.13,to:.13,far:true}},
+    plate_f:{at:[0,.43,-1.99],reach:.25,off:6,mass:.4,on:'bumper_f'},
+    plate_r:{at:[0,.71,1.86],reach:.25,off:6,mass:.4,on:'tailgate'},
+    grille:{at:[0,.65,-1.93],reach:.35,off:9,mass:1},
+    ...both('lamp_f',[.6,.64,-1.86],()=>({reach:.25,off:5.5,kind:'lamp'})),
+    ...both('lamp_r',[.64,.75,1.77],()=>({reach:.22,off:5.5,kind:'lamp'})),
+    screen_f:{at:[0,1.12,-.62],reach:.6,loose:9,off:23,kind:'glass'},
+    screen_r:{at:[0,1.15,1.4],reach:.5,loose:9,off:19,kind:'glass',on:'tailgate'},
+    ...both('wheel_f',[.7,.28,-1.225],()=>({reach:.35,off:23,mass:14,kind:'wheel'})),
+    ...both('wheel_r',[.7,.28,1.225],()=>({reach:.35,off:23,mass:14,kind:'wheel'})),
+  },
 }
 
 /** How hard a hit is on a part, in m/s. It fades to nothing 2.4 m off, sooner on the far side of the car, but one that wrecks the car goes through all of it. */

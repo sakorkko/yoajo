@@ -308,7 +308,7 @@ test('Paakkolantie runs on south where the rest of the land ends, level and open
 // Steers the car through the points, off the gas in a bend, and fails if it leaves the road, flies or gets stuck.
 function follow(route:number[][]){
   const p=vehicle.pos
-  for(const [x,z] of route)for(let left=30;Math.hypot(x-p.x,z-p.z)>8;left-=.1){
+  for(const [x,z] of route)for(let left=30;Math.hypot(x-p.x,z-p.z)>6;left-=.1){
     const off=Math.atan2(x-p.x,p.z-z)-vehicle.angle
     const near=Math.hypot(x-p.x,z-p.z)<60
     run(.1,{gas:vehicle.speed<(near||Math.abs(Math.sin(off))>.2?12:34),brake:near&&vehicle.speed>16,steer:Math.max(-1,Math.min(1,3*Math.atan2(Math.sin(off),Math.cos(off))))})

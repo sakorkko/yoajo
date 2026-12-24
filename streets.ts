@@ -119,6 +119,13 @@ export function streets(scene:T.Scene,models:typeof loaded,furniture:Furniture,a
     geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2))
     geo.setAttribute('color',new T.Float32BufferAttribute(b.colors,3))
     geo.setIndex(b.indices);geo.computeVertexNormals()
+    // The paths' short ramps down to the side streets take the light as the land there does, or each would be a dark or a bright triangle.
+    const normals=geo.attributes.normal,n=new T.Vector3()
+    for(let i=0;i<normals.count;i++){
+      const y=normals.getY(i),x=b.pos[i*3],z=b.pos[i*3+2]
+      // On one side of the street they point down.
+      if(Math.abs(y)>.96&&Math.abs(y)<.997)normals.setXYZ(i,...n.set(altitude(x-1,z)-altitude(x+1,z),2,altitude(x,z-1)-altitude(x,z+1)).setLength(Math.sign(y)).toArray())
+    }
     const m=new T.Mesh(geo,material)
     m.receiveShadow=true;scene.add(m)
   }

@@ -62,7 +62,10 @@ test('the tail is held for 90 seconds, its bar lasts 6 outside the bounds and fi
   const run=go({tail,stops})
   expect([pass(run,5,{gap:45}),pass(run,5),pass(run,5,{gap:5})]).toEqual([undefined,undefined,undefined])
   expect(pass(run,5,{gap:5})).toBe('close')
-  expect(pass(go({tail,stops}),6.1,{gap:41})).toBe('away')
+  // Falling behind counts only after 25 seconds.
+  const slow=go({tail,stops})
+  expect(pass(slow,30.9,{gap:41})).toBeUndefined()
+  expect(pass(slow,.3,{gap:41})).toBe('away')
   expect(pass(go({tail,stops}),1,{touched:true})).toBe('touched')
 })
 

@@ -41,6 +41,8 @@ export type Lost='late'|'broken'|'away'|'close'|'touched'|'short'
 export const EGGS=12,LEAST_EGGS=6
 // The time to drift or to tail, and how long the tail's bar lasts outside its bounds.
 const SPELL=90,BAR=6,NEAR=8,FAR=40
+// The car passes at speed, so falling behind counts only once one has had time to catch up, also on snow in Pro.
+const CATCH=25
 // How near a stop counts as reached, and how near one that only guides.
 const REACH=10,GUIDE=25
 // How long one has to stand at a halt.
@@ -71,7 +73,7 @@ export function step(run:Run,dt:number,seen:Seen):'won'|Lost|undefined{
   }
   if(errand.tail){
     if(seen.touched)return 'touched'
-    run.bar=Math.min(1,run.bar+(seen.gap<NEAR||seen.gap>FAR?-dt:dt)/BAR)
+    run.bar=Math.min(1,run.bar+(seen.gap<NEAR||seen.gap>FAR&&run.time>CATCH?-dt:dt)/BAR)
     return run.bar<=0?seen.gap<NEAR?'close':'away':out?'won':undefined
   }
   if(errand.eggs&&seen.eggs<LEAST_EGGS)return 'broken'

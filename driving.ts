@@ -109,17 +109,18 @@ export function mount(ride:Ride){
   rest(vehicle)
   vehicle.ride=ride;vehicle.rpm=.15;vehicle.soft=false;vehicle.pro=vehicle.loose=undefined
 }
+/** Where a vehicle that faces `angle` stands on its road: on the right, out of the way of whoever comes the other way. */
+export function lane({x,z,street:{half}}:ReturnType<typeof nearest>,angle:number,v:{ride:Ride}){
+  const offset=Math.max(0,Math.min(half/2,laneOffset(half,v.ride.box.w))),u=x+offset*Math.cos(angle),w=z+offset*Math.sin(angle)
+  return blocked(u,w,angle,v)?{x,z}:{x:u,z:w}
+}
 export function place(x:number,z:number,reverse=false){
   const v=vehicle
   v.road=nearest(x,z)
   v.angle=v.road.street.angle+(reverse?Math.PI:0)
   rest(v)
   v.airborne=false
-  x=v.road.x;z=v.road.z
-  // On the right, out of the way of whoever comes the other way.
-  const {half}=v.road.street,offset=Math.max(0,Math.min(half/2,laneOffset(half,v.ride.box.w)))
-  const u=x+offset*Math.cos(v.angle),w=z+offset*Math.sin(v.angle)
-  if(!blocked(u,w,v.angle,v)){x=u;z=w}
+  ;({x,z}=lane(v.road,v.angle,v))
   v.pos.set(x,groundHeight(x,z),z)
 }
 

@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {createBeacons} from './beacon.js'
 import {playableBus} from './bus.js'
 import {createCar,createTrike} from './car.js'
 import {fadeAll} from './daytime.js'
@@ -13,7 +14,7 @@ import {createParkedCar} from './parkedCar.js'
 import {createPotkuri} from './potkuri.js'
 import type {Player as Joined,Pose} from './server/protocol.js'
 import type {RideModel} from './rideModel.js'
-import {rides,type CarName,type RideName} from './rides.js'
+import {rides,type CarName,type Ride,type RideName} from './rides.js'
 import {winter} from './season.js'
 import {createSled} from './skidoo.js'
 import {poise} from './sledding.js'
@@ -37,8 +38,8 @@ const TINTS=['#ffd166','#7bdff2','#ff9bb3','#a5e887','#c9a7ff','#ffa36b','#f1ead
 /** The colour of a player on the maps, in the chat and over their ride. */
 export const tint=(id:number)=>TINTS[(id-1)%TINTS.length]
 
-/** What main.ts lends for it. */
-export type Stage={scene:T.Scene,camera:T.Camera,coaches:T.Group[],guests:Guest[],addBeam(to:T.Object3D,half:number):T.Object3D,
+/** What main.ts lends for it. `car` is what carries the player's own ride. */
+export type Stage={car:T.Group,scene:T.Scene,camera:T.Camera,coaches:T.Group[],guests:Guest[],addBeam(to:T.Object3D,half:number):T.Object3D,
   /** Makes the pipelines of what is in the scene but hidden, while the game goes on. */
   warmUp(group:T.Object3D):Promise<void>
   ways:ReturnType<typeof trails>['ways']
@@ -49,7 +50,7 @@ export type Stage={scene:T.Scene,camera:T.Camera,coaches:T.Group[],guests:Guest[
 const NEAR=200,PIECE=8,KEPT=4000
 type Piece={contacts:ReturnType<RideModel['contacts']>,ride:Vehicle['ride'],way:{x:number,y:number,z:number,angle:number,airborne:boolean}[]}
 
-export function others({scene,camera,coaches,guests,addBeam,warmUp,ways,solid}:Stage){
+export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,solid}:Stage){
   const copy=async(name:ModelName)=>(await loadCar(name)).clone() as T.Group
   const workSled=async(brakes:T.Material)=>createSled(await copy('parked-snowmobile'),brakes,.5,0xffffff)
   const parked=(name:CarName)=>async(brakes:T.Material)=>createParkedCar(name,await copy(name),0xffffff,brakes)
@@ -110,12 +111,18 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp,ways,solid}:S
       texture.needsUpdate=true
     }}
   }
-  const newcomer=(name:string,plate:string,color:string)=>({name,plate,color,placed:false,track:follow(),press:ways(),bump:bumper(),piece:undefined as Piece|undefined,label:label(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
+  const beacons=createBeacons(),mine=beacons.make()
+  mine.group.visible=false;own.add(mine.group)
+  type Beacon=typeof mine
+  const lamp=beacons.make().group
+  lamp.visible=false;scene.add(lamp)
+  const newcomer=(name:string,plate:string,color:string)=>({name,plate,color,placed:false,track:follow(),press:ways(),bump:bumper(),piece:undefined as Piece|undefined,label:label(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,chases:false,ride:undefined as Ride|undefined,beacon:undefined as Beacon|undefined,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
   type Player=ReturnType<typeof newcomer>
   const players=new Map<number,Player>(),leaving=new Set<Player>()
 
   function undress(p:Player){
     if(p.guest)guests.splice(guests.indexOf(p.guest),1)
+    p.beacon?.group.removeFromParent()
     p.guest=undefined;p.label.sprite.visible=false
     if(p.body){p.body.beam.visible=p.body.model.group.visible=false;spare.push(p.body);p.body=undefined}
   }
@@ -159,7 +166,7 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp,ways,solid}:S
     p.seen=T.MathUtils.clamp(p.seen+(there&&p.body?dt:-dt)/.8,0,1)
     if(p.gone&&!p.seen){undress(p);leaving.delete(p);scene.remove(p.label.sprite);p.label.sprite.material.map!.dispose();p.label.sprite.material.dispose();return}
     if(!pose)return
-    p.pos.set(pose.x,pose.y,pose.z);p.angle=pose.angle;p.placed=true
+    p.pos.set(pose.x,pose.y,pose.z);p.angle=pose.angle;p.ride=rides[pose.ride];p.placed=true
     if(p.body?.ride!==pose.ride&&!p.coming)dress(p,pose.ride)
     const {body,guest,label:{sprite}}=p
     if(!body||!guest)return
@@ -182,6 +189,10 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp,ways,solid}:S
     const me=solid()
     if(me){const [vx,vz]=p.track.pace;p.bump(me,{v,vx,vz},dt)}
     body.dye(pose.paint);body.brakes.color.set(pose.brake?'#ff6655':'#ff0625')
+    if(p.chases){
+      p.beacon??=beacons.make()
+      holder.add(p.beacon.group);p.beacon.fit(v.ride)
+    }else p.beacon?.group.removeFromParent()
     // Farther off nobody sees what moves on it.
     if(far>200)return
     Object.assign(v,{pitch:pose.pitch,roll:pose.roll,steer:pose.steer,lean:pose.lean,rpm:pose.rpm,sink:pose.sink,height:pose.aloft?2:0,broken:pose.broken})
@@ -191,6 +202,8 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp,ways,solid}:S
   }
   return {
     players,
+    /** A blue light that nobody has, to make its shaders with. */
+    lamp,
     join({id,name,plate}:Joined){
       const p=newcomer(name,plate,tint(id))
       p.label.write(name,p.color);scene.add(p.label.sprite);players.set(id,p)
@@ -200,6 +213,12 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp,ways,solid}:S
       if(p){p.gone=true;players.delete(id);leaving.add(p)}
     },
     push(id:number,pose:Pose,now:number){players.get(id)?.track.push(pose,now)},
-    update(dt:number,now:number){for(const p of [...players.values(),...leaving])show(p,dt,now);catchUp()},
+    /** Gives a blue light to these players, and to the player's own ride if they chase too, `riding` this. */
+    mark(ids:Set<number>,riding?:Ride){
+      for(const [id,p] of players)p.chases=ids.has(id)
+      mine.group.visible=!!riding
+      if(riding)mine.fit(riding)
+    },
+    update(dt:number,now:number){beacons.flash(now);for(const p of [...players.values(),...leaving])show(p,dt,now);catchUp()},
   }
 }

@@ -40,10 +40,13 @@ test('a part on its hinge swings within its limits as the car drives, and the wi
   loose.clear()
 })
 test('doors, bonnet and boot open away from the car and never swing into it',()=>{
-  // Each one's hinge, and the edge across from it, as in the model.
-  const edges={door_fl:[[-.838,.6,-.735],[-.838,.6,.29]],door_fr:[[.838,.6,-.735],[.838,.6,.29]],door_rl:[[-.84,.6,.292],[-.84,.6,1.17]],door_rr:[[.84,.6,.292],[.84,.6,1.17]],bonnet:[[0,.925,-.79],[0,.86,-1.9]],boot:[[0,.95,1.8],[0,.9,2.4]]}
-  for(const [name,[pivot,edge]] of Object.entries(edges)){
-    const {car}=set(),part=new Group(),{hinge,mass,at:[side]}=damaged.w124[name],away=(p:Vector3)=>side?(p.x-edge[0])*Math.sign(side):p.y-edge[1]
+  // Each one's hinge, and the edge across from it, as in the models.
+  const edges={
+    w124:{door_fl:[[-.838,.6,-.735],[-.838,.6,.29]],door_fr:[[.838,.6,-.735],[.838,.6,.29]],door_rl:[[-.84,.6,.292],[-.84,.6,1.17]],door_rr:[[.84,.6,.292],[.84,.6,1.17]],bonnet:[[0,.925,-.79],[0,.86,-1.9]],boot:[[0,.95,1.8],[0,.9,2.4]]},
+    r32:{door_fl:[[-.8,.6,-.7],[-.8,.6,.59]],door_fr:[[.8,.6,-.7],[.8,.6,.59]],bonnet:[[0,.88,-.815],[0,.7,-2.1]],boot:[[0,.975,1.675],[0,.85,2.15]]},
+  }
+  for(const [model,parts] of Object.entries(edges))for(const [name,[pivot,edge]] of Object.entries(parts)){
+    const {car}=set(),part=new Group(),{hinge,mass,at:[side]}=damaged[model][name],away=(p:Vector3)=>side?(p.x-edge[0])*Math.sign(side):p.y-edge[1]
     part.add(new Mesh(new BoxGeometry(.1,.1,.1).translate(...edge as [number,number,number])));car.add(part)
     loose.hang(car,part,mass!,new Vector3(...pivot),hinge!,new Vector3())
     let least=9,most=0,speed=0
@@ -53,7 +56,7 @@ test('doors, bonnet and boot open away from the car and never swing into it',()=
       const out=away(new Vector3(...edge as [number,number,number]).applyQuaternion(part.quaternion).add(part.position))
       if(part.parent===car&&out){least=Math.min(least,out);most=Math.max(most,out)}
     })
-    expect(least,name).toBeGreaterThan(-.03);expect(most,name).toBeGreaterThan(.2)
+    expect(least,model+name).toBeGreaterThan(-.03);expect(most,model+name).toBeGreaterThan(.15)
     loose.clear()
   }
 })

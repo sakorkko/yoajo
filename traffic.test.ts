@@ -27,7 +27,7 @@ import { mount, nearest, place, rides, vehicle } from './driving.js'
 import './placement.js'
 import { setWinter } from './season.js'
 import { inside } from './surfaces.js'
-import { SIGHT, traffic, trafficRoster } from './traffic.js'
+import { SIGHT, struck, traffic, trafficRoster } from './traffic.js'
 import { ahead, locate, stops, trips } from './network.js'
 import { deerContact, reindeerHerds } from './nightlife.js'
 
@@ -238,4 +238,15 @@ test('they wait behind a vehicle left in their lane and at a place in `stops`', 
   stops.delete(stop)
   drive(3)
   expect(car.speed).toBeGreaterThan(3)
+})
+test('a crash dents the part of the vehicle that met the other car, however far off that one\'s middle is',()=>{
+  const v={pos:new T.Vector3(),angle:0,ride:rides.coupe},{nose,w}=v.ride.box,at=(x:number,z:number,angle:number)=>struck(v,{half:2.2,width:.9,angle,mesh:{position:{x,z}}})
+  // Into the flank of a car whose middle is off to the left: the whole nose.
+  const flank=at(-1.1,-nose-.8,Math.PI/2)
+  expect(flank.x).toBeCloseTo(0,1);expect(flank.z).toBeCloseTo(-nose,1)
+  // A car that comes in the next lane and catches the right corner, and one that runs into the left door.
+  const corner=at(1.5,-nose-2.1,Math.PI)
+  expect(corner.x).toBeGreaterThan(.6);expect(corner.z).toBeCloseTo(-nose,1)
+  const side=at(-w-2.1,.2,Math.PI/2)
+  expect(side.x).toBeCloseTo(-w,1);expect(side.z).toBeCloseTo(.2,0)
 })

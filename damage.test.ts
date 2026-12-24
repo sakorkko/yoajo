@@ -22,6 +22,15 @@ test('past the limit nothing holds, and no light hit takes a wheel',()=>{
   const worn=new Map<string,number>()
   expect(Array.from({length:30},()=>names(worn,pole(9))).flat().some(name=>name.startsWith('wheel'))).toBe(false)
 })
+test('the Skyline breaks at the same speeds, and its wing goes with the boot lid or by itself',()=>{
+  const names=(blow:Blow)=>suffer(new Map(),damaged.r32,blow).map(({name,off})=>name+(off?' off':'')),front=(lost:number)=>names({...pole(lost),at:[0,.55,-2.22]}),rear=(lost:number)=>names({...pole(lost),at:[0,.55,2.22],push:[0,-1]})
+  expect(front(2)).toEqual([])
+  expect(front(11)).toContain('bumper_f')
+  expect(front(11).some(name=>/^(boot|door|wing|wheel|bonnet off)/.test(name))).toBe(false)
+  for(const name of ['wheel_fl','wheel_fr','screen_f','door_fl','door_fr','bonnet','grille'])expect(front(29)).toContain(name+' off')
+  expect(rear(18)).toEqual(expect.arrayContaining(['boot','wing off','bumper_r off','lamp_rl off']))
+  expect(rear(25)).toContain('boot off')
+})
 test('a hit on the side takes that side and leaves the other',()=>{
   const side=names(new Map(),{at:[-.88,.55,0],push:[1,0],lost:21,tall:6,pole:true})
   expect(side).toContain('door_fl off')

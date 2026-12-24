@@ -4,15 +4,15 @@ import {paint} from './stage.js'
 
 // The blue lights of whoever chases online, on any ride. They light nothing: the lenses glow, with a halo that shows from afar and a sheen on the road.
 
-const LIT=new T.Color(.55,1.3,4),DARK=new T.Color(.01,.03,.12)
+const LIT=new T.Color(.1,.38,2),DARK=new T.Color(.01,.03,.12)
 
 export function createBeacons(){
   const round=paint(64,64,c=>{
     const g=c.createRadialGradient(32,32,0,32,32,32)
-    g.addColorStop(0,'#fff');g.addColorStop(.1,'#fff9');g.addColorStop(.25,'#fff3');g.addColorStop(.55,'#ffffff12');g.addColorStop(1,'#fff0')
+    g.addColorStop(0,'#fff');g.addColorStop(.08,'#fff7');g.addColorStop(.2,'#ffffff24');g.addColorStop(.42,'#ffffff09');g.addColorStop(1,'#fff0')
     c.fillStyle=g;c.fillRect(0,0,64,64)
   })
-  const light={map:round,color:new T.Color(.35,.85,2.6),transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false}
+  const light={map:round,color:new T.Color(.16,.5,2.2),transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false}
   // The two sides take turns.
   const sides=[-1,1].map(side=>({side,lens:new T.MeshBasicMaterial({color:DARK,toneMapped:false}),halo:new T.SpriteMaterial(light)})),sheen=new T.MeshBasicMaterial(light)
   const black=new T.MeshStandardMaterial({color:0x101216,roughness:.5})
@@ -45,7 +45,7 @@ export function createBeacons(){
         const at=(beat+(side>0?.5:0))%1,on=at<.17||at>.25&&at<.45?1:0
         lens.color.copy(on?LIT:DARK);halo.opacity=on;sum+=on
       }
-      sheen.opacity=.22*sum
+      sheen.opacity=.45*sum
     },
   }
 }

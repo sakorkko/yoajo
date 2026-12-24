@@ -2,6 +2,7 @@ import PhysX from 'physx-js-webidl'
 import wasm from 'physx-js-webidl/physx-js-webidl.wasm?url'
 import {Box3,Matrix4,Quaternion,Vector3,type Object3D} from 'three/webgpu'
 import type {Hinge} from './damage.js'
+import type {Ride} from './rides.js'
 import {groundHeight,solidsNear} from './surfaces.js'
 
 // The parts that a crash has let go of, in the physics engine: PhysX, which is large, so crash.ts loads this once the game runs.
@@ -36,6 +37,7 @@ export async function createLoose(){
     const made=physics.createShape(geometry,material,true,solid)
     made.setSimulationFilterData(new px.PxFilterData(is,meets,0,0));made.setLocalPose(posed(at,turn,other))
     actor.attachShape(made);made.release();px.destroy(geometry)
+    return made
   }
   // The package types this as static but has it on the prototype.
   const statics=px.PxRigidBodyExt.prototype as unknown as Px['PxRigidBodyExt']
@@ -45,7 +47,8 @@ export async function createLoose(){
 
   const car=physics.createRigidDynamic(pose)
   car.setRigidBodyFlag(px.PxRigidBodyFlagEnum.eKINEMATIC,true)
-  for(const [size,at] of [[new Vector3(1.6,.5,3.9),new Vector3(0,.6,.1)],[new Vector3(1.2,.4,2),new Vector3(0,1.15,.4)]])shape(car,block(size),CAR,PART,slick,at)
+  const hull=shape(car,block(new Vector3(1.6,.5,3.9)),CAR,PART,slick,{x:0,y:.6,z:0})
+  shape(car,block(new Vector3(1.2,.4,2)),CAR,PART,slick,{x:0,y:1.15,z:.4})
   scene.addActor(car)
 
   // The engine counts in single precision, so it works near a point of its own.
@@ -94,6 +97,11 @@ export async function createLoose(){
   let car0:Object3D|undefined
   const axes={x:new Quaternion(),y:new Quaternion().setFromUnitVectors(new Vector3(1,0,0),new Vector3(0,1,0)),z:new Quaternion().setFromUnitVectors(new Vector3(1,0,0),new Vector3(0,0,1))}
   return {
+    /** Gives the car that parts slide off its size, from a ride's `box`. */
+    fit({w,nose,tail}:Ride['box']){
+      const geometry=block(size.set(2*w-.34,.5,nose+tail-.54))
+      hull.setGeometry(geometry);hull.setLocalPose(posed({x:0,y:.6,z:(tail-nose)/2},none,other));px.destroy(geometry)
+    },
     /** Lets a part of `root`, the car that moves at `way`, swing on its hinge at `pivot`. It meets nothing, or a mirror torn off it would push it shut. */
     hang(root:Object3D,group:Object3D,mass:number,pivot:Vector3,{axis,from,to}:Hinge,way:Vector3){
       car0=root

@@ -1,6 +1,8 @@
 import {expect,test} from 'vitest'
 import {damaged,suffer,type Blow} from './damage.js'
 
+const models=import.meta.glob<string>('./models/*.sculta',{query:'?raw',import:'default',eager:true})
+
 const parts=damaged.w124
 const pole=(lost:number):Blow=>({at:[0,.55,-2.1],push:[0,1],lost,tall:6,pole:true})
 const names=(worn:Map<string,number>,blow:Blow)=>suffer(worn,parts,blow).map(({name,off})=>name+(off?' off':''))
@@ -22,6 +24,15 @@ test('past the limit nothing holds, and no light hit takes a wheel',()=>{
   const worn=new Map<string,number>()
   expect(Array.from({length:30},()=>names(worn,pole(9))).flat().some(name=>name.startsWith('wheel'))).toBe(false)
 })
+test('the Skyline breaks at the same speeds, and its wing goes with the boot lid or by itself',()=>{
+  const names=(blow:Blow)=>suffer(new Map(),damaged.r32,blow).map(({name,off})=>name+(off?' off':'')),front=(lost:number)=>names({...pole(lost),at:[0,.55,-2.22]}),rear=(lost:number)=>names({...pole(lost),at:[0,.55,2.22],push:[0,-1]})
+  expect(front(2)).toEqual([])
+  expect(front(11)).toContain('bumper_f')
+  expect(front(11).some(name=>/^(boot|door|wing|wheel|bonnet off)/.test(name))).toBe(false)
+  for(const name of ['wheel_fl','wheel_fr','screen_f','door_fl','door_fr','bonnet','grille'])expect(front(29)).toContain(name+' off')
+  expect(rear(18)).toEqual(expect.arrayContaining(['boot','wing off','bumper_r off','lamp_rl off']))
+  expect(rear(25)).toContain('boot off')
+})
 test('a hit on the side takes that side and leaves the other',()=>{
   const side=names(new Map(),{at:[-.88,.55,0],push:[1,0],lost:21,tall:6,pole:true})
   expect(side).toContain('door_fl off')
@@ -36,4 +47,16 @@ test('small hits add up, and each part gives way once to each degree',()=>{
 test('what sits on a part that has come off is not lost again',()=>{
   const worn=new Map([['door_fl',parts.door_fl.off!]])
   expect(suffer(worn,parts,{at:[-.9,.6,-.3],push:[1,0],lost:30,tall:6,pole:true}).some(({name})=>['door_fl','mirror_l','pane_fl'].includes(name))).toBe(false)
+})
+test.each(Object.keys(damaged))('every part of the %s but its plates is a group in the model',name=>{
+  const groups=new Set([...models[`./models/${name}.sculta`].matchAll(/group\("(\w+)"/g)].map(([,group])=>group))
+  expect(Object.keys(damaged[name]).filter(part=>!groups.has(part)&&!part.startsWith('plate_'))).toEqual([])
+})
+test('a tree takes the Felicia apart at 110 km/h, and one from behind opens its tailgate at 40',()=>{
+  const hit=(blow:Blow)=>suffer(new Map(),damaged.felicia,blow).map(({name,off})=>name+(off?' off':''))
+  const wreck=hit({at:[0,.55,-1.96],push:[0,1],lost:30,tall:6,pole:true})
+  for(const name of ['wheel_fl','wheel_fr','screen_f','door_fl','door_fr','bonnet','grille'])expect(wreck).toContain(name+' off')
+  const rear=hit({at:[0,.55,1.86],push:[0,-1],lost:11,tall:6,pole:true})
+  expect(rear).toContain('tailgate');expect(rear).toContain('bumper_r')
+  expect(rear.some(name=>/^(bonnet|door|bumper_f)/.test(name))).toBe(false)
 })

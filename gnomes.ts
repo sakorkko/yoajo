@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import type {Egg,Models} from './eggs.js'
 import {find,GNOMES,gnomesFound,has} from './secrets.js'
-import {groundHeight} from './surfaces.js'
+import {snowTop} from './snowpack.js'
 import {carOffset} from './walking.js'
 
 /** Where the garden gnomes hide, and a point each one looks at. One is found by coming close, on foot or in a vehicle. */
@@ -36,8 +36,8 @@ export function addGnomes(scene:T.Scene,models:Models):Egg{
     for(const gnome of left){
       const {group,x,z,i}=gnome
       if(!group.visible||Math.hypot(p.x-x,p.z-z)>400)continue
-      // The snowbanks come and go with the season.
-      const y=group.position.y=groundHeight(x,z)
+      // The snow comes and goes with the season.
+      const y=group.position.y=snowTop(x,z)
       if(gnome.leap){
         const t=(gnome.leap+=dt)/LEAP
         group.position.y+=4.4*t*(1-t);group.rotation.y+=dt*13

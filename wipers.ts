@@ -153,9 +153,9 @@ function drops(p:Vec2,size:number,wet:Float){
   return {some:mix(wet.mul(.2),smoothstep(r,r.mul(.7),length(q)).mul(step(random(cell,4),wet)),seen),up:q.y.div(r).mul(seen)}
 }
 
-/** Gives a ride the wipers of `list`, and to its `glass` the rain or snow that they clear, or to each of its `panes` if they can break. Call what it returns every frame with whether someone is on board. */
-export function fitWipers(group:T.Object3D,list:readonly Screen[],glass:T.BufferGeometry,panes?:T.Mesh[]){
-  const {mesh,lay,all}=createWipers(list,glass),beat=new Beat(),age=uniform(1e3),stroke=uniform(1),before=uniform(1e3),film=uniform(0),white=uniform(0)
+/** Gives a ride the wipers of `list`, and to its `glass` the rain or snow that they clear, or to each of its `panes` if they can break. The rear ones move with `gate`. Call what it returns every frame with whether someone is on board. */
+export function fitWipers(group:T.Object3D,list:readonly Screen[],glass:T.BufferGeometry,panes?:T.Mesh[],gate=group){
+  const made=(gate===group?[list]:[list.filter(({rear})=>!rear),list.filter(({rear})=>rear)]).map(screens=>createWipers(screens,glass)),all=made.flatMap(({all})=>all),beat=new Beat(),age=uniform(1e3),stroke=uniform(1),before=uniform(1e3),film=uniform(0),white=uniform(0)
   const material=new T.MeshBasicNodeMaterial({name:'wet glass',transparent:true,depthWrite:false}),p=positionGeometry
   // How wet each place is by now: 1 where no blade comes.
   const wet=all.reduce<Float>((sum,{at,arm,long,from,to,out=0,way,rise})=>{
@@ -180,10 +180,10 @@ export function fitWipers(group:T.Object3D,list:readonly Screen[],glass:T.Buffer
   material.opacityNode=mix(water,cake,white).mul(smoothstep(0,.15,film)).mul(step(-.02,normalGeometry.y))
   const sheets=(panes??[new T.Mesh(glass)]).map(({geometry})=>new T.Mesh(geometry,material))
   sheets.forEach((sheet,i)=>{sheet.visible=false;(panes?.[i]??group).add(sheet)})
-  group.add(mesh)
+  made.forEach(({mesh},i)=>(i?gate:group).add(mesh))
   return (dt:number,on:boolean)=>{
     const hard=need()
-    if(beat.tick(dt,on?hard:0))lay(beat.across)
+    if(beat.tick(dt,on?hard:0))for(const {lay} of made)lay(beat.across)
     age.value=beat.age;stroke.value=beat.stroke;before.value=beat.before
     film.value=T.MathUtils.damp(film.value,Math.min(1,hard*1.4),hard>film.value?.5:.12,dt)
     if(hard>.03)white.value=+(snowing.value>rain.value)

@@ -15,7 +15,7 @@ function walk(from:readonly [number,number],to:readonly [number,number]){
   const walker=createWalker(),[a,b]=at(...from),[c,d]=at(...to)
   walker.active=true;walker.pos.set(a,groundHeight(a,b),b);walker.yaw=Math.atan2(c-a,b-d)
   let nearest=Infinity
-  for(let t=0;t<8;t+=1/120){
+  for(let t=0;t<13;t+=1/120){
     stepWalk(walker,1/120,{forward:1,right:0,sprint:false,jump:false})
     nearest=Math.min(nearest,Math.hypot(walker.pos.x-c,walker.pos.z-d))
   }

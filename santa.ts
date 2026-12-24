@@ -7,7 +7,8 @@ import {loop} from './eggSounds.js'
 import {altitude} from './elevation.js'
 import {winter} from './season.js'
 import {find} from './secrets.js'
-import {cover,groundHeight,inside,region} from './surfaces.js'
+import {snowTop} from './snowpack.js'
+import {cover,inside,region} from './surfaces.js'
 import {carOffset} from './walking.js'
 
 // Joulupukki crosses the sky on a rare winter night. Whoever keeps up with him in the helicopter gets a present, which
@@ -71,7 +72,7 @@ export function createSanta(){
     if(f.y>330){s.flight=undefined;s.wait=soon?15:between(480,840);return}
     if(!chased||f.given||s.gift||Math.hypot(away,f.y-p.y)>CLOSE||(f.near+=dt)<PATIENCE)return
     f.given=true
-    const {x,z}=landing(f.x,f.z,f.dx,f.dz),from=new T.Vector3(f.x,f.y,f.z),to=new T.Vector3(x,groundHeight(x,z),z)
+    const {x,z}=landing(f.x,f.z,f.dx,f.dz),from=new T.Vector3(f.x,f.y,f.z),to=new T.Vector3(x,snowTop(x,z),z)
     s.gift={x:from.x,y:from.y,z:from.z,from,to,t:0,time:(from.y-to.y)/9}
     drop.at={x,z}
   }

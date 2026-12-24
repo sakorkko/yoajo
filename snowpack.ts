@@ -1,12 +1,179 @@
-import {cover} from './surfaces.js'
-import {winter} from './season.js'
+import {contact} from './collide.js'
+import {altitude} from './elevation.js'
+import {drop} from './levels.js'
+import {onRailway} from './railway.js'
+import {bankDepth,cover,groundHeight,inside,onDeck,onRiver} from './surfaces.js'
+import {snow} from './season.js'
+import {ring} from './stage.js'
 
 // The loose snow of the winter, free of the scene and the page. Its top lies `depthAt` metres above the ground that
-// `groundHeight(x,z,y,false)` gives, and whatever goes in it presses it down.
+// `groundHeight(x,z,y,false)` gives, and whatever goes in it presses it down. snowfield.ts draws it from the same numbers.
+// How deep it fell is worked out where somebody asks, on posts CELL metres apart, a tile at a time. What is pressed is kept
+// in cells of GRAIN metres, in tiles that exist only where something has gone, for as long as the season lasts.
+export const CELL=.4,GRAIN=.1,SIDE=64
+const N=32,ROOM=4,EDGE=1.6,TILES=2500,TRACKS=3000
 
-/** How deep the snow has fallen at a place, in metres: 0 on roads, ice and floors, and all summer. */
-export const fallen=(x:number,z:number,y?:number)=>winter&&cover(x,z,y)==='snow'?.55:0
+/** Lands with a snow of their own: each says how many metres lie at a place, or undefined where it isn't theirs. Roads, ice, walls and trunks thin it all the same. */
+export const lands:((x:number,z:number)=>number|undefined)[]=[]
+/** Where somebody shovels: yards and doorsteps, round what stands there. Only placement.ts adds to it. */
+export const shovelled:[x:number,z:number,r:number][]=[]
+
+const smoothstep=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
+const hash=(i:number,j:number)=>{let h=Math.imul(i,374761393)+Math.imul(j,668265263);h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/2147483648-1}
+function wave(x:number,z:number){
+  const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,s=u*u*(3-2*u),t=v*v*(3-2*v)
+  return (hash(i,j)*(1-s)+hash(i+1,j)*s)*(1-t)+(hash(i,j+1)*(1-s)+hash(i+1,j+1)*s)*t
+}
+// Drifts lie across the wind, in long swells with smaller ones on them.
+const drifted=(x:number,z:number)=>{
+  for(const land of lands){const own=land(x,z);if(own!==undefined)return own*(1+.12*wave(x/9+z/23,z/31)+.05*wave(x/2.7,z/4.1))}
+  return .56+.1*wave(x/11+z/29,z/37)+.035*wave(x/3.1,z/5.3)+.02*wave(x/1.1+40,z/1.3)
+}
+const OPEN=0,SHUT=1,WALL=2
+function kindOf(x:number,z:number){
+  const kind=cover(x,z)
+  return kind==='snow'||kind==='grass'?onRailway(x,z)?SHUT:OPEN:kind!=='solid'||onRiver(x,z)?SHUT:inside(x,z)?WALL:OPEN
+}
+
+type Tile={ground:Float32Array,deep:Float32Array}
+const tiles=new Map<number,Tile>(),P=N+1,R=P+2*ROOM
+const key=(i:number,j:number)=>(i+32768)*65536+j+32768
+const size=CELL*N
+/** Works out the snow of the tile a place lies on, unless that is done. Says whether it had to: it takes a few milliseconds. */
+export function lay(x:number,z:number){
+  const i=Math.floor(x/size),j=Math.floor(z/size),k=key(i,j)
+  if(tiles.has(k))return false
+  if(tiles.size>=TILES)tiles.delete(tiles.keys().next().value!)
+  tiles.set(k,settle(i*size,j*size))
+  return true
+}
+function settle(x0:number,z0:number):Tile{
+  // How far each post is from the nearest road or ice, with a rim round the tile, and which posts are in walls.
+  const kinds=new Uint8Array(R*R),far=new Float32Array(R*R),land=new Float32Array(R*R)
+  for(let a=0;a<R;a++)for(let b=0;b<R;b++){
+    const x=x0+(a-ROOM)*CELL,z=z0+(b-ROOM)*CELL,k=a*R+b
+    kinds[k]=kindOf(x,z);far[k]=kinds[k]===SHUT?0:9
+    land[k]=kinds[k]===OPEN&&Math.hypot(x-ring.x,z-ring.z)<13?groundHeight(x,z,undefined,false):altitude(x,z)-drop.land
+  }
+  const near=(k:number,a:number,b:number,da:number,db:number,d:number)=>{if(a+da>=0&&a+da<R&&b+db>=0&&b+db<R)far[k]=Math.min(far[k],far[k+da*R+db]+d)}
+  for(const way of [-1,1])for(let n=0;n<R*R;n++){
+    const k=way<0?n:R*R-1-n,a=Math.floor(k/R),b=k%R
+    near(k,a,b,way,0,CELL);near(k,a,b,0,way,CELL);near(k,a,b,way,way,CELL*1.414);near(k,a,b,way,-way,CELL*1.414)
+  }
+  const swept=shovelled.filter(([x,z,r])=>x>x0-r-2&&x<x0+size+r+2&&z>z0-r-2&&z<z0+size+r+2)
+  const all=new Float32Array(R*R),tile={ground:new Float32Array(P*P),deep:new Float32Array(P*P)}
+  for(let a=2;a<R-2;a++)for(let b=2;b<R-2;b++){
+    const k=a*R+b
+    if(kinds[k]!==OPEN)continue
+    const x=x0+(a-ROOM)*CELL,z=z0+(b-ROOM)*CELL,wall=contact(x,z,1.3)
+    // It gathers in hollows, blows off edges, and lies thinner by walls and round trunks.
+    const hollow=(land[k-2]+land[k+2]+land[k-2*R]+land[k+2*R])/4-land[k]
+    let d=(drifted(x,z)+Math.max(-.12,Math.min(.3,hollow*.8)))*smoothstep(-.1,EDGE,far[k])*(wall?1-.45*Math.min(1,wall.depth/1.3)**2:1)
+    for(const [u,v,r] of swept)d*=.12+.88*smoothstep(r*.7,r+1.4,Math.hypot(x-u,z-v)+.9*wave(x/1.7,z/1.7)+.3*wave(x*1.7,z*1.7))
+    all[k]=Math.max(d,bankDepth(x,z)+.015*Math.sign(bankDepth(x,z)))
+  }
+  for(let a=0;a<P;a++)for(let b=0;b<P;b++){
+    const k=(a+ROOM)*R+b+ROOM
+    let d=0,n=0
+    // Evened out a little, or its edge along a slanting road would be a row of steps.
+    if(kinds[k]===OPEN)for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const o=k+v*R+u,w=kinds[o]===WALL?0:(2-Math.abs(u))*(2-Math.abs(v));d+=all[o]*w;n+=w}
+    d/=n||1
+    // It lies right up to a wall, a little way into which the posts have what lies before it.
+    if(kinds[k]===WALL)for(const n of [-1,1,-R,R,-R-1,R+1,-R+1,R-1,-2,2,-2*R,2*R])d=Math.max(d,all[k+n])
+    tile.deep[a*P+b]=d;tile.ground[a*P+b]=land[k]
+  }
+  return tile
+}
+const tileAt=(x:number,z:number)=>{lay(x,z);return tiles.get(key(Math.floor(x/size),Math.floor(z/size)))!}
+/** Writes the ground, and how deep snow lies on it in the middle of a winter, at a place into `to`. A post takes the numbers of one; `coarse` metres between them, they are told from the map alone, and none lies on one that has a road or ice so near. */
+export function survey(x:number,z:number,coarse:number,to:Float32Array,at:number){
+  if(!coarse){
+    const {ground,deep}=tileAt(x,z),a=Math.floor(x/size),b=Math.floor(z/size),k=Math.round((x-a*size)/CELL)*P+Math.round((z-b*size)/CELL)
+    to[at]=ground[k];to[at+1]=deep[k]
+    return
+  }
+  const r=coarse*.45,free=kindOf(x,z)===OPEN&&kindOf(x-r,z)!==SHUT&&kindOf(x+r,z)!==SHUT&&kindOf(x,z-r)!==SHUT&&kindOf(x,z+r)!==SHUT
+  to[at]=altitude(x,z)-drop.land
+  to[at+1]=free?drifted(x,z):0
+}
+function deepAt(x:number,z:number){
+  const {deep}=tileAt(x,z),u=(x/size-Math.floor(x/size))*N,v=(z/size-Math.floor(z/size))*N,a=Math.floor(u),b=Math.floor(v),k=a*P+b,s=u-a,t=v-b
+  return (deep[k]*(1-t)+deep[k+1]*t)*(1-s)+(deep[k+P]*(1-t)+deep[k+P+1]*t)*s
+}
+/** Forgets how the snow lies, for when the map changes under it. */
+export const thaw=()=>tiles.clear()
+
+/** How deep the snow has fallen at a place, in metres: 0 on roads, ice, decks and floors, and all summer. It comes and goes with what is seen of it. */
+export const fallen=(x:number,z:number,y?:number)=>snow.value&&!(y!==undefined&&onDeck(x,z,y))?deepAt(x,z)*snow.value:0
+
+// Four bytes a cell: how far the snow is pressed down, in 1/DEEP metres and FLAT more, or less than FLAT where it was pushed up beside a track;
+// the way it was pressed, how far along its tread was then, and the tread.
+export const DEEP=135,FLAT=40
+export const untouched=()=>{const cells=new Uint8Array(SIDE*SIDE*4);for(let k=0;k<cells.length;k+=4)cells[k]=FLAT;return cells}
+// How far beside a track the snow is pushed up.
+const RIM=.34
+export const SMOOTH=0,LUGS=1,TREAD=2
+/** The length of a track's or a tyre's pattern, in metres. */
+export const PITCH=.0762
+export type Pressed={i:number,j:number,cells:Uint8Array}
+const pressed=new Map<number,Pressed>()
+/** The tiles that have changed since snowfield.ts drew them. */
+export const changed=new Set<number>()
+export const pressedAt=(i:number,j:number)=>pressed.get(key(i,j))
+export const tileKey=key
+let last:Pressed|undefined
+function cells(i:number,j:number){
+  if(last?.i===i&&last.j===j)return last
+  const k=key(i,j),tile=pressed.get(k)??{i,j,cells:untouched()}
+  // The ones used longest ago go first.
+  pressed.delete(k);pressed.set(k,tile)
+  if(pressed.size>TRACKS){const [old]=pressed.keys();pressed.delete(old);changed.add(old)}
+  return last=tile
+}
 /** How much of it lies there now, under the tracks too. */
-export const depthAt=(x:number,z:number,y?:number)=>fallen(x,z,y)
-/** Presses a strip `width` metres wide from one point to another down to `left` metres of snow. It never raises any. */
-export function press(_x0:number,_z0:number,_x1:number,_z1:number,_width:number,_left:number){}
+export function depthAt(x:number,z:number,y?:number){
+  const all=fallen(x,z,y)
+  if(!all||!pressed.size)return all
+  const a=Math.round(x/GRAIN),b=Math.round(z/GRAIN),tile=pressed.get(key(a>>6,b>>6))
+  return tile?Math.max(0,all-Math.max(0,tile.cells[((b&63)*SIDE+(a&63))*4]-FLAT)/DEEP*snow.value):all
+}
+/** Presses a strip `width` metres wide from one point to another down to `left` metres of snow. It never raises any. `tread` is
+ * the pattern it leaves in the bottom, and `along` how many metres of that have gone before. */
+export function press(x0:number,z0:number,x1:number,z1:number,width:number,left:number,tread=SMOOTH,along=0){
+  if(!snow.value)return
+  const r=width/2,wide=r+RIM,dx=x1-x0,dz=z1-z0,l2=dx*dx+dz*dz,l=Math.sqrt(l2),angle=Math.round((Math.atan2(dz,dx)/2/Math.PI+1)*256)&255,turn=angle/128*Math.PI
+  for(let b=Math.ceil((Math.min(z0,z1)-wide)/GRAIN);b<=(Math.max(z0,z1)+wide)/GRAIN;b++)for(let a=Math.ceil((Math.min(x0,x1)-wide)/GRAIN);a<=(Math.max(x0,x1)+wide)/GRAIN;a++){
+    const x=a*GRAIN,z=b*GRAIN,t=l2?Math.max(0,Math.min(1,((x-x0)*dx+(z-z0)*dz)/l2)):0
+    const off=Math.hypot(x-x0-t*dx,z-z0-t*dz)
+    if(off>wide)continue
+    const down=(deepAt(x,z)-left/snow.value)*DEEP
+    if(down<1)continue
+    const tile=cells(a>>6,b>>6),k=((b&63)*SIDE+(a&63))*4,was=tile.cells[k]
+    // The walls slope over a cell or two, or a track aslant to the cells would have teeth.
+    const share=Math.min(1,(r-off)/Math.min(.24,width*.9)+.5)
+    if(share<=0){
+      // Lumps of it lie along the edge, where nothing has gone.
+      const up=down*.4*(1-(off-r)/RIM)**2*(.75+.45*wave(x*1.9,z*1.9)+.3*wave(x*6,z*6))
+      if(was<=FLAT&&FLAT-up<was-.5){tile.cells[k]=Math.max(0,FLAT-up);changed.add(key(tile.i,tile.j))}
+      continue
+    }
+    const cut=Math.min(255,Math.round(FLAT+down*share))
+    // What runs in an old track leaves its own tread there.
+    if(cut<was-(tread&&share===1?3:0))continue
+    tile.cells[k]=Math.max(was,cut);tile.cells[k+1]=angle;tile.cells[k+3]=tread*100
+    tile.cells[k+2]=Math.floor(((along+(x-x0)*Math.cos(turn)+(z-z0)*Math.sin(turn))/PITCH%1+1)*256)&255
+    changed.add(key(tile.i,tile.j))
+  }
+}
+/** Smooths all tracks over. */
+export function smoothOver(){
+  for(const k of pressed.keys())changed.add(k)
+  pressed.clear();last=undefined
+}
+/** Where the feet of someone on foot are: on the ground, or as deep in the snow as they sink, or on the bottom of a track. */
+export const wading=(x:number,z:number,y?:number)=>{
+  const top=groundHeight(x,z,y),all=fallen(x,z,y)
+  return all>.03?groundHeight(x,z,y,false)+Math.min(depthAt(x,z,y),all*.45):top
+}
+/** The top of the snow, or of the ground where none lies. */
+export const snowTop=(x:number,z:number,y?:number)=>Math.max(groundHeight(x,z,y),groundHeight(x,z,y,false)+depthAt(x,z,y))

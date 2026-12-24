@@ -12,7 +12,7 @@ import {filming} from './timelapse.js'
 import {level} from './volume.js'
 import {Beat,createWipers,glassOf,need,screens} from './wipers.js'
 import type * as driving from './driving.js'
-import {crashed} from './rides.js'
+import {crashed} from './moving.js'
 
 export type VehicleKind='car'|'bus'|'plough'
 export function trafficRoster(cold=winter):VehicleKind[]{
@@ -101,7 +101,21 @@ function contact(v:driving.Vehicle,car:Body){
       nx=d<0?-x:x;nz=d<0?-z:z
     }
   }
-  return {nx,nz,depth}
+  return {nx,nz,depth,body:car}
+}
+
+/** Where a crash dents a vehicle that has run into `car`: the middle of that part of its outline which is inside it, not the middle of the car. */
+export function struck({pos,angle,ride:{box:{w,nose,tail}}}:Pick<driving.Vehicle,'pos'|'angle'|'ride'>,car:Pick<Body,'half'|'width'|'angle'>&{mesh:{position:{x:number,z:number}}}){
+  const p=car.mesh.position,cos=Math.cos(angle),sin=Math.sin(angle),c=Math.cos(car.angle),s=Math.sin(car.angle)
+  let x=0,z=0,n=0
+  for(let i=0;i<=20;i++){
+    const across=(i/10-1)*w,back=i/20*(nose+tail)-nose
+    for(const [r,b] of [[across,-nose],[across,tail],[-w,back],[w,back]]){
+      const u=pos.x+r*cos-b*sin,v=pos.z+r*sin+b*cos,dx=u-p.x,dz=v-p.z
+      if(Math.abs(dx*c+dz*s)<=car.width&&Math.abs(dz*c-dx*s)<=car.half){x+=u;z+=v;n++}
+    }
+  }
+  return n?{x:x/n,z:z/n}:{x:p.x,z:p.z}
 }
 
 // The speed that leaves room to stop or to fall in behind something `room` metres off that moves `lead` m/s the same way.
@@ -386,7 +400,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         if(above)continue
         const hit=bodies(car).map(body=>contact(v,body)).find(Boolean)
         if(!hit)continue
-        const {nx,nz,depth}=hit
+        const {nx,nz,depth,body}=hit,met=struck(v,body)
         const impact=Math.abs(v.speed)+car.speed
         car.u=u;put(car)
         if(!remaining&&impact>.2){
@@ -407,7 +421,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
           if(v.speed*(nx*Math.sin(dir)-nz*Math.cos(dir))>=0)continue
         }
         const dir=v.angle-v.slip,closing=car.speed*(nx*Math.sin(car.angle)-nz*Math.cos(car.angle))-v.speed*(nx*Math.sin(dir)-nz*Math.cos(dir))
-        crashed(v,{x:at.x,z:at.z,dx:nx,dz:nz,lost:Math.max(0,closing),tall:car.height,pole:false})
+        crashed(v,{...met,dx:nx,dz:nz,lost:Math.max(0,closing),tall:car.height,pole:false})
         v.speed=v.lift=v.slip=0
         if(impact>1){
           const force=Math.min(impact*.58,knock.max)

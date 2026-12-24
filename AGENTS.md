@@ -27,7 +27,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - A first line `# uses parts/<name>.sculta` puts that file of shared definitions before the model, and may name several; preview such a model with `cat models/parts/car.sculta models/car-suv.sculta | pnpm exec sculta eval --scene --render preview.png --view quad -`.
 - Traffic lights the lenses named `headglow` and `tailglow` (`traffic.ts`); parked vehicles leave them out.
 - The player cars, `models/r32.sculta`, `w124.sculta` and `felicia.sculta`, keep their node trees instead: `car.ts` swaps their materials by name (`paint`, `glass`, lamp materials) and spins and steers the `wheel_*` groups, which are pivoted at the hubs. `models/tractor.sculta` does the same for `tractor.ts`, loader included, and the farm shows it baked like any prop. So do the cars of the parking bays (`parkedCar.ts`, wheels from `hub` in `parts/car.sculta`) and `parked-snowmobile.sculta` (`skidoo.ts`) once someone drives them.
-- `models/w124.sculta` is also in parts, for crashes: each door, lid, bumper, lamp and pane is a group of its own with its pivot at the hinge, and behind them are frames, an engine bay and a boot. Keep new parts closed or shells, since one sees them from all sides once they lie on the road.
+- `models/w124.sculta`, `r32.sculta` and `felicia.sculta` are also in parts, for crashes: each door, lid, bumper, lamp and pane is a group of its own with its pivot at the hinge, and behind them are frames, an engine bay and a boot. Keep new parts closed or shells, since one sees them from all sides once they lie on the road, and give no mesh the name of a group, or the crash takes the mesh for the part.
 
 ## The fell
 
@@ -56,6 +56,13 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `tyres.ts` says how tyres sound on each ground, `footing` in `surfaces.ts` what a wheel is on, and `samples.ts` plays it, each side by itself. In winter every road is packed snow.
 - `weatherSound.ts` plays the summer's weather; the winter's wind is in `samples.ts` and `audio.ts`.
 
+## Deep snow
+
+- `snowpack.ts` holds the winter's loose snow without the scene: `fallen` metres came down, `depthAt` are left, and `press` takes them away. The snow's top is `groundHeight(x,z,y,false)+depthAt(x,z,y)`. The depth is worked out on posts 0.4 m apart in tiles of 12.8 m, a millisecond or more each, when somebody first asks: ask only near the player, and after all solids are stamped. Tracks are cells of 0.1 m, which last until the snow is gone.
+- Land with a snow of its own adds a function to `lands`. Roads, ice, walls and trunks thin that too. `shovelled`, which `placement.ts` fills, keeps vehicles, doorsteps and lanterns clear. What walks stands at `wading`, and what lies on top at `snowTop`.
+- `snowfield.ts` draws it as six squares of triangles within each other, from maps that wrap round as the camera moves, and sinks it into the land from about 110 m on. The land under it is lowered nearby, and both show tracks far off from the coarse map. It must come before whatever reads `floor.land`'s nodes, as it adds to them.
+- `trails.ts` presses the snow where it is deep, from how high `v.pos.y` is over the ground, and lays its marks only on packed snow, banks and ice.
+
 ## Time-lapse
 
 - `timelapse.ts` is the film that takes the world from one season, time of day or weather to the next. `roll(seconds)` before `setWinter`, `setTime` or `pickWeather` starts it, as the menu does, and `cut()` ends it; without a film all three are there at once, as for tests, `?weather=`, trials, a dive to another place and `prefers-reduced-motion`. It runs only while the game draws, so it plays once the menu closes. What changes goes there with `onward`, never with a timer of its own.
@@ -66,6 +73,11 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 - `rides.ts` describes every ride without models or the page: footprint, handling, engine, snow spray and hint wording. The vehicle carries it as `v.ride`; read a fact from there instead of asking which ride it is. `voice` names the engine in `audio.ts` it sounds like. `box.tall` is a ride's height for whoever jumps over it.
 - The visible half is a `RideModel` (`rideModel.ts`), built in `car.ts` (cars and trike), `bus.ts`, `heli.ts`, `skidoo.ts`, `potkuri.ts`, `tractor.ts` and `parkedCar.ts`. `main.ts` picks the builder; its comment lists what a new ride needs.
+- `sledding.ts` is how a snowmobile rides, on the flat, on slopes and in the air, and `sledTune` in it is its share of the panel on J. It works in body axes: `x` along the sled and `y` to its right, in m/s along the ground. It tilts the body itself (`v.pitch`, `v.roll`); all other rides are tilted by `attitude` in `main.ts`.
+- `moving.ts` moves every ride on wheels, runners or a track: `snowAhead` feels the snow in front of it, never under it, since that is its own track, and `advance` lets it sink in and float up. In snow `v.pos.y` is the snow's top less `v.sink`. `wade` in `rides.ts` is how loose snow bogs down a car; no depth stops one for good.
+- The sleds (`skidoo.ts`): `models/skidoo.sculta` and `lynx.sculta` hold only the right one of the parts named `ski`, `leg`, `arms` and `shock`, and `pair` mirrors it. Skis, upright and A-arms follow the snow each by itself, the `skid` group rocks under the tunnel, and the belt is laid round its corners again whenever they move. `animate` reads `v.lean`, `v.sink` and `v.spin`, and turns the body only by the rider's lean and a wheelie; `v.pitch` and `v.roll` are on the group's parent.
+- The sleds' rider is the `rider` group of `skidoo.sculta`: limbs that hang straight down from their joints, right ones only, which `createRider` poses by `reach` (`driver.ts`), so change a posture there and not in the model.
+- `snowfx.ts` throws the snow. In deep snow `powder` does it, by `depthAt` ahead of the nose, speed and `v.spin`, for sleds and cars alike; elsewhere it is the light spray that `spray` in `rides.ts` describes. The last number of a puff is how heavy it is, from dust that hangs in the wind to clods.
 - `tune` in `pro.ts` holds the multipliers that the panel on J (`tuning.ts`) sets while driving. To keep values someone copied from it, multiply them into the constants they scale and leave `tune` at 1.
 
 - `drift.ts` scores slides without the page. `driftHud.ts` shows the score beside the car, keeps each season's best and is off in trials.
@@ -76,8 +88,8 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Crashes
 
-- `advance` in `rides.ts` leaves a hit in `v.crash`: where, which way and how much speed it took. The model shows it and clears it. Handling stays the same until the car is a wreck, `v.broken`, which only limps (`LIMP` in `rides.ts`).
-- `damage.ts` sorts a hit without the page: `damaged` lists a car's parts, where they are and what they stand in m/s before they hang (`loose`) and come off (`off`), and `suffer` adds hits up. One hit of `WRECK` or more goes through the whole car. To make another car break, put its parts in groups and add its record there.
+- `advance` in `moving.ts` leaves a hit in `v.crash`: where, which way and how much speed it took. The model shows it and clears it. Handling stays the same until the car is a wreck, `v.broken`, which only limps (`LIMP` in `rides.ts`).
+- `damage.ts` sorts a hit without the page: `damaged` lists a car's parts, where they are and what they stand in m/s before they hang (`loose`) and come off (`off`), and `suffer` adds hits up. One hit of `WRECK` or more goes through the whole car. To make another car break, put its parts in groups and add its record there; the size of the car for `crash.ts` comes from the record too.
 - `crash.ts` shows it: `dent` moves the vertices near the hit, `wear` is how scratched each one is, panes crack, lamps go dark and chips fly. Everything it shows is on the car, hidden, from the start, so that it is compiled by the first crash.
 - `loose.ts` has the parts that hang or have come off in PhysX (`physx-js-webidl`), and nothing else. It loads when the car first drives, and until then a crash only dents. The land is a height field in tiles of 6 m under each part, with boxes from `solidsNear`.
 - `repair` of a `RideModel` makes it whole, parts on the road included. The garage, `move` in `main.ts` (back to the road, a trial, the map) and changing the ride call it. Damage is not saved.

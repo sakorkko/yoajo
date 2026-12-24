@@ -4,8 +4,10 @@ import {point,routeStart,section,length} from './stage.js'
 import town from './town.js'
 import {causeway,laneOffset,roads,type Profile} from './roads.js'
 import {fell,fellRoads,onFell} from './fell.js'
-import {coast,rides,type Crash,type Input,type Ride} from './rides.js'
+import type {Crash} from './moving.js'
+import {coast,rides,type Input,type Ride} from './rides.js'
 import type {Spec} from './pro.js'
+import {lift} from './sledding.js'
 // main.ts takes these from here, so that an edit to rides.ts swaps in live with this module.
 export {coast,rides}
 
@@ -68,15 +70,18 @@ export type Vehicle={
   rpm:number,soft:boolean
   // In loose snow: how far below its top the ride is, in metres, how the rider leans (-1 left to 1 right), and how much faster the track runs than the ground, in m/s.
   sink:number,lean:number,spin:number
+  // How a snowmobile lies on the ground or flies, in radians: nose up and right side up. The model adds the rider's lean.
+  pitch:number,roll:number
   // What is left in the nitrous bottle (0-1), whether it feeds the engine now, and whether it ran dry and waits for the key to come up.
   bottle:number,boost:boolean,dry:boolean
   // Set while the ride is driven the pro way.
   pro?:Spec
 }
-export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false,sink:0,lean:0,spin:0,bottle:1,boost:false,dry:false}
+export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false,sink:0,lean:0,spin:0,pitch:0,roll:0,bottle:1,boost:false,dry:false}
 function rest(v:Vehicle){
-  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.sink=v.lean=v.spin=v.clip.left=v.clip.right=0
+  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.sink=v.lean=v.spin=v.pitch=v.roll=v.clip.left=v.clip.right=0
   v.boost=v.broken=false;v.crash=undefined
+  lift()
 }
 // Swaps the ride at a standstill, wherever the vehicle is.
 export function mount(ride:Ride){

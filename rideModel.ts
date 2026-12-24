@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu'
 import type {Vehicle} from './driving.js'
 import type {Input} from './rides.js'
+import {depthAt} from './snowpack.js'
+import {groundHeight} from './surfaces.js'
 import {TYRE,type Contact} from './trails.js'
 
 // The visible half of a player ride. main.ts holds the current one and each frame calls `animate`, then `camera`
@@ -50,7 +52,14 @@ export function chase(camera:T.PerspectiveCamera,{pos:p}:Vehicle,{tuning,pitch,d
   const before=camera.position.y,y=p.y+height-pitch*back*.5
   camera.position.set(p.x-Math.sin(follow)*back,y,p.z+Math.cos(follow)*back)
   camera.lookAt(p.x+Math.sin(follow)*look,p.y+aim+pitch*look*.5,p.z-Math.cos(follow)*look)
-  if(!tuning)camera.position.y=T.MathUtils.damp(T.MathUtils.clamp(before,y-.5,y+.5),y,18,dt)
+  if(tuning)return
+  camera.position.y=T.MathUtils.damp(T.MathUtils.clamp(before,y-.5,y+.5),y,18,dt)
+  // Never in the hillside, nor behind a crest close by.
+  const {x,z}=camera.position,over=(share:number)=>{
+    const u=x+(p.x-x)*share,w=z+(p.z-z)*share
+    return groundHeight(u,w,p.y,true)+depthAt(u,w,p.y)+.75*(1-share)
+  }
+  if(back>1)camera.position.y=Math.max(camera.position.y,over(0),over(.5))
 }
 /** The camera of a car `tall` metres higher than the coupe, looking out over the bonnet from `ahead` of its middle in the third mode. */
 export const bonnetOrChase=(tall=0,ahead=1.35):RideModel['camera']=>(camera,v,view)=>{

@@ -4,6 +4,7 @@ import {bridgeHeight} from './bridge.js'
 import {lines} from './roads.js'
 import {at,outlines} from './sideroads.js'
 import {arms,centreSpan,crossings,heading,kerbOffset,kerbed,outer,point,polar,ring,ringEnd,routeStart,rural,section,widening} from './stage.js'
+import {fallen,press,wading} from './snowpack.js'
 import {disc,groundHeight,inside} from './surfaces.js'
 import {zebras} from './townProps.js'
 import town from './town.js'
@@ -181,6 +182,8 @@ export type Person=Spot&{
   route:Stop[]
   /** Was within sight a moment ago. Who was not can come and go unnoticed. */
   seen:boolean
+  // Where they last put a foot down, and which.
+  trod:{x:number,z:number,side:number}
 }
 /** How much the weather drives people in, 0 to 1: by the rain, or by a storm in any season. */
 function foul(){
@@ -210,7 +213,7 @@ export function createPeople(){
     const child=random()<(Math.hypot(x-1360,z+540)<130?.6:.14),size=child?.66+random()*.16:.94+random()*.12
     const p:Person={x,z,y:groundHeight(x,z),yaw,air:0,vx:0,vz:0,vy:0,does,t:random()*9,wait:0,from:s,to:s,crossing:false,astray:false,narrow:false,
       home:{x,z},pace:1.12+random()*.46,speed:0,phase:random()*6.28,size,lit:0,seed:random(),
-      nerve:0,indoors:false,hooded:false,cover:0,route:[],seen:false}
+      nerve:0,indoors:false,hooded:false,cover:0,route:[],seen:false,trod:{x,z,side:1}}
     // Two who talk go in together, and nobody stands about in a storm.
     p.nerve=luck===undefined?.1+.97*(p.seed*71%1):.3+.5*luck
     if(does==='chat')p.chats=yaw
@@ -448,7 +451,13 @@ export function createPeople(){
           if(d<.7&&d>0)move(p,dx/d*(.7-d),dz/d*(.7-d),probe)
         }
         p.speed+=(speed-p.speed)*Math.min(1,8*dt)
-        const ground=groundHeight(p.x,p.z)
+        const ground=wading(p.x,p.z)
+        // Every other step leaves a hole to one side.
+        if(!p.air&&Math.hypot(p.x-p.trod.x,p.z-p.trod.z)>.55){
+          const deep=fallen(p.x,p.z),side=p.trod.side*.1,x=p.x+Math.cos(p.yaw)*side,z=p.z+Math.sin(p.yaw)*side
+          p.trod={x:p.x,z:p.z,side:-p.trod.side}
+          if(deep>.06)press(x,z,x+Math.sin(p.yaw)*.2,z-Math.cos(p.yaw)*.2,.2,deep*.4)
+        }
         p.y+=(ground-p.y)*Math.min(1,12*dt)
         if(Math.abs(ground-p.y)>1)p.y=ground
         if(p.crossing)crossing.push(p)

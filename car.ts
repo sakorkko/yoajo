@@ -73,7 +73,8 @@ paint.userData.fades = true
 paint.emissiveNode = materialEmissive.mul(night).add(mirrored.mul(smoothstep(treetops, treetops.add(.05), up)).mul(grazing.mul(.8).add(.16)).mul(SHINE))
 /** The paint that all the garden gnomes give: real metal, unlike the others. */
 export const GOLD = '#ffb62e'
-const coats = [paint]
+// The paint of the cars that a crash can break.
+const coat = scratched(paint), coats = [paint, coat]
 function setPaint(color: THREE.ColorRepresentation) {
   const gold = color === GOLD
   for (const coat of coats) {
@@ -103,8 +104,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)
   const { group: seated, phone, update } = createDriver(group, seats[model])
-  const breakable = damaged[model], coat = breakable ? scratched(paint) : paint, materials = { ...swaps, paint: coat }
-  if (breakable) coats.push(coat)
+  const breakable = damaged[model], materials = breakable ? { ...swaps, paint: coat } : swaps
   const parts = pieces(group, breakable ?? {}, materials)
   batchTree(group, materials, new Set([...wheels, seated, ...[...parts.values()].map(part => part.group)]))
   for (const wheel of wheels) {
@@ -114,8 +114,8 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
   // Glass that can break is in panes, and the wipers need the front and the rear one together.
   const pane = (name: string) => parts.get(name)!.group.children[0] as THREE.Mesh
   const panes = breakable && [...parts.values()].filter(({ kind }) => kind === 'glass').map(({ name }) => pane(name))
-  const glass = breakable ? mergeGeometries([pane('screen_f').geometry, pane('screen_r').geometry]) : glassOf(group.children as THREE.Mesh[], model === 'r32' ? 'laminated' : 'tint')
-  const wipe = fitWipers(group, screens[model], glass, panes)
+  const glass = breakable ? mergeGeometries([pane('screen_f').geometry, pane('screen_r').geometry]) : glassOf(group.children as THREE.Mesh[], 'tint')
+  const wipe = fitWipers(group, screens[model], glass, panes, parts.get('screen_r')?.home)
 
   const plateMap = paintTexture(512, 122, (c, w, h) => {
     const wash = c.createLinearGradient(0, 0, 0, h)
@@ -154,7 +154,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     group.add(mesh)
     return mesh
   })
-  const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], coat), film = bonnetOrChase()
+  const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], coat, seats[model].hips[0]), film = bonnetOrChase()
   return {
     group, phone, setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair,
     animate(v, frame) {

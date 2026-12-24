@@ -18,7 +18,7 @@ test('a crash breaks the car and a repair makes everything whole, also what lies
     group.add(new T.Mesh(new T.BoxGeometry(.4,.2,.3,3,3,3).translate(...at),paint));car.add(group)
   }
   car.position.set(1190,groundHeight(1190,-355),-355);scene.add(car)
-  const parts=pieces(car,table,{}),wreck=createWreck(car,parts,[],[],paint)
+  const parts=pieces(car,table,{}),wreck=createWreck(car,parts,[],[],paint,-.37)
   const state=()=>[...parts.values()].map(({name,group})=>[name,group.parent?.name,group.visible,group.position.toArray(),[...(group.children[0] as T.Mesh).geometry.attributes.position.array]])
   const whole=state(),v={ride:rides.w124,pos:car.position,angle:0,speed:5} as Vehicle
   wreck.update(v,1/60)

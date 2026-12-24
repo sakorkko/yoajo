@@ -69,6 +69,7 @@ import {createLightning} from './lightning.js'
 import {createWindborne} from './windborne.js'
 import {rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
+import {addSnow} from './snowfield.js'
 import {addMist} from './mist.js'
 import {mirrors} from './wetness.js'
 import {createMirror,flat} from './mirror.js'
@@ -202,7 +203,8 @@ const lamps=streets(scene,models,{streetLamps,guardRails,power,mailboxes},floor.
 scenery(scene,models,bays)
 addYards(scene,models,yardProps)
 addSigns(scene,signArt)
-const plants=addPlants(scene,trees,plantArt,floor.under)
+const deepSnow=addSnow(scene,floor)
+const plants=addPlants(scene,trees,plantArt,floor.under,deepSnow.whole)
 addKuksa(scene,floor.maps.grass_ground)
 addPalju(scene,models)
 addGraves(scene,graves)
@@ -220,7 +222,7 @@ const trains=import('./trainModel.js').then(m=>m.addTrains(scene,camera))
 // The mirror lies in the river for whoever stands above it or looks out over it, and else in the road ahead.
 const slope=new T.Vector3(0,1,0),ahead=new T.Vector3()
 let mirrorY=Infinity
-for(const m of [floor.lawn,floor.land])flat.add(m)
+for(const m of [floor.lawn,floor.land,deepSnow.material])flat.add(m)
 plants.group.traverse(o=>{if(o instanceof T.Mesh)flat.add(o.material)})
 const reflections=createMirror(renderer,scene,camera,sky.sun,(at,up)=>{
   const {x,y,z}=walker.active?walker.pos:v.pos
@@ -240,7 +242,9 @@ const WALKER={w:.4,nose:.4,tail:.4,tall:1.9}
 function draw(){
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
   const eye=arrival.on?v.pos:camera.position,pace=arrival.held?8:arrival.on?1:Infinity
-  const settled=attachNear(eye,pace)
+  camera.getWorldDirection(ahead).setY(0).normalize()
+  // Low draws none of the finest square.
+  const covered=deepSnow.update(eye,ahead,pace,graphics.plants==='off'?1:0),settled=attachNear(eye,pace)&&covered
   plants.sowNear(eye,pace);drawTrains()
   if(look.focus)focusOn(camera,walker.active&&mode.open!=='garage'?{pos:walker.pos,angle:walker.facing,box:WALKER}:{pos:v.pos,angle:v.angle,box:v.ride.box},mode.open==='garage'||mode.open==='photo'?mode.open:'road',arrival.landed)
   picture.draw(arrival.landed)

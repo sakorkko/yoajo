@@ -2,11 +2,11 @@
 # Origin at the NW corner of the north annex, +Y east along its front, +X south; the paved yard is to -X, Keskustie to +Y. Ground runs from z 0 to -0.4 around it.
 # The north side and east gable are from Street View, the west gable and roofs from aerial photographs. The south side is seen only from above: its openings are guesses.
 def brick(m) = m | mat("brick", color=(0.5,0.275,0.2), roughness=0.92)
-def joint(m) = m | mat("joints", color=(0.44,0.24,0.175), roughness=0.95)
+def line(m) = m | mat("steel_lines", color=(0.44,0.24,0.175), roughness=0.95)
 def white(m) = m | mat("white", color=(0.85,0.85,0.81), roughness=0.7)
-def seam(m) = m | mat("panel_seams", color=(0.66,0.66,0.63), roughness=0.8)
+def seam(m) = m | mat("white_ribs", color=(0.66,0.66,0.63), roughness=0.8)
 def red(m) = m | mat("boards", color=(0.42,0.085,0.065), roughness=0.85)
-def felt(m) = m | mat("roof", color=(0.17,0.17,0.185), roughness=0.95)
+def felt(m) = m | mat("felt", color=(0.17,0.17,0.185), roughness=0.95)
 def concrete(m) = m | mat("concrete", color=(0.5,0.49,0.46), roughness=0.95)
 def steel(m) = m | mat("steel", color=(0.62,0.64,0.66), metallic=0.4, roughness=0.4)
 def dark(m) = m | mat("dark", color=(0.09,0.09,0.1), roughness=0.6)
@@ -22,7 +22,6 @@ def north(m,x,y) = m | rot(0,0,-90) | move(x,y,0)
 def east(m,x,y) = m | rot(0,0,180) | move(x,y,0)
 def south(m,x,y) = m | rot(0,0,90) | move(x,y,0)
 def west(m,x,y) = m | move(x,y,0)
-def lines(a,b,z0,z1) = union([block(a,b,-0.008,0.05,z0+(i+0.5)*0.3-0.012,z0+(i+0.5)*0.3+0.012) for i in range((z1-z0)//0.3)])
 # A white panel over a band of n windows, the way every bay is built.
 def panel(a,b,z) = block(a,b,-0.05,0.05,1.95,z)
 def ribs(a,b,z) = union([block(a+(b-a)*i/((b-a)//0.6)-0.012,a+(b-a)*i/((b-a)//0.6)+0.012,-0.058,0,1.95,z) for i in range(1,(b-a)//0.6)])
@@ -38,7 +37,6 @@ _main = [(4.9,-1),(22.2,-1),(22.2,E),(13.55,R),(4.9,E)]
 _wing = [(9.5,-1),(27.4,-1),(27.4,ridge(27.4)),(19.8,W),(9.5,ridge(9.5))]
 _annex = [(0,-1),(5,-1),(5,3.02),(0,2.3)]
 walls = brick(union([along_y(_main,-10.7,27.4), along_x(_wing,15,30.9), along_y(_annex,0,8) , along_y(_annex,11,18.5), along_y([(2,-1),(5,-1),(5,3.02),(2,2.58)],7.9,11.1)]))
-joints = joint(union([north(lines(0,2.6,0,E),4.9,27.4), north(lines(7.8,8.9,0,E),4.9,27.4), north(lines(28.6,38.1,0,E),4.9,27.4), east(lines(0,4.2,0,E),22.2,27.4), east(lines(12.7,17.3,0,E),22.2,27.4), west(lines(0,4.6,0,E),4.9,-10.7), west(lines(13.1,17.3,0,E),4.9,-10.7), north(lines(0,7.5,0,2.2),0,18.5), north(lines(10.5,18.5,0,2.2),0,18.5), east(lines(0,4.9,0,2.2),4.9,18.5), west(lines(0,4.9,0,2.2),0,0), south(lines(0,17.9,-0.3,2.6),30.9,9.5), south(lines(0,20.2,0,E),22.2,-10.7), west(lines(0,8.7,-0.3,2.7),22.2,9.5), east(lines(0,8.7,-0.3,2.7),30.9,27.4)]))
 plinths = concrete(union([block(4.86,22.24,-10.74,27.44,-1,0.12), block(15,30.94,9.46,27.44,-1,0), block(-0.04,5,-0.04,18.54,-1,0.08), block(22.2,30.9,27.3,31.2,-1,-0.05), block(-1.2,2.1,7.9,11.1,-0.8,0.05)]))
 
 _gable = [(4.9,E),(13.55,R),(22.2,E)]
@@ -65,13 +63,17 @@ flue_cap = dark(union([cyl(0.2,0.2,at=(10.2,27.85,6.75),segs=12), block(10.15,10
 # The red-boarded fuel shed on the east gable, and the open porch with its red parapet at the south-east corner.
 _shed = [(27.4,-0.6),(30.9,-0.6),(30.9,2.05),(27.4,2.75)]
 sheds = red(union([along_x(_shed,5.9,8.6), block(22.4,22.5,27.4,31.1,-0.3,0.95), block(30.7,30.8,27.4,31.1,-0.3,0.95), block(22.4,30.8,31.05,31.15,-0.3,0.95)]
-  +[block(5.87,8.63,y,y+0.03,-0.1,2.05) for y in [28,28.6,29.2,29.8,30.4]]+[block(x,x+0.03,27.5,30.93,-0.1,2.05) for x in [6.3,6.8,7.3,7.8,8.3]]
   +[block(x-0.06,x+0.06,31.02,31.14,-0.3,2.62) for x in [22.5,25.2,28,30.7]]))
 shed_roof = felt(along_x([(27.35,2.76),(31.3,1.97),(31.3,2.07),(27.35,2.88)],5.5,9))
 shed_trim = white(union([along_x([(27.4,2.87),(31.34,2.08),(31.34,1.9),(27.4,2.69)],5.44,5.5), block(5.5,9,31.3,31.35,1.9,2.08)]))
 
 # The entrance in the annex's recess, with posts under the eave, and a loading door in the south wing.
 entry = white(union([north(union([bars(0.75,2.45,0.1,2.3,2), block(0.7,2.5,-0.09,0.03,0.05,0.35)]),2,11.1), block(0.02,0.16,8.1,8.24,0,2.32), block(0.02,0.16,10.76,10.9,0,2.32), block(-0.02,2,7.96,8,0,2.3), south(union([block(4.9,8.6,-0.07,0.05,-0.25,2.55)]),30.9,9.5)]))
-loading = joint(south(union([block(5,8.5,-0.08,0,i*0.55-0.1,i*0.55-0.07) for i in range(5)]),30.9,9.5))
+# The stores' back door with its canopy and step, gutters' downpipes on the south side and slatted vents in the gables.
+back = white(union([south(union([block(17.1,17.2,-0.09,0.03,-0.2,2.1), block(18.2,18.3,-0.09,0.03,-0.2,2.1), block(17.1,18.3,-0.09,0.03,2.1,2.2), block(16.9,18.5,-0.9,0.03,2.35,2.43)]),22.2,-10.7)]+
+  [tube([(22.93,y,E-0.2),(22.28,y,E-0.7),(22.28,y,0)],r=0.05,segs=6) for y in [-10.5,-4.9,4.8]]+[west(block(8.1,9.2,-0.13,-0.04,4+i*0.12,4.07+i*0.12),4.9,-10.7) for i in range(5)]))
+back_door = red(south(block(17.2,18.2,-0.05,0.03,-0.2,2.1),22.2,-10.7))
+back_step = concrete(block(22.2,23.3,6.1,7.9,-0.8,-0.2))
+loading = line(south(union([block(5,8.5,-0.08,0,i*0.55-0.1,i*0.55-0.07) for i in range(5)]),30.9,9.5))
 lamps = lamp(union([sphere(0.2,segs=12,rings=8,at=(-2,-3,3.45)), block(0.3,0.7,9.2,9.9,2.24,2.3), sphere(0.09,segs=8,rings=6,at=(31.1,16.2,2.75))]))
 posts = steel(union([cyl(0.045,3.7,at=(-2,-3,1.45),segs=8), tube([(-2.2,14.2,-0.3),(-2.2,14.2,0.9),(-2.2,17.2,0.9),(-2.2,17.2,-0.3)],r=0.03,segs=6)]+[tube([(-2.6,14.5+i*0.6,-0.3),(-2.6,14.5+i*0.6,0.45),(-1.8,14.5+i*0.6,0.45),(-1.8,14.5+i*0.6,-0.3)],r=0.018,segs=6) for i in range(5)]))

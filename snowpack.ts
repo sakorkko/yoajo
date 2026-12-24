@@ -17,8 +17,30 @@ const N=32,ROOM=6,EDGE=1.3,TILES=2500,TRACKS=3000
 
 /** Lands with a snow of their own: each says how many metres lie at a place, or undefined where it isn't theirs. Roads, ice, walls and trunks thin it all the same. */
 export const lands:((x:number,z:number)=>number|undefined)[]=[]
-/** Where somebody shovels: yards and doorsteps, round what stands there. Only placement.ts adds to it. */
-export const shovelled:[x:number,z:number,r:number][]=[]
+/** Where somebody shovels, `r` metres round a place or to each side of a walk from there to (u, w): placement.ts lists the yards and doorsteps, and whoever places signs, benches and people adds theirs before any snow is asked for. */
+export const shovelled:[x:number,z:number,r:number,u?:number,w?:number][]=[]
+// They by squares of BED metres, up to where the last of their slopes ends.
+const BED=16,SLOPE=1.4,ROUGH=1.2,beds=new Map<number,typeof shovelled>()
+let bedded=0
+/** What share of the snow they leave at a place. From posts `coarse` metres apart they look so wide that they hit one. */
+function left(x:number,z:number,coarse=0){
+  for(;bedded<shovelled.length;bedded++){
+    const spot=shovelled[bedded],[a,b,r,u=a,w=b]=spot,far=r+SLOPE+ROUGH+2
+    for(let i=Math.floor((Math.min(a,u)-far)/BED);i<=(Math.max(a,u)+far)/BED;i++)for(let j=Math.floor((Math.min(b,w)-far)/BED);j<=(Math.max(b,w)+far)/BED;j++){
+      const k=key(i,j),bed=beds.get(k)
+      if(bed)bed.push(spot);else beds.set(k,[spot])
+    }
+  }
+  const bed=beds.get(key(Math.floor(x/BED),Math.floor(z/BED)))
+  if(!bed)return 1
+  let least=1
+  const rough=.9*wave(x/1.7,z/1.7)+.3*wave(x*1.7,z*1.7)
+  for(const [a,b,own,u=a,w=b] of bed){
+    const dx=u-a,dz=w-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1))),r=Math.max(own,coarse*.7)
+    least=Math.min(least,smoothstep(r*.7,r+SLOPE,Math.hypot(x-a-t*dx,z-b-t*dz)+rough*Math.min(1,own/1.6)))
+  }
+  return .12+.88*least
+}
 
 const smoothstep=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 const hash=(i:number,j:number)=>{let h=Math.imul(i,374761393)+Math.imul(j,668265263);h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/2147483648-1}
@@ -67,7 +89,6 @@ function settle(x0:number,z0:number):Tile{
     const k=way<0?n:R*R-1-n,a=Math.floor(k/R),b=k%R
     near(k,a,b,way,0,CELL);near(k,a,b,0,way,CELL);near(k,a,b,way,way,CELL*1.414);near(k,a,b,way,-way,CELL*1.414)
   }
-  const swept=shovelled.filter(([x,z,r])=>x>x0-r-2&&x<x0+size+r+2&&z>z0-r-2&&z<z0+size+r+2)
   const all=new Float32Array(R*R),tile={ground:new Float32Array(P*P),deep:new Float32Array(P*P)}
   for(let a=2;a<R-2;a++)for(let b=2;b<R-2;b++){
     const k=a*R+b
@@ -79,8 +100,7 @@ function settle(x0:number,z0:number):Tile{
     // The plough heaps it up along the edge.
     if(!upland(z))d+=smoothstep(.1,1,far[k])*smoothstep(2.4,1.1,far[k])*(.2+.09*wave(x/2.3,z/2.3)+.05*wave(x*1.3,z*1.3))
     if(wall)d*=1-.45*Math.min(1,wall.depth/1.3)**2
-    for(const [u,v,r] of swept)d*=.12+.88*smoothstep(r*.7,r+1.4,Math.hypot(x-u,z-v)+.9*wave(x/1.7,z/1.7)+.3*wave(x*1.7,z*1.7))
-    all[k]=d
+    all[k]=d*left(x,z)
   }
   for(let a=0;a<P;a++)for(let b=0;b<P;b++){
     const k=(a+ROOM)*R+b+ROOM
@@ -104,7 +124,7 @@ export function survey(x:number,z:number,coarse:number,to:Float32Array,at:number
   }
   const r=coarse*.45,free=kindOf(x,z)===OPEN&&kindOf(x-r,z)!==SHUT&&kindOf(x+r,z)!==SHUT&&kindOf(x,z-r)!==SHUT&&kindOf(x,z+r)!==SHUT
   to[at]=free?bare(x,z):altitude(x,z)-drop.land
-  to[at+1]=free?drifted(x,z):0
+  to[at+1]=free?drifted(x,z)*left(x,z,coarse):0
 }
 function deepAt(x:number,z:number){
   const {deep}=tileAt(x,z),u=(x/size-Math.floor(x/size))*N,v=(z/size-Math.floor(z/size))*N,a=Math.floor(u),b=Math.floor(v),k=a*P+b,s=u-a,t=v-b

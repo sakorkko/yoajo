@@ -1,16 +1,17 @@
+# uses parts/fittings.sculta
 # The two yellow-brick terraces between Lukiontie and Paloasemantie. Origin at the shorter one's west corner, +X south-east towards Itäpuolentie, +Y north-east.
 # One model covers both: the longer terrace stands 24 m to the south-west on ground 1.8 m lower, so its footprint carries no model of its own.
 # The terrain crosses the shorter terrace from z -1 at its south corner to 1.1 at the north, so its floor is at z 0.8 and the plinth runs to -2.
-def brick(m) = m | mat("yellow_brick", color=(0.89,0.765,0.515), roughness=0.88)
-def siding(m) = m | mat("pale_boards", color=(0.79,0.75,0.66), roughness=0.85)
+def brick(m) = m | mat("brick_yellow", color=(0.8,0.69,0.49), roughness=0.88)
+def siding(m) = m | mat("boards_pale", color=(0.79,0.75,0.66), roughness=0.85)
 def concrete(m) = m | mat("concrete", color=(0.62,0.61,0.58), roughness=0.92)
 def white(m) = m | mat("white", color=(0.93,0.93,0.9), roughness=0.6)
-def tile(m) = m | mat("roof_tiles", color=(0.5,0.215,0.165), roughness=0.75)
-def ridge(m) = m | mat("roof_steel", color=(0.13,0.13,0.14), roughness=0.6)
-def slats(m) = m | mat("grey_slats", color=(0.52,0.57,0.62), roughness=0.8)
+def tile(m) = m | mat("tiles", color=(0.47,0.235,0.185), roughness=0.75)
+def ridge(m) = m | mat("roof_metal", color=(0.13,0.13,0.14), roughness=0.6)
+def slats(m) = m | mat("planks_grey", color=(0.5,0.54,0.57), roughness=0.8)
 def skylight(m) = m | mat("canopy_sheet", color=(0.6,0.63,0.66), roughness=0.4)
 def lit(m) = m | mat("lit", color=(0.93,0.88,0.76), emissive=(0.66,0.56,0.38), roughness=0.3)
-def dark(m) = m | mat("dark", color=(0.14,0.17,0.19), roughness=0.35)
+def dark(m) = m | mat("glass", color=(0.14,0.17,0.19), roughness=0.35)
 def lamp(m) = m | mat("light", color=(1,0.97,0.88), emissive=(1,0.9,0.7))
 
 def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
@@ -74,3 +75,11 @@ def _rim(u) = union([along_x([(-H,1.33),(-H,1.45),(-H-1.85,0.71),(-H-1.85,0.59)]
 screen_rims = white(sides(_rim(U1),_rim(U2)))
 def _deck(u) = block(1.1,u-0.1,-H-1.8,-H,-2,-0.08)
 terraces = concrete(sides(_deck(U1),_deck(U2)))
+# Sills, sashes, pipes and a hood lamp to each home, meter cabinets by the yellow panels, rails against sliding snow, vents.
+def on_side(m) = onto(m,0,-H+0.06,0)
+_dress = on_side(union([fit_sills([(1.5,1.65,0.72,2),(5.6,1.7,0.72,2)]), fit_box(2.6,2.66,-0.05,0.1,0.75,2), fit_box(6.7,6.76,-0.05,0.1,0.75,2), fit_box(4.15,5.05,-0.05,0.1,1,1.08), fit_pipe(0.55,rz(H+0.6)-0.1,-0.2,0.64)]))
+sashes = white(sides(_dress,_dress))
+_step = on_side(fit_steps(4.1,1,0,1,-2))
+door_steps = concrete(sides(_step,_step))
+def _fit(u) = union([on_side(fit_cabinet(8.35,0.8)), roof_rail(0.2,u-0.2,-H+0.2,rz(H-0.2)+0.15), roof_vent([(u*0.72,-1.6,APEX-0.6)],0.5,0.1)])
+fittings = ridge(sides(_fit(U1),_fit(U2)))

@@ -1,17 +1,16 @@
 # Seurakunnan Kirppis, the two-storey shop and flat building opposite K-Market on Keskustie. Origin at the SW corner, +X east, +Y north; the shop front faces +X.
 # The terrain sits between z -0.35 and 0.15 here (altitude - 0.78 against the model's altitude - 0.66), so the plinth and steps run down to -0.9.
 def boards(m) = m | mat("boards", color=(0.18,0.165,0.16), roughness=0.8)
-def batten(m) = m | mat("battens", color=(0.115,0.105,0.1), roughness=0.85)
+def batten(m) = m | mat("black_trim", color=(0.115,0.105,0.1), roughness=0.85)
 def panel(m) = m | mat("panels", color=(0.18,0.216,0.259), roughness=0.3)
 def brick(m) = m | mat("brick", color=(0.494,0.259,0.204), roughness=0.88)
-def mortar(m) = m | mat("mortar", color=(0.36,0.19,0.155), roughness=0.95)
-def roofing(m) = m | mat("roof", color=(0.557,0.231,0.204), roughness=0.65)
+def roofing(m) = m | mat("tiles", color=(0.47,0.225,0.195), roughness=0.65)
 def course(m) = m | mat("roof_courses", color=(0.4,0.16,0.145), roughness=0.7)
 def concrete(m) = m | mat("concrete", color=(0.561,0.557,0.537), roughness=0.9)
 def white(m) = m | mat("white", color=(0.91,0.91,0.902), roughness=0.55)
 def alu(m) = m | mat("aluminium", color=(0.71,0.722,0.722), metallic=0.4, roughness=0.45)
 def glass(m) = m | mat("glass", color=(0.2,0.25,0.29), emissive=(0.035,0.05,0.06), roughness=0.12)
-def blind(m) = m | mat("blinds", color=(0.62,0.7,0.74), emissive=(0.16,0.19,0.2), roughness=0.35)
+def blind(m) = m | mat("curtain", color=(0.62,0.7,0.74), emissive=(0.16,0.19,0.2), roughness=0.35)
 def lit(m) = m | mat("lit", color=(0.93,0.86,0.7), emissive=(0.62,0.5,0.31), roughness=0.3)
 def sign(m) = m | mat("sign_white", color=(0.95,0.95,0.94), emissive=(0.62,0.62,0.6), roughness=0.5)
 def red(m) = m | mat("sign_red", color=(0.7,0.11,0.1), emissive=(0.3,0.02,0.02), roughness=0.5)
@@ -33,16 +32,11 @@ _gable = [(-0.04,0.7),(10.45,0.7),(10.45,7.4),(5.2,9.15),(-0.04,7.4)]
 plinth = concrete(union([box(10.36,25.46,1.6,at=(5.2,12.75,-0.1)), box(7.66,3.5,1.6,at=(4.15,27.23,-0.1))]))
 walls = boards(along([(0,0.7),(10.4,0.7),(10.4,7.4),(5.2,9.13),(0,7.4)],0.2,25.3))
 gables = brick(union([along(_gable,0,0.26), along(_gable,25.24,25.5)]))
-front_battens = batten(front(union([box(0.03,0.04,1.45,at=[(0.4+i*0.25,-0.01,3.7) for i in range(99)]), box(0.03,0.04,1.45,at=[(0.4+i*0.25,-0.01,6.6) for i in range(99)])])))
-rear_battens = batten(box(0.04,0.03,6.6,at=[(-0.01,0.5+i*0.5,4.05) for i in range(50)]))
 # Every fourth mortar joint, enough for the gables to read as brickwork in the headlights.
-joints = mortar(union([box(10.3,25.53,0.025,at=[(5.2,12.75,0.95+i*0.3) for i in range(27)]) | intersect(along([(0,0.7),(10.4,0.7),(10.4,7.38),(5.2,9.1),(0,7.38)],-0.1,25.6)), box(7.6,0.03,0.025,at=[(4.15,29,0.95+i*0.3) for i in range(10)])]) | cut(box(12,24.98,9,at=(5.2,12.75,4.5))))
 
 # Red tile-profile roof with its courses, dark eaves boards and gutters, snow stops and the ridge walkway at the north end.
 _roof = [(-0.25,7.4),(5.2,9.21),(10.65,7.4),(10.65,7.52),(5.2,9.33),(-0.25,7.52)]
 roof = roofing(along(_roof,-0.1,25.6))
-def rib(d) = box(0.05,25.7,0.05,at=[(5.2-d,12.75,9.33-d*0.333),(5.2+d,12.75,9.33-d*0.333)])
-roof_courses = course(union([rib(0.3+i*0.35) for i in range(15)]))
 eaves = batten(union([box(0.12,25.7,0.26,at=[(10.6,12.75,7.35),(-0.2,12.75,7.35)]), box(0.25,25.7,0.05,at=[(10.5,12.75,7.25),(-0.1,12.75,7.25)])]))
 verges = batten(union([along([(-0.25,7.25),(5.2,9.06),(10.65,7.25),(10.65,7.43),(5.2,9.24),(-0.25,7.43)],y,y+0.06) for y in [-0.13,25.57]]))
 downpipes = batten(cyl(0.05,7.3,segs=8,at=[(10.52,0.14,3.6),(10.52,25.36,3.6)]))
@@ -51,7 +45,6 @@ walkway = rail(union([box(0.35,8,0.05,at=(5.9,21.4,9.42)), box(0.06,0.06,0.35,at
 
 # Chimneys: the brick stack standing 0.85 m proud of the north gable with a steel rail on top, the sheet-clad vent box, a pipe and a smaller stack.
 stack = brick(box(2.45,0.87,10.4,at=(3.78,25.92,4.7)))
-stack_joints = mortar(box(2.47,0.89,0.025,at=[(3.78,25.92,0.95+i*0.3) for i in range(30)]))
 stack_rail = metal(union([tube([(x,y,9.85),(x,y,10.75)],r=0.025,segs=6) for (x,y) in [(2.65,25.6),(4.9,25.6),(2.65,26.25),(4.9,26.25)]]+[tube([(4.9,25.6,10.75),(2.65,25.6,10.75),(2.65,26.25,10.75),(4.9,26.25,10.75)],r=0.025,segs=6)]))
 vent_box = course(union([box(1,1.8,1.4,at=(5.2,6.8,9.35)), cyl(0.16,1.5,segs=12,at=(5.2,10.5,9.5)), cyl(0.24,0.1,segs=12,at=(5.2,10.5,10.25))]))
 small_stack = brick(box(0.9,0.75,1.7,at=(5.2,17.7,9.6)))
@@ -94,9 +87,7 @@ handrails = rail(union([handrail([(11.55,8.4,0),(11.55,10.3,0.33),(11.55,12.2,0.
 _annex = [(0.3,0.7),(8,0.7),(8,3.9),(4.15,4.98),(0.3,3.9)]
 annex = boards(along(_annex,25.4,28.8))
 annex_end = brick(along([(0.27,0.7),(8.04,0.7),(8.04,3.9),(4.15,4.99),(0.27,3.9)],28.75,29))
-annex_battens = batten(box(0.04,0.03,3.1,at=[(8.01,25.7+i*0.25,2.3) for i in range(13)]) | cut(box(1,1.75,1.45,at=(8,27.33,2.22))))
 annex_roof = roofing(along([(-0.05,3.86),(4.15,5.04),(8.35,3.86),(8.35,3.96),(4.15,5.14),(-0.05,3.96)],25.5,29.12))
-annex_ribs = course(union([along([(-0.05,3.94),(4.15,5.12),(8.35,3.94),(8.35,3.99),(4.15,5.17),(-0.05,3.99)],25.7+i*0.3,25.74+i*0.3) for i in range(12)]))
 annex_eaves = batten(union([box(0.12,3.62,0.22,at=[(8.3,27.31,3.8),(0,27.31,3.8)]), cyl(0.05,3.8,segs=8,at=(8.1,28.8,1.9))]))
 annex_glass = glass(box(0.06,1.65,1.35,at=(8.03,27.33,2.22)))
 annex_frame = white(union([box(0.1,1.75,1.45,at=(8.04,27.33,2.22)) | cut(box(1,1.6,1.3,at=(8.04,27.33,2.22))), box(0.1,0.07,1.35,at=(8.04,26.85,2.22))]))

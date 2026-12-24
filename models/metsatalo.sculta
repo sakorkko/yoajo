@@ -1,15 +1,13 @@
 # Metsätalo, Keskustie: the forestry association's yellow one-storey office south of the bank. Origin at the NW corner, +X south, +Y east; the sign gable faces +Y onto Keskustie.
 # The ground falls about 0.5 m from the gable to the west end, so the west part stands a 0.45 m step lower, as on the real building.
 def boards(m) = m | mat("boards", color=(0.804,0.71,0.478), roughness=0.8)
-def batten(m) = m | mat("battens", color=(0.7,0.61,0.4), roughness=0.85)
-def wine(m) = m | mat("wine", color=(0.353,0.165,0.173), roughness=0.75)
-def groove(m) = m | mat("board_gaps", color=(0.2,0.09,0.095), roughness=0.85)
-def roofing(m) = m | mat("roof", color=(0.298,0.318,0.341), roughness=0.6)
+def wine(m) = m | mat("planks_wine", color=(0.353,0.165,0.173), roughness=0.75)
+def roofing(m) = m | mat("seam_roof", color=(0.298,0.318,0.341), roughness=0.6)
 def rib(m) = m | mat("roof_ribs", color=(0.23,0.245,0.265), roughness=0.65)
-def plinth_grey(m) = m | mat("plinth", color=(0.27,0.25,0.24), roughness=0.9)
+def plinth_grey(m) = m | mat("concrete_plinth", color=(0.27,0.25,0.24), roughness=0.9)
 def concrete(m) = m | mat("concrete", color=(0.6,0.6,0.58), roughness=0.9)
 def frame(m) = m | mat("frames", color=(0.122,0.133,0.149), roughness=0.9)
-def glass(m) = m | mat("windows", color=(0.16,0.19,0.2), emissive=(0.05,0.055,0.055), roughness=0.12)
+def glass(m) = m | mat("glass", color=(0.16,0.19,0.2), emissive=(0.05,0.055,0.055), roughness=0.12)
 def door_brown(m) = m | mat("door", color=(0.247,0.145,0.149), roughness=0.6)
 def metal(m) = m | mat("galvanized", color=(0.55,0.58,0.61), metallic=0.32, roughness=0.6)
 def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
@@ -35,22 +33,12 @@ walls = boards(union([
   box(10.95,17.33,2.75,at=(5.475,20.865,g+1.475)),
   along(_west,0,12.3)
 ]))
-battens = batten(union([
-  box(0.045,0.04,2.7,at=[(0.1+i*0.2,29.53,g+1.45) for i in range(54)]),
-  box(0.04,0.045,2.7,at=[(0,12.3+i*0.2,g+1.45) for i in range(87)] + [(10.95,12.3+i*0.2,g+1.45) for i in range(87)]),
-  box(0.04,0.045,2.7,at=[(0,0.1+i*0.2,1.45) for i in range(61)]),
-  box(0.04,0.045,3.15,at=[(9.05,0.1+i*0.2,1.7) for i in range(61)]),
-  box(0.045,0.04,4.2,at=[(0.1+i*0.2,0,2.2) for i in range(45)]) | intersect(along(_west,-0.1,0.1))
-]))
 
 # Wine-red gable and eaves fascia under the roof sheet, boarded horizontally on the street side.
 _gable = [(-0.6,e),(-0.6,e+0.23),(ridge_x,peak-0.07),(11.55,e+0.23),(11.55,e)]
 gable = wine(along(_gable,11.7,29.88))
-gable_gaps = groove(box(12.2,0.03,0.02,at=[(5.475,29.885,e+0.15+i*0.15) for i in range(9)]) | intersect(along(_gable,29.8,29.95)))
 def sheet_roof(x1,y0,y1,top,t) = along([(-0.65,top-slope*(ridge_x+0.65)-t),(-0.65,top-slope*(ridge_x+0.65)),(ridge_x,top),(x1,top-slope*(x1-ridge_x)),(x1,top-slope*(x1-ridge_x)-t),(ridge_x,top-t)],y0,y1)
 roof = roofing(union([sheet_roof(11.6,11.65,29.95,peak,0.09), sheet_roof(9.6,-0.55,12.3,peak-0.45,0.28)]))
-def ribs(x1,y0,n,top) = union([sheet_roof(x1-0.02,y0+i*0.4,y0+i*0.4+0.07,top+0.025,0.05) for i in range(n)])
-roof_ribs = rib(union([ribs(11.6,11.8,45,peak), ribs(9.6,-0.4,30,peak-0.45)]))
 ridge_caps = rib(union([box(0.3,18.35,0.07,at=(ridge_x,20.8,peak)), box(0.3,12.2,0.07,at=(ridge_x,5.55,peak-0.45))]))
 vents = frame(union([box(0.75,0.75,1.1,at=(5.3,17.6,g+4.4)), box(0.5,0.5,0.8,at=(5.3,6.1,g+3.9))]))
 vent_grilles = metal(box(0.55,0.02,0.14,at=(5.3,17.985,g+4.8)))

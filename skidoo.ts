@@ -160,7 +160,7 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
     return groundHeight(point.x,point.z,v.pos.y)+snow(point.x,point.z,v.pos.y)-middle-(point.y-group.parent!.position.y)
   }
   // `heave` is how far the body has sunk on its springs, `sinking` how fast it does, and `rough` how much the ground has shaken it lately.
-  let heave=0,sinking=0,rough=0,vy=0,dip=0,stand=0,lean=0,tilt=0,deep=0,ends=[0,0]
+  let heave=0,sinking=0,rough=0,vy=0,dip=0,stand=0,lean=0,tilt=0,deep=0,swing=0,ends=[0,0]
   const offsets=[0,0]
   function spring(v:Vehicle,dt:number){
     // A landing, which `v.dip` tells of, or a bump under way.
@@ -228,7 +228,9 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
     camera(camera,v,view){
       const {orbit,mode,tuning}=view
       const first=!tuning&&mode===2
-      const a=v.angle+orbit-(first?0:v.slip*.82)
+      // It looks where a sliding sled goes, and comes round behind it as that stops.
+      swing=damp(swing,v.slip*.82*smoothstep(Math.abs(v.speed),0,6),9,view.dt)
+      const a=v.angle+orbit-(first?0:swing)
       const garage=Math.max(3.1,(innerWidth<551?4.1:6.35)/camera.aspect)
       const back=first?.47:tuning?garage:(mode?7:4.75)+Math.max(0,1-camera.aspect)*3
       const height=first?1.54+v.lift*.4-heave*.4:tuning?.62+.16*garage:mode?3.4:2.17

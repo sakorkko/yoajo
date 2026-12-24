@@ -89,10 +89,11 @@ export function exitCar(w:Walker,v:Vehicle){
   const spots:[number,number][]=[
     [-(cw+.72),door],[cw+.72,door],[0,-(tail+.85)],[0,nose+.85],[-(cw+1.2),0],[cw+1.2,0],
   ]
-  for(const [lx,lz] of spots){
+  // Not up on a wall of snow while there is another side.
+  for(const step of [.7,Infinity])for(const [lx,lz] of spots){
     const px=v.pos.x+lx*c+lz*s,pz=v.pos.z+lx*s-lz*c
     const py=wading(px,pz,v.pos.y)
-    if(!footBlocked(px,pz,py,v)){
+    if(py-v.pos.y<step&&!footBlocked(px,pz,py,v)){
       v.speed=v.slip=v.steer=v.lift=0
       w.active=true;w.pos.set(px,py,pz)
       w.vy=0;w.grounded=true
@@ -191,7 +192,10 @@ export function updateFootCamera(w:Walker,camera:T.PerspectiveCamera,dt:number){
   }
   w.camDist=T.MathUtils.damp(w.camDist,maxDist,maxDist<w.camDist?24:9,dt)
   const cx=pivotX-fx*w.camDist,cz=pivotZ-fz*w.camDist
-  const cy=Math.max(pivotY-fy*w.camDist,snowTop(cx,cz,pivotY)+.28)
+  // Up over a wall of snow that would stand between.
+  let rise=0
+  for(let d=1;d<w.camDist;d+=.4)rise=Math.max(rise,(snowTop(pivotX-fx*d,pivotZ-fz*d,pivotY)+.2-pivotY)/d)
+  const cy=Math.max(pivotY-fy*w.camDist,snowTop(cx,cz,pivotY)+.28,pivotY+Math.min(1.1,rise)*w.camDist)
   camera.position.set(cx,cy,cz)
   camera.lookAt(pivotX+fx*6,pivotY+.14+fy*6,pivotZ+fz*6)
   camera.fov=T.MathUtils.damp(camera.fov,w.sprint?58:54,10,dt)

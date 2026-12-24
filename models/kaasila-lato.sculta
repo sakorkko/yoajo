@@ -3,9 +3,9 @@ def log(m) = m | mat("logs", color=(0.36,0.35,0.33), roughness=0.96)
 def log2(m) = m | mat("logs_pale", color=(0.46,0.45,0.42), roughness=0.96)
 def hay(m) = m | mat("dry_hay", color=(0.50,0.40,0.20), roughness=1)
 def iron(m) = m | mat("lantern", color=(0.30,0.07,0.05), roughness=0.5)
-def shingle(m) = m | mat("roof", color=(0.24,0.24,0.25), roughness=0.92)
-def shingle2(m) = m | mat("roof_patches", color=(0.40,0.40,0.41), roughness=0.9)
-def stone(m) = m | mat("stones", color=(0.42,0.42,0.41), roughness=0.95)
+def shingle(m) = m | mat("timber_shingles", color=(0.24,0.24,0.25), roughness=0.92)
+def shingle2(m) = m | mat("timber_patches", color=(0.40,0.40,0.41), roughness=0.9)
+def stone(m) = m | mat("stone", color=(0.42,0.42,0.41), roughness=0.95)
 def alongx(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,90)
 
 # Walls X 0.6..5.7, Y 0.55..5.5, eaves 2.35, ridge 3.75 at Y 3.02.

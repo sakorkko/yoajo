@@ -1,12 +1,12 @@
 # The old school beside Tervolahovi: Lapinniemi's first village school of 1875, a timber house under red battened boards, not stone.
 # Origin at the south range's SE corner, +Y west along its front, +X north; the yard road is to -X, Museotie to +Y. Ground is about z 0.2.
 # The front, the west side and the roofs are from photographs and the orthophoto. The east side and north end are seen only from above: their openings are guesses.
-def red(m) = m | mat("boards", color=(0.46,0.125,0.095), roughness=0.88)
+def red(m) = m | mat("timber_red", color=(0.46,0.125,0.095), roughness=0.88)
 def white(m) = m | mat("trim", color=(0.88,0.87,0.83), roughness=0.65)
-def tin(m) = m | mat("roof", color=(0.55,0.2,0.17), roughness=0.55, metallic=0.1)
+def tin(m) = m | mat("steel_roof", color=(0.55,0.2,0.17), roughness=0.55, metallic=0.1)
 def rust(m) = m | mat("porch_roof", color=(0.4,0.16,0.125), roughness=0.75, metallic=0.1)
 def stone(m) = m | mat("plinth", color=(0.42,0.4,0.37), roughness=0.95)
-def brick(m) = m | mat("chimneys", color=(0.45,0.17,0.13), roughness=0.92)
+def brick(m) = m | mat("brick", color=(0.45,0.17,0.13), roughness=0.92)
 def dark(m) = m | mat("dark", color=(0.1,0.1,0.11), roughness=0.6)
 def wood(m) = m | mat("new_wood", color=(0.62,0.4,0.22), roughness=0.85)
 def deck(m) = m | mat("steps", color=(0.34,0.16,0.11), roughness=0.92)

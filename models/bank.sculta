@@ -1,12 +1,13 @@
+# uses parts/fittings.sculta
 # Keskustie 95: the OP bank hall, the two-storey yellow block on its north and the SW wing. Origin at the NW corner of the yellow block, +X south along Keskustie, +Y east; the street front faces +Y.
-def brick(m) = m | mat("brick", color=(0.886,0.8,0.557), roughness=0.85)
+def brick(m) = m | mat("brick_yellow", color=(0.8,0.715,0.52), roughness=0.85)
 def tile(m) = m | mat("tiles", color=(0.478,0.208,0.188), roughness=0.7)
-def boards(m) = m | mat("boards", color=(0.933,0.824,0.478), roughness=0.75)
+def boards(m) = m | mat("boards_yellow", color=(0.85,0.75,0.47), roughness=0.75)
 def white(m) = m | mat("white", color=(0.949,0.949,0.933), roughness=0.6)
-def plinth(m) = m | mat("plinth", color=(0.235,0.243,0.251), roughness=0.85)
+def plinth(m) = m | mat("concrete_plinth", color=(0.235,0.243,0.251), roughness=0.85)
 def frame(m) = m | mat("frames", color=(0.227,0.188,0.157), roughness=0.5)
-def glass(m) = m | mat("glass", color=(0.3,0.29,0.24), emissive=(0.62,0.52,0.34), roughness=0.15)
-def window(m) = m | mat("windows", color=(0.12,0.14,0.15), emissive=(0.03,0.035,0.04), roughness=0.12)
+def glass(m) = m | mat("lit_hall", color=(0.3,0.29,0.24), emissive=(0.62,0.52,0.34), roughness=0.15)
+def window(m) = m | mat("glass", color=(0.12,0.14,0.15), emissive=(0.03,0.035,0.04), roughness=0.12)
 def ridge(m) = m | mat("ridge_tiles", color=(0.36,0.15,0.135), roughness=0.75)
 def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
 def orange(m) = m | mat("op_orange", color=(1,0.416,0.075), emissive=(0.95,0.3,0.03))
@@ -17,7 +18,6 @@ def txt(s,h) = east(text3d(s,height=h,depth=0.05))
 # Equal-pitch hipped roof over x0..x1, y0..y1 with its eaves at z: the intersection of two gable prisms.
 def hip(x0,x1,y0,y1,z,s) = extrude2d([(y0,0),(y1,0),((y0+y1)/2,s*(y1-y0)/2)],x0,x1) | rot(90,0,0) | rot(0,0,90) | intersect(extrude2d([(x0,0),(x1,0),((x0+x1)/2,s*(x1-x0)/2)],-y1,-y0) | rot(90,0,0)) | move(0,0,z)
 # Tile courses: the roof's contour lines every 0.125 m of height, standing 0.025 proud, so they run parallel to every eave.
-def courses(r,z0,n) = r | move(0,0,0.025) | intersect(box(80,80,0.035,at=[(30,0,z0+i*0.125) for i in range(1,n)]))
 # Gable prism with its ridge along X.
 def gable(x0,x1,y0,y1,z,h) = extrude2d([(y0,0),(y1,0),((y0+y1)/2,h)],x0,x1) | rot(90,0,0) | rot(0,0,90) | move(0,0,z)
 # OP mark: an orange disc with a white ring and upright bar, facing +Y.
@@ -29,7 +29,6 @@ slope = 0.392
 walls = brick(box(27.6,15.85,3.4,at=(35.8,-0.375,1.7)))
 base = plinth(union([box(27.7,15.95,0.7,at=(35.8,-0.375,-0.2)), box(28.2,2.1,0.5,at=(35.98,8.6,-0.2))]))
 roof = tile(hip(21.88,50.6,-8.83,9.55,3.4,slope))
-roof_courses = ridge(courses(hip(21.88,50.6,-8.83,9.55,3.4,slope),3.4,29))
 hips = ridge(union([tube([(21.88,-8.83,3.42),(31.07,0.36,7.02),(21.88,9.55,3.42)],r=0.11,segs=8), tube([(50.6,-8.83,3.42),(41.41,0.36,7.02),(50.6,9.55,3.42)],r=0.11,segs=8), tube([(31.07,0.36,7.02),(41.41,0.36,7.02)],r=0.13,segs=8)]))
 fascia = white(box(28.72,18.48,0.28,at=(36.24,0.36,3.3)) | cut(box(28.4,18.16,1,at=(36.24,0.36,3.3))))
 soffit = white(box(28.6,2,0.04,at=(36.24,8.55,3.2)))
@@ -40,7 +39,6 @@ gutter = white(union([box(28.72,0.14,0.14,at=(36.24,9.68,3.25)), cyl(0.05,3.2,se
 # Entrance cross-gable over the doors: yellow vertical boarding, white X-truss and barge boards.
 dormer = tile(extrude2d([(30.9,0),(39.1,0),(35,2.05)],-8.25,-1) | cut(extrude2d([(31.3,-0.1),(38.7,-0.1),(35,1.85)],-8.5,-7.7)) | rot(90,0,0) | move(0,0,4.05))
 gable_face = boards(extrude2d([(31.3,0),(38.7,0),(35,1.85)],-7.78,-1) | rot(90,0,0) | move(0,0,4.05))
-battens = frame(box(0.03,0.03,1.8,at=[(31.6+i*0.3,7.79,4.95) for i in range(24)]) | intersect(extrude2d([(31.3,0),(38.7,0),(35,1.85)],-7.9,-7.7) | rot(90,0,0) | move(0,0,4.05)))
 barge = white(union([tube([(30.95,8.27,4.05),(35,8.27,6.1),(39.05,8.27,4.05)],r=0.09,segs=8), box(7.4,0.16,0.18,at=(35,7.86,4.1))]))
 truss = white(union([box(0.12,0.08,1.65,at=(35,7.84,5.03)), tube([(32.6,7.84,4.3),(35,7.84,5.15),(37.4,7.84,4.3)],r=0.05,segs=6), tube([(33.4,7.84,5.15),(35,7.84,4.55),(36.6,7.84,5.15)],r=0.05,segs=6)]))
 skylight = window(box(3,1.6,0.08,at=(46.6,7.6,3.95)))
@@ -71,7 +69,6 @@ mast = metal(tube([(39,-1.5,ridge_z-0.5),(39,-1.5,ridge_z+2.4)],r=0.03,segs=6))
 block = boards(box(21.88,7.55,6.3,at=(10.94,3.775,3.15)))
 block_base = plinth(box(21.98,7.65,0.7,at=(10.94,3.775,-0.2)))
 block_roof = tile(gable(-0.5,22.38,-0.6,8.15,6.15,2.85) | cut(gable(-1,23,-0.6,8.15,5.9,2.85)))
-block_courses = ridge(courses(gable(-0.5,22.38,-0.6,8.15,6.15,2.85),6.15,23) | intersect(box(22.88,10,4,at=(10.94,3.8,7.5))))
 block_ridge = ridge(tube([(-0.5,3.775,9.02),(22.38,3.775,9.02)],r=0.12,segs=8))
 block_gables = boards(gable(0,21.88,0,7.55,6.3,2.46))
 barges = white(union([tube([(x,-0.62,6.12),(x,3.775,8.98),(x,8.17,6.12)],r=0.08,segs=6) for x in [-0.52,22.4]]))
@@ -91,10 +88,30 @@ wing = brick(box(11.1,17.6,3.2,at=(47.6,-17.1,1.6)))
 wing_base = plinth(box(11.2,17.5,0.7,at=(47.6,-17.2,-0.2)))
 wing_roof = tile(hip(41.8,53.38,-26.07,-8.3,3.2,slope))
 wing_windows = window(box(1.4,0.06,1.2,at=[(x,-25.93,1.7) for x in [44,47,50]]))
-wing_courses = ridge(courses(hip(41.8,53.38,-26.07,-8.3,3.2,slope),3.2,18))
 
 # Roadside OP pylon on the verge south of the bank, facing Keskustie drivers.
 def pylon(m) = m | rot(0,0,90) | move(54.6,5.5,0)
 pylon_body = white(pylon(box(1.0,0.3,3.4,at=(0,0,1.7))))
 pylon_disc = orange(pylon(op_disc(0.38,0.34) | move(0,0,2.85)))
 pylon_mark = white(pylon(op_mark(0.38) | scale(1,6,1) | move(0,0,2.85)))
+# The sides no photo shows: frames and sills for the plain windows, more of them in the wing and the hall's rear, back doors under hoods, pipes, grilles and vents.
+def rear(m) = onto(m,0,0,0)
+def hall_rear(m) = onto(m,0,-8.3,0)
+def wing_end(m) = onto(m,0,-25.9,0)
+def wing_south(m) = onto(m,53.15,0,90)
+def wing_north(m) = onto(m,42.05,0,-90)
+def hall_south(m) = onto(m,49.6,0,90)
+def block_north(m) = onto(m,0,0,-90)
+def dress(ws,s) = union([fit_frames(ws,s), fit_sills(ws)])
+_low = [(3.4,1.3,1,2.2),(9.6,1.3,1,2.2),(17,1.3,1,2.2)]
+_hall = [(24.6,1.5,1.1,2.3),(28.4,1.5,1.1,2.3),(32.2,1.5,1.1,2.3),(38.6,1.5,1.1,2.3)]
+_side = [(-23.4,1.5,1.1,2.3),(-18.6,1.5,1.1,2.3),(-13.8,1.5,1.1,2.3)]
+_far = [(12.2,1.5,1.1,2.3),(17,1.5,1.1,2.3),(22.6,1.5,1.1,2.3)]
+_doors = [(13.4,1,0.12,2.2)]
+_wing_doors = [(35.6,1,0.12,2.2)]
+back_panes = window(union([rear(fit_panes(_low)), hall_rear(fit_panes(_hall)), wing_south(fit_panes(_side)), wing_north(fit_panes(_far))]))
+back_frames = frame(union([hall_rear(dress(_hall,0.3)), wing_south(dress(_side,0.3)), wing_north(dress(_far,0.3)), wing_end(dress([(43.3,1.4,1.1,2.3),(46.3,1.4,1.1,2.3),(49.3,1.4,1.1,2.3)],0.3)), hall_south(dress([(-5.8,1.6,1.1,2.3),(-1.8,1.6,1.1,2.3)],0.5)), hall_rear(fit_doors(_wing_doors)), rear(fit_doors(_doors))]))
+back_white = white(union([rear(dress(_low,0.3)), rear(dress([(x-0.65,1.3,4.1,5.3) for x in [3,9,15,19]],0.5)), block_north(dress([(-2.6,1.2,4.1,5.3),(-6.2,1.2,4.1,5.3)],0.5)), rear(fit_frames(_doors,0)), hall_rear(fit_frames(_wing_doors,0)), wing_south(fit_gutter(-26.4,-8.6,3.26,0.4)), wing_north(fit_gutter(8.4,26.4,3.26,0.4)), rear(fit_pipe(0.4,6,0,0.6)), rear(fit_pipe(21.5,6,0,0.6)), hall_rear(fit_pipe(23,3.2,0,0.5)), wing_south(fit_pipe(-9.4,3.1,0,0.42)), wing_south(fit_pipe(-25.4,3.1,0,0.42)), wing_north(fit_pipe(25.4,3.1,0,0.42)), box(11.6,0.1,0.24,at=(47.59,-26.07,3.14))]))
+back_metal = metal(union([rear(fit_hood(13.4,1,2.5,0.9)), hall_rear(fit_hood(35.6,1,2.5,0.9)), rear(fit_cabinet(7,0.8)), hall_rear(fit_louvre(26.6,0.8,1.6,2.2)), wing_north(fit_louvre(20,0.8,1.6,2.2)), wing_south(fit_pump(-16,0.4)), rear(roof_rail(0.3,21.6,-0.2,6.4)), roof_vent([(26.6,-2.4,5.2),(33,-3.6,5.4),(46.4,-15,4.9),(48.6,-20,5)],0.6,0.13)]))
+back_steps = plinth(union([rear(fit_steps(13.4,1,0.12,1)), hall_rear(fit_steps(35.6,1,0.12,1))]))
+back_lamps = lamp(union([rear(fit_bulb(14.8,1.95)), hall_rear(fit_bulb(37,1.95))]))

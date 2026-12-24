@@ -1,0 +1,31 @@
+# What hangs on the walls and roofs of the town's buildings. Each is drawn on a wall along X at y 0 that faces -Y, u along +X, and has no material.
+# `onto` hangs it on the wall that faces `a`: 0 for -Y, 90 for +X (u along +Y), 180 for +Y (u along -X), -90 for -X (u along -Y).
+def onto(m,x,y,a) = m | rot(0,0,a) | move(x,y,0)
+def fit_box(u0,u1,y0,y1,z0,z1) = box(u1-u0,y1-y0,z1-z0,at=((u0+u1)/2,(y0+y1)/2,(z0+z1)/2))
+# Windows and doors as (u, width, bottom, top): the pane, the frame round it with a sash at the share s of its width, the sill, wide boards round it.
+def fit_panes(ws) = union([fit_box(u,u+w,-0.05,0.03,l,t) for (u,w,l,t) in ws])
+def fit_frames(ws,s=0.3) = union([union([fit_box(u-0.07,u+0.01,-0.09,0.03,l-0.07,t+0.07), fit_box(u+w-0.01,u+w+0.07,-0.09,0.03,l-0.07,t+0.07), fit_box(u-0.03,u+w+0.03,-0.09,0.03,l-0.07,l+0.01), fit_box(u-0.03,u+w+0.03,-0.09,0.03,t-0.01,t+0.07), fit_box(u+w*s-0.035,u+w*s+0.035,-0.08,0.03,l-0.03,t+0.03)]) for (u,w,l,t) in ws])
+def fit_sills(ws) = union([fit_box(u-0.12,u+w+0.12,-0.17,0.02,l-0.13,l-0.075) for (u,w,l,t) in ws])
+def fit_casings(ws,b=0.12) = union([union([fit_box(u-0.05-b,u-0.05,-0.05,0.02,l-0.05-b,t+0.05+b), fit_box(u+w+0.05,u+w+0.05+b,-0.05,0.02,l-0.05-b,t+0.05+b), fit_box(u-0.1,u+w+0.1,-0.05,0.02,t+0.05,t+0.05+b), fit_box(u-0.1,u+w+0.1,-0.05,0.02,l-0.05-b,l-0.05)]) for (u,w,l,t) in ws])
+# A door's leaves with a handle; `fit_frames(ds,0)` goes round them.
+def fit_doors(ds) = union([union([fit_box(u,u+w,-0.05,0.03,l,t), fit_box(u+w-0.16,u+w-0.04,-0.11,-0.04,l+1,l+1.04)]) for (u,w,l,t) in ds])
+# Steps of n treads down from the threshold z, and a slab hood over a door on two raking struts.
+def fit_steps(u,w,z,n=2,foot=-0.6) = union([fit_box(u-0.25,u+w+0.25,-0.9-0.3*i,0.02,foot,z-0.03-0.16*i) for i in range(n)])
+def fit_hood(u,w,z,d=1) = union([fit_box(u-0.25,u+w+0.25,-d,0.02,z,z+0.09), fit_box(u-0.28,u+w+0.28,-d-0.03,-d+0.01,z-0.06,z+0.12)] + [tube([(x,0,z-0.6),(x,-d+0.12,z+0.02)],r=0.03,segs=6) for x in [u-0.15,u+w+0.15]])
+# A downpipe from a gutter o out at height t to the ground at b, with its clips and the spout; the gutter from u0 to u1.
+def fit_pipe(u,t,b,o=0.5) = union([tube([(u,-o,t),(u,-o,t-0.12),(u,-0.09,t-0.12-0.7*o),(u,-0.09,b+0.25),(u,-0.3,b+0.1)],r=0.05,segs=8), box(0.16,0.1,0.04,at=[(u,-0.05,t-0.5-0.7*o),(u,-0.05,(t+b)/2-0.2),(u,-0.05,b+0.5)])])
+def fit_gutter(u0,u1,z,o=0.5) = union([fit_box(u0,u1,-o-0.13,-o+0.01,z-0.12,z-0.09), fit_box(u0,u1,-o-0.14,-o-0.11,z-0.12,z), fit_box(u0,u0+0.02,-o-0.13,-o,z-0.12,z), fit_box(u1-0.02,u1,-o-0.13,-o,z-0.12,z)])
+# A wall ladder that ends in hoops over the eave; with a cage from 2.6 m up.
+def fit_ladder(u,b,t,o=0.25) = union([tube([(x,-o,b),(x,-o,t+0.7),(x,-o+0.25,t+0.95),(x,-o+0.75,t+0.95),(x,-o+0.75,t+0.3)],r=0.025,segs=6) for x in [u-0.22,u+0.22]] + [box(0.44,0.03,0.03,at=[(u,-o,b+0.2+i*0.3) for i in range(round((t-b)/0.3))]), box(0.04,o,0.04,at=[(u-0.22,-o/2,z) for z in [b+0.5,(b+t)/2,t-0.3]]+[(u+0.22,-o/2,z) for z in [b+0.5,(b+t)/2,t-0.3]])])
+def fit_cage(u,b,t,o=0.25) = union([tube([(u-0.3,-o,z),(u-0.34,-o-0.4,z),(u,-o-0.7,z),(u+0.34,-o-0.4,z),(u+0.3,-o,z)],r=0.02,segs=5) for z in [b+(t-b)*i/round((t-b)/0.9) for i in range(round((t-b)/0.9)+1)]] + [box(0.03,0.02,t-b,at=[(u-0.34,-o-0.4,(b+t)/2),(u,-o-0.7,(b+t)/2),(u+0.34,-o-0.4,(b+t)/2)])])
+# A louvred grille, a meter cabinet, the hood of a round fan, a lamp's bracket with its glass apart, and a heat pump with its fan apart.
+def fit_louvre(u,w,b,t) = union([fit_box(u-0.05,u,-0.08,0.02,b-0.05,t+0.05), fit_box(u+w,u+w+0.05,-0.08,0.02,b-0.05,t+0.05), fit_box(u-0.02,u+w+0.02,-0.08,0.02,b-0.05,b), fit_box(u-0.02,u+w+0.02,-0.08,0.02,t,t+0.05)] + [box(w+0.02,0.09,0.02,at=(0,0,0)) | rot(40,0,0) | move(u+w/2,-0.03,b+(i+0.5)*(t-b)/round((t-b)/0.12)) for i in range(round((t-b)/0.12))])
+def fit_cabinet(u,z,w=0.5,h=0.7) = union([fit_box(u,u+w,-0.2,0.02,z,z+h), fit_box(u-0.02,u+w+0.02,-0.23,0.02,z+h,z+h+0.03), fit_box(u+0.03,u+w-0.03,-0.215,-0.19,z+0.03,z+h-0.03)])
+def fit_lamp(u,z) = union([fit_box(u-0.07,u+0.07,-0.06,0.02,z-0.02,z+0.2), fit_box(u-0.1,u+0.1,-0.24,0.02,z+0.2,z+0.23)])
+def fit_bulb(u,z) = fit_box(u-0.06,u+0.06,-0.2,-0.05,z,z+0.19)
+def fit_pump(u,z) = union([fit_box(u,u+0.85,-0.45,-0.13,z,z+0.6), fit_box(u+0.1,u+0.14,-0.47,0.02,z-0.05,z), fit_box(u+0.71,u+0.75,-0.47,0.02,z-0.05,z), tube([(u+0.8,-0.1,z+0.5),(u+0.8,-0.05,z+1.3)],r=0.04,segs=6)])
+def fit_fan(u,z) = cyl(0.23,0.02,segs=16,axis="y",at=(u+0.33,-0.455,z+0.3))
+# On roofs: a flue with its cap, a vent with a conical hat, a rail that holds the snow, along X.
+def roof_flue(at,h=0.7,w=0.5) = union([box(w,w,h,at=[(x,y,z+h/2) for (x,y,z) in at]), box(w+0.12,w+0.12,0.05,at=[(x,y,z+h+0.1) for (x,y,z) in at]), box(w-0.12,w-0.12,0.12,at=[(x,y,z+h+0.04) for (x,y,z) in at])])
+def roof_vent(at,h=0.5,r=0.11) = union([union([cyl(r,h+0.3,segs=10,at=(x,y,z+h/2-0.15)), cone(r*1.9,r*0.5,0.12,segs=10,at=(x,y,z+h+0.1))]) for (x,y,z) in at])
+def roof_rail(x0,x1,y,z) = union([box(x1-x0,0.03,0.03,at=[((x0+x1)/2,y,z+0.07),((x0+x1)/2,y,z+0.16)]), box(0.03,0.05,0.2,at=[(x0+0.1+i*(x1-x0-0.2)/round((x1-x0)/1.4),y,z+0.07) for i in range(round((x1-x0)/1.4)+1)])])

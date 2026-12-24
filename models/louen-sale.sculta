@@ -1,14 +1,14 @@
-# uses parts/sale.sculta
+# uses parts/farm.sculta parts/sale.sculta
 # ABC Sale Loue as it was in 2021. Origin at the hall's back corner, +Y north-east along Nelostie, +X towards the road, which the front faces.
 def white(m) = m | mat("white", color=(0.86,0.87,0.86), roughness=0.7)
 def fascia(m) = m | mat("fascia", color=(0.93,0.94,0.93), roughness=0.55)
-def grey(m) = m | mat("grey", color=(0.4,0.42,0.43), roughness=0.75)
+def grey(m) = m | mat("concrete_grey", color=(0.4,0.42,0.43), roughness=0.85)
 def dark(m) = m | mat("dark", color=(0.13,0.15,0.15), roughness=0.6)
 def groove(m) = m | mat("grooves", color=(0.62,0.64,0.63), roughness=0.9)
 def yellow(m) = m | mat("yellow", color=(0.93,0.8,0.05), emissive=(0.5,0.41,0.02), roughness=0.5)
 def red(m) = m | mat("red", color=(0.84,0.1,0.1), emissive=(0.38,0.02,0.02), roughness=0.5)
 def green(m) = m | mat("green", color=(0.04,0.42,0.24), emissive=(0.01,0.14,0.07), roughness=0.5)
-def glass(m) = m | mat("glass", color=(0.24,0.35,0.4), emissive=(0.42,0.36,0.24), roughness=0.17)
+def glass(m) = m | mat("glass", color=(0.2,0.27,0.3), emissive=(0.42,0.36,0.24), roughness=0.17)
 def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
 def orange(m) = m | mat("orange", color=(0.9,0.42,0.05), roughness=0.5)
 def wood(m) = m | mat("wood", color=(0.42,0.3,0.22), roughness=0.85)
@@ -19,9 +19,24 @@ hall = white(union([box(23,15.5,3.3,at=(11.5,10.4,1.35)), box(18.8,2.8,3.3,at=(9
 wing = white(box(12.4,6.6,3,at=(12.6,-3.25,1.2)))
 plinth = grey(union([box(23.06,15.56,0.55,at=(11.5,10.4,0)), box(12.46,6.66,0.55,at=(12.6,-3.25,0))]))
 eaves = fascia(union([box(24.9,18.7,1.15,at=(12.1,9.1,3.55)), box(13.4,7.2,0.6,at=(12.9,-3.35,2.9))]))
-roof = grey(union([box(24.4,18.2,0.04,at=(12.1,9.1,4.13)), box(12.9,6.7,0.04,at=(12.9,-3.35,3.21))]))
+def felt(m) = m | mat("felt", color=(0.2,0.2,0.21), roughness=0.95)
+roof = felt(union([box(24.4,18.2,0.04,at=(12.1,9.1,4.13)), box(12.9,6.7,0.04,at=(12.9,-3.35,3.21))]))
 ribs = groove(union([box(22.6,0.02,0.03,at=[(11.5,18.17,0.5+i*0.2) for i in range(12)]), box(0.02,17.8,0.03,at=[(-0.01,9.1,0.5+i*0.2) for i in range(12)])]))
-units = grey(union([box(1.5,1.3,1.1,at=[(12,-1.8,3.75),(14.2,-1.8,3.75)]), box(0.7,0.7,0.9,at=[(11,11,4.55),(16,6,4.5)])]))
+units = steel(union([box(1.5,1.3,1.1,at=[(12,-1.8,3.75),(14.2,-1.8,3.75)]), box(0.7,0.7,0.9,at=[(11,11,4.55),(16,6,4.5)])]))
+# The back and the ends: the stores' doors with canopies and a loading step, high windows, slatted vents, the cold rooms' condensers,
+# downpipes, and a coping round both roofs.
+back_trim = steel(union([
+  west(union([surround(2.2,2.4,0.1), block(-0.4,2.6,-1.2,0.02,2.62,2.7)]),0,5.5,0.3,2.2), west(union([surround(1,2.1,0.09), block(-0.3,1.3,-0.95,0.02,2.35,2.43)]),0,11.5,0.3,1),
+  union([west(cased(1.6,0.7,2,0.08),0,y,1.75,1.6) for y in [14.2,16.6]]), west(slats(1.2,0.8),0,2,1.6,1.2), west(slats(1,0.7),6.4,-3.3,1.6,1), union([north(slats(1.2,0.7),18.15,x,1.9,1.2) for x in [7.2,18.5]]),
+  union([north(cased(1.8,0.8,2,0.08),18.15,x,1.6,1.8) for x in [10.6,14.2]]), north(union([surround(1.1,2.1,0.09), block(-0.3,1.4,-0.95,0.02,2.3,2.38)]),18.15,3.2,0.2,1.1),
+  box(25,0.08,0.06,at=[(12.1,-0.27,4.14),(12.1,18.47,4.14)]), box(0.08,18.8,0.06,at=[(-0.37,9.1,4.14),(24.57,9.1,4.14)]), box(13.5,0.08,0.05,at=(12.9,-6.96,3.21)), box(0.08,7.2,0.05,at=[(6.2,-3.35,3.21),(19.6,-3.35,3.21)]),
+  union([tube([(-0.2,y,3),(-0.1,y,2.8),(-0.1,y,0.2)],r=0.05,segs=6) for y in [0.3,9,17.8]]), tube([(6.3,-6.2,2.7),(6.3,-6.2,0.2)],r=0.05,segs=6), tube([(20.6,18.25,3),(20.6,18.25,0.2)],r=0.05,segs=6), cowl(5,6,4.2), cowl(5,13,4.2)
+]))
+condensers = fascia(union([box(0.5,1.2,1,at=[(-0.42,8.3,1.6),(-0.42,9.8,1.6)])]))
+fans = dark(union([cyl(0.38,0.04,segs=16,axis=x,at=[(-0.68,8.3,1.6),(-0.68,9.8,1.6)]), west(pane(1.2,0.8),0,2,1.6,1.2), west(pane(1,0.7),6.4,-3.3,1.6,1), union([north(pane(1.2,0.7),18.15,x,1.9,1.2) for x in [7.2,18.5]])]))
+back_doors = green(union([west(block(0,2.2,-0.05,0.02,0,2.4),0,5.5,0.3,2.2), west(block(0,1,-0.05,0.02,0,2.1),0,11.5,0.3,1)]))
+back_panes = mat(union([union([west(pane(1.6,0.7),0,y,1.75,1.6) for y in [14.2,16.6]]), union([north(pane(1.8,0.8),18.15,x,1.6,1.8) for x in [10.6,14.2]])]),"glass_back",color=(0.15,0.19,0.22),emissive=(0.02,0.03,0.035),roughness=0.14)
+back_step = grey(union([block(-1.5,0,4,7,-0.4,0.28), block(-1.1,0,10.7,12.3,-0.4,0.2), block(2.4,4,18.15,19.3,-0.4,0.14)]))
 
 # The front: a timber step, yellow window panels with the Sale script, a red poster with the hours, food pictures and the lit door.
 step = wood(box(1.7,13,0.22,at=(23.85,9.2,0.11)))

@@ -1,9 +1,10 @@
+# uses parts/fittings.sculta
 # Toimintakeskus, Asevelitie 1, opposite the municipal hall. Origin at the NW corner of the north block, +X south, +Y east; Keskustie is to -Y.
 # The terrain sits near z -0.12 at the origin (altitude - 0.78 against the model's altitude - 0.66); the brick starts at z 0.25.
-def brick(m) = m | mat("brick", color=(0.612,0.29,0.212), roughness=0.88)
-def relief(m) = m | mat("relief", color=(0.42,0.19,0.145), roughness=0.92)
+def brick(m) = m | mat("brick", color=(0.53,0.29,0.225), roughness=0.88)
+def relief(m) = m | mat("relief_brick", color=(0.42,0.19,0.145), roughness=0.92)
 def concrete(m) = m | mat("concrete", color=(0.741,0.722,0.675), roughness=0.9)
-def roofing(m) = m | mat("roofing", color=(0.3,0.31,0.32), roughness=0.85)
+def roofing(m) = m | mat("felt", color=(0.3,0.31,0.32), roughness=0.85)
 def coping(m) = m | mat("coping", color=(0.902,0.902,0.878), metallic=0.3, roughness=0.5)
 def white(m) = m | mat("white", color=(0.949,0.949,0.933), roughness=0.6)
 def glass(m) = m | mat("glass", color=(0.184,0.227,0.267), emissive=(0.04,0.06,0.07), roughness=0.15)
@@ -63,3 +64,20 @@ cabinet = metal(box(2.4,1.2,2.2,at=(-3.4,12.2,1.1)))
 # White flagpole south-west of the building by the Asevelitie car park.
 flagpole = white(cyl(0.06,11.5,segs=10,at=(38.7,-9.7,5)))
 finial = steel(sphere(0.1,segs=10,rings=6,at=(38.7,-9.7,10.8)))
+# The back and the ends, which the trees hide in every photo: classroom windows, staff doors, louvres and the bins' store door in the same white and dark frames.
+def back(m) = onto(m,33.07,13.06,180)
+def north_back(m) = onto(m,19.07,14.82,180)
+def end(m) = onto(m,0,14.86,-90)
+_wing = [(1.4,1.8,1,2.4),(3.9,1.8,1,2.4),(6.4,1.8,1,2.4)]
+_high = [(1.6,1.6,3.6,4.4),(4.4,1.6,3.6,4.4),(12.6,1.6,3.6,4.4)]
+_doors = [(9.8,1,0.3,2.4)]
+_goods = [(8,2,0.3,2.7)]
+back_panes = mat(back(fit_panes(_wing)), "curtain", color=(0.68,0.68,0.65), roughness=0.4)
+high_panes = glass(union([north_back(fit_panes(_high)), end(fit_panes([(4,1.6,3.6,4.4),(9.4,1.6,3.6,4.4)]))]))
+back_frames = white(union([back(fit_frames(_wing)), back(fit_sills(_wing)), north_back(fit_frames(_high,0.5)), north_back(fit_sills(_high)), end(fit_frames([(4,1.6,3.6,4.4),(9.4,1.6,3.6,4.4)],0.5)), end(fit_sills([(4,1.6,3.6,4.4),(9.4,1.6,3.6,4.4)]))]))
+back_doors = dark(union([back(fit_doors(_doors)), north_back(fit_doors(_goods)), back(fit_hood(9.8,1,2.65,0.9)), north_back(fit_hood(8,2,2.95,1.1))]))
+back_door_frames = metal(union([back(fit_frames(_doors,0)), north_back(fit_frames(_goods,0.5)), north_back(fit_louvre(11,0.8,2.2,2.9)), end(fit_louvre(12.6,0.9,1.4,2.1)), end(fit_cabinet(7.2,0.8)), north_back(fit_ladder(16,0.4,6)), north_back(fit_pipe(0.5,5.8,-0.3,0.1)), back(fit_pipe(12.9,3.8,-0.3,0.1)), end(fit_pipe(1,5.8,-0.3,0.1)), roof_flue([(4,10.5,6.05),(13,4,6.05),(20,8,4.05),(30,-2,4.05)],0.7,0.7), roof_vent([(7.6,11.6,6.05),(11.5,9.6,6.05),(22,1,4.05),(28,9,4.05)],0.6,0.13)]))
+back_steps = concrete(union([back(fit_steps(9.8,1,0.3,2)), north_back(fit_box(7.6,10.4,-1.4,0.02,-0.8,0.2))]))
+back_lamps = lamp(union([back(fit_bulb(11.3,2.2)), north_back(fit_bulb(10.6,2.4))]))
+# A drip edge under the pale copings throws their shadow on the brick.
+drips = dark(union([box(0.05,14.9,0.09,at=(-0.04,7.4,5.86)), box(14.6,0.05,0.09,at=(7.3,-0.05,5.86)), box(18.5,0.05,0.09,at=[(23.8,-6.56,3.86),(23.8,13.1,3.86)]), box(0.05,19.6,0.09,at=(33.1,3.27,3.86)), box(19.1,0.05,0.09,at=(9.5,14.87,5.86))]))

@@ -1,13 +1,12 @@
 # Red timber barn (navetta) on Paloasemantie, 158 m². Origin at NW corner (1470.1, -996.3), +X ENE along the 18.78 m ridge, +Y NNW across the 8.41 m gable.
 # East gable (x=18.78) faces Paloasemantie. Ground rises from z -0.19 at the west end to z +0.36 at the east end; boarding runs to z -0.7.
 # West gable is unphotographed and left plain.
-def red(m) = m | mat("boards", color=(0.56,0.175,0.15), roughness=0.92)
-def batten(m) = m | mat("battens", color=(0.45,0.135,0.115), roughness=0.94)
+def red(m) = m | mat("boards", color=(0.5,0.18,0.15), roughness=0.92)
 def white(m) = m | mat("white", color=(0.90,0.89,0.84), roughness=0.76)
-def door_wood(m) = m | mat("door_wood", color=(0.44,0.50,0.53), roughness=0.88)
+def door_wood(m) = m | mat("boards_door", color=(0.44,0.50,0.53), roughness=0.88)
 def door_gap(m) = m | mat("door_gap", color=(0.24,0.28,0.30), roughness=0.92)
-def tin(m) = m | mat("roof", color=(0.24,0.225,0.22), roughness=0.70, metallic=0.15)
-def seam(m) = m | mat("roof_seams", color=(0.15,0.14,0.14), roughness=0.72, metallic=0.20)
+def tin(m) = m | mat("seam_roof", color=(0.24,0.225,0.22), roughness=0.70, metallic=0.15)
+def seam(m) = m | mat("ridge", color=(0.15,0.14,0.14), roughness=0.72, metallic=0.20)
 def glass(m) = m | mat("glass", color=(0.18,0.22,0.25), emissive=(0.02,0.03,0.035), roughness=0.14)
 def dark(m) = m | mat("dark", color=(0.16,0.155,0.15), roughness=0.80)
 def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
@@ -24,15 +23,9 @@ def roof_sheet(o,h,t) = [(-o,E-o*SL+h),(B/2,R+h),(B+o,E-o*SL+h),(B+o,E-o*SL+h+t)
 
 # Main timber volume and vertical board-and-batten relief on gables and long walls.
 walls = red(along(_wall,0,L))
-_battens_e = box(0.04,0.04,7.0,at=[(L+0.015,0.22+i*0.32,2.8) for i in range(26)]) | intersect(along(_wall,L-0.05,L+0.08)) | cut(union([block(L-0.1,L+0.2,2.50,5.90,0.20,2.42), block(L-0.1,L+0.2,3.18,5.22,2.96,4.96)]))
-_battens_w = box(0.04,0.04,7.0,at=[(-0.015,0.22+i*0.32,2.8) for i in range(26)]) | intersect(along(_wall,-0.08,0.05))
-_battens_s = box(0.04,0.04,E+0.7,at=[(0.25+i*0.38,-0.015,(E-0.7)/2) for i in range(49)])
-_battens_n = box(0.04,0.04,E+0.7,at=[(0.25+i*0.38,B+0.015,(E-0.7)/2) for i in range(49)])
-battens = batten(union([_battens_e,_battens_w,_battens_s,_battens_n]))
 
 # Standing-seam dark grey-brown metal roof with generous overhanging eaves and white fascia/bargeboards.
 roof = tin(along(roof_sheet(0.48,0.02,0.08),-0.42,L+0.42))
-roof_seams = seam(union([along(roof_sheet(0.48,0.02,0.12),-0.18+i*0.60,-0.145+i*0.60) for i in range(32)]))
 ridge_cap = seam(block(-0.44,L+0.44,B/2-0.14,B/2+0.14,R+0.06,R+0.17))
 barges = white(union([
   along(roof_sheet(0.46,-0.13,0.16),-0.44,-0.38),

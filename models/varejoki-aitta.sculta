@@ -1,23 +1,27 @@
 # uses parts/farm.sculta
 # The red cabin in the farm's yard by Varejoki with a roofed porch towards the house, and the hexagonal grill hut on the lawn before it. Origin at the footprint's north-west corner; +Y runs east, +X south.
 # Seen from Löylyvaarantie: the red walls, white windows and the porch's gable. The hut and the flue are known from above.
-def timber(m) = m | mat("timber", color=(0.45,0.30,0.19), roughness=0.9)
+def timber(m) = m | mat("logs_brown", color=(0.45,0.30,0.19), roughness=0.9)
 W = 8.3
 L = 8
 E = 2.6
 R = 4.3
 A = 1.7
-walls = red(hall(W,L-A,E,R,0.3) | move(0,A,0))
-boards = reddark(hallboards(W,L-A,E,R,0.3,0.22) | move(0,A,0))
+walls = redlay(hall(W,L-A,E,R,0.3) | move(0,A,0))
 plinth = concrete(union([block(0.04,W-0.04,A,L-0.04,-1.5,0.3), block(0.1,W-0.1,0,A,-1.5,0.22)]))
 roof = tin(hallroof(W,L,E,R,0.45))
-roof_ribs = tinrib(hallribs(W,L,E,R,0.45,0.42))
+caps = tinrib(hallridge(W,L,R,0.45))
+rafters = bare(hallrafters(W,L,E,R,0.45))
 trims = white(union([halltrims(W,L,E,R,0.45)] + [block(x-0.07,x+0.07,0.03,0.17,0.2,E+0.1) for x in [2.8,5.5]] + [block(0,W,0.03,0.17,E,E+0.14), block(0,2.8,0.06,0.12,1.1,1.18), block(5.5,W,0.06,0.12,1.1,1.18)] + [block(0.1+i*0.2,0.15+i*0.2,0.06,0.12,0.22,1.1) for i in range(14)] + [block(5.55+i*0.2,5.6+i*0.2,0.06,0.12,0.22,1.1) for i in range(14)]))
-frames = white(union([south(frame(1.2,1.0,2,0.1),A,x,1.2,1.2) for x in [1.8,6.6]] + [west(frame(1.2,1.0,2,0.1),0,y,1.2,1.2) for y in [3.8,6.2]] + [north(frame(1.2,1.0,2,0.1),L,4.1,1.2,1.2), block(3.58,3.7,A-0.07,A,0.3,2.45), block(4.6,4.72,A-0.07,A,0.3,2.45), block(3.58,4.72,A-0.07,A,2.35,2.47)]))
-panes = lit(union([south(pane(1.2,1.0),A,x,1.2,1.2) for x in [1.8,6.6]] + [west(pane(1.2,1.0),0,3.8,1.2,1.2)]))
-panes_dark = glass(union([west(pane(1.2,1.0),0,6.2,1.2,1.2), north(pane(1.2,1.0),L,4.1,1.2,1.2)]))
-door = timber(block(3.7,4.6,A-0.05,A+0.02,0.3,2.35))
-flue = dark(union([cyl(0.13,1.3,segs=10,at=(3.6,4.2,4.6)), cyl(0.2,0.06,segs=10,at=(3.6,4.2,5.3))]))
+frames = white(union([east(cased(1.0,0.8,2,0.1),W,5.0,1.35,1.0)]+[south(cased(1.2,1.0,2,0.1),A,x,1.2,1.2) for x in [1.8,6.6]] + [west(cased(1.2,1.0,2,0.1),0,y,1.2,1.2) for y in [3.8,6.2]] + [north(cased(1.2,1.0,2,0.1),L,4.1,1.2,1.2), block(3.58,3.7,A-0.07,A,0.3,2.45), block(4.6,4.72,A-0.07,A,0.3,2.45), block(3.58,4.72,A-0.07,A,2.35,2.47)]))
+panes = lamplit(south(pane(1.2,1.0),A,1.8,1.2,1.2))
+panes_drawn = curtain(union([south(pane(1.2,1.0),A,6.6,1.2,1.2), west(pane(1.2,1.0),0,3.8,1.2,1.2)]))
+panes_dark = glass(union([east(pane(1.0,0.8),W,5.0,1.35,1.0), west(pane(1.2,1.0),0,6.2,1.2,1.2), north(pane(1.2,1.0),L,4.1,1.2,1.2)]))
+door = reddark(block(3.7,4.6,A-0.05,A+0.02,0.3,2.35))
+door_light = lamplit(block(4.0,4.3,A-0.07,A,1.45,2.1))
+steps = concrete(block(3.3,5.0,-0.75,0.1,-1.2,0.06))
+gutters = steel(hallgutters(W,L,E,R,0.45))
+flue = dark(union([south(union([block(0.72,0.78,-0.11,-0.04,0.9,1.02)]),A,4.15,0.3,0.9), block(3.4,4.9,0,0.02,0.02,0.05), cyl(0.13,1.3,segs=10,at=(3.6,4.2,4.6)), cyl(0.2,0.06,segs=10,at=(3.6,4.2,5.3))]))
 porch_lamp = lamp(box(0.14,0.12,0.22,at=(5.0,A-0.08,2.1)))
 
 # The grill hut.
@@ -25,6 +29,5 @@ _hx = 9.9
 _hy = -7.6
 def ring(r) = [(r*cos(i*pi/3),r*sin(i*pi/3)) for i in range(6)]
 hut = timber(extrude2d(ring(2.5),-1.2,1.75) | move(_hx,_hy,0))
-hut_logs = dark(union([extrude2d(ring(2.52),0.1+i*0.24,0.12+i*0.24) for i in range(7)]) | move(_hx,_hy,0))
 hut_roof = tin(union([loft([(1.6,ring(3.05)),(3.1,ring(0.5))]), loft([(3.3,ring(0.65)),(3.7,ring(0.03))]), cyl(0.36,0.4,segs=6,at=(0,0,3.2))]) | move(_hx,_hy,0))
-hut_windows = lit(union([box(0.06,1.1,0.5,at=(2.18,0,1.1)) | rot(0,0,30+k*60) for k in [0,1,3,4]]) | move(_hx,_hy,0))
+hut_windows = lamplit(union([box(0.06,1.1,0.5,at=(2.18,0,1.1)) | rot(0,0,30+k*60) for k in [0,1,3,4]]) | move(_hx,_hy,0))

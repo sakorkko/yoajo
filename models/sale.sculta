@@ -1,7 +1,6 @@
 # uses parts/sale.sculta
 # Kurjentie 1 after the 2023 rebrand. Origin at the NW corner, +X south along the car-park front, +Y east; the front faces -Y.
-def brown(m) = m | mat("slats", color=(0.478,0.388,0.322), roughness=0.82)
-def gap(m) = m | mat("gaps", color=(0.29,0.239,0.212), roughness=0.9)
+def brown(m) = m | mat("planks_brown", color=(0.478,0.388,0.322), roughness=0.82)
 def grey(m) = m | mat("panels", color=(0.561,0.576,0.584), roughness=0.62)
 def red(m) = m | mat("red", color=(0.878,0.227,0.184), roughness=0.55)
 def neon(m) = m | mat("neon", color=(0.88,0.23,0.18), emissive=(0.9,0.1,0.06))
@@ -19,14 +18,8 @@ walls = brown(box(48.2,18.3,5.5,at=(24.1,9.15,2.45)))
 corner = brown(box(6.65,18.3,6.3,at=(51.475,9.15,2.85)) | cut(_recess))
 plinth = dark(box(54.84,18.34,0.55,at=(27.4,9.15,-0.025)) | cut(_recess))
 coping = dark(union([box(48.3,18.4,0.16,at=(24.1,9.15,5.2)) | cut(box(47.9,18,1,at=(24.1,9.15,5.7))), box(6.75,18.4,0.16,at=(51.475,9.15,6)) | cut(box(6.35,18,1,at=(51.475,9.15,6.5)))]))
-roof = box(47.9,18,0.02,at=(24.1,9.15,5.21)) | mat("membrane", color=(0.725,0.737,0.741), roughness=0.9)
+roof = box(47.9,18,0.02,at=(24.1,9.15,5.21)) | mat("felt_pale", color=(0.66,0.67,0.67), roughness=0.9)
 units = metal(box(2.4,1.6,0.8,at=[(9,12,5.6),(27,7,5.5),(40,10,5.5)]))
-grooves = gap(union([
-  box(14,0.02,0.035,at=[(7,-0.01,3.9+i*0.12) for i in range(10)]),
-  box(5.67,0.02,0.035,at=[(28.17,-0.01,0.35+i*0.12) for i in range(40)]),
-  box(5.87,0.02,0.035,at=[(45.27,-0.01,0.35+i*0.12) for i in range(40)]),
-  box(6.6,0.02,0.035,at=[(51.5,-0.01,3.55+i*0.12) for i in range(20)])
-]))
 cladding = red(union([box(0.04,11.8,5.67,at=(54.82,12.4,3.085)), box(0.04,6.5,2.47,at=(54.82,3.25,4.685))]))
 bays = grey(box(5.56,0.06,4.85,at=[(c,-0.03,2.675) for c in [16.83,22.5,33.83,39.5]]))
 
@@ -34,7 +27,7 @@ bays = grey(box(5.56,0.06,4.85,at=[(c,-0.03,2.675) for c in [16.83,22.5,33.83,39
 annex = box(14,5.05,4.1,at=(7,-2.475,1.75)) | mat("annex", color=(0.604,0.231,0.184), roughness=0.7)
 annex_roof = dark(box(14.1,5.15,0.15,at=(7,-2.5,3.85)))
 door = grey(box(3.4,0.05,3,at=(9.5,-5.02,1.5)))
-shed = box(6,5,2.4,at=(-2.5,-8.5,1.2)) | mat("shed", color=(0.42,0.33,0.267), roughness=0.85)
+shed = box(6,5,2.4,at=(-2.5,-8.5,1.2)) | mat("boards_shed", color=(0.42,0.33,0.267), roughness=0.85)
 shed_roof = dark(box(6.4,5.4,0.12,at=(-2.5,-8.5,2.46)))
 
 # Recessed corner entrance: canopy on a timber V-post, glazing with red-brown frames.

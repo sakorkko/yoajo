@@ -1,4 +1,6 @@
 import * as T from 'three/webgpu'
+import {attribute,mix,vec3} from 'three/tsl'
+import {burning} from './daytime.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {frost} from './season.js'
@@ -148,21 +150,40 @@ const unit=(a:V):V=>along([0,0,0],a,1/Math.hypot(...a))
 const ground=(x:number,z:number)=>altitude(x,z)-drop.land
 
 export function addSawmill(scene:T.Scene,lamps:T.Vector3[]){
-  // Log ends on a 2.4 m tile, with a white corner that plain faces sample so their vertex colour shows as is.
-  const canvas=Object.assign(document.createElement('canvas'),{width:256,height:256}),c=canvas.getContext('2d')!
-  c.fillStyle='#2b2119';c.fillRect(0,0,256,256)
-  for(let y=16;y<256;y+=32)for(let x=16;x<256;x+=32){
+  // Bands across a picture that repeats every 2.4 m sideways, from their upper edge to the lower. They are drawn a little past both, for the mipmaps.
+  const canvas=Object.assign(document.createElement('canvas'),{width:256,height:1024}),c=canvas.getContext('2d')!
+  const bands={logs:[8,504],ends:[528,640],sides:[656,768],wrap:[784,848],sheet:[864,952],plain:[968,1016]} as const
+  type Band=keyof typeof bands
+  const fill=(style:string,x:number,y:number,w:number,h:number)=>{c.fillStyle=style;c.fillRect(x,y,w,h)}
+  const back=(band:Band,style:string)=>fill(style,0,bands[band][0]-8,256,bands[band][1]-bands[band][0]+16)
+  back('logs','#2b2119')
+  for(let y=16;y<512;y+=32)for(let x=16;x<256;x+=32){
     const r=11+random()*3,cx=x+random()*4-2,cy=y+random()*4-2
     c.fillStyle='#6b5238';c.beginPath();c.arc(cx,cy,r,0,7);c.fill()
     c.fillStyle='#dcc196';c.beginPath();c.arc(cx,cy,r-2.2,0,7);c.fill()
     c.strokeStyle='#bf9c69';c.beginPath();c.arc(cx,cy,r*.5,0,7);c.stroke()
   }
-  c.fillStyle='#fff';c.fillRect(0,0,6,6)
+  // Boards 5 by 15 cm from their ends and from the side, where two straps hold a package.
+  const tone=(low:number)=>{const v=Math.round(255*(low+random()*(1-low)));return `rgb(${v},${v},${v})`}
+  back('ends','#6a6052');back('sides','#6a6052');back('wrap','#fff')
+  for(let y=bands.ends[0];y<bands.ends[1];y+=5.6)for(let x=0;x<256;x+=16)fill(tone(.78),x+.6,y,14.8,4.6)
+  for(let y=bands.sides[0];y<bands.sides[1];y+=5.6)fill(tone(.8),0,y,256,4.7)
+  for(const band of ['sides','wrap'] as const)fill('#3c3f42',124,bands[band][0]-8,3,bands[band][1]-bands[band][0]+16)
+  // Profiled sheet, a rib every 20 cm.
+  back('sheet','#dedede')
+  for(let i=0;i<12;i++){const x=i*256/12;fill('#a6a6a6',x+9,856,2.5,104);fill('#fff',x+11.5,856,8.5,104)}
+  fill('#8f8f8f',0,856,1.5,104)
+  back('plain','#fff')
   const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=8
-  const materials=[new T.MeshStandardMaterial({map,vertexColors:true,roughness:.82,metalness:.08}),new T.MeshBasicMaterial({vertexColors:true})]
+  map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.anisotropy=8
+  /** The place in the picture `u` metres along a band and `v` of the way up it. */
+  const on=(band:Band,u:number,v=.5)=>[u/2.4,1-(bands[band][1]+(bands[band][0]-bands[band][1])*v)/1024]
+  // By day the lamps are off, and the windows only dark glass.
+  const glowing=new T.MeshBasicNodeMaterial()
+  glowing.colorNode=mix(vec3(.05,.07,.08),attribute<'vec3'>('color','vec3'),burning())
+  const materials=[new T.MeshStandardMaterial({map,vertexColors:true,roughness:.82,metalness:.08}),glowing]
   frost(materials[0])
-  const plain=[2/256,1-2/256],tile=2.4
+  const plain=on('plain',0)
   // One buffer per material and 250 m band, so frustum and shadow passes can cull the far end of the site.
   const buffers=new Map<string,{p:number[],c:number[],uv:number[]}>()
   const color=new T.Color()
@@ -214,31 +235,76 @@ export function addSawmill(scene:T.Scene,lamps:T.Vector3[]){
     const side=([x,z]:P)=>(x-cx)*main.dz-(z-cz)*main.dx,offsets=raw.map(side)
     const ridge=(Math.min(...offsets)+Math.max(...offsets))/2,half=(Math.max(...offsets)-Math.min(...offsets))/2
     const top=(p:P)=>base+height+(half-Math.abs(side(p)-ridge))*pitch
-    let lit=Math.floor(cx*31+cz*17)
+    let lit=Math.floor(cx*31+cz*17),ladders=height>6?1:0
+    const skin=kind==='tent'?'plain':'sheet',big=height>=8&&kind!=='kiln'
     for(const {a,b,w,dx,dz} of edges){
       const out:V=[dz*turn,0,-dx*turn],at=(u:number):P=>[a[0]+dx*u,a[1]+dz*u]
       const split=(ridge-side(a))/(side(b)-side(a))
       const cuts=split>0&&split<1?[0,w*split,w]:[0,w]
       for(let i=1;i<cuts.length;i++){
         const [p,q]=[at(cuts[i-1]),at(cuts[i])]
-        face([[p[0],base-2,p[1]],[q[0],base-2,q[1]],[q[0],top(q),q[1]],[p[0],top(p),p[1]]],wall,out)
-        face([[p[0],top(p)-.35,p[1]],[q[0],top(q)-.35,q[1]],[q[0],top(q)+.05,q[1]],[p[0],top(p)+.05,p[1]]].map(([x,y,z]):V=>[x+out[0]*.06,y,z+out[2]*.06]),roof,out)
+        face([[p[0],base-2,p[1]],[q[0],base-2,q[1]],[q[0],top(q),q[1]],[p[0],top(p),p[1]]],wall,out,0,[cuts[i-1],cuts[i],cuts[i],cuts[i-1]].map(u=>on(skin,u)))
+        // The roof's edge stands out over the wall.
+        const edge=([x,z]:P,s:number):V=>[x+out[0]*.2+dx*s,top([x,z])-.12,z+out[2]*.2+dz*s]
+        span(edge(p,i===1?-.4:0),edge(q,i===cuts.length-1?.4:0),.34,.5,roof)
       }
       const panel=(u0:number,u1:number,y0:number,y1:number,hex:number,glow=0,depth=.05)=>
         face([[...at(u0),y0],[...at(u1),y0],[...at(u1),y1],[...at(u0),y1]].map(([x,z,y]):V=>[x+out[0]*depth,base+y,z+out[2]*depth]),hex,out,glow)
-      panel(0,w,0,.7,0x8a8a84,0,.03)
+      // A box on the wall, standing `d` out from it.
+      const box=(u0:number,u1:number,y0:number,y1:number,hex:number,d=.12)=>{
+        const [x,z]=at((u0+u1)/2)
+        cuboid([x+out[0]*d/2,base+(y0+y1)/2,z+out[2]*d/2],[dx,0,dz],u1-u0,y1-y0,d,hex)
+      }
+      const frame=(u0:number,u1:number,y0:number,y1:number,hex:number,t=.1)=>{
+        for(const [a,b] of [[u0-t,u0],[u1,u1+t]])box(a,b,y0,y1,hex)
+        box(u0-t,u1+t,y1,y1+t,hex)
+      }
+      const window=(u0:number,u1:number,y0:number,y1:number,on:boolean)=>{
+        panel(u0,u1,y0,y1,on?0xffd49a:0x33424a,on?1:0)
+        frame(u0,u1,y0,y1,0xdfe2e0);box(u0-.15,u1+.15,y0-.1,y0,0xdfe2e0,.18);box((u0+u1)/2-.04,(u0+u1)/2+.04,y0,y1,0xdfe2e0,.09)
+      }
+      // A folding door with its joints, and a door for people under a hood.
+      const gate=(u0:number,u1:number,y1:number)=>{
+        panel(u0,u1,.05,y1,0x7b8287,0,.06)
+        for(let y=.75;y<y1;y+=.7)box(u0,u1,y,y+.04,0x565d62,.08)
+        frame(u0,u1,.05,y1,0x3f474d,.18);box(u0-.3,u1+.3,y1+.3,y1+.4,roof,.9)
+        for(const u of [u0-.45,u1+.45])box(u-.1,u+.1,0,1.1,0xd0a73c,.5)
+      }
+      const door=(u:number)=>{panel(u,u+1,.05,2.15,0x4b5a62,0,.06);frame(u,u+1,.05,2.15,0xdfe2e0);box(u-.3,u+1.3,2.45,2.53,roof,.9);box(u-.2,u+1.2,0,.12,0x8a8a84,1)}
+      const louvre=(u:number,y:number)=>{panel(u,u+1.4,y,y+.9,0x23282b,0,.03);frame(u,u+1.4,y,y+.9,0x9aa1a5,.08);for(let k=0;k<5;k++)box(u,u+1.4,y+k*.18,y+k*.18+.1,0x9aa1a5,.08)}
+      box(0,w,-.5,.6,0x8a8a84,.06)
+      // Gutters and downpipes along the eaves, which run with the ridge.
+      const eave=Math.abs(dx*main.dx+dz*main.dz)>.95&&w>5
+      const spots:number[]=[],pipes:number[]=[]
+      if(w>25&&kind!=='tent'&&kind!=='office')for(let u=w/(w>60?3:2);u<w-1;u+=w/(w>60?3:2))spots.push(u)
+      if(eave&&kind!=='tent')for(let u=.5;u<w;u+=w>30?(w-1)/Math.round(w/22):w-1)pipes.push(spots.some(s=>Math.abs(s-u)<1)?u+1.5:u)
+      if(pipes.length){
+        const y=top(a)-base,[x,z]=at(w/2)
+        cuboid([x+out[0]*.52,base+y-.12,z+out[2]*.52],[dx,0,dz],w+.6,.16,.16,0xc9cdcc)
+        for(const u of pipes)box(u-.06,u+.06,.15,y-.3,0xc9cdcc,.18)
+      }else if(ladders&&w>8){
+        ladders=0
+        const u=w*.3,y=top(at(u))-base+.8
+        for(const s of [0,.5])box(u+s,u+s+.05,.8,y,0x9aa1a5,.3)
+        for(let k=1.1;k<y;k+=.35)box(u,u+.5,k,k+.04,0x9aa1a5,.3)
+      }
       if(kind==='kiln'){
         // Chamber doors along the long walls, big end doors on the short ones.
-        if(w>25)for(let u=3;u<w-6;u+=6.5)panel(u,u+5.6,0,height-1,0xc3c9cc)
-        else panel(w*.12,w*.88,0,height-.8,0xc3c9cc)
+        if(w>25){
+          for(let u=3;u<w-6;u+=6.5){panel(u,u+5.6,.1,height-1.1,0xc3c9cc,0,.09);for(const k of [.33,.66])box(u,u+5.6,(height-1)*k,(height-1)*k+.08,0x8d959a,.14);for(const k of [0,5.52])box(u+k,u+k+.08,.1,height-1.1,0x8d959a,.14)}
+          box(2,w-2,height-1,height-.75,0x59626a,.35)
+        }else{panel(w*.12,w*.88,.1,height-.9,0xc3c9cc,0,.09);frame(w*.12,w*.88,.1,height-.9,0x59626a,.2);for(const k of [.33,.66])box(w*.12,w*.88,height*k,height*k+.08,0x8d959a,.14)}
       }else if(w>12&&kind!=='tent'){
+        const doors=kind==='office'?[]:w>60?[w*.2,w*.5,w*.8]:[w/2]
         for(let u=4;u<w-4;u+=4.5){
           lit=(Math.imul(lit,1664525)+1013904223)>>>0
-          if(kind!=='shed'||lit%3===0)panel(u,u+1.8,2.4,3.4,lit%5<3?0xffd49a:0x6d7d86,lit%5<3?1:0)
+          if([...doors.map(d=>[d-3.3,d+5]),...pipes.map(p=>[p-.4,p+.4])].every(([from,to])=>u+2<from||u>to)&&(kind!=='shed'||lit%3===0))kind==='office'?window(u,u+1.4,1,2.2,lit%5<3):window(u,u+1.8,2.4,3.4,lit%5<3)
+          if(big&&lit%4===1&&[...spots,...pipes].every(s=>Math.abs(s-u-.9)>1.5))louvre(u+.2,height-2)
         }
-        if(kind!=='office')panel(w/2-2.5,w/2+2.5,0,Math.min(4.5,height-.6),0x7b8287)
+        if(kind==='office')door(w/2-.5)
+        else for(const [i,d] of doors.entries()){gate(d-2.5,d+2.5,Math.min(4.5,height-.9));if(!i&&w>16)door(d+3.4)}
       }
-      if(w>25&&kind!=='tent'&&kind!=='office')for(let u=w/(w>60?3:2);u<w-1;u+=w/(w>60?3:2)){
+      for(const u of spots){
         const [x,z]=at(u)
         lamp(x+out[0]*.6,base+Math.min(height-.6,7),z+out[2]*.6,[out[0],-.35,out[2]])
       }
@@ -253,14 +319,15 @@ export function addSawmill(scene:T.Scene,lamps:T.Vector3[]){
           if(u>=0)part.push(a)
           if((u>=0)!==(v>=0)){const t=u/(u-v);part.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}
         }
-        if(part.length>2)face(part.map((p):V=>[p[0],top(p)+.05,p[1]]),roof,[0,1,0])
+        if(part.length>2)face(part.map((p):V=>[p[0],top(p)+.05,p[1]]),roof,[0,1,0],0,part.map(([x,z])=>on(skin,x*main.dx+z*main.dz)))
       }
     }
-    if(kind==='kiln')for(let s=4;s<main.w-3;s+=7){
-      // Fan housings along the ridge.
+    if(kind==='kiln'||big)for(let s=big?9:4;s<main.w-3;s+=big?17:7){
+      // Fan housings along a kiln's ridge, ventilators on a hall's.
       const x=main.a[0]+main.dx*s,z=main.a[1]+main.dz*s,off=ridge-side([x,z])
       const px=x+main.dz*off,pz=z-main.dx*off
-      cuboid([px,top([px,pz])+.6,pz],[main.dx,0,main.dz],2.4,1.2,2.2,0x9aa1a5)
+      if(big){cylinder(px,pz,top([px,pz])-.2,.5,.5,1.4,0x9aa1a5);cylinder(px,pz,top([px,pz])+1.3,.85,.2,.4,0x7b8287)}
+      else cuboid([px,top([px,pz])+.6,pz],[main.dx,0,main.dz],2.4,1.2,2.2,0x9aa1a5)
     }
   }
   // The heat plant's chimney, the sawdust silo fed from the sawing hall, and the bark and sawdust heap beside it.
@@ -289,15 +356,24 @@ export function addSawmill(scene:T.Scene,lamps:T.Vector3[]){
     // Trapezoid sides where the log ends show, sloped bark ends.
     const y=ground(x,z)+.05,w=2.4,s=Math.min(height*.75,length/3)
     const corner=(a:number,top:boolean,d:number):V=>{const l=a*(length/2-(top?s:0)),r=d*(top?w*.92:w);return [x+ux*l-uz*r,y+(top?height:0),z+uz*l+ux*r]}
-    const tex=(a:number,top:boolean):number[]=>[(a*(length/2-(top?s:0)))/tile,(top?height:0)/tile]
+    const tex=(a:number,top:boolean)=>on('logs',a*(length/2-(top?s:0)),top?height/4.65:0)
     for(const d of [-1,1])face([corner(-1,false,d),corner(1,false,d),corner(1,true,d),corner(-1,true,d)],0xf2efe8,[-uz*d,0,ux*d],0,[tex(-1,false),tex(1,false),tex(1,true),tex(-1,true)])
     face([corner(-1,true,-1),corner(1,true,-1),corner(1,true,1),corner(-1,true,1)],0x8c7356,[0,1,0])
     for(const a of [-1,1])face([corner(a,false,-1),corner(a,false,1),corner(a,true,1),corner(a,true,-1)],0x7a634a,[ux*a,1,uz*a])
   }
   for(const {x,z,ux,uz,length,layers,color:hex} of stacks){
     const y=ground(x,z)+.08
-    for(let k=0;k<layers;k++)cuboid([x,y+.55+k*1.15,z],[ux,0,uz],length,1.05,2.4,hex)
-    cuboid([x,y+.03,z],[ux,0,uz],length*.9,.1,2.2,0x4b3d2f)
+    const [side,end]:Band[]=hex===fresh||hex===fresh+0x0a0a0a?['sides','ends']:['wrap','wrap']
+    for(let k=0;k<layers;k++){
+      const corner=(a:number,b:number,d:number):V=>[x+ux*a*length/2-uz*d*1.2,y+.55+k*1.15+b*.525,z+uz*a*length/2+ux*d*1.2]
+      for(const s of [-1,1]){
+        face([corner(-1,-1,s),corner(1,-1,s),corner(1,1,s),corner(-1,1,s)],hex,[-uz*s,0,ux*s],0,[on(side,-1.4,0),on(side,length-1.4,0),on(side,length-1.4,1),on(side,-1.4,1)])
+        face([corner(s,-1,-1),corner(s,-1,1),corner(s,1,1),corner(s,1,-1)],hex,[ux*s,0,uz*s],0,[on(end,0,0),on(end,2.4,0),on(end,2.4,1),on(end,0,1)])
+      }
+      face([corner(-1,1,-1),corner(1,1,-1),corner(1,1,1),corner(-1,1,1)],hex,[0,1,0],0,[on(side,-1.4,0),on(side,length-1.4,0),on(side,length-1.4,1),on(side,-1.4,1)])
+      // The battens it lies on.
+      for(const a of [-.7,0,.7])cuboid([x+ux*a*length/2,y+k*1.15-.025,z+uz*a*length/2],[-uz,0,ux],2.3,.1,.1,0x6b5a45)
+    }
   }
   // Fences: posts every 3 m with a top, bottom and two middle rails of the chain-link.
   for(const fence of sawmillFences)for(const [[ax,az],[bx,bz]] of segments(fence)){

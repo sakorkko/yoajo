@@ -4,7 +4,7 @@ import { puffs } from './puffs.js'
 import { wheelspin } from './pro.js'
 import { cover, groundHeight } from './surfaces.js'
 import { only, winter } from './season.js'
-import { depthAt } from './snowpack.js'
+import { depthAt, fallen } from './snowpack.js'
 import { night } from './daytime.js'
 import { airlight } from './lights.js'
 import { gust, wind } from './weather.js'
@@ -61,7 +61,7 @@ export function createSnowFx(scene: T.Scene) {
   }
 
   const acc: number[] = []
-  let deep = 0, falling = 0
+  let deep = 0, falling = 0, inside = true
 
   // Deep snow, thrown in the vehicle's own directions: `ahead` along its travel and `right` across it, from `z` behind its middle.
   function powder(v: Vehicle, contacts: Contact[], dt: number, throttle: boolean) {
@@ -70,9 +70,12 @@ export function createSnowFx(scene: T.Scene) {
     const nose = ride.box.nose, sled = !!ride.skis, base = p.y + v.sink - groundHeight(p.x, p.z, p.y)
     // How deep it lies before the vehicle, which has not pressed that down yet.
     const [ax, az] = [p.x + dx * (nose + .5), p.z + dz * (nose + .5)]
-    deep = T.MathUtils.damp(deep, ramp(depthAt(ax, az, p.y), .08, .5), 7, dt)
-    // Hard ground throws it back up at once.
-    const landed = falling < -1.5 && (!v.airborne || v.vy > 0) ? -falling : 0
+    const was = inside
+    inside = fallen(p.x, p.z, p.y) > .2
+    if (inside && !was) deep = ramp(v.sink, .08, .5)
+    deep = T.MathUtils.damp(deep, inside ? ramp(depthAt(ax, az, p.y), .08, .5) : 0, 7, dt)
+    // Hard ground throws it back up at once. Whoever drives into the snow from a road bursts it too.
+    const landed = falling < -1.5 && (!v.airborne || v.vy > 0) ? -falling : inside && !was && !v.airborne && speed > 5 ? speed * .5 : 0
     falling = v.airborne ? v.vy : 0
     if (v.airborne && !landed) return
     const some = (rate: number) => Math.min(24, Math.floor(rate * dt + rand()))
@@ -170,7 +173,7 @@ export function createSnowFx(scene: T.Scene) {
           acc[i] = Math.min(16, (acc[i] ?? 0) + rate * dt)
           const n = Math.floor(acc[i])
           acc[i] -= n
-          const wy = groundHeight(wx, wz, p.y)
+          const wy = groundHeight(wx, wz, p.y) + depthAt(wx, wz, p.y)
           for (let k = 0; k < n; k++) {
             const kick = spray.kick * speed + slipBoost * 1.3 + rand() * 1.2
             const out = (sideSign * (.75 + surf * .85) + (rand() - .5) * spray.fan) * (.72 + speedNorm * .6)
@@ -196,7 +199,7 @@ export function createSnowFx(scene: T.Scene) {
           if (strength <= .08) continue
           const [lx, lz] = contacts[wi]
           const wx = p.x + lx * c - lz * s, wz = p.z + lx * s + lz * c
-          const wy = groundHeight(wx, wz, p.y)
+          const wy = groundHeight(wx, wz, p.y) + depthAt(wx, wz, p.y)
           const sideSign = lx < 0 ? -1 : 1
           const out = sideSign * (1.2 + strength * 2.2)
           const kick = .18 * speed + 1.2

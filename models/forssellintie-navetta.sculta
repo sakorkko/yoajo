@@ -1,7 +1,7 @@
 # uses parts/farm.sculta
 # The dairy barn by Forssellintie: a cowhouse along Y, wider in its middle, and a wing out to the west; with its walled dung yard and two round slurry tanks. Origin at the footprint's north-east corner; +Y runs south-east, +X west.
 # From the orthophoto; only the red walls and the brown tower were seen, from the other bank. The rest of the facades is guessed.
-def tower(m) = m | mat("tower", color=(0.34,0.26,0.21), roughness=0.92)
+def tower(m) = m | mat("planks_brown", color=(0.34,0.26,0.21), roughness=0.92)
 def slurry(m) = m | mat("slurry", color=(0.32,0.28,0.24), roughness=0.95)
 def mud(m) = m | mat("mud", color=(0.27,0.20,0.16), roughness=0.98)
 # Cowhouse: X 0..10.6, Y 0..45. Its middle goes out to X -3.3 between Y 16.8 and 37.2. Wing: Y 16.8..28.7, X 8..45.4.
@@ -12,21 +12,34 @@ R = 5.7
 def wing(m) = across(m,11.9,8,16.8)
 _in = block(-2,14,-2,2.9,0,8)
 _s = slope(0,W,E,R)
-walls = red(union([hall(W,L,E,R,0.3), wing(hall(11.9,37.4,3.1,5.4,0.3)), block(-3.3,1,16.8,37.2,0.3,2.35)]))
-boards = reddark(union([hallboards(W,L,E,R,0.3,0.3), wing(hallboards(11.9,37.4,3.1,5.4,0.3,0.3))] + [block(-3.315,0,16.785,37.215,0.6+i*0.3,0.63+i*0.3) for i in range(6)]))
+walls = redlay(union([hall(W,L,E,R,0.3), wing(hall(11.9,37.4,3.1,5.4,0.3)), block(-3.3,1,16.8,37.2,0.3,2.35)]))
 plinth = concrete(union([block(0.04,W-0.04,0.04,L-0.04,-1.8,0.3), block(8,45.36,16.84,28.66,-1.8,0.3), block(-3.26,1,16.84,37.16,-1.8,0.3)]))
 roof = tin(union([hallroof(W,L,E,R,0.5), wing(hallroof(11.9,37.4,3.1,5.4,0.5)), alongy([(-3.8,2.3),(0.3,E+0.17),(0.3,E+0.25),(-3.8,2.38)],16.4,37.6)]))
-roof_ribs = tinrib(union([hallribs(W,L,E,R,0.5,0.6), wing(hallribs(11.9,37.4,3.1,5.4,0.5,0.6) | cut(_in))]))
+caps = tinrib(union([hallridge(W,L,R,0.5), wing(hallridge(11.9,37.4,5.4,0.5) | cut(_in))]))
+_mid = block(-2,0.5,16.2,37.8,0,9)
+_join = block(10,13,16,29.5,0,9)
+rafters = bare(union([hallrafters(W,L,E,R,0.5) | cut(_mid) | cut(_join), wing(hallrafters(11.9,37.4,3.1,5.4,0.5) | cut(block(-2,14,-2,3.4,0,9)))] + [alongy([(-3.75,2.17),(-3.25,2.29),(-3.25,2.42),(-3.75,2.3)],17+i*0.9,17.07+i*0.9) for i in range(23)]))
+gutters = steel(union([hallgutters(W,L,E,R,0.5) | cut(_mid) | cut(_join), wing(hallgutters(11.9,37.4,3.1,5.4,0.5) | cut(block(-2,14,-2,3.4,0,9))), cowl(W/2,6,R), cowl(W/2,23,R), cowl(W/2,34,R), cowl(18,22.75,5.4), cowl(27,22.75,5.4), cowl(36,22.75,5.4),
+  south(slats(0.9,0.7),0,W/2,4.0,0.9), north(slats(0.9,0.7),L,W/2,4.0,0.9), east(slats(0.9,0.7),45.4,22.75,3.9,0.9), south(bracket(),0,5.3,3.45,0), west(bracket(),0,14.4,2.9,0), east(bracket(),45.4,22.75,3.3,0)]))
 trims = white(union([halltrims(W,L,E,R,0.5), wing(halltrims(11.9,37.4,3.1,5.4,0.5) | cut(_in)), block(-3.86,-3.78,16.4,37.6,2.2,2.4)]))
 _e = [2.5,6.0,9.5,13.0,40.0,43.0]
 _m = [19,22,25,28,31,34]
 _n = [14,18,22,26,30,34,38,42]
-frames = white(union([west(frame(1.3,0.8,2,0.1),0,y,1.5,1.3) for y in _e] + [west(frame(1.3,0.8,2,0.1),-3.3,y,1.2,1.3) for y in _m] + [south(frame(1.3,0.8,2,0.1),16.8,x,1.5,1.3) for x in _n]))
-panes = lit(union([west(pane(1.3,0.8),0,y,1.5,1.3) for y in _e] + [west(pane(1.3,0.8),-3.3,y,1.2,1.3) for y in _m] + [south(pane(1.3,0.8),16.8,x,1.5,1.3) for x in _n]))
-doors = dark(union([block(3.6,7.0,-0.06,0.02,0.1,2.9), block(45.38,45.46,21,24.5,0.1,2.8), block(3.8,6.8,L-0.02,L+0.06,0.1,2.8)]))
-door_frames = white(union([block(3.46,3.6,-0.1,0,0.1,3.04), block(7.0,7.14,-0.1,0,0.1,3.04), block(3.46,7.14,-0.1,0,2.9,3.04)]))
-chute = tower(union([block(-2.9,0.6,11.8,16.6,-1.5,8.2), block(-2.4,-1.0,13,15,8.2,8.9)]))
-lamps = lamp(union([box(0.4,0.2,0.16,at=(5.3,-0.12,3.5)), box(0.2,0.3,0.16,at=(-0.12,14.6,2.8))]))
+_b = [31.5,34.2,41]
+_f = [18.5,23.5,28.5,33.5,38.5,42.5]
+frames = white(union([east(cased(1.3,0.8,2,0.1),W,y,1.5,1.3) for y in [3,7,11]+_b] + [north(cased(1.3,0.8,2,0.1),28.7,x,1.5,1.3) for x in _f] + [west(cased(1.3,0.8,2,0.1),0,y,1.5,1.3) for y in _e] + [west(cased(1.3,0.8,2,0.1),-3.3,y,1.2,1.3) for y in _m] + [south(cased(1.3,0.8,2,0.1),16.8,x,1.5,1.3) for x in _n]))
+panes_dark = glass(union([east(pane(1.3,0.8),W,y,1.5,1.3) for y in [3,7,11]+_b] + [north(pane(1.3,0.8),28.7,x,1.5,1.3) for x in _f]))
+panes = lamplit(union([west(pane(1.3,0.8),0,y,1.5,1.3) for y in _e] + [west(pane(1.3,0.8),-3.3,y,1.2,1.3) for y in _m] + [south(pane(1.3,0.8),16.8,x,1.5,1.3) for x in _n]))
+def doorways(a,b,c) = union([south(a,0,5.3,0.1,3.4), east(b,45.4,22.75,0.1,3.4), north(b,L,5.3,0.1,3.4), south(c,16.8,44.2,0.2,1), north(c,28.7,14.5,0.2,1)])
+doors = reddark(doorways(doorboards(3.4,2.8),doorboards(3.4,2.7),doorboards(1,2.1)))
+door_bars = bare(doorways(doorbars(3.4,2.8,2),doorbars(3.4,2.7,2),doorbars(1,2.1,1)))
+door_frames = white(doorways(surround(3.4,2.8,0.12),surround(3.4,2.7,0.12),surround(1,2.1,0.1)))
+chute = tower(union([block(-2.9,0.6,11.8,16.6,-1.5,8.2), block(-2.4,-1.0,13,15,8.3,8.9)]))
+lamps = lamp(union([south(bulb(),0,5.3,3.45,0), west(bulb(),0,14.4,2.9,0), east(bulb(),45.4,22.75,3.3,0)]))
+chute_door = white(union([block(-2.93,-2.88,13.2,15.2,-0.1,2.4) , west(cased(1.1,0.8,2,0.09),-2.9,14.2,5.6,1.1)]))
+chute_leaf = reddark(block(-2.97,-2.9,13.32,15.08,-0.1,2.28))
+chute_pane = glass(west(pane(1.1,0.8),-2.9,14.2,5.6,1.1))
+chute_cap = tin(block(-3.05,0.75,11.65,16.75,8.2,8.32))
 def tank(x,y,r,h) = pipe(r,r-0.22,h+1.8,segs=44) | move(x,y,h/2-0.9) | smooth(20)
 def fill(x,y,r,h) = cyl(r-0.15,h+1.5,segs=44,at=(x,y,h/2-1.05))
 tanks = concrete(union([tank(27.8,57,6.4,1.6), tank(45,77.3,8.7,2.2)]))

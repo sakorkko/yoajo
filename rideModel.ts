@@ -59,7 +59,7 @@ export function chase(camera:T.PerspectiveCamera,{pos:p}:Vehicle,{tuning,pitch,d
     const u=x+(p.x-x)*share,w=z+(p.z-z)*share
     return groundHeight(u,w,p.y)+depthAt(u,w,p.y)+.75*(1-share)
   }
-  if(back>1)camera.position.y=Math.max(camera.position.y,over(0),over(.5))
+  camera.position.y=Math.max(camera.position.y,...back>1?[over(0),over(.5)]:[over(0)-.5])
 }
 /** The camera of a car `tall` metres higher than the coupe, looking out over the bonnet from `ahead` of its middle in the third mode. */
 export const bonnetOrChase=(tall=0,ahead=1.35):RideModel['camera']=>(camera,v,view)=>{

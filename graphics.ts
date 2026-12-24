@@ -28,6 +28,8 @@ export const settings={
     name:'plants',weight:'moderate',choices:{off:'off',near:'nearby',full:'all'},potato:'off',low:'off',medium:'near',high:'full',
     apply({plants},choice){plants.group.visible=choice!=='off';plants.grow(choice==='full')},
   }),
+  // How far off trees are drawn from their shapes, and how finely: `RANGE` in nature.ts.
+  trees:setting({name:'trees',weight:'moderate',choices:{simple:'simple',normal:'normal',finest:'finest'},potato:'simple',low:'simple',medium:'normal',high:'finest'}),
   view:setting({
     name:'sight',weight:'moderate',choices:{near:'nearby',short:'short',full:'long'},potato:'near',low:'short',medium:'full',high:'full',
     apply({camera}){camera.far=sight();camera.updateProjectionMatrix()},

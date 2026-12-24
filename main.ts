@@ -181,7 +181,9 @@ resize()
 window.addEventListener('resize',resize)
 // Towards the sun or the moon.
 const sunward=new T.Vector3(0,1,0)
-const [sky,floor]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,landPhoto,stripPhoto),addNature(scene,trees,landCover(landPhoto),sunward)])
+const [sky,floor,woods]=await Promise.all([atmosphere(scene,renderer),ground(scene,photo,landPhoto,stripPhoto),addNature(renderer,scene,trees,landCover(landPhoto),sunward)])
+// What casts the trees' shadows is drawn for the sun only.
+sky.sun.shadow.camera.layers.enable(1)
 const moveMist=addMist(scene,trees)
 await loaded(.88,'paving')
 const paving=sideRoads(scene,floor)
@@ -285,7 +287,7 @@ function draw(){
   const eye=arrival.on?v.pos:camera.position,pace=arrival.held?8:arrival.on?1:Infinity
   camera.getWorldDirection(ahead).setY(0).normalize()
   // Low draws none of the finest square.
-  const covered=deepSnow.update(eye,ahead,pace,graphics.plants==='off'?1:0),settled=attachNear(eye,pace)&&covered
+  const covered=deepSnow.update(eye,ahead,pace,graphics.plants==='off'?1:0),settled=[attachNear(eye,pace),covered,woods.update(eye,camera,pace)].every(Boolean)
   if(!high){plants.sowNear(eye,pace);drawTrains()}
   if(look.focus)focusOn(camera,walker.active&&mode.open!=='garage'?{pos:walker.pos,angle:walker.facing,box:WALKER}:{pos:v.pos,angle:v.angle,box:v.ride.box},mode.open==='garage'||mode.open==='photo'?mode.open:'road',arrival.landed)
   picture.draw(arrival.landed)
@@ -1414,7 +1416,7 @@ const putBack=showAll()
 Object.defineProperty(document,'hidden',{value:true,configurable:true})
 await picture.compile()
 Reflect.deleteProperty(document,'hidden')
-const speedPicture=createSpeedPicture(renderer,picture.beside,sky.sun),keepShot=createAlbum()
+const speedPicture=createSpeedPicture(renderer,(eye,w,h)=>{woods.see(eye);return picture.beside(eye,w,h)},sky.sun),keepShot=createAlbum()
 // The second drawing has the shadows' pipelines.
 await drawAhead()
 picture.draw()

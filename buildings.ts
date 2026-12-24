@@ -24,14 +24,16 @@ const area=(p:number[][])=>p.reduce((sum,[x,z],i)=>{
 },0)/2
 
 // Houses face their nearest street, and only those near one get windows and doors.
-const streets=[route,...town.roads.filter(([kind])=>!['cycleway','footway','path','track'].includes(kind)).map(([,,line])=>line)].map((line:number[][])=>{
+const boxed=(lines:number[][][])=>lines.map(line=>{
   const xs=line.map(p=>p[0]),zs=line.map(p=>p[1])
   return {line,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}
 })
+const streets=boxed([route,...town.roads.filter(([kind])=>!['cycleway','footway','path','track'].includes(kind)).map(([,,line])=>line)])
+const ploughed=[...streets,...boxed(town.parking.map(lot=>[...lot,lot[0]]))]
 
-function nearest(x:number,z:number){
+function nearest(x:number,z:number,lines=streets){
   let distance=Infinity,position
-  for(const {line,x0,x1,z0,z1} of streets)if(Math.max(0,x0-x,x-x1)**2+Math.max(0,z0-z,z-z1)**2<distance)for(let i=1;i<line.length;i++){
+  for(const {line,x0,x1,z0,z1} of lines)if(Math.max(0,x0-x,x-x1)**2+Math.max(0,z0-z,z-z1)**2<distance)for(let i=1;i<line.length;i++){
     const [a,b]=line[i-1],[u,v]=line[i]
     const dx=u-a,dz=v-b
     const t=T.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1)
@@ -209,6 +211,31 @@ export function plan([kind,name,raw,id]:Building){
   const ridge=(Math.min(...cross)+Math.max(...cross))/2
   const peak=Math.min(use==='shop'?1.0:3.72,(Math.max(...cross)-ridge)*pitch)
   return {points,size,cx,cz,variation,look,edges,main,side,cross,ridge,peak,top:height+peak}
+}
+
+// How many bays of windows a wall has, its door in the middle one.
+const baysOf=(use:string,w:number,bay=use==='shop'?2.45:use==='civic'?2.9:3.6)=>use==='shed'?1:Math.max(1,Math.round((w-.65)/bay))
+/** The wall that a building shows to its nearest street, and how far off that is. */
+function faced({size,cx,cz,edges,main}:ReturnType<typeof plan>){
+  const {distance,position}=nearest(cx,cz),[rx,rz]=position!
+  const score=(e:typeof main)=>{
+    const x=rx-(e.a[0]+e.b[0])/2,z=rz-(e.a[1]+e.b[1])/2
+    return (x*e.dz-z*e.dx)/Math.max(1,Math.hypot(x,z))*.91+Math.min(e.w/23,1)*.52
+  }
+  return {distance,front:edges.filter(e=>e.w>2.9).sort((a,b)=>score(b)-score(a))[0]??main}
+}
+/** Where people keep the snow off by a building, as walks `r` metres to each side from one point to another: from its door to the street or the car park, and along the walls of one with a model that has either before it. */
+export function* walks(building:Building):Generator<[x:number,z:number,r:number,u:number,w:number]>{
+  const p=plan(building),modelled=modelAt.has(building[1]),{distance,front}=faced(p)
+  if(p.size<1||distance>150)return
+  for(const e of modelled?p.edges.filter(e=>e.w>2.5):[front]){
+    const bays=baysOf(p.look[0],e.w),t=modelled?e.w/2:.25+(Math.floor(bays/2)+.5)*(e.w-.5)/bays
+    const at=(t:number,out:number)=>[e.a[0]+e.dx*t+e.dz*out,e.a[1]+e.dz*t-e.dx*out] as const,[x,z]=at(t,.5),{distance:d,position}=nearest(x,z,ploughed),[u,w]=position!
+    const before=(u-x)*e.dz-(w-z)*e.dx>.5*d&&d<45
+    if(modelled&&!before)continue
+    if(modelled||p.look[0]==='shop')yield [...at(.5,.8),1.2,...at(e.w-.5,.8)]
+    yield before?[x,z,p.look[0]==='shed'?1.3:.9,u,w]:[x,z,1.4,x,z]
+  }
 }
 
 // Deterministic integer hash so window states stay identical every load and independent of array order.
@@ -389,10 +416,9 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
       }
     }
     if(modelAt.has(name))continue // drawn by the model above, or by the one that covers it
-    const {points,size,cx,cz,variation,look:[use,wallMat,wall,roof,trim,height],edges,main,side,cross,ridge,peak}=plan(building)
+    const p=plan(building),{points,size,cx,cz,variation,look:[use,wallMat,wall,roof,trim,height],edges,main,side,cross,ridge,peak}=p
     if(size<1)continue
-    const road=nearest(cx,cz)
-    const [rx,rz]=road.position!
+    const road=faced(p),{front}=road
     const close=road.distance<150
     const key=`${Math.floor(cx/600)}:${Math.floor(cz/600)}`
     if(!chunks.has(key))chunks.set(key,{surfaces:new Map(),trim:[]})
@@ -402,11 +428,6 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
     const roofY=(p:number[])=>base+height+Math.max(0,peak-Math.abs(side(p)-ridge)*slope)
     const overhang=1+(use==='shed'?.21:.35)/Math.max(3,Math.sqrt(size)*.5)
     const eave=([x,z]:number[])=>[cx+(x-cx)*overhang,roofY([x,z])+.045,cz+(z-cz)*overhang]
-    const roadScore=(e:typeof main)=>{
-      const x=rx-(e.a[0]+e.b[0])/2,z=rz-(e.a[1]+e.b[1])/2
-      return (x*e.dz-z*e.dx)/Math.max(1,Math.hypot(x,z))*.91+Math.min(e.w/23,1)*.52
-    }
-    const front=edges.filter(e=>e.w>2.9).sort((a,b)=>roadScore(b)-roadScore(a))[0]??main
     const base=altitude((front.a[0]+front.b[0])/2,(front.a[1]+front.b[1])/2)-.76
     const cool=!name&&variation%2===0
     const shopLight=cool?0xc0f4ff:0xffcf94
@@ -454,8 +475,7 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
       if(use==='home'&&road.distance<90){
         for(const x of [.07,w-.07])box(x,(top(x)+.1)/2,.135,top(x)-.3,.018,.065,trim)
       }
-      const bayWidth=storefront?2.45:civic?2.9:3.6
-      const bays=use==='shed'?1:Math.max(1,Math.round((w-.65)/bayWidth))
+      const bays=baysOf(use,w,storefront?2.45:civic?2.9:3.6)
       const spacing=(w-.5)/bays
       const floors=height>4.7?2:1
       const doorBay=Math.floor(bays/2)

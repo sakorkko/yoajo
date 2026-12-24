@@ -134,7 +134,7 @@ h2{font:italic 800 20px/1 'Barlow Condensed';letter-spacing:.6px;text-transform:
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;margin:0;padding:0;border:0;border-top:1px solid #6b94aa30;font-size:15px}
 label{cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
 .row small{display:none;color:#bdcada;font-size:12px;margin-top:2px}
-.row:disabled small{display:block}
+.row:disabled small,#moreSnow small{display:block}
 .row:disabled .choice{opacity:.4}.row:disabled label{cursor:not-allowed}
 [role=switch]{appearance:none;flex:none;width:46px;height:26px;margin:0;padding:3px;border-radius:13px;background:#1b2b42;box-shadow:inset 0 0 0 1.5px #7f9bb5;cursor:pointer;transition:background .15s}
 [role=switch]::before{content:'';display:block;width:20px;height:20px;border-radius:50%;background:#a9bccd;transition:transform .15s}
@@ -370,6 +370,7 @@ dialog summary:hover,details[open]>summary{color:var(--accent)}
 @media(max-width:760px) and (min-height:461px){
  dialog[open]{grid-template:auto minmax(0,1fr) auto auto auto/minmax(0,1fr)}
  .tools{grid-area:1/1;flex-wrap:wrap;margin:var(--t) var(--r) 0 var(--l)}#weather{flex:1 1 48%;background-size:20px,12px}
+ .tools:has(details[open]){z-index:1}
  .tools>.row{flex:1}.tools>#daytime{flex:1.4}.tools>.row .choice{width:100%}
  .tools .panel{left:0;top:104px;width:auto;max-height:calc(100dvh - 104px - var(--t) - var(--b))}
  #description{grid-area:3/1;margin:0 60px 10px}

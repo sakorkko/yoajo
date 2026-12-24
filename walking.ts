@@ -10,6 +10,8 @@ export const SPRINT_SPEED=5.5
 export const JUMP_SPEED=6
 export const GRAVITY=18
 export const FOOT_RADIUS=.45
+/** How high a step is taken without a jump. */
+const STEP=.25
 export const ENTER_RANGE=2.4
 export const EXIT_MAX_SPEED=1.5
 
@@ -118,7 +120,8 @@ function wrapAngle(a:number){
 
 // Advance on-foot horizontal movement, wall sliding, ground following and jump physics.
 export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing){
-  recover(w.pos,(x,z)=>footBlocked(x,z,w.pos.y,v))
+  const lift=w.grounded?STEP:0
+  recover(w.pos,(x,z)=>footBlocked(x,z,w.pos.y+lift,v))
   let f=input.forward,r=input.right
   const mag=Math.hypot(f,r)
   if(mag>1){f/=mag;r/=mag}
@@ -132,7 +135,7 @@ export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing){
     const dx=f*Math.sin(w.yaw)+r*Math.cos(w.yaw)
     const dz=-f*Math.cos(w.yaw)+r*Math.sin(w.yaw)
     const ox=w.pos.x,oz=w.pos.z
-    move(w.pos,dx*moveSpeed*dt,dz*moveSpeed*dt,(x,z)=>footHit(x,z,w.pos.y,v))
+    move(w.pos,dx*moveSpeed*dt,dz*moveSpeed*dt,(x,z)=>footHit(x,z,w.pos.y+lift,v))
     moved=Math.hypot(w.pos.x-ox,w.pos.z-oz)
     w.distance+=moved
     if(moved>1e-5)w.phase+=moved*(w.sprint?2.1:3.2)
@@ -146,7 +149,7 @@ export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing){
 
   // A walker can stand on whatever they come down on.
   const ground=wading(w.pos.x,w.pos.z,w.pos.y)
-  const gh=Math.max(ground,w.pos.y>ground&&perch(w.pos,feet)?.top||ground)
+  const {x,y,z}=w.pos,gh=Math.max(ground,y+lift>ground&&perch({x,y:y+lift,z},feet)?.top||ground)
   if(w.grounded){
     if(input.jump){
       w.vy=JUMP_SPEED

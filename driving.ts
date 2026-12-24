@@ -52,6 +52,19 @@ export function nearest(x:number,z:number){
   return {x:x0,z:z0,street,distance:Math.sqrt(best)}
 }
 
+/** Where a pick on a map goes: onto a road up to `reach` metres away, ever less towards it up to twice as far, and past that where it is. So it never jumps as the pointer moves away from a road. */
+export function pull(x:number,z:number,reach:number){
+  const road=nearest(x,z),free=MathUtils.clamp(road.distance/reach-1,0,1)
+  return {x:road.x+(x-road.x)*free,z:road.z+(z-road.z)*free,road,free}
+}
+/** The closest place to this one, at most 30 m off, where a vehicle fits. */
+export function clearing(x:number,z:number,angle:number,v:{ride:Ride}){
+  for(let r=0;r<=30;r+=3)for(let i=0;i<(r?12:1);i++){
+    const u=x+r*Math.sin(i*Math.PI/6),w=z-r*Math.cos(i*Math.PI/6)
+    if(inside(u,w)&&!blocked(u,w,angle,v))return {x:u,z:w}
+  }
+}
+
 export type Vehicle={
   ride:Ride,pos:Vector3,speed:number,vy:number,airborne:boolean,dip:number,angle:number,steer:number,slip:number,lift:number,km:number,road?:ReturnType<typeof nearest>
   // Metres above the landing surface while flying.

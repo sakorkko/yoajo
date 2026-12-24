@@ -1,6 +1,6 @@
 import {Scene} from 'three/webgpu'
 import {beforeEach,expect,test} from 'vitest'
-import {coast,drive,mount,place,rides,vehicle} from './driving.js'
+import {clearing,coast,drive,mount,place,pull,rides,vehicle} from './driving.js'
 import {advance} from './moving.js'
 import type {Input} from './rides.js'
 import {body} from './pro.js'
@@ -829,4 +829,20 @@ test('a wrecked car only limps, with either handling and whatever the nitrous',(
     expect(vehicle.speed).toBeGreaterThan(1);expect(vehicle.speed).toBeLessThan(8)
   }
   mount(rides.w124);expect(vehicle.broken).toBe(false)
+})
+test('a pick on the map stays by the pointer: roads draw it in smoothly, and woods and houses do not send it off',()=>{
+  setWinter(false)
+  let last=pull(600,-900,20),blockedOnes=0
+  for(let x=600;x<1900;x++){
+    const to=pull(x,-900,20),spot=clearing(to.x,to.z,to.road.street.angle,vehicle)
+    expect(Math.hypot(to.x-x,to.z+900)).toBeLessThanOrEqual(20.01)
+    if(to.road.street===last.road.street)expect(Math.hypot(to.x-last.x,to.z-last.z)).toBeLessThan(3.1)
+    if(blocked(to.x,to.z,to.road.street.angle,vehicle))blockedOnes++
+    if(spot){
+      expect(Math.hypot(spot.x-to.x,spot.z-to.z)).toBeLessThanOrEqual(30.01)
+      expect(blocked(spot.x,spot.z,to.road.street.angle,vehicle)).toBe(false)
+    }
+    last=to
+  }
+  expect(blockedOnes).toBeGreaterThan(50)
 })

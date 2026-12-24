@@ -94,7 +94,7 @@ import {body as felt} from './pro.js'
 import './tuning.js'
 import {createPerson} from './personModel.js'
 import {canExitCar,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
-let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest}=driving
+let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest,pull,clearing}=driving
 import {altitude} from './elevation.js'
 import {bridgeHeight,deckHeight} from './bridge.js'
 const grade=(x:number,z:number,y:number)=>{
@@ -1169,9 +1169,9 @@ function mapPointer(e:MouseEvent){
   atlas.classList.toggle('closed',closed)
   if(closed){put(help,'closed');drawMap(atlas,true);return}
   if(high){pickFell(x,z,e.type==='click');return}
-  const dest=nearest(x,z)
-  const open=!blocked(x,z,dest.street.angle,v)
-  if(open){dest.x=x;dest.z=z}
+  // Fourteen pixels are close to a road.
+  const dest=pull(x,z,14*area.w/r.width),{street}=dest.road,spot=dest.free?clearing(dest.x,dest.z,street.angle,v):dest
+  if(!spot){atlas.classList.add('closed');put(help,'closed');drawMap(atlas,true);return}
   // Nobody is taken to the Lynx: one drives or flies there.
   if(lynx.home&&Math.hypot(dest.x-lynx.pos.x,dest.z-lynx.pos.z)<2000){
     atlas.classList.add('closed');put(help,'find:lynx');drawMap(atlas,true);return
@@ -1180,12 +1180,12 @@ function mapPointer(e:MouseEvent){
     // The camera dives into the map as it is now.
     const picture=snapshot(dest)
     panel.quit();cut()
-    move(dest.x,dest.z)
-    if(open)v.pos.set(x,snowTop(x,z),z)
+    move(spot.x,spot.z)
+    if(dest.free)v.pos.set(spot.x,snowTop(spot.x,spot.z),spot.z)
     arrival.start(v.pos,v.angle,{picture,area:{...area}})
     return
   }
-  put(help,dest.distance>6&&open?'near':'teleport',dest.street.name,Math.round(Math.hypot(dest.x-(walker.active?walker.pos.x:v.pos.x),dest.z-(walker.active?walker.pos.z:v.pos.z))))
+  put(help,dest.free?'near':'teleport',street.name,Math.round(Math.hypot(dest.x-(walker.active?walker.pos.x:v.pos.x),dest.z-(walker.active?walker.pos.z:v.pos.z))))
   drawMap(atlas,true,dest)
 }
 atlas.onclick=atlas.onwheel=mapPointer

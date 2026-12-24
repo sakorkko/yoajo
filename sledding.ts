@@ -28,8 +28,8 @@ export type Build={power:number,torque:number,turn:number}
 // packed by it, both 0 to 1, which way it last pushed, how steep the ground is along and across, and how fast the nose turns in the air.
 // On the pro way also: how far under the untouched snow its tail lies in metres, how much of the snow that it hangs on is off the running boards, 0 to 1,
 // the rider's thumb on the throttle, the side and the end that they last threw their weight on, how long it has hung at the back, 0 to 1,
-// and how much deeper than it settles by itself the tail hangs.
-const fresh={dig:0,firm:0,way:0,up:0,side:0,tumble:0,hole:0,clear:0,thumb:0,swung:0,tipped:0,since:0,rear:0,pit:0}
+// how much deeper than it settles by itself the tail hangs, and how far its nose is still coming round as it is rocked.
+const fresh={dig:0,firm:0,way:0,up:0,side:0,tumble:0,hole:0,clear:0,thumb:0,swung:0,tipped:0,since:0,rear:0,pit:0,round:0}
 const felt={...fresh}
 /** Forgets how the last sled lay, for one that is put somewhere else, and how `clear` of snow that is. */
 export const lift=(clear=0)=>{Object.assign(felt,fresh,{clear})}
@@ -154,12 +154,18 @@ export function carve(v:Vehicle,dt:number,input:Input){
     // The rider rocks it from side to side with the bars, or to and fro with their weight: snow comes off the boards and falls under the track, unless that throws it out again.
     // Quicker ones than twice a second each count for less.
     felt.since+=dt
-    const rocked=(at:number,last:number)=>{
+    const rocked=(at:number,last:number,turns:number)=>{
       const to=Math.abs(at)>.45?Math.sign(at):last
-      if(last&&to!==last&&slow>.6){ease(Math.min(1,felt.since/.5));felt.since=0;if(pit>.02)v.shake=to}
+      if(last&&to!==last&&slow>.6){
+        // On a climb the bars bring the nose round downhill with it, from where the sled slides off by itself. Not against full throttle.
+        const share=Math.min(1,felt.since/.5)
+        if((pit>.02||free)&&thumb<.7)felt.round+=turns*share*smoothstep(felt.up,.08,.2)*(Math.abs(felt.side)>.015?-Math.sign(felt.side):to)
+        ease(share);felt.since=0;if(pit>.02)v.shake=to
+      }
       return to
     }
-    felt.swung=rocked(v.steer,felt.swung);felt.tipped=rocked(v.heft,felt.tipped)
+    felt.swung=rocked(v.steer,felt.swung,.21);felt.tipped=rocked(v.heft,felt.tipped,0)
+    const turn=felt.round*Math.min(1,5*dt);felt.round-=turn;v.angle+=turn
     felt.clear=clamp(felt.clear-dt*(.06+.1*speed+(drive>0?12*slow*smoothstep(thumb,.7,.82):0)),0,1)
     felt.dig=Math.min(1,pit/.3)
   }

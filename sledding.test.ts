@@ -196,7 +196,21 @@ test('pro: three to five swings of the bars free a sled from its deepest pit, fo
     const after=(swings:number,then:Keys)=>{stick(ride,depth,degrees);go(half*(swings+1),every(half,gas));go(6,then,away);return away()}
     // Straight up 25 degrees nobody starts, freed or not.
     if(degrees<25){const least=[1,2,3,4,5].find(n=>after(n,tap));expect(least,name).toBeGreaterThanOrEqual(2);expect(least,name).toBeLessThanOrEqual(4)}
-    if(!gas)expect(after(3,pin),name).toBe(false)
+    // A full throttle digs it in again, unless it has come round across the slope by then.
+    if(!gas)expect(after(degrees?1:3,pin),name).toBe(false)
+    stick(ride,depth,degrees);go(2.6,every(.52,pin));expect(Math.abs(v.speed),name).toBeLessThan(.5)
+  }
+})
+test('pro: on a climb the bars bring the nose round downhill, and five swings get any sled away',()=>{
+  for(const ride of [...sleds,WORK] as const)for(const degrees of [15,20,25]){
+    stick(ride,TRIPLE,degrees);go(2.6,every(.52))
+    expect(Math.abs(v.angle),`${ride} at ${degrees} degrees`).toBeGreaterThan(.5)
+    const {x,z}=v.pos
+    go(4,tap);expect(Math.hypot(v.pos.x-x,v.pos.z-z),`${ride} at ${degrees} degrees`).toBeGreaterThan(5)
+  }
+  for(const keys of [()=>({steer:1}),(t:number)=>({...every(.52)(t),gas:true}),(t:number)=>({shift:t%1<.5,clutch:t%1>=.5})]){
+    stick('skidoo',TRIPLE,20);go(2.6,keys)
+    expect(Math.abs(v.angle)).toBeLessThan(.2)
   }
 })
 test('pro: bars held to one side free nothing, and an analogue stick counts as keys do',()=>{

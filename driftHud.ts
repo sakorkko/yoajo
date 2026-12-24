@@ -17,7 +17,11 @@ function menu(){
   put(line,'driftBest',cold?spaced(cold):'–',warm?spaced(warm):'–')
 }
 const at=new Vector3(),beside=new Vector3()
-/** main.ts calls what this returns every frame, with `off` while a time trial or anything but the player drives. */
+const none={banked:0,pot:0}
+/**
+ * main.ts calls what this returns every frame, with `off` while a time trial or anything but the player drives.
+ * It returns the points banked in that frame and what the open pot is worth.
+ */
 export function drifting(){
   // The points (b) and the multiplier (i) over a line that runs out before they are banked, with the class `on` while
   // seen and `banked`, `best` or `lost` at the end.
@@ -29,22 +33,7 @@ export function drifting(){
     points.textContent=spaced(n);times.textContent=by>1?'×'+String(by).replace('.5','½'):''
     score.className=state
   }
-  return (dt:number,v:Vehicle,camera:PerspectiveCamera,off:boolean)=>{
-    if(off){drift.reset();hold=0;score.className='';return}
-    const end=drift.step(v,dt)
-    if(end){
-      const total=worth(drift),record=end==='banked'&&total>best(winter)
-      if(drift.pot>=LEAST){
-        if(record){localStorage.setItem(key(winter),String(total));menu()}
-        show(end==='lost'?Math.round(drift.pot/10)*10:total,end==='lost'?drift.times:1,'on '+(record?'best':end))
-        hold=end==='lost'?.8:1.6
-      }
-      drift.reset()
-    }else if(drift.pot>=LEAST){
-      hold=0
-      show(Math.round(drift.pot/10)*10,drift.times,'on')
-    }else if((hold-=dt)<=0)score.className=''
-    if(!score.className)return
+  function place(dt:number,v:Vehicle,camera:PerspectiveCamera){
     score.style.setProperty('--left',Math.max(0,drift.left).toFixed(3))
     const want=drift.angle?-Math.sign(drift.angle):side
     // It fades on one side and comes up on the other, so that it never crosses the car.
@@ -60,5 +49,25 @@ export function drifting(){
     score.style.opacity=String(seen)
     score.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translateY(-50%)`
     score.style.textAlign=side<0?'right':'left'
+  }
+  return (dt:number,v:Vehicle,camera:PerspectiveCamera,off:boolean)=>{
+    if(off){drift.reset();hold=0;score.className='';return none}
+    const end=drift.step(v,dt)
+    let banked=0
+    if(end){
+      const total=worth(drift),record=end==='banked'&&total>best(winter)
+      if(drift.pot>=LEAST){
+        if(end==='banked')banked=total
+        if(record){localStorage.setItem(key(winter),String(total));menu()}
+        show(end==='lost'?Math.round(drift.pot/10)*10:total,end==='lost'?drift.times:1,'on '+(record?'best':end))
+        hold=end==='lost'?.8:1.6
+      }
+      drift.reset()
+    }else if(drift.pot>=LEAST){
+      hold=0
+      show(Math.round(drift.pot/10)*10,drift.times,'on')
+    }else if((hold-=dt)<=0)score.className=''
+    if(score.className)place(dt,v,camera)
+    return {banked,pot:drift.pot>=LEAST?worth(drift):0}
   }
 }

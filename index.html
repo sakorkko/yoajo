@@ -73,7 +73,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
 <main id="hud">
   <div id="top">
     <button id="pause" aria-label="Valikko" title="Valikko (M / Esc)" data-i18n-aria="menu" data-i18n-title="menuTitle"><span id="pace"><i id="gear"></i><b id="speed">0</b><small>km/h</small></span><span id="street"></span><svg id="revs" viewBox="0 0 100 5" preserveAspectRatio="none"><path d="M0 1H100"/><path id="rpm" d="M0 1H100" pathLength="100"/><path id="nos" d="M0 4H100" pathLength="100"/></svg></button>
-    <div id="trial" hidden><span id="trialName"></span><b id="trialGates"></b><div id="trialTime"></div><span id="trialBest"></span><button id="retry" title="Aloita aika-ajo alusta (T)" aria-label="Aloita aika-ajo alusta" data-i18n-title="retryTitle" data-i18n-aria="retry"><svg><use href="#i-again"/></svg><span data-i18n="retryLabel">Uusiksi <kbd>T</kbd></span></button><button id="quit" title="Lopeta aika-ajo (X)" aria-label="Lopeta aika-ajo" data-i18n-title="quitTitle" data-i18n-aria="quit"><svg><use href="#i-close"/></svg><span data-i18n="quitLabel">Sulje <kbd>X</kbd></span></button><button id="share"><svg><use href="#i-copy"/></svg><span data-i18n="share">Kopioi kuva</span></button><div id="trialNav"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" class="ring"/><path id="trialAfter" d="M24 3.5l5 8h-10z"/><path id="trialArrow" d="M24 7.5 36.5 36 24 28.5 11.5 36z"/></svg><span id="trialDist"></span></div><div id="trialSplit" hidden></div></div>
+    <div id="trial" hidden><span id="trialName"></span><b id="trialGates"></b><div id="trialTime"></div><span id="trialBest"></span><button id="retry" title="Aloita alusta (T)" aria-label="Aloita alusta" data-i18n-title="retryTitle" data-i18n-aria="retry"><svg><use href="#i-again"/></svg><span data-i18n="retryLabel">Uusiksi <kbd>T</kbd></span></button><button id="quit" title="Lopeta (X)" aria-label="Lopeta" data-i18n-title="quitTitle" data-i18n-aria="quit"><svg><use href="#i-close"/></svg><span data-i18n="quitLabel">Sulje <kbd>X</kbd></span></button><button id="share"><svg><use href="#i-copy"/></svg><span data-i18n="share">Kopioi kuva</span></button><div id="trialNav"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" class="ring"/><path id="trialAfter" d="M24 3.5l5 8h-10z"/><path id="trialArrow" d="M24 7.5 36.5 36 24 28.5 11.5 36z"/></svg><span id="trialDist"></span></div><div id="trialSplit" hidden></div></div>
   </div>
   <button id="gps" aria-label="Avaa kartta" data-i18n-aria="openMap"><canvas id="radar" width="400" height="400"></canvas></button>
   <div id="fps"><b></b> FPS <span></span><canvas hidden></canvas></div>
@@ -114,7 +114,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
     <div id="dock">
       <button data-panel="settings" aria-expanded="false"><svg><use href="#i-settings"/></svg><span data-i18n="settings">Asetukset</span></button>
       <button id="toGraphics"><svg><use href="#i-graphics"/></svg><span data-i18n="graphics">Grafiikka</span></button>
-      <button data-panel="race" aria-expanded="false"><svg><use href="#i-race"/></svg><span data-i18n="timeTrial">Aika-ajo</span></button>
+      <button data-panel="race" aria-expanded="false"><svg><use href="#i-race"/></svg><span data-i18n="runs">Tehtävät</span></button>
       <button data-panel="info" aria-expanded="false"><svg><use href="#i-info"/></svg><span data-i18n="info">Tietoja</span></button>
     </div>
     <section id="settings" class="panel" hidden>
@@ -133,12 +133,13 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
       <fieldset id="lang" class="row" aria-label="Kieli" data-i18n-aria="language"><span data-i18n="language">Kieli</span><span class="choice"><label><input type="radio" name="lang"><span>Suomi</span></label><label><input type="radio" name="lang"><span>English</span></label></span></fieldset>
     </section>
     <section id="race" class="panel" hidden>
+      <button id="errandStart"><span><span data-i18n="errand">Tehtävä</span> <b></b></span><small></small></button>
       <button id="trialStart"></button>
       <label id="ghost" class="row"><span data-i18n="ghost">Haamu</span><input type="checkbox" role="switch"></label>
       <button id="replay" hidden data-i18n="replay">Katso ennätysajo</button>
       <button id="replayOld" hidden></button>
       <p id="driftBest" hidden></p>
-      <button id="startOver" data-i18n="startOver">Aloita tehtävät alusta</button>
+      <details id="errands"><summary data-i18n="errandsDone">Ajetut tehtävät</summary><div id="errandList"></div><button id="startOver" data-i18n="startOver">Aloita alusta</button></details>
     </section>
     <section id="info" class="panel" hidden>
       <details id="news" name="info"><summary data-i18n="news">Uutta</summary><div class="panel" data-i18n="newsList"></div></details>
@@ -162,6 +163,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
     <button id="lynx" title="Lynx Shredder RE 3700 • Rotax 850 E-TEC Turbo R"><img src="./rides/lynx.webp" alt=""><span>Lynx Shredder</span></button>
     <button id="potkuri"><img src="./rides/potkuri.webp" alt=""><span data-i18n="potkuri">Potkukelkka</span></button>
     <button id="tractor" title="Valtra N101"><img src="./rides/tractor.webp" alt=""><span data-i18n="tractor">Traktori</span></button>
+    <button id="worksled"><img src="./rides/worksled.webp" alt=""><span data-i18n="parked-snowmobile">Työkelkka</span></button>
   </div>
   <div id="paint" class="swatches" aria-label="Väri" data-i18n-aria="paint"></div>
   <button id="livery" hidden></button>
@@ -178,6 +180,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
   <fieldset id="styles" aria-label="Kuvan tyyli" data-i18n-aria="pictureStyle"></fieldset>
   <div id="graphicsRows"></div>
   <dl><div><dt data-i18n="average">Keskiarvo</dt><dd data-figure="average"></dd></div><div><dt data-i18n="slowest">Hitain 1 %</dt><dd data-figure="slowest"></dd></div><div><dt data-i18n="cpu">Suoritin</dt><dd data-figure="cpu"></dd></div><div><dt data-i18n="gpu">Näytönohjain</dt><dd data-figure="gpu"></dd></div><div><dt data-i18n="size">Kuva</dt><dd data-figure="size"></dd></div><div><dt data-i18n="calls">Piirtokutsut</dt><dd data-figure="calls"></dd></div><div><dt data-i18n="triangles">Kolmiot</dt><dd data-figure="triangles"></dd></div></dl>
+  <small id="story"></small>
   </div>
 </section>
 <div id="loading"><div><div class="logo">Tervola</div><div class="town" data-i18n="latitude">Suomi • 66°05′ P</div><div id="bar"><i></i></div><div id="status"><span data-i18n="loading">Ladataan</span><span></span></div></div></div>

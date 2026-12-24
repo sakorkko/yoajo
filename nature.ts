@@ -11,6 +11,7 @@ import {edges,eye,FADE,near,sunny,taken,type Shape} from './treeLook.js'
 import {inTreeData,type Tree,type TreeKind} from './trees.js'
 import type {Detail,TreeMaker} from './treeShapes.js'
 import * as THREE from 'three/webgpu'
+import {breathe} from './pace.js'
 import {large} from './phone.js'
 
 // Plants the trees. Round the camera each is drawn from its shape, finer the nearer it is, and beyond that as a picture of it (treeLook.ts).
@@ -125,12 +126,13 @@ export async function addNature(renderer:THREE.WebGPURenderer,scene:THREE.Scene,
       }),[{wood,sprays,bare}]=all,size=maker.size[kind]!
       made.push(all);shapes.push({wood,sprays,needles:maker===conifers,...size})
       if(bare)bareShapes.push({wood,sprays:bare,needles:false,...size})
+      await breathe()
     }
-    await new Promise(resolve=>setTimeout(resolve))
   }
   const firs=conifers.kinds.reduce((n,kind)=>n+conifers.variants(kind),0)
   const {data,cells}=plan(trees,wooded,(tree,u)=>first[tree.kind]+variant(tree,u),shapes)
 
+  await breathe()
   drawRuns(renderer)
   sunny.value=sunward
   const group=new THREE.Group()
@@ -149,6 +151,7 @@ export async function addNature(renderer:THREE.WebGPURenderer,scene:THREE.Scene,
     runs.set(made,list);group.add(made)
     return {mesh:made,list}
   }
+  await breathe()
   const look=near(pictures),names=['position','normal','uv','give'],flat=made.flat()
   const parts=[
     {...joined(flat.map(s=>s.wood),[...names,'tone']),...look.wood,skip:0},
@@ -156,6 +159,7 @@ export async function addNature(renderer:THREE.WebGPURenderer,scene:THREE.Scene,
     {...joined(flat.slice(firs*3).map(s=>s.sprays),[...names,'light']),...look.leafy,skip:firs*3},
     {...joined(flat.slice(firs*3).map(s=>s.bare!),[...names,'light']),...look.twigs,skip:firs*3},
   ]
+  await breathe()
   /** The meshes of what is near, and what fills them with trees. */
   function stock(shadow:boolean){
     const array=new Float32Array(MOST*WIDE),buffer=numbers(array),drawn=parts.map(part=>({...mesh(part.geometry,buffer,shadow?part.shade:part.m),part}))
@@ -187,7 +191,7 @@ export async function addNature(renderer:THREE.WebGPURenderer,scene:THREE.Scene,
     }
   }
   const close=stock(false),shade=stock(true),far=numbers(data)
-  const pictured=mesh(new THREE.PlaneGeometry(1,1),far,taken(renderer,[...shapes,...bareShapes],pictures,shapes.length-firs))
+  const pictured=mesh(new THREE.PlaneGeometry(1,1),far,await taken(renderer,[...shapes,...bareShapes],pictures,shapes.length-firs))
   pictured.mesh.renderOrder=1
 
   const frustum=new THREE.Frustum(),seen=new THREE.Matrix4(),ball=new THREE.Sphere(),at=new THREE.Vector3(),shadeAt=new THREE.Vector3(Infinity,0,0)

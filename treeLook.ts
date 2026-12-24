@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {attribute,cameraPosition,cameraViewMatrix,cos,dFdx,dFdy,diffuseColor,distance,float,instanceIndex,int,interleavedGradientNoise,luminance,mix,normalGeometry,normalView,outputStruct,positionGeometry,positionViewDirection,positionWorld,renderGroup,screenCoordinate,sin,smoothstep,texture,time,uniform,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {frost,snow,turning,white} from './season.js'
 import {cutout} from './stage.js'
+import {breathe} from './pace.js'
 import {fineness} from './phone.js'
 import {gust,lean,noiseAt,wet,wind} from './weather.js'
 
@@ -109,7 +110,7 @@ function stem(bark:T.DataArrayTexture){
 const ROUND=8,HIGH=[.05,.7],W=64*fineness,H=128*fineness,ACROSS=8,FINER=4
 export type Shape={wood:T.BufferGeometry,sprays:T.BufferGeometry,needles:boolean,tall:number,wide:number}
 /** Takes the pictures of all shapes and returns the material that draws them, on the quad `card`. Those with needles come first; any other tree, of shape `s`, loses its leaves for shape `s+toBare`. */
-export function taken(renderer:T.WebGPURenderer,shapes:Shape[],{needles,leaves,bark}:Pictures,toBare:number){
+export async function taken(renderer:T.WebGPURenderer,shapes:Shape[],{needles,leaves,bark}:Pictures,toBare:number){
   // A frame is twice as high as wide and holds the tree from any side.
   const frames=shapes.map(({tall,wide})=>Math.max(Math.hypot(tall,wide)*1.02,wide*2.05)),frame=uniform(1),tall=uniform(1)
   const view=instanceIndex.toFloat(),around=view.mod(ROUND),row=view.div(ROUND).floor(),a=around.mul(2*Math.PI/ROUND),e=mix(float(HIGH[0]),float(HIGH[1]),row)
@@ -134,21 +135,25 @@ export function taken(renderer:T.WebGPURenderer,shapes:Shape[],{needles,leaves,b
   copy.colorNode=texture(sheet.textures[0],uv()).level(level)
   copy.outputNode=outputStruct(texture(sheet.textures[0],uv()).level(level),texture(sheet.textures[1],uv()).level(level)) as T.Node
   const quad=new T.QuadMesh(copy),stage=new T.Scene(),camera=new T.OrthographicCamera(),was=renderer.getClearColor(new T.Color()),wasAlpha=renderer.getClearAlpha(),{autoClear}=renderer
-  renderer.setClearColor(0,0)
-  shapes.forEach((shape,i)=>{
+  // Kept to the end: three.js drops a shader with the last mesh that has it, and would make it anew for the next tree.
+  const used:T.InstancedMesh[]=[]
+  for(const [i,shape] of shapes.entries()){
+    renderer.setClearColor(0,0)
     frame.value=frames[i];tall.value=shape.tall
     const meshes=[new T.InstancedMesh(shape.wood,wood,ROUND*HIGH.length),new T.InstancedMesh(shape.sprays,shape.needles?fir:leaf,ROUND*HIGH.length)]
     for(const m of meshes)m.frustumCulled=false
     stage.add(...meshes)
     renderer.autoClear=true;renderer.setRenderTarget(sheet);renderer.render(stage,camera)
-    stage.remove(...meshes);meshes.forEach(m=>m.dispose())
+    stage.remove(...meshes);used.push(...meshes)
     all.viewport.set(i%ACROSS*W*ROUND,Math.floor(i/ACROSS)*H*HIGH.length,W*ROUND,H*HIGH.length)
     // The mips are made after the last one.
     for(const t of all.textures)t.generateMipmaps=i===shapes.length-1
     renderer.autoClear=!i;renderer.setRenderTarget(all);quad.render(renderer)
-  })
-  renderer.setRenderTarget(null);renderer.setClearColor(was,wasAlpha);renderer.autoClear=autoClear
-  sheet.dispose();for(const m of [fir,leaf,wood,copy])m.dispose()
+    // Others draw too while this breathes.
+    renderer.setRenderTarget(null);renderer.setClearColor(was,wasAlpha);renderer.autoClear=autoClear
+    await breathe()
+  }
+  sheet.dispose();for(const m of [...used,fir,leaf,wood,copy])m.dispose()
 
   const sizes=uniformArray<'vec2'>(shapes.map(({tall},i)=>new T.Vector2(frames[i],tall)),'vec2'),mine=sizes.element(int(size.z.add(.5)))
   const heart=root.xyz.add(vec3(0,mine.y.mul(size.y).mul(.5),0)),to=cameraPosition.sub(heart),flat=to.xz.length().max(.01),way=to.x.atan(to.z),rise=to.y.atan(flat).max(0)

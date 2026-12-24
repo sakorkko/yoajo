@@ -7,8 +7,8 @@ const all=['santa','bath','fisher','ufo','monster','duck','disco','sled','tracto
 export const GNOMES=10
 /** One that counts, and has a hint in i18n.ts. */
 export type Hinted=typeof all[number]
-/** What opens a ride or a paint. Errands won and the Lynx found are kept here too, but not counted among the secrets. */
-export type Opener=Hinted|ErrandId|'lynx'
+/** What opens a ride or a paint. Errands won and the Lynx and the work sled found are kept here too, but not counted among the secrets. */
+export type Opener=Hinted|ErrandId|'lynx'|'worksled'
 export type Secret=Opener|`gnome${number}`
 const found=new Set((localStorage.getItem('yoajo.secrets')??'').split(',').filter(Boolean))
 const waiting:[Secret,()=>void][]=[],always:(()=>void)[]=[]

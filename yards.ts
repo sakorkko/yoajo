@@ -6,6 +6,7 @@ import {cover,disc,groundHeight,onGrass} from './surfaces.js'
 import {contact,type Solid} from './collide.js'
 import {mergedLater,SURFACED,type Part} from './merge.js'
 import type {models as loaded} from './models.js'
+import {breathe} from './pace.js'
 import {instance,type Spot} from './parked.js'
 import {only} from './season.js'
 
@@ -50,7 +51,7 @@ type Way=[x:number,z:number,r:number,u:number,w:number]
 export type YardProp={model:Clutter,winter:boolean,matrix:T.Matrix4,solid?:Solid,sled?:Spot}
 
 /** Place small-town clutter in residential yards and car park corners. It keeps clear of everything solid, so it goes last, and of the `ways` from doors, as `walks` gives them. */
-export function placeYardProps(ways:Way[]){
+export async function placeYardProps(ways:Way[]){
   let seed=4091
   const rng=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
   const dummy=new T.Object3D(),props:YardProp[]=[]
@@ -108,6 +109,7 @@ export function placeYardProps(ways:Way[]){
     const a=area(pts),size=Math.abs(a)
     const isHouse=look?look[0]==='home':kind==='house'||kind==='residential'||(kind==='yes'&&size>=60&&size<=260)
     if(!isHouse||rng()>.38)continue
+    await breathe()
     if(a<0)pts.reverse()
     const edges=pts.map((p,k)=>{
       const q=pts[(k+1)%pts.length],dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)

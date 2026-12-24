@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {beforeAll,expect,test,vi} from 'vitest'
 
-vi.mock('./secrets.js',()=>({find:vi.fn()}))
+vi.mock('./secrets.js',async real=>({...await real<typeof import('./secrets.js')>(),find:vi.fn()}))
 import {setTime} from './daytime.js'
 import {mount,nearest,place,rides,vehicle} from './driving.js'
 import type {Models} from './eggs.js'

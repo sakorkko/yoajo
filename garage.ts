@@ -5,7 +5,7 @@ import {forget,has,type Opener} from './secrets.js'
 
 // Which rides are the player's, without the page or the town: models.ts asks before anything is loaded, and main.ts after it.
 /** What opens each ride. The Felicia is everybody's. */
-const keys:Record<GarageName,Opener|undefined>={felicia:undefined,w124:'errand1',trike:'errand2',bus:'errand3',coupe:'errand4',heli:'errand5',skidoo:'errand6',lynx:'lynx',potkuri:'sled',tractor:'tractor'}
+const keys:Record<GarageName,Opener|undefined>={felicia:undefined,w124:'errand1',trike:'errand2',bus:'errand3',coupe:'errand4',heli:'errand5',skidoo:'errand6',lynx:'lynx',potkuri:'sled',tractor:'tractor',worksled:'worksled'}
 /** Whoever had played before the errands came keeps every ride (`all`), and the rest win theirs (`won`). It is settled once, before the first ride is saved. */
 export function settle(){if(!localStorage.getItem('yoajo.rides'))localStorage.setItem('yoajo.rides',localStorage.getItem('yoajo.ride')?'all':'won')}
 settle()
@@ -23,7 +23,7 @@ export function ownRide():GarageName{
 export function giveBack(){
   localStorage.setItem('yoajo.rides','won')
   localStorage.setItem('yoajo.ride','felicia')
-  forget(...[1,2,3,4,5,6,7].map(n=>`errand${n}` as ErrandId),'lynx')
+  forget(...[1,2,3,4,5,6,7].map(n=>`errand${n}` as ErrandId),'lynx','worksled')
 }
 /** Lets the player win the rides from the beginning, once they have said yes. */
 export function startOver(){

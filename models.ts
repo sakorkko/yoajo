@@ -4,7 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,MeshStandardMaterial,type MeshPhysicalMaterial,type Object3D} from 'three/webgpu'
 import {attribute,diffuseColor,mix,step} from 'three/tsl'
 import {landmarkModels} from './landmarks.js'
-import {done,download,preloadTextures} from './loading.js'
+import {done,download,loaded,preloadTextures} from './loading.js'
 import {ownRide} from './garage.js'
 import type {CarName as ParkedCar,GarageName} from './rides.js'
 import {frost,lying,upturned,white} from './season.js'
@@ -229,7 +229,7 @@ export function loadCar(name:CarName):Promise<Object3D>{
 }
 // Whoever drives, in parts (models/driver.mjs) that driver.ts seats and personModel.ts walks. The fourth number of a colour is its roughness, 0 where it shines by itself.
 const driver=glb('driver')
-const startCar=({coupe:'r32',w124:'w124',felicia:'felicia',skidoo:'skidoo',lynx:'lynx',tractor:'tractor'} as Partial<Record<GarageName,CarName>>)[ownRide()]
+const startCar=({coupe:'r32',w124:'w124',felicia:'felicia',skidoo:'skidoo',lynx:'lynx',tractor:'tractor',worksled:'parked-snowmobile'} as Partial<Record<GarageName,CarName>>)[ownRide()]
 if(startCar)void loadCar(startCar)
 // These stay as they are: vehicles, and what is towed.
 const vehicles=[
@@ -303,3 +303,4 @@ export function driverPart(name:DriverPart,left=false){
   }
   return g.setAttribute('color',new Float32BufferAttribute(color,3)).setAttribute('pbr',new Float32BufferAttribute(pbr,2)).setAttribute('glow',new Float32BufferAttribute(glow,3))
 }
+await loaded('surveying')

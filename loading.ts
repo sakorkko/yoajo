@@ -1,27 +1,40 @@
 // Drives the loading screen's bar. index.html loads this directly without pulling in three.js,
 // so the loading screen paints and animates before the main bundle finishes downloading.
-// Model downloads fill the first three quarters and main.ts reports each town-building step
-// through `loaded`. The bar never moves backwards, and while no real progress arrives it creeps
-// up to 8 points ahead, so a slow file never looks like a hang.
+// main.ts reports each step through `loaded` and how far it is through `reached`, and pace.ts makes of
+// them the share of the time that has passed. Whatever ends the loading early is told on the screen.
 
 import {diedAt,mayLoad,reach,retry,watch} from './guard.js'
 import {put,type Key} from './i18n.js'
-import {large} from './phone.js'
+import {createPace,trySpeed,type Times} from './pace.js'
+import {large,phone} from './phone.js'
 import {openMap} from './startMap.js'
 
-const bar=document.getElementById('bar')!,[step,percent]=document.getElementById('status')!.children as HTMLCollectionOf<HTMLElement>
-let real=0,shown=0,since=performance.now()
-function advance(to:number){
-  if(to>real){real=to;since=performance.now()}
-}
-const creep=setInterval(()=>{
-  const idle=performance.now()-since
-  shown=Math.max(shown,Math.min(1,real+.08*(1-Math.exp(-idle/4000))))
-  bar.style.setProperty('--p',shown*100+'%')
-  // A load past four seconds pulses, so a long wait still reads as working.
-  bar.classList.toggle('slow',performance.now()>4000)
-  percent.textContent=Math.round(shown*100)+'%'
+const COMPUTER={downloading:6000,surveying:5500,planting:1800,paving:100,placing:2500,adding:600,warming:5500,drawing:3000}
+const PHONE:typeof COMPUTER={downloading:7000,surveying:8000,planting:2800,paving:100,placing:4000,adding:800,warming:9000,drawing:4500}
+const screen=document.getElementById('loading')!,box=screen.firstElementChild!,bar=document.getElementById('bar')!,[step,percent]=document.getElementById('status')!.children as HTMLCollectionOf<HTMLElement>
+/** The steps, with the ms each takes on a first visit. A later visit goes by what this machine took the last time. */
+const USUAL=phone?PHONE:COMPUTER
+type Step=keyof typeof COMPUTER&Key
+const TIMES='yoajo.times',last=JSON.parse(localStorage.getItem(TIMES)??'{}') as Times
+const pace=createPace(Object.fromEntries(Object.entries(USUAL).map(([name,ms])=>[name,last[name]??ms])),'warming' in last?1:Math.max(1,Math.min(trySpeed(),5)))
+let at:Step='downloading',still=0,ended=false
+const troubles:string[]=[]
+/** Notes down what went wrong without ending the game, for the small print of the stop screen and the graphics screen. */
+export function trouble(what:string){if(troubles.length<6){troubles.push(what);console.warn(what)}}
+/** How the loading went, for whoever has to find out why it is slow or fails. */
+let summary=''
+export const story=()=>[summary,...troubles].join(' · ')
+// The bar glides on to where it should be in a second, off the main thread, so that a step that blocks the page doesn't stop it.
+const AHEAD=1000,STUCK=60000
+const ticking=setInterval(()=>{
+  const share=pace.share(performance.now()),shown=Math.min(99,Math.floor(share*100))+'%'
+  bar.style.setProperty('--p',Math.min(99,pace.soon(AHEAD)*100)+'%')
+  if(shown!==percent.textContent){percent.textContent=shown;reach(at+' '+shown)}
+  // Counted in ticks, since the clock also runs while the page sleeps or is busy. A poor connection gets longer.
+  if(document.visibilityState==='visible'&&(still+=100)>(at==='downloading'?3:1)*STUCK)fail('stuck')
 },100)
+/** Says how far the step at hand is, 0 to 1. */
+export function reached(share:number){still=0;pace.reached(share)}
 
 // Called from models.ts once the main bundle has finished downloading so textures overlap with
 // model downloads instead of starving the JS bundle over HTTP/2.
@@ -35,7 +48,7 @@ export function preloadTextures(){
   }
 }
 
-// Model downloads fill the first three quarters of the bar, by bytes. GitHub Pages gzips glb files,
+// The first step goes by the bytes of the models. GitHub Pages gzips glb files,
 // so the unpacked bytes three.js reports outgrow the packed Content-Length; finished files give the
 // ratio that scales the ones still loading. Files whose headers have not arrived count at the median
 // known size; the mean would let the two large car models inflate the estimate.
@@ -48,7 +61,7 @@ function measure(){
   const ratio=finished.length?sum(finished,d=>d.got)/sum(finished,d=>d.size):1
   const got=sum(known,d=>d.done?d.size:Math.min(d.got/ratio,d.size))
   const sizes=known.map(d=>d.size).sort((a,b)=>a-b)
-  advance(got/(sum(known,d=>d.size)+(all.length-known.length)*sizes[sizes.length>>1])*.75)
+  reached(got/(sum(known,d=>d.size)+(all.length-known.length)*sizes[sizes.length>>1]))
 }
 // Returns the progress callback for a glTF download; models.ts passes it to loadAsync.
 export function download(url:string){
@@ -61,41 +74,58 @@ export function done(url:string){
   if(d){d.done=true;measure()}
 }
 
-// Marks a town-building step done, names the next one and waits for the next paint, so the bar
-// moves before main.ts starts the next blocking step.
-export function loaded(share:number,next:Key){
+const paint=()=>new Promise<void>(resolve=>{requestAnimationFrame(()=>setTimeout(resolve));setTimeout(resolve,100)})
+// Begins a step and waits for the next paint, or a moment on a page that nobody sees, so the bar moves before main.ts goes on.
+export function loaded(next:Step){
   performance.mark('yoajo:'+next)
-  reach(next)
-  advance(share)
+  reach(at=next);still=0
+  pace.enter(next,performance.now())
   put(step,next)
-  return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve)))
+  return paint()
+}
+/** Waits for `promise`, but for `ms` at most: then `name` is noted down and the game goes on without it. An error in it stays one. */
+export async function within<R>(ms:number,name:string,promise:Promise<R>){
+  let timer=0
+  const late=new Promise<undefined>(resolve=>{timer=window.setTimeout(()=>{trouble(name+' late');resolve(undefined)},ms)})
+  try{return await Promise.race([promise,late])}finally{clearTimeout(timer)}
 }
 
 // Fills the bar and fades it out, off the map behind it.
-export function finish(){
+export function finish(note:string){
   performance.mark('yoajo:ready')
-  clearInterval(creep)
-  bar.style.setProperty('--p','100%')
-  bar.classList.remove('slow')
-  const screen=document.getElementById('loading')!
+  clearInterval(ticking);ended=true
+  pace.enter('',performance.now())
+  localStorage.setItem(TIMES,JSON.stringify(pace.took))
+  summary=`${Math.round(performance.now()/1000)} s: ${Object.values(pace.took).map(ms=>(ms/1000).toFixed(1)).join(' + ')} · ${note}`
+  percent.textContent='100%';bar.style.setProperty('--p','100%')
   screen.classList.add('done')
-  // The bar's own width transition bubbles up here too; wait for the screen's fade.
+  // The bar's own transition bubbles up here too; wait for the screen's fade.
   screen.ontransitionend=e=>{if(e.target===screen)screen.remove()}
 }
 
-/** Puts `why` in the loading screen's place, with a button to try again. */
-function stop(why:Key,small=''){
-  clearInterval(creep)
-  const box=document.getElementById('loading')!.firstElementChild!,text=document.createElement('p'),again=document.createElement('button'),note=document.createElement('small')
+/** Puts `why` in the loading screen's place, with a button to try again, the `lighter` way if this was too much for the device. */
+function stop(why:Key,small:string,lighter:boolean){
+  clearInterval(ticking);ended=true
+  const text=document.createElement('p'),again=document.createElement('button'),note=document.createElement('small')
   box.classList.add('stopped');put(text,why);put(again,'tryAgain');note.textContent=small
-  again.onclick=()=>{retry();location.reload()}
+  again.onclick=()=>{if(lighter)retry();location.reload()}
   box.replaceChildren(box.firstElementChild!,text,again,note)
+  screen.ontransitionend=null;screen.classList.remove('done');document.body.append(screen)
 }
+const reason=(why:unknown)=>why instanceof Error?`${why.name}: ${why.message}`:String(why)
+/** The game cannot go on. Says so on the screen, with the step and the technical reason in small print. */
+export function fail(why:unknown,lighter=false){
+  console.error(why)
+  if(!box.classList.contains('stopped'))stop('broke',[`${at} ${percent.textContent}`,reason(why),...troubles].join(' · ').slice(0,400),lighter)
+}
+// Whatever nobody catches would leave the bar where it is for good. The browser's own notices, and what other sites' scripts do, come without an error.
+addEventListener('error',e=>{if(!ended&&e.error)fail(e.error)})
+addEventListener('unhandledrejection',e=>{if(!ended)trouble(reason(e.reason))})
 document.addEventListener('visibilitychange',()=>watch(document.visibilityState==='visible'))
 addEventListener('pagehide',()=>watch(false));addEventListener('pageshow',()=>watch(true))
 void openMap()
-if(!mayLoad())stop('gaveUp',diedAt)
+if(!mayLoad())stop('gaveUp',diedAt??'',true)
 else{
   put(step,'downloading');reach('downloading')
-  void import('./main.js')
+  import('./main.js').catch(fail)
 }

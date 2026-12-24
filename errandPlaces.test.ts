@@ -1,4 +1,6 @@
 import {afterEach,expect,test} from 'vitest'
+import {Euler,MathUtils,Quaternion,Vector3} from 'three/webgpu'
+import {createBasket} from './basket.js'
 import {coast,drive,mount,rides,vehicle} from './driving.js'
 import {errands} from './errandPlaces.js'
 import type {Errand,ErrandId} from './errands.js'
@@ -60,7 +62,7 @@ function way(from:Place,to:Place){
 // How fast a brisk but sane driver goes there, in m/s.
 const pace=(road='')=>road==='Nelostie'?32:road==='Itäpuolentie'||road==='Siltatie'?25:18
 /** Drives from where the vehicle is through the points to a halt at the last one, slowing for the bends to `side` m/s² sideways, and returns the seconds and metres. */
-function go(route:Place[],hurry:number,side:number){
+function go(route:Place[],hurry:number,side:number,each?:(dt:number)=>void){
   const dt=1/60
   const path:Place[]=[]
   ;[[v.pos.x,v.pos.z] as Place,...route].forEach((p,i,all)=>{
@@ -86,6 +88,7 @@ function go(route:Place[],hurry:number,side:number){
     const ahead=line[Math.min(line.length-1,i+Math.round(Math.max(2,v.speed*.35)))]
     const off=Math.atan2(ahead[0]-here[0],here[1]-ahead[1])-v.angle+v.slip,aim=Math.min(limit[i],hurry*pace(v.road?.street.name))
     long+=drive(dt,{...coast,gas:v.speed<Math.max(1.5,aim-.5),brake:v.speed>aim+1||end<4,steer:Math.max(-1,Math.min(1,3*Math.atan2(Math.sin(off),Math.cos(off))))})
+    each?.(dt)
     if(v.crash)throw Error(`Hit something at ${here.map(n=>n.toFixed())} after ${time.toFixed()} s, at angle ${v.angle.toFixed(2)}, ${v.speed.toFixed(1)} m/s: ${JSON.stringify(v.crash)}`)
     if(far(line[i],here)>12||time>1500)throw Error(`Lost at ${here.map(n=>n.toFixed())}, near ${line[i].map(n=>n.toFixed())}, after ${time.toFixed()} s`)
   }
@@ -95,15 +98,15 @@ function stand({start:[x,z,angle]}:Errand,ride:RideName){
   v.pos.set(x,groundHeight(x,z),z);v.angle=angle;v.airborne=false
 }
 /** Goes the whole errand, with a second at every halt. */
-function run(e:Errand,ride:RideName){
+function run(e:Errand,ride:RideName,each?:(dt:number)=>void){
   stand(e,ride)
   let time=0,long=0,route:Place[]=[],last:Place|undefined
   for(const [i,[x,z,halt]] of e.stops.entries()){
     const at:Place=[x,z]
-    route.push(...last?way(last,at):[],at)
+    route.push(...last&&far(last,at)>45?way(last,at):[],at)
     last=at
     if(!halt&&i<e.stops.length-1)continue
-    const leg=go(route,ride==='bus'?.8:1,ride==='trike'||ride==='bus'?2:5)
+    const leg=go(route,ride==='bus'?.8:1,ride==='trike'||ride==='bus'?2:5,each)
     time+=leg.time+(halt?1:0);long+=leg.long;route=[]
   }
   return {time,long}
@@ -175,4 +178,17 @@ test.for(['w124','felicia'] as const)('plain slides with the handbrake win the i
     if(end){if(end==='banked')sum+=worth(drift);drift.reset()}
   }
   expect(sum+worth(drift)).toBeGreaterThan(e.points!)
+})
+
+test('a careful rider who follows the arrow keeps nearly all of the eggs, summer and winter',{timeout:20_000},()=>{
+  const e=errand('errand2'),basket=createBasket(),at=new Vector3(),turn=new Quaternion()
+  for(const winter of [false,true]){
+    setWinter(winter);basket.fill()
+    run(e,'trike',dt=>{
+      const {x,y,z}=v.pos,s=Math.sin(v.angle),c=Math.cos(v.angle),h=(ahead:number,right:number)=>groundHeight(x+s*ahead+c*right,z-c*ahead+s*right,y)
+      turn.setFromEuler(new Euler(MathUtils.clamp((h(2,0)-h(-2,0))/4,-.3,.3),-v.angle,MathUtils.clamp((h(0,1)-h(0,-1))/2,-.3,.3),'YXZ'))
+      basket.ride(at.set(0,.9,.664).applyQuaternion(turn).add(v.pos),turn,dt)
+    })
+    expect(basket.left()).toBeGreaterThan(9)
+  }
 })

@@ -266,6 +266,12 @@ const sled:Ride={
   step:carve,
   engine:(v,{gas,brake,hand})=>({rpm:v.rpm,gear:1,label:v.speed<0?'R':'D',throttle:!hand&&(brake?v.speed<0:gas)}),
 }
+// The work sled: heavy, on a track half a metre wide with low lugs, and with a small engine that never revs high.
+const workSled:Ride={
+  ...sled,voice:'worksled',sled:{power:.26,torque:.95,turn:.72},pivot:1.5,loose:{still:1,planes:6,digs:2.4,slow:1.1,fast:.95,power:1,snap:.8},
+  discs:body(1.62,.55,5),box:{w:.56,nose:1.62,tail:1.62,tall:1.3},spray:{...sled.spray!,tail:[.75,1.6]},
+  engine:(v,i)=>({...sled.engine(v,i),rpm:v.rpm*.7}),
+}
 // The bus keeps the wheelie.
 const fast:Ride={...car,nos:true,words:{...car.words,prompt:'promptCar',controls:'controlsCar',shift:'nos'}}
 // A car that stands parked in the town, by the model's width, length and height, with nothing the garage adds.
@@ -274,7 +280,7 @@ const parked=(width:number,length:number,tall:number,height:number,own:Partial<R
   return {...car,discs:body(l,w-.03,6),height,box:{w:w+.02,nose:l,tail:l,tall},spray:{...spray,tail:[.8*w,l+.1]},shadow:[w/.89,l/2.22],options:[],pro:specs.w124,...own}
 }
 /** The rides in the garage, each with a button of its name in index.html. */
-export type GarageName='coupe'|'w124'|'felicia'|'trike'|'bus'|'heli'|'skidoo'|'lynx'|'potkuri'|'tractor'
+export type GarageName='coupe'|'w124'|'felicia'|'trike'|'bus'|'heli'|'skidoo'|'lynx'|'potkuri'|'tractor'|'worksled'
 /** Vehicles found in the town, by their models. The tractor is one too. */
 export type CarName='parked-car'|'car-estate'|'car-saloon'|'car-suv'|'car-van'|'car-pickup'
 export type RideName=GarageName|CarName|'parked-snowmobile'
@@ -338,10 +344,6 @@ export const rides:Record<RideName,Ride>={
   'car-suv':parked(1.9,4.58,1.67,2.1,{voice:'suv',step:offroad,gears:[28,5],pro:specs.heavy}),
   'car-van':parked(1.94,4.9,1.98,2.4,{voice:'van',step:motorised(heavy,.66),gears:[28,5],pro:specs.heavy}),
   'car-pickup':parked(1.9,5.44,1.85,2.2,{voice:'van',step:offroad,gears:[28,5],pro:specs.heavy}),
-  // The work sled: heavy, on a track half a metre wide with low lugs, and with a small engine that never revs high.
-  'parked-snowmobile':{
-    ...sled,voice:'worksled',sled:{power:.26,torque:.95,turn:.72},pivot:1.5,loose:{still:1,planes:6,digs:2.4,slow:1.1,fast:.95,power:1,snap:.8},
-    discs:body(1.62,.55,5),box:{w:.56,nose:1.62,tail:1.62,tall:1.3},spray:{...sled.spray!,tail:[.75,1.6]},
-    engine:(v,i)=>({...sled.engine(v,i),rpm:v.rpm*.7}),
-  },
+  'parked-snowmobile':workSled,
+  worksled:workSled,
 }

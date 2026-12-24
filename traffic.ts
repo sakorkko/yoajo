@@ -37,8 +37,8 @@ interface Car extends Body{
 }
 const spec=(name:keyof typeof lampsAt&keyof typeof models,half:number,width:number,height:number):Spec=>({parts:models[name],half,width,height,head:lampsAt[name].head,tail:lampsAt[name].tail})
 const fleet=[
-  spec('parked-car',2.08,.87,1.55),spec('car-estate',2.42,.93,1.55),spec('car-saloon',2.32,.88,1.55),
-  spec('car-suv',2.29,.92,1.55),spec('car-van',2.45,.95,1.55),spec('car-pickup',2.7,.93,1.55),
+  spec('parked-car',1.99,.84,1.55),spec('car-estate',2.36,.92,1.55),spec('car-saloon',2.27,.87,1.55),
+  spec('car-suv',2.29,.95,1.55),spec('car-van',2.45,.97,1.55),spec('car-pickup',2.72,.95,1.55),
 ]
 const ploughSpec:Spec={parts:models.snowplough,half:4.45,width:1.3,height:1.55,head:[.98,.89],tail:[1,.83]}
 const lorry:Spec={parts:models['timber-lorry'],half:4.62,width:1.27,height:3.5,head:[.98,.88],tail:[1,.82]}

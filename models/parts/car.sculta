@@ -21,11 +21,36 @@ def both(m) = m | mirror(x)
 def frontView(poly, y0, y1) = extrude2d(poly, -y1, -y0) | rot(90, 0, 0)
 def sideView(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
 
-# A body cross-section at y: sill at base, widest w at the crease kc, leaning in by tilt up to the belt kb, crowned top at h.
-def st(y, base, w, kc, kb, tilt, h, crown) = (-y, [
-  (w - 45, base), (w - 6, base + 55), (w, kc - 45), (w - 3, kc + 12), (w - tilt, kb), (w - tilt - 50, h - crown), (w * .5, h - crown * .25), (0, h),
-  (-w * .5, h - crown * .25), (tilt + 50 - w, h - crown), (tilt - w, kb), (3 - w, kc + 12), (-w, kc - 45), (6 - w, base + 55), (45 - w, base)])
-def skin(stations) = loft(stations) | rot(90, 0, 0) | subsurf(1)
+# How a car's body or cabin is made: drawn from the side by `slab`, which gives it its outline, and from the front by `sides`,
+# which gives it its shoulders; the car is what both have in common. Edges stay as crisp as they are drawn.
+# `slab` runs the outline (y, z) over the half width w. Towards the sides its front is drawn in by n, from y = n0 on and fully at n1, its rear
+# likewise by t, and what is above the height z0 sinks by `drop` at the edges and by `crown` in all.
+_across = [(-1, 1), (-.985, .76), (-.95, .52), (-.88, .29), (-.75, .12), (-.45, .03), (0, 0), (.45, .03), (.75, .12), (.88, .29), (.95, .52), (.985, .76), (1, 1)]
+def slab(p, w, n, n0, n1, t, t0, t1, z0, z1, crown, drop) = loft([(u * w, [
+  (e - n * k * min(1, max(0, (e - n0) / (n1 - n0))) + t * k * min(1, max(0, (e - t0) / (t1 - t0))),
+    v - (crown * u * u + drop * k) * min(1, max(0, (v - z0) / (z1 - z0)))) for (e, v) in p]) for (u, k) in _across]) | rot(90, 0, 90)
+# The half outline (x, z) seen from the front, from z = foot up to z = top, along rows of (y, how far in, how far up).
+def side(half, foot, top, rows) = loft([(-e, [(-2500, foot)] + [(u - i, v + j) for (u, v) in half] + [(-2500, top)]) for (e, i, j) in rows]) | rot(90, 0, 0)
+def sides(m, half, foot, top, rows) = m | intersect(side(half, foot, top, rows)) | intersect(side(half, foot, top, rows) | scale(-1, 1, 1))
+def coat(m) = paint(m) | smooth(28)
+# The flange round the wheel arches of radius r, whose outer face is at half width u, down to the sill at z.
+def brows(u, r, axles, z, t=24, d=70) = both(union([pipe(r + t, r, d) | rot(0, 90, 0) | move(u - d / 2, a, r * .91) for a in axles]) | cut(box(9000, 9000, 1000, at=(0, 0, z - 500))))
+
+# The windows of a car one sees into, which models.ts gives a material of its own.
+def windows(m, top) = pane(m) | cut(box(3000, 6000, 600, at=(0, 0, top + 300))) | mat("glass", color=(.035, .048, .06, .45), metallic=.3, roughness=.08) | smooth(50)
+# What one sees through them. `tub` lines the hole of half width w that the body has for it from the floor at z0 up to z1, `ceiling`
+# hides the bare roof, and `chairs` stand with the hips at (u, y, z), where parkedCar.ts seats the driver.
+def cloth(m) = m | mat("cloth", color=(.1, .105, .12), roughness=.92) | smooth(40)
+def hole(w, y0, y1, z0, z1) = box(2 * w, y1 - y0, z1 - z0, at=(0, (y0 + y1) / 2, (z0 + z1) / 2))
+def tub(w, y0, y1, z0, z1) = dark(hole(w + 4, y0 - 4, y1 + 4, z0 - 4, z1) | cut(hole(w - 6, y0 + 6, y1 - 6, z0 + 6, z1 + 60)))
+def ceiling(m, z) = trim(pane(m) | scale(.985, .985, 1) | intersect(box(4000, 9000, 14, at=(0, 0, z - 4))))
+def chair(w, d=480) = box(w, d, 130, at=(0, d / 2 - 130, -120)) | bevel(top_rim, 30, 1) | add(box(w - 20, 110, 560) | bevel(vertical, 34, 1) | rot(-14, 0, 0) | move(0, -175, 150)) | add(box(w * .5, 80, 150) | bevel(vertical, 24, 1) | rot(-10, 0, 0) | move(0, -262, 500))
+def chairs(u, y, z, w=480) = cloth(both(chair(w) | move(u, y, z)))
+# Whoever drives in the traffic, a dark figure on that seat. Parked cars leave it out.
+def person(y, z) = box(400, 210, 520) | bevel(all, 70, 1) | rot(-12, 0, 0) | move(0, -30, 230) | add(sphere(98, segs=12, rings=8) | scale(1, 1.1, 1.25) | move(0, -60, 640)) | add(both(tube([(200, -40, 420), (250, 150, 240), (150, 420, 320)], r=46, segs=6))) | move(-360, y, z) | mat("driver", color=(.055, .05, .055), roughness=.9) | smooth(60)
+def dash(w, p) = trim(sideView(p, -w, w))
+# The wheel in front of a driver whose hips are at (y, z).
+def steering(y, z, r=180) = trim(torus(r, 15, segs=20, rings=5) | add(box(2 * r - 10, 40, 16)) | add(cyl(50, 60, segs=8, at=(0, 0, -20)))) | rot(66, 0, 0) | move(-360, y + 450, z + 300) | group("steering", pivot=(-360, y + 450, z + 300))
 # The cabin in plan at height z: half width w, screen centre at y=f, tail centre at y=b, corners rounded back by fr and br.
 def level(z, w, f, b, fr=170, br=150) = (z, [(0, b), (w * .55, b + br * .04), (w - 80, b + br * .18), (w - 12, b + br * .6), (w, b + br + 60), (w, f - fr - 120), (w - 12, f - fr), (w - 75, f - fr * .55), (w * .55, f - fr * .16), (0, f),
   (-w * .55, f - fr * .16), (75 - w, f - fr * .55), (12 - w, f - fr), (-w, f - fr - 120), (-w, b + br + 60), (12 - w, b + br * .6), (80 - w, b + br * .18), (-w * .55, b + br * .04)])
@@ -33,7 +58,9 @@ def canopy(levels) = loft(levels) | subsurf(1)
 # Glass fills the cabin just inside its skin, up to a flat top above the openings; dark pillars stand on it between the side windows.
 def pane(m) = m | scale(.984, .994, .994)
 def glazing(m, top) = glass(pane(m) | cut(box(3000, 6000, 600, at=(0, 0, top + 300))))
-def posts(m, openings, ys, t=70) = trim(pane(proud(m, 7)) | intersect(openings) | intersect(union([box(4000, t, 900, at=(0, y, 1400)) for y in ys])) | cut(box(1000, 9000, 9000)))
+# What lies deeper than a window's frame.
+def within(m) = m | scale(.94, .965, .98)
+def posts(m, openings, ys, t=70) = trim(pane(proud(m, 7)) | intersect(openings) | intersect(union([box(4000, t, 900, at=(0, y, 1400)) for y in ys])) | cut(within(m)))
 
 # A decal follows the skin it is cut from, standing proud of it by about mm per metre of half width.
 def proud(m, mm=3, z=700) = m | move(0, 0, -z) | scale(1 + mm / 900, 1 + mm / 2300, 1 + mm / 900) | move(0, 0, z)
@@ -42,23 +69,20 @@ def disc(r, u, z, y0, y1, segs=14) = both(cyl(r, y1 - y0, axis=y, segs=segs, at=
 # Panel gaps across the sides at the given y, and along the bonnet or boot edges at half width u.
 def slits(ys, z0, z1, t=7) = union([box(4000, t, z1 - z0, at=(0, y, (z0 + z1) / 2)) for y in ys]) | cut(box(1100, 9000, 3000))
 def rails(u, y0, y1, z, t=7) = both(box(t, y1 - y0, 400, at=(u, (y0 + y1) / 2, z)))
-def wells(r, axles, d=520, segs=28) = both(cyl(r, d, segs=segs, axis=x, at=[(960 - d / 2, a, r * .9) for a in axles]))
+def wells(r, axles, d=520, segs=28) = both(cyl(r, d + 140, segs=segs, axis=x, at=[(1030 - d / 2, a, r * .91) for a in axles]))
 def under(w, y0, y1, z0, z1, r, axles) = dark(box(2 * w, y1 - y0, z1 - z0, at=(0, (y0 + y1) / 2, (z0 + z1) / 2)) | cut(wells(r - 4, axles, 500, 16)))
 
-# What gives the soft skin its edges, all standing proud of it: the bumpers (below a line across the nose or tail, up to the arch at y),
-# a lip round the wheel arches of radius r, the black sills under the doors, and the black gutter at the foot of the windscreen.
-def bumper(m, wells, y0, y1, z, mm=11) = paint(decal(m, box(2400, abs(y1 - y0), 700, at=(0, (y0 + y1) / 2, z - 350)), mm) | cut(wells))
-def arches(m, wells, r, axles, mm=13) = decal(m, both(cyl(r + 34, 420, axis=x, segs=28, at=[(980, a, r * .9) for a in axles])), mm) | cut(wells) | cut(box(1360, 9000, 3000))
+# What stands a little proud of the body: the black of the sills and of the tail's lower edge, and the black gutter at the foot of the windscreen.
 def valance(m, wells, y0, y1, z, mm=16) = trim(decal(m, box(1500, abs(y1 - y0), 400, at=(0, (y0 + y1) / 2, z - 200)) | bevel(vertical, 60, 1), mm) | cut(wells))
 def skirts(m, wells, y0, y1, z, mm=9) = trim(decal(m, both(box(420, y1 - y0, 300, at=(860, (y0 + y1) / 2, z - 150))), mm) | cut(wells))
 def cowl(m, w, y0, y1) = trim(decal(m, box(2 * w, y1 - y0, 500, at=(0, (y0 + y1) / 2, 1000)) | bevel(vertical, 40, 1), 4))
-# An outline drawn in towards its middle by about d on every side, and the frame that leaves: black round a window, chrome round a grille.
+# An outline drawn in towards its middle by about d on every side, and the frame that leaves: black round a window (that of the sides stays clear of the windscreen `front`), chrome round a grille.
 def far(v) = sqrt(sqrt(sqrt(sum([a * a * a * a * a * a * a * a for a in v]) / len(v))))
 def about(p, u, v, d) = [(u + (a - u) * (1 - d / far([c - u for (c, e) in p])), v + (b - v) * (1 - d / far([e - v for (c, e) in p]))) for (a, b) in p]
 def inner(p, d) = about(p, sum([a for (a, b) in p]) / len(p), sum([b for (a, b) in p]) / len(p), d)
-def sideFrame(m, p, d=26, mm=4) = trim(proud(m, mm) | intersect(sideView(inner(p, -d), -1200, 1200) | cut(sideView(p, -1300, 1300))) | cut(box(900, 9000, 5000)))
+def sideFrame(m, p, front, d=26, mm=4) = trim(proud(m, mm) | intersect(sideView(inner(p, -d), -1200, 1200) | cut(sideView(inner(p, 3), -1300, 1300))) | cut(within(m)) | cut(frontView(inner(front, -14), -9000, 9000)))
 # The black print along the edges of a screen, on its glass.
-def frit(m, p, y0, y1, d=34) = trim(pane(proud(m, 2)) | intersect(frontView(inner(p, -20), y0, y1) | cut(frontView(inner(p, d), y0 - 50, y1 + 50))))
+def frit(m, p, y0, y1, d=34) = trim(pane(proud(m, 2)) | intersect(frontView(inner(p, -20), y0, y1) | cut(frontView(inner(p, d), y0 - 50, y1 + 50))) | cut(within(m)))
 # The gap round a lamp, and the red reflectors of the rear bumper.
 def seat(m, p, y0, y1, d=9) = dark(decal(m, both(frontView(inner(p, -d), y0, y1)), 4))
 def bounce(m, u, y, z, mm=18) = red(decal(m, both(box(150, 500, 34, at=(u, y, z))), mm))
@@ -79,10 +103,6 @@ def corners(m, u, axles, r) = both(union([m | move(u, a, r) for a in axles]))
 # That wheel on side s of the car (1 right, -1 left) as a group about its hub, for parkedCar.ts to spin and steer.
 def hub(name, m, s, u, a, r) = m | rot(0, 0, 90 - 90 * s) | move(s * u, a, r) | group(name, pivot=(s * u, a, r))
 def plate(y, z) = white(box(520, 14, 110, at=(0, y, z))) | add(trim(box(540, 12, 130, at=(0, y - y / abs(y) * 5, z))))
-# A door mirror whose inner end is at half width u: its shell narrows forwards and outwards round a glass that looks back.
-def cup(w, h) = loft([(0, [(-w * .5, -h * .42), (w * .4, -h * .36), (w * .5, 0), (w * .42, h * .4), (-w * .42, h * .5), (-w * .5, 0)]), (78, [(-w * .5, -h * .4), (w * .36, -h * .34), (w * .46, 0), (w * .38, h * .36), (-w * .4, h * .46), (-w * .5, 0)]), (124, [(-w * .4, -h * .2), (w * .16, -h * .18), (w * .24, 0), (w * .18, h * .2), (-w * .3, h * .26), (-w * .4, 0)])]) | rot(-90, 0, 0) | mirror("z")
-def mirrors(u, y, z, w=190, h=140) = paint(both(cup(w, h) | rot(0, 0, -8) | move(u + w / 2 + 15, y - 60, z))) | smooth(60)
-def stalks(u, y, z) = trim(both(box(130, 56, 34, at=(u + 25, y, z - 50))))
 def handles(m, spots) = proud(m, 26) | intersect(union([box(4000, 200, 34, at=(0, y, z)) for (y, z) in spots])) | cut(box(1300, 9000, 3000))
 def flaps(u, axles, r, w=210) = rubber(both(box(w, 12, 250, at=[(u, a - r - 52, 255) for a in axles])))
 # A wiper lying on the screen: a slab through the glass at height z, leaning by a degrees.

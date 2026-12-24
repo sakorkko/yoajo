@@ -5,6 +5,7 @@ import {onFell} from './fell.js'
 import {crashed} from './moving.js'
 import {ahead,limitAt,locate,loops,stops,trips,type Lane} from './network.js'
 import {lampsAt} from './lights.js'
+import {vanBody} from './policeVan.js'
 import {body as felt} from './pro.js'
 import {coast,rides,type Ride} from './rides.js'
 import {blocked,cover,groundHeight} from './surfaces.js'
@@ -12,7 +13,7 @@ import {contact,follow,struck} from './traffic.js'
 
 // The police's patrol cars, without the scene: when they are about, what makes them give chase, how they drive and how it ends.
 // policeModel.ts draws and sounds them. An errand gets a chase of its own with `start` and `stop`, and reads `news`.
-const {clamp,damp,euclideanModulo}=MathUtils
+const {clamp,damp,euclideanModulo}=MathUtils,van=vanBody()
 type Place={x:number,z:number}
 /** The estate with the coupe's engine, on which `TOP` is the limit. */
 const cruiser:Ride={...rides['car-estate'],step:rides.coupe.step}
@@ -209,6 +210,10 @@ export function createPolice(player:Vehicle,random=Math.random){
       if(!passing){fast=Math.min(fast,follow(Math.max(0,on-car.half-other.half-2),Math.max(0,lead)));continue}
       aside=off>.6?off-3:off<-1.2?off+3:off-3
       if(on<9+other.half)fast=Math.min(fast,Math.max(5,lead+5))
+    }
+    if(passing){
+      const [on,off]=place(van)
+      if(on>-van.half&&on<speed*2+14&&Math.abs(off)<3.4)aside=3*(off>0?off-3.4:off+3.4)
     }
     for(const at of crossing){
       const [on,off]=place(at)

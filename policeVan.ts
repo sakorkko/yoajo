@@ -21,8 +21,8 @@ const spots:SpeedCamera[]=[
 ]
 /** The spots, each with its lens in the rear window as (x, z). */
 export const vanSpots:SpeedCamera[]=spots.map(spot=>({...spot,van:true}))
-/** Where the van stands on this visit. `?van=2` picks a spot. */
-export const policeVan=vanSpots[Number(new URLSearchParams(location.search).get('van')??Math.floor(Math.random()*vanSpots.length))]??vanSpots[0]
+/** Where the van stands on this visit. `?van=2` picks a spot. For the tests it is always the one that is hardest to drive past. */
+export const policeVan=vanSpots[Number(new URLSearchParams(location.search).get('van')??(import.meta.env.MODE==='test'?8:Math.floor(Math.random()*vanSpots.length)))]??vanSpots[0]
 
 // The middle of the van is this far ahead of the lens and to its left.
 const AHEAD=2.95,LEFT=.29
@@ -30,6 +30,8 @@ function middle({x,z,heading}:SpeedCamera){
   const a=heading*Math.PI/180,u=Math.sin(a),w=-Math.cos(a)
   return {x:x+u*AHEAD+w*LEFT,z:z+w*AHEAD-u*LEFT,u,w,a}
 }
+/** The van as something that stands on the road, for whoever drives past. */
+export function vanBody(){const {x,z,a}=middle(policeVan);return {x,z,angle:a,half:2.97}}
 export function vanSolid(spot:SpeedCamera):Solid{
   const {x,z,a}=middle(spot)
   return [x,z,2.02,5.93,2.7,a]

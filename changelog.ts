@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.1'
+export const latest='2026-12-25.2'
 const updates:Update[]=[
+  {
+    fi:['25.12. Kilpa-ajoja verkossa ja peliohjain','Verkossa voi ajaa kilpaa aika-ajojen radoilla ja leikkiä rosvoa ja poliisia: haasta muut valikon kohdasta Verkossa','Kukaan ei enää aloita toisen auton sisältä','Peliä voi pelata Xbox- ja PlayStation-ohjaimella, myös valikoissa. Kytke ohjain ja paina jotain nappia'],
+    en:['25 Dec: Online races and gamepads','Online you can race on the courses of the time trials and play cops and robbers: challenge the others under Online in the menu','Nobody starts inside another car any more','Play with an Xbox or PlayStation controller, menus included. Connect it and press any button'],
+  },
   {
     fi:['25.12. Ruska ja lisää aika-ajoja','Uusi vuodenaika, ruska: koivut kellastuvat, pihlajat punertuvat ja lehdet pöllyävät auton perässä','Kolme uutta aika-ajorataa: Hankikierros kelkalla joen yli ja metsien läpi, kolme kierrosta jääradalla ja 42 kilometrin lenkki Ossauskosken kautta. Valitse rata valikon Haasteista, niin reitti näkyy kartalla'],
     en:['25 Dec: Autumn and more time trials','A new season, autumn: birches turn gold, rowans turn red, and fallen leaves whirl up behind your car','Three new time trials: the Deep snow loop by snowmobile over the river and through the woods, three laps of the ice track, and a 42 km loop by Ossauskoski. Pick one under Challenges in the menu and the map shows its way'],

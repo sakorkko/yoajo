@@ -86,7 +86,8 @@ export function contests({scene,panel,vehicle,pose,close,toWinter,company,say,id
   pick.dataset.i18nAria='course'
   pick.append(...courses.map(c=>{const o=new Option('',c.slug);put(o,nameOf(c));return o}))
   function startRace(slug:string){
-    if(course(slug)!.season&&!winter)toWinter()
+    // The others must have the ice before they are put on it.
+    if(course(slug)!.season&&!winter){toWinter();say({is:'world',world:{season:'winter'}})}
     const gates=checkpoints(course(slug)!.gates).map(({x,z}):[number,number]=>[Math.round(x),Math.round(z)])
     say({is:'race',course:slug,gates});close()
   }

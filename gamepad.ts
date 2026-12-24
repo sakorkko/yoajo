@@ -49,7 +49,7 @@ function glyph(name:string,sony:boolean){
   const text=(sony?letters.sony:letters.xbox)[name as keyof typeof letters.sony]??sticks[name]
   return `<i class="${sticks[name]?'stick':name}">${text??`<svg viewBox="0 0 24 24">${drawn[name as keyof typeof drawn]}</svg>`}</i>`
 }
-const common={Weight:'rs',Mouse:'rs',F:'y',H:'x',C:'b',M:'menu',R:'view',T:'up',X:'left',B:'right',Z:'down',Q:'down',W:'rt',S:'lt',A:'ls',D:'ls',Space:'a',Shift:'rb',Ctrl:'lb',E:'lb'}
+const common={Weight:'rs',Mouse:'rs',F:'y',H:'x',C:'b',M:'menu',R:'view',T:'up',X:'left',B:'right',Z:'down',Q:'down',Y:'down',W:'rt',S:'lt',A:'ls',D:'ls',Space:'a',Shift:'rb',Ctrl:'lb',E:'lb'}
 function names(v:Vehicle,foot:boolean):Record<string,string>{
   if(foot)return {...common,WASD:'ls',W:'ls',S:'ls'}
   if(v.ride.flies)return {...common,Space:'rb',Shift:'lb'}
@@ -162,7 +162,7 @@ export function createGamepad({mode,press,tap,vehicle,walker,turnCamera,map}:Kit
     // The game lets go of every key when one gets in or out, so ask it.
     for(const code of keys)if(!mode.held(code)){held.add(code);press(code)}
     for(const [b,code] of taps)if(fresh(b))tap(code)
-    if(fresh(B.down))tap(el('tow')!.hidden?'KeyZ':'KeyQ')
+    if(fresh(B.down))tap(!el('offer')!.hidden?'KeyY':el('tow')!.hidden?'KeyZ':'KeyQ')
   }
   function menu(root:HTMLElement,dt:number,fresh:(b:B)=>boolean){
     const {axes:[lx,ly,rx,ry],buttons}=pad!,all=choices(root),now=document.activeElement,on=now instanceof HTMLElement&&all.includes(now)?now:undefined

@@ -1,15 +1,15 @@
 import * as T from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,float,floor,fract,int,ivec2,mix,positionGeometry,positionWorld,renderGroup,smoothstep,texture,textureLoad,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
-import {CELL,EDGE,FAR,NEAR,PLOUGHED,RIM,WIDE,fell,fellHeight,type Land} from './fell.js'
+import {CELL,FAR,NEAR,PACKED,PLOUGHED,RIM,WIDE,fell,fellHeight,type Land} from './fell.js'
 import {graphics} from './graphics.js'
 import {white} from './season.js'
 import {noiseAt} from './weather.js'
 
 // The fell's ground and all the land one sees from its tops, 41 km across, as one instanced square of SIDE by SIDE cells. Each frame it is
-// laid out anew: the smallest squares, with cells of 2 m, lie round the camera and each next size is twice as large, twice as far.
+// laid out anew: the smallest squares, with cells of 1 m, lie round the camera and each next size is twice as large, twice as far.
 // The corners read their height from the land's splines, and on its way outwards a square's grid melts into the next size's, so
 // nothing pops or cracks. No mesh is ever built.
-const SIDE=32,SMALL=64,ROOT=8192,LEVELS=8,MOST=1400
+const SIDE=32,SMALL=32,ROOT=8192,LEVELS=8,MOST=1400
 
 export type FellLand=ReturnType<typeof addFellLand>
 /** Adds the land. `update` lays it out for a camera; call it before each drawing on the fell. */
@@ -21,7 +21,8 @@ export function addFellLand(scene:T.Object3D,land:Land){
     return map
   }
   const near=heights(land.near,NEAR),wide=heights(land.wide,WIDE),nearLook=looks(land.nearLook,NEAR),wideLook=looks(land.wideLook,WIDE)
-  const ploughed=new T.DataTexture(land.roads,PLOUGHED.w,PLOUGHED.h,T.RedFormat);ploughed.magFilter=ploughed.minFilter=T.LinearFilter;ploughed.needsUpdate=true
+  const edges=(data:Uint8Array,{w,h}:typeof PACKED)=>{const map=new T.DataTexture(data as Uint8Array<ArrayBuffer>,w,h,T.RedFormat);map.magFilter=map.minFilter=T.LinearFilter;map.unpackAlignment=1;map.needsUpdate=true;return map}
+  const ploughed=edges(land.roads,PLOUGHED),packed=edges(land.packed,PACKED)
   /** Where a place lies among the posts of the near and the far land. */
   const closeBy=(p:T.Node<'vec2'>)=>p.sub(vec2(fell.x,fell.z)).div(CELL).add(RIM),farOff=(p:T.Node<'vec2'>)=>p.sub(vec2(FAR.x,FAR.z)).div(10*CELL)
   const within=(at:T.Node<'vec2'>)=>at.x.greaterThan(2).and(at.y.greaterThan(2)).and(at.x.lessThan(NEAR-3)).and(at.y.lessThan(NEAR-3))
@@ -32,20 +33,35 @@ export function addFellLand(scene:T.Object3D,land:Land){
     const row=(j:number)=>([a.x,b.x,c.x,d.x] as const).map((w,k)=>textureLoad(map,i.add(ivec2(k-1,j-1)),int(0)).r.mul(w)).reduce((sum,v)=>sum.add(v))
     return ([a.y,b.y,c.y,d.y] as const).map((w,j)=>row(j).mul(w)).reduce((sum,v)=>sum.add(v))
   }
+  const shaped=Fn(([p]:[T.Node<'vec2'>])=>{
+    const y=float(0).toVar()
+    for(const {kind,x,z,angle,long,wide,high} of land.play){
+      const q=p.sub(vec2(x,z)),t=q.length().mul(2/wide)
+      if(kind==='bowl')y.addAssign(smoothstep(.6,1,t).mul(smoothstep(1.4,1,t)).mul(.25).sub(t.mul(t).oneMinus().max(0).pow(2)).mul(high))
+      else{
+        const u=q.dot(vec2(Math.cos(angle),Math.sin(angle))),v=q.dot(vec2(-Math.sin(angle),Math.cos(angle))).abs()
+        y.addAssign(u.div(long).add(1).clamp().pow(1.7).mul(smoothstep(1,0,u)).mul(smoothstep(wide/2+1.6,wide/2-.4,v)).mul(high))
+      }
+    }
+    return y
+  })
   const height=Fn(([p]:[T.Node<'vec2'>])=>{
     const y=float(0).toVar(),at=closeBy(p)
     If(within(at),()=>{y.assign(spline(near,NEAR,at))}).Else(()=>{y.assign(spline(wide,WIDE,farOff(p)))})
-    return y
+    return y.add(shaped(p))
   })
   /** The land's slope to the east and the south, its wind and its woods at a place. */
   const lookAt=(p:T.Node<'vec2'>)=>{
     const at=closeBy(p)
     return within(at).select(texture(nearLook,at.add(.5).div(NEAR)),texture(wideLook,farOff(p).add(.5).div(WIDE)))
   }
-  const roadAt=(p:T.Node<'vec2'>)=>{
-    const at=p.sub(vec2(PLOUGHED.x,PLOUGHED.z)).add(.5).div(vec2(PLOUGHED.w,PLOUGHED.h))
-    return at.x.greaterThan(0).and(at.y.greaterThan(0)).and(at.x.lessThan(1)).and(at.y.lessThan(1)).select(texture(ploughed,at).level(float(0)).r.mul(255).sub(128).div(16),float(8))
+  // Metres from an edge, as `metres` in fell.ts.
+  const metres=(map:T.Texture,{x,z,w,h}:typeof PACKED,step:number)=>(p:T.Node<'vec2'>)=>{
+    const at=p.sub(vec2(x,z)).div(step).add(.5).div(vec2(w,h))
+    return at.x.greaterThan(0).and(at.y.greaterThan(0)).and(at.x.lessThan(1)).and(at.y.lessThan(1)).select(texture(map,at).level(float(0)).r.mul(255).sub(128).div(16),float(8))
   }
+  /** Metres from the edge of the ploughed ground and of the groomed snow. */
+  const roadAt=metres(ploughed,PLOUGHED,1),packedAt=metres(packed,PACKED,2)
 
   // The squares: corner and size.
   const grid=new T.PlaneGeometry(1,1,SIDE,SIDE).rotateX(-Math.PI/2).translate(.5,0,.5),geometry=new T.InstancedBufferGeometry()
@@ -70,7 +86,9 @@ export function addFellLand(scene:T.Object3D,land:Land){
   const relief=(q:T.Node<'vec2'>)=>mix(heaps(q),ridges(q),wind),gap=.12
   const here=relief(p),bump=vec2(relief(p.add(vec2(gap,0))).sub(here),relief(p.add(vec2(0,gap))).sub(here)).div(gap).mul(smoothstep(160,20,away))
   const road=varying(roadAt(p)),paved=smoothstep(.3,-.3,road)
-  const slope=look.xy.add(bump.mul(paved.oneMinus()))
+  // Groomed and trodden snow is even, and lies where the wind would have left none.
+  const even=smoothstep(.5,-.3,packedAt(p)).toVar(),lumps=varying(vec2(shaped(p.add(vec2(.7,0))).sub(shaped(p.sub(vec2(.7,0)))),shaped(p.add(vec2(0,.7))).sub(shaped(p.sub(vec2(0,.7))))).div(1.4))
+  const slope=look.xy.add(lumps).add(bump.mul(paved.oneMinus()).mul(even.mul(-.85).add(1)))
   material.normalNode=cameraViewMatrix.mul(vec4(vec3(slope.x.negate(),1,slope.y.negate()).normalize(),0)).xyz.normalize()
   // Rock shows on steep faces, and stones and heath where the wind keeps the tops clean.
   const rough=noiseAt(p.mul(.09)).mul(.5).add(noiseAt(p.mul(.43)).mul(.3)).add(noiseAt(p.mul(2.1)).mul(.2)).add(noiseAt(p.mul(8.3)).sub(.5).mul(smoothstep(60,8,away)).mul(.34)).toVar()
@@ -80,7 +98,7 @@ export function addFellLand(scene:T.Object3D,land:Land){
   const speck=mix(noiseAt(p.mul(.19)),float(.5),smoothstep(300,1500,away)),forest=woods.sub(.13).max(0).mul(1.8).mul(smoothstep(120,900,away)).mul(speck.mul(.9).add(.55)).clamp(0,.86)
   const snowy=mix(white.mul(mix(1,.95,wind)),stone,rock)
   const lane=white.mul(mix(.62,.8,noiseAt(p.mul(vec2(1.7,.6)))))
-  material.colorNode=mix(mix(mix(snowy,heath,bare),vec3(.075,.095,.1),forest),lane,paved)
+  material.colorNode=mix(mix(mix(mix(snowy,heath,bare),vec3(.075,.095,.1),forest),white.mul(vec3(.87,.89,.93)),even),lane,paved)
   const mesh=new T.Mesh(geometry,material)
   // It leaves out what is out of view by itself.
   mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false
@@ -96,7 +114,7 @@ export function addFellLand(scene:T.Object3D,land:Land){
     else if(count<MOST){squares.setXYZ(count++,x,z,size)}
   }
   return {
-    mesh,height,lookAt,roadAt,
+    mesh,height,lookAt,roadAt,packedAt,
     update(camera:T.PerspectiveCamera){
       const {position:eye}=camera
       reach.value=graphics.view==='short'?1.7:2.6

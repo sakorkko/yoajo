@@ -1,9 +1,11 @@
-import {CELL,EDGE,NEAR,PLOUGHED,RIM,WIDE,fell,fellRoads,fellYards,type Land} from './fell.js'
+import {CELL,EDGE,NEAR,PACKED,PLOUGHED,RIM,WIDE,fell,fellRoads,fellYards,type Land} from './fell.js'
 
 // Unpacks the fell's land away from the page's thread, which would stop for it. public/fell.bin is gzipped: the heights near by and far
 // away, each the step from what its neighbours to the west and north foretell, low bytes first and then the high ones, and the tree cover
 // of both, each cell the step from the one to its west.
-const post=postMessage as (land:Land,moved:Transferable[])=>void
+type Point=[x:number,z:number]
+type Snow={base:string,tracks:[width:number,line:Point[]][],pistes:Point[][],yards:[x:number,z:number,r:number,left:number][]}
+const post=postMessage as (land:Omit<Land,'play'>,moved:Transferable[])=>void
 const smoothstep=(x:number,a:number,b:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 // To the 16 bits of a half float.
 const float=new Float32Array(1),bits=new Uint32Array(float.buffer)
@@ -12,10 +14,10 @@ function half(v:number){
   const b=bits[0],e=(b>>>23&255)-112
   return b>>>16&0x8000|(e<=0?0:e<<10|b>>>13&1023)
 }
-async function unpack(){
-  const packed=await fetch(new URL('./fell.bin',location.origin+base))
-  if(!packed.ok)throw Error('fell.bin '+packed.status)
-  const bytes=new Uint8Array(await new Response(packed.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+async function unpack({base,tracks,pistes,yards}:Snow){
+  const file=await fetch(new URL('./fell.bin',location.origin+base))
+  if(!file.ok)throw Error('fell.bin '+file.status)
+  const bytes=new Uint8Array(await new Response(file.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
   let at=0
   function heights(n:number,unit:number){
     const steps=new Int32Array(n*n),out=new Float32Array(n*n)
@@ -34,6 +36,12 @@ async function unpack(){
     return out
   }
   const near=heights(NEAR,.1),wide=heights(WIDE,.5),nearWoods=cover(EDGE),wideWoods=cover(WIDE)
+  // Pallas Gate was built after the survey, which has a slope where it stands level, 58 m up.
+  const turn=-38*Math.PI/180
+  for(let j=1040;j<1075;j++)for(let i=795;i<835;i++){
+    const dx=fell.x+(i-RIM)*CELL-7556.5,dz=fell.z+(j-RIM)*CELL-21516.7,a=dx*Math.cos(turn)-dz*Math.sin(turn),b=-dx*Math.sin(turn)-dz*Math.cos(turn)
+    const k=j*NEAR+i;near[k]+=(57.9-near[k])*(1-smoothstep(Math.hypot(Math.max(0,-a,a-36),Math.max(0,b,-18-b)),5,16))
+  }
   // The splines' slope and height at a post.
   const slopes=(from:Float32Array,n:number,cell:number,k:number,j:number)=>{
     const a=j?k-n:k,b=j<n-1?k+n:k,i=k%n,w=i?1:0,e=i<n-1?1:0
@@ -78,20 +86,32 @@ async function unpack(){
     const t=Math.min(1,Math.max(0,((ax-a)*(c-a)+(az-b)*(d-b))/((c-a)**2+(d-b)**2)))
     return Math.hypot(ax-a-t*(c-a),az-b-t*(d-b))
   }
+  const within=(outline:readonly (readonly number[])[],x:number,z:number)=>{
+    let inside=false,d=Infinity
+    outline.forEach((b,n)=>{
+      const a=outline.at(n-1)!
+      if(a[1]>z!==b[1]>z&&x<a[0]+(z-a[1])*(b[0]-a[0])/(b[1]-a[1]))inside=!inside
+      d=Math.min(d,edge(x,z,a,b))
+    })
+    return inside?-d:d
+  }
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
     let away=8
     for(const {half,line} of fellRoads)for(let n=1;n<line.length;n++)away=Math.min(away,edge(x+i,z+j,line[n-1],line[n])-half)
-    for(const yard of fellYards){
-      let inside=false,d=Infinity
-      yard.forEach((b,n)=>{
-        const a=yard.at(n-1)!
-        if(a[1]>z+j!==b[1]>z+j&&x+i<a[0]+(z+j-a[1])*(b[0]-a[0])/(b[1]-a[1]))inside=!inside
-        d=Math.min(d,edge(x+i,z+j,a,b))
-      })
-      away=Math.min(away,inside?-d:d)
-    }
+    for(const yard of fellYards)away=Math.min(away,within(yard,x+i,z+j))
     roads[j*w+i]=Math.min(255,Math.max(0,128+16*away))
   }
+  const packed=new Uint8Array(PACKED.w*PACKED.h).fill(255)
+  // Presses down what `away` counts less than 8 m from, in the box round `points` and `room` metres beside them.
+  const press=(points:readonly Point[],room:number,away:(x:number,z:number)=>number)=>{
+    const [xs,zs]=[0,1].map(k=>points.map(p=>p[k])),from=(v:number,start:number)=>Math.max(0,Math.floor((v-start)/2))
+    for(let j=from(Math.min(...zs)-room,PACKED.z);j<Math.min(PACKED.h,(Math.max(...zs)+room-PACKED.z)/2);j++)for(let i=from(Math.min(...xs)-room,PACKED.x);i<Math.min(PACKED.w,(Math.max(...xs)+room-PACKED.x)/2);i++){
+      const k=j*PACKED.w+i;packed[k]=Math.min(packed[k],Math.max(0,128+16*away(PACKED.x+2*i,PACKED.z+2*j)))
+    }
+  }
+  for(const [width,line] of tracks)for(let n=1;n<line.length;n++)press([line[n-1],line[n]],width/2+8,(x,z)=>edge(x,z,line[n-1],line[n])-width/2)
+  for(const piste of pistes)press(piste,8,(x,z)=>within(piste,x,z))
+  for(const [a,b,r] of yards)press([[a,b]],r+8,(x,z)=>Math.hypot(x-a,z-b)-r)
   // Contours on the posts 16 m apart. Each cell's side that a line crosses has a number of its own, and pieces that share one are joined.
   const lines:number[]=[],[lowest,highest]=coarse.reduce(([a,b],y)=>[Math.min(a,y),Math.max(b,y)],[999,-999])
   for(let level=Math.ceil(lowest/20)*20;level<highest;level+=20){
@@ -121,7 +141,6 @@ async function unpack(){
     }
   }
   const contours=new Float32Array(lines)
-  post({near,wide,wind,woods:nearWoods,nearLook,wideLook,roads,contours},[contours.buffer,roads.buffer,near.buffer,wide.buffer,wind.buffer,nearWoods.buffer,nearLook.buffer,wideLook.buffer])
+  post({near,wide,wind,woods:nearWoods,nearLook,wideLook,roads,packed,contours},[packed.buffer,contours.buffer,roads.buffer,near.buffer,wide.buffer,wind.buffer,nearWoods.buffer,nearLook.buffer,wideLook.buffer])
 }
-let base=''
-onmessage=({data}:MessageEvent<string>)=>{base=data;unpack().catch(error=>setTimeout(()=>{throw error}))}
+onmessage=({data}:MessageEvent<Snow>)=>{unpack(data).catch(error=>setTimeout(()=>{throw error}))}

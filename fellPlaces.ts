@@ -150,8 +150,10 @@ const lick=sin(time.mul(9).add(positionWorld.x.mul(7)).add(positionLocal.y.mul(6
 flame.positionNode=positionLocal.add(vec3(lick.mul(.07),sin(time.mul(13).add(positionWorld.z.mul(9))).mul(.12),sin(time.mul(11)).mul(.05)).mul(tip))
 flame.colorNode=vec3(2.6,.95,.16).mul(lick.mul(.12).add(.95)).mul(tip.mul(-.45).add(1))
 
+/** The lifts, for the map. */
+export const fellLifts=lifts
 /** Draws it all. Call what it returns every frame that the fell is drawn: it hides what is too far off to see and moves the lifts. */
-export function addFellPlaces(scene:T.Scene,models:Models,height:Height){
+export function addFellPlaces(scene:T.Object3D,models:Models,height:Height){
   const group=new T.Group(),far:{mesh:T.Object3D,x:number,z:number,r:number,reach:number}[]=[]
   group.name='Pallastunturi, built';scene.add(group)
   const matrix=new T.Matrix4(),up=new T.Vector3(0,1,0),turnTo=(x:number,y:number,z:number,yaw:number)=>new T.Matrix4().makeRotationAxis(up,yaw).setPosition(x,y,z)

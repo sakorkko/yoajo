@@ -3,7 +3,7 @@ import {finish,loaded} from './loading.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {loadCar,models} from './models.js'
-import {region,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,piled,footing,onDeck,onVerge} from './surfaces.js'
+import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,piled,footing,onDeck,onVerge} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,snow,winter} from './season.js'
 import {burning,daylight,fadeAll,night,setTime,time,times} from './daytime.js'
@@ -34,7 +34,7 @@ import {focusOn} from './focus.js'
 import {createPicture} from './picture.js'
 import {createGraphicsScreen} from './graphicsScreen.js'
 import {nearby} from './nearby.js'
-import {fell,fellHeight,fellNames,fellReady,fellSlope,loadFell,onFell,type Land} from './fell.js'
+import {fell,fellHeight,fellNames,fellReady,fellSlope,loadFell,onFell} from './fell.js'
 import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
 import type {RideModel} from './rideModel.js'
@@ -242,14 +242,24 @@ const picture=createPicture(renderer,scene,camera,reflections)
 /** How much room someone on foot takes, for the focus. */
 const WALKER={w:.4,nose:.4,tail:.4,tall:1.9}
 // The fell, the second place one can go to. Its land, its woods and its buildings are built when one first goes there.
-let fellLand:FellLand|undefined,fellOpens:Promise<void>|undefined,fellData:Land|undefined
+let fellLand:FellLand|undefined,fellOpens:Promise<void>|undefined,fellMap:Partial<Record<'contours'|'tracks'|'lifts',Path2D>>={}
+const fellLife:((dt:number,eye:T.Vector3)=>void)[]=[]
+/** Lines for a map, from the coordinates of their points with a pair of NaN after each line. */
+function drawn(points:ArrayLike<number>){
+  let path='',pen='M'
+  for(let i=0;i<points.length;i+=2)if(isNaN(points[i]))pen='M';else{path+=pen+points[i].toFixed(1)+' '+points[i+1].toFixed(1);pen='L'}
+  return new Path2D(path)
+}
 const uplands=new T.Group()
 uplands.visible=false
 scene.add(uplands)
 async function buildFell(warm:boolean){
-  const [land,{addFellLand}]=await Promise.all([loadFell(),import('./fellLand.js')])
-  fellData=land
-  const built=addFellLand(uplands,land)
+  const [land,{addFellLand},places]=await Promise.all([loadFell(),import('./fellLand.js'),import('./fellPlaces.js')])
+  const built=addFellLand(uplands,land),{fellLifts,fellTracks}=places
+  fellMap={...fellMap,contours:drawn(land.contours),tracks:drawn(fellTracks.flatMap(([,line])=>[...line.flat(),NaN,NaN])),lifts:drawn(fellLifts.flatMap(line=>[...line.flat(),NaN,NaN]))}
+  for(const solid of places.fellSolids(fellHeight))obstacle(...solid)
+  // What lives there: each is told the time that has passed and where the camera is, while one is there.
+  fellLife.push(places.addFellPlaces(uplands,await places.loadFellPlaces(),fellHeight))
   // The shaders are made before anyone gets there, or the first picture would stop the game.
   if(warm){uplands.visible=true;const compiled=picture.compile();uplands.visible=false;await compiled}
   fellLand=built
@@ -798,18 +808,13 @@ function showArea(x:number,z:number){
   area.x=keep(x,area.w,all.x,all.w);area.z=keep(z,area.h,all.z,all.h)
 }
 // The fell's map: whether it is shown in place of the town's, the land on it and its contours, a line at every 20 m.
-let high=false,contours:Path2D|undefined
+let high=false
 const heights={x:fell.x-2000,z:fell.z-1200,w:fell.w+4000,h:fell.h+2400}
 function turnMap(to:boolean){
   high=to
   el('town').lastChild!.textContent=high?'PALLAS':'TERVOLA'
   el('place').querySelectorAll('input')[+high].checked=true
-  if(high)openFell().then(()=>{
-    const {contours:lines}=fellData!
-    let path='',pen='M'
-    for(let i=0;i<lines.length;i+=2)if(isNaN(lines[i]))pen='M';else{path+=pen+lines[i].toFixed(1)+' '+lines[i+1].toFixed(1);pen='L'}
-    contours??=new Path2D(path);redraw()
-  },console.error)
+  if(high)openFell().then(redraw,console.error)
   repicture()
 }
 // Gives the map its element's shape, with the same middle and scale as before.
@@ -844,13 +849,25 @@ function getRadarBg({x,z}:{x:number,z:number}){
   rc.translate(600-x,600-z)
   land.draw(rc,{x:x-600,z:z-600,w:1200,h:1200},1)
   rc.fillStyle='#080d1fb0';rc.fillRect(x-600,z-600,1200,1200)
-  if(contours&&onFell(x,z)){rc.lineWidth=1.4;rc.strokeStyle='#a8c6ff59';rc.stroke(contours)}
+  if(onFell(x,z))drawFell(rc,1,'#a8c6ff59')
   rc.lineJoin='round';rc.lineCap='round'
   for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
     rc.lineWidth=8.5;rc.strokeStyle='#071423';rc.stroke(path)
     rc.lineWidth=5;rc.strokeStyle=color;rc.stroke(path)
   }
   return radarBg
+}
+// The fell's contours, its ski trails in dashes and its lifts.
+function drawFell(c:CanvasRenderingContext2D,scale:number,faint:string){
+  const {contours,tracks,lifts}=fellMap
+  if(!contours||!tracks||!lifts)return
+  c.save();c.lineWidth=.9/scale;c.strokeStyle=faint;c.stroke(contours)
+  for(const [path,color,wide] of [[tracks,'#8fd0ff',1.8],[lifts,'#ff5191',2.6]] as const){
+    c.setLineDash([]);c.lineWidth=(wide+2)/scale;c.strokeStyle='#071423a0';c.stroke(path)
+    if(path===tracks)c.setLineDash([7/scale,5/scale])
+    c.lineWidth=wide/scale;c.strokeStyle=color;c.stroke(path)
+  }
+  c.restore()
 }
 function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}){
   const c=canvas.getContext('2d')!,{width:w,height:h}=canvas
@@ -864,7 +881,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     // Bright snow would drown the roads, and a summer night's woods are all but black.
     c.fillStyle=time!=='night'||winter?'#080d1f50':'#3a5a8028';c.fillRect(area.x,area.z,area.w,area.h)
     drawClosed(c,area,px)
-    if(high&&contours){c.lineWidth=.9/scale;c.strokeStyle=time==='night'?'#a8c6ff48':'#1d365f4d';c.stroke(contours)}
+    if(high)drawFell(c,scale,time==='night'?'#a8c6ff48':'#1d365f4d')
     c.lineJoin='round';c.lineCap='round'
     for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
       c.lineWidth=6/scale;c.strokeStyle='#071423';c.stroke(path)
@@ -1307,6 +1324,7 @@ function render(dt:number){
   const contacts=model.contacts()
   const skidding=v.ride.smokes&&mounted&&!still&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
   lightning(dt,camera);sky.update(camera,dt);carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
+  if(asleep&&fellLand)for(const live of fellLife)live(dt,camera.position)
   if(!asleep){drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,graphics.weather==='light')}
   if(!still&&!asleep){secrets(dt);hearTrains(dt,camera)}
   tracks.update(v,contacts,walker,mounted&&slide)

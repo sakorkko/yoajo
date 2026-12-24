@@ -1,3 +1,4 @@
+import {fellPlay,fellTracks} from './fellPlaces.js'
 import {beforeAll,expect,test} from 'vitest'
 import {drive,place,vehicle as v} from './driving.js'
 import {fell,fellHeight,fellSnow,loadFell} from './fell.js'
@@ -29,4 +30,12 @@ test('a car stays on the ploughed ground, which it can drive away from',()=>{
   expect(cover(v.pos.x,v.pos.z)).toBe('road')
   put(7606,21612.5,2.11);run(3)
   expect(v.speed).toBeGreaterThan(8)
+})
+test('what is built stands on the ground, and what is groomed lies thin and even',()=>{
+  // Pallas Gate's yard is level, and a kicker ends in a drop.
+  expect(Math.max(...[[7566,21530],[7580,21540],[7560,21522]].map(([x,z])=>Math.abs(fellHeight(x,z)-57.9)))).toBeLessThan(.15)
+  const {x,z,angle,high}=fellPlay[0],at=(d:number)=>fellHeight(x+Math.cos(angle)*d,z+Math.sin(angle)*d)
+  expect(at(-.1)-at(1.5)).toBeGreaterThan(high*.8)
+  const [,line]=fellTracks[0]
+  for(const [x,z] of line)expect(fellSnow(x,z)).toBeLessThan(.16)
 })

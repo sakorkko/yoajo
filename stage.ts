@@ -261,7 +261,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   }
   function covered(aerial:typeof ofTown){
     // Snow shades a little with the photo, so woods and clearings still read from afar.
-    return mix(frosted(strewn(summery(aerial.rgb,turf,loose),smoothstep(.2,.09,aerial.g).mul(.6).add(.25)),paleOf(aerial.rgb).oneMinus().mul(.8)),white.mul(aerial.g.mul(.4).add(.78)),lying)
+    return mix(frosted(strewn(summery(aerial.rgb,turf,loose),smoothstep(.2,.09,aerial.g).mul(.6).add(.25)),paleOf(aerial.rgb).oneMinus().mul(smoothstep(.08,.2,aerial.g).mul(.6).add(.2))),white.mul(aerial.g.mul(.4).add(.78)),lying)
   }
   // The photo at `p`, where `photo` is its place on the strips' picture.
   const aerialAt=({x,z}:T.Node<'vec3'>,photo:T.Node<'vec2'>)=>{

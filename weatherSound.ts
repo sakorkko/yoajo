@@ -1,5 +1,6 @@
 import {seamless,trim,level as levelled} from './samples.js'
 import {gustAt} from './weather.js'
+import {autumn} from './season.js'
 
 // The sound of the summer's weather: rain, wind in the trees, thunder, tyres on a wet road and, when it is calm, birds
 // far away. All of it is recordings from public/sounds, each fetched when it is first heard. The winter's wind is in
@@ -83,8 +84,8 @@ export function createWeatherSound(audio:BaseAudioContext,out:AudioNode,base='./
   function update(air:Air,level=1){
     const now=audio.currentTime
     const levels=mix(air,.3+.95*gustAt(air.x,air.z))
-    // The birds sing for a while and rest for a while.
-    levels['night-birds']*=clamp(.3+sin(now*.11)+.6*sin(now*.047+2))
+    // The birds sing for a while and rest for a while, and in autumn most have left.
+    levels['night-birds']*=(1-.8*autumn.value)*clamp(.3+sin(now*.11)+.6*sin(now*.047+2))
     for(const [name,loud] of Object.entries(levels))loop(name,loud)
     outside.frequency.setTargetAtTime(air.roof?700:4200,now,.08)
     sky.frequency.setTargetAtTime(air.roof?1800:9000,now,.08)

@@ -11,7 +11,7 @@ import {wet} from './weather.js'
 /** Whirls up the leaves behind the player's ride. Call what it returns every frame. */
 export function createWhirl(scene:T.Scene){
   // `meta` is the size, the leaf's luck, its opacity and the height of the ground it falls to.
-  const {mesh,emit,tick,flush}=puffs(scene,260,({spawn,velocity,meta,age,t})=>{
+  const {mesh,emit,tick,flush}=puffs(scene,320,({spawn,velocity,meta,age,t})=>{
     const {y:luck}=meta,slow=age.mul(-1.9).exp().oneMinus().div(1.9),spin=luck.mul(9).add(5),phase=age.mul(spin).add(luck.mul(40))
     const y=spawn.y.add(velocity.y.mul(slow)).sub(age.mul(age).mul(.42)),flying=smoothstep(0,.25,y.sub(meta.w))
     const at=vec3(spawn.x.add(velocity.x.mul(slow)).add(sin(phase.mul(.6)).mul(.16).mul(flying)),y.max(meta.w.add(.03)),spawn.z.add(velocity.z.mul(slow)).add(cos(phase.mul(.5)).mul(.16).mul(flying)))
@@ -30,12 +30,12 @@ export function createWhirl(scene:T.Scene){
     const speed=Math.abs(v.speed),{x,y,z}=v.pos
     if(!mesh.visible||speed<4||v.airborne||v.ride.flies||cover(x,z,y)==='solid')return
     // Wet ones cling to the road.
-    due=Math.min(12,due+dt*Math.min(speed,30)*3.2*liesAt(x,z)*autumn.value*(1-.75*wet.value))
+    due=Math.min(12,due+dt*Math.min(speed,30)*5*Math.max(.15,liesAt(x,z))*autumn.value*(1-.75*wet.value))
     const way=Math.sign(v.speed),s=Math.sin(v.angle)*way,c=Math.cos(v.angle)*way,{w,tail}=v.ride.box
     for(;due>1;due--){
       const side=(Math.random()<.5?-1:1)*(.35+Math.random()*.9)*w,back=tail-Math.random()*1.2,a=x+side*c-s*back,b=z+side*s+c*back,ground=groundHeight(a,b,y)
-      const drag=speed*(.25+Math.random()*.35),out=side*(.5+Math.random()),up=.8+Math.random()*Math.min(3.2,speed*.14)
-      emit(a,ground+.05,b,s*drag+c*out,up,-c*drag+s*out,1.6+Math.random()*1.6,.07+Math.random()*.06,1,ground)
+      const drag=speed*(.35+Math.random()*.45),out=side*(.5+Math.random()),up=1+Math.random()*Math.min(3.8,speed*.17)
+      emit(a,ground+.05,b,s*drag+c*out,up,-c*drag+s*out,1.6+Math.random()*1.6,.08+Math.random()*.07,1,ground)
     }
     flush()
   }

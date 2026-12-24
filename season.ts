@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {diffuseColor,faceDirection,float,luminance,mix,normalWorldGeometry,positionWorld,renderGroup,smoothstep,uniform,vec3} from 'three/tsl'
+import {cameraPosition,diffuseColor,faceDirection,float,luminance,mix,normalWorldGeometry,positionWorld,renderGroup,smoothstep,uniform,vec3} from 'three/tsl'
 import {filming,onward} from './timelapse.js'
 import {noiseAt} from './weather.js'
 
@@ -58,8 +58,9 @@ export const turning=autumn.max(snow.mul(snow.oneMinus()).mul(4))
 export const dyed=(leaf:T.Node<'vec3'>,dye:T.Node<'vec3'>,share:T.Node<'float'>)=>mix(leaf,dye.mul(luminance(leaf)),share)
 /** How thickly a clear autumn night's frost lies on the grass. atmosphere.ts sets it. */
 export const rime=uniform(0).setGroup(renderGroup)
-/** Grass under it, by how much of it is open to the sky. */
-export const frosted=(grass:T.Node<'vec3'>,open:T.Node<'float'>=float(1))=>mix(grass,vec3(.42,.47,.54),rime.mul(open))
+/** Grass under it, by how much of it is open to the sky. From high up it would look like snow, so it fades. */
+export const frosted=(grass:T.Node<'vec3'>,open:T.Node<'float'>=float(1))=>
+  mix(grass,vec3(.42,.47,.54),rime.mul(open).mul(positionWorld.distance(cameraPosition).mul(-.004).exp()))
 
 export const white=vec3(.8,.84,.9)
 /** Faces turned up, where snow settles. */

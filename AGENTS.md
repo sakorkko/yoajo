@@ -156,6 +156,13 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - To see Joulupukki at once, open the page with `?joulupukki` on a winter night. Clear `yoajo.secrets` in localStorage to find them all anew, and `yoajo.rides` and `yoajo.ride` too to be a new player.
 - Secrets add no lights to the scene, since that recompiles every material: use emissive or additive materials, or `buildingLights`. Keep them away from the churchyard.
 
+## Errands
+
+- `errands.ts` holds the rules of the errands without the page: `begin` a run, then `step` it with what is `Seen` in a frame. `errandPlaces.ts` says where and by what clock.
+- `errandHud.ts` runs them in the game: the ring, the panel, the marks and the menu's button. What it needs done to the player's ride goes through the `Page` that `main.ts` gives it.
+- `runPanel.ts` alone owns the panel `#trial` and the countdown. A time trial or an errand calls `take`, which ends the other's run.
+- `v.crash` lasts one frame: `main.ts` clears it once the model has read it.
+
 ## World data
 
 - Roads, buildings, river and parking come from OpenStreetMap through `town.json`; terrain is the NLS 10 m elevation model embedded in `elevation.ts` and `strips.json`, refined by the 2 m one in `detail.ts`. All carry attribution in `public/credits.txt`, so keep it current when adding data or assets.

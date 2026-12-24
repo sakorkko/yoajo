@@ -1,10 +1,16 @@
 import * as T from 'three/webgpu'
+import {release} from './phone.js'
 
 /** A piece of the land within `r` of a point, to build when the camera comes near. `build` pauses at each `yield`, every millisecond or so, and returns the piece's meshes, which go in `parent`. */
 export type Plot={x:number,z:number,r:number,parent:T.Object3D,build:()=>Generator<void,T.Mesh[]>}
 const plots:Plot[]=[],samples:Plot[]=[]
 /** Leaves pieces of one kind to be built later, but for the first, which is built at once so that its shaders are ready: it should have all the materials that any of them has. */
 export function later([sample,...rest]:Plot[]){if(sample){samples.push(sample);plots.push(...rest)}}
+
+// What only the GPU needs, for as long as the page has it too. All of it together is most of what a phone can spare.
+const twice=new Set<T.BufferAttribute>()
+/** Says that no script reads a mesh's shape any more, so that its memory is given back once the GPU has it. */
+export const drop=({geometry:g}:T.Mesh)=>{for(const a of [g.index,...Object.values(g.attributes)])if(a instanceof T.BufferAttribute)twice.add(a)}
 
 // Has the mesh draw nothing itself but its children. It would still cost a draw with nothing in it.
 function handOver(mesh:T.Mesh,children:T.Mesh[]){
@@ -84,11 +90,10 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
     still.push({mesh,parent,x:center.x,z:center.z,r:radius})
   }
   scene.traverse(o=>{if(o instanceof T.Mesh&&o.frustumCulled&&!o.children.length)keep(o,o.parent!)})
-  // What the plots are made of, for as long as the page has it too. Nothing reads it there once the GPU has it, and all of it together is most of what a phone can spare.
-  const twice=new Set<T.BufferAttribute>()
+  for(const mesh of large)for(const part of mesh.children)drop(part as T.Mesh)
   const finish=({parent}:Plot,meshes:T.Mesh[])=>{for(const mesh of meshes){
     mesh.matrixAutoUpdate=false;keep(mesh,parent)
-    if(!(mesh instanceof T.InstancedMesh))for(const a of [mesh.geometry.index,...Object.values(mesh.geometry.attributes)])if(a instanceof T.BufferAttribute)twice.add(a)
+    if(!(mesh instanceof T.InstancedMesh))drop(mesh)
   }}
   for(const plot of samples){
     const work=plot.build()
@@ -116,7 +121,7 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
     const now=performance.now()
     pace*=T.MathUtils.clamp((now-last)*.06,1,2);last=now
     const most=1.5e6*pace
-    for(const a of twice)if(uploaded(a)){a.array=a.array.slice(0,0);twice.delete(a)}
+    for(const a of twice)if(uploaded(a)){const {array}=a;a.array=array.slice(0,0);release(array);twice.delete(a)}
     for(const mesh of fresh)mesh.frustumCulled=true
     fresh=[]
     const away=(s:{x:number,z:number,r:number})=>Math.hypot(s.x-x,s.z-z)-s.r,moved=Math.hypot(eye.x-x,eye.z-z)>=slack||reach!==distance()

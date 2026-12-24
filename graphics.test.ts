@@ -1,5 +1,5 @@
 import {beforeEach,expect,test} from 'vitest'
-import {forgive,recall} from './guard.js'
+import {forgive,reach,recall} from './guard.js'
 import {automatic,choose,chooseAutomatic,chooseFocus,choosePreset,chooseStyle,chooseTarget,graphics,look,names,preset,presets,restore,scale,settings,target,watched} from './graphics.js'
 
 beforeEach(()=>{for(const key of ['yoajo.graphics','yoajo.graphics.taken','yoajo.target','yoajo.loading','yoajo.perf'])localStorage.removeItem(key);restore()})
@@ -84,10 +84,11 @@ test('what the player chooses ends it and stands, with the picture as large as F
 })
 
 test('after a loading that died the game starts light and never raises that by itself',()=>{
-  localStorage.setItem('yoajo.loading','{"deaths":1}');recall();restore()
+  recall()
+  reach('planting');recall();restore()
   drive(120,4,4)
   expect(preset()).toBe('low')
-  localStorage.setItem('yoajo.loading','{"deaths":2}');recall();restore()
+  reach('planting');recall();restore()
   expect(preset()).toBe('potato')
   forgive();recall()
 })

@@ -5,6 +5,7 @@ import { detail } from './detail.js'
 import { fellHeight, onFell } from './fell.js'
 import { drop } from './levels.js'
 import { breathe } from './pace.js'
+import { release } from './phone.js'
 import { smooth } from './smooth.js'
 import { basinCut } from './pier.js'
 import { shoreOf } from './shore.js'
@@ -628,17 +629,32 @@ function townAltitude(x: number, z: number) {
   return uc ? withBasin * (1 - uc) + 29.74 * uc : withBasin
 }
 
-// The grids are full only while the roads are graded into them. Afterwards what lies near a road is kept in squares of 16 cells, each
-// with the first row and column of the next, that hold p1, w1, held, p2 and w2 of a cell side by side. Elsewhere the ground is the survey's.
+// What lies near a road is kept in squares of 16 cells, each with the first row and column of the next, that hold p1, w1, held, p2
+// and w2 of a cell side by side. Elsewhere the ground is the survey's.
 const sw = Math.ceil(gw / 16), squares = gradedSquares()
 function gradedSquares() {
-  const [p1, w1, held, p2, w2] = [0, 1, 2, 3, 4].map(() => new Float32Array(gw * gh)), fade = 4
-  const kh = new Float64Array(gw * gh), k = new Float64Array(gw * gh), reach = new Float32Array(gw * gh), inside = new Float32Array(gw * gh)
+  const fade = 4, half = (n: number) => { const { half, shoulder, walk = 0 } = graded[n].profile; return half + shoulder + walk + 2 }
+  // While the roads are graded in, the grids have room only for the squares near one, one after the other: `slots` says where each
+  // begins, the first being an empty one for all the rest. For the whole land they would take 300 MB.
+  const slots = new Int32Array(sw * Math.ceil(gh / 16))
+  let size = 256
+  for (const [line, core] of [[town.route, 12] as const, ...graded.map((l, n) => [l.coords, half(n)] as const)]) for (let l = 1; l < line.length; l++) {
+    const [x0, z0] = line[l - 1], [x1, z1] = line[l], steps = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 16) || 1, r = core + fade + 16
+    const square = (v: number, from: number, count: number) => Math.min(count - 1, Math.max(0, Math.floor((v - from) / cell / 16)))
+    for (let s = 0; s <= steps; s++) {
+      const x = x0 + (x1 - x0) * s / steps, z = z0 + (z1 - z0) * s / steps
+      for (let j = square(z - r, gz, slots.length / sw); j <= square(z + r, gz, slots.length / sw); j++) for (let i = square(x - r, gx, sw); i <= square(x + r, gx, sw); i++)
+        if (!slots[j * sw + i]) { slots[j * sw + i] = size; size += 256 }
+    }
+  }
+  const slot = (i: number, j: number) => slots[(j >> 4) * sw + (i >> 4)] + (j & 15) * 16 + (i & 15)
+  const [p1, w1, held, p2, w2] = [0, 1, 2, 3, 4].map(() => new Float32Array(size))
+  const kh = new Float64Array(size), k = new Float64Array(size), reach = new Float32Array(size), inside = new Float32Array(size)
   function bilinear(grid: Float32Array, x: number, z: number) {
     const u = (x - gx) / cell, v = (z - gz) / cell
-    const i = Math.floor(u), j = Math.floor(v), k = j * gw + i
+    const i = Math.floor(u), j = Math.floor(v)
     if (i < 0 || j < 0 || i >= gw - 1 || j >= gh - 1) return 0
-    return (grid[k] * (i + 1 - u) + grid[k + 1] * (u - i)) * (j + 1 - v) + (grid[k + gw] * (i + 1 - u) + grid[k + gw + 1] * (u - i)) * (v - j)
+    return (grid[slot(i, j)] * (i + 1 - u) + grid[slot(i + 1, j)] * (u - i)) * (j + 1 - v) + (grid[slot(i, j + 1)] * (i + 1 - u) + grid[slot(i + 1, j + 1)] * (u - i)) * (v - j)
   }
 
   // Water, rasterised by scanline, keeps its surveyed bed except under the culvert's fill.
@@ -685,6 +701,7 @@ function gradedSquares() {
     const mask = open.slice()
     for (let c = 2 * stride; c < open.length - 2 * stride; c++)
       open[c] = (mask[c - 2 * stride] + mask[c - stride] + mask[c] + mask[c + stride] + mask[c + 2 * stride]) / 5
+    release(mask)
   }
 
   // Profiles each line every metre and splats it into `p` and `w`. Heights are a Gaussian blend of nearby
@@ -722,12 +739,12 @@ function gradedSquares() {
           const span = Math.sqrt(rem)
           const i0 = Math.max(0, Math.ceil((x - span - gx) / cell))
           const i1 = Math.min(gw - 1, Math.floor((x + span - gx) / cell))
-          const row = j * gw, expZ = Math.exp(-dz2 / 32)
+          const expZ = Math.exp(-dz2 / 32)
           for (let i = i0; i <= i1; i++) {
             const dx = gx + i * cell - x, dx2 = dx * dx
             const d2 = dx2 + dz2
             if (d2 > edge2) continue
-            const c = row + i, kernel = expZ * Math.exp(-dx2 / 32), d = Math.sqrt(d2)
+            const c = slot(i, j), kernel = expZ * Math.exp(-dx2 / 32), d = Math.sqrt(d2)
             k[c] += kernel; kh[c] += kernel * h
             const t = d <= inner ? 1 : (edge - d) / fade
             const rt = t * t * (3 - 2 * t)
@@ -741,19 +758,23 @@ function gradedSquares() {
         }
       }
     })
-    for (let c = 0; c < gw * gh; c++) {
-      w[c] = reach[c] * open[c]
-      p[c] = w[c] && w[c] * kh[c] / k[c]
-      if (hold) hold[c] = inside[c] * open[c]
-    }
+    slots.forEach((from, n) => {
+      if (from) for (let c = from; c < from + 256; c++) {
+        const i = n % sw * 16 + (c & 15), j = Math.floor(n / sw) * 16 + (c >> 4 & 15), clear = i < gw && j < gh ? open[j * gw + i] : 0
+        w[c] = reach[c] * clear
+        p[c] = w[c] && w[c] * kh[c] / k[c]
+        if (hold) hold[c] = inside[c] * clear
+      }
+    })
   }
   grade([town.route], () => 12, 3e4, p1, w1, held)
-  grade(graded.map(l => l.coords), n => { const { half, shoulder, walk = 0 } = graded[n].profile; return half + shoulder + walk + 2 }, 1e4, p2, w2, undefined, n => graded[n].profile.rank >= 4)
-  return Array.from({ length: sw * Math.ceil(gh / 16) }, (_, n) => {
+  grade(graded.map(l => l.coords), half, 1e4, p2, w2, undefined, n => graded[n].profile.rank >= 4)
+  release(open)
+  return Array.from(slots, (_, n) => {
     const i0 = n % sw * 16, j0 = Math.floor(n / sw) * 16, i1 = Math.min(gw, i0 + 17), j1 = Math.min(gh, j0 + 17)
     let square: Float32Array | undefined
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
-      const c = j * gw + i
+      const c = slot(i, j)
       if (w1[c] || held[c] || w2[c]) (square ??= new Float32Array(17 * 17 * 5)).set([p1[c], w1[c], held[c], p2[c], w2[c]], ((j - j0) * 17 + i - i0) * 5)
     }
     return square

@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {abs,attribute,cameraPosition,clamp,cross,dot,exp,float,floor,fract,fwidth,int,length,max,mix,normalLocal,normalWorldGeometry,normalize,positionWorld,pow,reflect,sin,smoothstep,texture,time,transformNormalToView,uv,vec2,vec3} from 'three/tsl'
 import {burning,daylight,moonlight} from './daytime.js'
+import {release} from './phone.js'
 import {frost,lying,snow,upturned} from './season.js'
 import {paint} from './stage.js'
 import {noiseAt,wet} from './weather.js'
@@ -81,7 +82,7 @@ function grain(){
   const map=new T.DataArrayTexture(data,SIDE,SIDE,surfaces.length)
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
-  map.generateMipmaps=true;map.anisotropy=8;map.needsUpdate=true
+  map.generateMipmaps=true;map.anisotropy=8;map.needsUpdate=true;map.onUpdate=()=>release(data)
   return map
 }
 

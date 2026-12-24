@@ -66,7 +66,7 @@ export function addFlags(scene:T.Scene,models:typeof loaded){
       scene.add(mesh)
     }
     const banner=banners[model]
-    if(banner)for(const part of models[model]){
+    if(banner)for(const part of [...models[model].parts,{geometry:models[model].solid.now(),material:models[model].solid.material}]){
       const cloth=cut(part.geometry,banner,yaw)
       if(!cloth)continue
       const mesh=new T.Mesh(cloth,waving(part.material))

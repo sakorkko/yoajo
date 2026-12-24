@@ -5,6 +5,7 @@ import {altitude} from './elevation.js'
 import {fell,onFell} from './fell.js'
 import {drop} from './levels.js'
 import {murk} from './lights.js'
+import {release} from './phone.js'
 import {roads} from './roads.js'
 import {snow} from './season.js'
 import {bounds} from './stage.js'
@@ -69,7 +70,7 @@ function lie(trees:Tree[]){
   const half=new Uint16Array(2*cols*rows)
   for(let k=0;k<cols*rows;k++){half[2*k]=T.DataUtils.toHalfFloat(height[k]);half[2*k+1]=T.DataUtils.toHalfFloat(gathers[k])}
   const map=new T.DataTexture(half,cols,rows,T.RGFormat,T.HalfFloatType)
-  map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true
+  map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;map.onUpdate=()=>release(half)
   // Reads it in between the cells, as the GPU does: how high, or how readily.
   const at=(x:number,z:number,grid:Float32Array)=>{
     const u=T.MathUtils.clamp((x-world.x)/CELL-.5,0,cols-1.001),v=T.MathUtils.clamp((z-world.z)/CELL-.5,0,rows-1.001),i=Math.floor(u),j=Math.floor(v)

@@ -52,3 +52,10 @@ test('once the game runs nothing counts, and only a phone stays light, until the
   die('warming');survived(false);recall()
   expect(deaths).toBe(0)
 })
+
+test('what died in another build does not count',()=>{
+  die('planting');die('planting')
+  localStorage.setItem('yoajo.loading',JSON.stringify({...JSON.parse(localStorage.getItem('yoajo.loading')!),build:'older'}))
+  recall()
+  expect([deaths,diedAt,mayLoad()]).toEqual([0,undefined,true])
+})

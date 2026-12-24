@@ -4,6 +4,10 @@ import {later} from './nearby.js'
 /** A shape at its place. `color` tints the shape's own, or white if it has none. */
 export type Part={geometry:T.BufferGeometry,matrix:T.Matrix4,color?:number}
 
+/** What of a building's model shares one material, with a `box` round it. It takes five times the room once it is unpacked, so on a phone that waits until somebody comes near. `now` does it at once and for good. */
+export type Packed={material:T.Material,box:T.Box3,now():T.BufferGeometry,unpack():Generator<void,T.BufferGeometry[]>}
+type Later=Part|{packed:Packed,matrix:T.Matrix4}
+
 /** Makes one shape of many that stand still, so that they are one draw and not one for each kind. `names` are the attributes to keep, which every shape has, but for `color`. */
 export function merged(parts:Part[],names?:readonly string[]){
   const work=merging(parts,names)
@@ -14,21 +18,24 @@ export function merged(parts:Part[],names?:readonly string[]){
 /** The attributes of a model whose surfaces are shaded by them. */
 export const SURFACED=['position','normal','color','pbr','glow']
 /** Makes one mesh for each place of the map, only once the camera comes near. */
-export function mergedLater(parent:T.Object3D,places:Iterable<{material:T.Material,parts:Part[]}>,dress:(mesh:T.Mesh)=>void,names?:readonly string[]){
-  const kinds=new Map<T.Material,Part[][]>()
+export function mergedLater(parent:T.Object3D,places:Iterable<{material:T.Material,parts:Later[]}>,dress:(mesh:T.Mesh)=>void,names?:readonly string[]){
+  const kinds=new Map<T.Material,Later[][]>()
   for(const {material,parts} of places){
     const kind=kinds.get(material)
     if(kind)kind.push(parts);else kinds.set(material,[parts])
   }
   for(const [material,kind] of kinds)later(kind.map(parts=>{
     const box=new T.Box3(),own=new T.Box3()
-    for(const {geometry,matrix} of parts){
-      if(!geometry.boundingBox)geometry.computeBoundingBox()
-      box.union(own.copy(geometry.boundingBox!).applyMatrix4(matrix))
+    for(const part of parts){
+      if('geometry' in part&&!part.geometry.boundingBox)part.geometry.computeBoundingBox()
+      box.union(own.copy('packed' in part?part.packed.box:part.geometry.boundingBox!).applyMatrix4(part.matrix))
     }
     const {center:{x,z},radius:r}=box.getBoundingSphere(new T.Sphere())
     return {x,z,r,parent,*build(){
-      const mesh=new T.Mesh(yield* merging(parts,names),material)
+      const all:Part[]=[]
+      for(const part of parts)if('packed' in part)for(const geometry of yield* part.packed.unpack())all.push({geometry,matrix:part.matrix})
+      else all.push(part)
+      const mesh=new T.Mesh(yield* merging(all,names),material)
       dress(mesh)
       return [mesh]
     }}

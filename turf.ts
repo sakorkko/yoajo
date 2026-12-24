@@ -30,10 +30,10 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
   // The roads' verges, which lie a little higher than the land.
   const verges=new Map<number,[x:number,z:number,nx:number,nz:number,from:number,wide:number,walk:number][]>()
   for(const {line:{profile:{shoulder,verge,walk=0}},rows} of outlines)if(verge)for(const {x,z,nx,nz,w} of rows){
-    const r=w+shoulder+walk+verge+2
+    const r=w+shoulder+walk+verge+2,row:[number,number,number,number,number,number,number]=[x,z,nx,nz,w+shoulder,verge,walk]
     for(let i=Math.floor((x-r)/side);i<=(x+r)/side;i++)for(let j=Math.floor((z-r)/side);j<=(z+r)/side;j++){
       const k=key(i,j),list=verges.get(k)
-      if(list)list.push([x,z,nx,nz,w+shoulder,verge,walk]);else verges.set(k,[[x,z,nx,nz,w+shoulder,verge,walk]])
+      if(list)list.push(row);else verges.set(k,[row])
     }
   }
   // The ground as stage.ts draws it: a 5 m grid of triangles, or 1.25 m by ditches and shores.

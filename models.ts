@@ -1,12 +1,14 @@
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,MeshStandardMaterial,type MeshPhysicalMaterial,type Object3D} from 'three/webgpu'
+import {Box3,BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,MeshStandardMaterial,type MeshPhysicalMaterial,type Object3D} from 'three/webgpu'
 import {attribute,diffuseColor,mix,step} from 'three/tsl'
 import {landmarkModels} from './landmarks.js'
 import {done,download,loaded,preloadTextures} from './loading.js'
 import {ownRide} from './garage.js'
 import type {CarName as ParkedCar,GarageName} from './rides.js'
+import type {Packed} from './merge.js'
+import {phone,release} from './phone.js'
 import {frost,lying,upturned,white} from './season.js'
 import {kindsOf,lay} from './skins.js'
 import {glowAt,metalAt,normalAt,roughAt,surfaced} from './walls.js'
@@ -180,8 +182,38 @@ export function tinted(root:Object3D,color:number){
 // shared vertex-attribute material; special named or transparent materials keep their own entry.
 // With `surfaced` its materials' names say what they are made of (skins.ts).
 export async function load(name:string,surfaced=false){
-  const {scene}=await glb(name),seed=[...name].reduce((sum,c)=>sum*31+c.charCodeAt(0)&0xffff,7)&31
   const parts=new Map<Material,BufferGeometry[]>()
+  for(const {material,unpack} of await pieces(name,surfaced)){
+    const list=parts.get(material)
+    if(list)list.push(unpack());else parts.set(material,[unpack()])
+  }
+  return [...parts].map(([material,geometries])=>{
+    const geometry=mergeList(geometries)
+    if(geometries.length>1)for(const {index,attributes} of geometries)for(const a of [index,...Object.values(attributes)])if(a)release(a.array)
+    return {material,geometry}
+  })
+}
+/** The same for a building, whose surfaced part stays packed on a phone. */
+async function loadBuilding(name:string){
+  const parts:{material:Material,geometry:BufferGeometry}[]=[],rest:(()=>BufferGeometry)[]=[],box=new Box3()
+  for(const {material,unpack,bounds} of await pieces(name,true)){
+    if(material!==scultaMaterial){parts.push({material,geometry:unpack()});continue}
+    rest.push(unpack);box.union(bounds)
+  }
+  let whole:BufferGeometry|undefined
+  const solid:Packed={material:scultaMaterial,box,now:()=>whole??=mergeList(rest.map(unpack=>unpack())),*unpack(){
+    if(whole)return [whole]
+    const geometries:BufferGeometry[]=[]
+    for(const unpack of rest){geometries.push(unpack());yield}
+    return geometries
+  }}
+  if(!phone)solid.now()
+  return {parts,solid}
+}
+// The meshes of a model, each to be unpacked when it is needed.
+async function pieces(name:string,surfaced:boolean){
+  const {scene}=await glb(name),seed=[...name].reduce((sum,c)=>sum*31+c.charCodeAt(0)&0xffff,7)&31
+  const out:{material:Material,bounds:Box3,unpack:()=>BufferGeometry}[]=[]
   scene.updateMatrixWorld()
   const baked=new Map<string,MeshStandardMaterial>()
   scene.traverse(object=>{
@@ -193,15 +225,15 @@ export async function load(name:string,surfaced=false){
     const mesh=object as Mesh<BufferGeometry,Material>
     if(!mesh.isMesh)return
     const bake=canBake(mesh.material,keepNames)
-    const target=bake?scultaMaterial:mesh.material.name==='glass'&&mesh.material.transparent?clear:mesh.material
-    let list=parts.get(target)
-    if(!list)parts.set(target,list=[])
-    const geometry=unpack(mesh.geometry,mesh.matrixWorld,bake?mesh.material as MeshStandardMaterial:undefined,4)
-    const kind=kinds.get(mesh.material.name)??'plain'
-    if(bake&&kind!=='plain')lay(geometry,kind,seed)
-    list.push(geometry)
+    const material=bake?scultaMaterial:mesh.material.name==='glass'&&mesh.material.transparent?clear:mesh.material
+    out.push({material,bounds:new Box3().setFromObject(mesh),unpack(){
+      const geometry=unpack(mesh.geometry,mesh.matrixWorld,bake?mesh.material as MeshStandardMaterial:undefined,4)
+      const kind=kinds.get(mesh.material.name)??'plain'
+      if(bake&&kind!=='plain')lay(geometry,kind,seed)
+      return geometry
+    }})
   })
-  return [...parts].map(([material,geometries])=>({material,geometry:mergeList(geometries)}))
+  return out
 }
 
 // Player vehicles keep their node trees so car.ts/skidoo.ts can pivot and steer their parts.
@@ -285,9 +317,11 @@ const props=[
   'speed-camera',
   'mayrakoira',
 ] as const
-const names=[...vehicles,...props,...landmarkModels],plain=new Set<string>(vehicles)
+const names=[...vehicles,...props],plain=new Set<string>(vehicles)
+const all=async<Name extends string,Model>(names:readonly Name[],get:(name:Name)=>Promise<Model>)=>Object.fromEntries(await Promise.all(names.map(async name=>[name,await get(name)]))) as Record<Name,Model>
+const [own,buildings]=await Promise.all([all(names,name=>load(name,!plain.has(name))),all(landmarkModels,loadBuilding)])
 /** Every model but the player's rides, by the name of its models/*.sculta. */
-export const models=Object.fromEntries(await Promise.all(names.map(async name=>[name,await load(name,!plain.has(name))]))) as Record<typeof names[number],Awaited<ReturnType<typeof load>>>
+export const models={...own,...buildings}
 if(startCar)await loadCar(startCar)
 export type DriverPart='calm'|'caught'|'hair'|'beanie'|'grip'|'hold'|'shirtSleeve'|'coatSleeve'|'shirt'|'coat'|'jeans'|'trousers'|'rest'|'jeansLeg'|'trousersLeg'|'head'|'crop'|'chin'|'tee'|'parka'|'palm'
 const {scene:seated}=await driver

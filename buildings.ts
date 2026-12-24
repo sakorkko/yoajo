@@ -10,7 +10,7 @@ import {roads} from './roads.js'
 import {houses,type Look,type Own} from './houses.js'
 import {pictures,shellMaterial,surfaces,trimMaterial,windowMaterial,type Surface} from './houseSurfaces.js'
 import {landmarks,modelAt} from './landmarks.js'
-import {mergedLater,SURFACED,type Part} from './merge.js'
+import {mergedLater,SURFACED,type Packed} from './merge.js'
 import type {models as loaded} from './models.js'
 import type {Solid} from './collide.js'
 
@@ -381,7 +381,7 @@ export async function addBuildings(scene:T.Scene,models:typeof loaded){
   }
   const fullUV=[[0,0],[0,1],[1,1],[1,0]]
   const lampUV=Array<number[]>(4).fill([.006,.994])
-  const solids=new Map<string,{material:T.Material,parts:Part[]}>(),place=new T.Object3D()
+  const solids=new Map<string,{material:T.Material,parts:{packed:Packed,matrix:T.Matrix4}[]}>(),place=new T.Object3D()
   for(const building of buildings){
     await breathe()
     const [,name,raw]=building,model=modelAt.get(name)
@@ -389,13 +389,10 @@ export async function addBuildings(scene:T.Scene,models:typeof loaded){
       const [[x,z],[u,v]]=raw
       const yaw=Math.atan2(x-u,z-v),y0=altitude(x,z)-.66
       place.position.set(x,y0,z);place.rotation.y=yaw;place.updateMatrix()
-      for(const {geometry,material} of models[model]){
-        if(geometry.attributes.pbr){
-          const key=`${Math.round(x/150)}:${Math.round(z/150)}`
-          if(!solids.has(key))solids.set(key,{material,parts:[]})
-          solids.get(key)!.parts.push({geometry,matrix:place.matrix.clone()})
-          continue
-        }
+      const {parts,solid}=models[model],key=`${Math.round(x/150)}:${Math.round(z/150)}`
+      if(!solids.has(key))solids.set(key,{material:solid.material,parts:[]})
+      solids.get(key)!.parts.push({packed:solid,matrix:place.matrix.clone()})
+      for(const {geometry,material} of parts){
         const mesh=new T.Mesh(geometry,material)
         mesh.applyMatrix4(place.matrix)
         mesh.castShadow=mesh.receiveShadow=true

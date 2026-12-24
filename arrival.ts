@@ -3,13 +3,15 @@ import {time} from './daytime.js'
 import {winter} from './season.js'
 import {region} from './surfaces.js'
 import {onFell,upland} from './fell.js'
+import {fineness,phone} from './phone.js'
 import {DARK,DUSK,HEIGHTS,SQUARE,lay,type Area,type Chart} from './startMap.js'
 
 // Squares of satellite photo from all of southern Lapland to the river valley, `public/space/<season>-<time>-<n>.avif`,
 // coloured like the game's own ground: pixels, west and north edge and width in metres, and the heights between which it fades in.
-const SQUARES=[[2048,-61000,-67000,130000,1,0],[2080,-18500,-27500,52000,45000,28000],[2560,...SQUARE,22000,13000]] as const,FELL=[[2048,...HEIGHTS[0],1,0],[2560,...HEIGHTS[1],24000,15000]] as const
+const [WIDE,MIDDLE,CLOSE]=[2048,2080,2560].map(px=>px*fineness)
+const SQUARES=[[WIDE,-61000,-67000,130000,1,0],[MIDDLE,-18500,-27500,52000,45000,28000],[CLOSE,...SQUARE,22000,13000]] as const,FELL=[[WIDE,...HEIGHTS[0],1,0],[CLOSE,...HEIGHTS[1],24000,15000]] as const
 // Aerial photo round the place one falls to, drawn from tiles: pixels, metres in each, and its heights as above.
-const NEAR=[[2048,4,9000,6000],[3072,2,4000,2600]] as const
+const NEAR=[[WIDE,4/fineness,9000,6000],[phone?2048:3072,2,phone?3600:4000,2600]] as const
 // The tiles are grey, brighter and darker than 128 as the ground is against its surroundings, for the satellite photo
 // to colour. They are 2048 m squares: the first and last one in each row from the north.
 export const TILE=2048
@@ -121,7 +123,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     for(const [n,[px,x,z,w]] of set.list.entries()){
       const el=set.squares[n],c=el.getContext('2d')!
       if(el.width!==px)el.width=el.height=px
-      c.clearRect(0,0,px,px);c.drawImage(images[n],0,0);images[n].close()
+      c.clearRect(0,0,px,px);c.drawImage(images[n],0,0,px,px);images[n].close()
       if(high&&time==='night'){c.globalCompositeOperation='multiply';c.fillStyle=DARK;c.fillRect(0,0,px,px);c.globalCompositeOperation='source-over'}
       if(time==='evening'){c.fillStyle=DUSK[season];c.fillRect(0,0,px,px)}
       if(n&&!high)light(c,x,z,w/px)

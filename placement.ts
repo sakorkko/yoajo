@@ -7,6 +7,7 @@
 // as rarely as they can. It takes seconds, so it breathes now and then for the bar's sake.
 import {outworks,walks} from './buildings.js'
 import {churchSolids} from './churches.js'
+import {planted,woodOf} from './collide.js'
 import {crossingSolids} from './crossings.js'
 import {nearest} from './driving.js'
 import {farmCars,farmSolids,farmTrees,inYard,lynxAt,tractorAt} from './farm.js'
@@ -51,7 +52,12 @@ for(const tree of [...loadTrees(),...stripTrees().filter(({x,z})=>!inYard(x,z)&&
   await breathe()
 }
 // Trunks block; bushes stay drivable.
-for(const {x,z,h,kind} of trees)if(kind!=='bush'&&inside(x,z))obstacle(x,z,.46,.46,h)
+const woods=new Map<number,Tree[]>()
+for(const tree of trees)if(tree.kind!=='bush'&&inside(tree.x,tree.z)){
+  const key=woodOf(tree.x,tree.z),list=woods.get(key)
+  if(list)list.push(tree);else woods.set(key,[tree])
+}
+for(const wood of woods.values())planted(wood[0].x,wood[0].z,()=>{for(const {x,z,h} of wood)obstacle(x,z,.46,.46,h)})
 for(const solid of [...hedgeSolids,...churchSolids])obstacle(...solid)
 
 await breathe()

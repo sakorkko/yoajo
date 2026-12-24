@@ -1,5 +1,5 @@
 import {latest} from './changelog.js'
-import {fail,finish,loaded,picked,reached,trouble,within} from './loading.js'
+import {fail,finish,loaded,onLeave,picked,reached,trouble,within} from './loading.js'
 import {breathe} from './pace.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
@@ -29,7 +29,7 @@ import {coach,playableBus} from './bus.js'
 import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
-import {large,phone,unit} from './phone.js'
+import {large,phone,release,unit} from './phone.js'
 import {deaths,survived} from './guard.js'
 import {createMode} from './mode.js'
 import {createThumbs} from './thumbs.js'
@@ -194,6 +194,10 @@ await loaded('planting')
 renderer.shadowMap.enabled=!deaths
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,sight())
+onLeave(()=>{
+  scene.traverse(o=>{if(o instanceof T.Mesh)for(const a of [o instanceof T.InstancedMesh?o.instanceMatrix:undefined,o.geometry.index,...Object.values(o.geometry.attributes)] as (T.BufferAttribute|undefined)[])if(a?.array)release(a.array)})
+  for(const canvas of document.querySelectorAll('canvas'))if(canvas!==world)canvas.width=canvas.height=0
+})
 function resize(){
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()

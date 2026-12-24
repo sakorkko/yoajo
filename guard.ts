@@ -5,16 +5,18 @@
 const KEY='yoajo.loading'
 /** How many loadings may die before the page stops. Each makes the next one lighter. */
 const MOST=3
-type Note={deaths:number,step?:string,died?:string}
+/** Which build of the game this is. What died in another one says nothing of this one. */
+const BUILD=import.meta.url
+type Note={deaths:number,step?:string,died?:string,build?:string}
 
 /** How many loadings have died, and where the last one did. */
 export let deaths=0,diedAt:string|undefined
 let step:string|undefined,seen=true
-const note=(now?:string)=>localStorage.setItem(KEY,JSON.stringify({deaths,step:now,died:diedAt} satisfies Note))
+const note=(now?:string)=>localStorage.setItem(KEY,JSON.stringify({deaths,step:now,died:diedAt,build:BUILD} satisfies Note))
 
 /** Reads what the last loading left. */
 export function recall(){
-  const last=JSON.parse(localStorage.getItem(KEY)??'{"deaths":0}') as Note
+  const kept=JSON.parse(localStorage.getItem(KEY)??'{"deaths":0}') as Note,last:Note=kept.build===BUILD?kept:{deaths:0}
   step=undefined;diedAt=last.step??last.died;deaths=last.deaths+(last.step?1:0)
   note()
 }

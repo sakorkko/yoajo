@@ -138,14 +138,16 @@ function stop(why:Key,small:string,lighter:boolean){
   screen.ontransitionend=null;screen.classList.remove('done');document.body.append(screen)
 }
 const reason=(why:unknown)=>why instanceof Error?`${why.name}: ${why.message}`:String(why)
-let leaving=false
+let leaving=false,unload=()=>{}
+/** Takes what gives the game's memory back before the page loads anew by itself. */
+export function onLeave(clear:()=>void){unload=clear}
 /** The game cannot go on. Says so on the screen, with the step and the technical reason in small print. Without its graphics card the page loads anew, lighter, by itself. */
 export function fail(why:unknown){
   console.error(why)
   if(leaving)return
   // Safari tells first by an error of whatever was asked of the card next.
   const lighter=/device lost|GPUDevice/.test(reason(why))
-  if(lighter&&lost(reason(why).slice(0,120))){leaving=true;clearInterval(ticking);location.reload();return}
+  if(lighter&&lost(reason(why).slice(0,120))){leaving=true;clearInterval(ticking);try{unload()}finally{location.reload()}return}
   if(!box.classList.contains('stopped'))stop('broke',[`${at} ${percent.textContent}`,reason(why),...troubles].join(' · ').slice(0,400),lighter)
 }
 // Whatever nobody catches would leave the bar where it is for good. The browser's own notices, and what other sites' scripts do, come without an error.
@@ -158,5 +160,6 @@ if(!mayLoad())stop('gaveUp',diedAt??'',true)
 else{
   if(!mode)ask()
   put(step,'downloading');reach('downloading')
-  import('./main.js').catch(fail)
+  // After a death Safari still has the old page for a moment, and no room for both.
+  setTimeout(()=>import('./main.js').catch(fail),deaths?2000:0)
 }

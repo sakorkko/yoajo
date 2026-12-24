@@ -3,7 +3,7 @@
 // takeOff() hands it to arrival.ts, which dives from the very view it has come to.
 
 import {fell,onFell} from './fell.js'
-import {unit} from './phone.js'
+import {fineness,unit} from './phone.js'
 import {kept} from './saves.js'
 
 /** The satellite square in public/space that ends in -2: its west and north edge and its width in metres. */
@@ -22,7 +22,7 @@ export const DUSK={summer:'#27181259',winter:'#17329170'}
 /** What the fell's pictures are multiplied by at night. */
 export const DARK='#26375c'
 
-const WIDE=22000,PX=10,space=document.getElementById('space')!
+const WIDE=22000,PX=10/fineness,space=document.getElementById('space')!
 const picture=document.createElement('div')
 let film:Animation|undefined,marked=false,at={x:700,z:-400},[west,north,size]:readonly [number,number,number]=SQUARE
 const scale=()=>Math.max(innerWidth,innerHeight)/WIDE

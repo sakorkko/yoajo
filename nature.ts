@@ -12,7 +12,7 @@ import {inTreeData,type Tree,type TreeKind} from './trees.js'
 import type {Detail,TreeMaker} from './treeShapes.js'
 import * as THREE from 'three/webgpu'
 import {breathe} from './pace.js'
-import {large} from './phone.js'
+import {large,release} from './phone.js'
 
 // Plants the trees. Round the camera each is drawn from its shape, finer the nearer it is, and beyond that as a picture of it (treeLook.ts).
 // All that is drawn of one material is one mesh, whatever shapes and details are in it: `drawRuns` draws the pieces of it that are wanted.
@@ -75,7 +75,7 @@ async function layers(names:string[]){
   const images=await Promise.all(names.map(async name=>{const image=new Image();image.src='./'+name;await image.decode();return image}))
   images.forEach((image,i)=>{c.drawImage(image,0,0,w,h);data.set(c.getImageData(0,0,w,h).data,i*w*h*4)})
   const map=new THREE.DataArrayTexture(data,w,h,names.length)
-  Object.assign(map,{colorSpace:THREE.SRGBColorSpace,wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping,magFilter:THREE.LinearFilter,minFilter:THREE.LinearMipmapLinearFilter,generateMipmaps:true,anisotropy:4,needsUpdate:true})
+  Object.assign(map,{colorSpace:THREE.SRGBColorSpace,wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping,magFilter:THREE.LinearFilter,minFilter:THREE.LinearMipmapLinearFilter,generateMipmaps:true,anisotropy:4,needsUpdate:true,onUpdate:()=>release(data)})
   return map
 }
 

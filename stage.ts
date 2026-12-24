@@ -5,13 +5,13 @@ import {drop} from './levels.js'
 import * as T from 'three/webgpu'
 import {abs,attribute,float,int,ivec2,min,mix,positionWorld,smoothstep,normalMap,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
 import {EDGE,HALF,TOP,across,legAt,legs,photoAt,spot,waters,type Leg} from './strips.js'
-import {later} from './nearby.js'
+import {drop as spend,later} from './nearby.js'
 import {frost,lying,turning,white} from './season.js'
 import {RUT,dim,soak} from './wetness.js'
 
 import town from './town.js'
 import {breathe} from './pace.js'
-import {fineness} from './phone.js'
+import {fineness,phone} from './phone.js'
 import {keskustie,keskustieNorth,kurjentie,roads} from './roads.js'
 
 
@@ -169,6 +169,7 @@ export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:numbe
   canvas.width=w*scale;canvas.height=h*scale;c.scale(scale,scale)
   draw(c,w,h)
   const tex=new T.CanvasTexture(canvas)
+  if(phone)tex.onUpdate=()=>{canvas.width=canvas.height=0}
   tex.colorSpace=T.SRGBColorSpace
   tex.wrapS=tex.wrapT=T.RepeatWrapping
   tex.anisotropy=8
@@ -321,7 +322,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     const tile=new T.Mesh(tileGeo,landMaterial)
     tile.receiveShadow=true
     tile.matrixAutoUpdate=false
-    scene.add(tile)
+    scene.add(tile);spend(tile)
   }
   // The strips: rows across the road every 5 m with a post every 10 m, closer beside it for its slopes and ditches and all over by water.
   const spread=(gap:number)=>[...new Set([...[4.5,5.5,6.5,7.5,8.5,9.5,11,12.5,14,16,18,22,25,35].flatMap(v=>[-v,v]),...Array.from({length:2*HALF/gap+1},(_,i)=>gap*i-HALF)])].sort((a,b)=>a-b)

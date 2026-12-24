@@ -20,6 +20,7 @@ import {lots,type Profile} from './roads.js'
 import {barrier,block,clear,contact,edgesAt,lean,SLACK,support,type Hit,type Rest,type Solid,type Thing} from './collide.js'
 import {winter} from './season.js'
 import {breathe} from './pace.js'
+import {release} from './phone.js'
 import type {Ride} from './rides.js'
 import {onStrip,waters} from './strips.js'
 
@@ -95,8 +96,6 @@ function clip({coords,width}:Mark,{x,z}:{x:number,z:number},rim=0){
   if(last)kept.push(last)
   return past?undefined:kept
 }
-// Loading reads back a gigabyte in one go, which a browser would only clear away after it. Taking the memory out of an array frees it at once.
-const free=(data:Uint32Array<ArrayBuffer>)=>data.buffer.transfer(0)
 function read(tile:Tile<Squares>){
   c.setTransform(1,0,0,1,0,0)
   c.clearRect(0,0,canvas.width,canvas.height)
@@ -130,7 +129,8 @@ function read(tile:Tile<Squares>){
     }
     pixels[to]=kind
   }
-  free(data)
+  // Loading reads back a gigabyte in one go.
+  release(data)
   return squares(pixels)
 }
 
@@ -160,7 +160,7 @@ function measure(tile:Tile<Int8Array>){
   }
   const data=new Uint32Array(s.getImageData(0,0,ROW,ROW).data.buffer),pixels=new Int8Array(ROW*ROW)
   for(let k=0;k<far.length;k++){const white=data[k]&255;far[k]=white?white<255?.25-white/510:-RIM:RIM}
-  free(data)
+  release(data)
   // Every pixel off the edges hears from its neighbours, first from those before it and then from those after it.
   for(const way of [1,-1])for(let n=ROW+1;n<far.length-ROW-1;n++){
     const k=way>0?n:far.length-1-n,d=far[k]

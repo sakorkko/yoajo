@@ -28,7 +28,11 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `phone.ts` says whether this is a phone. There `paint` in `stage.ts`, the trees' pictures and the shadow map are half as fine, and the pictures in `public/small` stand in for those of the same name: make one anew when its large one changes. A phone starts from the medium preset.
 - `guard.ts` keeps a page that dies while loading from doing so for ever: after one death it loads with the low preset and without shadows, after two as the potato, and after three it stops and says so. A graphics card lost while loading counts as one, and the page loads anew by itself. `loaded` tells it each step, and the bar the percentage.
 - Whatever ends the loading early shows up on its screen: an error that nobody catches, a lost graphics card (later in the game too), or a minute without progress goes to `fail` in `loading.ts`, which prints the step and the technical reason small. A wait on the GPU or the browser that the game can do without goes through `within`, which gives up after a while and notes it with `trouble`. The graphics screen's last line (`story`) has those notes and how long each step took.
-- What a long step of the loading throws away piles up until it ends. `free` in `surfaces.ts` gives an array's memory back at once.
+- What a long step of the loading throws away piles up until it ends. `release` in `phone.ts` gives an array's memory back at once: large working arrays go through it, and a texture's own from `onUpdate`, once the GPU has it. `drop` in `nearby.ts` does the same for a mesh that no script reads.
+- Unpacked, the buildings' models take 135 MB. So each is `{parts, solid}` in `models.ts`, whose `solid` is `Packed` (`merge.ts`) and unpacks in a plot of `mergedLater`, or at once with `now()`. A computer unpacks them all while loading, so that driving never waits for it.
+- Trunks are stamped a square of 96 m at a time, when somebody first asks what is there (`planted` in `collide.ts`).
+- When the graphics card is lost, `onLeave` in `main.ts` empties the game's arrays and canvases before the page loads anew, since Safari may keep the old page's memory beside the new one's. Deaths of another build do not count in `guard.ts`.
+- A saving that one could see or feel is for phones only.
 
 ## Models
 

@@ -28,7 +28,20 @@ function put<Item>(to:Map<number,Item[]>,item:Item,xs:number[],zs:number[],pad:n
     if(at)at.push(item);else to.set(key,[item])
   }
 }
-const near=<Item>(of:Map<number,Item[]>,x:number,z:number):readonly Item[]=>of.get(cell(x)*8192+cell(z))??[]
+// All the trunks would take some 50 MB, so those of a square of 96 m come once somebody asks about a place in it or right beside it.
+const woods=new Map<number,()=>void>(),wood=(i:number,j:number)=>(i>>4)*512+(j>>4)
+/** Leaves what stands in the square of a point, all of it no thicker than a trunk, to `plant` when it is needed. */
+export function planted(x:number,z:number,plant:()=>void){woods.set(wood(cell(x),cell(z)),plant)}
+/** Which of those squares a point is in. */
+export const woodOf=(x:number,z:number)=>wood(cell(x),cell(z))
+function near<Item>(of:Map<number,Item[]>,x:number,z:number):readonly Item[]{
+  const a=cell(x),b=cell(z)
+  if(woods.size)for(let i=a-1>>4;i<=a+1>>4;i++)for(let j=b-1>>4;j<=b+1>>4;j++){
+    const key=i*512+j,plant=woods.get(key)
+    if(plant){woods.delete(key);plant()}
+  }
+  return of.get(a*8192+b)??[]
+}
 
 // Keep the original edges alongside the raster. Sub-pixel poles and fences can
 // disappear entirely in the canvas, and diagonal walls need a stable normal.

@@ -1,15 +1,24 @@
+# uses parts/farm.sculta
 # Tervolahovi's store: a pale metal-clad shed under a low grey roof, from drone photographs of its west gable and the orthophoto.
-# Origin at the north-east corner (782.5, 828), +Y south along the yard side, +X west. The doors on the yard side are a guess.
-def wall(m) = m | mat("steel_pale", color=(0.66,0.67,0.66), roughness=0.7)
-def rib(m) = m | mat("steel_rib", color=(0.54,0.55,0.55), roughness=0.7)
-def roof(m) = m | mat("roof_grey", color=(0.36,0.37,0.39), roughness=0.7)
-def door(m) = m | mat("door", color=(0.24,0.27,0.30), roughness=0.7)
-def bulb(m) = m | mat("bulb", color=(1,1,1), emissive=(1,0.85,0.55))
-def blk(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
-def alongx(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,90)
+# Origin at the north-east corner (782.5, 828), +Y south along the yard side, +X west. The doors on the yard side and the windows are a guess.
+def wall(m) = m | mat("sheet_pale", color=(0.66,0.67,0.66), roughness=0.7)
+def roof(m) = m | mat("seam_grey", color=(0.36,0.37,0.39), roughness=0.7)
+def flash(m) = m | mat("steel_flashing", color=(0.25,0.28,0.31), roughness=0.6)
+def door(m) = m | mat("sheet_door", color=(0.24,0.27,0.30), roughness=0.7)
 
-body = wall(alongx([(0.15,-1),(13.65,-1),(13.65,3.1),(6.9,4.6),(0.15,3.1)],0.15,10.35))
-ribs = rib([blk(0.11,0.16,0.4+i*0.6,0.46+i*0.6,-0.8,3.1) for i in range(23)]+[blk(10.34,10.39,0.4+i*0.6,0.46+i*0.6,-0.8,3.1) for i in range(23)]+[box(0.06,13.6,0.05,at=(0.5+i*0.6,6.9,1.2)) for i in range(17)])
-roofs = roof(alongx([(-0.35,2.96),(6.9,4.57),(14.15,2.96),(14.15,3.12),(6.9,4.73),(-0.35,3.12)],-0.3,10.8))
-doors = door([blk(0.05,0.2,1.6,4.8,-0.3,2.7), blk(0.05,0.2,6.4,9.6,-0.3,2.7), blk(0.05,0.2,11.4,12.4,-0.4,2)])
-lamp = bulb(blk(0,0.15,5.45,5.75,2.75,2.95))
+E = 3.1
+body = wall(alongx([(0.15,0.1),(13.65,0.1),(13.65,E),(6.9,4.6),(0.15,E)],0.15,10.35))
+foot = concrete(union([block(0.12,10.38,0.12,13.68,-1,0.16), block(-1.1,0.2,1.3,10,-0.8,-0.22)]))
+roofs = roof(alongx([(-0.35,2.96),(6.9,4.57),(14.15,2.96),(14.15,3.1),(6.9,4.71),(-0.35,3.1)],-0.3,10.8))
+trims = flash(union([alongx([(6.6,4.64),(7.2,4.64),(7.2,4.7),(6.9,4.8),(6.6,4.7)],-0.32,10.82), alongx([(-0.37,2.78),(6.9,4.39),(14.17,2.78),(14.17,3.13),(6.9,4.74),(-0.37,3.13)],-0.36,-0.3), alongx([(-0.37,2.78),(6.9,4.39),(14.17,2.78),(14.17,3.13),(6.9,4.74),(-0.37,3.13)],10.8,10.86),
+  block(-0.3,10.8,-0.39,-0.33,2.8,3.1), block(-0.3,10.8,14.13,14.19,2.8,3.1)]+[corner(x,y,0.1,E) for (x,y) in [(0.17,0.17),(10.33,0.17),(0.17,13.63),(10.33,13.63)]]+
+  [west(surround(3.2,2.9,0.12),0.15,y,-0.2,3.2) for y in [3.2,8]]+[west(surround(1,2.1,0.1),0.15,11.9,-0.15,1)]+
+  [south(frame(1.6,0.6,2,0.07),0.15,x,2.05,1.6) for x in [2.6,7.9]]+[north(frame(1.6,0.6,2,0.07),13.65,x,2.05,1.6) for x in [2.6,7.9]]+
+  [north(surround(1,2.1,0.1),13.65,5.3,0.05,1)]))
+gutters = steel(union([alongx([(-0.53,2.92),(-0.39,2.92),(-0.39,3.03),(-0.53,3.03)],-0.3,10.8), alongx([(14.19,2.92),(14.33,2.92),(14.33,3.03),(14.19,3.03)],-0.3,10.8)]+[tube([(x,-0.46,2.95),(x,0.05,2.6),(x,0.05,0.2),(x,-0.15,0.02)],r=0.05,segs=6) for x in [0.6,9.9]]+[tube([(x,14.26,2.95),(x,13.75,2.6),(x,13.75,0.2),(x,13.95,0.02)],r=0.05,segs=6) for x in [0.6,9.9]]))
+doors = door(union([west(doorboards(3.2,2.9),0.15,y,-0.2,3.2) for y in [3.2,8]]+[west(doorboards(1,2.1),0.15,11.9,-0.15,1), north(doorboards(1,2.1),13.65,5.3,0.05,1)]))
+# The lifting doors' sections, handles and row of lights.
+sections = flash(union([west(union([block(0,3.2,-0.085,0,z,z+0.03) for z in [0.58,1.16,1.74,2.32]]),0.15,y,-0.2,3.2) for y in [3.2,8]]))
+panes = glass(union([west(union([block(0.25+i*0.95,1.05+i*0.95,-0.09,0,1.28,1.62) for i in range(3)]),0.15,y,-0.2,3.2) for y in [3.2,8]]+[south(pane(1.6,0.6),0.15,x,2.05,1.6) for x in [2.6,7.9]]+[north(pane(1.6,0.6),13.65,x,2.05,1.6) for x in [2.6,7.9]]))
+vents = steel(union([cowl(5.2,6.9,4.6), east(slats(0.9,0.6),10.35,6.9,3.2,0.9), west(slats(0.9,0.6),0.15,6.9,3.3,0.9), west(bracket(),0.15,5.6,3.0,0)]+[block(0.02,0.14,11.05,11.09,0.7,0.9)]))
+lamp_glow = lamp(west(bulb(),0.15,5.6,3.0,0))

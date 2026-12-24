@@ -1,8 +1,8 @@
 # uses parts/farm.sculta
 # The woodshed behind the yard on Kuurnantie: the aerial photo shows only its brown roof, the open front with split birch is a guess. Origin at the west corner; the front is on the +Y side, towards the yard.
-def plank(m) = m | mat("planks", color=(0.40,0.34,0.28), roughness=0.96)
-def felt(m) = m | mat("felt", color=(0.36,0.29,0.27), roughness=0.97)
-def birch(m) = m | mat("log_ends", color=(0.68,0.55,0.38), roughness=0.95)
+def plank(m) = m | mat("timber_weathered", color=(0.40,0.34,0.28), roughness=0.96)
+def felt(m) = m | mat("felt_brown", color=(0.36,0.29,0.27), roughness=0.97)
+def birch(m) = m | mat("timber_ends", color=(0.68,0.55,0.38), roughness=0.95)
 W = 4.5
 D = 4.0
 def tilt(y) = 2.05+y*0.17

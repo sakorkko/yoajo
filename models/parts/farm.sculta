@@ -1,14 +1,18 @@
 # Shared by the farms on Kaasilantie and by Varejoki: put in front of a model by its first line, "# uses parts/farm.sculta".
-def red(m) = m | mat("boards", color=(0.53,0.165,0.145), roughness=0.92)
-def reddark(m) = m | mat("battens", color=(0.41,0.125,0.11), roughness=0.94)
+# Red walls, of upright boards or of lying ones, and the darker red of doors.
+def red(m) = m | mat("boards_red", color=(0.53,0.165,0.145), roughness=0.92)
+def redlay(m) = m | mat("planks_red", color=(0.53,0.165,0.145), roughness=0.92)
+def reddark(m) = m | mat("boards_dark", color=(0.41,0.125,0.11), roughness=0.94)
 def white(m) = m | mat("white", color=(0.88,0.88,0.85), roughness=0.7)
-def tin(m) = m | mat("tin", color=(0.66,0.70,0.73), roughness=0.5, metallic=0.25)
-def tinrib(m) = m | mat("tin_ribs", color=(0.52,0.56,0.60), roughness=0.5, metallic=0.25)
+def tin(m) = m | mat("seam_tin", color=(0.66,0.70,0.73), roughness=0.5, metallic=0.25)
+def tinrib(m) = m | mat("steel_ridge", color=(0.52,0.56,0.60), roughness=0.5, metallic=0.25)
 def steel(m) = m | mat("steel", color=(0.72,0.75,0.76), roughness=0.5, metallic=0.3)
 def dark(m) = m | mat("dark", color=(0.13,0.13,0.14), roughness=0.85)
 def concrete(m) = m | mat("concrete", color=(0.56,0.56,0.54), roughness=0.95)
 def glass(m) = m | mat("glass", color=(0.15,0.19,0.22), emissive=(0.02,0.03,0.035), roughness=0.14)
-def lit(m) = m | mat("lit", color=(0.93,0.86,0.7), emissive=(0.62,0.5,0.3), roughness=0.4)
+def curtain(m) = m | mat("curtain", color=(0.62,0.6,0.55), emissive=(0.05,0.045,0.035), roughness=0.5)
+def lit(m) = m | mat("lit", color=(0.36,0.31,0.23), emissive=(0.62,0.46,0.25), roughness=0.3)
+def bare(m) = m | mat("timber", color=(0.62,0.5,0.36), roughness=0.95)
 def lamp(m) = m | mat("lamp", color=(1,0.96,0.85), emissive=(1,0.9,0.68))
 def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
 # Extrude a (y,z) section along X, or an (x,z) section along Y.
@@ -20,23 +24,41 @@ def slope(a,b,e,r) = (r-e)*2/(b-a)
 def sheeting(a,b,e,r,o,h,t) = [(a-o,e-o*slope(a,b,e,r)+h),((a+b)/2,r+h),(b+o,e-o*slope(a,b,e,r)+h),(b+o,e-o*slope(a,b,e,r)+h+t),((a+b)/2,r+h+t),(a-o,e-o*slope(a,b,e,r)+h+t)]
 # How high a gable wall reaches at v.
 def rise(a,b,e,r,v) = r-abs(v-(a+b)/2)*slope(a,b,e,r)
-# Parts of a window or door drawn facing -Y with its lower left corner at the origin, to be turned and moved to its wall: a frame of width t with n panes, and the panes.
-def frame(w,h,n,t) = union([block(-t,w+t,-0.07,0.02,-t,0),block(-t,w+t,-0.07,0.02,h,h+t),block(-t,0,-0.07,0.02,0,h),block(w,w+t,-0.07,0.02,0,h)]+[block(w*i/n-0.035,w*i/n+0.035,-0.055,0.02,0,h) for i in range(1,n)])
+# Parts of a window or door drawn facing -Y with its lower left corner at the origin, to be turned and moved to its wall: casings
+# of width t with a drip board over them and a sill under, round n lights in sashes of their own, and the panes.
+def frame(w,h,n,t) = union([block(-t-0.03,w+t+0.03,-0.12,0.02,h+t-0.02,h+t+0.02), block(-t-0.02,w+t+0.02,-0.13,0.02,-t-0.03,-t+0.02), block(-t,w+t,-0.08,0.02,-t,0), block(-t,w+t,-0.08,0.02,h,h+t), block(-t,0,-0.08,0.02,0,h), block(w,w+t,-0.08,0.02,0,h)]+
+  [block(w*i/n-0.035,w*i/n+0.035,-0.06,0.02,0,h) for i in range(1,n)]+[block(0,w,-0.045,0.02,z,z+0.05) for z in [0,h-0.05]]+[block(w*i/n,w*i/n+0.05,-0.045,0.02,0,h) for i in range(n)]+[block(w-0.05,w,-0.045,0.02,0,h)])
 def pane(w,h) = block(0,w,-0.02,0.02,0,h)
 # Turned and moved to a wall that faces -X, +X, +Y or -Y, to x and y there and sill height z; w is the part's width.
 def west(m,x,y,z,w) = m | rot(0,0,-90) | move(x-0.02,y+w/2,z)
 def east(m,x,y,z,w) = m | rot(0,0,90) | move(x+0.02,y-w/2,z)
 def north(m,y,x,z,w) = m | rot(0,0,180) | move(x+w/2,y+0.02,z)
 def south(m,y,x,z,w) = m | move(x-w/2,y-0.02,z)
+# Doors drawn the same way: the boards of a w by h door and what is nailed across each of its n leaves, the rail it slides on,
+# a surround of width t, and a slatted vent.
+def doorboards(w,h) = block(0,w,-0.07,0.02,0,h)
+def bar(x0,z0,x1,z1) = alongy([(x0,z0),(x0+0.17,z0),(x1,z1),(x1-0.17,z1)],-0.1,-0.06)
+def doorbars(w,h,n) = union([union([block(w*i/n+0.01,w*i/n+0.13,-0.11,-0.06,0,h), block(w*(i+1)/n-0.13,w*(i+1)/n-0.01,-0.11,-0.06,0,h), block(w*i/n+0.01,w*(i+1)/n-0.01,-0.11,-0.06,0.02,0.16), block(w*i/n+0.01,w*(i+1)/n-0.01,-0.11,-0.06,h-0.14,h), block(w*i/n+0.01,w*(i+1)/n-0.01,-0.11,-0.06,h*0.45,h*0.45+0.14), bar(w*i/n+0.13,0.16,w*(i+1)/n-0.13,h*0.45)]) for i in range(n)])
+def doorrail(w,h,n) = union([block(-0.15,w+0.15,-0.15,0.02,h+0.05,h+0.13)]+[block(w*(i+0.5)/n-0.04,w*(i+0.5)/n+0.04,-0.17,-0.1,h-0.25,h+0.1) for i in range(n)])
+def surround(w,h,t) = union([block(-t,0,-0.1,0.02,0,h), block(w,w+t,-0.1,0.02,0,h), block(-t,w+t,-0.1,0.02,h,h+t), block(-t-0.03,w+t+0.03,-0.15,0.02,h+t,h+t+0.03)])
+def slats(w,h) = union([surround(w,h,0.07), block(-0.07,w+0.07,-0.1,0.02,-0.07,0)]+[block(0,w,-0.06,0.02,i*0.12+0.02,i*0.12+0.08) for i in range(h//0.12)])
+# A ventilator that stands on a roof at height z there, with a hood.
+def cowl(x,y,z) = union([cyl(0.3,1.3,segs=14,at=(x,y,z+0.45)), cyl(0.42,0.1,segs=14,at=(x,y,z+0.86)), cone(0.5,0.1,0.24,segs=14,at=(x,y,z+1.28))]) | smooth(40)
+# A yard lamp's bracket and shade, on a wall that faces -Y, and its light.
+def bracket() = union([tube([(0,0,0),(0,-0.3,0.18),(0,-0.55,0.1)],r=0.025,segs=6), cone(0.19,0.06,0.16,segs=12,at=(0,-0.55,0.04)), block(-0.07,0.07,-0.04,0.02,-0.1,0.1)])
+def bulb() = cyl(0.13,0.04,segs=10,at=(0,-0.55,-0.04))
 # A gabled hall with its corner at the origin and its ridge along +Y, w wide and l long, in parts: walls from height z up, roof
-# sheets o past the walls, their ribs every p, white trims, and the shadow lines of level boarding every p from z to the eaves
-# and on up the gables. `across` lays one along +X instead, from x and between y and y+w.
+# sheets o past the walls and the cap on their ridge, white trims, the rafters' ends under the eaves, and gutters with their
+# downpipes. `across` lays one along +X instead, from x and between y and y+w.
 def hall(w,l,e,r,z) = alongy(gable(0,w,e,r,z),0,l)
-def hallroof(w,l,e,r,o) = alongy(sheeting(0,w,e,r,o,0.02,0.07),-o,l+o)
-def hallribs(w,l,e,r,o,p) = union([alongy(sheeting(0,w,e,r,o,0.07,0.05),0.2-o+i*p,0.24-o+i*p) for i in range((l+2*o-0.2)//p)]+[block(w/2-0.15,w/2+0.15,-o,l+o,r+0.05,r+0.13)])
+def hallroof(w,l,e,r,o) = alongy(sheeting(0,w,e,r,o,0.02,0.09),-o,l+o)
+def hallridge(w,l,r,o) = alongy([(w/2-0.2,r+0.04),(w/2+0.2,r+0.04),(w/2+0.2,r+0.09),(w/2,r+0.16),(w/2-0.2,r+0.09)],-o-0.02,l+o+0.02)
 def corner(x,y,z0,z1) = block(x-0.08,x+0.08,y-0.08,y+0.08,z0,z1)
-def eave(x,y0,y1,z) = block(x-0.05,x+0.05,y0,y1,z-0.1,z+0.05)
-def halltrims(w,l,e,r,o) = union([alongy(sheeting(0,w,e,r,o+0.02,-0.14,0.16),-o-0.06,-o), alongy(sheeting(0,w,e,r,o+0.02,-0.14,0.16),l+o,l+o+0.06), eave(-o-0.05,-o-0.06,l+o+0.06,e-o*slope(0,w,e,r)), eave(w+o+0.05,-o-0.06,l+o+0.06,e-o*slope(0,w,e,r)), corner(0,0,0.2,e), corner(w,0,0.2,e), corner(0,l,0.2,e), corner(w,l,0.2,e)])
-def girdle(w,l,z) = block(-0.014,w+0.014,-0.014,l+0.014,z,z+0.03)
-def hallboards(w,l,e,r,z,p) = union([girdle(w,l,z+i*p) for i in range(1,(e-z)//p+1)]+[block((i*p)/slope(0,w,e,r)+0.1,w-(i*p)/slope(0,w,e,r)-0.1,-0.014,l+0.014,e+i*p,e+i*p+0.03) for i in range(1,(r-e)//p)])
+def eave(x,y0,y1,z) = block(x-0.04,x+0.04,y0,y1,z-0.17,z+0.05)
+def halltrims(w,l,e,r,o) = union([alongy(sheeting(0,w,e,r,o+0.02,-0.2,0.25),-o-0.06,-o), alongy(sheeting(0,w,e,r,o+0.02,-0.2,0.25),l+o,l+o+0.06), eave(-o-0.04,-o-0.06,l+o+0.06,e-o*slope(0,w,e,r)), eave(w+o+0.04,-o-0.06,l+o+0.06,e-o*slope(0,w,e,r)), corner(0,0,0.2,e), corner(w,0,0.2,e), corner(0,l,0.2,e), corner(w,l,0.2,e)])
+def rafter(w,e,r,o) = [(-o,e-o*slope(0,w,e,r)-0.13),(0.05,e-0.13),(0.05,e+0.03),(-o,e-o*slope(0,w,e,r)+0.03)]
+def hallrafters(w,l,e,r,o) = union([alongy(rafter(w,e,r,o),y,y+0.07) for y in [0.4+i*0.9 for i in range((l-0.3)//0.9)]]+[alongy(rafter(w,e,r,o),y,y+0.07) | mirror(x) | move(w,0,0) for y in [0.4+i*0.9 for i in range((l-0.3)//0.9)]])
+def gutter(x,y0,y1,z,y) = union([box(0.13,y1-y0,0.1,at=(x-0.07,(y0+y1)/2,z)), tube([(x-0.07,y,z),(x-0.07,y,z-0.16)],r=0.05,segs=6)])
+def hallgutters(w,l,e,r,o) = union([gutter(-o-0.08,-o,l+o,e-o*slope(0,w,e,r)-0.02,0.3), gutter(-o-0.08,-o,l+o,e-o*slope(0,w,e,r)-0.02,0.3) | mirror(x) | move(w,0,0)]+
+  [tube([(x-0.15*s-o*s,y,e-o*slope(0,w,e,r)-0.15),(x-0.1*s,y,e-0.7-o*slope(0,w,e,r)),(x-0.1*s,y,0.3),(x-0.3*s,y,0.14)],r=0.05,segs=6) for (x,y,s) in [(0,0.3,1),(w,0.3,-1)]])
 def across(m,w,x,y) = m | rot(0,0,-90) | move(x,y+w,0)

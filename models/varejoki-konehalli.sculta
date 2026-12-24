@@ -1,23 +1,25 @@
 # uses parts/farm.sculta
 # The machine hall by Varejoki, a red gabled hall along X. Origin at the footprint's north-west corner; +X runs south, +Y towards the drive.
-# Seen from Löylyvaarantie: the north gable with its row of windows and the bare west side. The doors on the drive's side are guessed.
-def raw(m) = m | mat("raw_boards", color=(0.62,0.44,0.25), roughness=0.92)
-def grey(m) = m | mat("grey_wood", color=(0.60,0.57,0.52), roughness=0.95)
+# Seen from Löylyvaarantie: the north gable with its row of windows and the bare west side. The doors on the drive's side and the south gable are guessed.
+def raw(m) = m | mat("boards_raw", color=(0.62,0.44,0.25), roughness=0.92)
+def grey(m) = m | mat("timber_grey", color=(0.60,0.57,0.52), roughness=0.95)
 W = 11.8
 L = 26.4
 E = 3.5
 R = 5.9
 def lay(m) = across(m,W,0,0)
-walls = red(lay(hall(W,L,E,R,0.25)))
-boards = reddark(lay(hallboards(W,L,E,R,0.25,0.22)))
-plinth = concrete(block(0.04,L-0.04,0.04,W-0.04,-1.8,0.25))
+walls = redlay(lay(hall(W,L,E,R,0.25)))
+plinth = concrete(union([block(0.04,L-0.04,0.04,W-0.04,-1.8,0.25)]+[block(x-0.2,x+4.4,W,W+1.5,-1.2,0.06) for x in [3.0,9.4,16.4]]))
 roof = tin(lay(hallroof(W,L,E,R,0.65)))
-roof_ribs = tinrib(lay(hallribs(W,L,E,R,0.65,0.5)))
-trims = white(lay(halltrims(W,L,E,R,0.65)))
-frames = white(west(frame(5.6,0.8,5,0.12),0,6.2,1.3,5.6))
-panes = lit(west(pane(5.6,0.8),0,6.2,1.3,5.6))
-def leaf(x) = block(x,x+4.2,W+0.05,W+0.13,0.1,3.0)
-doors = raw(union([leaf(3.0),leaf(16.4)]))
-red_door = reddark(leaf(9.4))
-door_bars = grey(union([block(x+a,x+a+0.13,W+0.12,W+0.17,0.1,3.0) for (x,a) in [(3.0,0),(3.0,2.04),(3.0,4.07),(16.4,0),(16.4,2.04),(16.4,4.07)]] + [block(x,x+4.2,W+0.12,W+0.17,z,z+0.13) for (x,z) in [(3.0,0.1),(3.0,1.5),(3.0,2.87),(16.4,0.1),(16.4,1.5),(16.4,2.87)]] + [block(2.2,24.6,W+0.02,W+0.18,3.05,3.17)]))
-lamps = lamp(union([box(0.4,0.2,0.16,at=(8.3,W+0.14,3.3)), box(0.2,0.4,0.16,at=(-0.12,5.9,4.3))]))
+caps = tinrib(lay(hallridge(W,L,R,0.65)))
+trims = white(union([lay(halltrims(W,L,E,R,0.65)), block(-0.05,0.02,0,W,E-0.06,E+0.08), block(L-0.02,L+0.05,0,W,E-0.06,E+0.08), west(frame(5.6,0.8,5,0.12),0,6.2,1.3,5.6), west(frame(0.8,0.8,1,0.1),0,5.9,4.55,0.8), east(frame(1.4,0.8,2,0.1),L,3.2,1.5,1.4), east(surround(1.0,2.1,0.11),L,8.4,0.1,1.0)]+
+  [south(frame(1.2,0.7,2,0.1),0,x,1.6,1.2) for x in [8.2,18.2]]))
+rafters = bare(lay(hallrafters(W,L,E,R,0.65)))
+gutters = steel(union([lay(hallgutters(W,L,E,R,0.65)), cowl(9,W/2,R), cowl(19,W/2,R), east(slats(0.7,0.6),L,W/2,4.5,0.7)]))
+panes = glass(union([west(pane(5.6,0.8),0,6.2,1.3,5.6), west(pane(0.8,0.8),0,5.9,4.55,0.8), east(pane(1.4,0.8),L,3.2,1.5,1.4)]+[south(pane(1.2,0.7),0,x,1.6,1.2) for x in [8.2,18.2]]))
+def sliding(m,x) = north(m,W,x+2.1,0.1,4.2)
+doors = raw(union([sliding(doorboards(4.2,2.95),3.0), sliding(doorboards(4.2,2.95),16.4)]))
+red_doors = reddark(union([sliding(doorboards(4.2,2.95),9.4), east(doorboards(1.0,2.1),L,8.4,0.1,1.0)]))
+door_bars = grey(union([sliding(doorbars(4.2,2.95,2),x) for x in [3.0,9.4,16.4]]))
+rails = dark(union([sliding(doorrail(4.2,2.95,2),x) for x in [3.0,9.4,16.4]]+[north(bracket(),W,8.3,3.25,0), west(bracket(),0,5.9,4.2,0)]))
+lamps = lamp(union([north(bulb(),W,8.3,3.25,0), west(bulb(),0,5.9,4.2,0)]))

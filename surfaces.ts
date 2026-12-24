@@ -180,7 +180,11 @@ for(const median of medians)mark(median,kerb)
 for(const area of sportsPaving)mark(area,pavement)
 for(const area of sportsGravel)mark(area,loose)
 for(const area of sportsGrass)mark(area,grass)
-for(const building of town.buildings)if(!roofs.has(building[1]))raise(building[2],roofHeights.get(building[1])??plan(building).top)
+for(const building of town.buildings)if(!roofs.has(building[1])){
+  const {solid:walls,top,port}=plan(building)
+  raise(port?walls:building[2],roofHeights.get(building[1])??top)
+  if(port)mark(port.corners,loose)
+}
 for(const footprint of town.churches)raise(footprint,churchHeight)
 
 for(const {line,width,height} of streamRails)fence(line,height,width)

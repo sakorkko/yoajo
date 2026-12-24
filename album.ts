@@ -49,7 +49,7 @@ async function asPng(blob:Blob){
 /** Fills the menu's section with the pictures. What it returns shows a new one beside the road and keeps it. */
 export function createAlbum(){
   const el=(id:string)=>document.getElementById(id)!
-  const section=el('shots'),list=section.querySelector('.panel')!,large=document.createElement('dialog'),urls=new Map<number,string>()
+  const section=el('shots'),list=section.querySelector('div')!,large=document.createElement('dialog'),urls=new Map<number,string>()
   large.id='shot'
   large.innerHTML='<img alt=""><div><button data-i18n="share"></button><button data-i18n="remove"></button><button data-i18n="dismiss" autofocus></button></div>'
   document.body.append(large);apply(large)

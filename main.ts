@@ -3,7 +3,7 @@ import {fail,finish,loaded,onLeave,picked,reached,trouble,within} from './loadin
 import {breathe} from './pace.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
-import {loadCar,models} from './models.js'
+import {animalPart,loadCar,models} from './models.js'
 import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,footing,onDeck,onVerge} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setThick,setWinter,snow,thick,winter} from './season.js'
@@ -77,7 +77,8 @@ import {lock,ownRide,shut,startOver} from './garage.js'
 import {change,keep,kept,mode as playing,whenPicked} from './saves.js'
 import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
-import {addReindeer,addSmoke} from './nightlife.js'
+import {addAnimals} from './animalModel.js'
+import {addSmoke} from './nightlife.js'
 import {buildingLights,lighting,shine} from './lights.js'
 import {Lamplight} from './lamplight.js'
 import {atmosphere,pickWeather,pickedWeather,weatherKinds,windSpeed} from './atmosphere.js'
@@ -335,7 +336,7 @@ function draw(){
 await loaded('adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
-const herd=addReindeer(scene,models.reindeer),townspeople=addPeople(scene,models['kick-sled'])
+const herd=addAnimals(scene,{reindeer:animalPart('reindeer'),moose:animalPart('moose')}),townspeople=addPeople(scene,models['kick-sled'])
 const eggs=addEggs(scene,models,move)
 // The trials' gates and ghost and the speed cameras' flash come after this: they stay lit by day.
 fadeAll(scene,burning())
@@ -696,7 +697,7 @@ function ensurePhoto(){
   return photoLoad??=import('./photo.js').then(m=>(photoMode=m.createPhoto({
     canvas:world,camera,renderer,hud:el('hud'),groundHeight:snowTop,
     anchor:()=>walker.active?walker.pos:v.pos,
-    render:draw,
+    render(){draw();if(herd.framed(camera))win('moose')},
     close:()=>mode.show(),
   })))
 }
@@ -1424,14 +1425,13 @@ function render(dt:number){
       p.leave(p.pos,p.angle)
       p.model?.group.position.copy(p.pos)
     }
-    // Traffic stops for whoever is on the road, reindeer too.
-    const out=[...townspeople.crossing,...herd.deer]
+    // Traffic stops for whoever is on the road, animals too.
+    const out=[...townspeople.crossing,...herd.animals]
     if(posing){
       if(gliding)orbit+=dt*.06
       if(!asleep)for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         drivers.step(step,v,nearest,walker.active?walker.pos:undefined,out,left)
-        herd.step(step,v,nearest)
       }
     }else if(walker.active){
       radarScale=NEAR
@@ -1452,13 +1452,13 @@ function render(dt:number){
         travelled+=drive(step,input)
         if(asleep)continue
         drivers.step(step,v,nearest,undefined,out,left)
-        herd.step(step,v,nearest)
       }
       driven=v.pro?felt.wheel*dt:travelled
       engine=v.ride.engine(v,input)
       hud(engine,dt)
       if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
     }
+    if(!asleep)herd.update(dt,v,walker.active?walker.pos:undefined,drivers.cars,{camera,horn:doing.honking,quiet:!!trial.target()||errand.busy||replaying})
     if(!asleep)townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars)
   }else if(!dragging)orbit+=dt*.23
   // The garage pauses a replay.

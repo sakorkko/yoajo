@@ -261,6 +261,8 @@ export function loadCar(name:CarName):Promise<Object3D>{
 }
 // Whoever drives, in parts (models/driver.mjs) that driver.ts seats and personModel.ts walks. The fourth number of a colour is its roughness, 0 where it shines by itself.
 const driver=glb('driver')
+// Those that walk the roads (models/animals.mjs), each in one piece, which animalModel.ts moves.
+const animals=glb('animals')
 const startCar=({coupe:'r32',w124:'w124',felicia:'felicia',skidoo:'skidoo',lynx:'lynx',tractor:'tractor',worksled:'parked-snowmobile'} as Partial<Record<GarageName,CarName>>)[ownRide()]
 if(startCar)void loadCar(startCar)
 // These stay as they are: vehicles, and what is towed.
@@ -336,5 +338,12 @@ export function driverPart(name:DriverPart,left=false){
     pbr[i*2]=lit?.12:rough
   }
   return g.setAttribute('color',new Float32BufferAttribute(color,3)).setAttribute('pbr',new Float32BufferAttribute(pbr,2)).setAttribute('glow',new Float32BufferAttribute(glow,3))
+}
+const {scene:beasts}=await animals
+beasts.updateMatrixWorld()
+/** An animal of the roads. The fourth number of its colours says what is what on it. */
+export function animalPart(name:'reindeer'|'moose'){
+  const {geometry,matrixWorld}=beasts.getObjectByName(name) as Mesh<BufferGeometry>,{color}=geometry.attributes
+  return unpack(geometry,matrixWorld).setAttribute('color',new Float32BufferAttribute(Float32Array.from({length:color.count*4},(_,i)=>color.getComponent(i>>2,i&3)),4))
 }
 await loaded('surveying')

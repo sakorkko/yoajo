@@ -44,7 +44,7 @@ export const strike=(metres:number,bearing:number)=>start(metres,bearing)
 
 export function createLightning(scene:T.Scene,renderer:T.WebGPURenderer){
   const {geometry,starts}=shapes(),towards=uniform(new T.Vector3(0,0,-1)),metres=uniform(1000),glow=uniform(0),mirror=uniform(1)
-  const material=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending,side:T.DoubleSide})
+  const material=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending,side:T.DoubleSide,forceSinglePass:true})
   const p=attribute<'vec3'>('position','vec3'),s=attribute<'vec4'>('side','vec4'),right=vec3(towards.z.negate(),0,towards.x)
   const spot=towards.mul(metres).add(right.mul(p.x.mul(mirror).mul(BASE))).add(vec3(0,p.y.mul(BASE).sub(25),0))
   // The same width on the screen near and far.

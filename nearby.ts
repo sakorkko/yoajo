@@ -6,27 +6,58 @@ const plots:Plot[]=[],samples:Plot[]=[]
 /** Leaves pieces of one kind to be built later, but for the first, which is built at once so that its shaders are ready: it should have all the materials that any of them has. */
 export function later([sample,...rest]:Plot[]){if(sample){samples.push(sample);plots.push(...rest)}}
 
+// Has the mesh draw nothing itself but its children. It would still cost a draw with nothing in it.
+function handOver(mesh:T.Mesh,children:T.Mesh[]){
+  for(const child of children){
+    child.castShadow=mesh.castShadow;child.receiveShadow=mesh.receiveShadow;child.renderOrder=mesh.renderOrder
+    child.matrixAutoUpdate=false
+  }
+  mesh.add(...children);mesh.layers.disableAll()
+}
+const cellOf=(x:number,z:number)=>Math.floor(x/300)*1024+Math.floor(z/300)
 // Replaces what a mesh draws with children of at most a 300 m square each, on the same vertices, so the camera can cull them.
 function split(mesh:T.Mesh){
   const {geometry}=mesh,{array}=geometry.index!,at=geometry.attributes.position,corner=new T.Vector3()
   const cells=new Map<number,{idx:number[],box:T.Box3}>()
   for(let i=0;i<array.length;i+=3){
-    const key=Math.floor(at.getX(array[i])/300)*1024+Math.floor(at.getZ(array[i])/300)
+    const key=cellOf(at.getX(array[i]),at.getZ(array[i]))
     let cell=cells.get(key)
     if(!cell)cells.set(key,cell={idx:[],box:new T.Box3()})
     for(let k=i;k<i+3;k++){cell.idx.push(array[k]);cell.box.expandByPoint(corner.fromBufferAttribute(at,array[k]))}
   }
-  for(const {idx,box} of cells.values()){
+  handOver(mesh,[...cells.values()].map(({idx,box})=>{
     const part=new T.BufferGeometry()
     part.attributes=geometry.attributes
     part.setIndex(idx)
     part.boundingBox=box;part.boundingSphere=box.getBoundingSphere(new T.Sphere())
-    const child=new T.Mesh(part,mesh.material)
-    child.castShadow=mesh.castShadow;child.receiveShadow=mesh.receiveShadow;child.renderOrder=mesh.renderOrder
-    child.matrixAutoUpdate=false
-    mesh.add(child)
+    return new T.Mesh(part,mesh.material)
+  }))
+}
+// The same for instances, which stay where they are for good.
+function deal(mesh:T.InstancedMesh){
+  const cells=new Map<number,number[]>(),{array}=mesh.instanceMatrix,colors=mesh.instanceColor?.array
+  for(let i=0;i<mesh.count;i++){
+    const key=cellOf(array[16*i+12],array[16*i+14]),cell=cells.get(key)
+    if(cell)cell.push(i);else cells.set(key,[i])
   }
-  geometry.setDrawRange(0,0)
+  handOver(mesh,[...cells.values()].map(list=>{
+    const part=new T.InstancedMesh(mesh.geometry,mesh.material,list.length)
+    list.forEach((i,n)=>part.instanceMatrix.array.set(array.subarray(16*i,16*i+16),16*n))
+    if(colors)part.instanceColor=new T.InstancedBufferAttribute(new Float32Array(list.flatMap(i=>[...colors.subarray(3*i,3*i+3)])),3)
+    return part
+  }))
+}
+/** Has the scene keep the places of what is seen only. three.js works out those of hidden rides, traffic and people as well, every frame. */
+function skipHidden(scene:T.Scene){
+  const place=(o:T.Object3D,moved:boolean)=>{
+    if(o.matrixAutoUpdate)o.updateMatrix()
+    if(o.matrixWorldNeedsUpdate||moved){
+      if(o.parent)o.matrixWorld.multiplyMatrices(o.parent.matrixWorld,o.matrix);else o.matrixWorld.copy(o.matrix)
+      o.matrixWorldNeedsUpdate=false;moved=true
+    }
+    for(const child of o.children)if(child.visible)place(child,moved);else if(moved)child.matrixWorldNeedsUpdate=true
+  }
+  scene.updateMatrixWorld=(force=false)=>place(scene,force)
 }
 
 // Takes the still meshes that are in the scene now, and what `later` was given, and returns a function that, given the
@@ -35,14 +66,18 @@ function split(mesh:T.Mesh){
 // many frames over it, with 1 so many that a picture above it glides on. Attaching leaves `visible` alone, which the seasons use.
 export function nearby(scene:T.Scene,distance:()=>number){
   let reach=distance()
-  const slack=25,ahead=350,still:{mesh:T.Mesh,parent:T.Object3D,x:number,z:number,r:number}[]=[],large:T.Mesh[]=[]
+  const slack=25,ahead=350,still:{mesh:T.Mesh,parent:T.Object3D,x:number,z:number,r:number}[]=[],large:T.Mesh[]=[],wide:T.InstancedMesh[]=[]
   const sphereOf=(m:T.Mesh)=>{
     const owner=m instanceof T.InstancedMesh?m:m.geometry
     if(!owner.boundingSphere)owner.computeBoundingSphere()
     return owner.boundingSphere!.clone().applyMatrix4(m.matrixWorld)
   }
-  scene.traverse(o=>{if(o instanceof T.Mesh&&!(o instanceof T.InstancedMesh)&&o.geometry.index&&o.frustumCulled&&!o.children.length&&!Array.isArray(o.material)&&sphereOf(o).radius>600)large.push(o)})
-  large.forEach(split)
+  scene.traverse(o=>{
+    if(!(o instanceof T.Mesh)||!o.frustumCulled||o.children.length||Array.isArray(o.material))return
+    if(o instanceof T.InstancedMesh){if(sphereOf(o).radius>600&&!Object.values(o.geometry.attributes).some(a=>a instanceof T.InstancedBufferAttribute))wide.push(o)}
+    else if(o.geometry.index&&sphereOf(o).radius>600)large.push(o)
+  })
+  large.forEach(split);wide.forEach(deal)
   scene.updateMatrixWorld(true)
   const keep=(mesh:T.Mesh,parent:T.Object3D)=>{
     const {center,radius}=sphereOf(mesh)
@@ -57,6 +92,7 @@ export function nearby(scene:T.Scene,distance:()=>number){
     finish(plot,step.value)
     plot.parent.add(...step.value)
   }
+  skipHidden(scene)
   // What is still to be built, what of it is near, the nearest first, and those that were begun.
   let queue:Plot[]=[]
   const unbuilt=new Set(plots),works=new Map<Plot,ReturnType<Plot['build']>>()

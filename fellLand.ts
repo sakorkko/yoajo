@@ -133,7 +133,7 @@ export function addFellLand(scene:T.Object3D,land:Land,snow:Pick<ReturnType<type
     height,lookAt,roadAt,packedAt,
     update(camera:T.PerspectiveCamera){
       const {position:eye}=camera
-      reach.value=graphics.view==='short'?1.7:2.6
+      reach.value={near:1.3,short:1.7,full:2.6}[graphics.view]
       aloft.value=Math.max(0,eye.y-fellHeight(eye.x,eye.z))
       camera.updateMatrixWorld()
       view.setFromProjectionMatrix(into.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),T.WebGPUCoordinateSystem,camera.reversedDepth)

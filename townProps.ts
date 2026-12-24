@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paint, heading, junctions, point, centre, centreSpan, crossings, island, kerbOffset, outer, rural, ringEnd, ring, arms, polar, splitterWidth } from './stage.js'
 import { altitude } from './elevation.js'
 import { drop } from './levels.js'
+import { merged, type Part } from './merge.js'
 import { boxAlong, type Solid } from './collide.js'
 import { groundHeight, onGrass } from './surfaces.js'
 import { bridgeHeight } from './bridge.js'
@@ -341,7 +342,7 @@ export const shelterSolids = shelters.map(([x, z, yaw]): Solid => [
 export type Furniture = { streetLamps: StreetLamp[], guardRails: GuardRail[], power: Pylon[], mailboxes: Mailboxes[] }
 export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLamps, guardRails, power, mailboxes }: Furniture) {
   const lamps: THREE.Vector3[]=[]
-  const led = new THREE.MeshBasicMaterial({color:0xfff0d7})
+  const led = new THREE.MeshBasicMaterial({color:0xfff0d7,vertexColors:true})
   const box = new THREE.BoxGeometry(1, 1, 1)
   const tube = new THREE.CylinderGeometry(0.5, 0.5, 1, 9)
   const post = new THREE.CylinderGeometry(0.29, 0.5, 1, 10)
@@ -352,12 +353,14 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
   const bell = new THREE.LatheGeometry([[0.26, 0], [0.22, 0.1], [0.1, 0.2], [0.04, 0.25], [0, 0.26]].map(([x, y]) => new THREE.Vector2(x, y)), 14)
   const wave = [[0, -0.155], [0.075, -0.11], [0.075, -0.06], [0, -0.015], [0, 0.015], [0.075, 0.06], [0.075, 0.11], [0, 0.155]]
   const rail = new THREE.ExtrudeGeometry(new THREE.Shape([...wave, ...wave.map(([x, y]) => [x - 0.02, y]).reverse()].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5)
-  const structure = new THREE.MeshStandardMaterial({ roughness: 0.73, metalness: 0.13 })
+  const structure = new THREE.MeshStandardMaterial({ roughness: 0.73, metalness: 0.13, vertexColors: true })
   const zebra = rinse(new THREE.MeshStandardNodeMaterial({ map: stripePaint(), alphaTest: 0.41, roughness: 0.94 }))
   const solid = new Set([structure, ...[...models.bench, ...models['kmarket-lot'], ...models['litter-bin'], ...models.ornament, ...models.radiomasto, ...models.venesatama].map(p => p.material)])
   const white = new THREE.Color()
   const dummy = new THREE.Object3D()
   const batches = new Map<string, { geometry: THREE.BufferGeometry, material: THREE.Material, poses: [THREE.Matrix4, number][] }>()
+  // What is built of blocks and tubes is one mesh for each part of the town.
+  const plain = new Map<string, { material: THREE.Material, parts: Part[] }>()
   let origin = new THREE.Vector3(), yaw = 0, chunk: number | string = 0
   let seed = 75
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -369,6 +372,12 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     dummy.rotation.set(tilt, yaw + turn, 0, 'YXZ')
     dummy.scale.set(width, height, depth)
     dummy.updateMatrix()
+    if (material === structure || material === led) {
+      const key = `${chunk} ${material.id}`
+      if (!plain.has(key)) plain.set(key, { material, parts: [] })
+      plain.get(key)!.parts.push({ geometry, matrix: dummy.matrix.clone(), color })
+      return
+    }
     const key = `${chunk} ${geometry.id} ${material.id}`
     if (!batches.has(key)) batches.set(key, { geometry, material, poses: [] })
     batches.get(key)!.poses.push([dummy.matrix.clone(), color])
@@ -683,6 +692,12 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     scene.add(mesh)
   }
   addFlags(scene, models)
+  for (const { material, parts } of plain.values()) {
+    const mesh = new THREE.Mesh(merged(parts), material)
+    mesh.castShadow = solid.has(material)
+    mesh.receiveShadow = true
+    scene.add(mesh)
+  }
   for (const [key, { geometry, material, poses }] of batches) {
     const mesh = new THREE.InstancedMesh(geometry, material, poses.length)
     if (key.startsWith('boats ')) only(mesh, false, 2.5)

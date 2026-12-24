@@ -27,10 +27,10 @@ test('snow lies deep on open land, not on roads, ice or in summer',()=>{
 
 test('a track stays pressed, beside another, and is never raised',()=>{
   const {x,z}=at,before=fallen(x+5,z)
-  press(x,z,x+10,z,.4,.2);press(x,z+.8,x+10,z+.8,.17,.1)
+  press(x,z,x+10,z,.4,.2);press(x,z+1,x+10,z+1,.17,.1)
   expect(depthAt(x+5,z)).toBeCloseTo(.2,1)
-  expect(depthAt(x+5,z+.8)).toBeCloseTo(.1,1)
-  expect(depthAt(x+5,z+.45)).toBeCloseTo(fallen(x+5,z+.45),2)
+  expect(depthAt(x+5,z+1)).toBeCloseTo(.1,1)
+  expect(depthAt(x+5,z+.55)).toBeCloseTo(fallen(x+5,z+.55),2)
   press(x,z,x+10,z,.4,.4)
   expect(depthAt(x+5,z)).toBeCloseTo(.2,1)
   expect(fallen(x+5,z)).toBe(before)
@@ -68,4 +68,14 @@ test('a sled runs in the snow, and shallower and faster on a trail it has packed
   }
   expect(runs[9].sink).toBeLessThan(runs[0].sink/2)
   expect(runs[9].speed).toBeGreaterThan(runs[0].speed*1.05)
+})
+
+test('a strip pressed in uneven steps is as even as one pressed at once',()=>{
+  const {x,z}=at,dx=6,dz=1.9,to=(t:number)=>[x+dx*t,z+dz*t] as const,left=(t:number)=>.35-.2*t
+  const across=()=>Array.from({length:400},(_,n)=>{const [u,v]=to(.1+.8*Math.floor(n/8)/50),o=(n%8-4)*.06;return depthAt(u-o*.3,v+o)})
+  press(...to(0),...to(1),.21,left(1),undefined,0,left(0))
+  const once=across();smoothOver()
+  const steps=[0,.03,.05,.3,.33,.7,.72,1]
+  for(let n=1;n<steps.length;n++)press(...to(steps[n-1]),...to(steps[n]),.21,left(steps[n]),undefined,0,left(steps[n-1]))
+  across().forEach((deep,n)=>expect(Math.abs(deep-once[n])).toBeLessThan(.03))
 })

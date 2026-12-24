@@ -27,7 +27,7 @@ export function createWindborne(scene:T.Scene,roofs:[x:number,y:number,z:number]
   const seed=(n:number)=>hash(instanceIndex.add(n*7919)),box=vec3(46,9,46),middle=vec3(cameraPosition.x,floor.add(4.5),cameraPosition.z)
   // Where the wind has taken a thing that drifts for ever in a box round the camera and over the ground.
   const flying=(pace:T.Node<'float'>,flutter:T.Node<'vec3'>)=>mod(vec3(seed(1),seed(2),seed(3)).mul(box).add(vec3(blown.mul(pace),0,0)).add(flutter).sub(middle),box).sub(box.mul(.5)).add(middle)
-  const leaf=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide})
+  const leaf=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true})
   {
     const t=time.mul(seed(4).mul(2).add(2.2)).add(seed(5).mul(40))
     const at=flying(seed(4).mul(.4).add(.55),vec3(sin(t.mul(.7)),sin(t.mul(.9)).mul(.7).sub(time.mul(.35)),cos(t.mul(.6)).mul(1.4)))
@@ -61,7 +61,7 @@ export function createWindborne(scene:T.Scene,roofs:[x:number,y:number,z:number]
     }
   })
 
-  const snakes=ring(SNAKES),strip=new T.PlaneGeometry(1,1,7,1),snake=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide})
+  const snakes=ring(SNAKES),strip=new T.PlaneGeometry(1,1,7,1),snake=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true})
   {
     const x=strip.attributes.position,weigh=(from:number)=>Float32Array.from({length:x.count*4},(_,i)=>+(Math.round((x.getX(i>>2)+.5)*7)===from+i%4))
     strip.setAttribute('low',new T.BufferAttribute(weigh(0),4));strip.setAttribute('high',new T.BufferAttribute(weigh(4),4))

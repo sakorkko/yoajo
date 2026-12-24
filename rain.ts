@@ -113,7 +113,7 @@ export function createRain(scene:T.Scene,streetLamps:T.Vector3[],rear:T.PointLig
     scene.add(mesh)
     return {mesh,quad}
   }
-  const clear=()=>new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,fog:false})
+  const clear=()=>new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,fog:false})
   const corner=positionGeometry.xy
 
   // Streaks. Every other one stays close to the camera, the rest fill a box further out and stand for more drops each.

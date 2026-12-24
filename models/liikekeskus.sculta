@@ -1,10 +1,11 @@
+# uses parts/fittings.sculta
 # Liikekeskus shopping arcade (Keskustie 90: Kampaamo Pirkko & Nuorkka). Origin at NW corner, +X south along west front, +Y east; front faces -Y to Keskustie.
 # Rendered ground sits near z -0.04 at NW, -0.34 at SW, -0.73 at Nuorkka SW, -0.96 at SE and -0.05 at NE.
 def logs(m) = m | mat("logs", color=(0.29,0.31,0.333), roughness=0.85)
 def groove(m) = m | mat("log_gaps", color=(0.16,0.17,0.18), roughness=0.9)
-def trim(m) = m | mat("eaves", color=(0.243,0.259,0.275), roughness=0.75)
+def trim(m) = m | mat("planks_eaves", color=(0.243,0.259,0.275), roughness=0.75)
 def brown(m) = m | mat("brackets", color=(0.29,0.20,0.16), roughness=0.82)
-def roofing(m) = m | mat("roof", color=(0.42,0.357,0.322), roughness=0.8)
+def roofing(m) = m | mat("felt", color=(0.4,0.335,0.3), roughness=0.8)
 def concrete(m) = m | mat("concrete", color=(0.66,0.65,0.62), roughness=0.9)
 def paver(m) = m | mat("paver_red", color=(0.56,0.36,0.32), roughness=0.92)
 def glass(m) = m | mat("glass", color=(0.184,0.227,0.251), emissive=(0.03,0.04,0.045), roughness=0.15)
@@ -12,7 +13,7 @@ def lit(m) = m | mat("lit", color=(0.93,0.86,0.7), emissive=(0.58,0.47,0.29), ro
 def warm_red(m) = m | mat("poster_red", color=(0.74,0.33,0.24), emissive=(0.26,0.10,0.06), roughness=0.55)
 def frame(m) = m | mat("frames", color=(0.424,0.451,0.471), roughness=0.5)
 def timber(m) = m | mat("timber", color=(0.58,0.34,0.20), roughness=0.65)
-def weathered(m) = m | mat("weathered", color=(0.44,0.43,0.41), roughness=0.88)
+def weathered(m) = m | mat("timber_weathered", color=(0.44,0.43,0.41), roughness=0.88)
 def lamp(m) = m | mat("light", color=(1,0.99,0.94), emissive=(1,0.94,0.81))
 def panel(m) = m | mat("sign_white", color=(0.93,0.93,0.918), emissive=(0.55,0.55,0.53), roughness=0.5)
 def ink(m) = m | mat("sign_ink", color=(0.18,0.20,0.22), roughness=0.5)
@@ -40,14 +41,6 @@ plinth = concrete(union([
 walls = logs(union([
   extrude2d([(0,0),(0,37.55),(7.8,37.55),(7.8,46.7),(25.3,46.7),(25.3,0)],0.05,3.2) | cut(_corner),
   extrude2d([(25.3,29.1),(25.3,46.7),(39.9,46.7),(39.9,29.1)],-0.52,3.2)
-]))
-grooves = groove(union([
-  box(22,0.04,0.05,at=[(14.3,-0.01,0.25+i*0.21) for i in range(14)]),
-  box(0.04,34.3,0.05,at=[(-0.01,20.4,0.25+i*0.21) for i in range(14)]),
-  box(0.04,29,0.05,at=[(25.31,14.5,0.25+i*0.21) for i in range(14)]),
-  box(14.6,0.04,0.05,at=[(32.6,29.09,0.25+i*0.21) for i in range(14)]),
-  box(0.04,17.6,0.05,at=[(39.91,37.9,1.88+i*0.21) for i in range(6)]),
-  box(32.1,0.04,0.05,at=[(23.85,46.71,-0.35+i*0.21) for i in range(16)])
 ]))
 
 # Deep flat eaves 2 m out all round, white fascia trim on south/east eaves, raised tier over west range.
@@ -289,3 +282,14 @@ bench = timber(box(2.4,0.4,0.06,at=(17,-4.6,-0.1)))
 stop_pole = metal(cyl(0.04,3.4,segs=8,at=(20,-11.9,0.8)))
 stop_plate = yellow(box(0.6,0.04,0.6,at=(20,-11.95,2.2)))
 stop_bus = ink(box(0.4,0.06,0.22,at=(20,-11.96,2.2)))
+# Posts under the beams split the log walls into bays, as along the car park; the narrow windows there stand in grey frames, with small grilles between.
+wall_posts = trim(union([box(0.12,0.3,3,at=[(-0.05,4+i*3.5,1.5) for i in range(10)]), box(0.3,0.12,3.7,at=[(14.5+i*6.3,46.75,1.2) for i in range(2)])]))
+_north = [(-6.28-i*3.5,0.56,0.6,2.2) for i in range(9)]
+north_frames = frame(onto(union([fit_frames(_north,0), fit_sills(_north), fit_box(-9.8,-9.76,-0.1,0,1,2)]),0,0,-90))
+grilles = metal(union([onto(fit_louvre(u,0.4,1.7,2),0,0,-90) for u in [-8.4,-18.9,-29.4]] + [onto(fit_louvre(u,0.9,1.4,2.1),0,46.7,180) for u in [-18.6,-31.6]] + [onto(fit_cabinet(-26.2,0.4,0.7,1),0,46.7,180), onto(fit_pump(-17.2,0.1),0,46.7,180), onto(fit_louvre(9.3,0.7,2.2,2.8),39.9,0,90) | move(0,28,0)]))
+pump_fan = trim(onto(fit_fan(-17.2,0.1),0,46.7,180))
+east_frames = frame(onto(union([fit_frames([(-24.85,2.1,0.12,1.92)],0.5), fit_sills([(-24.85,2.1,0.12,1.92)]), fit_frames([(-34.52,0.85,0.7,1.6)],0), fit_frames([(-29.58,1.15,-0.34,1.7)],0)]),0,46.7,180))
+# The eaves' drip edges, gutters and pipes, a rail over the walk along Keskustie, and the roof's domes, vents and twin flues from the aerial photo.
+gutters = trim(union([box(36.1,0.06,0.09,at=(23.85,48.77,3.36)), box(0.06,41.55,0.09,at=(-2.03,18.77,3.36)), box(29.3,0.06,0.09,at=(12.65,-2.03,3.36)), box(0.06,41.5,0.1,at=[(-2.03,18.75,3.93),(12.03,18.75,3.93)]), box(14,0.06,0.1,at=[(5,-2.03,3.93),(5,39.53,3.93)])]))
+roof_domes = white(sphere(0.55,segs=12,rings=6,at=[(6,12.6,5),(6,25,5),(19.4,18.6,5.2),(17,38,5),(24,42,4.2),(33,42,4.2)]))
+roof_metal = metal(union([roof_vent([(9,9,5.9),(17.4,28.6,5.6),(21,37.2,5.2),(28,39,5.1),(35,37.8,4.8)],0.6,0.14), roof_flue([(16.6,10.4,5.9),(26.6,36.4,5)],0.9,0.8)]))

@@ -1,11 +1,11 @@
 # Dark charcoal hexagonal grill hut (grillikota) on Kolhikontie (building 242).
 # Origin at footprint v0 (985.4, -822.2), +Y along v0->v1 (2.72 m), +X across (3.16 m); centre at (1.575, 1.362).
 # Camera from Kolhikontie sits ~43 deg (+X,+Y) in local coords, facing the wide window facet (normal 49 deg).
-def log_dark(m) = m | mat("log_dark", color=(0.14,0.155,0.17), roughness=0.90)
+def log_dark(m) = m | mat("timber_dark", color=(0.14,0.155,0.17), roughness=0.90)
 def log_trim(m) = m | mat("log_trim", color=(0.095,0.105,0.12), roughness=0.92)
 def roof_felt(m) = m | mat("roof_felt", color=(0.12,0.13,0.145), roughness=0.84)
 def plinth(m) = m | mat("plinth", color=(0.18,0.185,0.19), roughness=0.95)
-def pine(m) = m | mat("pine", color=(0.66,0.56,0.40), roughness=0.78)
+def pine(m) = m | mat("timber_pine", color=(0.66,0.56,0.40), roughness=0.78)
 def pine_dark(m) = m | mat("pine_dark", color=(0.48,0.39,0.27), roughness=0.84)
 def glass(m) = m | mat("glass", color=(0.12,0.145,0.165), emissive=(0.012,0.016,0.02), roughness=0.16)
 def hood_mat(m) = m | mat("hood", color=(0.12,0.13,0.145), roughness=0.70, metallic=0.18)

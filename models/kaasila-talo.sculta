@@ -1,10 +1,9 @@
 # uses parts/farm.sculta
 # The farm's yellow one-and-a-half-storey house on Kaasilantie, red roof. Origin at the footprint's corner by the porch gable; +X towards the river, +Y along the yard side.
 # Seen from Itäpuolentie: the yard side with its gabled bay, door and windows, the roof and chimney. The two ends and the river side are guessed.
-def yellow(m) = m | mat("yellow", color=(0.86,0.77,0.44), roughness=0.9)
-def yellowdark(m) = m | mat("yellow_battens", color=(0.76,0.67,0.36), roughness=0.9)
-def roofing(m) = m | mat("roof", color=(0.76,0.16,0.12), roughness=0.55, metallic=0.1)
-def ribs(m) = m | mat("roof_ribs", color=(0.62,0.12,0.09), roughness=0.55, metallic=0.1)
+def yellow(m) = m | mat("boards_yellow", color=(0.86,0.77,0.44), roughness=0.9)
+def roofing(m) = m | mat("seam_red", color=(0.76,0.16,0.12), roughness=0.55, metallic=0.1)
+def ribs(m) = m | mat("steel_red", color=(0.62,0.12,0.09), roughness=0.55, metallic=0.1)
 def door(m) = m | mat("door", color=(0.55,0.68,0.74), roughness=0.7)
 
 # Main walls X 0.5..8.45, Y -8.8..6.6; the bay's X -1.4..0.5, Y -5.4..-0.5.
@@ -19,31 +18,23 @@ D = -0.5
 F = 4.3
 Q = 6.15
 walls = yellow(union([alongy(gable(A,B,E,R,0.45),S,N), alongx(gable(C,D,F,Q,0.45),-1.4,3.0)]))
-def ridge(x,y,z0,z1) = block(x-0.022,x+0.022,y-0.022,y+0.022,z0,z1)
-def endrow(y) = union([ridge(A+0.2+i*0.3,y,0.45,rise(A,B,E,R,A+0.2+i*0.3)-0.02) for i in range(26)])
-battens = yellowdark(union(
-  [endrow(S),endrow(N)] +
-  [ridge(A,0.0+i*0.3,0.45,E) for i in range(22)] + [ridge(A,S+0.2+i*0.3,0.45,E) for i in range(11)] + [ridge(B,S+0.2+i*0.3,0.45,E) for i in range(51)] +
-  [ridge(-1.4,C+0.2+i*0.3,0.45,rise(C,D,F,Q,C+0.2+i*0.3)-0.02) for i in range(16)] +
-  [ridge(-1.25+i*0.3,C,0.45,F) for i in range(6)] + [ridge(-1.25+i*0.3,D,0.45,F) for i in range(6)]))
 plinth = concrete(union([block(A+0.04,B-0.04,S+0.04,N-0.04,-0.8,0.45), block(-1.36,1,C+0.04,D-0.04,-0.8,0.45)]))
 
-roof = roofing(union([alongy(sheeting(A,B,E,R,0.5,0.02,0.07),S-0.45,N+0.45), alongx(sheeting(C,D,F,Q,0.5,0.02,0.07),-1.9,3.0)]))
+roof = roofing(union([alongy(sheeting(A,B,E,R,0.5,0.02,0.09),S-0.45,N+0.45), alongx(sheeting(C,D,F,Q,0.5,0.02,0.09),-1.9,3.0)]))
+caps = ribs(union([block((A+B)/2-0.15,(A+B)/2+0.15,S-0.47,N+0.47,R+0.06,R+0.15), block(-1.92,2.8,(C+D)/2-0.15,(C+D)/2+0.15,Q+0.06,Q+0.15)]))
+def main(m) = m | move(A,S,0)
+_front = block(-1,A+0.2,C-0.6,D+0.6,0,9)
+rafters = white(union([main(hallrafters(B-A,N-S,E,R,0.5)) | cut(_front)]))
+eave_gutters = white(main(hallgutters(B-A,N-S,E,R,0.4)) | cut(_front))
+vents = steel(union([south(slats(0.4,0.3),S,4.48,6.3,0.4), north(slats(0.4,0.3),N,4.48,6.3,0.4)]))
 # The main roof's ribs give way to the bay's roof between its valleys.
-_half = sheeting(A,B,E,R,0.5,0.07,0.045)
-_bay = alongx([(C-0.5,0),(D+0.5,0),(D+0.5,F-0.35),((C+D)/2,Q+0.12),(C-0.5,F-0.35)],-3,3.2)
-roof_ribs = ribs(union(
-  [alongy(_half,S-0.25+i*0.4,S-0.21+i*0.4) for i in range(8)] + [alongy(_half,S-0.25+i*0.4,S-0.21+i*0.4) | cut(_bay) for i in range(8,22)] + [alongy(_half,S-0.25+i*0.4,S-0.21+i*0.4) for i in range(22,41)] +
-  [alongx(sheeting(C,D,F,Q,0.5,0.07,0.045),-1.7+i*0.4,-1.66+i*0.4) for i in range(5)] +
-  [block((A+B)/2-0.13,(A+B)/2+0.13,S-0.45,N+0.45,R+0.05,R+0.13), block(-1.9,2.8,(C+D)/2-0.13,(C+D)/2+0.13,Q+0.05,Q+0.13)]))
 _s = slope(A,B,E,R)
 _t = slope(C,D,F,Q)
 trims = white(union([
-  alongy(sheeting(A,B,E,R,0.52,-0.16,0.18),S-0.5,S-0.44), alongy(sheeting(A,B,E,R,0.52,-0.16,0.18),N+0.44,N+0.5), alongx(sheeting(C,D,F,Q,0.52,-0.16,0.18),-1.95,-1.89),
-  block(A-0.56,A-0.48,D+0.5,N+0.5,E-0.5*_s-0.12,E-0.5*_s+0.05), block(A-0.56,A-0.48,S-0.5,C-0.5,E-0.5*_s-0.12,E-0.5*_s+0.05), block(B+0.48,B+0.56,S-0.5,N+0.5,E-0.5*_s-0.12,E-0.5*_s+0.05),
-  block(-1.95,A-0.5,C-0.56,C-0.48,F-0.5*_t-0.12,F-0.5*_t+0.05), block(-1.95,A-0.5,D+0.48,D+0.56,F-0.5*_t-0.12,F-0.5*_t+0.05)] +
+  alongy(sheeting(A,B,E,R,0.52,-0.21,0.25),S-0.5,S-0.44), alongy(sheeting(A,B,E,R,0.52,-0.21,0.25),N+0.44,N+0.5), alongx(sheeting(C,D,F,Q,0.52,-0.21,0.25),-1.95,-1.89),
+  block(A-0.56,A-0.48,D+0.5,N+0.5,E-0.5*_s-0.17,E-0.5*_s+0.05), block(A-0.56,A-0.48,S-0.5,C-0.5,E-0.5*_s-0.17,E-0.5*_s+0.05), block(B+0.48,B+0.56,S-0.5,N+0.5,E-0.5*_s-0.17,E-0.5*_s+0.05),
+  block(-1.95,A-0.5,C-0.56,C-0.48,F-0.5*_t-0.17,F-0.5*_t+0.05), block(-1.95,A-0.5,D+0.48,D+0.56,F-0.5*_t-0.17,F-0.5*_t+0.05)] +
   [block(x-0.09,x+0.09,y-0.09,y+0.09,0.45,E-0.05) for (x,y) in [(A+0.06,S+0.06),(A+0.06,N-0.06),(B-0.06,S+0.06),(B-0.06,N-0.06),(-1.34,C+0.06),(-1.34,D-0.06)]]))
-gutters = white(union([tube([(A-0.55,N+0.3,E-0.5),(A-0.08,N-0.2,E-0.85),(A-0.08,N-0.2,0.1)],r=0.045,segs=6), tube([(A-0.55,S-0.3,E-0.5),(A-0.08,S+0.2,E-0.85),(A-0.08,S+0.2,0.1)],r=0.045,segs=6)]))
 
 # Windows as (y or x, sill, width, height): yard side and bay, then the river side and the ends.
 _yard = [(1.15,1.45,1.1,1.25),(-6.6,1.45,1.0,1.25)]
@@ -51,16 +42,17 @@ _bayw = [(-1.6,1.45,0.95,1.25),(-4.55,1.45,0.95,1.25)]
 _river = [(-7.0,1.45,1.3,1.25),(-3.6,1.45,1.3,1.25),(0.4,1.45,1.3,1.25),(4.2,1.45,1.3,1.25)]
 _ends = [(2.6,1.45,1.2,1.25),(6.4,1.45,1.2,1.25),(4.48,4.55,1.1,1.2)]
 frames = white(union(
-  [west(frame(w,h,2,0.1),A,y,z,w) for (y,z,w,h) in _yard] + [west(frame(w,h,2,0.1),-1.4,y,z,w) for (y,z,w,h) in _bayw] + [west(frame(0.65,1.1,1,0.1),-1.4,-2.95,3.85,0.65)] +
-  [east(frame(w,h,2,0.1),B,y,z,w) for (y,z,w,h) in _river] + [north(frame(w,h,2,0.1),N,x,z,w) for (x,z,w,h) in _ends] + [south(frame(w,h,2,0.1),S,x,z,w) for (x,z,w,h) in _ends]))
-panes_lit = lit(union([west(pane(1.1,1.25),A,1.15,1.45,1.1), west(pane(0.95,1.25),-1.4,-4.55,1.45,0.95), north(pane(1.2,1.25),N,2.6,1.45,1.2), east(pane(1.3,1.25),B,-3.6,1.45,1.3), south(pane(1.1,1.2),S,4.48,4.55,1.1)]))
-panes = glass(union([west(pane(1.0,1.25),A,-6.6,1.45,1.0), west(pane(0.95,1.25),-1.4,-1.6,1.45,0.95), west(pane(0.65,1.1),-1.4,-2.95,3.85,0.65), north(pane(1.2,1.25),N,6.4,1.45,1.2), north(pane(1.1,1.2),N,4.48,4.55,1.1)] +
-  [east(pane(1.3,1.25),B,y,1.45,1.3) for y in [-7.0,0.4,4.2]] + [south(pane(1.2,1.25),S,x,1.45,1.2) for x in [2.6,6.4]]))
+  [west(cased(w,h,2,0.1),A,y,z,w) for (y,z,w,h) in _yard] + [west(cased(w,h,2,0.1),-1.4,y,z,w) for (y,z,w,h) in _bayw] + [west(cased(0.65,1.1,1,0.1),-1.4,-2.95,3.85,0.65)] +
+  [east(cased(w,h,2,0.1),B,y,z,w) for (y,z,w,h) in _river] + [north(cased(w,h,2,0.1),N,x,z,w) for (x,z,w,h) in _ends] + [south(cased(w,h,2,0.1),S,x,z,w) for (x,z,w,h) in _ends]))
+panes_lit = lamplit(union([west(pane(1.1,1.25),A,1.15,1.45,1.1), west(pane(0.95,1.25),-1.4,-4.55,1.45,0.95), north(pane(1.2,1.25),N,2.6,1.45,1.2), east(pane(1.3,1.25),B,-3.6,1.45,1.3), south(pane(1.1,1.2),S,4.48,4.55,1.1)]))
+panes_drawn = curtain(union([west(pane(1.0,1.25),A,-6.6,1.45,1.0), east(pane(1.3,1.25),B,0.4,1.45,1.3), south(pane(1.2,1.25),S,2.6,1.45,1.2)]))
+panes = glass(union([west(pane(0.95,1.25),-1.4,-1.6,1.45,0.95), west(pane(0.65,1.1),-1.4,-2.95,3.85,0.65), north(pane(1.2,1.25),N,6.4,1.45,1.2), north(pane(1.1,1.2),N,4.48,4.55,1.1)] +
+  [east(pane(1.3,1.25),B,y,1.45,1.3) for y in [-7.0,4.2]] + [south(pane(1.2,1.25),S,x,1.45,1.2) for x in [6.4]]))
 
 # The door in its white surround, with a small canopy, steps and railings.
 front_door = door(block(-1.47,-1.40,-3.5,-2.55,0.5,2.6))
-door_glass = lit(block(-1.485,-1.46,-3.12,-2.93,1.2,2.35))
-surround = white(union([block(-1.46,-1.38,-3.68,-3.5,0.45,2.75), block(-1.46,-1.38,-2.55,-2.37,0.45,2.75), block(-1.46,-1.38,-3.68,-2.37,2.6,2.8), block(-2.35,-1.38,-3.9,-2.15,2.86,2.95)]))
+door_glass = lamplit(block(-1.485,-1.46,-3.12,-2.93,1.2,2.35))
+surround_white = white(union([block(-1.46,-1.38,-3.68,-3.5,0.45,2.75), block(-1.46,-1.38,-2.55,-2.37,0.45,2.75), block(-1.46,-1.38,-3.68,-2.37,2.6,2.8), block(-2.35,-1.38,-3.9,-2.15,2.86,2.95)]))
 steps = concrete(union([block(-2.6,-1.38,-3.9,-2.15,-0.6,0.42), block(-2.9,-2.6,-3.6,-2.45,-0.6,0.24), block(-3.2,-2.9,-3.6,-2.45,-0.6,0.06)]))
 def rail(y) = union([block(-2.58,-2.54,y,y+0.04,0.42,1.35), block(-1.5,-1.46,y,y+0.04,0.42,1.35), block(-2.58,-1.46,y,y+0.04,0.85,0.89), block(-2.58,-1.46,y,y+0.04,1.33,1.37)])
 rails = dark(union([rail(-3.88),rail(-2.21)]))

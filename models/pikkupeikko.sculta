@@ -1,10 +1,11 @@
+# uses parts/fittings.sculta
 # Pikku-Peikon Pesä daycare, Keskustie 92: a former shop. Origin at the NW corner, +X south along the shopfront, +Y east; the shopfront faces -Y onto Keskustie.
-def white(m) = m | mat("boarding", color=(0.925,0.925,0.902), roughness=0.8)
+def white(m) = m | mat("boards_white", color=(0.82,0.81,0.77), roughness=0.8)
 def brown(m) = m | mat("fascia", color=(0.231,0.165,0.133), roughness=0.75)
-def plinth_grey(m) = m | mat("plinth", color=(0.302,0.267,0.251), roughness=0.85)
-def roofing(m) = m | mat("shingle", color=(0.29,0.227,0.2), roughness=0.92)
+def plinth_grey(m) = m | mat("concrete_plinth", color=(0.302,0.267,0.251), roughness=0.85)
+def roofing(m) = m | mat("felt_shingle", color=(0.29,0.227,0.2), roughness=0.92)
 def concrete(m) = m | mat("concrete", color=(0.62,0.61,0.59), roughness=0.9)
-def glass(m) = m | mat("shop_window", color=(0.36,0.4,0.38), emissive=(0.42,0.4,0.33), roughness=0.15)
+def glass(m) = m | mat("lit_shop", color=(0.36,0.4,0.38), emissive=(0.42,0.4,0.33), roughness=0.15)
 def dark_glass(m) = m | mat("glass", color=(0.2,0.24,0.24), emissive=(0.1,0.1,0.08), roughness=0.15)
 def curtain(m) = m | mat("curtain", color=(0.886,0.761,0.29), emissive=(0.6,0.46,0.12))
 def seat(m) = m | mat("seats", color=(0.82,0.66,0.45), emissive=(0.35,0.26,0.14))
@@ -53,9 +54,31 @@ handrail = metal(union([tube([(10.2,-1.6,0.95),(10.2,-0.8,1.4),(12.4,-0.8,1.4),(
 a_board = white(union([box(0.6,0.04,0.9,at=(0,0,-0.45)) | rot(a,0,0) | move(7.4,-2.2,0.88) for a in [12,-12]]))
 boulder = mat(sphere(0.55,segs=12,rings=8) | scale(1.2,1,0.7) | move(14.8,-4.5,0.2), "boulder", color=(0.55,0.45,0.5), emissive=(0.06,0.05,0.06), roughness=0.8)
 
-# Hidden walls: plain windows and the yard door onto the play yard.
-yard_windows = glass(union([box(0.06,1.6,1.2,at=[(9.97,y,2) for y in [14,18.5]] + [(20.43,5,2)]), box(1.6,0.06,1.2,at=[(15.2,22.73,2),(5,10.73,2)])]))
-yard_door = brown(box(0.06,1,2.1,at=(20.43,16,1.4)))
+# The other walls: windows with white frames and curtains, the yard door with its hood and steps, and the back door.
+def yard(m) = onto(m,20.4,0,90)
+def road(m) = onto(m,0,10.7,-90)
+def far(m) = onto(m,20.4,22.7,180)
+def court(m) = onto(m,10,22.7,-90)
+def court_end(m) = onto(m,10,10.7,180)
+_yard = [(2.4,1.7,1.5,2.7),(5.6,1.7,1.5,2.7),(8.8,1.7,1.5,2.7),(12.4,1,1.9,2.7),(18.2,1.7,1.5,2.7)]
+_far = [(1.7,1.7,1.5,2.7),(6.6,1.7,1.5,2.7)]
+_court = [(2.2,1.7,1.5,2.7),(6,1.7,1.5,2.7)]
+_ends = [(1.6,1.7,1.5,2.7),(5.8,1.7,1.5,2.7)]
+_road = [(3.4,1.7,1.5,2.7)]
+yard_windows = dark_glass(union([yard(fit_panes(_yard)), court(fit_panes(_court))]))
+yard_curtains = union([far(fit_panes(_far)), court_end(fit_panes(_ends)), road(fit_panes(_road))]) | mat("curtain_yard", color=(0.72,0.7,0.62), roughness=0.4)
+def dress(ws) = union([fit_frames(ws), fit_sills(ws), fit_casings(ws,0.1)])
+_yard_door = [(15.5,1,0.9,3)]
+_back_door = [(9.6,1,0.9,3)]
+yard_frames = white(union([yard(dress(_yard)), far(dress(_far)), court(dress(_court)), court_end(dress(_ends)), road(dress(_road)), yard(fit_frames(_yard_door,0)), court(fit_frames(_back_door,0))]))
+yard_doors = brown(union([yard(fit_doors(_yard_door)), court(fit_doors(_back_door)), yard(fit_hood(15.5,1,3.15,1.2)), court(fit_hood(9.6,1,3.15,1))]))
+yard_steps = concrete(union([yard(fit_steps(15.5,1,0.9,4)), court(fit_steps(9.6,1,0.9,4))]))
+yard_rail = metal(yard(union([tube([(x,-0.1,1.85),(x,-0.9,1.85),(x,-1.9,1.25),(x,-1.9,0)],r=0.025,segs=6) for x in [15.2,16.8]])))
+corner_boards = brown(box(0.14,0.14,2.4,at=[(0,10.7,2.1),(10,22.7,2.1),(20.4,22.7,2.1),(20.4,0,2.1),(0,0,2.1)]))
+# Under the eave a soffit, along it the gutter and its pipes; on the roof vents, a chimney and rails against sliding snow.
+gutters = metal(union([fit_gutter(-0.6,21,4.34,0.62), road(fit_gutter(-0.6,11.3,4.34,0.6)), yard(fit_gutter(-0.6,23.3,4.34,0.6)), far(fit_gutter(-0.6,11,4.34,0.6)), court(fit_gutter(-0.6,12,4.34,0.6)), court_end(fit_gutter(0.6,10.6,4.34,0.6)), road(fit_pipe(0.2,4.25,0,0.6)), road(fit_pipe(10.4,4.25,0,0.6)), yard(fit_pipe(0.3,4.25,0,0.6)), yard(fit_pipe(22.4,4.25,0,0.6)), court(fit_pipe(0.4,4.25,0,0.6)), court_end(fit_pipe(9.6,4.25,0,0.6))]))
+roof_metal = metal(union([roof_vent([(7,5.6,6),(12.4,6.4,6),(15.6,14,6),(14.4,18,5.9)],0.5,0.12), roof_rail(0.4,20,-0.1,4.52), yard(roof_rail(1,22,-0.1,4.52)), yard(fit_louvre(20.6,0.6,2,2.5)), far(fit_cabinet(4.2,1.3)), road(fit_louvre(7.4,0.6,2,2.5))]))
+chimney = brown(roof_flue([(9.4,5.6,6),(15.2,11.6,6)],0.9,0.8))
 yard_light = lamp(box(0.1,0.3,0.1,at=(20.5,16,2.8)))
 
 # Play yard east and south of the building behind a 1.2 m white picket fence, with a sandpit and a playhouse.

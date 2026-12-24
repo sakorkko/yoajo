@@ -1,13 +1,13 @@
+# uses parts/fittings.sculta
 # Cream row house by Kolhikontie, used for both of the pair. Origin at the footprint's NW corner, +X south along the house, +Y east; the gabled porches face +Y, the screened terraces -Y.
 # Four sections step east from north to south; each carries the same gable roof, moved over with its ridge line.
 # The two sites' ground runs from z -0.6 to 0.65, so up() sets the yard at 0.35 and the plinth and posts run to z -1.2.
 def up(m) = m | move(0,0,0.35)
-def cream(m) = up(m) | mat("cream_boards", color=(0.92,0.89,0.77), roughness=0.8)
-def groove(m) = up(m) | mat("board_joints", color=(0.74,0.71,0.59), roughness=0.9)
+def cream(m) = up(m) | mat("planks_cream", color=(0.86,0.83,0.735), roughness=0.8)
 def white(m) = up(m) | mat("white", color=(0.93,0.93,0.91), roughness=0.6)
-def roofing(m) = up(m) | mat("shingles", color=(0.22,0.215,0.215), roughness=0.9)
+def roofing(m) = up(m) | mat("felt_shingle", color=(0.22,0.215,0.215), roughness=0.9)
 def concrete(m) = up(m) | mat("concrete", color=(0.55,0.54,0.52), roughness=0.9)
-def slat(m) = up(m) | mat("brown_slats", color=(0.36,0.19,0.13), roughness=0.8)
+def slat(m) = up(m) | mat("timber_brown", color=(0.34,0.215,0.155), roughness=0.8)
 def awning(m) = up(m) | mat("awning", color=(0.8,0.83,0.84), emissive=(0.02,0.021,0.022), roughness=0.4)
 def glass(m) = up(m) | mat("glass", color=(0.2,0.24,0.27), emissive=(0.025,0.03,0.035), roughness=0.15)
 def lit(m) = up(m) | mat("lit", color=(0.93,0.85,0.68), emissive=(0.66,0.52,0.32), roughness=0.3)
@@ -38,16 +38,10 @@ trim = white(union([pitch(r,0,0.2,a-0.48,a-0.36) for (a,b,r) in _sections] + [pi
   + [block(x,x+0.12,r+y,r+y+0.12,0.2,E+0.2) for (x,r,y) in [(0.16,3.2,4.72),(0.16,3.2,-4.84),(14.46,5.8,4.72),(28.96,10.2,4.72),(37.96,13,4.72),(49.42,13,4.72),(49.42,13,-4.84)]]
   + [block(a-0.01,a+0.01,r-4.8,r+4.8,0.98,1.04) for (a,b,r) in _sections] + [block(49.49,49.52,8.2,17.8,0.98,1.04)]))
 
-# Lapped boards above the rail and upright ones below, as thin joint lines on the yard walls and the two end gables.
-def laps(a,b,y) = union([block(a,b,y,y+0.008,1.2+i*0.17,1.215+i*0.17) for i in range(10)])
-def uprights(a,b,y) = union([block(a+0.2+i*0.3,a+0.215+i*0.3,y,y+0.008,0.2,0.98) for i in range((b-a-0.2)//0.3)])
-def end_laps(x,r) = union([block(x,x+0.01,r-min(4.7,(5.1-1.2-i*0.17)/S),r+min(4.7,(5.1-1.2-i*0.17)/S),1.2+i*0.17,1.215+i*0.17) for i in range(22)] + [block(x,x+0.01,r-4.6+i*0.4,r-4.585+i*0.4,0.2,0.98) for i in range(24)])
-joints = groove(union([laps(a,b,r+4.8) for (a,b,r) in _sections] + [uprights(a,b,r+4.8) for (a,b,r) in _sections] + [end_laps(0.19,3.2), end_laps(49.5,13)]))
 
 # Each porch is half a boarded store and half an open recess before the door: (store x0, x1, recess x0, x1, door x, ridge y).
 _flats = [(1.35,3.05,3.05,4.95,3.55,3.2),(9.1,10.8,10.8,13.9,11.05,3.2),(17.2,18.7,18.7,20.9,19.2,5.8),(24.1,25.8,25.8,28.7,26.05,5.8),(29.9,31.3,31.3,33.6,31.75,10.2),(44.45,46.4,42.1,44.45,43.35,13)]
 stores = cream(union([block(a,b,r+4.7,r+6.2,0.2,2.95) for (a,b,c,d,o,r) in _flats] + [along_y([(x-h+0.3,2.4),(x+h-0.3,2.4),(x+h-0.3,E+0.08),(x,porch_top(h)-0.12),(x-h+0.3,E+0.08)],r+6.12,r+6.2) for (x,h,r) in _porches]))
-store_joints = groove(union([laps(a,b,r+6.2) for (a,b,c,d,o,r) in _flats] + [uprights(a,b,r+6.2) for (a,b,c,d,o,r) in _flats]))
 store_trim = white(union([block(a-0.05,b+0.05,r+6.19,r+6.23,0.98,1.04) for (a,b,c,d,o,r) in _flats] + [block(a-0.02,a+0.1,r+6.12,r+6.23,0.2,2.9) for (a,b,c,d,o,r) in _flats] + [block(b-0.1,b+0.02,r+6.12,r+6.23,0.2,2.9) for (a,b,c,d,o,r) in _flats] + [block(c,c+0.12,r+6.08,r+6.22,0.1,2.45) for (a,b,c,d,o,r) in _flats] + [block(d-0.12,d,r+6.08,r+6.22,0.1,2.45) for (a,b,c,d,o,r) in _flats] + [block(c,d,r+6.08,r+6.22,2.36,2.48) for (a,b,c,d,o,r) in _flats]))
 store_base = concrete(union([block(a+0.02,b-0.02,r+4.7,r+6.18,-1.2,0.2) for (a,b,c,d,o,r) in _flats] + [block(c,d,r+4.7,r+6.2,-1.2,0.14) for (a,b,c,d,o,r) in _flats] + [block(o-0.1,o+1,r+6.2,r+6.6,-1.2,0) for (a,b,c,d,o,r) in _flats]))
 porch_rail = white(union([block(42.2+i*0.14,42.26+i*0.14,19.12,19.18,0.2,1.05) for i in range(8)] + [block(42.1,43.3,19.1,19.2,1.03,1.1)]))
@@ -83,3 +77,10 @@ back_lit = lit(union([block(a+2.12,a+3.88,y-0.08,y,1.02,2.18) for (a,y) in [(8,-
 # Black vent hoods along the ridges, one steel flue and the aerial.
 vents = black(union([cyl(0.1,0.75,segs=8,at=(x,y,5.45)) for (x,y) in [(0.9,3.6),(1.6,3.6),(8.3,3.6),(9.1,3.6),(16.3,6.2),(17.1,6.2),(23.6,6.2),(24.8,6.2),(31.5,10.6),(44.6,13.4)]] + [cyl(0.15,0.2,segs=8,at=(x,y,5.85)) for (x,y) in [(0.9,3.6),(1.6,3.6),(8.3,3.6),(9.1,3.6),(16.3,6.2),(17.1,6.2),(23.6,6.2),(24.8,6.2),(31.5,10.6),(44.6,13.4)]] + [cyl(0.17,1.2,segs=10,at=(41.6,13.4,5.6))]))
 mast = metal(union([tube([(34,10.2,5),(34,10.2,9.9)],r=0.035,segs=6), box(0.03,0.8,0.03,at=[(34,10.2,z) for z in [9.2,9.5,9.8]]), box(0.6,0.03,0.03,at=[(34,10.2,z) for z in [8.2,8.4]])]))
+# The steps' bare gables and the north end: windows and grilles; sills, snow rails and meter cabinets along both sides.
+sills = white(union([block(x-0.14,x+1.44,y,y+0.15,0.92,0.97) for (x,y) in _wide+_wide_lit] + [block(x-0.13,x+0.63,y,y+0.13,1.57,1.62) for (x,y) in _small] + [block(a+1.95,a+4.05,y-0.15,y,0.84,0.89) for (a,b,y) in _terraces]))
+_north = [(-5.6,1.4,1.1,2.2),(-1.6,1.4,1.1,2.2)]
+north_white = white(onto(union([fit_frames(_north), fit_sills(_north)]),0.2,0,-90))
+north_glass = glass(onto(fit_panes(_north),0.2,0,-90))
+fittings = metal(union([onto(fit_louvre(-3.5,0.6,3.9,4.5),0.2,0,-90), onto(fit_louvre(12.7,0.6,4.2,4.6),49.5,0,90)] + [roof_rail(a+0.2,b-0.4,r+5.2,E+0.32) for (a,b,r) in _sections] + [roof_rail(a+0.2,b-0.4,r-5.2,E+0.32) for (a,b,r) in _sections] + [onto(fit_cabinet(u,1.1,0.45,0.6),0,y,180) for (u,y) in [(-8,8),(-21.7,10.6),(-36.9,15),(-47.7,17.8)]] + [onto(fit_pump(u,0.45),0,y,0) for (u,y) in [(6.4,-1.6),(27.4,1)]]))
+fans = black(union([onto(fit_fan(u,0.45),0,y,0) for (u,y) in [(6.4,-1.6),(27.4,1)]]))

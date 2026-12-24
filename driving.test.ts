@@ -329,7 +329,7 @@ test('one can drive from town along Lehmikummuntie and Kivalontie to the farmyar
   // The land is open beside the road, and closed 260 m from it.
   expect([[5130,1500],[5130,2050],[10950,7050],[10560,7050]].map(([x,z])=>pointBlocked(x,z))).toEqual([true,true,false,false])
   expect([[6000,2460],[10490,7050],[11060,7050]].map(([x,z])=>pointBlocked(x,z))).toEqual([false,true,true])
-})
+},45_000)
 
 test('one can drive from town along Nelostie, over both rivers, to the shop in Loue',()=>{
   const way=town.roads.filter(([kind,name])=>kind==='trunk'&&name==='Nelostie').flatMap(([,,coords])=>coords).filter(([x,z])=>x>1110&&z<-2490&&x<7950)

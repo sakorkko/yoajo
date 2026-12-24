@@ -1,8 +1,8 @@
 # uses parts/farm.sculta
 # Machine hall on Kaasilantie: a gabled hall along Y with a lower wing out of its far side along X. Origin at the footprint's south corner by the lane.
 # Seen from Itäpuolentie: the SE gable, the lane side's sliding doors, the wing's SE side and its end. The NW sides are plain; the diesel tank and the lamp pole are assumed.
-def raw(m) = m | mat("raw_boards", color=(0.86,0.68,0.47), roughness=0.9)
-def rawgap(m) = m | mat("raw_gaps", color=(0.62,0.46,0.30), roughness=0.95)
+def raw(m) = m | mat("boards_raw", color=(0.86,0.68,0.47), roughness=0.9)
+def rawgap(m) = m | mat("timber_raw", color=(0.62,0.46,0.30), roughness=0.95)
 def tank(m) = m | mat("tank", color=(0.20,0.36,0.26), roughness=0.5)
 def pole(m) = m | mat("pole", color=(0.42,0.37,0.31), roughness=0.95)
 
@@ -18,30 +18,21 @@ W = 23.9
 F = 3.65
 Q = 6.0
 walls = red(union([alongy(gable(A,B,E,R,0.3),0.5,N), alongx(gable(C,D,F,Q,0.3),B-3,W)]))
-_g = [A+0.17+i*0.235 for i in range(43)]
-_e = [C+0.15+i*0.235 for i in range(29)]
-_front = union([block(x-0.02,x+0.02,0.455,0.52,0.3,rise(A,B,E,R,x)-0.02) for x in _g]) | cut(block(3.5,7.7,0,1,2.05,3.4))
-battens = reddark(union([_front] +
-  [block(x-0.02,x+0.02,N-0.02,N+0.045,0.3,rise(A,B,E,R,x)-0.02) for x in _g] +
-  [block(W-0.02,W+0.045,y-0.02,y+0.02,0.3,rise(C,D,F,Q,y)-0.02) for y in _e] +
-  [block(B+0.2+i*0.26,B+0.24+i*0.26,C-0.045,C+0.02,0.3,1.05) for i in range(50)] +
-  [block(B+0.2+i*0.26,B+0.24+i*0.26,C-0.045,C+0.02,2.25,F) for i in range(50)] +
-  [block(B+0.2+i*0.26,B+0.24+i*0.26,D-0.02,D+0.045,0.3,F) for i in range(50)] +
-  [block(B-0.02,B+0.045,0.7+i*0.26,0.74+i*0.26,0.3,E) for i in range(42)] +
-  [block(A-0.045,A+0.02,0.7+i*0.26,0.74+i*0.26,0.3,E) for i in range(21)] + [block(A-0.045,A+0.02,10.8+i*0.26,10.84+i*0.26,0.3,E) for i in range(20)]))
 plinth = concrete(union([block(A+0.03,B-0.03,0.53,N-0.03,-0.8,0.3), block(B-1,W-0.03,C+0.03,D-0.03,-0.8,0.3)]))
 
-roof = tin(union([alongy(sheeting(A,B,E,R,0.7,0.02,0.07),0,21.4), alongx(sheeting(C,D,F,Q,0.65,0.02,0.07),7,24.5)]))
-roof_ribs = tinrib(union(
-  [alongy(sheeting(A,B,E,R,0.7,0.07,0.055),0.2+i*0.42,0.24+i*0.42) for i in range(51)] +
-  [alongx(sheeting(C,D,F,Q,0.65,0.07,0.055),B+0.75+i*0.42,B+0.79+i*0.42) for i in range(31)] +
-  [block((A+B)/2-0.16,(A+B)/2+0.16,0,21.4,R+0.05,R+0.14), block((A+B)/2,24.5,(C+D)/2-0.16,(C+D)/2+0.16,Q+0.05,Q+0.14)]))
+roof = tin(union([alongy(sheeting(A,B,E,R,0.7,0.02,0.09),0,21.4), alongx(sheeting(C,D,F,Q,0.65,0.02,0.09),7,24.5)]))
+def hall_part(m) = m | move(A,0.5,0)
+def wing_part(m) = across(m,D-C,B,C)
+caps = tinrib(union([hall_part(hallridge(B-A,N-0.5,R,0.5)), wing_part(hallridge(D-C,W-B,Q,0.6)) | intersect(block(8,30,0,30,0,9))]))
+_clear = block(B-0.5,B+3,C-0.8,D+0.8,0,8)
+rafters = bare(union([hall_part(hallrafters(B-A,N-0.5,E,R,0.7)) | cut(_clear), wing_part(hallrafters(D-C,W-B,F,Q,0.65)) | cut(block(B-1,B+0.9,0,30,0,9))]))
+gutters = steel(union([hall_part(hallgutters(B-A,N-0.5,E,R,0.5)) | cut(_clear), wing_part(hallgutters(D-C,W-B,F,Q,0.6)) | cut(block(B-2,B+0.9,0,30,0,9)), cowl((A+B)/2,6.5,R), cowl(18.5,(C+D)/2,Q), east(slats(0.8,0.6),W,(C+D)/2,4.4,0.8), north(slats(0.8,0.6),N,(A+B)/2,4.9,0.8)]))
 _s = slope(A,B,E,R)
 _t = slope(C,D,F,Q)
 trims = white(union([
-  alongy(sheeting(A,B,E,R,0.72,-0.13,0.15),-0.05,0.01), alongy(sheeting(A,B,E,R,0.72,-0.13,0.15),21.39,21.45), alongx(sheeting(C,D,F,Q,0.67,-0.13,0.15),24.49,24.55),
-  block(A-0.8,A-0.69,-0.05,21.45,E-0.7*_s-0.09,E-0.7*_s+0.05), block(B+0.69,B+0.8,-0.05,C-0.6,E-0.7*_s-0.09,E-0.7*_s+0.05), block(B+0.69,B+0.8,D+0.6,21.45,E-0.7*_s-0.09,E-0.7*_s+0.05),
-  block(B+0.8,24.55,C-0.75,C-0.64,F-0.65*_t-0.09,F-0.65*_t+0.05), block(B+0.8,24.55,D+0.64,D+0.75,F-0.65*_t-0.09,F-0.65*_t+0.05),
+  alongy(sheeting(A,B,E,R,0.72,-0.2,0.25),-0.05,0.01), alongy(sheeting(A,B,E,R,0.72,-0.2,0.25),21.39,21.45), alongx(sheeting(C,D,F,Q,0.67,-0.2,0.25),24.49,24.55),
+  block(A-0.8,A-0.69,-0.05,21.45,E-0.7*_s-0.17,E-0.7*_s+0.05), block(B+0.69,B+0.8,-0.05,C-0.6,E-0.7*_s-0.17,E-0.7*_s+0.05), block(B+0.69,B+0.8,D+0.6,21.45,E-0.7*_s-0.17,E-0.7*_s+0.05),
+  block(B+0.8,24.55,C-0.75,C-0.64,F-0.65*_t-0.17,F-0.65*_t+0.05), block(B+0.8,24.55,D+0.64,D+0.75,F-0.65*_t-0.17,F-0.65*_t+0.05),
   block(A,B,0.44,0.5,E-0.05,E+0.05), block(A-0.06,A+0.1,0.43,0.56,0.25,E), block(B-0.1,B+0.06,0.43,0.56,0.25,E), block(A-0.06,A+0.1,N-0.06,N+0.07,0.25,E), block(B-0.1,B+0.06,N-0.06,N+0.07,0.25,E),
   block(W-0.1,W+0.06,C-0.06,C+0.08,0.25,F), block(W-0.1,W+0.06,D-0.08,D+0.06,0.25,F), block(W,W+0.05,C,D,F-0.05,F+0.04),
   tube([(B+0.74,0.4,E-0.5),(B+0.1,0.7,E-0.85),(B+0.1,0.7,0.1)],r=0.05,segs=6), tube([(A-0.74,0.4,E-0.5),(A-0.1,0.44,E-0.85),(A-0.1,0.44,0.1)],r=0.05,segs=6), tube([(W+0.3,C-0.7,F-0.5),(W+0.1,C-0.1,F-0.85),(W+0.1,C-0.1,0.1)],r=0.05,segs=6)]))
@@ -49,17 +40,18 @@ trims = white(union([
 # Sliding doors along the lane: two leaves in unpainted boards, the one between them red.
 def leaf(y0,y1) = block(A-0.14,A-0.05,y0,y1,0.05,3.32)
 doors = raw(union([leaf(6.2,10.6),leaf(16.1,20.4)]))
-door_gaps = rawgap(union([block(A-0.15,A-0.13,y,y+0.015,0.05,3.32) for y in [6.45+i*0.36 for i in range(12)]+[16.35+i*0.36 for i in range(12)]]))
-rail = dark(union([block(A-0.18,A-0.02,5.9,20.7,3.32,3.42)]))
-posts = white(union([block(A-0.17,A,y,y+0.13,0.05,3.4) for y in [6.07,10.6,15.97]]))
-end_door = reddark(union([block(W+0.02,W+0.055,13.6,17.0,0.35,0.42), block(W+0.02,W+0.055,13.6,17.0,3.1,3.17), block(W+0.02,W+0.055,13.6,13.67,0.35,3.17), block(W+0.02,W+0.055,16.93,17.0,0.35,3.17), block(W+0.02,W+0.055,15.27,15.33,0.35,3.17)]))
+red_leaves = reddark(union([leaf(1.2,5.6),leaf(10.8,15.9),east(doorboards(3.4,2.9),W,15.3,0.3,3.4)]))
+def lane(m,y0,l) = west(m,A-0.05,y0+l/2,0.05,l)
+door_bars = rawgap(union([lane(doorbars(4.4,3.27,2),6.2,4.4),lane(doorbars(4.3,3.27,2),16.1,4.3),lane(doorbars(4.4,3.27,2),1.2,4.4),lane(doorbars(5.1,3.27,2),10.8,5.1),east(doorbars(3.4,2.9,2),W,15.3,0.3,3.4)]))
+rails = dark(union([lane(doorrail(l,3.27,2),y,l) for (y,l) in [(1.2,4.4),(6.2,4.4),(10.8,5.1),(16.1,4.3)]]+[east(doorrail(3.4,2.9,2),W,15.3,0.3,3.4), west(bracket(),A,10.7,3.75,0)]))
+posts = white(union([block(A-0.17,A,y,y+0.13,0.05,3.4) for y in [1.02,6.07,10.6,15.97]]))
 
-frames = white(union([frame(4.0,1.15,4,0.1) | move(3.6,0.46,2.15)] + [frame(1.55,1.0,2,0.1) | move(x,C-0.03,1.15) for x in [13.05,16.35,19.65]]))
-panes = glass(union([pane(4.0,1.15) | move(3.6,0.46,2.15)] + [pane(1.55,1.0) | move(x,C-0.03,1.15) for x in [16.35,19.65]]))
-panes_lit = lit(pane(1.55,1.0) | move(13.05,C-0.03,1.15))
+frames = white(union([north(cased(1.2,0.8,2,0.1),N,5.8,1.4,1.2)]+[north(cased(1.55,1.0,2,0.1),D,x,1.15,1.55) for x in [14.6,19.4]]+[cased(4.0,1.15,4,0.1) | move(3.6,0.46,2.15)] + [cased(1.55,1.0,2,0.1) | move(x,C-0.03,1.15) for x in [13.05,16.35,19.65]]))
+panes = glass(union([north(pane(1.2,0.8),N,5.8,1.4,1.2)]+[north(pane(1.55,1.0),D,x,1.15,1.55) for x in [14.6,19.4]]+[pane(4.0,1.15) | move(3.6,0.46,2.15)] + [pane(1.55,1.0) | move(x,C-0.03,1.15) for x in [16.35,19.65]]))
+panes_lit = lamplit(pane(1.55,1.0) | move(13.05,C-0.03,1.15))
 
 diesel = tank(union([cyl(0.62,2.0,segs=20,axis=x,at=(15.2,20.4,1.15)) | smooth(30), cyl(0.12,0.16,segs=8,at=(14.6,20.4,1.82))]))
 cradle = steel(union([block(14.5,14.6,19.9,20.9,-0.4,0.75), block(15.8,15.9,19.9,20.9,-0.4,0.75), box(0.3,0.25,0.4,at=(16.35,20.4,1.2)), tube([(16.35,20.2,1.1),(16.4,20.0,0.4),(16.4,20.15,0.35),(16.4,20.25,1.0)],r=0.025,segs=6)]))
-lamp_pole = pole(cyl(0.12,7.8,segs=8,at=(12.6,21.3,3.1)) | smooth(50))
 lamp_arm = steel(union([tube([(12.6,21.3,6.7),(12.6,22.0,6.95),(12.6,22.6,6.95)],r=0.035,segs=6), box(0.3,0.6,0.12,at=(12.6,22.8,6.95))]))
-lamp_head = lamp(box(0.22,0.44,0.04,at=(12.6,22.8,6.87)))
+lamp_head = lamp(union([box(0.22,0.44,0.04,at=(12.6,22.8,6.87)), west(bulb(),A,10.7,3.75,0)]))
+lamp_pole = pole(cyl(0.12,7.8,segs=8,at=(12.6,21.3,3.1)) | smooth(50))

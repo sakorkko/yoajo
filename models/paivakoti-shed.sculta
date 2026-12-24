@@ -1,14 +1,14 @@
+# uses parts/farm.sculta
 # Lapinniemen päiväkoti waste shed (B294), picket fence, hexagonal gazebo, playground frame & east plaza curb.
 # Origin at B294 SW corner (1240.5, -535.4), +Y NNE 5.16 m along west wall, +X ESE 3.55 m.
-def siding(m) = m | mat("white_siding", color=(0.89,0.90,0.89), roughness=0.82)
-def seam(m) = m | mat("seam", color=(0.68,0.70,0.71), roughness=0.88)
+def siding(m) = m | mat("boards_white", color=(0.89,0.90,0.89), roughness=0.82)
 def red_trim(m) = m | mat("red_trim", color=(0.62,0.20,0.18), roughness=0.72)
-def dark_wood(m) = m | mat("dark_wood", color=(0.24,0.22,0.22), roughness=0.85)
+def dark_wood(m) = m | mat("felt", color=(0.24,0.22,0.22), roughness=0.85)
 def bin_black(m) = m | mat("bin_black", color=(0.15,0.16,0.18), roughness=0.65)
 def fence_mat(m) = m | mat("picket_fence", color=(0.83,0.86,0.87), roughness=0.84)
-def gazebo_dark(m) = m | mat("gazebo_dark", color=(0.24,0.26,0.28), roughness=0.80)
+def gazebo_dark(m) = m | mat("timber_grey", color=(0.24,0.26,0.28), roughness=0.80)
 def concrete(m) = m | mat("concrete", color=(0.64,0.63,0.60), roughness=0.90)
-def timber(m) = m | mat("play_wood", color=(0.66,0.44,0.24), roughness=0.82)
+def timber(m) = m | mat("timber_play", color=(0.66,0.44,0.24), roughness=0.82)
 def slide_green(m) = m | mat("play_green", color=(0.22,0.52,0.26), roughness=0.55)
 
 # 1. White vertical-plank lean-to waste/bin shed (3.55 x 5.16 m), sloping east from z 2.48 to 2.08.
@@ -16,12 +16,6 @@ _prof = [(0,-0.45),(3.55,-0.45),(3.55,2.08),(0,2.48)]
 _alcove = box(1.1,1.72,1.88,at=(0.45,2.55,0.94))
 shed_walls = siding(extrude2d(_prof,-5.16,0) | rot(90,0,0) | cut(_alcove))
 shed_interior = dark_wood(box(0.08,1.74,1.90,at=(0.98,2.55,0.94)))
-shed_seams = seam(union([
-  box(0.03,0.03,2.35,at=[(0,0.3+i*0.42,1.2) for i in range(4)]),
-  box(0.03,0.03,2.35,at=[(0,3.6+i*0.42,1.2) for i in range(4)]),
-  box(0.03,0.03,2.20,at=[(0.4+i*0.45,5.16,1.08) for i in range(7)]),
-  box(0.03,0.03,2.20,at=[(0.4+i*0.45,0,1.08) for i in range(7)])
-]))
 _roof_prof = [(-0.35,2.46),(3.85,2.02),(3.85,2.14),(-0.35,2.58)]
 shed_roof = dark_wood(extrude2d(_roof_prof,-5.46,0.30) | rot(90,0,0))
 shed_fascia = red_trim(union([
@@ -29,6 +23,13 @@ shed_fascia = red_trim(union([
   box(4.26,0.10,0.14,at=(0,0,0)) | rot(0,6.0,0) | move(1.75,-0.32,2.32),
   box(4.26,0.10,0.14,at=(0,0,0)) | rot(0,6.0,0) | move(1.75,5.48,2.32)
 ]))
+# Corner boards, a door and a slatted vent on the yard's side, the rafters' ends, a footing and a gutter.
+shed_trim = red_trim(union([block(x-0.05,x+0.05,y-0.05,y+0.05,0,h) for (x,y,h) in [(0,0,2.44),(0,5.16,2.44),(3.55,0,2.05),(3.55,5.16,2.05)]]+[
+  east(surround(0.95,1.8,0.08),3.55,1.4,0.05,0.95), east(slats(0.8,0.4),3.55,3.6,1.35,0.8), south(slats(0.8,0.4),0,1.8,1.6,0.8), north(slats(0.8,0.4),5.16,1.8,1.6,0.8),
+  block(-0.04,0.06,1.6,1.7,0,1.98), block(-0.04,0.06,3.4,3.5,0,1.98), block(-0.04,0.06,1.6,3.5,1.88,1.98), gutter(3.98,-0.3,5.46,2.02,0.1)]))
+shed_door = siding(union([east(union([doorboards(0.95,1.8), block(0,0.95,-0.1,-0.06,0.25,0.37), block(0,0.95,-0.1,-0.06,1.4,1.52)]),3.55,1.4,0.05,0.95)]))
+shed_rafters = timber(union([alongy([(-0.32,2.33),(3.8,1.9),(3.8,2.03),(-0.32,2.46)],y,y+0.06) for y in [-0.2,0.7,1.6,3.5,4.4,5.3]]))
+shed_foot = concrete(union([block(-0.04,3.59,-0.04,5.2,-0.6,0.02), block(3.55,4.4,0.8,2,-0.5,0.0)]))
 # Wheeled black refuse bins (one tucked in alcove, two outside).
 def wheelie(x,y,z) = union([
   box(0.68,0.86,0.92,at=(x,y,z+0.48)),

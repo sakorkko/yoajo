@@ -88,8 +88,8 @@ const turbos: Partial<Record<VehicleKind, { low: number, high: number, whistle: 
   van: { low: 600, high: 2200, whistle: .1, escape: sigh, level: .5 },
   bus: { low: 480, high: 1750, whistle: .09, escape: sigh, level: .5 },
   tractor: { low: 520, high: 1900, whistle: .1, escape: sigh, level: .35 },
-  skidoo: { low: 900, high: 3300, whistle: .035, escape: flutter, level: .7 },
-  lynx: { low: 800, high: 2900, whistle: .035, escape: flutter, level: .7 },
+  skidoo: { low: 900, high: 3300, whistle: .0245, escape: flutter, level: .49 },
+  lynx: { low: 800, high: 2900, whistle: .0245, escape: flutter, level: .49 },
 }
 
 // Su-tu-tu-tu: the boost beating back through the compressor when the throttle shuts, slower and softer each time. An

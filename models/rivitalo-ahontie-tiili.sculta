@@ -1,16 +1,16 @@
+# uses parts/fittings.sculta
 # Red-brick row house between Ahontie and Kolhikontie. Origin off the north-west corner, +X south along the house, +Y east; its yard is along +Y, the flats' terraces along -Y.
 # Three sections step 0.45 m east from north to south under roofs of one design, and a low store wing runs east from the north end.
 # The yard is drawn between z 0.25 and -0.64 and the terrace side down to -0.9, so down() sets the doors at z -0.1 and the plinth runs to -1.4.
 def down(m) = m | move(0,0,-0.1)
-def brick(m) = down(m) | mat("brick", color=(0.62,0.25,0.17), roughness=0.88)
-def plinth(m) = down(m) | mat("plinth", color=(0.74,0.64,0.54), roughness=0.9)
-def dark(m) = down(m) | mat("dark_boards", color=(0.2,0.215,0.23), roughness=0.8)
-def seam(m) = down(m) | mat("board_joints", color=(0.11,0.12,0.13), roughness=0.9)
-def cream(m) = down(m) | mat("cream_boards", color=(0.85,0.8,0.7), roughness=0.8)
-def buff(m) = down(m) | mat("tan_panels", color=(0.68,0.51,0.35), roughness=0.85)
+def brick(m) = down(m) | mat("brick", color=(0.53,0.25,0.19), roughness=0.88)
+def plinth(m) = down(m) | mat("concrete_plinth", color=(0.74,0.64,0.54), roughness=0.9)
+def dark(m) = down(m) | mat("boards_dark", color=(0.2,0.215,0.23), roughness=0.8)
+def cream(m) = down(m) | mat("boards_cream", color=(0.8,0.76,0.67), roughness=0.8)
+def buff(m) = down(m) | mat("boards_tan", color=(0.6,0.47,0.34), roughness=0.85)
 def white(m) = down(m) | mat("white", color=(0.93,0.93,0.92), roughness=0.6)
 def awning(m) = down(m) | mat("awning", color=(0.8,0.83,0.84), emissive=(0.02,0.021,0.022), roughness=0.4)
-def roofing(m) = down(m) | mat("roof", color=(0.15,0.16,0.18), roughness=0.6)
+def roofing(m) = down(m) | mat("tiles_dark", color=(0.15,0.16,0.18), roughness=0.6)
 def glass(m) = down(m) | mat("glass", color=(0.2,0.24,0.27), emissive=(0.025,0.03,0.035), roughness=0.15)
 def lit(m) = down(m) | mat("lit", color=(0.93,0.85,0.68), emissive=(0.66,0.52,0.32), roughness=0.3)
 def lamp(m) = down(m) | mat("light", color=(1,0.96,0.86), emissive=(1,0.86,0.62))
@@ -37,7 +37,6 @@ ends = brick(union([block(0.9,1.2,0.5,9.5,0.4,2.65), block(54.1,54.4,1.4,10.4,0.
 bases = plinth(union([block(0.92,6.08,9.4,16.28,-1.3,0.4), block(0.92,1.3,0.52,9.48,-1.3,0.4), block(54,54.38,1.42,10.38,-1.3,0.4)] + [block(a,b,d+1.4,d+9.3,-1.3,0.06) for (a,b,d) in [(1.2,15.6,0),(15.4,38.6,0.45),(38.4,54.2,0.9)]]))
 def gable(d,x0,x1) = along_x([(d+0.3,2.65),(d+9.7,2.65),(d+9.7,E+0.8*S-0.06),(d+5,E+5.5*S-0.06),(d+0.3,E+0.8*S-0.06)],x0,x1)
 gables = dark(union([gable(0,0.95,1.2), gable(0.9,54.1,54.35), along_y([(0.95,2.4),(6.05,2.4),(6.05,2.7),(3.55,3.4),(0.95,2.7)],16,16.25), gable(0.45,15.5,15.6), gable(0.45,38.35,38.5)]))
-gable_joints = seam(union([block(0.94,0.95,0.6+i*0.4,0.62+i*0.4,2.65,E+(5.4-abs(0.6+i*0.4-5))*S-0.05) for i in range(23)] + [block(54.35,54.36,1.5+i*0.4,1.52+i*0.4,2.76,E+(5.4-abs(0.6+i*0.4-5))*S-0.05) for i in range(23)]))
 # A tall white surround with a small arched light stands on the brick under each ridge.
 def light_case(x0,x1,y) = union([block(x0,x1,y-0.36,y-0.24,2.76,4.55), block(x0,x1,y+0.24,y+0.36,2.76,4.55), block(x0,x1,y-0.3,y+0.3,2.95,3.1), block(x0,x1,y-0.3,y+0.3,4.2,4.5), block(x0,x1,y-0.3,y+0.3,3.58,3.63)])
 light_cases = white(union([light_case(0.88,0.95,5), light_case(54.35,54.42,5.9)]))
@@ -94,3 +93,11 @@ _stacks = [(5.6,6.4),(12.6,6.4),(24,6.9),(34.5,6.9),(41.2,7.3),(49.5,7.3),(3.6,1
 stacks = dark(union([block(x-0.4,x+0.4,y-0.4,y+0.4,2.8,4.72) for (x,y) in _stacks]))
 stack_caps = metal(union([block(x-0.48,x+0.48,y-0.48,y+0.48,4.78,4.82) for (x,y) in _stacks]))
 mast = metal(union([tube([(3.2,5,4.5),(3.2,5,10.1)],r=0.035,segs=6), box(0.03,1,0.03,at=[(3.2,5,z) for z in [9.3,9.6,9.9]]), box(0.6,0.03,0.03,at=[(3.2,5,z) for z in [8.5,8.8]])]))
+# South end and the bays between the flats: windows in the brick, sills, meter cabinets, vents, a ladder to the roof.
+def south_end(m) = onto(m,54.4,0,90)
+_south = [(3.4,1.6,1.42,2.08),(7.2,1.6,1.42,2.08)]
+south_white = white(south_end(union([fit_frames(_south,0.5), fit_sills(_south)])))
+south_glass = glass(south_end(fit_panes(_south)))
+back_sills = white(union([block(x+1.25,x+3.65,y-0.16,y,0.74,0.79) for (x,y) in _back]))
+fittings = metal(union([south_end(fit_ladder(9.6,0.1,3)), south_end(fit_louvre(5.6,0.5,1.7,2)), roof_vent([(8.6,6,4.3),(15,6,4.3),(20.6,6.5,4.3),(28,6.5,4.3),(37.4,6.5,4.3),(45,6.9,4.3),(52.6,6.9,4.3)],0.5,0.09)] + [onto(fit_cabinet(-x+0.5,0.95,0.42,0.65),0,y,180) for (x,y) in _doors]))
+hood_struts = metal(union([tube([(x,y,1.95),(x,y+0.65,2.32)],r=0.025,segs=6) for (x,y) in [(12-0.3,_A),(13.2,_A),(19.35,_B),(20.85,_B),(26.95,_B),(28.45,_B),(34.5,_B),(36,_B),(42.1,_C),(43.6,_C),(49.7,_C),(51.2,_C)]]))

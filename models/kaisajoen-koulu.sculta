@@ -4,7 +4,7 @@
 def board(m) = m | mat("boards", color=(0.72,0.71,0.585), roughness=0.85)
 def groove(m) = m | mat("board_grooves", color=(0.5,0.5,0.41), roughness=0.95)
 def white(m) = m | mat("white", color=(0.9,0.9,0.87), roughness=0.55)
-def sheet_metal(m) = m | mat("roof", color=(0.61,0.29,0.245), roughness=0.6, metallic=0.1)
+def sheet_metal(m) = m | mat("steel_roof", color=(0.61,0.29,0.245), roughness=0.6, metallic=0.1)
 def red(m) = m | mat("red_steel", color=(0.42,0.12,0.09), roughness=0.55)
 def flue(m) = m | mat("flues", color=(0.72,0.3,0.22), roughness=0.6)
 def concrete(m) = m | mat("concrete", color=(0.55,0.53,0.5), roughness=0.95)

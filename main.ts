@@ -323,6 +323,18 @@ const builders:Record<GarageName,()=>Promise<RideModel>>={
   tractor:async()=>createTractor(await loadCar('tractor') as T.Group,brakes),
 }
 const rideLoads=new Map<Parked,Promise<void>>(),compiled=new Set<RideName>()
+// Objects of the same kind share their pipelines.
+const kindOf=(o:T.Object3D,m:T.Material)=>[m.id,+('isInstancedMesh' in o),+o.receiveShadow,+o.castShadow,...Object.entries((o as T.Mesh).geometry.attributes).map(([name,{itemSize}])=>name+itemSize)].join(':')
+// The shadows' pipelines are only made by drawing them, one after the other. Told to collect promises, three.js makes them side by side
+// and leaves out what isn't ready.
+async function drawAhead(){
+  const backend=renderer.backend as typeof renderer.backend&{createRenderPipeline(object:unknown,made:Promise<void>[]|null):void},made:Promise<void>[]=[]
+  const make=backend.createRenderPipeline.bind(backend)
+  backend.createRenderPipeline=o=>make(o,made)
+  picture.draw()
+  backend.createRenderPipeline=make
+  await Promise.all(made)
+}
 async function buildRide(p:Parked,warm:boolean){
   const {name,spot}=p,created=await (owned(name)?builders[name]():name==='parked-snowmobile'?buildSled(name,.5,spot!.paint):buildParked(name,spot!.paint))
   registerLamps(created.group)
@@ -330,22 +342,27 @@ async function buildRide(p:Parked,warm:boolean){
   created.group.visible=false
   car.add(created.group)
   if(warm&&!compiled.has(name)){
-    // Precompile any new pipelines asynchronously while parked underground so the switch never stalls.
-    const prevY=created.group.position.y,culled:T.Object3D[]=[],shown:T.Object3D[]=[],seen=new Set<string>()
-    created.group.position.y=-1000;created.group.visible=true
-    created.group.traverse(o=>{
-      if(o instanceof T.Light)return
-      if(!o.visible){shown.push(o);o.visible=true}
-      const m=(o as T.Mesh).material as T.Material|undefined
-      if(!m||!o.frustumCulled)return
-      const key=`${m.id}:${+('isInstancedMesh' in o)}:${+o.receiveShadow}`
-      if(seen.has(key))return
-      seen.add(key);o.frustumCulled=false;culled.push(o)
-    })
-    await picture.compile()
-    for(const o of culled)o.frustumCulled=true
-    for(const o of shown)o.visible=false
-    created.group.visible=false;created.group.position.y=prevY
+    // Its pipelines are made while the game goes on. It is shown, far underground, only while the renderer looks for what to make:
+    // an ordinary frame that found it there would make them all at once.
+    const show=()=>{
+      const {position:{y}}=created.group,culled:T.Object3D[]=[],shown:T.Object3D[]=[],seen=new Set<string>()
+      created.group.position.y=-1000;created.group.visible=true
+      created.group.traverse(o=>{
+        if(o instanceof T.Light)return
+        if(!o.visible){shown.push(o);o.visible=true}
+        const m=(o as T.Mesh).material as T.Material|undefined
+        if(!m||!o.frustumCulled)return
+        const key=kindOf(o,m)
+        if(seen.has(key))return
+        seen.add(key);o.frustumCulled=false;culled.push(o)
+      })
+      return ()=>{
+        for(const o of culled)o.frustumCulled=true
+        for(const o of shown)o.visible=false
+        created.group.visible=false;created.group.position.y=y
+      }
+    }
+    for(const make of [()=>picture.compile(),drawAhead]){const hide=show(),made=make();hide();await made}
   }
   compiled.add(name)
   created.setPaint?.(paintColor)
@@ -1233,7 +1250,7 @@ function showAll(){
   scene.traverseVisible(o=>{
     const m=(o as T.Mesh).material as T.Material|undefined
     if(!m||!o.frustumCulled||!o.layers.mask)return
-    const key=[m.id,+('isInstancedMesh' in o),+o.receiveShadow,+o.castShadow,...Object.entries((o as T.Mesh).geometry.attributes).map(([name,{itemSize}])=>name+itemSize)].join(':')
+    const key=kindOf(o,m)
     if(seen.has(key))return
     seen.add(key);o.frustumCulled=false;culled.push(o)
   })
@@ -1248,14 +1265,9 @@ const putBack=showAll()
 Object.defineProperty(document,'hidden',{value:true,configurable:true})
 await picture.compile()
 Reflect.deleteProperty(document,'hidden')
-// The shadows' pipelines are only made by drawing them, one after the other. Told to collect promises, three.js makes them side by side
-// and leaves out what isn't ready, so draw twice.
-const backend=renderer.backend as typeof renderer.backend&{createRenderPipeline(object:unknown,made:Promise<void>[]|null):void},made:Promise<void>[]=[],speedPicture=createSpeedPicture(renderer,picture.beside,sky.sun),keepShot=createAlbum()
-const make=backend.createRenderPipeline.bind(backend)
-backend.createRenderPipeline=o=>make(o,made)
-picture.draw()
-backend.createRenderPipeline=make
-await Promise.all(made)
+const speedPicture=createSpeedPicture(renderer,picture.beside,sky.sun),keepShot=createAlbum()
+// The second drawing has the shadows' pipelines.
+await drawAhead()
 picture.draw()
 speedPicture.warm(speedCameras[0],softbox,v)
 putBack()

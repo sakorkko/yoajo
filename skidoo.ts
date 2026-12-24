@@ -1,68 +1,229 @@
 import * as T from 'three/webgpu'
-import {batchTree,tinted} from './models.js'
+import {float,normalWorldGeometry,positionLocal,renderGroup,smoothstep as rise,uniform} from 'three/tsl'
+import {reach} from './driver.js'
+import type {Vehicle} from './driving.js'
+import {batchTree,rideMaterial,tinted} from './models.js'
 import {chase,type RideModel} from './rideModel.js'
+import {frost,winter} from './season.js'
+import {depthAt,fallen} from './snowpack.js'
+import {groundHeight} from './surfaces.js'
 import {SKI,TRACK,type Contact} from './trails.js'
+import {noiseAt} from './weather.js'
 
-const {smoothstep}=T.MathUtils
+const {clamp,damp,lerp,smoothstep}=T.MathUtils
 
-// The belt runs around these [z, y] corners at one radius: rail bend, idler, top carrier, driver and rail tip.
-// Every corner gives an arc and the straight run that follows it. Returns what moves it on.
-function rollBelt(group:T.Group,paddle:T.Object3D,idler:T.Vector3){
-  const lug=paddle.children[0] as T.Mesh
-  const lugs=new T.InstancedMesh(lug.geometry,lug.material,44)
-  group.remove(paddle);group.add(lugs)
-  const {z:run,y:axle}=idler,radius=axle-paddle.position.y
-  const corners=[[.28,axle],[run,axle],[.82,.375],[-.13,.38],[.08,.235]]
-  const runs=corners.map(([z,y],i)=>{const [u,w]=corners[(i+1)%5];return {z,y,a:Math.atan2(w-y,u-z),l:Math.hypot(u-z,w-y)}})
-  let length=0
-  const belt=runs.flatMap(({z,y,a,l},i)=>{
-    const from=runs[(i+4)%5].a,turn=T.MathUtils.euclideanModulo(a-from,2*Math.PI),at=length,straight=at+turn*radius
-    length=straight+l
-    return [{at,z,y,a:from,bend:1/radius,go:0},{at:straight,z,y,a,bend:0,go:1}]
-  })
-  const matrix=new T.Matrix4()
+// Snow that sticks to the sled and the rider's legs, 0 to 1.
+const caked=uniform(0).setGroup(renderGroup)
+const cake=rideMaterial.clone()
+{
+  const p=positionLocal,patch=noiseAt(p.xz.mul(16).add(p.y.mul(9))).mul(.65).add(noiseAt(p.xz.mul(47).add(p.y.mul(31))).mul(.35))
+  // Little stays on the bonnet and the seat.
+  const holds=rise(-.3,.8,normalWorldGeometry.y).mul(rise(.66,.74,p.y).mul(.72).oneMinus())
+  frost(cake,rise(patch.sub(.1),patch.add(.22),caked.mul(holds).mul(1.05)).mul(float(.92)))
+}
+
+// The belt runs around these [z, y] corners at one radius: rail bend, idler, top carrier, driver and rail tip. The three on the
+// skid frame move with it. Every corner gives an arc and the straight run that follows it.
+// Returns what lays the belt around the corners, moved on by `travelled`.
+function rollBelt(group:T.Group,paddle:T.Object3D,skid:T.Object3D,idler:T.Vector3,half:number){
+  const lug=paddle.children[0] as T.Mesh,lugs=new T.InstancedMesh(lug.geometry,cake,44)
+  lugs.castShadow=true
+  const {y:dy,z:dz}=skid.position,run=idler.z+dz,axle=idler.y+dy,radius=axle-paddle.position.y
+  const corners=[[.28,axle],[run,axle],[.82,.375],[-.13,.38],[.08,.235]].map(([z,y],i)=>({z,y,home:new T.Vector3(0,y-dy,z-dz),moves:i<2||i>3}))
+  // The band itself: four edges at each of the stations along it.
+  const N=96,edges=[[-half,.104],[half,.104],[-half,.097],[half,.097]],band=new T.BufferGeometry(),index:number[]=[]
+  for(let i=0;i<N;i++){
+    const a=i*4,b=(i+1)%N*4
+    for(const [p,q] of [[0,1],[3,2],[2,0],[1,3]])index.push(a+p,b+p,a+q,a+q,b+p,b+q)
+  }
+  const places=new T.BufferAttribute(new Float32Array(N*12),3),normals=new T.BufferAttribute(new Float32Array(N*12),3)
+  const fill=(size:number,values:number[])=>new T.BufferAttribute(Float32Array.from({length:N*4*size},(_,i)=>values[i%size]),size)
+  band.setIndex(index).setAttribute('position',places).setAttribute('normal',normals).setAttribute('color',fill(3,[.022,.023,.028])).setAttribute('pbr',fill(2,[.72,0])).setAttribute('glow',fill(3,[0,0,0]))
+  const belt=new T.Mesh(band,cake)
+  belt.castShadow=belt.receiveShadow=true;belt.frustumCulled=lugs.frustumCulled=false
+  group.remove(paddle);group.add(lugs,belt)
+
+  const matrix=new T.Matrix4(),at=new T.Vector3()
   let phase=0
   return (travelled:number)=>{
-    phase=(phase+travelled+length)%length
+    for(const c of corners)if(c.moves){at.copy(c.home).applyEuler(skid.rotation).add(skid.position);c.z=at.z;c.y=at.y}
+    const runs=corners.map(({z,y},i)=>{const c=corners[(i+1)%5];return {z,y,a:Math.atan2(c.y-y,c.z-z),l:Math.hypot(c.z-z,c.y-y)}})
+    let length=0
+    const parts=runs.flatMap(({z,y,a,l},i)=>{
+      const from=runs[(i+4)%5].a,turn=T.MathUtils.euclideanModulo(a-from,2*Math.PI),at=length,straight=at+turn*radius
+      length=straight+l
+      return [{at,z,y,a:from,bend:1/radius,go:0},{at:straight,z,y,a,bend:0,go:1}]
+    })
+    const along=(s:number)=>{
+      const {at,z,y,a:from,bend,go}=parts.findLast(b=>b.at<=s)!,a=from+(s-at)*bend,d=(s-at)*go
+      return {a,sin:Math.sin(a),cos:Math.cos(a),y:y+d*Math.sin(a),z:z+d*Math.cos(a)}
+    }
+    phase=T.MathUtils.euclideanModulo(phase+travelled,length)
     for(let i=0;i<lugs.count;i++){
-      const s=(phase+i*length/lugs.count)%length
-      const {at,z,y,a:from,bend,go}=belt.findLast(b=>b.at<=s)!
-      const a=from+(s-at)*bend,d=(s-at)*go,sin=Math.sin(a),cos=Math.cos(a)
-      matrix.makeRotationX(-a).setPosition(0,y+d*sin-radius*cos,z+d*cos+radius*sin)
-      lugs.setMatrixAt(i,matrix)
+      const {a,sin,cos,y,z}=along((phase+i*length/lugs.count)%length)
+      lugs.setMatrixAt(i,matrix.makeRotationX(-a).setPosition(0,y-radius*cos,z+radius*sin))
     }
     lugs.instanceMatrix.needsUpdate=true
+    for(let i=0;i<N;i++){
+      const {sin,cos,y,z}=along(i*length/N)
+      edges.forEach(([x,r],k)=>{const way=k<2?1:-1;places.setXYZ(i*4+k,x,y-r*cos,z+r*sin);normals.setXYZ(i*4+k,0,-cos*way,sin*way)})
+    }
+    places.needsUpdate=normals.needsUpdate=true
   }
 }
 
+// The left and the right one of a part. A model holds only the right one of most, and the left is its mirror image.
+function pair(group:T.Object3D,name:string){
+  const right=group.getObjectByName(name+'_R')
+  if(!right)return
+  let left=group.getObjectByName(name+'_L')
+  if(!left){
+    const twin=right.clone()
+    left=new T.Group();left.position.copy(right.position).setX(-right.position.x)
+    twin.position.set(0,0,0);twin.scale.x=-1
+    left.add(twin);right.parent!.add(left)
+  }
+  return [left,right].map((part,i)=>({part,side:i*2-1,home:part.position.clone()}))
+}
+
+const UPPER=.29,LOWER=.27,THIGH=.44,SHIN=.42
+type Posture={bars:T.Object3D,stand:number,lean:number,roll:number,heave:number}
+// Poses the rider's limbs, which hang from their joints, so that the hands stay on the grips and the boots on the boards.
+// `grip` is how far out the grips are, and `board` where an ankle is over its running board.
+function createRider(rider:T.Object3D,grip:number,board:T.Vector3){
+  const [torso,head]=['torso','head'].map(name=>rider.getObjectByName(name)!)
+  const [arms,forearms,thighs,shins,feet]=['upper_arm','forearm','thigh','shin','foot'].map(name=>pair(rider,name)!)
+  for(const {part} of [arms,forearms,thighs,shins,feet].flat())batchTree(part,{})
+  for(const part of [torso,head])batchTree(part,{})
+  const hips=new T.Vector3(),joint=new T.Vector3(),goal=new T.Vector3(),pole=new T.Vector3()
+  const bend=([top,bottom]:T.Object3D[],upper:number,lower:number)=>{
+    const {middle,top:a,bottom:b,stretch}=reach(joint,goal,pole,upper,lower)
+    top.position.copy(joint);top.quaternion.copy(a);top.scale.y=stretch
+    bottom.position.copy(middle);bottom.quaternion.copy(b);bottom.scale.y=stretch
+  }
+  return (v:Vehicle,{bars,stand,lean,roll,heave}:Posture)=>{
+    const off=Math.abs(lean),hang=smoothstep(off,.45,.85),to=Math.sign(lean)
+    hips.set(lean*lerp(.1,.33,stand),lerp(.905,1.16,stand)-off*.1+heave*.7,lerp(.26,.3,stand)-v.lift*.14)
+    torso.position.copy(hips)
+    torso.rotation.set(-lerp(.3,.68,stand)-v.lift*.15,-v.steer*.12-lean*.12,roll*.6-lean*.4,'YXZ')
+    head.position.set(0,.5,0).applyEuler(torso.rotation).add(hips)
+    // The rider looks where the sled goes, with the head level.
+    head.rotation.set(-.06-v.lift*.3,-v.steer*.5-lean*.3,roll*.75-lean*.05,'YXZ')
+    for(const i of [0,1]){
+      const side=i*2-1
+      joint.set(.185*side,.4,0).applyEuler(torso.rotation).add(hips)
+      goal.set(grip*side,0,.05).applyEuler(bars.rotation).add(bars.position)
+      pole.set(side*.9,-.45,.35)
+      bend([arms[i].part,forearms[i].part],UPPER,LOWER)
+      // In a hard carve the boot of the far side leaves its board and that knee comes over the seat.
+      const over=side===-to?hang:0,foot=feet[i].part
+      joint.set(.095*side,-.02,0).add(hips)
+      goal.set(board.x*side,board.y+stand*.012,board.z+stand*.1).lerp(pole.set(to*.06,.93,.6),over)
+      goal.y+=.12*Math.sin(Math.PI*over)
+      foot.position.copy(goal)
+      foot.rotation.set(-.12-1.1*over,-side*.12*(1-over),0)
+      pole.set(side*.45*(1-over),.2-.7*over,-1)
+      bend([thighs[i].part,shins[i].part],THIGH,SHIN)
+    }
+  }
+}
+
+// How far a ski or the skid frame goes up and down from where it rests, in metres.
+const UP=.1,DOWN=-.09
 /** A snowmobile as a ride. One from the town's yards has its `paint`, and a belt that stands still under its tunnel. */
 export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,paint?:number):RideModel{
-  const [left,right,bars,idler,rider]=['ski_L','ski_R','bars','wheel_idler','rider'].map(name=>group.getObjectByName(name)!),paddle=group.getObjectByName('paddle')
-  const moving=new Set([left,right,bars,idler,rider,...paddle?[paddle]:[]]),headlight=new T.MeshBasicMaterial({color:0xe9faff,toneMapped:false})
+  const [bars,idler,rider]=['bars','wheel_idler','rider'].map(name=>group.getObjectByName(name)!)
+  const [paddle,skid,springs,front,rear,powder]=['paddle','skid','springs','swing_front','swing_rear','powder'].map(name=>group.getObjectByName(name))
+  const skis=pair(group,'ski')!,legs=pair(group,'leg'),arms=pair(group,'arms'),shocks=pair(group,'shock')
+  const pose=createRider(rider,paint===undefined?.285:.34,paint===undefined?new T.Vector3(.297,.465,.02):new T.Vector3(.32,.34,-.02))
+  const moving=new Set([bars,idler,rider,...[paddle,skid,springs,front,rear,powder].filter(part=>!!part),...[skis,legs,arms,shocks].flatMap(two=>two?.map(({part})=>part)??[])])
+  const headlight=new T.MeshBasicMaterial({color:0xe9faff,toneMapped:false})
   batchTree(group,{taillight:brakes,headlight,...paint!==undefined&&{paint:tinted(group,paint),tail:brakes,lens:headlight}},moving)
-  for(const part of moving)batchTree(part,{})
+  for(const part of moving)if(part!==rider)batchTree(part,{},moving)
+  const clean=new Set(['torso','head'].map(name=>rider.getObjectByName(name)))
+  group.traverse(o=>{if(o instanceof T.Mesh&&o.material===rideMaterial&&!clean.has(o.parent!))o.material=cake})
   const lamp=new T.SpotLight(0xd3eeff,260,62,.51,.82,1.32)
   lamp.position.set(0,.8,-1);lamp.target.position.set(0,-.55,-18)
   const tail=new T.PointLight(0xff0729,2,3,1.7)
   tail.position.set(0,.7,1.58)
   group.add(lamp,lamp.target,tail)
 
-  const roll=paddle&&rollBelt(group,paddle,idler.position)
-  const contacts=[...[left,right].map(({position:{x,z}}):Contact=>[x,z,.07,SKI]),[0,idler.position.z-.2,trackWidth,TRACK] satisfies Contact]
+  const back=idler.position.z+(skid?.position.z??0),skidHome=skid?.position.clone(),powderHome=powder?.position.y??0
+  const roll=paddle&&skid&&rollBelt(group,paddle,skid,idler.position,Math.min(.202,trackWidth/2))
+  const contacts=[...skis.map(({home:{x,z}}):Contact=>[x,z,.07,SKI]),[0,back-.2,trackWidth,TRACK] satisfies Contact]
+
+  const point=new T.Vector3()
+  // How far the snow's top at (x, z) of the sled lies above where the sled at rest has its underside.
+  function gap(v:Vehicle,x:number,z:number,middle:number,snow:typeof depthAt){
+    if(v.airborne)return DOWN
+    point.set(x,0,z).applyMatrix4(group.matrixWorld)
+    return groundHeight(point.x,point.z,v.pos.y)+snow(point.x,point.z,v.pos.y)-middle-(point.y-group.parent!.position.y)
+  }
+  // `heave` is how far the body has sunk on its springs, `sinking` how fast it does, and `rough` how much the ground has shaken it lately.
+  let heave=0,sinking=0,rough=0,vy=0,flew=false,stand=0,lean=0,tilt=0,deep=0,ends=[0,0]
+  const offsets=[0,0]
+  function spring(v:Vehicle,dt:number){
+    const jolt=flew&&!v.airborne?Math.max(0,-vy)*.3:v.airborne||flew?0:clamp(v.vy-vy,-1.2,1.2)*.16
+    vy=v.vy;flew=v.airborne
+    sinking+=jolt
+    for(let t=dt;t>0;t-=1/120){
+      const step=Math.min(t,1/120)
+      sinking-=(190*(heave-(v.airborne?-.06:0))+17*sinking)*step
+      heave=clamp(heave+sinking*step,DOWN,UP)
+    }
+    rough=Math.max(0,rough-dt*.45,Math.min(1,Math.abs(sinking)*2))
+  }
   return {
     group,
     contacts:()=>contacts,
-    animate(v,{travelled,braking,rider:shown}){
-      rider.visible=shown
-      rider.rotation.y=-v.steer*.13
-      left.rotation.y=right.rotation.y=-v.steer*.42
-      bars.rotation.y=-v.steer*.18
+    animate(v,{dt,travelled,braking,rider:shown}){
+      const speed=Math.abs(v.speed),quick=smoothstep(speed,1,12),loose=winter?depthAt(v.pos.x,v.pos.z,v.pos.y):0
+      spring(v,dt)
+      deep=damp(deep,v.airborne?0:smoothstep(loose,.08,.45),6,dt)
+      lean=damp(lean,v.lean,9,dt)
+      tilt=damp(tilt,v.airborne?tilt*.6:v.steer*quick*.2*(1-.4*deep)+lean*(.08+.42*deep),10,dt)
+      // The attitude of the ground is on the group's parent, and here is what the sled does on top of it: it rears up over the
+      // idler, digs its tail in where the track spins in deep snow, and rolls onto one ski.
+      const reared=v.lift*.38,dug=deep*(.1*smoothstep(v.spin,1,12)+.05*smoothstep(v.sink,.1,.5))
+      group.rotation.set(reared+dug,0,-tilt)
+      group.position.y=back*Math.sin(reared)+.35*Math.sin(dug)+Math.abs(tilt)*.25*(1-.6*deep)-heave
+
+      group.updateWorldMatrix(true,false)
+      const {x,z,y}=v.pos,ground=groundHeight(x,z,y),lies=ground+fallen(x,z,y)
+      // Both skis run on fresh snow while the track lies in what it has pressed down, so only the difference between them counts.
+      const under=skis.map(({home})=>[-.45,.45].map(dz=>gap(v,home.x,home.z+dz,lies,depthAt)))
+      const level=v.airborne?0:skis.reduce((sum,{home},i)=>sum+(under[i][0]+under[i][1])/4-gap(v,home.x,home.z,lies,fallen)/2,0)
+      skis.forEach(({part,side,home},i)=>{
+        const o=offsets[i]=damp(offsets[i],clamp((under[i][0]+under[i][1])/2-level,DOWN,UP),28,dt),yaw=-v.steer*.42,leg=legs?.[i]
+        part.position.set(home.x-(leg?leg.home.z-home.z:0)*Math.sin(yaw),home.y+o,home.z)
+        part.rotation.set(damp(part.rotation.x,v.airborne?-.1:clamp((under[i][0]-under[i][1])/.9,-.3,.3)+.05*deep,14,dt),yaw,0,'YXZ')
+        if(leg){leg.part.position.y=leg.home.y+o;leg.part.rotation.y=yaw}
+        if(arms)arms[i].part.rotation.z=side*Math.asin(o/.28)
+        if(shocks)shocks[i].part.scale.y=1-o/.36
+      })
+      if(skid&&skidHome){
+        ends=[.05,back].map((z,i)=>damp(ends[i],clamp(gap(v,0,z,lies,fallen),DOWN,UP),24,dt))
+        const slope=(ends[0]-ends[1])/(back-.05),at=(z:number)=>ends[0]-slope*(z-.05)
+        skid.position.y=skidHome.y+at(skidHome.z);skid.rotation.x=Math.atan(slope)
+        if(front)front.rotation.x=-at(.45)/.36
+        if(rear)rear.scale.y=1-at(1)/.19
+        if(springs)springs.scale.y=1-at(.4)/.22
+      }
+      bars.rotation.y=-v.steer*.3
+      const turned=travelled+v.spin*dt*(v.speed<0?-1:1)
+      idler.rotation.x-=turned/.1
+      roll?.(turned)
       tail.intensity=braking?7:1.4
-      const lean=-v.steer*smoothstep(Math.abs(v.speed),1,12)*.22
-      group.rotation.set(v.lift*.38,0,lean)
-      group.position.y=idler.position.z*Math.sin(group.rotation.x)+Math.abs(lean)*.25
-      idler.rotation.x-=travelled/.13
-      roll?.(travelled)
+
+      rider.visible=shown
+      stand=damp(stand,+(v.airborne||rough>.3||deep>.5&&speed>2.5||Math.abs(lean)>.3||v.lift>.3),4.5,dt)
+      if(shown)pose(v,{bars,stand,lean,roll:tilt,heave})
+
+      caked.value=winter?clamp(caked.value+dt*(deep*(quick*.16+Math.min(12,v.spin)*.02)-.012-Math.abs(sinking)*.35-(1-deep)*quick*.07),0,1):0
+      if(powder){
+        powder.visible=caked.value>.12
+        powder.position.y=powderHome-.055*(1-caked.value)
+      }
     },
     camera(camera,v,view){
       const {orbit,mode,tuning}=view
@@ -70,10 +231,11 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
       const a=v.angle+orbit-(first?0:v.slip*.82)
       const garage=Math.max(3.1,(innerWidth<551?4.1:6.35)/camera.aspect)
       const back=first?.47:tuning?garage:(mode?7:4.75)+Math.max(0,1-camera.aspect)*3
-      const height=first?1.54+v.lift*.4:tuning?.62+.16*garage:mode?3.4:2.17
+      const height=first?1.54+v.lift*.4-heave*.4:tuning?.62+.16*garage:mode?3.4:2.17
       const look=tuning?0:5
       const aim=tuning?.62:first?.73+v.lift*1.6:.85
       chase(camera,v,view,a,back,height,look,aim)
+      if(first)camera.rotateZ(-tilt*.4)
     }
   }
 }

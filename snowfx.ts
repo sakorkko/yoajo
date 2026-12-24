@@ -1,34 +1,50 @@
 import * as T from 'three/webgpu'
-import { cos, dot, exp, length, mix, sin, smoothstep, uniform, uv, vec3 } from 'three/tsl'
+import { cameraPosition, cos, distance, dot, exp, length, mix, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { puffs } from './puffs.js'
+import { wheelspin } from './pro.js'
 import { cover, groundHeight, ploughed } from './surfaces.js'
 import { only, winter } from './season.js'
+import { depthAt } from './snowpack.js'
+import { night } from './daytime.js'
 import { airlight } from './lights.js'
+import { gust, wind } from './weather.js'
+import { relief } from './wetness.js'
 import type { Vehicle } from './driving.js'
 import type { Contact } from './trails.js'
 
-// Snow spray for winter driving.
+const ramp = T.MathUtils.smoothstep
+
+// The snow that the player's vehicle throws: a light spray off packed snow and ice, and heavy powder out of deep snow.
 export function createSnowFx(scene: T.Scene) {
   const uTailPos = uniform(new T.Vector3())
   const uTailCol = uniform(new T.Vector3(1, .16, .2))
   const uTailStr = uniform(0)
 
-  const { mesh, emit, tick, flush, rand } = puffs(scene, 768, ({ spawn, velocity, meta, age, t }) => {
-    // Soft horizontal air-drag (k = 1.6 /s) and buoyant rising powder arc so plumes stay above the bumper.
-    const hDrag = exp(age.mul(-1.6)).oneMinus().div(1.6)
-    const rise = velocity.y.mul(age).mul(exp(age.mul(-.7))).sub(age.mul(age).mul(.45))
-    const pos = spawn.add(vec3(velocity.x.mul(hDrag), rise, velocity.z.mul(hDrag)))
-    const q = uv().sub(.5)
-    const puff = smoothstep(.5, .02, length(q)).pow(1.65)
-    const wisp = sin(q.x.mul(13).add(meta.y.mul(6.283))).mul(cos(q.y.mul(11).sub(meta.y.mul(4.1)))).mul(.18).add(.9)
-    const fade = smoothstep(0, .06, t).mul(smoothstep(.22, 1, t).oneMinus())
+  // The last number of a puff is how heavy it is: at 0 fine dust that hangs and goes with the wind, at 1 clods that fall back.
+  const { mesh, emit, tick, flush, rand } = puffs(scene, 2048, ({ spawn, velocity, meta, age, t }) => {
+    const heavy = meta.w, drag = mix(1.9, .7, heavy)
+    const along = exp(age.mul(drag).negate()).oneMinus().div(drag)
+    const rise = velocity.y.mul(along).sub(age.mul(age).mul(mix(.16, 3.9, heavy)))
+    const blow = wind.mul(gust(spawn).mul(5).add(1.5)).mul(age.sub(along)).mul(heavy.mul(.8).oneMinus())
+    const pos = spawn.add(vec3(velocity.x.mul(along).add(blow), rise, velocity.z.mul(along)))
+    const q = uv().sub(.5), turn = meta.y.mul(6.283), size = meta.x.mul(mix(t.sqrt().mul(2.1).add(.5), t.mul(1.2).add(.7), heavy))
+    const soft = smoothstep(.5, mix(.02, .14, heavy), length(q)).pow(mix(1.5, 1, heavy))
+    const wisp = sin(q.x.mul(13).add(turn)).mul(cos(q.y.mul(11).sub(turn.mul(.65)))).mul(.18).add(.9)
+    // Heavy snow is torn into lumps and grains.
+    const torn = texture(relief, q.mul(1.3).add(vec2(turn, turn.mul(1.7)))).r.mul(.5).add(texture(relief, q.mul(4.3).add(vec2(turn.mul(2.3), turn))).r.mul(.5))
+    const body = mix(wisp, smoothstep(.34, .66, torn.add(soft.mul(.3)).sub(t.mul(.12))), heavy)
+    const fade = smoothstep(0, .05, t).mul(smoothstep(.3, 1, t).oneMinus())
+    // It thins out into the snow it falls on, and right before the camera.
+    const above = smoothstep(-.25, .25, rise.add(q.y.mul(size)).add(.2)).mul(smoothstep(.7, 3.2, distance(cameraPosition, pos)).toVarying())
     const delta = pos.sub(uTailPos)
-    const tailGlow = exp(dot(delta, delta).mul(-.09)).mul(uTailStr).mul(meta.w).clamp(0, .62)
+    const tailGlow = exp(dot(delta, delta).mul(-.55)).mul(uTailStr).mul(night).mul(.55)
+    // Lit from above, and shaded below where it is thick.
+    const shade = mix(mix(.92, .7, heavy), 1.04, smoothstep(-.35, .3, q.y.add(torn.sub(.5).mul(heavy).mul(.5))))
     return {
       position: pos,
-      scale: meta.x.mul(t.mul(1.75).add(.7)),
-      color: mix(vec3(.84, .89, .97).mul(airlight(pos).max(1)), uTailCol, tailGlow),
-      opacity: puff.mul(wisp).mul(fade).mul(meta.z),
+      scale: size,
+      color: mix(mix(vec3(.98, 1, 1.03), vec3(.76, .88, 1.1), night).mul(airlight(pos)).mul(shade), uTailCol.mul(.8), tailGlow),
+      opacity: soft.mul(body).mul(fade).mul(above).mul(meta.z),
     }
   })
   only(mesh, true)
@@ -44,6 +60,55 @@ export function createSnowFx(scene: T.Scene) {
   }
 
   const acc: number[] = []
+  let deep = 0, falling = 0
+
+  // Deep snow, thrown in the vehicle's own directions: `ahead` along its travel and `right` across it, from `z` behind its middle.
+  function powder(v: Vehicle, contacts: Contact[], dt: number, throttle: boolean) {
+    const { pos: p, ride } = v, speed = Math.abs(v.speed), way = Math.sign(v.speed || 1)
+    const c = Math.cos(v.angle), s = Math.sin(v.angle), dir = v.angle - v.slip, dx = Math.sin(dir) * way, dz = -Math.cos(dir) * way
+    const nose = ride.box.nose, sled = !!ride.skis, base = p.y + v.sink - groundHeight(p.x, p.z, p.y)
+    // How deep it lies before the vehicle, which has not pressed that down yet.
+    const [ax, az] = [p.x + dx * (nose + .5), p.z + dz * (nose + .5)]
+    deep = T.MathUtils.damp(deep, ramp(depthAt(ax, az, p.y), .08, .5), 7, dt)
+    const landed = falling < -1.5 && !v.airborne ? -falling : 0
+    falling = v.airborne ? v.vy : 0
+    if (v.airborne) return
+    const some = (rate: number) => Math.min(24, Math.floor(rate * dt + rand()))
+    const fling = (x: number, y: number, z: number, ahead: number, up: number, right: number, life: number, size: number, alpha: number, heavy: number) => {
+      const wx = p.x + x * c - z * s, wz = p.z + x * s + z * c
+      emit(wx, base + groundHeight(wx, wz, p.y) + y, wz, dx * ahead + c * right, up, dz * ahead + s * right, life, size * (.75 + rand() * .5), alpha * (.75 + rand() * .5), heavy)
+    }
+    for (let n = landed ? Math.round(Math.min(9, landed) * (3 + 9 * deep)) : 0; n--;) {
+      const a = rand() * 6.283, out = (1.2 + landed * .45) * (.5 + rand() * .7), dust = rand() < .25
+      fling(Math.cos(a) * ride.box.w * .8, .1, Math.sin(a) * nose * .8, speed * .4 - Math.sin(a) * out, (dust ? .8 : 1.4) + landed * .22 * rand(), Math.cos(a) * out,
+        dust ? 1.8 + rand() : .7 + rand() * .4, dust ? .9 : .55, dust ? .22 : .6, dust ? .05 : .8)
+    }
+    if (deep < .03) return
+    const quick = ramp(speed, 2, 18), spin = Math.max(v.spin, wheelspin(v)), churn = Math.min(1, spin / 13 + speed / 30 * (throttle ? 1 : .4))
+    const front = contacts.slice(0, 2), driven = contacts.slice(2), share = (sled ? 1 : .7) / driven.length
+    for (const [x, z, width] of driven) {
+      // The rooster tail, and the dust that is left hanging behind it.
+      for (let n = some(260 * deep * churn * share); n--;) {
+        const high = rand()
+        fling(x + (rand() - .5) * width, .05, z + .3 + rand() * .3, speed * .2 - (spin * .55 + 1) * (.5 + rand() * .7), 1.2 + churn * (1.5 + 4.2 * high), (rand() - .5) * (1.2 + churn * 1.6),
+          .75 + high * .6, .45 + .5 * churn, .6 + .3 * churn, .65 + rand() * .35)
+      }
+      for (let n = some(42 * deep * churn * share); n--;)
+        fling(x + (rand() - .5) * .5, .3, z + .6 + rand(), speed * .22, .8 + churn * 1.6 * rand(), (rand() - .5) * 1.4, 1.8 + rand() * 1.9, 1.15, .16 + .12 * churn, 0)
+    }
+    // The bow wave that rolls off each ski or front wheel.
+    for (const [x, z] of front) for (let n = some(130 * deep * quick); n--;)
+      fling(x * (.9 + rand() * .3), .05, z - (sled ? .55 * rand() : .4), speed * (.45 + rand() * .3), .7 + quick * 2.3 * rand(), Math.sign(x) * (.8 + quick * 2.6 * rand()), .45 + rand() * .45, .4 + .4 * quick, .75, .7 + rand() * .3)
+    // At speed some goes up over the bonnet, which drives through it.
+    for (let n = some(85 * deep * ramp(speed, 7, 20)); n--;)
+      fling((rand() - .5) * ride.box.w * 1.5, .25 + rand() * .3, -nose, speed * (.62 + rand() * .25), 1.5 + rand() * 2.2, (rand() - .5) * 1.6, .4 + rand() * .4, .65, .34, .45)
+    // The wall of snow on the outside of a carve or a slide.
+    const lean = v.lean || v.slip * way * 1.5, carve = Math.min(1, Math.abs(lean)) * quick, out = -Math.sign(lean)
+    for (let n = some(270 * deep * carve); n--;) {
+      const up = rand()
+      fling(out * ride.box.w * .75, .05, -.9 + rand() * 2.1, speed * (.3 + rand() * .3), 1 + carve * 4.4 * up, out * (1.4 + carve * 4.2 * (.4 + rand() * .6)), .7 + up * .6, .8, .78, .6 + rand() * .4)
+    }
+  }
 
   return {
     burst(x: number, y: number, z: number, vx: number, vy: number, vz: number, count = 8, size = .44) {
@@ -60,7 +125,7 @@ export function createSnowFx(scene: T.Scene) {
           .45 + rand() * .38,
           size * (.85 + rand() * .5),
           .46 + rand() * .2,
-          1,
+          .3,
         )
       }
     },
@@ -70,6 +135,7 @@ export function createSnowFx(scene: T.Scene) {
         return
       }
       tick(dt)
+      if (riding) powder(v, contacts, dt, throttle)
       const p = v.pos, speed = Math.abs(v.speed)
       const c = Math.cos(v.angle), s = Math.sin(v.angle)
       const dir = v.angle - v.slip
@@ -116,8 +182,8 @@ export function createSnowFx(scene: T.Scene) {
               backZ * kick + rightZ * out,
               (.38 + rand() * .3) * spray.life,
               spray.size * (.82 + surf * .3 + slipBoost * .12) * (.84 + rand() * .36),
-              Math.min(.58, (.2 + surf * .2 + slipBoost * .09) * spray.alpha),
-              1,
+              Math.min(.58, (.2 + surf * .2 + slipBoost * .09) * spray.alpha) * (1 - .7 * deep),
+              0,
             )
           }
         })

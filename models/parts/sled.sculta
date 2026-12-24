@@ -92,11 +92,22 @@ def arc(y,z,a,b,n,r) = [(y-r*sin(a+(b-a)*i/n),z-r*cos(a+(b-a)*i/n)) for i in ran
 def lug(a,b,y) = side([(y-15,76),(y+15,76),(y+6,40),(y+1,6),(y-7,2),(y-9,40)],a,b)
 def fin(x) = box(9,44,64) | move(x,-617,40)
 
+# What moves with the suspension, each in a group at its hinge: the skid frame on its two arms with the shocks above it, and on
+# the right side the upright, the A-arms and the shock. skidoo.ts moves them and mirrors the right side to the left.
+def skid(m) = m | group("skid",pivot=(0,-620,94))
+def springs(m) = m | group("springs",pivot=(0,-400,366))
+def swing_front(m) = m | group("swing_front",pivot=(0,-120,350))
+def swing_rear(m) = m | group("swing_rear",pivot=(0,-840,346))
+def leg(m,x) = m | group("leg_R",pivot=(x,868,234))
+def arms(m) = m | group("arms_R",pivot=(120,860,335))
+def shocks(m) = m | group("shock_R",pivot=(232,760,628))
+def ski_group(m,x) = m | move(x,0,0) | group("ski_R",pivot=(x,930,66))
+
 # Skid frame: drilled rails, torque arms, two shocks, limiter strap and wheels.
 def slot(y,z,w) = [(y,z),(y+w,z),(y+w-8,z+17),(y-8,z+17)]
-strap = both(black(tube([(40,-20,360),(40,20,200)],r=6)))
+strap = springs(both(black(tube([(40,-20,360),(40,20,200)],r=6))))
 def coil(x,y,z,dx,dy,dz,r,n) = tube([(x+dx*i/n+r*cos(i*.9),y+dy*i/n+r*sin(i*.9)*dz/sqrt(dy*dy+dz*dz),z+dz*i/n-r*sin(i*.9)*dy/sqrt(dy*dy+dz*dz)) for i in range(n+1)],r=5)
-center_coil = black(coil(0,-228,160,0,84,158,32,44))
+center_coil = springs(black(coil(0,-228,160,0,84,158,32,44)))
 def bracket_shape() = both(side([(-850,505),(-846,460),(-836,365),(-804,365),(-740,440),(-712,452),(-712,500)],200,212))
 _wheel = pipe(96,78,30) | rot(0,90,0) | add(cyl(26,34,segs=16,axis=x)) | add(box(16,150,26) | radial(3,axis=x,r=0))
 
@@ -117,3 +128,10 @@ master = bar(coal(box(66,48,40) | bevel(sharp,8) | move(-168,352,1196)))
 kill = bar(red(cyl(13,20,segs=12,at=(174,312,1200))))
 levers = bar(both(black(tube([(180,346,1158),(240,350,1150),(338,308,1130)],r=6))))
 hoop = bar(black(tube([(-62,336,1160),(-68,332,1216),(-40,328,1278),(-26,328,1288),(26,328,1288),(40,328,1278),(68,332,1216),(62,336,1160)],r=13)))
+
+# Snow that piles up on the running boards and the tunnel in deep powder; it sinks out of sight in skidoo.ts as it blows off.
+def drift(y,z,w,h) = (y,[(-w,z-24),(w,z-24),(w*.86,z+h*.3),(w*.4,z+h*.95),(-w*.2,z+h),(-w*.8,z+h*.45)])
+def powder(m) = m | mat("powder",color=(.8,.84,.9),roughness=.95) | smooth(80) | group("powder")
+def heap(rows) = loft([(-y,p) for (y,p) in rows]) | rot(90,0,0)
+powder_boards = powder(both(heap([drift(-110,384,20,8),drift(-190,396,46,34),drift(-290,412,54,30),drift(-390,424,50,52),drift(-500,438,48,38),drift(-600,452,42,54),drift(-660,460,16,10)]) | move(296,0,0)))
+powder_tail = powder(heap([drift(-790,628,60,8),drift(-860,634,160,34),drift(-960,642,186,26),drift(-1060,650,178,48),drift(-1150,657,150,30),drift(-1210,662,60,8)]))

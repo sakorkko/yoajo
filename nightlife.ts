@@ -2,7 +2,8 @@ import * as T from 'three/webgpu'
 import { abs, attribute, cameraPosition, clamp, cos, dot, float, fract, instancedBufferAttribute, mix, normalWorldGeometry, normalize, positionGeometry, positionLocal, positionWorld, sin, smoothstep, time, uv, vec3 } from 'three/tsl'
 import { windSpeed } from './atmosphere.js'
 import { only, snow } from './season.js'
-import { blocked, groundHeight } from './surfaces.js'
+import { wading } from './snowpack.js'
+import { blocked } from './surfaces.js'
 import type * as driving from './driving.js'
 
 // Winter chimney smoke: a single instanced mesh of thin pale plumes animated purely in the vertex shader
@@ -184,7 +185,7 @@ export function addReindeer(scene: T.Scene, parts: { geometry: T.BufferGeometry;
   const dummy = new T.Object3D()
   const writeMatrix = (i: number) => {
     const d = deer[i]
-    dummy.position.set(d.x, groundHeight(d.x, d.z) - .02, d.z)
+    dummy.position.set(d.x, wading(d.x, d.z) - .02, d.z)
     dummy.rotation.set(0, d.yaw, 0)
     dummy.scale.setScalar(d.m.scale)
     dummy.updateMatrix()

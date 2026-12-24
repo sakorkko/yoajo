@@ -44,6 +44,13 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `tyres.ts` says how tyres sound on each ground, `footing` in `surfaces.ts` what a wheel is on, and `samples.ts` plays it, each side by itself. In winter every road is packed snow.
 - `weatherSound.ts` plays the summer's weather; the winter's wind is in `samples.ts` and `audio.ts`.
 
+## Deep snow
+
+- `snowpack.ts` holds the winter's loose snow without the scene: `fallen` metres came down, `depthAt` are left, and `press` takes them away. The snow's top is `groundHeight(x,z,y,false)+depthAt(x,z,y)`. The depth is worked out on posts 0.4 m apart in tiles of 12.8 m, a millisecond or more each, when somebody first asks: ask only near the player, and after all solids are stamped. Tracks are cells of 0.1 m, which last until the snow is gone.
+- Land with a snow of its own adds a function to `lands`. Roads, ice, walls and trunks thin that too. `shovelled`, which `placement.ts` fills, keeps vehicles, doorsteps and lanterns clear. What walks stands at `wading`, and what lies on top at `snowTop`.
+- `snowfield.ts` draws it as six squares of triangles within each other, from maps that wrap round as the camera moves, and sinks it into the land from about 110 m on. The land under it is lowered nearby, and both show tracks far off from the coarse map. It must come before whatever reads `floor.land`'s nodes, as it adds to them.
+- `trails.ts` presses the snow where it is deep, from how high `v.pos.y` is over the ground, and lays its marks only on packed snow, banks and ice.
+
 ## Time-lapse
 
 - `timelapse.ts` is the film that takes the world from one season, time of day or weather to the next. `roll(seconds)` before `setWinter`, `setTime` or `pickWeather` starts it, as the menu does, and `cut()` ends it; without a film all three are there at once, as for tests, `?weather=`, trials, a dive to another place and `prefers-reduced-motion`. It runs only while the game draws, so it plays once the menu closes. What changes goes there with `onward`, never with a timer of its own.

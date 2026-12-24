@@ -63,7 +63,7 @@ kbd{display:inline-block;font:800 12px Nunito;border-radius:8px;background:var(-
 /* Driving: the speed and the road in one pill, the small map in a corner, and nothing where the thumbs lie. */
 #hud{background:linear-gradient(#05061533,transparent 20%);pointer-events:none;transition:opacity .3s}
 /* Too faint to see, but painted: the browser takes 200 ms to get ready to draw it for the first time, and does so while the game loads. */
-.arriving #hud{opacity:.002}
+.arriving #hud{opacity:.002}.arriving #thumbs{opacity:0}
 body:has(#map[open]) #hud{opacity:0}
 #hud.off,#hud.posing{background:none}
 #hud.posing>:not(#fps),#hud.off>*{visibility:hidden}
@@ -155,7 +155,7 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #hud:has(#trial:not([hidden],.done)) #print{display:none}
 
 /* The thumbs. A mark lies where its thumb rests until the player has done what each icon says, and under the thumb after that. */
-#thumbs{position:fixed;inset:32% 0 0;touch-action:none}
+#thumbs{position:fixed;inset:32% 0 0;touch-action:none;transition:opacity .3s}
 @media(orientation:portrait){#thumbs{top:50%}}
 .thumb{--x:calc(var(--l) + 104px);--y:calc(100dvh - var(--b) - 92px);position:fixed;top:0;left:0;width:0;height:0;transform:translate(var(--x),var(--y));pointer-events:none;opacity:0;transition:opacity .25s;filter:drop-shadow(0 0 3px #000a)}
 .thumb.drive{--x:calc(100vw - var(--r) - 104px)}

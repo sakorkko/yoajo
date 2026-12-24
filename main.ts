@@ -1285,7 +1285,7 @@ function hud({rpm,label}:ReturnType<Ride['engine']>,dt:number){
   radarScale=scale
   if(lastMap<0||zooms||Math.abs(lastMap-v.km)>.00025||v.ride.flies&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target()??drop.at);lastMap=v.km}
   el('street').textContent=v.height?t('airborne'):streetName(v.pos,v.road!)
-  el('odo').textContent=decimal(v.km,2)+' KM'
+  el('odo').textContent=decimal(v.km,2)+' km'
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
   el('gear').textContent=label
   el('nos').setAttribute('stroke-dasharray',v.bottle*100+' 100')

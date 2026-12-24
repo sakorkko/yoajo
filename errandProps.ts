@@ -43,8 +43,8 @@ export function errandProps(scene:T.Scene,models:typeof loaded){
   car.visible=rope.visible=people.group.visible=false
   scene.add(car,rope,people.group)
 
-  let now=0,last:Run|undefined
-  /** How far each child is on the way to the door, 0 to 1. */
+  let now=0,last:Run|undefined,group=0
+  /** How far each child is on the way to the door, 0 to 1, in the group that is near: `group` in `pupils`. */
   const gone=children.map(()=>0)
   /** Stands someone there, or as near as the player's vehicle lets them. */
   function stand(look:Look,x:number,z:number,v:Vehicle,yaw:number,clear:number,pose:Parameters<typeof people.add>[4]={}){
@@ -56,7 +56,7 @@ export function errandProps(scene:T.Scene,models:typeof loaded){
     const halts=run.errand.stops.flatMap(([,,halt],i)=>halt?[i]:[])
     for(const [n,[x,z,many]] of pupils.entries()){
       if(halts[n]<run.next&&!gone.some(k=>k>0&&k<1)||Math.hypot(x-v.pos.x,z-v.pos.z)>150)continue
-      if(halts[n]>halts.find(i=>i>=run.next)!)gone.fill(0)
+      if(group!==n){group=n;gone.fill(0)}
       const s=Math.sin(v.angle),c=Math.cos(v.angle),{w,nose}=v.ride.box,door={x:v.pos.x+(nose-1)*s+(w+.2)*c,z:v.pos.z-(nose-1)*c+(w+.2)*s}
       const boards=run.stood>.4||halts[n]<run.next
       for(let i=0;i<many;i++){

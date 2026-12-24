@@ -15,7 +15,8 @@ function paintTexture(width: number, height: number, paint: (c: CanvasRenderingC
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const context = canvas.getContext('2d')!
+  // A canvas on the graphics card comes out black as a texture in some browsers, and this keeps it off there.
+  const context = canvas.getContext('2d', { willReadFrequently: true })!
   paint(context, width, height)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace

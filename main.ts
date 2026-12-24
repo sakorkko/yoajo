@@ -8,7 +8,7 @@ import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,on
 import {onIceTrack} from './iceTrack.js'
 import {setThick,setWinter,snow,thick,winter} from './season.js'
 import {burning,daylight,fadeAll,night,setTime,time,times} from './daytime.js'
-import {cut,roll} from './timelapse.js'
+import {cut,filming,roll} from './timelapse.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
@@ -34,7 +34,7 @@ import {survived} from './guard.js'
 import {createMode} from './mode.js'
 import {createThumbs} from './thumbs.js'
 import * as ui from './ui.js'
-import {connect,graphics,look,sight} from './graphics.js'
+import {automatic,connect,graphics,look,sight,toward} from './graphics.js'
 import {focusOn} from './focus.js'
 import {createPicture} from './picture.js'
 import {tendPipelines} from './pipelines.js'
@@ -309,8 +309,9 @@ async function buildFell(warm:boolean){
   fellLand=built
 }
 const openFell=(warm=true)=>fellOpens??=buildFell(warm).catch(error=>{fellOpens=undefined;throw error})
+let seen=sight()
 function draw(){
-  const high=onFell(v.pos.x,v.pos.z)&&!!fellLand,far=high?HORIZON:sight()
+  const high=onFell(v.pos.x,v.pos.z)&&!!fellLand,far=high?HORIZON:seen=toward(seen,sight(),arrival.on?1000:1)
   uplands.visible=high;deepSnow.dress(high?fellLand!.snow:deepSnow.material)
   if(high)fellLand!.update(camera)
   if(!arrival.on&&camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
@@ -626,7 +627,7 @@ function setTraffic(on:boolean){
 const wantsTraffic=()=>localStorage.getItem('yoajo.traffic')!=='false',withTraffic=wantsTraffic()
 setting('traffic',withTraffic,setTraffic)
 setTraffic(withTraffic)
-connect({sun:sky.sun,camera,plants})
+connect({plants})
 const graphicsScreen=createGraphicsScreen(renderer)
 el('toGraphics').onclick=()=>mode.show('graphics')
 function leaveGraphics(){mode.show('map');el('toGraphics').focus()}
@@ -1563,7 +1564,7 @@ function render(dt:number){
 function showAll(rest=true){
   const culled:T.Object3D[]=[],seen=new Set<string>(),hidden:T.Object3D[]=[]
   // But for the plants if they are off: their shaders can wait until the player turns them on.
-  if(rest)scene.traverse(o=>{if(!o.visible&&!(o instanceof T.Light)&&(o!==plants.group||graphics.plants!=='off')){hidden.push(o);o.visible=true}})
+  if(rest)scene.traverse(o=>{if(!o.visible&&!(o instanceof T.Light)&&(o!==plants.group||automatic||graphics.plants!=='off')){hidden.push(o);o.visible=true}})
   scene.traverseVisible(o=>{
     const m=(o as T.Mesh).material as T.Material|undefined
     if(!m||!o.frustumCulled||!o.layers.mask)return
@@ -1632,7 +1633,7 @@ function frame(now:number){
   thumbs?.update()
   // The maps show the others move while the player stands.
   if(company?.frame(dt,now)){lastMap=-1;redrawAtlas()}
-  if(mode.open!=='map'){render(dt);keepReady();graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on)}
+  if(mode.open!=='map'){render(dt);keepReady();graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on&&!filming())}
   requestAnimationFrame(frame)
 }
 // A first visit may still be waiting for the fall's pictures. Without them the map only fades.

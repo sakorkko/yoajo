@@ -1,6 +1,6 @@
 import type * as T from 'three/webgpu'
 import {graph,note,summary} from './frames.js'
-import {automatic,choose,chooseBars,chooseFocus,chooseStyle,chooseAutomatic,choosePreset,createJudge,graphics,judging,look,names,preset,presets,scale,settings,styles} from './graphics.js'
+import {automatic,choose,chooseBars,chooseFocus,chooseStyle,chooseAutomatic,choosePreset,chooseTarget,graphics,look,names,preset,presets,scale,settings,styles,target,targets,watched} from './graphics.js'
 import {apply,decimal,put,t,type Key} from './i18n.js'
 import {story} from './loading.js'
 
@@ -31,6 +31,7 @@ type Pass={timestampWrites?:{beginningOfPassWriteIndex?:number}}
 /** What three.js leaves out of its types. */
 type Clock={
   trackTimestamp:boolean
+  device:{queue:{onSubmittedWorkDone():Promise<void>}}
   initTimestampQuery(type:string,uid:string,pass:Pass):void
   copyFramebufferToTexture(texture:T.Texture,pass:object,part:T.Vector4):void
   get(pass:object):{descriptor?:Pass}
@@ -45,6 +46,7 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
   // One's own mix is what the rows make, so it is shown but not picked.
   el('preset').querySelector<HTMLInputElement>('[value=own]')!.disabled=true
   const showStyle=radios(el('styles'),'style',Object.entries(styles),value=>{chooseStyle(value);show()})
+  const showTarget=row('target',targets.map(rate=>[String(rate),`fps${rate}` as const] as const),value=>chooseTarget(+value),'chosen'),aim=el('graphicsRows').querySelector<HTMLElement>('[data-i18n-aria=target]')!
   const rows=names.map(name=>{
     const {name:label,weight,choices}=settings[name],shown=row(label,Object.entries(choices) as [string,Key][],value=>{choose(name,value);show()},weight)
     return ()=>shown(graphics[name])
@@ -54,7 +56,8 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
   function show(){
     showStyle(look.style);showBars(look.bars?'on':'off');showFocus(look.focus?'on':'off');document.body.classList.toggle('bars',look.bars)
     const now=preset()??'own'
-    showPreset(automatic?'auto':now);for(const row of rows)row()
+    showPreset(automatic?'auto':now);showTarget(String(target));aim.hidden=!automatic
+    put(aim.querySelector('small')!,'chosen',Math.round(scale()*100));for(const row of rows)row()
     // The game's own style has no glow to spend time on.
     el('graphicsRows').querySelector<HTMLElement>('[data-i18n-aria=glow]')!.hidden=look.style==='own'
     // Which one the game has picked.
@@ -70,7 +73,7 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
   function place(){box.hidden=corner==='off';curve.hidden=corner!=='graph';showCorner(corner)}
   apply(el('graphics'));show();place()
 
-  // The GPU's own clock runs only while the screen is open or the preset being judged, since each query takes a little time itself.
+  // The GPU's own clock runs all the time while the screen is open, and else for a frame now and then, since each query takes a little time itself.
   const clock=renderer.backend as unknown as Clock,timed=renderer.hasFeature('timestamp-query')
   // three.js hands every pass the same record of where to write its times, and a pass that a copy of the picture cuts in two
   // begins anew: the drawing of the scene came out as next to nothing.
@@ -82,14 +85,14 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
     copy.call(clock,texture,pass,part)
   }
   const figures=Object.fromEntries((['average','slowest','cpu','gpu','size','calls','triangles'] as const).map(name=>[name,el('graphics').querySelector<HTMLElement>(`[data-figure=${name}]`)!]))
-  const judge=createJudge()
-  let open=false,cpu=0,gpu=0,asked=false,written=0,drawn=0
+  let open=false,cpu=0,gpu=0,asked=false,written=0,drawn=0,timedAt=0,sampled=false
   const ms=(n:number)=>decimal(n,1)+' ms'
-  function measure(work:number){
-    cpu+=(work-cpu)*.05
-    if(!timed||asked)return
+  function measure(){
+    if(asked)return
     asked=true
-    renderer.resolveTimestampsAsync('render').then(spent=>{asked=false;if(spent)gpu=gpu?gpu+(spent-gpu)*.1:spent})
+    const sent=performance.now(),got=(spent?:number)=>{asked=false;if(spent)gpu=gpu?gpu+(spent-gpu)*(open?.1:.4):spent}
+    // Without a clock of its own, the card is as slow as it takes to finish what it was sent.
+    if(timed)renderer.resolveTimestampsAsync('render').then(got);else clock.device.queue.onSubmittedWorkDone().then(()=>got(performance.now()-sent))
   }
   function write(){
     const {mean,slowest}=summary(),now=1000/summary(500).mean,{width,height}=renderer.domElement,{drawCalls,triangles}=renderer.info.render
@@ -101,14 +104,17 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
     for(const [name,text] of Object.entries(texts))figures[name].textContent=text
   }
   return {
-    enter(){el('graphics').hidden=false;el('story').textContent=story();open=true;cpu=gpu=written=0;show();el('preset').querySelector<HTMLElement>(':checked')?.focus()},
+    enter(){el('graphics').hidden=false;el('story').textContent=story();open=true;written=0;show();el('preset').querySelector<HTMLElement>(':checked')?.focus()},
     exit(){el('graphics').hidden=true;open=false},
     /** Takes a frame that came `gap` ms after the last one and for which this thread worked `work` ms. `driving` is whether the player sees the plain game. */
     frame(now:number,gap:number,work:number,driving:boolean){
       note(gap)
-      clock.trackTimestamp=timed&&(open||judging)
-      if(open||judging)measure(work)
-      if(judging)judge(gap,Math.max(work,gpu),driving)
+      cpu+=(work-cpu)*.05
+      if(open||sampled)measure()
+      sampled=automatic&&now-timedAt>100
+      if(sampled)timedAt=now
+      clock.trackTimestamp=timed&&(open||sampled)
+      if(watched({gap,work,gpu,driving})&&open)show()
       if(now-written>500){
         written=now
         if(open)write()

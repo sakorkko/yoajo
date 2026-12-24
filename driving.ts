@@ -101,12 +101,10 @@ export function place(x:number,z:number,reverse=false){
   rest(v)
   v.airborne=false
   x=v.road.x;z=v.road.z
-  // A wide ride straddles both traffic lanes when spawned on the centreline.
-  if(v.ride.wide){
-    const offset=laneOffset(v.road.street.half,v.ride.box.w)
-    const u=x+offset*Math.cos(v.angle),w=z+offset*Math.sin(v.angle)
-    if(!blocked(u,w,v.angle,v)){x=u;z=w}
-  }
+  // On the right, out of the way of whoever comes the other way.
+  const {half}=v.road.street,offset=Math.max(0,Math.min(half/2,laneOffset(half,v.ride.box.w)))
+  const u=x+offset*Math.cos(v.angle),w=z+offset*Math.sin(v.angle)
+  if(!blocked(u,w,v.angle,v)){x=u;z=w}
   v.pos.set(x,groundHeight(x,z),z)
 }
 

@@ -9,7 +9,8 @@ import {outworks,walks} from './buildings.js'
 import {churchSolids} from './churches.js'
 import {crossingSolids} from './crossings.js'
 import {nearest} from './driving.js'
-import {farmCars,farmSolids,farmTrees,inYard,tractorAt} from './farm.js'
+import {farmCars,farmSolids,farmTrees,inYard,lynxAt,tractorAt} from './farm.js'
+import {lock} from './garage.js'
 import {kmarketBackSolids} from './kmarketBack.js'
 import {inBelts,islandCar,kuurnaSolids,kuurnaTrees} from './kuurna.js'
 import {mastSolid} from './mast.js'
@@ -59,6 +60,8 @@ for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,duckS
 /** Every vehicle that stands in the town for the player to take. */
 export const vehicles=[...bays.flatMap(({car})=>car??[]),...farmCars,paljuSled].map(found)
 export const tractor=found(tractorAt)
+/** Out in the world until the player finds it. */
+export const lynx=lock('lynx')?found(lynxAt):parked('lynx')
 function found(spot:Spot){
   const p=parked(spot.name,spot)
   p.putBack()
@@ -76,7 +79,7 @@ vehicles.push(tractor,...yardProps.flatMap(({sled})=>sled?found(sled):[]))
 
 // People keep the snow off what they use: vehicles, the graves with a candle, what stands by the houses, and the ways to doors.
 shovelled.push([barn.x,barn.z,4.6])
-for(const {pos:{x,z}} of vehicles)shovelled.push([x,z,2.4])
+for(const {pos:{x,z}} of [...vehicles,...lynx.spot?[lynx]:[]])shovelled.push([x,z,2.4])
 // The cars in the farms' yards can also get out of them.
 for(const {x,z} of [...farmCars,tractorAt]){const road=nearest(x,z);shovelled.push([x,z,1.8,road.x,road.z])}
 for(const {x,z,lantern} of graves)if(lantern)shovelled.push([x,z,.8])

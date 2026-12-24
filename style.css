@@ -84,7 +84,8 @@ nav span{font-size:14px;padding-right:2px}
 #dial small{font:800 .59em Barlow;letter-spacing:.18em;color:#bbcede}
 #odo{font:600 .56em Barlow;letter-spacing:.12em;margin-top:8%;color:#e3efff}
 #hint{display:flex;align-items:center;gap:8px;bottom:calc(var(--pad) + 34px);left:50%;transform:translateX(-50%);padding:6px 14px 6px 8px;border-radius:9px;background:#0b1124d6;border:1px solid #56fff066;backdrop-filter:blur(10px);white-space:nowrap;font-size:13px;letter-spacing:.4px;box-shadow:0 4px 16px #0008}
-#hint kbd{margin-left:0;color:var(--accent);border-color:#56fff088}
+#free{position:absolute;bottom:calc(var(--pad) + 78px);left:50%;transform:translateX(-50%);padding:6px 14px 6px 8px;border-radius:9px;border:1px solid #56fff088;color:var(--accent);white-space:nowrap;font-size:13px;letter-spacing:.4px;box-shadow:0 4px 16px #0008}
+#hint kbd,#free kbd{margin-left:0;color:var(--accent);border-color:#56fff088}
 #trial{position:absolute;top:calc(var(--pad) + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:grid;align-items:center;gap:0 12px;padding:7px 8px 7px 14px;border-radius:9px;background:#0b1124d6;border:1px solid #56fff066;backdrop-filter:blur(10px);box-shadow:0 4px 16px #0008;font-size:12px;letter-spacing:1.4px;white-space:nowrap}
 #trialNav{--nav:#56fff0;position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--nav);pointer-events:none}
 #trialNav.turn{--nav:#ffd166}#trialNav.sharp{--nav:#ff6b35}#trial.finish #trialNav{--nav:var(--pink)}
@@ -193,6 +194,7 @@ a{color:inherit}
  #touch #horn{position:absolute;bottom:65px;left:0;font-size:15px;height:40px}
  #touch #foot{position:absolute;bottom:65px;right:0;font-size:15px;height:40px;border-color:#56fff088;color:var(--accent)}
  #touch #back{position:absolute;bottom:65px;right:calc(3*(clamp(46px,11vw,75px) + 8px));font-size:clamp(12px,3.6vw,18px);height:40px;width:auto;padding:0 8px}
+ #free{bottom:calc(80px + env(safe-area-inset-bottom));right:calc(23px + env(safe-area-inset-right) + clamp(46px,11vw,75px));left:auto;transform:none;height:40px;padding:0 10px;font-size:15px;background:#10171ea6}#free kbd{display:none}
  #touch #handbrake{font-size:clamp(12px,3.6vw,18px)}
  #touch button:active{color:var(--accent)}
  /* Above the Horn and Out buttons, which sit 65 px over the 57 px touch row. */

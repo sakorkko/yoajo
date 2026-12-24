@@ -12,6 +12,7 @@ const clamp = (v: number, lo = 0, hi = 1) => Number.isFinite(v) ? Math.min(hi, M
 export type Cues = {
   x: number, z: number, angle: number
   bank: number // deepest snowbank clip of either front corner, 0 when clear
+  rocked: boolean // a stuck sled was just rocked to the other side
   tyres: boolean // the ride has tyres to hear skid: on the ground and not knocked aside by a hit
   wheels?: readonly [left: Wheels, right: Wheels] // what they roll on, while on the ground
   worn: boolean, wet: number // the road's asphalt is old; how wet it is (0-1)
@@ -200,8 +201,9 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     const volume = clamp(sled?.volume ?? 1), rev = clamp((rpm - .17) / .2) * Math.PI / 2
     let engine = 1
     for (const name of ['skidoo', 'lynx']) {
-      const on = name === vehicle
-      loop(name + '-idle', on ? .55 * volume * Math.cos(rev) : 0, mix, on ? .06 : .015, clamp(rpm / .15, 1, 1.6))
+      // The work sled borrows the Lynx's and turns it over more slowly.
+      const slow = vehicle === 'worksled', on = name === (slow ? 'lynx' : vehicle)
+      loop(name + '-idle', on ? .55 * volume * Math.cos(rev) : 0, mix, on ? .06 : .015, slow ? .74 : clamp(rpm / .15, 1, 1.6))
       if (on && ready.has(name + '-idle')) engine *= Math.sin(rev)
     }
     vehicles.update({ ...state, sled: sled && { ...sled, engine } })
@@ -245,6 +247,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
         if (now - bankAt > 1) shot('bank', .35 + .45 * clamp(Math.abs(speed) / 14))
         bankAt = now
       }
+      if (cues.rocked) shot('bank', .32)
       let nearest = Infinity, pan = 0
       for (const d of cues.deer) {
         const a = around(d.x, d.z)

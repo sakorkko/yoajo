@@ -1,9 +1,9 @@
-# The wooden bus shelter that stands all over Finland; its models paint the _walls, _seams and _roof.
+# The wooden bus shelter that stands all over Finland; its models paint the _low walls (upright boards), the _high ones (lying boards) and the _roof.
 # Z-up metres, origin at footprint back corner; +Y faces the road, +X along the shelter width.
 def trim(m) = m | mat("trim", color=(0.90,0.90,0.88), roughness=0.78)
-def deck_mat(m) = m | mat("deck", color=(0.42,0.41,0.38), roughness=0.90)
-def timber(m) = m | mat("timber", color=(0.31,0.29,0.26), roughness=0.88)
-def plinth_mat(m) = m | mat("plinth", color=(0.24,0.24,0.23), roughness=0.95)
+def deck_mat(m) = m | mat("timber_deck", color=(0.30,0.29,0.265), roughness=0.90)
+def timber(m) = m | mat("timber", color=(0.24,0.215,0.185), roughness=0.88)
+def plinth_mat(m) = m | mat("concrete", color=(0.24,0.24,0.23), roughness=0.95)
 
 # Key dimensions: outer wall width 2.84 m centred at x=1.71, deck 1.80 m deep, roof slope 15.4 deg.
 _x0 = 0.29
@@ -41,15 +41,10 @@ _side_r = extrude2d(_side_prof, 0, _wt) | rot(90, 0, 90) | move(_x1 - _wt, 0, 0)
 _back = box(_x1 - _x0, _wt, _zt_b - _zb, at=(_xm, _yb + _wt/2, (_zb + _zt_b)/2))
 _walls = union([_back, _side_l, _side_r])
 
-# Subtle board-and-batten seams (vertical below belt rail, horizontal above) on walls.
-_b_low = [box(0.016, _wt + 0.008, _zm - _zb - 0.04, at=(_x0 + 0.22 + i * 0.19, _yb + _wt/2, (_zb + _zm)/2)) for i in range(13)]
-_b_hi = [box(_x1 - _x0 - 0.08, _wt + 0.008, 0.016, at=(_xm, _yb + _wt/2, 1.59 + i * 0.21)) for i in range(4)]
-_s_low_l = [box(_wt + 0.008, 0.016, _zm - _zb - 0.04, at=(_x0+_wt/2, _yb + 0.19 + i * 0.19, (_zb + _zm)/2)) for i in range(6)]
-_s_low_r = [box(_wt + 0.008, 0.016, _zm - _zb - 0.04, at=(_x1-_wt/2, _yb + 0.19 + i * 0.19, (_zb + _zm)/2)) for i in range(6)]
-_s_low_front = [box(_wt + 0.008, 0.016, 0.62, at=[(_x0+_wt/2, 1.57, 0.59), (_x1-_wt/2, 1.57, 0.59)])]
-_s_hi_l = [box(_wt + 0.008, 1.16, 0.016, at=(_x0+_wt/2, 0.85, 1.59 + i * 0.21)) for i in range(3)]
-_s_hi_r = [box(_wt + 0.008, 1.16, 0.016, at=(_x1-_wt/2, 0.85, 1.59 + i * 0.21)) for i in range(3)]
-_seams = union(_b_low + _b_hi + _s_low_l + _s_low_r + _s_low_front + _s_hi_l + _s_hi_r)
+_low = _walls | intersect(box(9, 9, _zm, at=(0, 0, _zm / 2)))
+_high = _walls | intersect(box(9, 9, 4, at=(0, 0, _zm + 2)))
+# The boards are nailed to rails that show inside.
+rails = timber(union([box(_x1 - _x0 - 0.16, 0.045, 0.07, at=[(_xm, _yb + _wt + 0.02, 0.74), (_xm, _yb + _wt + 0.02, 1.92)]), box(0.045, 1.05, 0.07, at=[(_x0 + _wt + 0.02, 0.88, 0.74), (_x1 - _wt - 0.02, 0.88, 0.74), (_x0 + _wt + 0.02, 0.88, 1.92), (_x1 - _wt - 0.02, 0.88, 1.92)])]))
 
 # 4. Crisp white corner trim, belt rail, bottom sill rail and roof fascia.
 _raked_trim = box(0.098, 0.10, 1.18, at=(0,0,0)) | rot(_rake, 0, 0) | move(0, 1.62, 0.83)
@@ -72,10 +67,10 @@ white_trim = trim(union([
   _fascia_side | move(_x1 + 0.15, 0, 0)
 ]))
 
-# 5. Standing-seam mono-pitch roof with 3 interior + 2 edge seams.
-_roof_slab = box(3.22, 2.22, 0.05, at=(0,0,0)) | rot(_ang, 0, 0) | move(_xm, 1.03, 2.315)
-_seam_rib = box(0.036, 2.23, 0.038, at=(0,0,0)) | rot(_ang, 0, 0) | move(0, 1.03, 2.35)
-_roof = union([_roof_slab] + [_seam_rib | move(0.14 + i * 0.785, 0, 0) for i in range(5)])
+# 5. Sheet roof on rafters, with a gutter along the front that empties at one corner.
+_roof = box(3.22, 2.26, 0.035, at=(0,0,0)) | rot(_ang, 0, 0) | move(_xm, 1.03, 2.325)
+rafters = timber(box(0.05, 2.05, 0.09, at=[(-1.0, 0, 0), (-0.35, 0, 0), (0.35, 0, 0), (1.0, 0, 0)]) | rot(_ang, 0, 0) | move(_xm, 1.03, 2.262))
+gutter = mat(extrude2d([(-0.055, 0.02), (-0.045, -0.035), (0, -0.055), (0.045, -0.035), (0.055, 0.02), (0.045, 0.02), (0.036, -0.028), (0, -0.044), (-0.036, -0.028), (-0.045, 0.02)], -1.6, 1.6) | rot(90, 0, 90) | move(_xm, 2.165, 1.99), "steel_gutter", color=(0.36, 0.37, 0.37), metallic=0.3, roughness=0.5)
 
 # 6. Inside plank bench with side cleats and V-braced center support leg.
 _seat = [box(2.68, 0.12, 0.042, at=(_xm, 0.42 + i * 0.135, 0.46)) for i in range(3)]

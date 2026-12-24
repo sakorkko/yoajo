@@ -352,8 +352,12 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
   const planterBody = new THREE.CylinderGeometry(0.5, 0.41, 1, 13)
   // A bell shade's outline, also the cap of a post-top lantern, and a guard rail's W-section beam, 1 m long.
   const bell = new THREE.LatheGeometry([[0.26, 0], [0.22, 0.1], [0.1, 0.2], [0.04, 0.25], [0, 0.26]].map(([x, y]) => new THREE.Vector2(x, y)), 14)
+  const prism = (outline: number[][]) => new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5)
   const wave = [[0, -0.155], [0.075, -0.11], [0.075, -0.06], [0, -0.015], [0, 0.015], [0.075, 0.06], [0.075, 0.11], [0, 0.155]]
-  const rail = new THREE.ExtrudeGeometry(new THREE.Shape([...wave, ...wave.map(([x, y]) => [x - 0.02, y]).reverse()].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5)
+  const rail = prism([...wave, ...wave.map(([x, y]) => [x - 0.02, y]).reverse()])
+  // A mailbox from the side, its front towards -x, and the lid that laps over it.
+  const mailbox = prism([[-0.19, -0.155], [0.19, -0.155], [0.19, 0.13], [0.1, 0.15], [-0.06, 0.14], [-0.15, 0.09], [-0.19, 0.03]])
+  const flap = prism([[0.2, 0.115], [0.2, 0.14], [0.1, 0.165], [-0.065, 0.155], [-0.16, 0.103], [-0.215, 0.02], [-0.203, 0.012], [-0.15, 0.085], [-0.06, 0.135], [0.1, 0.145]])
   const structure = new THREE.MeshStandardMaterial({ roughness: 0.73, metalness: 0.13, vertexColors: true })
   const zebra = rinse(new THREE.MeshStandardNodeMaterial({ map: stripePaint(), alphaTest: 0.41, roughness: 0.94 }))
   const solid = new Set([structure, ...[...models.bench, ...models['kmarket-lot'], ...models['litter-bin'], ...models.ornament, ...models.radiomasto, ...models.venesatama].map(p => p.material)])
@@ -518,14 +522,17 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     block(0x687379, -0.07, 0.68, 0, 0.027, 0.37, 0.086)
     block(0xadada4, -0.085, 0.81, 0, 0.013, 0.025, 0.04)
     for (const turn of lamp.heads.map((_, i) => i * Math.PI)) {
-      if (fixture) part(fixture, color, 0, 0, 0, 1, 1, 1, structure, turn)
+      if (fixture) part(fixture, lamp.style === 'wood' ? metal : color, 0, 0, 0, 1, 1, 1, structure, turn)
       const [x, y] = bulbAt(styles[lamp.style], turn)
       if (head === 'bell') {
         part(bell, color, x, y - 0.22, 0, 1, 1, 1)
+        cylinder(0xc9c8bf, x, y - 0.215, 0, 0.515, 0.006, 0.515)
         part(rounded, 0xffffff, x, y - 0.22, 0, 0.46, 0.09, 0.46, led)
       } else if (head === 'lantern') {
         cylinder(0xffffff, 0, top + 0.19, 0, 0.2, 0.28, 0.2, led)
         part(bell, color, 0, top + 0.32, 0, 1.15, 0.5, 1.15)
+        cylinder(0xc9c8bf, 0, top + 0.322, 0, 0.59, 0.008, 0.59)
+        cylinder(color, 0, top + 0.055, 0, 0.17, 0.05, 0.17)
       } else {
         part(rounded, 0x778389, x + Math.cos(turn) * 0.04, y + 0.005, 0, 0.57, 0.132, 0.266)
         block(0x929a9c, x, y - 0.033, 0, 0.48, 0.04, 0.193)
@@ -533,6 +540,12 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
       }
     }
     lamps.push(...lamp.heads)
+    if (lamp.style === 'wood') {
+      // The bands that hold the arm, the hook of the line, and a tin cap.
+      for (const y of [top - 0.31, top - 0.03]) cylinder(metal, 0, y, 0, 0.18, 0.05, 0.18)
+      block(0x5a5f61, 0, 8.4, 0, 0.24, 0.04, 0.05)
+      cylinder(0x6d7476, 0, height + 0.07, 0, 0.19, 0.03, 0.19)
+    }
     if (!lamp.wire) continue
     const [from, to] = [lamp.wire, lamp.foot].map(foot => foot.clone().setY(foot.y + 8.4))
     wire(from, to, 0.6, 0.03)
@@ -553,12 +566,21 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
       block(0x8f979a, 0, height, 0, 18, 0.5, 0.4)
     } else {
       cylinder(0x75695b, 0, height / 2, 0, 0.26, height + 0.6, 0.26)
+      cylinder(0x6d7476, 0, height + 0.31, 0, 0.28, 0.03, 0.28)
       block(0x6b6055, 0, height - 0.25, 0.14, 2.5, 0.14, 0.12)
     }
+    const on = ({ foot, yaw }: Pylon, x: number, y: number, z = 0) => new THREE.Vector3(x, y, z).applyAxisAngle(yAxis, yaw).add(foot)
     // The conductors hang from strings of insulators on the grid's line and stand on them on the others.
-    for (const x of arms) cylinder(grid ? 0x59706a : 0x5a3b2c, x, height + (grid ? -1.3 : 0.02), grid ? 0 : 0.14, grid ? 0.2 : 0.1, grid ? 2.2 : 0.34, grid ? 0.2 : 0.1)
-    const on = ({ foot, yaw }: Pylon, x: number, y: number) => new THREE.Vector3(x, y, 0).applyAxisAngle(yAxis, yaw).add(foot)
+    for (const x of arms) if (grid) {
+      cylinder(0x4c5452, x, height - 1.3, 0, 0.06, 2.2, 0.06)
+      for (let i = 0; i < 9; i++) cylinder(0x59706a, x, height - 0.55 - i * 0.18, 0, 0.27, 0.07, 0.27)
+    } else {
+      cylinder(0x4c5452, x, height - 0.02, 0.14, 0.03, 0.34, 0.03)
+      cylinder(0x5a3b2c, x, height + 0.06, 0.14, 0.14, 0.08, 0.14)
+      cylinder(0x5a3b2c, x, height + 0.15, 0.14, 0.09, 0.1, 0.09)
+    }
     if (grid) for (const x of [-4, 4]) stretch(box, 0x8f979a, on(pole, x, height - 10), on(pole, -x, height), 0.12, 0.12)
+    else for (const x of [-0.75, 0.75]) stretch(box, 0x6d7476, on(pole, 0, height - 1, 0.14), on(pole, x, height - 0.3, 0.14), 0.05, 0.02)
     if (before) for (const x of arms) {
       const [from, to] = [before, pole].map(p => on(p, x, height + (grid ? -2.4 : 0.18))), dip = from.distanceTo(to) ** 2 / (grid ? 4200 : 2600)
       wire(from, to, dip, grid ? 0.05 : 0.025)
@@ -569,15 +591,21 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     const width = rack.count * 0.34
     for (const side of [-1, 1]) block(0x6e6152, 0, 0.5, side * (width / 2 - 0.12), 0.09, 1.1, 0.09)
     block(0x7b6d5c, 0, 1.02, 0, 0.36, 0.05, width)
+    block(0x6e6152, 0.06, 0.55, 0, 0.03, 0.1, width - 0.2)
     for (let i = 0; i < rack.count; i++) {
       const z = (i + 0.5) * 0.34 - width / 2, color = [0x2f5d3a, 0xd9d8d2, 0x3a3f43, 0x8c1f1c, 0xb9bdbf, 0x274a7a][(i * 5 + rack.count) % 6]
-      block(color, 0, 1.2, z, 0.38, 0.31, 0.27)
-      block(0x25282a, -0.195, 1.27, z, 0.01, 0.025, 0.19)
+      part(mailbox, color, 0, 1.2, z, 1, 1, 0.27)
+      part(flap, color, 0, 1.2, z, 1, 1, 0.295)
+      block(0x25282a, -0.192, 1.19, z, 0.006, 0.022, 0.17)
+      block(0x9aa0a2, -0.193, 1.11, z, 0.008, 0.035, 0.03)
     }
   }
   for (const { foot, beam } of guardRails) {
-    stand({ foot, yaw, chunk: chunkAt(foot.x, foot.z) })
-    block(0x767f83, 0, 0.3, 0, 0.1, 0.7, 0.1)
+    // A folded post behind the beam, with the spacer that holds it off; the last post is turned like the one before.
+    stand({ foot, yaw: beam ? Math.atan2(beam[1].x - beam[0].x, beam[1].z - beam[0].z) : yaw, chunk: chunkAt(foot.x, foot.z) })
+    block(0x767f83, -0.12, 0.3, 0, 0.12, 0.7, 0.012)
+    for (const x of [-0.18, -0.06]) block(0x767f83, x, 0.3, 0.025, 0.01, 0.7, 0.06)
+    block(0x8b9498, -0.03, 0.57, 0.02, 0.055, 0.2, 0.09)
     if (beam) stretch(rail, 0xa9b1b4, ...beam, 1, 1)
   }
   // A keep-right sign at each side arm's nose and a zebra across each side arm 6 m out.

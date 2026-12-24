@@ -1,5 +1,5 @@
 # uses parts/bus-shelter.sculta
 # The red one beside Nelostie and Itäpuolentie, under grey sheet.
-walls = _walls | mat("siding", color=(0.52,0.15,0.12), roughness=0.88)
-seams = _seams | mat("seam", color=(0.36,0.10,0.08), roughness=0.92)
-roof = _roof | mat("roof", color=(0.30,0.29,0.28), metallic=0.1, roughness=0.62)
+low = _low | mat("boards", color=(0.52,0.15,0.12), roughness=0.88)
+high = _high | mat("planks", color=(0.52,0.15,0.12), roughness=0.88)
+roof = _roof | mat("seam", color=(0.30,0.29,0.28), metallic=0.1, roughness=0.62)

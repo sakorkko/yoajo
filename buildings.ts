@@ -420,9 +420,10 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
         const mode=wantTv?2:wantXmas?(lit?(arch?5:6):(arch?3:4)):lit?1:0
         if(wantTv)tvPlaced=true
         if(wantXmas&&frontal)xmasPlaced=true
-        const lamp=LAMPS[Math.floor(roll(wid+211)*LAMPS.length)]
-        pane(x,y,gw,gh,across,up,roll(wid+19),mode,Math.floor(roll(wid+307)*12),lamp)
-        if(lit)halo(x,y,gw,gh,wantTv?0x6d9cff:lamp)
+        const lamp=LAMPS[Math.floor(roll(wid+211)*LAMPS.length)],seed=roll(wid+19)
+        pane(x,y,gw,gh,across,up,seed,mode,Math.floor(roll(wid+307)*12),lamp)
+        // A room whose light goes on and off, as `windowMaterial` picks them by the seed, has no halo to leave behind.
+        if(lit&&(wantTv||(seed*71.83+.11)%1>=.26))halo(x,y,gw,gh,wantTv?0x6d9cff:lamp)
       }
       /** A door leaf in its frame from `foot` up. */
       function door(centre:number,foot:number,dw:number,dh:number,surface:Surface,color:number,trims=plain){

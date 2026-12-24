@@ -11,7 +11,7 @@ import {carOffset,type Walker} from './walking.js'
 
 // Tracks: where loose snow lies deep all that touches the ground presses it down (snowpack.ts), and on packed roads and the river
 // ice they are marks, like those of skidding tyres on any other ground. main.ts
-// calls `update` once a frame after moving the player, with the handbrake in `hand`. As the season turns they fade, and the other one starts clean. Every mark is a ground-hugging quad in one ring buffer, so the oldest go first;
+// calls `update` once a frame after moving the player, with the handbrake in `hand` and the wheels of what is `towed`. As the season turns they fade, and the other one starts clean. Every mark is a ground-hugging quad in one ring buffer, so the oldest go first;
 // they fade with age, unlit and multiplied over whatever lights the snow, so they add no light to the scene.
 const N=16384,STEP=.5,LIFT=.03
 // From how many metres of snow on it is pressed.
@@ -77,7 +77,7 @@ export function trails(scene:T.Scene){
   const last:({x:number,z:number,d:number,left:number}|undefined)[]=[]
   let belly:{x:number,z:number,left:number}|undefined,ride:Ride|undefined,stride=0,side=1,cold=winter
   return {
-    update(v:Vehicle,contacts:Contact[],w:Walker,hand:boolean){
+    update(v:Vehicle,contacts:Contact[],w:Walker,hand:boolean,towed:Contact[]=[]){
       if(cold!==winter){
         shown.value=cold?snow.value:1-snow.value
         if(shown.value)return
@@ -109,11 +109,12 @@ export function trails(scene:T.Scene){
         else press(p.x-s*aft,p.z+c*aft,p.x+s*fore,p.z-c*fore,wide,left+clear)
         belly={x:p.x,z:p.z,left:left+clear}
       }else belly=undefined
-      contacts.forEach(([lx,lz,width,type],i)=>{
+      last.length=Math.min(last.length,contacts.length+towed.length)
+      ;[...contacts,...towed].forEach(([lx,lz,width,type],i)=>{
         const x=p.x+lx*c-lz*s,z=p.z+lx*s+lz*c
         // A wheelie lifts the front contacts off the ground.
         const track=v.airborne||lz<0&&v.lift>.3?0:packed(x,z,p.y)
-        const strength=track||(lz>0?sliding*(winter?.5:onGravel(x,z)?.45:cover(x,z,p.y)==='grass'?.55:.85):0)
+        const strength=track||(lz>0&&i<contacts.length?sliding*(winter?.5:onGravel(x,z)?.45:cover(x,z,p.y)==='grass'?.55:.85):0)
         const t=last[i],gap=t?Math.hypot(x-t.x,z-t.z):Infinity
         if(track&&fallen(x,z,p.y)>DEEP){
           if(gap>8)last[i]={x,z,d:0,left}

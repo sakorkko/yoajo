@@ -206,7 +206,7 @@ export async function placeYardProps(ways:Way[]){
   return props
 }
 
-// Draw the clutter by squares of the map, so that only what is near gets drawn: the snowmobiles instanced, everything
+// The trailers are trailerModel.ts's. Draw the clutter by squares of the map, so that only what is near gets drawn: the snowmobiles instanced, everything
 // else in a square merged into one mesh per season.
 export function addYards(scene:T.Scene,models:typeof loaded,props:YardProp[]){
   const tint=new T.Color(),squares=new Map<string,YardProp[]>()
@@ -222,7 +222,7 @@ export function addYards(scene:T.Scene,models:typeof loaded,props:YardProp[]){
   }
   const {material}=models['wheelie-bin'][0],places:{material:T.Material,parts:Part[],winter:boolean}[]=[]
   for(const square of squares.values()){
-    const [{winter}]=square,sleds=square.filter(p=>p.sled),light=square.filter(p=>!p.sled)
+    const [{winter}]=square,sleds=square.filter(p=>p.sled),light=square.filter(p=>!p.sled&&p.model!=='trailer')
     if(sleds.length)for(const {geometry,material} of models['parked-snowmobile']){
       const mesh=new T.InstancedMesh(geometry,material,sleds.length)
       sleds.forEach(({matrix,sled},i)=>{

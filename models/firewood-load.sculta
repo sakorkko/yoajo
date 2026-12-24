@@ -1,0 +1,13 @@
+# uses parts/car.sculta parts/trailer.sculta
+# Split birch stacked in models/trailer.sculta, two layers of it over the sides, under a cargo net.
+def rnd(i) = abs(sin(i * 12.9898) * 437.585) % 1
+def stick(i) = cyl(46 + 8 * rnd(i), 330 + 20 * rnd(i + 9), segs=3 + i % 3, axis=x) | rot(360 * rnd(i + 4), 0, 0)
+def low(i) = stick(i) | move(-395 + 395 * (i % 3), -1395 + 116 * (i // 3), 760 + 14 * rnd(i + 7))
+def high(i) = stick(i + 70) | move(-210 + 420 * (i % 2), -1130 + 120 * (i // 2), 868 + 12 * rnd(i + 3))
+wood = mat([low(3 * i) for i in range(21)] + [high(3 * i) for i in range(10)], "birch", color=(.46, .34, .2), roughness=.9)
+bark = mat([low(3 * i + 1) for i in range(21)] + [high(3 * i + 1) for i in range(10)], "birch_bark", color=(.5, .48, .44), roughness=.9)
+grey = mat([low(3 * i + 2) for i in range(21)] + [high(3 * i + 2) for i in range(10)], "log_grey", color=(.33, .27, .19), roughness=.92)
+core = mat(box(1230, 2440, 270, at=(0, -230, 590)), "dark", color=(.07, .05, .038), roughness=.95)
+def cross(y) = tube([(-650, y, 800), (-560, y, 830), (-370, y, 935), (370, y, 935), (560, y, 830), (650, y, 800)], r=8, segs=5)
+def along(x, h) = tube([(x, -1490, 800), (x, -1380, 835), (x, -1160, h), (x, 700, h), (x, 920, 835), (x, 1030, 800)], r=8, segs=5)
+net = mat([cross(-1100 + 420 * i) for i in range(5)] + [along(-330 + 330 * i, 950) for i in range(3)], "strap", color=(.75, .2, .02), roughness=.8)

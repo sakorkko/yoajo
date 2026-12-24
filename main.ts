@@ -72,6 +72,8 @@ import {createWeatherSound} from './weatherSound.js'
 import {drop} from './santa.js'
 import {createPotkuri} from './potkuri.js'
 import {createTractor,parkTractor} from './tractor.js'
+import {astray,hook,offered,towed,towing,unhook,wheelsOf} from './trailers.js'
+import {createTrailers} from './trailerModel.js'
 import {find,GNOMES,gnomesFound,has,onFind,whenFound,type Opener} from './secrets.js'
 import {lock,ownRide,shut,startOver} from './garage.js'
 import {change,keep,kept,mode as playing,whenPicked} from './saves.js'
@@ -340,7 +342,7 @@ const eggs=addEggs(scene,models,move)
 // The trials' gates and ghost and the speed cameras' flash come after this: they stay lit by day.
 fadeAll(scene,burning())
 const flashSpeeders=addSpeedCameras(scene,models),hearTrains=trainSound()
-const panel=createRunPanel(),trial=trials(scene,panel,(x,z,reverse)=>{cut();move(x,z,reverse)}),scoreDrift=drifting()
+const panel=createRunPanel(),trial=trials(scene,panel,(x,z,reverse)=>{cut();unhook();move(x,z,reverse)}),scoreDrift=drifting()
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
 // The rides in the garage. One left standing in the town comes back when the garage gives another.
@@ -361,6 +363,7 @@ scene.add(car)
 const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene),spray=createSpray(scene),lightning=createLightning(scene,renderer),carried=createWindborne(scene,chimneys)
 scene.add(person.group)
 const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving])
+const drawTrailers=createTrailers(scene,models,car,light.red)
 const mirror=mirrors([floor.asphalt,...paving.slice(0,2)],lamps,buildingLights)
 // three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
 // disappear recompiled every material in town on a ride switch (seconds). The ride lamps stay hidden as
@@ -532,6 +535,7 @@ setting('handling',true,easy=>{localStorage.setItem(handlingKey(),easy?'easy':'p
 function applyRide(next:Parked,lent=false){
   audio?.silence()
   const landing=v.ride.flies&&!next.ride.flies,{name}=next,own=owned(name)&&!lent&&!lock(name)
+  unhook()
   next.take()
   model.repair?.()
   mount(next.ride)
@@ -587,7 +591,7 @@ const errand=errandRuns(scene,panel,twelvePack(models),{
   giveBack(){const back=own;own=undefined;if(back)hand(back);view=before??view;before=undefined},
   // The setting of the cars, since the one that is lent may not be there yet.
   pro:()=>localStorage.getItem('yoajo.handling')==='pro',
-  pose([x,z,angle]){move(x,z);v.pos.set(x,snowTop(x,z),z);v.angle=angle;v.road=nearest(x,z)},
+  pose([x,z,angle]){unhook();move(x,z);v.pos.set(x,snowTop(x,z),z);v.angle=angle;v.road=nearest(x,z)},
   toWinter,
   eggs(){before??=view;view||=1;return model.eggs},
   tail(x,z){
@@ -751,7 +755,7 @@ photoBtn.onclick=()=>{mode.show();mode.photo()}
 type Sound=ReturnType<typeof createSamples>
 let audioLoad:Promise<Sound>|undefined
 const ensureAudio=()=>audioLoad??=import('./samples.js').then(m=>audio=m.createSamples())
-let lastMap=-1,lockReleasedAt=0,squat=0,tipped=0,lean=0,rocking=0,rush=0,climb=0
+let lastMap=-1,lockReleasedAt=0,squat=0,towBack=0,tipped=0,lean=0,rocking=0,rush=0,climb=0
 
 function exitPointerLock(){
   if(document.pointerLockElement===world)document.exitPointerLock()
@@ -808,6 +812,7 @@ function updateActionHint(){
 }
 function board(force=false){
   if(!enterCar(walker,v,force))return
+  towing()?.stand(false)
   bath.leave(walker)
   mode.clean();orbit=0;updateHints()
 }
@@ -818,9 +823,23 @@ function toggleFoot(){
     const to=reachable(walker,v,everything)
     to&&'take' in to?takeOver(to).catch(console.error):board()
   }
-  else if(canLeave()&&exitCar(walker,v)){
-    mode.clean();started=true;updateHints()
+  else if(canLeave()){
+    // Whoever is on foot walks round the trailer.
+    towing()?.stand(true)
+    if(exitCar(walker,v)){mode.clean();started=true;updateHints()}
+    else towing()?.stand(false)
   }
+}
+/** Offers to hook up the trailer at the ball, or to let go of the one that is towed. */
+function updateTow(able:boolean){
+  const button=el('tow'),label=towing()?'unhitch':'hitch',ready=able&&(towing()?!v.airborne&&Math.abs(v.speed)<.6:offered(v))
+  button.hidden=!ready
+  if(ready&&button.dataset.i18n!==label)put(button,label)
+}
+el('tow').onclick=()=>{
+  if(el('tow').hidden)return
+  const next=offered(v)
+  if(towing())unhook();else if(next)hook(next,v)
 }
 el('foot').onclick=toggleFoot
 el('free').onclick=()=>{
@@ -1081,7 +1100,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.lineWidth=4/scale;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ffb547';c.fill()
   }
   // Where the player's vehicle stands.
-  for(const {pos,angle} of [...walker.active?[v]:[],...strays().filter(p=>owned(p.name))]){
+  for(const {pos,angle} of [...walker.active?[v]:[],...strays().filter(p=>owned(p.name)),...astray().filter(t=>t!==towing())]){
     c.save()
     c.translate(pos.x,pos.z);c.rotate(angle);c.scale(1/scale,1/scale)
     c.fillStyle='#ffc56e';c.strokeStyle='#171526';c.lineWidth=4
@@ -1275,7 +1294,7 @@ function press(code:string){
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
 })
-const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle',KeyK:'guide',KeyJ:'tuning',KeyZ:'free'}
+const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle',KeyK:'guide',KeyJ:'tuning',KeyZ:'free',KeyQ:'tow'}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
   if(mode.open==='map'){if(e.code==='KeyM')mode.show();return}
@@ -1418,7 +1437,7 @@ function render(dt:number){
   // The town sleeps while one is on the fell.
   const asleep=onFell(v.pos.x,v.pos.z)
   if(!tuning){
-    const left=strays()
+    const left=[...strays(),...astray()]
     // A train could run into a vehicle left standing on the rails.
     for(const p of posing||asleep?[]:stepTrains(dt,v,walker,left,drivers.cars)){
       p.leave(p.pos,p.angle)
@@ -1449,7 +1468,7 @@ function render(dt:number){
     }else{
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
-        travelled+=drive(step,input)
+        travelled+=towed(v,step,()=>drive(step,input))
         if(asleep)continue
         drivers.step(step,v,nearest,undefined,out,left)
         herd.step(step,v,nearest)
@@ -1479,6 +1498,7 @@ function render(dt:number){
   }
   updateActionHint()
   el('free').hidden=!stuck(v,dt,input,mounted&&!still&&!replaying)
+  updateTow(mounted&&!still&&!trial.target()&&!replaying)
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
   const {flies}=v.ride
@@ -1505,6 +1525,9 @@ function render(dt:number){
   brakes.color.set(braking?'#ff6655':'#ff0625')
   doing={dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&(posing||view!==2)}
   model.animate(v,doing)
+  car.updateMatrixWorld();drawTrailers(v,walker.active?walker.pos:p,dt)
+  const pulled=towing()
+  towBack=T.MathUtils.damp(towBack,pulled?pulled.pole+pulled.ride.box.tail:0,3,dt)
   // The model has read the hit.
   v.crash=undefined
   person.update(walker,dt)
@@ -1514,7 +1537,7 @@ function render(dt:number){
   }else{
     // A sled's camera leans with the hill it is on, not with its nose, and through a jump it follows the arc.
     if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):v.pitch,3.5,dt)
-    model.camera(camera,v,{orbit,mode:posing?0:view,tuning,pitch:sled?climb:pitch,dt})
+    model.camera(camera,v,{orbit,mode:posing?0:view,tuning,pitch:sled?climb:pitch,dt,back:towBack})
   }
   if(!walker.active||tuning){
     // A dolly zoom under nitrous: the view opens while the camera closes in, so the car's tail keeps its size and the road stretches away.
@@ -1550,9 +1573,10 @@ function render(dt:number){
   if(asleep&&fellLand)for(const live of fellLife)live(dt,camera.position)
   if(!asleep){drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,graphics.weather==='light')}
   if(!still&&!asleep){secrets(dt);hearTrains(dt,camera)}
-  tracks.update(v,contacts,walker,mounted&&slide)
+  const wheels=pulled?wheelsOf(pulled,v):[]
+  tracks.update(v,contacts,walker,mounted&&slide,wheels)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!still)
-  spray(v,contacts,drivers.cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
+  spray(v,[...contacts,...wheels],drivers.cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
   syncLamps();shine(pool.spots)
   // These two follow the camera, which falls from far above on arrival.
   arrival.draw(camera,focus,scene.fog as T.FogExp2,()=>{

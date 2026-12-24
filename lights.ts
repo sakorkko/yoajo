@@ -136,7 +136,8 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   let puff=0,interval=0
   const top=[0,0,0]
   return {
-    rig,
+    // The glow of a tail lamp, for a trailer's.
+    rig,red,
     // `skid` is a rear wheel while the tyres slide.
     update({airborne,ride}:Vehicle,braking:boolean,skid:Contact|undefined,dt:number,focus:T.Vector3){
       contact.visible=!airborne&&!!ride.shadow

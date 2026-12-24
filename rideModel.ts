@@ -13,7 +13,9 @@ export type Frame={dt:number,travelled:number,
   driven:number,input:Input,braking:boolean,honking:boolean,
   // Whether the player is on board, and whether the rider is in view.
   mounted:boolean,rider:boolean}
-export type View={orbit:number,mode:number,tuning:boolean,pitch:number,dt:number}
+export type View={orbit:number,mode:number,tuning:boolean,pitch:number,dt:number,
+  // How much farther back it stands, for what the vehicle tows.
+  back?:number}
 export type RideModel={
   group:T.Group
   animate(v:Vehicle,frame:Frame):void
@@ -52,7 +54,8 @@ export function followWheels(v:Vehicle,{orbit,mode,dt}:View){
   return v.angle+orbit-(mode===2?0:swing)
 }
 // Films a ground ride from `back` metres behind along `follow`, aiming `look` metres ahead, with bumps in the road eased out.
-export function chase(camera:T.PerspectiveCamera,{pos:p}:Vehicle,{tuning,pitch,dt}:View,follow:number,back:number,height:number,look:number,aim:number){
+export function chase(camera:T.PerspectiveCamera,{pos:p}:Vehicle,{tuning,pitch,dt,back:more=0}:View,follow:number,back:number,height:number,look:number,aim:number){
+  if(more&&back>1&&!tuning){back+=more;height+=more*.32}
   const before=camera.position.y,y=p.y+height-pitch*back*.5
   camera.position.set(p.x-Math.sin(follow)*back,y,p.z+Math.cos(follow)*back)
   camera.lookAt(p.x+Math.sin(follow)*look,p.y+aim+pitch*look*.5,p.z-Math.cos(follow)*look)

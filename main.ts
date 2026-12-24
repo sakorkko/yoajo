@@ -1252,11 +1252,7 @@ setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,tr
 // The menu's map shows the town first, so its pictures are made once the player has landed.
 const readyMap=setInterval(()=>{if(arrival.on||mode.open||high)return;clearInterval(readyMap);land.gather(bounds).catch(console.error)},1000)
 el('reset').onclick=()=>{arrival.stop();board(true);model.repair?.();drivers.reset();recover();orbit=0;mode.show()}
-whenPicked(()=>{
-  setting('mode',playing==='free',free=>change(free?'free':'story'))
-  // There are no errands beside the time trial.
-  if(playing==='free')put(document.querySelector('[data-panel=race] span')!,'timeTrial')
-})
+whenPicked(()=>setting('mode',playing==='free',free=>change(free?'free':'story')))
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
 el('resume').onclick=el('pause').onclick=el('gps').onclick=()=>mode.toggle('map')
 // Escape closes the dialog natively, and not always with a cancel event first.

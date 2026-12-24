@@ -70,8 +70,8 @@ const en={
   'find:tractor':'The tractor stands in the farmyard on Kaasilantie. Climb in.',
   'find:gnomes':'Ten garden gnomes hide around Tervola, by sheds, schools and piers. You have found {0} of {1}.',
   secrets:'Secrets found {0}/{1} • Gnomes {2}/{3}',bathe:'<kbd>F</kbd> Climb in the tub',getUp:'<kbd>F</kbd> Climb out',
-  gaveUp:'The game did not get through loading twice in a row. This device may not have enough memory for it.',tryAgain:'Try again',
-  loading:'Loading',downloading:'Downloading',planting:'Planting trees',paving:'Paving roads',placing:'Placing buildings',adding:'Adding traffic',warming:'Warming up',
+  gaveUp:'The game did not get through loading twice in a row. This device may not have enough memory for it.',broke:'The game ran into an error and had to stop.',tryAgain:'Try again',
+  loading:'Loading',downloading:'Downloading',surveying:'Surveying the land',planting:'Planting trees',paving:'Paving roads',placing:'Placing buildings',adding:'Adding traffic',warming:'Warming up',drawing:'Almost there',
 }
 export type Key=keyof typeof en
 const fi:Record<Key,string>={
@@ -138,8 +138,8 @@ const fi:Record<Key,string>={
   'find:tractor':'Traktori seisoo Kaasilantien maatilan pihassa. Nouse kyytiin.',
   'find:gnomes':'Kymmenen puutarhatonttua piileksii eri puolilla Tervolaa: vajojen, koulujen ja laitureiden luona. Löydetty {0}/{1}.',
   secrets:'Salaisuuksia löydetty {0}/{1} • Tonttuja {2}/{3}',bathe:'<kbd>F</kbd> Astu paljuun',getUp:'<kbd>F</kbd> Nouse paljusta',
-  gaveUp:'Pelin lataus katkesi kahdesti peräkkäin. Laitteen muisti ei ehkä riitä siihen.',tryAgain:'Yritä uudelleen',
-  loading:'Ladataan',downloading:'Ladataan',planting:'Istutetaan puita',paving:'Päällystetään teitä',placing:'Rakennetaan taloja',adding:'Lisätään liikennettä',warming:'Lämmitellään',
+  gaveUp:'Pelin lataus katkesi kahdesti peräkkäin. Laitteen muisti ei ehkä riitä siihen.',broke:'Peli pysähtyi virheeseen.',tryAgain:'Yritä uudelleen',
+  loading:'Ladataan',downloading:'Ladataan',surveying:'Mitataan maastoa',planting:'Istutetaan puita',paving:'Päällystetään teitä',placing:'Rakennetaan taloja',adding:'Lisätään liikennettä',warming:'Lämmitellään',drawing:'Ihan kohta valmista',
 }
 export type Lang='fi'|'en'
 const dict={fi,en}

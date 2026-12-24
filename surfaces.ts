@@ -19,9 +19,11 @@ import {sawmillFences,sawmillSolids} from './sawmill.js'
 import {lots,type Profile} from './roads.js'
 import {barrier,block,clear,contact,edgesAt,lean,SLACK,support,type Hit,type Rest,type Solid,type Thing} from './collide.js'
 import {winter} from './season.js'
+import {breathe} from './pace.js'
 import type {Ride} from './rides.js'
 import {onStrip,waters} from './strips.js'
 
+await breathe()
 // The box round all one can drive on, which is the ground less a rim, so that its edge stays out of sight. In the south
 // only the land along Paakkolantie is open. Strips run on along the roads to Kivalontie and round over the dam (strips.ts).
 export const region={x:-1400,z:-2700,w:4100,h:4580}
@@ -195,6 +197,7 @@ mark(town.stream,solid)
 // The rivers outside the town never freeze over. Their shores are no walls, which would stand across the bridges.
 for(const {coords} of waters)mark(coords,wet)
 // A raised path lies under the carriageways, so that the mouths crossing it stay level.
+await breathe()
 for(const {line:{profile:{walk}},rows} of outlines)if(walk){
   const path=[...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()]
   mark(path,kerb);plough(path)
@@ -202,8 +205,10 @@ for(const {line:{profile:{walk}},rows} of outlines)if(walk){
 // Stacked as they are drawn, so that a gravel lane ends under the street it joins and a car park hides the lanes below it.
 // The outline can fold over itself in a sharp bend, so the centreline is stroked too.
 const stacked=[...outlines].sort((a,b)=>a.line.level-b.line.level)
+await breathe()
 for(const under of [true,false]){
   for(const {line:{level,profile},rows} of stacked)if(level<lotLevel===under){
+    await breathe()
     const {half,shoulder,ragged,rank}=profile
     mark(rows.map(r=>[r.x,r.z]),paving(profile),2*half)
     mark([...rows.map(r=>at(r,r.w+shoulder)),...rows.map(r=>at(r,-r.w-shoulder)).reverse()],paving(profile))
@@ -230,7 +235,9 @@ const snowy=(from:number,to:number,has:(s:number)=>boolean,inside:(s:number)=>nu
 // It hangs over the kerbs, or its edge would fray where they stand higher than what is before them.
 const DRAPE=.15
 const kerbAt=(s:number,side:number)=>Math.min(kerbOffset(s,side),outer(s,side))
+await breathe()
 for(const side of [-1,1]){
+  await breathe()
   mark(band(routeStart,ringEnd,()=>0,s=>side*outer(s,side)),kerb);plough(band(routeStart,ringEnd,()=>0,s=>side*(rural(s,side)?4:outer(s,side))))
   mark(band(routeStart,ringEnd,()=>0,s=>side*(kerbed(s)&&paved(s,side)?outer(s,side):kerbAt(s,side))),street)
   // The verge is grass, then gravel.
@@ -264,7 +271,9 @@ for(const island of [...arms.slice(1).map(([bearing,nose])=>splitterOutline(bear
 for(const area of sportsPaving){mark(area,pavement);plough(area)}
 for(const area of sportsGravel){mark(area,loose);plough(area)}
 for(const area of sportsGrass){mark(area,grass);plough(area,false)}
+await breathe()
 for(const building of town.buildings)if(!roofs.has(building[1])){
+  await breathe()
   const {solid:walls,top,port}=plan(building)
   raise(port?walls:building[2],roofHeights.get(building[1])??top)
   if(port){mark(port.corners,loose);plough(port.corners)}
@@ -274,6 +283,7 @@ for(const footprint of town.churches)raise(footprint,churchHeight)
 for(const {line,width,height} of streamRails)fence(line,height,width)
 // These stand over the path in the underpass, so the raster leaves them out.
 for(const {line,width,height} of deckRails)rail(line,width,{height,foot})
+await breathe()
 for(const {x,z,ux,uz,from,to,rails,top,aloft} of decks)for(const [o,height] of rails)
   rail([from,to].map(s=>[x+s*ux-o*uz,z+s*uz+o*ux]),.32,{height,aloft,foot:(u,w)=>top((u-x)*ux+(w-z)*uz)})
 for(const deck of pierWalkable){mark(deck,pavement);plough(deck)}
@@ -301,6 +311,7 @@ export function obstacle(...[x,z,width,depth,height,angle=0]:Solid){
   ]),height)
 }
 // The parts of modelled buildings outside their footprints. Sculta +Y runs along the footprint's first edge.
+await breathe()
 for(const [,name,[[x,z],[u,v]]] of town.buildings){
   const model=modelAt.get(name),yaw=Math.atan2(x-u,z-v),sin=Math.sin(yaw),cos=Math.cos(yaw)
   if(model)for(const [a,b,width,depth,height] of landmarks[model].solids??[])obstacle(x+a*cos-b*sin,z-a*sin-b*cos,width,depth,height,-yaw)

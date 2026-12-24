@@ -69,11 +69,14 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
     },
     /** Of the target that the scene is drawn into. */
     samples:()=>from?.renderTarget.samples??renderer.samples,
-    /** Gets the pipelines of all that stands in the scene ready. What is to be drawn is settled when this returns, and the game may go on meanwhile. */
-    compile(){
+    /** Gets the pipelines of all that stands in the scene ready, and says how far that is. What is to be drawn is settled when this returns, and the game may go on meanwhile. */
+    compile(progress?:(share:number)=>void){
       build(false)
-      if(!from)return renderer.compileAsync(scene,camera)
-      return from.compileAsync(renderer)
+      const {compileAsync}=renderer,told=(scene:T.Object3D,camera:T.Camera)=>compileAsync.call(renderer,scene,camera,null,(e:ProgressEvent)=>progress?.(e.loaded/e.total))
+      if(!from)return told(scene,camera)
+      // The pass has no word for the progress.
+      renderer.compileAsync=told
+      try{return from.compileAsync(renderer)}finally{renderer.compileAsync=compileAsync}
     },
   }
 }

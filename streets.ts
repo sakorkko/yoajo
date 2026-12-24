@@ -10,15 +10,19 @@ import {townProps,type Furniture} from './townProps.js'
 import type {models as loaded} from './models.js'
 import {rinse} from './wetness.js'
 import {altitude} from './elevation.js'
+import {breathe} from './pace.js'
 import {drop} from './levels.js'
 import {arms,centre,centreSpan,crossings,heading,island,islands,junctions,kerbOffset,kerbed,outer,paint,paved,pathEdge,point,polar,ringEnd,routeStart,rural,splitterOutline,widening} from './stage.js'
 
 // The main route and the roundabout, sampled densely enough to follow the graded ground, with the buildings,
 // street furniture and bridge along them. Returns the street lamps' positions.
-export function streets(scene:T.Scene,models:typeof loaded,furniture:Furniture,asphalt:T.Material,grass:T.Material,sideAsphalt:T.Material){
-  addBuildings(scene,models)
+export async function streets(scene:T.Scene,models:typeof loaded,furniture:Furniture,asphalt:T.Material,grass:T.Material,sideAsphalt:T.Material){
+  await addBuildings(scene,models)
+  await breathe()
   addChurches(scene)
-  const lamps=townProps(scene,models,furniture)
+  await breathe()
+  const lamps=await townProps(scene,models,furniture)
+  await breathe()
   type Shade=number|number[]
   const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],indices:[] as number[]})
   const road=buffer(),lawn=buffer(),apron=buffer()
@@ -129,6 +133,7 @@ export function streets(scene:T.Scene,models:typeof loaded,furniture:Furniture,a
     const m=new T.Mesh(geo,material)
     m.receiveShadow=true;scene.add(m)
   }
+  await breathe()
   mesh(road,asphalt)
   mesh(lawn,grass)
   // Grey granite setts, 20 cm on the apron's 8 m texture repeat.
@@ -164,9 +169,12 @@ export function streets(scene:T.Scene,models:typeof loaded,furniture:Furniture,a
     const p=point(s-7,side*(rural(s-7,side)?5.5:centre(s-7)?Math.max(5.96,kerbOffset(s-7,side)+1.2):outer(s-7,side)+.5))
     signpost(p,-heading(s-7),[`-${Math.round((heading(s-7)*180/Math.PI+side*90+360)%360)}:${name}`])
   }
+  await breathe()
   addBridge(scene,lamps,asphalt)
   addIceTrack(scene)
+  await breathe()
   addCrossings(scene,lamps,sideAsphalt,grass)
+  await breathe()
   addRailway(scene)
   return lamps
 }

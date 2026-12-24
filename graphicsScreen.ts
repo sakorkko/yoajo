@@ -2,6 +2,7 @@ import type * as T from 'three/webgpu'
 import {graph,note,summary} from './frames.js'
 import {automatic,choose,chooseBars,chooseFocus,chooseStyle,chooseAutomatic,choosePreset,createJudge,graphics,judging,look,names,preset,presets,scale,settings,styles} from './graphics.js'
 import {apply,decimal,put,t,type Key} from './i18n.js'
+import {story} from './loading.js'
 
 // The graphics screen: a panel beside the running game, with a row for each entry of graphics.ts and how the frames are
 // doing, and the frame rate in the game's corner. main.ts opens it through mode.ts and calls `frame` after each frame.
@@ -100,7 +101,7 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
     for(const [name,text] of Object.entries(texts))figures[name].textContent=text
   }
   return {
-    enter(){el('graphics').hidden=false;open=true;cpu=gpu=written=0;show();el('preset').querySelector<HTMLElement>(':checked')?.focus()},
+    enter(){el('graphics').hidden=false;el('story').textContent=story();open=true;cpu=gpu=written=0;show();el('preset').querySelector<HTMLElement>(':checked')?.focus()},
     exit(){el('graphics').hidden=true;open=false},
     /** Takes a frame that came `gap` ms after the last one and for which this thread worked `work` ms. `driving` is whether the player sees the plain game. */
     frame(now:number,gap:number,work:number,driving:boolean){

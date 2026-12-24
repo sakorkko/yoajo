@@ -5,6 +5,7 @@ import { paint, heading, junctions, point, centre, centreSpan, crossings, island
 import { altitude } from './elevation.js'
 import { drop } from './levels.js'
 import { mergedLater, type Part } from './merge.js'
+import { breathe } from './pace.js'
 import { boxAlong, type Solid } from './collide.js'
 import { groundHeight, onGrass } from './surfaces.js'
 import { bridgeHeight } from './bridge.js'
@@ -341,7 +342,7 @@ export const shelterSolids = shelters.map(([x, z, yaw]): Solid => [
   x + Math.cos(yaw) * 1.71 - Math.sin(yaw) * 1.03, z - Math.sin(yaw) * 1.71 - Math.cos(yaw) * 1.03, 2.9, 1.8, 2.66, -yaw])
 
 export type Furniture = { streetLamps: StreetLamp[], guardRails: GuardRail[], power: Pylon[], mailboxes: Mailboxes[] }
-export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLamps, guardRails, power, mailboxes }: Furniture) {
+export async function townProps(scene: THREE.Scene, models: typeof loaded, { streetLamps, guardRails, power, mailboxes }: Furniture) {
   const lamps: THREE.Vector3[]=[]
   const led = new THREE.MeshBasicMaterial({color:0xfff0d7,vertexColors:true})
   const box = new THREE.BoxGeometry(1, 1, 1)
@@ -558,6 +559,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     const away = lamp.foot.clone().sub(other).setY(0).setLength(3.2).add(lamp.foot)
     if (onGrass(away.x, away.z)) stretch(box, 0x6d7476, away.setY(groundHeight(away.x, away.z)), lamp.foot.clone().setY(lamp.foot.y + 7.6), 0.025, 0.025)
   }
+  await breathe()
   for (const pole of power) {
     const { kv, before } = pole, grid = kv > 100, height = grid ? 21 : 9.6, arms = grid ? [-8, 0, 8] : [-1.05, 0, 1.05]
     stand(pole)
@@ -696,7 +698,9 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
   }
   for (const lamp of farmLamps) lamps.push(new THREE.Vector3(...lamp))
   addSports(scene, lamps)
+  await breathe()
   addSawmill(scene, lamps)
+  await breathe()
   for (const s of crossings) crosswalk(s)
   for (const s of [222, 541, 705, 977]) planter(s - 3, 0)
   planter(840, -6.74)
@@ -721,9 +725,11 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     mesh.castShadow = mesh.receiveShadow = true
     scene.add(mesh)
   }
+  await breathe()
   addFlags(scene, models)
   mergedLater(scene, plain.values(), mesh => { mesh.castShadow = solid.has(mesh.material as THREE.Material); mesh.receiveShadow = true })
   for (const [key, { geometry, material, poses }] of batches) {
+    await breathe()
     const mesh = new THREE.InstancedMesh(geometry, material, poses.length)
     if (key.startsWith('boats ')) only(mesh, false, 2.5)
     for (let i = 0; i < poses.length; i++) {

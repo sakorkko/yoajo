@@ -15,6 +15,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `lamplight.ts` lights with every point light and spotlight in one loop of the shader, and leaves out those that are off or reach nothing in the picture. At most 16 can reach it at once.
 - A uniform that many objects read belongs in `renderGroup` (`uniform(0).setGroup(renderGroup)`). Without it three.js keeps a copy for each object and sends all of them anew whenever it changes.
 - Loading draws the scene twice behind the bar (`main.ts`): the first time makes the shadows' pipelines side by side, and the second finds them ready.
+- Safari compiles each pipeline slowly. So a phone loads only those of what is visible at the start; `warmRest` in `main.ts` makes the others while the game runs, two at a time (`pipelines.ts`), and until then what is new is left out of the picture instead of stopping it. Dispose of meshes that share a material together: three.js drops a pipeline with its last user and makes it anew for the next.
 - Each draw costs the processor about as much as any other, however small. What stands still and shares a material goes through `merged` in `merge.ts`, one mesh for each part of the town.
 - Never change the size of the shadow map or `castShadow` while the game runs.
 
@@ -22,7 +23,8 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 - A phone's browser ends a page that takes much more than 1 GB and loads it anew, so what covers the whole map is made near the camera only: give still meshes to `later` in `nearby.ts`, or the parts of merged ones to `mergedLater` in `merge.ts`. `nearby` empties the arrays of a plot's meshes once the GPU has them, so no script can read those.
 - `phone.ts` says whether this is a phone. There `paint` in `stage.ts`, the trees' pictures and the shadow map are half as fine, and the pictures in `public/small` stand in for those of the same name: make one anew when its large one changes. A phone starts from the medium preset.
-- `guard.ts` keeps a page that dies while loading from doing so for ever: after one death it loads with the low preset, and after two it stops and says so. `loaded` tells it each step.
+- `guard.ts` keeps a page that dies while loading from doing so for ever: after one death it loads with the low preset, and after two it stops and says so. `loaded` tells it each step, and the bar the percentage.
+- Whatever ends the loading early shows up on its screen: an error that nobody catches, a lost graphics card (later in the game too), or a minute without progress goes to `fail` in `loading.ts`, which prints the step and the technical reason small. A wait on the GPU or the browser that the game can do without goes through `within`, which gives up after a while and notes it with `trouble`. The graphics screen's last line (`story`) has those notes and how long each step took.
 - What a long step of the loading throws away piles up until it ends. `free` in `surfaces.ts` gives an array's memory back at once.
 
 ## Models
@@ -124,6 +126,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Camera
 
+- The loading bar goes by time (`pace.ts`): what is left is reckoned from the steps' usual times in `loading.ts`, from this machine's speed so far, from what a step says of itself through `reached`, and on a later visit from what each took the last time. A new step needs its name in `COMPUTER` and `PHONE` there and in `i18n.ts`. Code that keeps the page busy for more than about 100 ms while loading calls `await breathe()` in its loops.
 - `startMap.ts` is the map the page opens on while the game loads. `loading.ts` opens it before the main bundle is there, so it may import nothing heavy, and `index.html` preloads its first, small picture (`<season>-<time>-start.avif`, the last satellite square at 640 px). Its roads are `public/models/roads.json`, which `pnpm models` writes from `town.json`. `takeOff` hands the view it has come to over to the dive. The first dive waits under the loading bar until it has been drawn once unseen (`STEPS` in `arrival.ts`), since what is new to the GPU stops the screen.
 - `arrival.ts` is the dive from a map to the vehicle: from the start's, or from the menu's when the player picks a place on it. Its pictures are layers in `#space` that Web Animations move, so they keep gliding while the game loads; the town itself takes over from 800 m. It draws in place of `draw` and hands the camera back as the game left it.
 - `public/space/` holds its pictures: three satellite squares per season for the day and for the night. The evening is the day's under a tint, `DUSK` in `startMap.ts`, matched to the game's ground where the dive hands over. They have the colours the game's own ground has from above, so a clear change to the ground's or the light's colours calls for new ones; and grey tiles (`<i>_<j>.avif`, 2048 m) of the aerial photo's brightness, which the satellite picture colours. New land needs its tiles, and `ROWS` in `arrival.ts` lists them.

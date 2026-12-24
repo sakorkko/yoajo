@@ -84,7 +84,7 @@ async function unpack({base,tracks,pistes,yards}:Snow){
   }
   const {x,z,w,h}=PLOUGHED,roads=new Uint8Array(w*h),edge=(ax:number,az:number,[a,b]:readonly number[],[c,d]:readonly number[])=>{
     const t=Math.min(1,Math.max(0,((ax-a)*(c-a)+(az-b)*(d-b))/((c-a)**2+(d-b)**2)))
-    return Math.hypot(ax-a-t*(c-a),az-b-t*(d-b))
+    return Math.sqrt((ax-a-t*(c-a))**2+(az-b-t*(d-b))**2)
   }
   const within=(outline:readonly (readonly number[])[],x:number,z:number)=>{
     let inside=false,d=Infinity

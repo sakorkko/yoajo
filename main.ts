@@ -257,6 +257,7 @@ async function buildFell(warm:boolean){
   const [land,{addFellLand},places]=await Promise.all([loadFell(),import('./fellLand.js'),import('./fellPlaces.js')])
   const built=addFellLand(uplands,land),{fellLifts,fellTracks}=places
   fellMap={...fellMap,contours:drawn(land.contours),tracks:drawn(fellTracks.flatMap(([,line])=>[...line.flat(),NaN,NaN])),lifts:drawn(fellLifts.flatMap(line=>[...line.flat(),NaN,NaN]))}
+  if(warm)redraw()
   for(const solid of places.fellSolids(fellHeight))obstacle(...solid)
   // What lives there: each is told the time that has passed and where the camera is, while one is there.
   fellLife.push(places.addFellPlaces(uplands,await places.loadFellPlaces(),fellHeight))
@@ -993,7 +994,8 @@ function snapshot(target:{x:number,z:number}){
 // Shows a spot on the fell's map, and with `go` lands there, facing down the slope or along the road. One comes on a snowmobile if the ride can't cope with the snow.
 let going=false
 async function pickFell(x:number,z:number,go:boolean){
-  put(help,'height',Math.round(fellHeight(x,z)+400));drawMap(atlas,true,{x,z})
+  if(fellReady())put(help,'height',Math.round(fellHeight(x,z)+400));else put(help,'fetching')
+  drawMap(atlas,true,{x,z})
   if(!go||going)return
   going=true
   try{

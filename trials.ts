@@ -1,51 +1,19 @@
 import * as T from 'three/webgpu'
 import {copyPicture,createCard} from './card.js'
+import {courses,nameOf,suits,type Course,type Gate as Place} from './courses.js'
 import {nearest,type Vehicle} from './driving.js'
 import {GHOST_STEP,createGhostMesh,createRecorder,decodeGhost,encodeGhost,formatSplit,keysAt,motionAt,sampleGhost,type Pose,type SavedGhost} from './ghost.js'
 import {body as felt} from './pro.js'
-import {coast,type Input} from './rides.js'
+import {coast,rides,type GarageName,type Input,type RideName} from './rides.js'
 import {score} from './results.js'
 import {hold,type RunPanel} from './runPanel.js'
 import {roads} from './roads.js'
 import {paint} from './stage.js'
+import {winter} from './season.js'
 import {groundHeight,cover} from './surfaces.js'
-import {put} from './i18n.js'
+import {cut} from './timelapse.js'
+import {decimal,put,t} from './i18n.js'
 
-// Closed clockwise village loop (~3.58 km, ~44% small streets and lanes) starting and finishing on Keskustie
-// north of Välikuja, passing Sale, Lapinniemen koulu, Kurkiareena, the roundabout, the churches, town hall and päiväkoti.
-export const route:{name:string,slug:string,start:[number,number],gates:[number,number][]}={
-  name:'Kylän kierros',
-  slug:'kylan-kierros',
-  start:[1170.7,-629.1],
-  gates:[
-    [1172.5,-645.2], // 0: Keskustie start/finish (between Liikekeskus and Osuuspankki)
-    [1187.9,-741],   // 1: Kurjentie before Saareksentie
-    [1194,-798],     // 2: Saareksentie north
-    [1234.3,-824.8], // 3: Sale service road east
-    [1281.9,-773.7], // 4: Kurjentie past Sale
-    [1444.7,-734.2], // 5: Kurjentie before school rear
-    [1445,-639],     // 6: School rear service straight south
-    [1441.1,-504.3], // 7: Itäpuolentie past Viiantie
-    [1346.2,-224.9], // 8: Itäpuolentie north of Jurvanoja
-    [1254.3,41.8],   // 9: Itäpuolentie before Urheilukuja
-    [1295,100.1],    // 10: Urheilukuja east
-    [1358.3,177.9],  // 11: Kurkiareena east side south
-    [1281.5,254.4],  // 12: Kurkiareena return bend
-    [1059.8,358.8],  // 13: Siltatie approaching roundabout
-    [954,212],       // 14: Keskustie north of roundabout
-    [960,81.4],      // 15: Kirkkokuja west
-    [900.2,53.5],    // 16: M.A. Castrenintie by churches
-    [934.9,-8],      // 17: Kirkkotie behind churchyard
-    [1062.3,-107.8], // 18: Keskustie north past Jurvantie
-    [1145.7,-279.9], // 19: Keskustie before town hall
-    [1094.5,-346],   // 20: Kunnantalonkuja behind town hall
-    [1149.1,-416],   // 21: Keskustie before Päiväkodintie
-    [1190.9,-432.7], // 22: Päiväkodintie east
-    [1223.9,-470],   // 23: Keskustan pikkutie north
-    [1192,-553.7],   // 24: Keskustan pikkutie west
-    [1172.5,-645.2], // 25: Finish (same as start)
-  ],
-}
 // driving.nearest skips unnamed service roads, so fall back to town roads for snapping gates on service lanes.
 function snapRoad(x:number,z:number){
   const r=nearest(x,z)
@@ -64,11 +32,12 @@ function snapRoad(x:number,z:number){
   return {x:gx,z:gz,angle,half}
 }
 type Gate={x:number,y:number,z:number,angle:number,half:number}
-export const checkpoints=(gates:[number,number][])=>gates.map(([x,z],i):Gate=>{
-  const road=snapRoad(x,z),n=gates.length-1
-  const p=gates[i===0?n-1:i-1],q=gates[(i%n)+1]
+/** A gate stands across the road nearest to it, or, where it says how wide it is itself, right there across the way. */
+export const checkpoints=(gates:Place[])=>gates.map(([x,z,wide],i):Gate=>{
+  const n=gates.length-1,p=gates[i===0?n-1:i-1],q=gates[(i%n)+1]
   const dir=Math.atan2(q[0]-p[0],-(q[1]-p[1]))
-  const angle=Math.cos(road.angle-dir)<0?road.angle+Math.PI:road.angle
+  if(wide)return {x,y:groundHeight(x,z),z,angle:dir,half:wide}
+  const road=snapRoad(x,z),angle=Math.cos(road.angle-dir)<0?road.angle+Math.PI:road.angle
   return {x:road.x,y:groundHeight(road.x,road.z),z:road.z,angle,half:road.half}
 })
 // Only the next gate counts. Gates are 7 m tall, so the helicopter has to fly through them too.
@@ -93,8 +62,28 @@ export function lightBeam(){
   return {material,sheets}
 }
 
-// main.ts calls update every frame it renders, so the clock stops while the map is open. begin teleports the vehicle.
-export function trials(scene:T.Scene,panel:RunPanel,begin:(x:number,z:number,reverse:boolean)=>void){
+/** What main.ts does for a run. */
+type Page={
+  /** Puts the vehicle, repaired, on the road there, or exactly there, with the menu closed. */
+  begin(x:number,z:number,reverse:boolean):void
+  pose(at:[x:number,z:number,angle:number]):void
+  fetch(name:GarageName):Promise<void>
+  /** Puts the player in a ride that `fetch` has built, until `giveBack` returns their own. */
+  lend(name:GarageName):void
+  giveBack():void
+  /** Whether the player drives such a ride the pro way. */
+  pro(ride:RideName):boolean
+  named(ride:RideName):string
+  toWinter():void
+  /** Shows all of a way on the menu's map. */
+  look(way:Course['way']):void
+}
+// Past this many metres a ghost takes a sample less often, so that it fits in the storage.
+const LONG=1e4
+const PICK='yoajo.course'
+
+// main.ts calls update every frame it renders, so the clock stops while the map is open.
+export function trials(scene:T.Scene,panel:RunPanel,page:Page){
   const el=(id:string)=>document.getElementById(id)!
   const glow=new T.MeshBasicMaterial({color:0x56fff0,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false})
   const curtain=new T.MeshBasicMaterial({color:0x56fff0,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,side:T.DoubleSide,
@@ -129,16 +118,8 @@ export function trials(scene:T.Scene,panel:RunPanel,begin:(x:number,z:number,rev
   const nextGlow=glow.clone(),nextCurtain=curtain.clone()
   nextGlow.opacity=.24;nextCurtain.opacity=.14
   const previewGate=makeGate(nextGlow,nextCurtain,false)
-  const gates=checkpoints(route.gates)
-  const nUnique=gates.length-1
-  const turnAngles=gates.map((_,i)=>{
-    if(i===nUnique)return 0
-    const p=gates[(i+nUnique-1)%nUnique],c=gates[i],q=gates[i+1]
-    const u1x=c.x-p.x,u1z=c.z-p.z,u2x=q.x-c.x,u2z=q.z-c.z
-    const l1=Math.hypot(u1x,u1z),l2=Math.hypot(u2x,u2z)
-    if(!l1||!l2)return 0
-    return Math.acos(Math.max(-1,Math.min(1,(u1x*u2x+u1z*u2z)/(l1*l2))))*180/Math.PI
-  })
+  // The course that is driven, and its gates, which are worked out as it starts: the ice lies there only in winter.
+  let course=courses[0],gates:Gate[]=[],turnAngles:number[]=[]
   // One static instanced draw call for road-surface turn chevrons before corners (no per-frame uploads).
   const roadChevTex=paint(128,128,(c,w,h)=>{
     c.clearRect(0,0,w,h);c.fillStyle='#ffffff'
@@ -146,54 +127,69 @@ export function trials(scene:T.Scene,panel:RunPanel,begin:(x:number,z:number,rev
       c.beginPath();c.moveTo(14,oy+40);c.lineTo(w/2,oy);c.lineTo(w-14,oy+40);c.lineTo(w-14,oy+58);c.lineTo(w/2,oy+18);c.lineTo(14,oy+58);c.closePath();c.fill()
     }
   })
-  const chevSpots:{x:number,y:number,z:number,angle:number,color:number}[]=[]
-  for(let i=1;i<nUnique;i++){
-    const deg=turnAngles[i]
-    if(deg<28)continue
-    const p=gates[i-1],c=gates[i],q=gates[i+1]
-    const len=Math.hypot(c.x-p.x,c.z-p.z)
-    if(len<20)continue
-    const color=deg>=70?0xff6b35:deg>=50?0xffd166:0x56fff0
-    const fx=Math.sin(c.angle),fz=-Math.cos(c.angle)
-    for(const back of [10,22,34]){
-      if(back>=len-6)continue
-      const s=snapRoad(c.x-fx*back,c.z-fz*back)
-      if(Math.hypot(s.x-(c.x-fx*back),s.z-(c.z-fz*back))>3.5||cover(s.x,s.z)!=='road')continue
-      const ang=Math.cos(s.angle-c.angle)<0?s.angle+Math.PI:s.angle
-      const outAng=Math.atan2(q.x-c.x,-(q.z-c.z))
-      const delta=Math.atan2(Math.sin(outAng-ang),Math.cos(outAng-ang))
-      const mix=back===10?.24:back===22?.1:0
-      chevSpots.push({x:s.x,y:groundHeight(s.x,s.z)+.05,z:s.z,angle:ang+delta*mix,color})
-    }
-  }
   const chevGeo=new T.PlaneGeometry(2.6,3.2).rotateX(-Math.PI/2)
   const chevMat=new T.MeshBasicMaterial({map:roadChevTex,transparent:true,opacity:.68,blending:T.AdditiveBlending,depthWrite:false,fog:true})
-  const turnChevrons=new T.InstancedMesh(chevGeo,chevMat,Math.max(1,chevSpots.length))
-  turnChevrons.visible=false;turnChevrons.count=chevSpots.length
+  const turnChevrons=new T.InstancedMesh(chevGeo,chevMat,3*Math.max(...courses.map(({gates})=>gates.length)))
   const dummy=new T.Object3D(),col=new T.Color()
-  chevSpots.forEach((s,i)=>{
-    dummy.position.set(s.x,s.y,s.z);dummy.rotation.set(0,-s.angle,0);dummy.updateMatrix()
-    turnChevrons.setMatrixAt(i,dummy.matrix);turnChevrons.setColorAt(i,col.set(s.color))
-  })
-  turnChevrons.instanceMatrix.needsUpdate=true
-  if(turnChevrons.instanceColor)turnChevrons.instanceColor.needsUpdate=true
+  function layOut(){
+    gates=checkpoints(course.gates)
+    const n=gates.length-1
+    turnAngles=gates.map((_,i)=>{
+      if(i===n)return 0
+      const p=gates[(i+n-1)%n],c=gates[i],q=gates[i+1]
+      const u1x=c.x-p.x,u1z=c.z-p.z,u2x=q.x-c.x,u2z=q.z-c.z
+      const l1=Math.hypot(u1x,u1z),l2=Math.hypot(u2x,u2z)
+      if(!l1||!l2)return 0
+      return Math.acos(Math.max(-1,Math.min(1,(u1x*u2x+u1z*u2z)/(l1*l2))))*180/Math.PI
+    })
+    let k=0
+    for(let i=1;i<n;i++){
+      const deg=turnAngles[i]
+      if(deg<28)continue
+      const p=gates[i-1],c=gates[i],q=gates[i+1]
+      const len=Math.hypot(c.x-p.x,c.z-p.z)
+      if(len<20)continue
+      const color=deg>=70?0xff6b35:deg>=50?0xffd166:0x56fff0
+      const fx=Math.sin(c.angle),fz=-Math.cos(c.angle)
+      for(const back of [10,22,34]){
+        if(back>=len-6)continue
+        const s=snapRoad(c.x-fx*back,c.z-fz*back)
+        if(Math.hypot(s.x-(c.x-fx*back),s.z-(c.z-fz*back))>3.5||cover(s.x,s.z)!=='road')continue
+        const ang=Math.cos(s.angle-c.angle)<0?s.angle+Math.PI:s.angle
+        const outAng=Math.atan2(q.x-c.x,-(q.z-c.z))
+        const delta=Math.atan2(Math.sin(outAng-ang),Math.cos(outAng-ang))
+        const mix=back===10?.24:back===22?.1:0
+        dummy.position.set(s.x,groundHeight(s.x,s.z)+.05,s.z);dummy.rotation.set(0,-ang-delta*mix,0);dummy.scale.setScalar(1);dummy.updateMatrix()
+        turnChevrons.setMatrixAt(k,dummy.matrix);turnChevrons.setColorAt(k++,col.set(color))
+      }
+    }
+    // The shader is built for all of them, so those that this course does without shrink to nothing.
+    for(dummy.scale.setScalar(0),dummy.updateMatrix();k<turnChevrons.count;k++)turnChevrons.setMatrixAt(k,dummy.matrix)
+    turnChevrons.instanceMatrix.needsUpdate=true
+    if(turnChevrons.instanceColor)turnChevrons.instanceColor.needsUpdate=true
+  }
+  layOut()
+  turnChevrons.visible=false;turnChevrons.frustumCulled=false
   scene.add(turnChevrons)
   const ghost=createGhostMesh(scene),recorder=createRecorder(),ghostPose:Pose={x:0,y:0,z:0,angle:0}
   const card=createCard(),share=el('share')
   const splitEl=el('trialSplit'),ghostBox=el('ghost').querySelector('input')!
+  let picked=courses.find(({slug})=>slug===localStorage.getItem(PICK))??courses[0],turn=0
   let ride='',label=()=>'',body:T.Object3D|undefined,active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
   let runSplits:number[]=[],saved:SavedGhost={}
   // A replay drives the player's vehicle along the best run, or the one before it. At the end it rolls to a stop before the player gets it back.
   let replay=false,watched='',rolling=false
   ghostBox.checked=localStorage.getItem('yoajo.ghost')!=='false'
   ghostBox.onchange=()=>{localStorage.setItem('yoajo.ghost',String(ghostBox.checked));if(!ghostBox.checked)ghost.mesh.visible=false}
+  // The ride that a course's times are kept under: the one the player has, or the one they would be lent.
+  const under=(c:Course)=>{const own=ride.split('.')[0] as RideName;return !ride||suits(c,own)?ride:c.lends+(page.pro(c.lends)?'.pro':'')}
   // `run` is empty for the best run and '.old' for the one it beat.
-  const key=(run='')=>`yoajo.best.${route.slug}.${ride}${run}`
-  const ghostKey=(run='')=>`yoajo.ghost.${route.slug}.${ride}${run}`
-  const best=(run='')=>Number(localStorage.getItem(key(run)))||0
-  const load=(run=''):SavedGhost=>best(run)?decodeGhost(localStorage.getItem(ghostKey(run)),gates.length,best(run)):{}
+  const key=(c:Course,run='')=>`yoajo.best.${c.slug}.${under(c)}${run}`
+  const ghostKey=(c:Course,run='')=>`yoajo.ghost.${c.slug}.${under(c)}${run}`
+  const best=(c:Course,run='')=>Number(localStorage.getItem(key(c,run)))||0
+  const load=(c:Course,run=''):SavedGhost=>best(c,run)?decodeGhost(localStorage.getItem(ghostKey(c,run)),c.gates.length,best(c,run)):{}
   // Recordings of slow laps were once cut short.
-  const watchable=(run='')=>!!best(run)&&(load(run).samples?.length??0)/4*GHOST_STEP>=best(run)-1
+  const watchable=(c:Course,run='')=>{const {samples,step=GHOST_STEP}=load(c,run);return !!best(c,run)&&(samples?.length??0)/4*step>=best(c,run)-1}
   function placeGate(m:ReturnType<typeof makeGate>,i:number){
     const g=gates[i]
     if(!g){m.group.visible=false;return}
@@ -213,49 +209,95 @@ export function trials(scene:T.Scene,panel:RunPanel,begin:(x:number,z:number,rev
     placeGate(previewGate,next+1)
     panel.box.classList.toggle('finish',next===gates.length-1)
   }
+  // A row for each course: its name, how long it is and what comes along with it, and the time to beat.
+  const list=el('courses'),rows=courses.map(c=>{
+    const row=document.createElement('label')
+    row.innerHTML='<input type="radio" name="course"><span><b></b><small></small></span><i></i>'
+    const [input]=row.getElementsByTagName('input')
+    input.checked=c===picked
+    // A tap on the one that is picked shows it on the map again.
+    input.onclick=()=>{picked=c;localStorage.setItem(PICK,c.slug);menu();page.look(c.way)}
+    list.append(row)
+    return row
+  })
   function menu(){
-    put(el('trialStart'),best()?'trialMenu':'trialMenuEmpty',route.name,clock(best()))
-    el('replay').hidden=!watchable()
-    el('replayOld').hidden=!watchable('.old')
-    put(el('replayOld'),'replayOld',clock(best('.old')))
+    courses.forEach((c,i)=>{
+      const [name,facts,time]=rows[i].querySelectorAll<HTMLElement>('b,small,i'),mine=best(c),own=ride.split('.')[0] as RideName
+      put(name,nameOf(c))
+      facts.replaceChildren(...([['plain',decimal(c.length/1000,1)+' km'],c.laps&&['laps',c.laps],c.season&&!winter&&['turnsWinter'],!!ride&&!suits(c,own)&&['onLoan',page.named(c.lends)]] as const).flatMap(fact=>{
+        if(!fact)return []
+        const span=document.createElement('span'),[key,...params]=fact
+        put(span,key,...params)
+        return [span]
+      }))
+      time.classList.toggle('par',!mine)
+      put(time,mine?'plain':'par',mine?clock(mine):clock(c.par).slice(0,-3))
+    })
+    el('replay').hidden=!watchable(picked)
+    el('replayOld').hidden=!watchable(picked,'.old')
+    put(el('replayOld'),'replayOld',clock(best(picked,'.old')))
   }
-  function start(again=false,run=''){
+  async function start(c:Course,again=false,run=''){
+    // Trying again keeps a ride that was lent, and another course starts from the player's own.
+    if(c!==course)quit()
     panel.take(runner)
-    const [x,z]=route.start,g=gates[0]
-    begin(x,z,Math.cos(nearest(x,z).street.angle-Math.atan2(g.x-x,z-g.z))<0)
-    const old=best(run)
-    saved=load(run);replay=again;watched=run;rolling=false
-    runSplits=[];recorder.reset();splitUntil=-1;splitEl.hidden=true;ghost.mesh.visible=false
+    course=c
+    const mine=++turn
+    if(!suits(c,ride.split('.')[0] as RideName)){
+      try{await page.fetch(c.lends)}catch(error){console.error(error);if(mine===turn)quit();return}
+      if(mine!==turn)return
+      // Changing the ride ends a run.
+      page.lend(c.lends);panel.take(runner)
+    }
+    if(c.season&&!winter)page.toWinter()
+    cut();layOut()
+    const [x,z,angle]=c.start,g=gates[0]
+    if(angle===undefined)page.begin(x,z,Math.cos(nearest(x,z).street.angle-Math.atan2(g.x-x,z-g.z))<0)
+    else page.pose([x,z,angle])
+    const old=best(c,run)
+    saved=load(c,run);replay=again;watched=run;rolling=false
+    runSplits=[];recorder.reset(c.length>LONG?.3:GHOST_STEP);splitUntil=-1;splitEl.hidden=true;ghost.mesh.visible=false
     // Its shape takes a tenth of a second to make, so only for a run that has one.
     if(!replay&&saved.samples)ghost.setRide(body)
     active=true;next=0;time=replay?0:-3;done=false;home=undefined;turnChevrons.visible=true
     show()
-    if(replay)put(panel.name,'replaying')
-    else put(panel.name,'plain',route.name)
+    put(panel.name,replay?'replaying':nameOf(c))
     put(panel.line,run?'previous':old?'best':'noBest',clock(old))
   }
-  function quit(){
+  function end(){
     active=rolling=false;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false
-    splitEl.hidden=true
+    splitEl.hidden=true;turn++
     panel.free(runner)
   }
-  const runner={retry(){if(active)start(replay,watched)},quit}
-  el('trialStart').onclick=()=>start()
-  el('replay').onclick=()=>start(true)
-  el('replayOld').onclick=()=>start(true,'.old')
+  function quit(){end();page.giveBack()}
+  const runner={retry(){if(active)start(course,replay,watched)},quit}
+  el('trialStart').onclick=()=>start(picked)
+  el('replay').onclick=()=>start(picked,true)
+  el('replayOld').onclick=()=>start(picked,true,'.old')
+  // The season may have changed since.
+  document.querySelector('#dock [data-panel=race]')!.addEventListener('click',menu)
+  const paths=new Map<Course,Path2D>()
   share.onclick=()=>{
     const text=(id:string)=>el(id).textContent!
-    copyPicture(card.draw({route:route.name,time:text('trialTime'),result:text('trialBest'),ride:label()}),share.querySelector('span')!)
+    copyPicture(card.draw({route:t(nameOf(course)),time:text('trialTime'),result:text('trialBest'),ride:label()}),share.querySelector('span')!)
   }
   return {
     // Best times are kept per ride, so switching rides ends a run.
-    ride(name:string,shown:()=>string,group?:T.Object3D){ride=name;label=shown;body=group;quit();menu()},
+    ride(name:string,shown:()=>string,group?:T.Object3D){ride=name;label=shown;body=group;end();menu()},
     target:()=>active&&!done?gates[next]:undefined,
+    /** The way for the maps to draw: that of the course which is driven, or in the menu the one that is picked. */
+    path(menu:boolean){
+      const c=menu?picked:active&&!done?course:undefined
+      if(c&&!paths.has(c)){const path=new Path2D();for(const [x,z] of c.way)path.lineTo(x,z);paths.set(c,path)}
+      return c&&paths.get(c)
+    },
     // What the driver holds in a replay, for main.ts to play instead of the keyboard; the drive it makes keeps the engine,
     // tyres and lamps going, and `update` then puts the vehicle where the recording has it.
-    keys:():Input|undefined=>active&&replay&&!done?keysAt({samples:saved.samples!,keys:saved.keys},time):rolling?coast:undefined,
+    keys:():Input|undefined=>active&&replay&&!done?keysAt({samples:saved.samples!,keys:saved.keys,step:saved.step},time):rolling?coast:undefined,
     update(dt:number,v:Vehicle,input:Input,cam?:T.Camera){
       if(!active)return
+      // Whoever turns the world to summer has given up the snow.
+      if(course.season&&!winter){quit();return}
       if(rolling){
         v.speed=T.MathUtils.damp(v.speed,0,1.6,dt)
         rolling=Math.abs(v.speed)>.4
@@ -268,14 +310,14 @@ export function trials(scene:T.Scene,panel:RunPanel,begin:(x:number,z:number,rev
         hold(v,home)
         ghost.mesh.visible=false
       }else{
-        const {samples,splits}=saved,duration=samples?(samples.length/4-1)*GHOST_STEP:-1
+        const {samples,splits,step=GHOST_STEP}=saved,duration=samples?(samples.length/4-1)*step:-1
         if(replay){
           if(!home){home={pos:v.pos.clone(),angle:v.angle};v.bottle=1;v.dry=false}
-          const m=motionAt(samples!,time)
+          const m=motionAt(samples!,time,step)
           v.pos.set(m.x,m.y,m.z);v.angle=m.angle;v.speed=m.speed;v.vy=m.climb;felt.yaw=m.yaw
           if(!v.ride.flies)v.slip=m.slip
         }else recorder.push(time,v.pos.x,v.pos.y,v.pos.z,v.angle,input)
-        if(!replay&&ghostBox.checked&&samples&&time<=duration&&sampleGhost(samples,time,ghostPose)){
+        if(!replay&&ghostBox.checked&&samples&&time<=duration&&sampleGhost(samples,time,ghostPose,step)){
           ghost.mesh.position.set(ghostPose.x,ghostPose.y+.028,ghostPose.z)
           ghost.mesh.rotation.y=-ghostPose.angle
           ghost.mesh.visible=true
@@ -299,18 +341,18 @@ export function trials(scene:T.Scene,panel:RunPanel,begin:(x:number,z:number,rev
       headerMat.opacity=.78+.22*Math.sin(time*7)
       if(next===gates.length){
         done=true;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false;splitEl.hidden=true
-        const old=best(watched),record=!replay&&(!old||time<old)
+        const old=best(course,watched),record=!replay&&(!old||time<old)
         if(replay){rolling=true;time=old}
-        else{card.snap(el('world') as HTMLCanvasElement);score(route.slug,time)}
+        else{card.snap(el('world') as HTMLCanvasElement);score(course.slug,time)}
         share.hidden=replay
         if(record){
-          const beaten=localStorage.getItem(ghostKey())
-          localStorage.setItem(key(),String(time))
-          try{localStorage.setItem(ghostKey(),encodeGhost(time,runSplits,recorder.samples(),recorder.keys()))}catch{}
-          if(old&&beaten)try{localStorage.setItem(ghostKey('.old'),beaten);localStorage.setItem(key('.old'),String(old))}catch{}
+          const beaten=localStorage.getItem(ghostKey(course))
+          localStorage.setItem(key(course),String(time))
+          try{localStorage.setItem(ghostKey(course),encodeGhost(time,runSplits,recorder.samples(),recorder.keys(),course.length>LONG?.3:GHOST_STEP))}catch{}
+          if(old&&beaten)try{localStorage.setItem(ghostKey(course,'.old'),beaten);localStorage.setItem(key(course,'.old'),String(old))}catch{}
         }
-        if(!replay)put(panel.name,'finish',route.name)
-        if(replay)put(panel.line,'plain',route.name)
+        if(!replay)put(panel.name,'finish',t(nameOf(course)))
+        if(replay)put(panel.line,nameOf(course))
         else if(old){
           const s=formatSplit(time-old),diff=`<span class="${s.ahead?'ahead':'behind'}">${s.text} s</span>`
           put(panel.line,record?'newBestDiff':'bestDiff',clock(old),diff)

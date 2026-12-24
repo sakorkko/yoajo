@@ -19,6 +19,8 @@ const sums={rides:[] as RideName[],km:0,walked:0}
 const errandsWon=()=>[1,2,3,4,5,6,7].filter(n=>has(`errand${n}` as Secret)).length
 const stored=(key:string)=>Number(localStorage.getItem(key))||0
 const lap=(end:string)=>+Object.keys(localStorage).some(key=>key.startsWith('yoajo.best.')&&key.endsWith(end))
+/** How many courses of the time trials have a best time. */
+const driven=()=>new Set(Object.keys(localStorage).filter(key=>key.startsWith('yoajo.best.')).map(key=>key.split('.')[2])).size
 const hidden=(icon:string,secret:Secret):Goal=>({icon,hidden:true,at:()=>+has(secret)})
 /** The rides of the garage, all of which have to be driven. */
 const garage:RideName[]=['felicia','w124','trike','bus','coupe','heli','skidoo','lynx','potkuri','tractor','worksled']
@@ -26,7 +28,8 @@ const garage:RideName[]=['felicia','w124','trike','bus','coupe','heli','skidoo',
 const goals={
   first:{icon:'flag',at:errandsWon},
   errands:{icon:'trophy',at:errandsWon,of:7},
-  trial:{icon:'race',at:()=>lap('')},
+  trial:{icon:'race',at:()=>+Object.keys(localStorage).some(key=>key.startsWith('yoajo.best.kylan-kierros.'))},
+  courses:{icon:'again',at:driven,of:4},
   // A best time that was beaten is kept as the old one.
   ghost:{icon:'ghost',at:()=>lap('.old')},
   drift:{icon:'drift',at:()=>Math.max(stored('yoajo.drift.winter'),stored('yoajo.drift.summer')),of:5000},

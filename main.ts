@@ -343,7 +343,19 @@ const eggs=addEggs(scene,models,move)
 // The trials' gates and ghost and the speed cameras' flash come after this: they stay lit by day.
 fadeAll(scene,burning())
 const flashSpeeders=addSpeedCameras(scene,models),hearTrains=trainSound()
-const panel=createRunPanel(),trial=trials(scene,panel,(x,z,reverse)=>{cut();move(x,z,reverse)}),scoreDrift=drifting()
+const panel=createRunPanel(),trial=trials(scene,panel,{
+  begin:move,pose:poseAt,toWinter,
+  fetch:name=>ensureRide(garageRides[name]),
+  lend,giveBack,
+  pro:name=>wantsPro(rides[name]),named:rideName,
+  look(way){
+    if(high)leaveFell()
+    const [xs,zs]=[0,1].map(i=>way.map(p=>p[i])),[x,u,z,w]=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]
+    // As wide as what the cards leave free of the map asks for.
+    const {x:a,y:b}=middle,wide=(u-x)/(a===.5&&b!==.5?.84:.44),tall=(w-z)/(1.7*Math.min(b,1-b))
+    showRound((x+u)/2,(z+w)/2,Math.max(wide,tall*atlas.width/atlas.height))
+  },
+}),scoreDrift=drifting()
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
 // The rides in the garage. One left standing in the town comes back when the garage gives another.
@@ -519,8 +531,9 @@ function switchLamps(group:T.Object3D,on:boolean){
 }
 // Pro handling exists for the cars, the bus and the snowmobiles; the other rides always handle the easy way. The snowmobiles have a choice of their own, Pro until the player picks Easy on one.
 const handlingKey=()=>v.ride.sled?'yoajo.handling.sled':'yoajo.handling'
+const wantsPro=({sled}:Ride)=>sled?localStorage.getItem('yoajo.handling.sled')!=='easy':localStorage.getItem('yoajo.handling')==='pro'
 function setHandling(){
-  const saved=localStorage.getItem(handlingKey()),on=v.ride.sled?saved!=='easy':saved==='pro'
+  const on=wantsPro(v.ride)
   el('handling').querySelectorAll('input')[on?1:0].checked=true
   v.pro=on?v.ride.pro:undefined;v.loose=on?v.ride.loose:undefined
   felt.yaw=felt.ax=felt.ay=0;felt.wheel=v.speed
@@ -583,14 +596,22 @@ function fromGarage(name:GarageName,lent=false){
 }
 // What the player came to an errand with, while it lends them another, and the view they had if it changes that.
 let own:Parked|undefined,before:number|undefined
+function lend(name:GarageName){own??=current;fromGarage(name,true)}
+function giveBack(){
+  const back=own;own=undefined;view=before??view;before=undefined
+  if(!back)return
+  hand(back)
+  // A lent snowmobile may have got to where the player's own ride would be stuck.
+  if(!v.ride.skis&&!v.ride.flies&&v.road&&cover(v.pos.x,v.pos.z)==='snow')recover()
+}
+function poseAt([x,z,angle]:readonly [x:number,z:number,angle:number]){move(x,z);v.pos.set(x,snowTop(x,z),z);v.angle=angle;v.road=nearest(x,z)}
 const errand=errandRuns(scene,panel,twelvePack(models),{
   riding:()=>current.name,
   fetch:name=>ensureRide(garageRides[name]),
-  lend(name){own??=current;fromGarage(name,true)},
-  giveBack(){const back=own;own=undefined;if(back)hand(back);view=before??view;before=undefined},
+  lend,giveBack,
   // The setting of the cars, since the one that is lent may not be there yet.
   pro:()=>localStorage.getItem('yoajo.handling')==='pro',
-  pose([x,z,angle]){move(x,z);v.pos.set(x,snowTop(x,z),z);v.angle=angle;v.road=nearest(x,z)},
+  pose:poseAt,
   toWinter,
   eggs(){before??=view;view||=1;return model.eggs},
   tail(x,z){
@@ -652,6 +673,8 @@ setting('guide',guided,on=>{el('legend').hidden=!on;localStorage.setItem('yoajo.
 document.body.classList.toggle('unread',localStorage.getItem('yoajo.news')!==latest)
 el('news').ontoggle=()=>{localStorage.setItem('yoajo.news',latest);document.body.classList.remove('unread')}
 listAchievements()
+// The map shows the time trial's course while its panel is open.
+el('dock').addEventListener('click',redrawAtlas)
 transfers()
 scoring.riding=()=>({ride:current.name,pro:!!(v.pro||v.loose)})
 // A newer build has another name for its script. The button loads it and opens What's new.
@@ -1073,6 +1096,12 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     }
     c.fillStyle='white'
     for(const [name,x,z] of high?fellNames:labels)write(name,16,x,z)
+  }
+  const way=!(full&&high)&&trial.path(full&&!el('race').hidden)
+  if(way){
+    c.lineJoin=c.lineCap='round'
+    c.lineWidth=(full?8:7)/scale;c.strokeStyle='#071423';c.stroke(way)
+    c.lineWidth=(full?4:3)/scale;c.strokeStyle='#56fff0';c.stroke(way)
   }
   if(target){
     c.beginPath();c.arc(target.x,target.z,17/scale,0,Math.PI*2)

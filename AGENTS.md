@@ -27,7 +27,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - A first line `# uses parts/<name>.sculta` puts that file of shared definitions before the model, and may name several; preview such a model with `cat models/parts/car.sculta models/car-suv.sculta | pnpm exec sculta eval --scene --render preview.png --view quad -`.
 - Traffic lights the lenses named `headglow` and `tailglow` (`traffic.ts`); parked vehicles leave them out.
 - The player cars, `models/r32.sculta`, `w124.sculta` and `felicia.sculta`, keep their node trees instead: `car.ts` swaps their materials by name (`paint`, `glass`, lamp materials) and spins and steers the `wheel_*` groups, which are pivoted at the hubs. `models/tractor.sculta` does the same for `tractor.ts`, loader included, and the farm shows it baked like any prop. So do the cars of the parking bays (`parkedCar.ts`, wheels from `hub` in `parts/car.sculta`) and `parked-snowmobile.sculta` (`skidoo.ts`) once someone drives them.
-- `models/w124.sculta` is also in parts, for crashes: each door, lid, bumper, lamp and pane is a group of its own with its pivot at the hinge, and behind them are frames, an engine bay and a boot. Keep new parts closed or shells, since one sees them from all sides once they lie on the road.
+- `models/w124.sculta` and `r32.sculta` are also in parts, for crashes: each door, lid, bumper, lamp and pane is a group of its own with its pivot at the hinge, and behind them are frames, an engine bay and a boot. Keep new parts closed or shells, since one sees them from all sides once they lie on the road, and give no mesh the name of a group, or the crash takes the mesh for the part.
 
 ## Weather
 
@@ -65,7 +65,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 ## Crashes
 
 - `advance` in `rides.ts` leaves a hit in `v.crash`: where, which way and how much speed it took. The model shows it and clears it. Handling stays the same until the car is a wreck, `v.broken`, which only limps (`LIMP` in `rides.ts`).
-- `damage.ts` sorts a hit without the page: `damaged` lists a car's parts, where they are and what they stand in m/s before they hang (`loose`) and come off (`off`), and `suffer` adds hits up. One hit of `WRECK` or more goes through the whole car. To make another car break, put its parts in groups and add its record there.
+- `damage.ts` sorts a hit without the page: `damaged` lists a car's parts, where they are and what they stand in m/s before they hang (`loose`) and come off (`off`), and `suffer` adds hits up. One hit of `WRECK` or more goes through the whole car. To make another car break, put its parts in groups and add its record there; the size of the car for `crash.ts` comes from the record too.
 - `crash.ts` shows it: `dent` moves the vertices near the hit, `wear` is how scratched each one is, panes crack, lamps go dark and chips fly. Everything it shows is on the car, hidden, from the start, so that it is compiled by the first crash.
 - `loose.ts` has the parts that hang or have come off in PhysX (`physx-js-webidl`), and nothing else. It loads when the car first drives, and until then a crash only dents. The land is a height field in tiles of 6 m under each part, with boxes from `solidsNear`.
 - `repair` of a `RideModel` makes it whole, parts on the road included. The garage, `move` in `main.ts` (back to the road, a trial, the map) and changing the ride call it. Damage is not saved.

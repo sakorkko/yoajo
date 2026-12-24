@@ -114,7 +114,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
   // Glass that can break is in panes, and the wipers need the front and the rear one together.
   const pane = (name: string) => parts.get(name)!.group.children[0] as THREE.Mesh
   const panes = breakable && [...parts.values()].filter(({ kind }) => kind === 'glass').map(({ name }) => pane(name))
-  const glass = breakable ? mergeGeometries([pane('screen_f').geometry, pane('screen_r').geometry]) : glassOf(group.children as THREE.Mesh[], model === 'r32' ? 'laminated' : 'tint')
+  const glass = breakable ? mergeGeometries([pane('screen_f').geometry, pane('screen_r').geometry]) : glassOf(group.children as THREE.Mesh[], 'tint')
   const wipe = fitWipers(group, screens[model], glass, panes)
 
   const plateMap = paintTexture(512, 122, (c, w, h) => {

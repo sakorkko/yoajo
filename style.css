@@ -379,4 +379,4 @@ footer{line-height:1.7}
 #tuner label{display:grid;grid-template-columns:142px 1fr 36px;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
 #tuner output{text-align:right}
 #tuner button{height:32px;margin:6px 8px 0 0;padding:0 14px;border-radius:16px;font-weight:700}
-@media(prefers-reduced-motion:reduce){*,::before,::after{transition-duration:0s!important}#print{animation-timing-function:step-end}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{transition-duration:1ms!important}#print{animation-timing-function:step-end}}

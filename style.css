@@ -76,7 +76,7 @@ body:has(#map[open]) #hud{opacity:0}
 #rpm{stroke:white}#nos{stroke:var(--accent);stroke-width:1.2}#nos.on{stroke:white}
 #pause.walking{padding-bottom:0}.walking :is(#pace,#revs){display:none}
 #pause.walking:has(#street:empty)::before{content:attr(aria-label);font-size:15px;font-weight:700}
-.unread #pause::after,.found #tune::after,.unread [data-panel=info]::after{content:'';position:absolute;top:8px;right:10px;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.unread #pause::after,.found #tune::after,.unread [data-panel=info]::after,.prized #pause::after,.prized [data-panel=race]::after{content:'';position:absolute;top:8px;right:10px;width:9px;height:9px;border-radius:50%;background:var(--accent)}
 #gps{position:absolute;left:var(--l);bottom:var(--b);width:176px;height:176px;overflow:hidden;border-radius:var(--round);background:#141a22;box-shadow:0 8px 28px #0005}
 #gps::before{content:'';position:absolute;inset:0;border-radius:var(--round);box-shadow:inset 0 0 0 1.5px #ffffff30}
 #radar{display:block;width:100%;height:100%;opacity:.9}
@@ -267,6 +267,13 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #errands summary{padding:8px 6px}#errandList:empty{display:none}#errands button{display:block;width:100%;margin-top:6px;min-height:40px;font-size:13px}#errands #startOver{color:var(--dim)}
 #race .row,#info p{padding:0 6px}
 #driftBest{display:flex;flex-wrap:wrap;gap:2px 12px;padding:4px 6px;font-size:12px;color:var(--dim)}#driftBest b{color:white;font-variant-numeric:tabular-nums}
+#prizes summary b{margin:0 12px 0 auto;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}.prized #prizes summary span{color:var(--accent)}
+#prizes ul{display:grid;gap:10px;margin:0;padding:4px 6px 8px;list-style:none}
+#prizes li{display:flex;align-items:center;gap:10px;min-height:38px;line-height:1.25}
+#prizes li svg{box-sizing:content-box;width:20px;height:20px;padding:9px;border-radius:50%;background:var(--soft)}
+#prizes li span{flex:1;min-width:0}#prizes li b,#prizes li small{display:block}
+#prizes li i{font-size:12px;font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+#prizes .won b{color:white}#prizes .won svg{background:var(--accent);color:var(--ink)}#prizes .won i{color:var(--accent)}
 #info{line-height:1.45}#info p{font-size:12px;color:var(--dim)}
 summary{display:flex;align-items:center;justify-content:space-between;min-height:42px;padding:0 6px;font-weight:700;list-style:none}
 summary::-webkit-details-marker{display:none}

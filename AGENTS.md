@@ -162,6 +162,11 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - To see Joulupukki at once, open the page with `?joulupukki` on a winter night. Clear `yoajo.secrets` in localStorage to find them all anew, and `yoajo.rides` and `yoajo.ride` too to be a new player.
 - Secrets add no lights to the scene, since that recompiles every material: use emissive or additive materials, or `buildingLights`. Keep them away from the churchyard.
 
+## Achievements
+
+- `achievements.ts` has them all in `goals`, without the page: one with `at` is won once that reaches `of`, and the rest by `watch`, which looks once a second, or by `win`. They belong to the player in every mode: `yoajo.achievements` keeps what is won for good, also what followed from a secret or an errand.
+- `achievementList.ts` draws them in the panel `race`. A new one needs `won:<name>` and `how:<name>` in `i18n.ts` and a symbol in `index.html`. A `hidden` one shows only a question mark until it is won, and winning shows nothing over the game but the dot of `.prized`.
+
 ## Online
 
 - `server/protocol.ts` is all that the pages and the server share: poses as bytes, the rest as JSON, and the checks of both. It imports nothing. Raise `VERSION` with any change that an older page would read wrong, and add new rides to the end of `RIDES`.

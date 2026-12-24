@@ -50,6 +50,8 @@ import {trials} from './trials.js'
 import {createRunPanel} from './runPanel.js'
 import {errandRuns} from './errandHud.js'
 import {errands} from './errandPlaces.js'
+import {watch,win} from './achievements.js'
+import {listAchievements} from './achievementList.js'
 import {twelvePack} from './mayrakoira.js'
 import {stepTrains} from './train.js'
 import {trainSound} from './trainSound.js'
@@ -639,6 +641,7 @@ setting('guide',guided,on=>{el('legend').hidden=!on;localStorage.setItem('yoajo.
 // A dot on the minimap and on What's new in the menu, until the newest update has been looked at.
 document.body.classList.toggle('unread',localStorage.getItem('yoajo.news')!==latest)
 el('news').ontoggle=()=>{localStorage.setItem('yoajo.news',latest);document.body.classList.remove('unread')}
+listAchievements()
 // A newer build has another name for its script. The button loads it and opens What's new.
 const build=document.querySelector('script[type=module]')!.getAttribute('src')!
 async function checkUpdate(){
@@ -1549,8 +1552,9 @@ function render(dt:number){
     fallRain(camera,mounted&&!still&&view===2&&!arrival.on,dt,graphics.weather==='light')
     return draw()
   })
+  if(!still&&!replaying)watch(dt,v,current.name,walker.active,walker.distance,()=>cover(p.x,p.z,p.y)==='ice'&&onIceTrack(p.x,p.z))
   // A replay takes no second picture.
-  if(speeding&&!replaying)speedPicture.take(speeding,softbox,v,model.phone).then(keepShot,console.error)
+  if(speeding&&!replaying){win('photo');speedPicture.take(speeding,softbox,v,model.phone).then(keepShot,console.error)}
 }
 // One representative per unique material/instancing/shadow/vertex layout gets every pipeline ready without walking all 1,800 meshes.
 // Hidden meshes (the other rides, the walker) are shown for the warm-up too; otherwise their first appearance compiles for seconds.

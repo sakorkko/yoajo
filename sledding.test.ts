@@ -7,6 +7,7 @@ vi.mock('./snowpack.js',()=>({fallen:()=>land.depth,depthAt:(x:number,z:number)=
 import {coast,mount,rides,vehicle as v} from './driving.js'
 import type {Input,RideName} from './rides.js'
 import {setWinter} from './season.js'
+import {wrapAngle} from './ghost.js'
 import {ease} from './sledding.js'
 
 function run(seconds:number,input:Partial<Input>={},until=()=>false){
@@ -94,6 +95,27 @@ test('in a jump the throttle lifts the nose and the brake drops it, and powder t
   }
   expect(jump(1,{gas:true}).pitch).toBeGreaterThan(jump(1,{brake:true}).pitch+.3)
   expect(jump(1,{}).dip).toBeLessThan(jump(0,{}).dip)
+})
+test('with the weight kept at one end a sled goes right round in the air, and comes down badly only on its back',()=>{
+  const jump=(input:Partial<Input>,held:number,pro=true)=>{
+    stand(1);v.loose=pro?rides.skidoo.loose:undefined;land.edge=-v.pos.z+5;v.speed=24
+    run(3,{gas:true},()=>v.airborne);v.vy=13
+    let turned=0,was=v.pitch
+    const count=()=>{turned+=wrapAngle(v.pitch-was);was=v.pitch;return !v.airborne}
+    run(held,input,count);run(4,{},count)
+    const {speed}=v
+    run(1.5)
+    return {turned:turned/2/Math.PI,speed,pitch:Math.abs(v.pitch)}
+  }
+  for(const [input,pro,way] of [[{gas:true,clutch:true},true,1],[{brake:true,shift:true},true,-1],[{gas:true,shift:true},false,1]] as const){
+    const {turned,speed,pitch}=jump(input,1.2,pro)
+    expect(turned*way).toBeGreaterThan(.85);expect(turned*way).toBeLessThan(1.15)
+    expect(speed).toBeGreaterThan(15);expect(pitch).toBeLessThan(.3)
+  }
+  expect(Math.abs(jump({gas:true},9).turned)).toBeLessThan(.2)
+  // Kept there until the ground comes, half a turn too far.
+  const {speed,pitch}=jump({gas:true,clutch:true},1.75)
+  expect(speed).toBeLessThan(9);expect(pitch).toBeLessThan(.3)
 })
 test('a car bogs down in deep snow but always crawls on, and four-wheel drive copes better',()=>{
   const crawl=(ride:'coupe'|'car-suv'|'bus')=>{

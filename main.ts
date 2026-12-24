@@ -43,6 +43,7 @@ import {nearby} from './nearby.js'
 import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell.js'
 import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
+import {poise} from './sledding.js'
 import type {Frame,RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
 import {addPeople} from './peopleModel.js'
@@ -1547,7 +1548,7 @@ function render(dt:number){
   car.position.copy(p);car.position.y+=.028
   car.scale.y=1-v.dip*v.ride.squash
   if(flies)car.rotation.set(0,-angle,0)
-  else if(sled)car.rotation.set(v.pitch,-angle,v.roll,'YXZ')
+  else if(sled){car.rotation.set(v.pitch,-angle,v.roll,'YXZ');poise(car,v)}
   else{
     const roll=bank-(v.pro?0:v.steer*Math.min(.047,Math.abs(v.speed)*.003)),level=car.rotation.z-lean
     // The pro body leans on springs, so its weight rolls over and rocks once when a slide changes sides.
@@ -1598,7 +1599,8 @@ function render(dt:number){
   const focus=walker.active?walker.pos:p
   awaitLynx(focus)
   softbox.position.copy(camera.position);softbox.position.y+=2
-  softbox.intensity=(tuning?135:42)*(1-.8*daylight.value);softbox.distance=8
+  // On the road it is but a glimmer, or the ride would drag a pool of light through the black of the night. Whoever is on foot has no other light.
+  softbox.intensity=(tuning?135:walker.active?24:6)*(1-.8*daylight.value);softbox.distance=8
   const speeding=asleep?undefined:flashSpeeders(dt,v,softbox)
   flash=speeding?Math.round(Math.abs(v.speed)*3.6):0
   sky.sun.target.position.copy(focus)

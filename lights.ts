@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
-import {cameraPosition,diffuseColor,distance,dot,exp,float,instancedBufferAttribute,materialColor,materialOpacity,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,renderGroup,smoothstep,texture,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {cameraPosition,diffuseColor,distance,dot,exp,float,instancedBufferAttribute,materialColor,materialOpacity,mix,modelWorldMatrix,modelWorldMatrixInverse,positionLocal,renderGroup,smoothstep,texture,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Vehicle} from './driving.js'
-import {burning,fade,night} from './daytime.js'
+import {burning,daylight,fade,night} from './daytime.js'
 import {bounds,paint} from './stage.js'
 import type {Contact} from './trails.js'
 import {snow} from './season.js'
@@ -70,7 +70,9 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   const wide=murk.mul(1.4).add(1),off=uv().sub(.5),inner=off.length().mul(2).oneMinus().max(0)
   const ring=inner.pow(4).mul(.26).div(varying(distance(cameraPosition,lampAt).mul(.012).add(1))).add(inner.pow(22).mul(.9))
   lampHalo.scaleNode=wide.mul(6)
-  lampHalo.colorNode=materialColor.mul(texture(glow,off.mul(wide).add(.5).clamp(0,1)).a.mul(.75).add(ring.mul(murk)))
+  // On the black of the night its faint rim would show as an edge.
+  const core=texture(glow,off.mul(wide).add(.5).clamp(0,1)).a.toVar(),soft=mix(smoothstep(0,.3,core),1,daylight)
+  lampHalo.colorNode=materialColor.mul(core.mul(soft).mul(.75).add(ring.mul(murk)))
   fade(lampHalo,varying(burning()))
   const halos=new T.Sprite(lampHalo)
   halos.count=lamps.length;halos.frustumCulled=false

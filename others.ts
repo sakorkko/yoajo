@@ -16,6 +16,7 @@ import type {RideModel} from './rideModel.js'
 import {rides,type CarName,type RideName} from './rides.js'
 import {winter} from './season.js'
 import {createSled} from './skidoo.js'
+import {poise} from './sledding.js'
 import {createTractor} from './tractor.js'
 import type {trails} from './trails.js'
 import type {Guest} from './traffic.js'
@@ -164,6 +165,7 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp,ways,solid}:S
     if(!body||!guest)return
     const far=p.pos.distanceTo(camera.position),near=far<sight()+20,{holder,model,beam,v}=body,shown=near&&p.seen>.5&&body.ride===pose.ride
     holder.position.copy(p.pos);holder.rotation.set(pose.pitch,-pose.angle,pose.roll)
+    if(v.ride.sled)poise(holder,pose)
     model.group.visible=shown
     beam.visible=shown&&pose.mounted&&!pose.aloft
     guest.angle=pose.angle;guest.brake=+pose.brake

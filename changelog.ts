@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-24.13'
+export const latest='2026-12-24.14'
 const updates:Update[]=[
+  {
+    fi:['24.12. Pimeä yö ja voltit','Yö on pilkkopimeä: valoa antavat vain lamput, tähdet ja revontulet. Ilta on entistä hämärämpi','Moottorikelkalla voi tehdä voltteja: pidä ilmassa Ctrl pohjassa takavolttiin tai Shift etuvolttiin, ja päästä irti ajoissa'],
+    en:['24 Dec: Dark nights and flips','The night is pitch black: only lamps, stars and northern lights give any light. The evening is dimmer too','The snowmobile can do flips: in the air, hold Ctrl for a backflip or Shift for a front flip, and let go in time'],
+  },
   {
     fi:['24.12. Poliisi, peräkärryt ja tulostaulut','Verkossa pelaajat törmäävät toisiinsa, ja muiden jäljet jäävät lumeen','Ajon säädöt (J) ovat verkossa kaikille yhteiset, ja ne saa auki myös asetuksista','Poliisi partioi teillä ja lähtee perään, jos ajat sen nähden reilusti ylinopeutta. Asetuksista sen saa pois','Peräkärryn saa auton tai traktorin perään: peruuta kärryn eteen ja ota se mukaan','Poroja ja hirviä liikkuu kylän ulkopuolen teillä, ja ne väistävät autoa','Tulostaulut aika-ajoille, luisuille ja keikoille','Tallennuksen voi siirtää toiselle laitteelle koodilla tai tiedostona','Uutta-luetteloa voi taas vierittää'],
     en:['24 Dec: Police, trailers and leaderboards','Online, players run into each other and leave tracks in the snow for all to see','The handling sliders (J) are shared by everybody online, and open from the settings too','The police patrol the roads and give chase if they see you driving far over the limit. They can be turned off in the settings','Tow trailers with a car or the tractor: reverse up to one and hook it up','Reindeer and moose roam the roads outside the town and get out of the car’s way','Leaderboards for time trials, drifts and errands','Your save can move to another device with a code or a file','This list scrolls again'],

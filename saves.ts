@@ -51,6 +51,8 @@ export function change(to:Mode){
   localStorage.setItem(MODE,to)
   location.reload()
 }
+/** The page keeps nothing from here on, so load it anew. */
+export function letGo(){mode=undefined}
 /** Empties the story's save. The page keeps nothing from then on, so load it anew. */
 export function emptyStory(){
   mode=undefined

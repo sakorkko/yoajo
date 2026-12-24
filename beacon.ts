@@ -23,7 +23,7 @@ export function createBeacons(){
       top.add(new T.Mesh(bar,black),mast)
       for(const {side,lens:material,halo} of sides){
         const lamp=new T.Mesh(lens,material),glow=new T.Sprite(halo)
-        lamp.position.x=glow.position.x=side*.27;glow.position.y=.12;glow.scale.setScalar(3.2)
+        lamp.position.x=glow.position.x=side*.27;glow.position.y=.12;glow.scale.setScalar(2.1)
         top.add(lamp,glow)
       }
       pool.position.y=.09
@@ -45,7 +45,7 @@ export function createBeacons(){
         const at=(beat+(side>0?.5:0))%1,on=at<.17||at>.25&&at<.45?1:0
         lens.color.copy(on?LIT:DARK);halo.opacity=on;sum+=on
       }
-      sheen.opacity=.3*sum
+      sheen.opacity=.22*sum
     },
   }
 }

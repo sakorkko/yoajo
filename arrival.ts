@@ -160,7 +160,12 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       if(!begin)await new Promise(requestAnimationFrame)
     }
     if(own!==run)return
-    for(const {el,c,px,m,left,top} of sheets){c.globalCompositeOperation='source-over';light(c,left,top,m);feather(c,px,px);el.style.visibility=''}
+    for(const {el,c,px,m,left,top} of sheets){
+      c.globalCompositeOperation='source-over'
+      // The night's pictures have the light that a map needs, and the land below has none but its lamps.
+      if(time==='night'){c.fillStyle='#01030ae0';c.fillRect(0,0,px,px)}
+      light(c,left,top,m);feather(c,px,px);el.style.visibility=''
+    }
   }
   const begun=()=>{begin?.();begin=undefined}
   function stop(){

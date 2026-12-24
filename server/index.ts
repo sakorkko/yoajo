@@ -1,11 +1,12 @@
 import {createServer} from 'node:http'
 import {WebSocketServer,type WebSocket} from 'ws'
 import {openContest,type Running} from './contests.ts'
+import {serve} from './desk.ts'
 import {CLOSED,LONGEST,RATE,SEATS,VERSION,readAsk,readPose,type Move,type News,type World} from './protocol.ts'
 
-// The server of the online game: all who play it are together, and it passes on what their pages say. It drives nothing and keeps
-// nothing, but for the race or chase of the moment (contests.ts): the world they share is there for as long as somebody is. Node runs this file as it is. It takes the port from PORT, and from ORIGINS
-// the addresses of the pages that may come in, with commas between them.
+// The server of the online game: all who play it are together, and it passes on what their pages say. It drives nothing, and the
+// world they share is there for as long as somebody is. The race or chase of the moment is in contests.ts. What it keeps, the leaderboards and saves on the move, is behind desk.ts. Node runs this
+// file as it is. It takes the port from PORT, from DATA the path of the file it keeps that in, and from ORIGINS the addresses of the pages that may come in, with commas between them.
 const {PORT=8784,ORIGINS}=process.env
 if(!ORIGINS)throw Error('ORIGINS must list the addresses of the game, such as https://example.org')
 const origins=ORIGINS.split(',')
@@ -77,7 +78,7 @@ function hear(me:Member,data:Buffer,binary:boolean){
   if(ask.is==='gate'||ask.is==='catch'){if(me.id)play(me,ask);return}
   me.left-=RATE/2
   // The one who asked is told too: if two change the world at once, all end up with the one that came last.
-  if(ask.is==='world'){if(me.id){world=ask.world;tell(ask)};return}
+  if(ask.is==='world'){if(me.id&&world){world={...world,...ask.world};tell(ask)};return}
   if(ask.is==='chat'){if(me.id)tell({...ask,id:me.id});return}
   if(ask.is!=='hello'){if(me.id)play(me,ask);return}
   if(me.id)return
@@ -95,9 +96,11 @@ function hear(me:Member,data:Buffer,binary:boolean){
   else heed(true)
 }
 
-const http=createServer(({url,headers:{origin}},answer)=>{
+const http=createServer((ask,answer)=>{
+  const {url,headers:{origin}}=ask
   // The host may ask too, and it has no origin.
   if(origin&&origins.includes(origin))answer.setHeader('Access-Control-Allow-Origin',origin)
+  if(serve(ask,answer))return
   answer.writeHead(url==='/health'?200:404,{'Cache-Control':'no-store'}).end()
 })
 const line=new WebSocketServer({server:http,maxPayload:4*LONGEST,verifyClient:({origin}:{origin:string})=>origins.includes(origin)})

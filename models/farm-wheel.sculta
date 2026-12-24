@@ -1,0 +1,7 @@
+# One wheel of models/farm-trailer.sculta, its hub at the origin and its outer side to +X. Z-up metres.
+def orange(m) = m | mat("orange", color=(0.50,0.155,0.05), roughness=0.75) | smooth(30)
+def tyre(m) = m | mat("tyre", color=(0.045,0.045,0.05), roughness=0.92) | smooth(35)
+_tyre = revolve([(0.25,-0.13),(0.28,-0.15),(0.40,-0.155),(0.455,-0.12),(0.47,0),(0.455,0.12),(0.40,0.155),(0.28,0.15),(0.25,0.13),(0.25,-0.13)],segs=26) | rot(0,90,0)
+_ribs = union([torus(0.462,0.014,segs=26,rings=4) | rot(0,90,0) | move(k*0.055,0,0) for k in [-1,0,1]])
+tyres = tyre(_tyre | add(_ribs))
+hubs = orange(revolve([(0,0.10),(0.06,0.10),(0.07,0.05),(0.19,0.03),(0.235,0.13),(0.26,0.14),(0.26,-0.12),(0,-0.12)],segs=22) | rot(0,90,0))

@@ -31,6 +31,7 @@ import {cover,inside,obstacle,winterObstacle} from './surfaces.js'
 import {placeLamps,placeMailboxes,placePower,placeRails,shelterSolids,styles,underPowerLine} from './townProps.js'
 import town from './town.js'
 import {crossingPosts} from './train.js'
+import {addTrailer,trailers} from './trailers.js'
 import {loadTrees,type Tree} from './trees.js'
 import {speedCameraSolids} from './speedCameras.js'
 import {policeVan,vanSolid} from './policeVan.js'
@@ -99,13 +100,19 @@ await breathe()
 const ways=town.buildings.flatMap(building=>[...walks(building)])
 export const yardProps=await placeYardProps(ways)
 await breathe()
-for(const {solid,winter} of yardProps)if(solid)winter?winterObstacle(...solid):obstacle(...solid)
+for(const {solid,winter,model} of yardProps)if(solid&&model!=='trailer')winter?winterObstacle(...solid):obstacle(...solid)
 vehicles.push(tractor,...yardProps.flatMap(({sled})=>sled?found(sled):[]))
+
+// The trailers that one can hook up, by the middle of their axles, which in models/trailer.sculta is .33 m behind the origin.
+for(const {model,matrix:{elements:e}} of yardProps)if(model==='trailer'){const yaw=Math.atan2(e[8],e[10]);addTrailer('plain',{x:e[12]+.33*Math.sin(yaw),z:e[14]+.33*Math.cos(yaw),angle:-yaw})}
+// Firewood and a snowmobile at car parks, a boat by the harbour, and at the farms on Kaasilantie and by Varejoki one for the tractor.
+for(const [name,x,z,angle] of [['wood',1208.5,-601.5,0],['boat',1084.5,-216,1.18],['sled',1364,168.5,-1.57],['farm',2005.4,-1967.8,0],['farm',-1017.25,-4487.65,-.15]] as const)addTrailer(name,{x,z,angle})
 
 await breathe()
 // People keep the snow off what they use: vehicles, the graves with a candle, what stands by the houses, and the ways to doors.
 shovelled.push([barn.x,barn.z,4.6])
 for(const {pos:{x,z}} of [...vehicles,...lynx.spot?[lynx]:[]])shovelled.push([x,z,2.4])
+for(const {pos:{x,z},angle,pole} of trailers)shovelled.push([x,z,2,x+pole*Math.sin(angle),z-pole*Math.cos(angle)])
 // The cars in the farms' yards can also get out of them.
 for(const {x,z} of [...farmCars,tractorAt]){const road=nearest(x,z);shovelled.push([x,z,1.8,road.x,road.z])}
 for(const {x,z,lantern} of graves)if(lantern)shovelled.push([x,z,.8])

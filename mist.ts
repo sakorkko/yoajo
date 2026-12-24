@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {Fn,If,cameraPosition,cameraWorldMatrix,exp,float,instanceIndex,mix,output,positionView,reference,renderGroup,sin,smoothstep,texture,uniform,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
-import {daylight,night} from './daytime.js'
+import {DIM,daylight,night,share} from './daytime.js'
 import {altitude} from './elevation.js'
 import {fell,onFell} from './fell.js'
 import {drop} from './levels.js'
@@ -178,7 +178,7 @@ export function addMist(scene:T.Scene,trees:Tree[]){
     // The tops stand over the clouds and the hotel lies in them.
     if(onFell(at.x,at.z)){thick.value=sea.value*.016;deep.value=215;gathered.value=0}
     drift.value.x+=dt*(.5+3*wind.value**2);drift.value.y+=dt*.15
-    tint.value.copy(haze.color).lerp(lit.lerpColors(moonlit,white,daylight.value),.12+.02*daylight.value)
+    tint.value.copy(haze.color).lerp(lit.lerpColors(moonlit,white,daylight.value),T.MathUtils.lerp(.12*DIM,.14-.12*share.evening,daylight.value))
     const bank=bankHere(at.x-drift.value.x,at.z-drift.value.y),moist=land.moist(at.x,at.z)
     eye.value.set(moist*(.15+.85*T.MathUtils.smoothstep(bank,.2,.75)),land.high(at.x,at.z),deep.value*(.35+.8*moist)*(.35+1.3*bank))
     beams.visible=!spare&&murk.value>.01&&night.value>0

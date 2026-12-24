@@ -13,11 +13,11 @@ const WRIST = -UPPER - LOWER
 const { sqrt, abs, min, max, sin, cos, exp } = Math
 // Math.hypot is ten times as slow.
 const hypot = (a, b, c = 0) => sqrt(a * a + b * b + c * c)
-const clamp = t => max(0, min(1, t)), step = (a, b, t) => { const s = clamp((t - a) / (b - a)); return s * s * (3 - 2 * s) }
-const lerp = (a, b, t) => a + (b - a) * t
+export const clamp = t => max(0, min(1, t)), step = (a, b, t) => { const s = clamp((t - a) / (b - a)); return s * s * (3 - 2 * s) }
+export const lerp = (a, b, t) => a + (b - a) * t
 
 // Shapes are functions of a place that say how far off their surface is, below 0 inside.
-const oval = ([a, b, c], [r, s, t], tilt = 0, turn = 0) => {
+export const oval = ([a, b, c], [r, s, t], tilt = 0, turn = 0) => {
   const u = cos(tilt), v = sin(tilt), m = cos(turn), n = sin(turn)
   return (x, y, z) => {
     x -= a; y -= b; z -= c
@@ -27,7 +27,7 @@ const oval = ([a, b, c], [r, s, t], tilt = 0, turn = 0) => {
     return k < 1e-5 ? -min(r, s, t) : k * (k - 1) / hypot(x / r / r, y / s / s, z / t / t)
   }
 }
-const rod = ([a, b, c], [d, e, f], r, s = r) => {
+export const rod = ([a, b, c], [d, e, f], r, s = r) => {
   const u = d - a, v = e - b, w = f - c, l = u * u + v * v + w * w
   return (x, y, z) => {
     x -= a; y -= b; z -= c
@@ -35,22 +35,22 @@ const rod = ([a, b, c], [d, e, f], r, s = r) => {
     return sqrt((x - u * t) ** 2 + (y - v * t) ** 2 + (z - w * t) ** 2) - r - (s - r) * t
   }
 }
-const chain = (points, radii) => join(.004, ...points.slice(1).map((p, i) => rod(points[i], p, radii[i], radii[i + 1])))
+export const chain = (points, radii) => join(.004, ...points.slice(1).map((p, i) => rod(points[i], p, radii[i], radii[i + 1])))
 const slab = ([a, b, c], [r, s, t], round) => (x, y, z) => {
   x = abs(x - a) - r + round; y = abs(y - b) - s + round; z = abs(z - c) - t + round
   return hypot(max(x, 0), max(y, 0), max(z, 0)) + min(max(x, y, z), 0) - round
 }
 const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k / 4 }
-const join = (k, ...all) => (x, y, z) => { let d = all[0](x, y, z); for (let i = 1; i < all.length; i++) d = smin(d, all[i](x, y, z), k); return d }
+export const join = (k, ...all) => (x, y, z) => { let d = all[0](x, y, z); for (let i = 1; i < all.length; i++) d = smin(d, all[i](x, y, z), k); return d }
 const cut = (k, f, g) => (x, y, z) => -smin(-f(x, y, z), g(x, y, z), k)
-const both = f => (x, y, z) => f(abs(x), y, z)
+export const both = f => (x, y, z) => f(abs(x), y, z)
 const grown = (f, by) => (x, y, z) => f(x, y, z) - by(x, y, z)
 
-const rgb = hex => [hex >> 16, hex >> 8 & 255, hex & 255].map(v => (v / 255) ** 2.2)
-const blend = (a, b, t) => a.map((v, i) => lerp(v, b[i], t))
+export const rgb = hex => [hex >> 16, hex >> 8 & 255, hex & 255].map(v => (v / 255) ** 2.2)
+export const blend = (a, b, t) => a.map((v, i) => lerp(v, b[i], t))
 
 /** Skins a field with about `tris` triangles, coloured by `paint`, and darker in its hollows if `worn`. A fourth number of a colour is its roughness, or 0 for what shines by itself. */
-function skin(field, lo, hi, cell, tris, paint, keep = () => true, worn = false) {
+export function skin(field, lo, hi, cell, tris, paint, keep = () => true, worn = false) {
   const [nx, ny, nz] = lo.map((v, i) => Math.ceil((hi[i] - v) / cell) + 2), at = (i, j, k) => i + nx * (j + ny * k)
   const values = new Float32Array(nx * ny * nz), B = 4
   for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
@@ -113,7 +113,7 @@ function pack(index, position, look) {
   for (let i = 0; i < out.index.length; i += 3) [out.index[i + 1], out.index[i + 2]] = [out.index[i + 2], out.index[i + 1]]
   return out
 }
-const merged = (...parts) => parts.reduce((all, p) => ({
+export const merged = (...parts) => parts.reduce((all, p) => ({
   index: [...all.index, ...p.index.map(i => i + all.position.length / 3)], position: [...all.position, ...p.position], normal: [...all.normal, ...p.normal], color: [...all.color, ...p.color],
 }))
 const tan = rgb(0xdcab8b), rosy = rgb(0xc98270), brown = rgb(0x4a3322), black = rgb(0x17130f), lip = rgb(0xc07a68)

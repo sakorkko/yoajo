@@ -277,6 +277,8 @@ export function contests({scene,panel,vehicle,pose,close,company,say,id,warmUp}:
     quit:()=>runner.quit(),
     /** Whether the player is in one that has started, when nothing may get in its way. */
     get racing(){return !!part&&part.contest.stage==='on'&&!part.done},
+    /** Whether vehicles go through the player's, from the start of a race, where they stand close, until it is over for all. */
+    get through(){return part?.contest.kind==='race'&&part.contest.stage==='on'},
     /** Where the arrow points. */
     get target(){return aim},
     /** The circle that a chase stays in. */

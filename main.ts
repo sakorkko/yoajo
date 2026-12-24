@@ -3,7 +3,7 @@ import {fail,finish,loaded,onLeave,picked,reached,trouble,within} from './loadin
 import {breathe} from './pace.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
-import {loadCar,models} from './models.js'
+import {animalPart,loadCar,models} from './models.js'
 import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,footing,onDeck,onVerge} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setThick,setWinter,snow,thick,winter} from './season.js'
@@ -43,6 +43,7 @@ import {nearby} from './nearby.js'
 import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell.js'
 import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
+import {poise} from './sledding.js'
 import type {Frame,RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
 import {addPeople} from './peopleModel.js'
@@ -52,9 +53,14 @@ import {errandRuns} from './errandHud.js'
 import {errands} from './errandPlaces.js'
 import {watch,win} from './achievements.js'
 import {listAchievements} from './achievementList.js'
+import {leaderboards} from './leaderboards.js'
+import {scoring} from './results.js'
+import {transfers} from './transfer.js'
 import {twelvePack} from './mayrakoira.js'
 import {stepTrains} from './train.js'
 import {trainSound} from './trainSound.js'
+import {createPolice} from './police.js'
+import {policeModel,siren} from './policeModel.js'
 import {drifting} from './driftHud.js'
 import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
@@ -72,12 +78,15 @@ import {createWeatherSound} from './weatherSound.js'
 import {drop} from './santa.js'
 import {createPotkuri} from './potkuri.js'
 import {createTractor,parkTractor} from './tractor.js'
+import {astray,hook,offered,towed,towing,unhook,wheelsOf} from './trailers.js'
+import {createTrailers} from './trailerModel.js'
 import {find,GNOMES,gnomesFound,has,onFind,whenFound,type Opener} from './secrets.js'
 import {lock,ownRide,shut,startOver} from './garage.js'
 import {change,keep,kept,mode as playing,whenPicked} from './saves.js'
 import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
-import {addReindeer,addSmoke} from './nightlife.js'
+import {addAnimals} from './animalModel.js'
+import {addSmoke} from './nightlife.js'
 import {buildingLights,lighting,shine} from './lights.js'
 import {Lamplight} from './lamplight.js'
 import {atmosphere,pickWeather,pickedWeather,weatherKinds,windSpeed} from './atmosphere.js'
@@ -97,7 +106,7 @@ import {createSpray} from './spray.js'
 import {makeRoom} from './spots.js'
 import * as driving from './driving.js'
 import {body as felt} from './pro.js'
-import './tuning.js'
+import {turnTuner} from './tuning.js'
 import {createPerson} from './personModel.js'
 import {canExitCar,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest,pull,clearing}=driving
@@ -336,12 +345,14 @@ function draw(){
 await loaded('adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
-const herd=addReindeer(scene,models.reindeer),townspeople=addPeople(scene,models['kick-sled'])
+const herd=addAnimals(scene,{reindeer:animalPart('reindeer'),moose:animalPart('moose')}),townspeople=addPeople(scene,models['kick-sled'])
+// The police, who drive among the traffic.
+const police=createPolice(v),drawPolice=await policeModel(scene,police.all,drivers.addBeam),hearPolice=siren()
 const eggs=addEggs(scene,models,move)
 // The trials' gates and ghost and the speed cameras' flash come after this: they stay lit by day.
 fadeAll(scene,burning())
 const flashSpeeders=addSpeedCameras(scene,models),hearTrains=trainSound()
-const panel=createRunPanel(),trial=trials(scene,panel,(x,z,reverse)=>{cut();move(x,z,reverse)}),scoreDrift=drifting()
+const panel=createRunPanel(),trial=trials(scene,panel,(x,z,reverse)=>{cut();unhook();move(x,z,reverse)}),scoreDrift=drifting()
 const car=new T.Group()
 const bus=playableBus(coaches,brakes)
 // The rides in the garage. One left standing in the town comes back when the garage gives another.
@@ -362,6 +373,7 @@ scene.add(car)
 const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene),spray=createSpray(scene),lightning=createLightning(scene,renderer),carried=createWindborne(scene,chimneys)
 scene.add(person.group)
 const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving])
+const drawTrailers=createTrailers(scene,models,car,light.red)
 const mirror=mirrors([floor.asphalt,...paving.slice(0,2)],lamps,buildingLights)
 // three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
 // disappear recompiled every material in town on a ride switch (seconds). The ride lamps stay hidden as
@@ -533,6 +545,7 @@ setting('handling',true,easy=>{localStorage.setItem(handlingKey(),easy?'easy':'p
 function applyRide(next:Parked,lent=false){
   audio?.silence()
   const landing=v.ride.flies&&!next.ride.flies,{name}=next,own=owned(name)&&!lent&&!lock(name)
+  unhook()
   next.take()
   model.repair?.()
   mount(next.ride)
@@ -582,7 +595,7 @@ function fromGarage(name:GarageName,lent=false){
 // What the player came to an errand with, while it lends them another, and the view they had if it changes that.
 let own:Parked|undefined,before:number|undefined
 /** Puts the ride, repaired, exactly there, with the menu closed. */
-function pose([x,z,angle]:readonly [number,number,number]){move(x,z);v.pos.set(x,snowTop(x,z),z);v.angle=angle;v.road=nearest(x,z)}
+function pose([x,z,angle]:readonly [number,number,number]){unhook();move(x,z);v.pos.set(x,snowTop(x,z),z);v.angle=angle;v.road=nearest(x,z)}
 const errand=errandRuns(scene,panel,twelvePack(models),{
   riding:()=>current.name,
   fetch:name=>ensureRide(garageRides[name]),
@@ -638,9 +651,30 @@ function setTraffic(on:boolean){
 const wantsTraffic=()=>localStorage.getItem('yoajo.traffic')!=='false',withTraffic=wantsTraffic()
 setting('traffic',withTraffic,setTraffic)
 setTraffic(withTraffic)
+const setPolice=(on:boolean)=>{police.on=on;localStorage.setItem('yoajo.police',String(on))},withPolice=localStorage.getItem('yoajo.police')!=='false'
+setting('police',withPolice,setPolice)
+setPolice(withPolice)
+let fineShown=0
+/** Moves the police by a frame, and says how a chase ended. */
+function stepPolice(dt:number,crossing:readonly {x:number,z:number}[]){
+  const off=walker.active||replaying||!!trial.target()||errand.busy||!!company?.on||onFell(v.pos.x,v.pos.z)
+  for(let t=dt;t>0;t-=1/120)police.step(Math.min(t,1/120),{cars:drivers.cars,crossing,hides:drivers.hides,off})
+  const {guests}=drivers
+  for(const car of police.all){
+    const i=guests.indexOf(car),there=car.doing!=='away'
+    if(there&&i<0)guests.push(car)
+    else if(!there&&i>=0)guests.splice(i,1)
+  }
+  if(police.chasing.length)lastMap=-1
+  const news=police.news()
+  if(news?.end==='away'){win('away');if(news.cars>1)win('both')}
+  else if(news?.fine){put(el('fine'),'fined',news.kmh,news.fine);fineShown=5}
+  fineShown=Math.max(0,fineShown-dt);el('fine').hidden=!fineShown
+}
 connect({plants})
 const graphicsScreen=createGraphicsScreen(renderer)
 el('toGraphics').onclick=()=>mode.show('graphics')
+el('tuning').onclick=()=>{if(mode.open){mode.show();turnTuner(true)}else turnTuner()}
 function leaveGraphics(){mode.show('map');el('toGraphics').focus()}
 el('fromGraphics').onclick=leaveGraphics
 // Hides everything but the touch controls, for screenshots and night cruising. On touch screens a tap on the view brings it back.
@@ -652,6 +686,8 @@ setting('guide',guided,on=>{el('legend').hidden=!on;localStorage.setItem('yoajo.
 document.body.classList.toggle('unread',localStorage.getItem('yoajo.news')!==latest)
 el('news').ontoggle=()=>{localStorage.setItem('yoajo.news',latest);document.body.classList.remove('unread')}
 listAchievements()
+transfers()
+scoring.riding=()=>({ride:current.name,pro:!!(v.pro||v.loose)})
 // A newer build has another name for its script. The button loads it and opens What's new.
 const build=document.querySelector('script[type=module]')!.getAttribute('src')!
 async function checkUpdate(){
@@ -699,7 +735,7 @@ function ensurePhoto(){
   return photoLoad??=import('./photo.js').then(m=>(photoMode=m.createPhoto({
     canvas:world,camera,renderer,hud:el('hud'),groundHeight:snowTop,
     anchor:()=>walker.active?walker.pos:v.pos,
-    render:draw,
+    render(){draw();if(herd.framed(camera))win('moose')},
     close:()=>mode.show(),
   })))
 }
@@ -754,7 +790,7 @@ photoBtn.onclick=()=>{mode.show();mode.photo()}
 type Sound=ReturnType<typeof createSamples>
 let audioLoad:Promise<Sound>|undefined
 const ensureAudio=()=>audioLoad??=import('./samples.js').then(m=>audio=m.createSamples())
-let lastMap=-1,lockReleasedAt=0,squat=0,tipped=0,lean=0,rocking=0,rush=0,climb=0
+let lastMap=-1,lockReleasedAt=0,squat=0,towBack=0,tipped=0,lean=0,rocking=0,rush=0,climb=0
 
 function exitPointerLock(){
   if(document.pointerLockElement===world)document.exitPointerLock()
@@ -811,6 +847,7 @@ function updateActionHint(){
 }
 function board(force=false){
   if(!enterCar(walker,v,force))return
+  towing()?.stand(false)
   bath.leave(walker)
   mode.clean();orbit=0;updateHints()
 }
@@ -821,9 +858,23 @@ function toggleFoot(){
     const to=reachable(walker,v,everything)
     to&&'take' in to?takeOver(to).catch(console.error):board()
   }
-  else if(canLeave()&&exitCar(walker,v)){
-    mode.clean();started=true;updateHints()
+  else if(canLeave()){
+    // Whoever is on foot walks round the trailer.
+    towing()?.stand(true)
+    if(exitCar(walker,v)){mode.clean();started=true;updateHints()}
+    else towing()?.stand(false)
   }
+}
+/** Offers to hook up the trailer at the ball, or to let go of the one that is towed. */
+function updateTow(able:boolean){
+  const button=el('tow'),label=towing()?'unhitch':'hitch',ready=able&&(towing()?!v.airborne&&Math.abs(v.speed)<.6:offered(v))
+  button.hidden=!ready
+  if(ready&&button.dataset.i18n!==label)put(button,label)
+}
+el('tow').onclick=()=>{
+  if(el('tow').hidden)return
+  const next=offered(v)
+  if(towing())unhook();else if(next)hook(next,v)
 }
 el('foot').onclick=toggleFoot
 el('free').onclick=()=>{
@@ -1087,7 +1138,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.lineWidth=4/scale;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ffb547';c.fill()
   }
   // Where the player's vehicle stands.
-  for(const {pos,angle} of [...walker.active?[v]:[],...strays().filter(p=>owned(p.name))]){
+  for(const {pos,angle} of [...walker.active?[v]:[],...strays().filter(p=>owned(p.name)),...astray().filter(t=>t!==towing())]){
     c.save()
     c.translate(pos.x,pos.z);c.rotate(angle);c.scale(1/scale,1/scale)
     c.fillStyle='#ffc56e';c.strokeStyle='#171526';c.lineWidth=4
@@ -1104,6 +1155,10 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.beginPath();c.moveTo(0,-19);c.lineTo(13,13);c.lineTo(0,8);c.lineTo(-13,13);c.closePath()
     c.lineWidth=5;c.strokeStyle='#171526';c.stroke();c.fillStyle=color;c.fill()
     c.restore()
+  }
+  for(const {v:{pos}} of police.chasing){
+    c.beginPath();c.arc(pos.x,pos.z,11/scale,0,Math.PI*2)
+    c.lineWidth=5/scale;c.strokeStyle='white';c.stroke();c.fillStyle='#1f5bff';c.fill()
   }
   c.translate(p.x,p.z);c.rotate(heading);c.scale(1/scale,1/scale)
   c.beginPath();c.moveTo(0,-24);c.lineTo(17,17);c.lineTo(0,11);c.lineTo(-17,17);c.closePath()
@@ -1283,7 +1338,7 @@ function press(code:string){
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
 })
-const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle',KeyK:'guide',KeyJ:'tuning',KeyZ:'free',KeyY:'offer'}
+const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle',KeyK:'guide',KeyJ:'tuning',KeyZ:'free',KeyQ:'tow',KeyY:'offer'}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
   if(mode.open==='map'){if(e.code==='KeyM')mode.show();return}
@@ -1426,20 +1481,20 @@ function render(dt:number){
   // The town sleeps while one is on the fell.
   const asleep=onFell(v.pos.x,v.pos.z)
   if(!tuning){
-    const left=strays()
+    const left=[...strays(),...astray()]
+    const halted=[...left,...police.cars.map(c=>c.v)]
     // A train could run into a vehicle left standing on the rails.
     for(const p of posing||asleep?[]:stepTrains(dt,v,walker,left,drivers.cars)){
       p.leave(p.pos,p.angle)
       p.model?.group.position.copy(p.pos)
     }
-    // Traffic stops for whoever is on the road, reindeer too.
-    const out=[...townspeople.crossing,...herd.deer]
+    // Traffic stops for whoever is on the road, animals too.
+    const out=[...townspeople.crossing,...herd.animals]
     if(posing){
       if(gliding)orbit+=dt*.06
       if(!asleep)for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
-        drivers.step(step,v,nearest,walker.active?walker.pos:undefined,out,left)
-        herd.step(step,v,nearest)
+        drivers.step(step,v,nearest,walker.active?walker.pos:undefined,out,halted)
       }
     }else if(walker.active){
       radarScale=NEAR
@@ -1448,7 +1503,7 @@ function render(dt:number){
         const step=Math.min(t,1/120)
         if(bath.on)bath.step(walker,step)
         else stepWalk(walker,step,{forward,right:steer,sprint:shift,jump:slide},v)
-        if(!asleep)drivers.step(step,v,nearest,walker.pos,out,left)
+        if(!asleep)drivers.step(step,v,nearest,walker.pos,out,halted)
       }
       const road=nearest(walker.pos.x,walker.pos.z)
       el('street').textContent=streetName(walker.pos,road)
@@ -1457,17 +1512,18 @@ function render(dt:number){
     }else{
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
-        travelled+=drive(step,input)
+        travelled+=towed(v,step,()=>drive(step,input))
         if(asleep)continue
-        drivers.step(step,v,nearest,undefined,out,left)
-        herd.step(step,v,nearest)
+        drivers.step(step,v,nearest,undefined,out,halted)
       }
       driven=v.pro?felt.wheel*dt:travelled
       engine=v.ride.engine(v,input)
       hud(engine,dt)
       if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
     }
-    if(!asleep)townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars)
+    if(!asleep)herd.update(dt,v,walker.active?walker.pos:undefined,drivers.cars,{camera,horn:doing.honking,quiet:!!trial.target()||errand.busy||!!company?.contest.racing||replaying})
+    if(!asleep)townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars,police.cars.map(c=>c.v))
+    if(!posing)stepPolice(dt,out)
   }else if(!dragging)orbit+=dt*.23
   // The garage pauses a replay.
   if(!posing){trial.update(tuning&&played?0:dt,v,input,camera);company?.contest.update(v,camera)}
@@ -1487,6 +1543,7 @@ function render(dt:number){
   }
   updateActionHint()
   el('free').hidden=!stuck(v,dt,input,mounted&&!still&&!replaying)
+  updateTow(mounted&&!still&&!trial.target()&&!company?.contest.racing&&!replaying)
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
   const {flies}=v.ride
@@ -1499,7 +1556,7 @@ function render(dt:number){
   car.position.copy(p);car.position.y+=.028
   car.scale.y=1-v.dip*v.ride.squash
   if(flies)car.rotation.set(0,-angle,0)
-  else if(sled)car.rotation.set(v.pitch,-angle,v.roll,'YXZ')
+  else if(sled){car.rotation.set(v.pitch,-angle,v.roll,'YXZ');poise(car,v)}
   else{
     const roll=bank-(v.pro?0:v.steer*Math.min(.047,Math.abs(v.speed)*.003)),level=car.rotation.z-lean
     // The pro body leans on springs, so its weight rolls over and rocks once when a slide changes sides.
@@ -1513,6 +1570,9 @@ function render(dt:number){
   brakes.color.set(braking?'#ff6655':'#ff0625')
   doing={dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&(posing||view!==2)}
   model.animate(v,doing)
+  car.updateMatrixWorld();drawTrailers(v,walker.active?walker.pos:p,dt)
+  const pulled=towing()
+  towBack=T.MathUtils.damp(towBack,pulled?pulled.pole+pulled.ride.box.tail:0,3,dt)
   // The model has read the hit.
   v.crash=undefined
   person.update(walker,dt)
@@ -1522,7 +1582,7 @@ function render(dt:number){
   }else{
     // A sled's camera leans with the hill it is on, not with its nose, and through a jump it follows the arc.
     if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):v.pitch,3.5,dt)
-    model.camera(camera,v,{orbit,mode:posing?0:view,tuning,pitch:sled?climb:pitch,dt})
+    model.camera(camera,v,{orbit,mode:posing?0:view,tuning,pitch:sled?climb:pitch,dt,back:towBack})
   }
   if(!walker.active||tuning){
     // A dolly zoom under nitrous: the view opens while the camera closes in, so the car's tail keeps its size and the road stretches away.
@@ -1547,7 +1607,8 @@ function render(dt:number){
   const focus=walker.active?walker.pos:p
   awaitLynx(focus)
   softbox.position.copy(camera.position);softbox.position.y+=2
-  softbox.intensity=(tuning?135:42)*(1-.8*daylight.value);softbox.distance=8
+  // On the road it is but a glimmer, or the ride would drag a pool of light through the black of the night. Whoever is on foot has no other light.
+  softbox.intensity=(tuning?135:walker.active?24:6)*(1-.8*daylight.value);softbox.distance=8
   const speeding=asleep?undefined:flashSpeeders(dt,v,softbox)
   flash=speeding?Math.round(Math.abs(v.speed)*3.6):0
   sky.sun.target.position.copy(focus)
@@ -1556,15 +1617,18 @@ function render(dt:number){
   const skidding=v.ride.smokes&&mounted&&!still&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
   lightning(dt,camera);const hour=time;sky.update(camera,dt);if(time!==hour)repicture();heave();carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
   if(asleep&&fellLand)for(const live of fellLife)live(dt,camera.position)
-  if(!asleep){drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,graphics.weather==='light')}
+  const cars=[...drivers.cars,...police.cars]
+  drawPolice(still?0:dt);if(!still)hearPolice(dt,camera,police.chasing)
+  if(!asleep){drivers.draw(v,focus);mirror(camera,focus,cars,v,braking,graphics.weather==='light')}
   if(!still&&!asleep){secrets(dt);hearTrains(dt,camera)}
-  tracks.update(v,contacts,walker,mounted&&slide)
+  const wheels=pulled?wheelsOf(pulled,v):[]
+  tracks.update(v,contacts,walker,mounted&&slide,wheels)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!still)
-  spray(v,contacts,drivers.cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
+  spray(v,[...contacts,...wheels],cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
   syncLamps();shine(pool.spots)
   // These two follow the camera, which falls from far above on arrival.
   arrival.draw(camera,focus,scene.fog as T.FogExp2,()=>{
-    moveMist(dt,camera.position,p.y,pool.spots,drivers.cars,graphics.weather==='light')
+    moveMist(dt,camera.position,p.y,pool.spots,cars,graphics.weather==='light')
     fallRain(camera,mounted&&!still&&view===2&&!arrival.on,dt,graphics.weather==='light')
     return draw()
   })
@@ -1638,10 +1702,11 @@ function me(){
 }
 // A host that sleeps while nobody plays holds the first question until it is up, or turns it away.
 async function meet(server:string,tries:number){
-  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{car,scene,panel,vehicle:()=>v,pose,close:()=>{if(mode.open)mode.show()},camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,playing:()=>!mode.open,setSeason,repicture,film})
+  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{car,scene,panel,vehicle:()=>v,pose,close:()=>{if(mode.open)mode.show()},camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,ways:tracks.ways,
+    solid:()=>mode.open||walker.active||trial.target()||errand.busy||replaying||arrival.on||abduction.dead||company?.contest.through?undefined:v,playing:()=>!mode.open,setSeason,repicture,film})
   else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)
 }
-if(server)meet(server,5).catch(console.error)
+if(server){leaderboards(rideName);meet(server,5).catch(console.error)}
 let last=performance.now()
 function frame(now:number){
   const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now

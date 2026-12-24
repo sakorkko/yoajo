@@ -1,0 +1,5 @@
+# uses parts/car.sculta
+# One wheel of the light car trailers, its hub at the origin and its outer side to +X.
+tyre1 = rubber(tyre(290, 170, 160))
+rim = alloy(lip(170, 160))
+disc = alloy(star(10, 170, 160, 13, 40, 72, 22))

@@ -432,8 +432,11 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     const up = T.MathUtils.smoothstep(offset.y / offset.length(), 0, .07)
     // Daylight shows from further off where the shadows end. A low sun sees the land from the side, so its picture is wide and low.
     const reach = risen ? 64 : 42, tall = risen ? reach - 32 * dusk.value : reach
-    if (sun.shadow.camera.right !== reach || sun.shadow.camera.top !== tall) {
-      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: tall, bottom: -reach })
+    // On the fell the land climbs and falls out of the usual depth, and all that lies beyond it would be in shadow.
+    const near = onFell(x, z) ? -400 : 1
+    if (sun.shadow.camera.right !== reach || sun.shadow.camera.top !== tall || sun.shadow.camera.near !== near) {
+      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: tall, bottom: -reach, near, far: 301 - near })
+      sun.shadow.bias = -.0645 / (301 - 2 * near)
       sun.shadow.camera.updateProjectionMatrix()
     }
     sunlight.value.copy(lamp.moon).multiplyScalar(lamp.sunI * up)

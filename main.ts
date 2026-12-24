@@ -263,7 +263,7 @@ function draw(){
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
   const eye=arrival.on?v.pos:camera.position,pace=arrival.held?8:arrival.on?1:Infinity
   const settled=attachNear(eye,pace)
-  plants.sowNear(eye,pace);drawTrains()
+  if(!high){plants.sowNear(eye,pace);drawTrains()}
   if(look.focus)focusOn(camera,walker.active&&mode.open!=='garage'?{pos:walker.pos,angle:walker.facing,box:WALKER}:{pos:v.pos,angle:v.angle,box:v.ride.box},mode.open==='garage'||mode.open==='photo'?mode.open:'road',arrival.landed)
   picture.draw(arrival.landed)
   return settled
@@ -830,7 +830,7 @@ const land=createLand(arrival.under,photo,stripPhoto,redraw)
 // Draws the maps anew with what has loaded since.
 function redraw(){radarAt.x=Infinity;lastMap=-1;if(mode.open==='map')drawMap(atlas,true)}
 const repicture=()=>void arrival.picture(high).then(()=>{land.renew();redraw()})
-repicture()
+if(onFell(v.pos.x,v.pos.z))turnMap(true);else repicture()
 // The radar's static layer, a metre per pixel and 1200 m across, drawn again when the marker nears its edge. So most
 // updates only blit it and draw the marker. The radar shows more ground the faster one goes: `radarScale` pixels a metre.
 const NEAR=1.55,FAR=.8,radarBg=document.createElement('canvas'),radarAt={x:Infinity,z:0}
@@ -844,6 +844,7 @@ function getRadarBg({x,z}:{x:number,z:number}){
   rc.translate(600-x,600-z)
   land.draw(rc,{x:x-600,z:z-600,w:1200,h:1200},1)
   rc.fillStyle='#080d1fb0';rc.fillRect(x-600,z-600,1200,1200)
+  if(contours&&onFell(x,z)){rc.lineWidth=1.4;rc.strokeStyle='#a8c6ff59';rc.stroke(contours)}
   rc.lineJoin='round';rc.lineCap='round'
   for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
     rc.lineWidth=8.5;rc.strokeStyle='#071423';rc.stroke(path)
@@ -1040,7 +1041,7 @@ listWeathers()
 weather.onchange=()=>{film(3.5);pickWeather([null,...weatherKinds()][weather.selectedIndex])}
 setting('season',winter,setSeason)
 function leaveFell(){turnMap(false);area.w=bounds.w;area.h=area.w*atlas.height/atlas.width;showArea(bounds.x,bounds.z);drawMap(atlas,true)}
-setting('place',true,tervola=>{
+setting('place',!high,tervola=>{
   if(tervola){leaveFell();return}
   if(!winter){el('season').querySelector('input')!.checked=true;setSeason(true)}
   turnMap(true)

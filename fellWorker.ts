@@ -57,7 +57,9 @@ async function unpack(){
     return from
   }
   const local=blur(blur(coarse,2),2),broad=blur(blur(coarse,9),9),wind=new Float32Array(EDGE*EDGE)
-  for(let k=0;k<wind.length;k++)wind[k]=smoothstep(coarse[k]+(coarse[k]-local[k])*20+(coarse[k]-broad[k])*4,110,330)*(1-smoothstep(nearWoods[k],2,8))
+  // It sweeps some patches of the tops clean and leaves snow on the rest.
+  const swept=blur(blur(Float32Array.from({length:EDGE*EDGE},(_,k)=>{const s=Math.sin(k*12.9898)*43758.5453;return s-Math.floor(s)}),1),1)
+  for(let k=0;k<wind.length;k++)wind[k]=(.72+.28*smoothstep(swept[k],.44,.58))*smoothstep(coarse[k]+(coarse[k]-local[k])*20+(coarse[k]-broad[k])*4,110,330)*(1-smoothstep(nearWoods[k],2,8))
   const between=(from:ArrayLike<number>,u:number,v:number)=>{
     const i=Math.min(EDGE-2,Math.floor(u)),j=Math.min(EDGE-2,Math.floor(v)),s=u-i,t=v-j,k=j*EDGE+i
     return (from[k]*(1-s)+from[k+1]*s)*(1-t)+(from[k+EDGE]*(1-s)+from[k+EDGE+1]*s)*t
@@ -70,7 +72,7 @@ async function unpack(){
   }
   for(let j=0,k=0;j<WIDE;j++)for(let i=0;i<WIDE;i++,k++){
     const [dx,dz]=slopes(wide,WIDE,10*CELL,k,j),woods=wideWoods[k]*.1
-    wideLook[4*k]=half(dx);wideLook[4*k+1]=half(dz);wideLook[4*k+2]=half(smoothstep(wide[k],130,300)*(1-smoothstep(woods,.05,.2)));wideLook[4*k+3]=half(woods)
+    wideLook[4*k]=half(dx);wideLook[4*k+1]=half(dz);wideLook[4*k+2]=half(.86*smoothstep(wide[k],130,300)*(1-smoothstep(woods,.05,.2)));wideLook[4*k+3]=half(woods)
   }
   const {x,z,w,h}=PLOUGHED,roads=new Uint8Array(w*h),edge=(ax:number,az:number,[a,b]:readonly number[],[c,d]:readonly number[])=>{
     const t=Math.min(1,Math.max(0,((ax-a)*(c-a)+(az-b)*(d-b))/((c-a)**2+(d-b)**2)))

@@ -175,7 +175,7 @@ export function addMist(scene:T.Scene,trees:Tree[]){
     deep.value=3.6+3*mist.value+cold*6
     gathered.value=cold*.2
     // The tops stand over the clouds and the hotel lies in them.
-    if(onFell(at.x,at.z)){thick.value=sea.value*.016;deep.value=165;gathered.value=0}
+    if(onFell(at.x,at.z)){thick.value=sea.value*.016;deep.value=215;gathered.value=0}
     drift.value.x+=dt*(.5+3*wind.value**2);drift.value.y+=dt*.15
     tint.value.copy(haze.color).lerp(lit.lerpColors(moonlit,white,daylight.value),.12+.02*daylight.value)
     const bank=bankHere(at.x-drift.value.x,at.z-drift.value.y),moist=land.moist(at.x,at.z)

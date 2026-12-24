@@ -27,6 +27,6 @@ test('a car stays on the ploughed ground, which it can drive away from',()=>{
   v.ride=rides.coupe
   put(7606,21612.5,.4,12);run(6)
   expect(cover(v.pos.x,v.pos.z)).toBe('road')
-  put(7606,21612.5,1.02);run(3)
+  put(7606,21612.5,2.11);run(3)
   expect(v.speed).toBeGreaterThan(8)
 })

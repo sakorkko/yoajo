@@ -54,8 +54,8 @@ export function fellRoad(x:number,z:number){
   return (d(k)*(1-v+j)+d(k+w)*(v-j)-128)/16
 }
 const ramp=(x:number,a:number,b:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
-/** How deep the snow lies there, in metres: over a metre in the woods and hollows, a thin crust on the windy tops, none on steep rock and ploughed ground. fellLand.ts draws the same. */
-export const fellSnow=(x:number,z:number)=>(1.2-1.08*fellWind(x,z))*(1-ramp(fellSlope(x,z),.65,1.1))*ramp(fellRoad(x,z),0,1.6)
+/** How deep the snow lies there, in metres: over a metre in the woods and hollows, a thin crust on the windy tops and none where the wind sweeps them clean, on steep rock and on ploughed ground. fellLand.ts draws the same. */
+export const fellSnow=(x:number,z:number)=>Math.max(0,1.2-1.3*fellWind(x,z))*(1-ramp(fellSlope(x,z),.65,1.1))*ramp(fellRoad(x,z),0,1.6)
 
 /** The ploughed roads there and half their widths, and the car parks. */
 export const fellRoads:{name:string,half:number,line:[number,number][]}[]=[

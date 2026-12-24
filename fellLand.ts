@@ -12,7 +12,7 @@ import {noiseAt} from './weather.js'
 const SIDE=32,SMALL=64,ROOT=8192,LEVELS=8,MOST=1400
 
 export type FellLand=ReturnType<typeof addFellLand>
-/** Adds the land, hidden. `update` lays it out for a camera; call it before each drawing on the fell. */
+/** Adds the land. `update` lays it out for a camera; call it before each drawing on the fell. */
 export function addFellLand(scene:T.Object3D,land:Land){
   const heights=(data:Float32Array,n:number)=>{const map=new T.DataTexture(data,n,n,T.RedFormat,T.FloatType);map.needsUpdate=true;return map}
   const looks=(data:Uint16Array,n:number)=>{
@@ -65,24 +65,25 @@ export function addFellLand(scene:T.Object3D,land:Land){
   const p=positionWorld.xz,look=lookAt(p).toVar(),away=positionWorld.sub(cameraPosition).length(),wind=look.z,woods=look.w
   const steep=look.xy.length()
   // Wind-packed snow lies in ripples and ridges along the wind, and soft snow in low, round heaps.
-  const ridges=(q:T.Node<'vec2'>)=>noiseAt(q.mul(vec2(.28,1.1))).mul(.12).add(noiseAt(q.mul(vec2(1.3,3.7)).add(9)).mul(.035)),heaps=(q:T.Node<'vec2'>)=>noiseAt(q.mul(.16)).mul(.34)
-  const relief=(q:T.Node<'vec2'>)=>mix(heaps(q),ridges(q),wind),gap=.22
+  const crest=(q:T.Node<'vec2'>)=>noiseAt(q).mul(2).sub(1).abs().oneMinus().pow(2)
+  const ridges=(q:T.Node<'vec2'>)=>crest(q.mul(vec2(.17,.8))).mul(noiseAt(q.mul(.06)).mul(.11).add(.02)).add(crest(q.mul(vec2(.9,3.4)).add(9)).mul(.035)),heaps=(q:T.Node<'vec2'>)=>noiseAt(q.mul(.16)).mul(.34)
+  const relief=(q:T.Node<'vec2'>)=>mix(heaps(q),ridges(q),wind),gap=.12
   const here=relief(p),bump=vec2(relief(p.add(vec2(gap,0))).sub(here),relief(p.add(vec2(0,gap))).sub(here)).div(gap).mul(smoothstep(160,20,away))
   const road=varying(roadAt(p)),paved=smoothstep(.3,-.3,road)
   const slope=look.xy.add(bump.mul(paved.oneMinus()))
   material.normalNode=cameraViewMatrix.mul(vec4(vec3(slope.x.negate(),1,slope.y.negate()).normalize(),0)).xyz.normalize()
   // Rock shows on steep faces, and stones and heath where the wind keeps the tops clean.
-  const rough=noiseAt(p.mul(.09)).mul(.5).add(noiseAt(p.mul(.43)).mul(.3)).add(noiseAt(p.mul(2.1)).mul(.2))
-  const rock=smoothstep(.62,.95,steep.add(rough.sub(.5).mul(.55))),bare=smoothstep(.66,.8,rough.add(wind.sub(1).mul(.35))).mul(wind).mul(.85)
-  const stone=mix(vec3(.105,.1,.098),vec3(.21,.2,.19),noiseAt(p.mul(1.7))),heath=mix(vec3(.12,.095,.065),stone,noiseAt(p.mul(.7)))
-  // Far away the woods are a colour of the ground.
-  const speck=mix(noiseAt(p.mul(.19)),float(.5),smoothstep(300,1500,away)),forest=woods.mul(1.5).mul(speck.mul(.9).add(.55)).clamp(0,.86)
+  const rough=noiseAt(p.mul(.09)).mul(.5).add(noiseAt(p.mul(.43)).mul(.3)).add(noiseAt(p.mul(2.1)).mul(.2)).add(noiseAt(p.mul(8.3)).sub(.5).mul(smoothstep(60,8,away)).mul(.34)).toVar()
+  const rock=smoothstep(.62,.95,steep.add(rough.sub(.5).mul(.55))),bare=smoothstep(.88,.97,rough.sub(.5).mul(.3).add(wind)).mul(.9)
+  const stone=mix(vec3(.105,.1,.098),vec3(.21,.2,.19),noiseAt(p.mul(1.7)).mul(.6).add(noiseAt(p.mul(11)).mul(.4))),heath=mix(vec3(.12,.095,.065),stone,noiseAt(p.mul(.7)))
+  // Far away the woods are a colour of the ground. The inventory finds a little of them on every top.
+  const speck=mix(noiseAt(p.mul(.19)),float(.5),smoothstep(300,1500,away)),forest=woods.sub(.13).max(0).mul(1.8).mul(smoothstep(120,900,away)).mul(speck.mul(.9).add(.55)).clamp(0,.86)
   const snowy=mix(white.mul(mix(1,.95,wind)),stone,rock)
   const lane=white.mul(mix(.62,.8,noiseAt(p.mul(vec2(1.7,.6)))))
   material.colorNode=mix(mix(mix(snowy,heath,bare),vec3(.075,.095,.1),forest),lane,paved)
   const mesh=new T.Mesh(geometry,material)
   // It leaves out what is out of view by itself.
-  mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.visible=false
+  mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false
   scene.add(mesh)
 
   const view=new T.Frustum(),into=new T.Matrix4(),box=new T.Box3()

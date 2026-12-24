@@ -4,6 +4,7 @@ import { cutting } from './ditches.js'
 import { detail } from './detail.js'
 import { fellHeight, onFell } from './fell.js'
 import { drop } from './levels.js'
+import { breathe } from './pace.js'
 import { smooth } from './smooth.js'
 import { basinCut } from './pier.js'
 import { shoreOf } from './shore.js'
@@ -758,3 +759,4 @@ function gradedSquares() {
     return square
   })
 }
+await breathe()

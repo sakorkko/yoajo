@@ -83,13 +83,6 @@ export function loaded(next:Step){
   put(step,next)
   return paint()
 }
-let breath=performance.now()
-/** Lets the bar move if a long step has kept the page busy for a while. */
-export function breathe(share?:number){
-  if(share!==undefined)reached(share)
-  if(performance.now()-breath<120)return
-  return paint().then(()=>{breath=performance.now()})
-}
 /** Waits for `promise`, but for `ms` at most: `name` is noted down and the game goes on without it. */
 export async function within<R>(ms:number,name:string,promise:Promise<R>){
   let timer=0

@@ -34,3 +34,10 @@ export function createPace(usual:Times){
     soon(ms:number){return shown+(1-shown)*ms/(ms+left())},
   }
 }
+
+let since=performance.now()
+/** Lets the page show how far the loading is, if a long step has kept it busy for a while. Call it often. */
+export function breathe(){
+  if(performance.now()-since<100)return
+  return new Promise<void>(resolve=>setTimeout(()=>{since=performance.now();resolve()}))
+}

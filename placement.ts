@@ -4,7 +4,7 @@
 //
 // The order counts: all keep clear of the houses' porches, the lamps keep clear of the trees, the rails of the lamps and the yard clutter of all the rest.
 // Each batch of obstacles makes surfaces.ts read its raster back on the next query, so queries and batches alternate
-// as rarely as they can.
+// as rarely as they can. It takes seconds, so it breathes now and then for the bar's sake.
 import {outworks,walks} from './buildings.js'
 import {churchSolids} from './churches.js'
 import {crossingSolids} from './crossings.js'
@@ -22,40 +22,56 @@ import {parked,type Spot} from './parked.js'
 import {parkCars} from './scenery.js'
 import {parkingLampSolids} from './sports.js'
 import {onRailway,railwaySolids} from './railway.js'
+import {breathe} from './pace.js'
 import {duckSolid,fishermanSolids} from './river.js'
 import {shovelled} from './snowpack.js'
 import {cover,inside,obstacle,winterObstacle} from './surfaces.js'
 import {placeLamps,placeMailboxes,placePower,placeRails,shelterSolids,styles,underPowerLine} from './townProps.js'
 import town from './town.js'
 import {crossingPosts} from './train.js'
-import {loadTrees} from './trees.js'
+import {loadTrees,type Tree} from './trees.js'
 import {speedCameraSolids} from './speedCameras.js'
 import {policeVan,vanSolid} from './policeVan.js'
 import {stripTrees} from './strips.js'
 import {placeYardProps} from './yards.js'
 
-for(const building of town.buildings)for(const solid of outworks(building))obstacle(...solid)
+for(const building of town.buildings){
+  for(const solid of outworks(building))obstacle(...solid)
+  await breathe()
+}
 // A tree by the railway keeps its branches off the trains.
 const overTrack=({x,z,r}:{x:number,z:number,r:number})=>[[0,0],[.7,.7],[.7,-.7],[-.7,.7],[-.7,-.7]].some(([a,b])=>onRailway(x+a*r,z+b*r))
 // The strips begin inside the town's ground, whose trees know nothing of their roads, and their own know nothing of the yards.
 // Past where one can go all counts as solid, and the trees there hide the edge of the land.
-export const trees=[...loadTrees(),...stripTrees().filter(({x,z})=>!inYard(x,z)&&!inBelts(x,z)),...farmTrees,...kuurnaTrees()].filter(tree=>{const {x,z,h}=tree;return (h<3||!underPowerLine(x,z))&&(!inside(x,z)||(x<2690&&z>-2690?cover(x,z)!=='solid':!['solid','road'].includes(cover(x,z))))&&!overTrack(tree)})
+export const trees:Tree[]=[]
+for(const tree of [...loadTrees(),...stripTrees().filter(({x,z})=>!inYard(x,z)&&!inBelts(x,z)),...farmTrees,...kuurnaTrees()]){
+  const {x,z,h}=tree
+  if((h<3||!underPowerLine(x,z))&&(!inside(x,z)||(x<2690&&z>-2690?cover(x,z)!=='solid':!['solid','road'].includes(cover(x,z))))&&!overTrack(tree))trees.push(tree)
+  await breathe()
+}
 // Trunks block; bushes stay drivable.
 for(const {x,z,h,kind} of trees)if(kind!=='bush'&&inside(x,z))obstacle(x,z,.46,.46,h)
 for(const solid of [...hedgeSolids,...churchSolids])obstacle(...solid)
 
+await breathe()
 export const streetLamps=placeLamps()
+await breathe()
 for(const {foot,style} of streetLamps)obstacle(foot.x,foot.z,.21,.21,styles[style].top)
+await breathe()
 export const guardRails=placeRails()
+await breathe()
 export const power=placePower(),mailboxes=placeMailboxes()
 for(const {foot,yaw,kv} of power)for(const o of kv>100?[-4,4]:[0])obstacle(foot.x+Math.cos(yaw)*o,foot.z-Math.sin(yaw)*o,.4,.4,kv>100?21:9.6)
 for(const {solid} of mailboxes)obstacle(...solid)
+await breathe()
 export const bays=[...parkCars(nearest),islandCar]
 
+await breathe()
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
 for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...crossingPosts,...farmSolids,...kuurnaSolids])obstacle(...solid)
 for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,duckSolid,...discoSolids,...speedCameraSolids,vanSolid(policeVan),...shelterSolids])obstacle(...solid)
 
+await breathe()
 /** Every vehicle that stands in the town for the player to take. */
 export const vehicles=[...bays.flatMap(({car})=>car??[]),...farmCars,paljuSled].map(found)
 export const tractor=found(tractorAt)
@@ -65,15 +81,19 @@ function found(spot:Spot){
   return p
 }
 
+await breathe()
 export const graves=placeGraves()
 for(const solid of graveSolids(graves))obstacle(...solid)
 
+await breathe()
 // From the doors to the streets, for the snow and against clutter.
 const ways=town.buildings.flatMap(building=>[...walks(building)])
-export const yardProps=placeYardProps(ways)
+export const yardProps=await placeYardProps(ways)
+await breathe()
 for(const {solid,winter} of yardProps)if(solid)winter?winterObstacle(...solid):obstacle(...solid)
 vehicles.push(tractor,...yardProps.flatMap(({sled})=>sled?found(sled):[]))
 
+await breathe()
 // People keep the snow off what they use: vehicles, the graves with a candle, what stands by the houses, and the ways to doors.
 shovelled.push([barn.x,barn.z,4.6])
 for(const {pos:{x,z}} of vehicles)shovelled.push([x,z,2.4])

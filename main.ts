@@ -1,5 +1,6 @@
 import {latest} from './changelog.js'
-import {breathe,fail,finish,loaded,reached,trouble,within} from './loading.js'
+import {fail,finish,loaded,reached,trouble,within} from './loading.js'
+import {breathe} from './pace.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {loadCar,models} from './models.js'
@@ -197,19 +198,30 @@ await loaded('paving')
 const paving=sideRoads(scene,floor)
 await loaded('placing')
 const lamps=streets(scene,models,{streetLamps,guardRails,power,mailboxes},floor.asphalt,floor.lawn,paving[0])
+await breathe()
 scenery(scene,models,bays)
+await breathe()
 addYards(scene,models,yardProps)
+await breathe()
 addSigns(scene,signArt)
+await breathe()
 const deepSnow=addSnow(scene,floor)
+await breathe()
 const plants=addPlants(scene,trees,plantArt,floor.under,deepSnow.whole)
+await breathe()
 addKuksa(scene,floor.maps.grass_ground)
+await breathe()
 addPalju(scene,models)
+await breathe()
 addGraves(scene,graves)
+await breathe()
 parkTractor(scene,models)
 addSmoke(scene,[...chimneys,paljuFlue])
+await breathe()
 // Freeze static world matrices once so the renderer skips traversing them each frame.
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
+await breathe()
 // The far corners of a wide view lie well past camera.far.
 const attachNear=nearby(scene,()=>1.7*sight(),a=>(renderer.backend as typeof renderer.backend&{has(of:T.BufferAttribute):boolean}).has(a))
 const arrival=createArrival(el('space'),streetLamps.map(lamp=>lamp.foot))

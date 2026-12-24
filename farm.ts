@@ -43,7 +43,7 @@ const yardTrees: [x: number, z: number, h: number, kind: Tree['kind']][] = [
 ]
 // The strips' invented woods keep out of the yard, where only those stand.
 export const inYard = (x: number, z: number) => x > -1070 && x < -952 && z > -4527 && z < -4415
-export const farmTrees = yardTrees.map(([x, z, h, kind]): Tree => ({ x, z, h, r: h * (kind === 'leafy' ? 0.5 : 0.23), kind, near: true }))
+export const farmTrees = yardTrees.map(([x, z, h, kind]): Tree => ({ x, z, h, r: h * (kind === 'leafy' ? 0.5 : 0.23), kind }))
 // Cars standing at the farms by Varejoki, drawn with those of the parking bays.
 export const farmCars: (Spot & { name: 'car-estate' | 'car-suv' })[] = [
   { name: 'car-estate', x: -1040, z: -4467.3, angle: 1.35, scale: 1, paint: 0xe6e8ea, drawn: [] },

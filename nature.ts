@@ -1,296 +1,257 @@
+import {broadleaves} from './broadleaves.js'
+import {conifers} from './conifers.js'
 import {altitude} from './elevation.js'
-import {later} from './nearby.js'
-import {bounds, cutout} from './stage.js'
+import {graphics,sight} from './graphics.js'
 import {addHedges} from './hedges.js'
-import {inTreeData, type Tree, type TreeKind} from './trees.js'
+import {drop} from './levels.js'
+import {merged} from './merge.js'
+import {snow} from './season.js'
+import {bounds} from './stage.js'
+import {edges,eye,FADE,near,sunny,taken,type Shape} from './treeLook.js'
+import {inTreeData,type Tree,type TreeKind} from './trees.js'
+import type {Detail,TreeMaker} from './treeShapes.js'
 import * as THREE from 'three/webgpu'
-import {abs,attribute,float,materialColor,mix,mx_noise_float,normalWorldGeometry,positionLocal,positionWorld,sin,smoothstep,time,uv,varying,vec3,vec4} from 'three/tsl'
-import {frost,snow,turning,white} from './season.js'
-import {gust,lean,wet,wind} from './weather.js'
 
-const tau = Math.PI * 2
+// Plants the trees. Round the camera each is drawn from its shape, finer the nearer it is, and beyond that as a picture of it (treeLook.ts).
+// All that is drawn of one material is one mesh, whatever shapes and details are in it: `drawRuns` draws the pieces of it that are wanted.
 
-type Spec = {
-  h: number
-  r: number
-  near: number
-  dist: number
-  foliage: 0 | 1
-  bark: -1 | 0 | 1
-  trunkH: number
-  trunkR: number
-  tint: readonly [number, number, number]
-  /** How far a storm holds its top over, as a part of its height. */
-  sway: number
+const {hypot,floor,max,min,PI}=Math,{clamp,lerp}=THREE.MathUtils
+/** How far a storm holds a tree's top over, as a part of its height. */
+const sway:Record<TreeKind,number>={spruce:.03,pine:.05,birch:.12,leafy:.085,willow:.11,bush:.09}
+const details:Detail[]=['fine','plain','rough']
+/** How many metres off the last fine, plain and rough trees stand. */
+const RANGE={simple:[0,0,70],normal:[12,45,110],finest:[30,85,170]}
+/** The side of the squares in which trees are looked for, in metres, the numbers of a tree (treeLook.ts names them), how far off trees cast shadows and how many can be near. */
+const CELL=64,WIDE=12,SHADE=80,MOST=4000
+
+function randomSource(seed:number){
+  return ()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
+}
+const own=(x:number,z:number,n=0)=>{const s=Math.sin(x*12.9898+z*78.233+n*37.719)*43758.5453;return s-floor(s)}
+
+// Which of its kind's shapes a tree takes: conifers have their last two for one that stands in the open and for a young one.
+export function variant({kind,h,r}:Tree,u:number){
+  const many=(kind==='spruce'||kind==='pine'?conifers:broadleaves).variants(kind)
+  if(kind!=='spruce'&&kind!=='pine')return floor(u*many)
+  return h<6?many-1:r/h>.27||u>.96?many-2:floor(u/.96*(many-2))
 }
 
-const specs: Record<TreeKind, Spec> = {
-  spruce: { h: 13.0, r: 2.9, near: 78, dist: 24, foliage: 0, bark: 0, trunkH: .94, trunkR: .015, tint: [.72, .96, 1.08], sway: .03 },
-  pine:   { h: 15.0, r: 3.4, near: 72, dist: 22, foliage: 0, bark: 0, trunkH: .94, trunkR: .015, tint: [.84, 1.00, .94], sway: .05 },
-  birch:  { h: 12.0, r: 2.8, near: 76, dist: 24, foliage: 1, bark: 1, trunkH: .90, trunkR: .0095, tint: [1.12, 1.08, .72], sway: .12 },
-  leafy:  { h: 10.0, r: 3.1, near: 80, dist: 24, foliage: 1, bark: 0, trunkH: .78, trunkR: .014, tint: [.96, 1.05, .76], sway: .085 },
-  willow: { h: 5.5,  r: 2.5, near: 104, dist: 32, foliage: 1, bark: 0, trunkH: .50, trunkR: .016, tint: [.92, 1.06, .88], sway: .11 },
-  bush:   { h: 2.0,  r: 1.2, near: 44, dist: 16, foliage: 1, bark: -1, trunkH: 0, trunkR: 0, tint: [.92, 1.04, .74], sway: .09 },
+/** A shape, `count` corners of the index from `first` on, for `n` instances from `from` on. */
+type Run={first:number,count:number,from:number,n:number}
+type Backend={
+  draw(object:{object:THREE.Object3D,pipeline:object,context:object},info:{update(object:THREE.Object3D,count:number,instances:number):void}):void
+  get(of:object):{pipeline?:object,error?:boolean,currentPass?:{drawIndexed(count:number,instances:number,first:number,base:number,from:number):void}}
 }
-
-function randomSource(seed: number) {
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 4294967296
+const runs=new WeakMap<THREE.Object3D,Run[]>()
+/** Has the renderer draw each mesh that is in `runs` by those: many shapes and instances out of the same buffers, for the price of one mesh. */
+function drawRuns(renderer:THREE.WebGPURenderer){
+  const backend=renderer.backend as unknown as Backend,draw=backend.draw.bind(backend)
+  backend.draw=(drawn,info)=>{
+    draw(drawn,info)
+    const list=runs.get(drawn.object),{pipeline,error}=backend.get(drawn.pipeline)
+    if(!list||!pipeline||error)return
+    const {currentPass}=backend.get(drawn.context)
+    for(const {first,count,from,n} of list){currentPass!.drawIndexed(count,n,first,0,from);info.update(drawn.object,count,n)}
   }
 }
 
-function hash01(x: number, z: number) {
-  return Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1
+/** Shapes one after the other in one geometry, and where each begins in its index. */
+function joined(shapes:THREE.BufferGeometry[],names:string[]){
+  const still=new THREE.Matrix4()
+  let first=0
+  const at=shapes.map(({index})=>{const run={first,count:index!.count};first+=run.count;return run})
+  return {geometry:merged(shapes.map(geometry=>({geometry,matrix:still})),names),at}
+}
+const loadPicture=async(name:string)=>{
+  const map=await new THREE.TextureLoader().loadAsync('./'+name)
+  map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4
+  return map
+}
+/** The barks, one on top of the other in one texture. */
+async function layers(names:string[]){
+  const w=256,h=512,data=new Uint8Array(w*h*4*names.length),canvas=new OffscreenCanvas(w,h),c=canvas.getContext('2d',{willReadFrequently:true})!
+  const images=await Promise.all(names.map(async name=>{const image=new Image();image.src='./'+name;await image.decode();return image}))
+  images.forEach((image,i)=>{c.drawImage(image,0,0,w,h);data.set(c.getImageData(0,0,w,h).data,i*w*h*4)})
+  const map=new THREE.DataArrayTexture(data,w,h,names.length)
+  Object.assign(map,{colorSpace:THREE.SRGBColorSpace,wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping,magFilter:THREE.LinearFilter,minFilter:THREE.LinearMipmapLinearFilter,generateMipmaps:true,anisotropy:4,needsUpdate:true})
+  return map
 }
 
-// Each whorl carries textured leaf or needle cards pitched independently around the trunk.
-function crown(random: () => number, kind: TreeKind, distant: boolean) {
-  const { h: height, r: radius, near, dist, tint: [cr, cg, cb] } = specs[kind]
-  const count = distant ? dist : near
-  const pos: number[] = [], uv: number[] = [], colors: number[] = [], indices: number[] = []
-  const start = kind === 'pine' ? .54 : kind === 'birch' ? .36 : kind === 'leafy' ? .30 : kind === 'willow' ? .16 : kind === 'bush' ? .04 : .14
-  for (let b = 0; b < count; b++) {
-    const t = b / count
-    const a = b * 2.39996 + random() * .6
-    const y = height * (start + (.97 - start) * t)
-    let profile: number
-    if (kind === 'spruce') profile = 1 - t * .92
-    else if (kind === 'pine') profile = Math.sqrt(1 - t * .92)
-    else if (kind === 'birch') profile = (.38 + .68 * Math.sin(t * Math.PI * .88 + .20)) * Math.pow(1 - t * .86, .42)
-    else if (kind === 'leafy') profile = .36 + .74 * Math.sin(t * Math.PI * .88 + .16)
-    else if (kind === 'willow') profile = .28 + .82 * Math.sin(t * Math.PI * .92 + .12)
-    else profile = .30 + .80 * Math.sin(t * Math.PI * .90 + .12)
-    const r = radius * profile * (.72 + random() * .44)
-    let up: number
-    if (kind === 'birch') up = r * (.08 + random() * .34 - .22 * (1 - t) + t ** 4 * .45)
-    else if (kind === 'leafy') up = r * (.14 + random() * .42 + t ** 3 * .4)
-    else if (kind === 'willow') up = r * (-.18 + random() * .42 + (t - .45) * .44)
-    else if (kind === 'bush') up = r * (.04 + random() * .40)
-    else up = r * (-.38 + random() * .48 + t ** 4)
-    const bank = random() * 2.9 - 1.45
-    const dx = Math.cos(a), dz = Math.sin(a)
-    const cardScale = kind === 'birch' ? (distant ? .78 : .52)
-      : kind === 'willow' ? (distant ? .98 : .74)
-      : kind === 'bush' ? (distant ? .98 : .74)
-      : (distant ? .92 : .60)
-    const size = r * cardScale
-    const light = (.44 + .56 * t) * (.78 + .44 * random())
-    const i = pos.length / 3
-    for (const v of [0, 1]) for (const u of [-1, 1]) {
-      const w = size * u * (v ? 1 : .58)
-      pos.push(dx * r * v - dz * w * Math.cos(bank), y + up * v + w * Math.sin(bank), dz * r * v + dx * w * Math.cos(bank))
-      uv.push((u + 1) / 2, v)
-      const l = light * (v ? 1.42 : .62)
-      colors.push(l * cr, l * cg, l * cb)
+/** Every tree as `WIDE` numbers, the ones of each square together: those of the Forest Centre's data and of the strips where they stand, and beyond them invented ones where the aerial shows a wood. */
+export function plan(trees:Tree[],wooded:(p:{x:number,z:number})=>boolean,shapeOf:(tree:Tree,u:number)=>number,shapes:Pick<Shape,'tall'|'wide'>[]){
+  const all=[...trees],random=randomSource(167278505),step=140
+  for(let gx=bounds.x;gx<bounds.x+bounds.w;gx+=step)for(let gz=bounds.z;gz<bounds.z+bounds.h;gz+=step){
+    if(inTreeData(gx,gz)&&inTreeData(gx+step,gz)&&inTreeData(gx,gz+step)&&inTreeData(gx+step,gz+step))continue
+    for(let i=0;i<110;i++){
+      const x=gx+random()*step,z=gz+random()*step
+      if(inTreeData(x,z)||!wooded({x,z}))continue
+      const u=random(),kind=u<.43?'spruce':u<.86?'birch':'pine',h=(9+random()*10)*(kind==='pine'?1.08:1),slim=.82+random()*.38
+      random();random()
+      all.push({x,z,h,r:h*{spruce:.223,birch:.233,pine:.227}[kind]*slim,kind})
     }
-    indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2)
   }
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
-  return geo
+  const squares=new Map<number,Tree[]>()
+  for(const tree of all){
+    const key=floor(tree.x/CELL)*4096+floor(tree.z/CELL),list=squares.get(key)
+    if(list)list.push(tree);else squares.set(key,[tree])
+  }
+  const data=new Float32Array(all.length*WIDE)
+  let n=0
+  const cells=[...squares.values()].map(list=>{
+    const from=n,[{x,z}]=list
+    for(const tree of list){
+      const {x,z,h,r,kind}=tree,u=own(x,z),shape=shapeOf(tree,own(x,z,1)),{tall,wide}=shapes[shape],up=h/tall,lean=own(x,z,2)**3*(kind==='birch'||kind==='willow'?.12:.05),way=own(x,z,3)*2*PI
+      data.set([x,0,z,u*2*PI, clamp(2*r/wide,up*.65,up*1.65),up,shape,own(x,z,4), sway[kind]*lerp(.8,1.2,own(z,x))/h,lerp(.76,1.1,own(x,z,5)),Math.cos(way)*lean,Math.sin(way)*lean],n++*WIDE)
+    }
+    return {x:(floor(x/CELL)+.5)*CELL,z:(floor(z/CELL)+.5)*CELL,from,n:list.length,ready:false,ball:new THREE.Sphere()}
+  })
+  return {data,cells}
 }
 
-type Placement = { x: number; z: number; sx: number; sy: number; h: number; yaw: number; shade: number; kind: TreeKind; near: boolean }
+/** Plants `trees` and a rim of woods round them. Call `update` before each drawing. */
+export async function addNature(renderer:THREE.WebGPURenderer,scene:THREE.Scene,trees:Tree[],wooded:(p:{x:number,z:number})=>boolean,sunward:THREE.Vector3){
+  const makers:TreeMaker[]=[conifers,broadleaves],barks=[...new Set(makers.flatMap(m=>['spruce','pine','birch','leafy'].flatMap(k=>m.pictures.bark[k as TreeKind]??[])))]
+  const [needles,leaves,bark]=await Promise.all([loadPicture(conifers.pictures.sprays),loadPicture(broadleaves.pictures.sprays),layers(barks)]),pictures={needles,leaves,bark}
+  // Every shape in its three details, conifers first. `made[shape][detail]`.
+  const first={} as Record<TreeKind,number>,shapes:Shape[]=[],bareShapes:Shape[]=[],made:ReturnType<TreeMaker['shape']>[][]=[]
+  for(const maker of makers)for(const kind of maker.kinds){
+    first[kind]=shapes.length
+    for(let v=0;v<maker.variants(kind);v++){
+      const all=details.map(detail=>{
+        const shape=maker.shape(kind,v,detail),{tone}=shape.wood.attributes,layer=barks.indexOf(maker.pictures.bark[kind]!)
+        shape.wood.setAttribute('tone',new THREE.Float32BufferAttribute(Array.from({length:tone.count*2},(_,i)=>i%2?layer:tone.getX(i>>1)),2))
+        return shape
+      }),[{wood,sprays,bare}]=all,size=maker.size[kind]!
+      made.push(all);shapes.push({wood,sprays,needles:maker===conifers,...size})
+      if(bare)bareShapes.push({wood,sprays:bare,needles:false,...size})
+    }
+    await new Promise(resolve=>setTimeout(resolve))
+  }
+  const firs=conifers.kinds.reduce((n,kind)=>n+conifers.variants(kind),0)
+  const {data,cells}=plan(trees,wooded,(tree,u)=>first[tree.kind]+variant(tree,u),shapes)
 
-// Draw the real trees from Forest Centre CHM + surveys (placement.ts), with a random woodland rim beyond data bounds.
-export async function addNature(scene: THREE.Scene, trees: Tree[], wooded: (p: { x: number; z: number }) => boolean, sunward: THREE.Vector3) {
-  const [fir, leaf, pineBark, birchBark] = await Promise.all(['pine', 'aspen', 'pine-bark', 'birch-bark'].map(async name => {
-    const map = await new THREE.TextureLoader().loadAsync('./' + name + '.avif')
-    map.colorSpace = THREE.SRGBColorSpace
-    map.wrapT = THREE.RepeatWrapping
-    return map
-  }))
-  const foliage = [fir, leaf].map(map => new THREE.MeshLambertNodeMaterial({
-    map, side: THREE.DoubleSide, vertexColors: true, alphaTest: .44, ...cutout,
-  }))
-  // In winter snow lies in clumps on the needles, most on cards that face up; the leaves are gone, leaving a thin
-  // frosted tangle of twigs.
-  const flat = smoothstep(.15, .75, abs(normalWorldGeometry.y)), clumps = mx_noise_float(positionWorld.mul(1.7))
-  frost(foliage[0], flat.mul(.6).add(clumps.mul(.35)).add(.1).clamp(), white.mul(.9))
-  frost(foliage[1], float(.92), mix(vec3(.17, .15, .14), white, flat.mul(.5).add(.25)))
-  pineBark.repeat.y = 5
-  birchBark.repeat.y = 5
-  const bark = [
-    new THREE.MeshLambertNodeMaterial({ map: pineBark }),
-    new THREE.MeshLambertNodeMaterial({ map: birchBark, color: 0xf4f6f8 }),
+  drawRuns(renderer)
+  sunny.value=sunward
+  const group=new THREE.Group()
+  group.name='Tervola woodland';group.matrixAutoUpdate=false
+  scene.add(group)
+  // The numbers of the trees that are drawn: all of them for the pictures, and for what is near those that are in view, which are gathered anew each frame.
+  const numbers=(array:Float32Array)=>new THREE.InstancedInterleavedBuffer(array,WIDE)
+  const mesh=(shape:THREE.BufferGeometry,of:THREE.InstancedInterleavedBuffer,material:THREE.Material)=>{
+    const geometry=new THREE.InstancedBufferGeometry()
+    geometry.attributes={...shape.attributes};geometry.index=shape.index
+    ;['root','size','more'].forEach((name,i)=>geometry.setAttribute(name,new THREE.InterleavedBufferAttribute(of,4,i*4)))
+    // It draws nothing but its runs.
+    geometry.instanceCount=1;geometry.setDrawRange(0,0)
+    const made=new THREE.Mesh(geometry,material),list:Run[]=[]
+    made.frustumCulled=false;made.matrixAutoUpdate=false
+    runs.set(made,list);group.add(made)
+    return {mesh:made,list}
+  }
+  const look=near(pictures),names=['position','normal','uv','give'],flat=made.flat()
+  const parts=[
+    {...joined(flat.map(s=>s.wood),[...names,'tone']),...look.wood,skip:0},
+    {...joined(flat.slice(0,firs*3).map(s=>s.sprays),[...names,'light']),...look.fir,skip:0},
+    {...joined(flat.slice(firs*3).map(s=>s.sprays),[...names,'light']),...look.leafy,skip:firs*3},
+    {...joined(flat.slice(firs*3).map(s=>s.bare!),[...names,'light']),...look.twigs,skip:firs*3},
   ]
-  // Four lengths of trunk, so that it bends with its crown.
-  const trunk = (sides: number) => new THREE.CylinderGeometry(.026, .21, 1, sides, 4, true).translate(0, .5, 0)
-  const nearTrunk = trunk(7), distTrunk = trunk(5)
-  // `root` is where a tree stands and how readily it bends. Trunk and crown have the same one, so they bend alike.
-  const root = attribute<'vec4'>('root', 'vec4'), up = positionLocal.y.sub(root.y).max(0)
-  const bend = lean(root.xyz, up, up.mul(up).mul(root.w), 1.25)
-  for (const m of bark) m.positionNode = positionLocal.add(bend)
-  // Every branch works by itself from the trunk outwards. Leaves stream downwind and flutter, needles hardly stir.
-  const g = gust(root.xyz), blow = wind.mul(wind).mul(g.mul(.75).add(.25)), out = uv().y
-  const own = positionLocal.x.mul(2.1).add(positionLocal.y.mul(1.3)).add(positionLocal.z.mul(1.7))
-  const branch = sin(time.mul(2.9).add(own.mul(.6))), flutter = sin(time.mul(10.5).add(own.mul(3.1)))
-  const ragged = (stream: number, heave: number, shiver: number) => positionLocal.add(bend).add(vec3(
-    blow.mul(branch.mul(.35).add(.65)).mul(stream), blow.mul(branch).mul(heave).add(blow.sqrt().mul(flutter).mul(shiver)), blow.mul(flutter.add(branch)).mul(heave * .4)).mul(out))
-  foliage[0].positionNode = ragged(.1, .07, .008)
-  foliage[1].positionNode = ragged(.42, .17, .045)
-  // Rain darkens the leaves, and those that lie flat shine with it. A gust turns up their pale undersides.
-  const soaked = mix(float(1), flat.mul(flat).mul(.55).add(.7), wet)
-  foliage[0].colorNode = materialColor.mul(vec4(vec3(soaked), 1))
-  // The leaves come and go in tufts, each tree in its own time, and are yellow before they fall.
-  const when = root.x.mul(.37).add(root.z.mul(.73)).fract(), bare = varying(snow.mul(1.5).sub(when.mul(.5)).clamp())
-  foliage[1].opacityNode = smoothstep(-.05, .2, mx_noise_float(positionWorld.mul(2.3)).add(bare.oneMinus().mul(1.3)))
-  const yellow = mix(vec3(1), vec3(2.1, 1.25, .5), varying(turning.mul(when.mul(.5).add(.5))))
-  foliage[1].colorNode = materialColor.mul(vec4(mix(vec3(1), vec3(1.3, 1.32, 1.5), varying(blow.mul(flutter.mul(.5).add(.5)).mul(out))).mul(soaked).mul(yellow), 1))
-  // Instances of a shared shape, each with its root.
-  const rooted = (shape: THREE.BufferGeometry, placements: Placement[], ground: Map<Placement, number>) => {
-    const geo = new THREE.BufferGeometry()
-    geo.attributes = { ...shape.attributes, root: new THREE.InstancedBufferAttribute(new Float32Array(placements.flatMap(p => [p.x, ground.get(p)!, p.z, specs[p.kind].sway * (.8 + .4 * hash01(p.z, p.x)) / p.h])), 4) }
-    geo.index = shape.index
-    if (!shape.boundingSphere) shape.computeBoundingSphere()
-    geo.boundingSphere = shape.boundingSphere
-    return geo
-  }
-
-  const random = randomSource(81413)
-  const models: Record<string, THREE.BufferGeometry> = {}
-  for (const kind of Object.keys(specs) as TreeKind[]) {
-    models[kind] = crown(random, kind, false)
-    models['d_' + kind] = crown(random, kind, true)
-  }
-
-  const woodland = new THREE.Group()
-  woodland.name = 'Tervola woodland and verges'
-  woodland.matrixAutoUpdate = false
-  scene.add(woodland)
-
-  const sectionSize = 220, rimStep = 140
-  const sections = new Map<number, Placement[]>()
-  const addToSection = (p: Placement) => {
-    const key = Math.floor((p.x + 600) / sectionSize) * 1024 + Math.floor((p.z + 1800) / sectionSize)
-    let list = sections.get(key)
-    if (!list) sections.set(key, list = [])
-    list.push(p)
-  }
-
-  // 1. Place all real trees from compiled Forest Centre + survey data.
-  for (const { x, z, h, r, kind, near } of trees) {
-    const spec = specs[kind]
-    const sy = h / spec.h
-    const sx = THREE.MathUtils.clamp(r / spec.r, sy * .65, sy * 1.65)
-    const u = hash01(x, z)
-    addToSection({ x, z, sx, sy, h, yaw: u * tau, shade: .78 + ((u * 7) % 1) * .28, kind, near })
-  }
-
-  // 2. Random woodland, where the aerial shows any, outside the CHM coverage.
-  for (let gx = bounds.x; gx < bounds.x + bounds.w; gx += rimStep) for (let gz = bounds.z; gz < bounds.z + bounds.h; gz += rimStep) {
-    // Skip sections wholly inside the real-tree coverage box.
-    if (inTreeData(gx, gz) && inTreeData(gx + rimStep, gz) && inTreeData(gx, gz + rimStep) && inTreeData(gx + rimStep, gz + rimStep)) continue
-    for (let i = 0; i < 110; i++) {
-      const x = gx + random() * rimStep, z = gz + random() * rimStep
-      if (inTreeData(x, z) || !wooded({ x, z })) continue
-      const u = random()
-      const kind: TreeKind = u < .43 ? 'spruce' : u < .86 ? 'birch' : 'pine'
-      const spec = specs[kind]
-      const h = (9 + random() * 10) * (kind === 'pine' ? 1.08 : 1)
-      const sy = h / spec.h
-      const sx = sy * (.82 + random() * .38)
-      addToSection({ x, z, sx, sy, h, yaw: random() * tau, shade: .74 + random() * .30, kind, near: false })
+  /** The meshes of what is near, and what fills them with trees. */
+  function stock(shadow:boolean){
+    const array=new Float32Array(MOST*WIDE),buffer=numbers(array),drawn=parts.map(part=>({...mesh(part.geometry,buffer,shadow?part.shade:part.m),part}))
+    for(const {mesh} of drawn)if(shadow){mesh.castShadow=true;mesh.layers.set(1)}else mesh.receiveShadow=true
+    // Which tree each is and its shape and detail, before they are sorted by those.
+    const tree=new Uint32Array(MOST),slot=new Uint16Array(MOST),starts=new Uint32Array(flat.length+1)
+    let n=0
+    return {
+      add(t:number,detail:number){if(n<MOST){tree[n]=t;slot[n]=data[t*WIDE+6]*3+detail;n++}},
+      flush(){
+        starts.fill(0)
+        for(let i=0;i<n;i++)starts[slot[i]+1]++
+        for(let s=0;s<flat.length;s++)starts[s+1]+=starts[s]
+        for(const {list,part:{at,skip}} of drawn){
+          list.length=0
+          at.forEach((run,i)=>{const from=starts[i+skip],many=starts[i+skip+1]-from;if(many)list.push({...run,from,n:many})})
+        }
+        for(let i=n-1;i>=0;i--){
+          const to=--starts[slot[i]+1]*WIDE,from=tree[i]*WIDE
+          for(let k=0;k<WIDE;k++)array[to+k]=data[from+k]
+          array[to+6]=slot[i]%3
+        }
+        buffer.clearUpdateRanges();buffer.addUpdateRange(0,n*WIDE)
+        if(n)buffer.needsUpdate=true
+        const cold=snow.value
+        drawn.forEach(({mesh,list},i)=>mesh.visible=list.length>0&&(i<2||(i===2?cold<1:cold>0)))
+        n=0
+      },
     }
   }
+  const close=stock(false),shade=stock(true),far=numbers(data)
+  const pictured=mesh(new THREE.PlaneGeometry(1,1),far,taken(renderer,[...shapes,...bareShapes],pictures,shapes.length-firs))
+  pictured.mesh.renderOrder=1
 
-  // 3. Emit per-section InstancedMeshes for camera frustum culling, merging trunks by bark type, once the camera comes near.
-  const transform = new THREE.Object3D()
-  const tint = new THREE.Color()
-  function* plant(list: Placement[]) {
-    const meshes: THREE.Mesh[] = [], ground = new Map<Placement, number>()
-    for (const [i, p] of list.entries()) {
-      ground.set(p, altitude(p.x, p.z) - (p.kind === 'bush' ? .82 : .86))
-      if (i % 100 === 99) yield
+  const frustum=new THREE.Frustum(),seen=new THREE.Matrix4(),ball=new THREE.Sphere(),at=new THREE.Vector3(),shadeAt=new THREE.Vector3(Infinity,0,0)
+  let x=Infinity,z=0,reach=0,here:typeof cells=[],queue:typeof cells=[]
+  const away=(c:typeof cells[number])=>hypot(c.x-x,c.z-z)-CELL*.71
+  // Finds out how high its ground lies, for which there is no time while loading.
+  function settle(cell:typeof cells[number]){
+    let low=Infinity,high=-Infinity
+    for(let i=cell.from;i<cell.from+cell.n;i++){
+      const k=i*WIDE,y=data[k+1]=altitude(data[k],data[k+2])-drop.land-.06,{tall}=shapes[data[k+6]]
+      low=min(low,y);high=max(high,y+tall*data[k+5])
     }
-    const crowns = new Map<string, Placement[]>()
-    const stems: [Placement[], Placement[], Placement[], Placement[]] = [[], [], [], []] // near dark, near birch, dist dark, dist birch
-    for (const p of list) {
-      const key = (p.near ? '' : 'd_') + p.kind
-      let arr = crowns.get(key)
-      if (!arr) crowns.set(key, arr = [])
-      arr.push(p)
-      const barkIdx = specs[p.kind].bark
-      if (barkIdx >= 0) stems[(p.near ? 0 : 2) + barkIdx].push(p)
-    }
-
-    for (const [key, placements] of crowns) {
-      const near = !key.startsWith('d_')
-      const kind = (near ? key : key.slice(2)) as TreeKind
-      const mesh = new THREE.InstancedMesh(rooted(models[key], placements, ground), foliage[specs[kind].foliage], placements.length)
-      mesh.castShadow = near && kind !== 'bush'
-      mesh.receiveShadow = near
-      for (let i = 0; i < placements.length; i++) {
-        const p = placements[i]
-        transform.position.set(p.x, ground.get(p)!, p.z)
-        transform.rotation.set(0, p.yaw, 0)
-        transform.scale.set(p.sx, p.sy, p.sx)
-        transform.updateMatrix()
-        mesh.setMatrixAt(i, transform.matrix)
-        mesh.setColorAt(i, tint.setRGB(p.shade * 1.02, p.shade, p.shade * .92))
+    cell.ball.set(new THREE.Vector3(cell.x,(low+high)/2,cell.z),hypot(CELL*.71+4,(high-low)/2))
+    cell.ready=true
+    far.addUpdateRange(cell.from*WIDE,cell.n*WIDE);far.needsUpdate=true
+  }
+  // Chooses what `camera` sees of the trees around, and in which detail.
+  function see(camera:THREE.PerspectiveCamera){
+    const [fine,plain,rough]=RANGE[graphics.trees]
+    edges.value.set(max(fine,.01),max(plain,.02),rough)
+    camera.updateMatrixWorld()
+    eye.value.copy(at.setFromMatrixPosition(camera.matrixWorld))
+    frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth)
+    const moved=shadeAt.distanceTo(at)>4&&graphics.shadows==='on'
+    if(moved)shadeAt.copy(at)
+    pictured.list.length=0
+    for(const c of here){
+      if(!c.ready)continue
+      const d=at.distanceTo(c.ball.center),{radius}=c.ball,visible=frustum.intersectsSphere(c.ball)
+      if(visible&&d+radius>rough*FADE)pictured.list.push({first:0,count:6,from:c.from,n:c.n})
+      if(d-radius>max(rough,moved?SHADE:0))continue
+      for(let i=c.from;i<c.from+c.n;i++){
+        const k=i*WIDE,x=data[k],y=data[k+1],z=data[k+2],d=hypot(x-at.x,y-at.y,z-at.z),up=data[k+5]*shapes[data[k+6]].tall
+        if(moved&&d<SHADE&&up>2.6)shade.add(i,d<fine?1:2)
+        if(!visible||d>rough)continue
+        ball.center.set(x,y+up/2,z);ball.radius=up*.62+1
+        if(!frustum.intersectsSphere(ball))continue
+        // Between two details it is drawn in both.
+        if(d<fine)close.add(i,0)
+        if(d>fine*FADE&&d<plain)close.add(i,1)
+        if(d>plain*FADE)close.add(i,2)
       }
-      mesh.computeBoundingSphere()
-      meshes.push(mesh)
-      yield
     }
-
-    for (let s = 0; s < 4; s++) {
-      const placements = stems[s]
-      if (!placements.length) continue
-      const near = s < 2
-      const barkIdx = s & 1
-      const mesh = new THREE.InstancedMesh(rooted(near ? nearTrunk : distTrunk, placements, ground), bark[barkIdx], placements.length)
-      mesh.castShadow = near
-      mesh.receiveShadow = near
-      for (let i = 0; i < placements.length; i++) {
-        const p = placements[i]
-        const spec = specs[p.kind]
-        const r = THREE.MathUtils.clamp(p.h * spec.trunkR, barkIdx ? .05 : .07, barkIdx ? .16 : .28) / .21
-        transform.position.set(p.x, ground.get(p)!, p.z)
-        transform.rotation.set(0, p.yaw, 0)
-        transform.scale.set(r, p.h * spec.trunkH, r)
-        transform.updateMatrix()
-        mesh.setMatrixAt(i, transform.matrix)
-      }
-      mesh.computeBoundingSphere()
-      meshes.push(mesh)
-      yield
-    }
-    return meshes
+    pictured.mesh.visible=pictured.list.length>0
+    close.flush()
+    if(moved)shade.flush()
   }
-  // The most varied section first, for `later`.
-  const varied = [...sections.values()].map(list => ({ list, kinds: new Set(list.map(p => p.kind + p.near)).size })).sort((a, b) => b.kinds - a.kinds)
-  const middle = (at: number, from: number) => (Math.floor((at - from) / sectionSize) + .5) * sectionSize + from
-  later(varied.map(({ list }) => ({ x: middle(list[0].x, -600), z: middle(list[0].z, -1800), r: sectionSize * .75, parent: woodland, build: () => plant(list) })))
-
-  addHedges(woodland, sunward)
+  addHedges(group,sunward)
+  return {
+    /** Has the trees ready that `camera` sees round `middle`, and says whether all are. With a `pace` it takes many frames over a new place, as nearby.ts does. */
+    update(middle:THREE.Vector3,camera:THREE.PerspectiveCamera,pace=Infinity){
+      if(hypot(middle.x-x,middle.z-z)>25||reach!==1.7*sight()){
+        x=middle.x;z=middle.z;reach=1.7*sight()
+        here=cells.filter(c=>away(c)<reach+25).sort((a,b)=>away(a)-away(b))
+        queue=cells.filter(c=>!c.ready&&away(c)<reach+350).sort((a,b)=>away(a)-away(b))
+        shadeAt.x=Infinity
+      }
+      const t=performance.now()
+      let n=0
+      while(n<queue.length&&(performance.now()-t<(pace<Infinity?6*pace:1)||pace===Infinity&&away(queue[n])<sight()))settle(queue[n++])
+      if(n)queue.splice(0,n)
+      see(camera)
+      return !queue.length||away(queue[0])>reach
+    },
+    /** The same trees for another camera. */
+    see,
+  }
 }
-
-/* Adapted foliage and bark textures from EZ Tree
-MIT License
-
-Copyright (c) 2024 Daniel Greenheck
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-*/

@@ -234,9 +234,10 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   const blades=texture(maps.grass_ground,vec2(positionWorld.x.mul(.8).add(positionWorld.z.mul(.45)),positionWorld.z.mul(.8).sub(positionWorld.x.mul(.45)))).g.div(.227).sub(1).mul(2.2).add(1).max(.2)
   const turf=texture(maps.grass_ground,place.mul(vec2(440,580))).rgb.mul(blades)
   const loose=texture(maps.gravel,place.mul(vec2(500,666))).rgb
+  // What is pale and neither green nor yellow is a yard. The photo is blurred there, so it only says how light the gravel is.
+  const paleOf=(aerial:T.Node<'vec3'>)=>smoothstep(.17,.34,aerial.g).mul(smoothstep(1.22,1.1,aerial.g.div(aerial.r.max(.001)))).mul(smoothstep(.8,.93,aerial.b.div(aerial.r.max(.001))))
   function summery(aerial:T.Node<'vec3'>,turf:T.Node<'vec3'>,loose:T.Node<'vec3'>){
-    // What is pale and neither green nor yellow is a yard. The photo is blurred there, so it only says how light the gravel is.
-    const pale=smoothstep(.17,.34,aerial.g).mul(smoothstep(1.22,1.1,aerial.g.div(aerial.r.max(.001)))).mul(smoothstep(.8,.93,aerial.b.div(aerial.r.max(.001))))
+    const pale=paleOf(aerial).toVar()
     const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g)).mul(pale.oneMinus())
     // As dark and warm as the plants that plants.ts sows on it, so that it does not shine through between them.
     return mix(mix(aerial.rgb,loose.mul(aerial.g.mul(.35).add(.3)),pale.max(smoothstep(0,.04,aerial.b.sub(aerial.g)))),turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77)).mul(mix(vec3(1,1,1),mix(vec3(.74,.76,.42),vec3(1.15,.8,.42),turning),green)).mul(dim)
@@ -256,7 +257,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   /** The ground in summer at `p`, for what grows out of it: its colour, which is the land's (`photo` is its place on the strips' picture) or `verge` of a road's, 1, or the main street's, 2, and how green the photo is there. */
   const under=(p:T.Node<'vec3'>,photo:T.Node<'vec2'>,verge:T.Node<'float'>)=>{
     const aerial=aerialAt(p,photo).toVar(),mean=vec3(.179,.227,.051)
-    return {color:mix(summery(aerial,mean,vec3(.4,.38,.33)),mean.mul(verge.greaterThan(1.5).select(vec3(1),vec3(.7,.82,.69))),verge.clamp()),green:smoothstep(.95,1.08,aerial.g.div(aerial.r.max(.001)))}
+    return {color:mix(summery(aerial,mean,vec3(.4,.38,.33)),mean.mul(verge.greaterThan(1.5).select(vec3(1),vec3(.7,.82,.69))),verge.clamp()),green:smoothstep(.95,1.08,aerial.g.div(aerial.r.max(.001))).mul(paleOf(aerial).oneMinus())}
   }
   const cover=covered(beyond),stripMaterial=new T.MeshStandardNodeMaterial({roughness:1})
   landMaterial.colorNode=covered(ofTown);stripMaterial.colorNode=cover

@@ -57,6 +57,6 @@ export const kuurnaTrees=():Tree[]=>belts.flatMap(({line,wide,gap,tall},n)=>line
   const [x,z]=line[i],length=Math.hypot(u-x,w-z),dx=(u-x)/length,dz=(w-z)/length
   return Array.from({length:Math.floor(length/gap)},(_,k)=>{
     const seed=n*31+i*7+k*.37,s=(k+hash(seed+.1))*gap,o=(2*hash(seed+.2)-1)*wide,h=tall*(.7+.5*hash(seed+.3)),kind=kinds[Math.floor(hash(seed+.4)*kinds.length)]
-    return {x:x+dx*s-dz*o,z:z+dz*s+dx*o,h,r:h*(kind==='spruce'?.2:.23),kind,near:true}
+    return {x:x+dx*s-dz*o,z:z+dz*s+dx*o,h,r:h*(kind==='spruce'?.2:.23),kind}
   })
 }))

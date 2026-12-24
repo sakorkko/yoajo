@@ -10,6 +10,8 @@ https://archive.org/details/radio-aporee-maps
 Sounds of tyres on asphalt, gravel, grass, snow and ice edited from recordings on archive.org: the cabin of a car by Jillis Molenaar (aporee_70063_81610) and an old Volvo on a snowy road by Björn Eriksson (aporee_13235_15468) and steps on snow by margareta (aporee_62996_72463), all in the public domain, and gravel, steps in deep snow, a truck, falling stones, leaves, a dragged load and a car sliding on dirt from the USC Cinema and Sunset Editorial sound effects (CC0: Red_Library_Footsteps_2, Red_Library_Footsteps_3, Red_Library_Trucks, Red_Library_Foley_Props_1, SSE_Library_DIRT_SAND, SSE_Library_VEHICLES).
 Night radio songs "Pakkasyö" (two versions) made with Suno.
 
+Leaves, twigs and bark of the birches, aspens, rowans, alders, willows and bushes (broadleaves.avif, birch-stem.avif, grey-bark.avif) drawn for Yöajo by its own script.
+
 Škoda Felicia model based on published dimensions and Wikimedia Commons photographs.
 
 Lynx Shredder RE model based on BRP’s 2024 photos and specifications.
@@ -112,7 +114,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-/* Adapted foliage and bark textures from EZ Tree
+
+The sprays of the spruces and pines are drawn for the game. Their barks are adapted from "Pine Bark" and "Knotted Pine Bark" by Dimitrios Savva, Poly Haven (CC0 1.0).
+https://polyhaven.com/a/pine_bark
+https://polyhaven.com/a/knotted_pine_bark
+
+/* Pallastunturi's needles (pine.avif), adapted from EZ Tree
 MIT License
 
 Copyright (c) 2024 Daniel Greenheck

@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {batchTree,rideMaterial} from './models.js'
+import {batchTree,clear,rideMaterial} from './models.js'
 import {Dye,figure,Kit,Limb} from './peopleModel.js'
 import {only} from './season.js'
 
@@ -148,8 +148,6 @@ export function createDriver(ride:T.Group,{hips,wheel}:Seat){
   }
 }
 
-/** What a car of the town has for its solid, dark `glass` once someone drives it: panes to see the driver through. */
-export const clear=new T.MeshStandardMaterial({name:'clear',color:0x090c0f,metalness:.3,roughness:.08,transparent:true,opacity:.42,depthWrite:false})
 const black=new T.MeshStandardMaterial({color:0x08090a,roughness:.95})
 const dark=new T.MeshStandardMaterial({color:0x08090a,roughness:.95,side:T.BackSide})
 /** Lines the cabin behind the `clear` panes of a batched ride in the dark, down to a floor over the bodywork at the foot of the panes, so that nothing but the driver is seen in it. */

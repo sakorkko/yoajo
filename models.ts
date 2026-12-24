@@ -1,7 +1,7 @@
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
+import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,MeshStandardMaterial,type MeshPhysicalMaterial,type Object3D} from 'three/webgpu'
 import {attribute,diffuseColor,mix,step} from 'three/tsl'
 import {landmarkModels} from './landmarks.js'
 import {done,download,preloadTextures} from './loading.js'
@@ -42,7 +42,10 @@ scultaMaterial.normalNode=normalAt
 frost(scultaMaterial)
 Object.assign(scultaMaterial,{frostNode:mix(surfaced(diffuseColor.rgb).mul(mix(1,dim,upturned)),white,upturned.mul(step(.1,pbrAttr.x)).mul(lying))})
 
-const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow','dry_hay','wiper'])
+/** The windows one sees through: those of the town's cars, and of the rides that have solid, dark `glass` until someone drives them. */
+export const clear=new MeshStandardMaterial({name:'clear',color:0x090c0f,metalness:.3,roughness:.08,transparent:true,opacity:.42,depthWrite:false})
+
+const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow','driver','dry_hay','wiper'])
 const noKeep=new Set<string>()
 function canBake(m:Material,keep:Set<string>):m is MeshStandardMaterial{
   const s=m as MeshStandardMaterial
@@ -189,7 +192,7 @@ export async function load(name:string,surfaced=false){
     const mesh=object as Mesh<BufferGeometry,Material>
     if(!mesh.isMesh)return
     const bake=canBake(mesh.material,keepNames)
-    const target=bake?scultaMaterial:mesh.material
+    const target=bake?scultaMaterial:mesh.material.name==='glass'&&mesh.material.transparent?clear:mesh.material
     let list=parts.get(target)
     if(!list)parts.set(target,list=[])
     const geometry=unpack(mesh.geometry,mesh.matrixWorld,bake?mesh.material as MeshStandardMaterial:undefined,4)

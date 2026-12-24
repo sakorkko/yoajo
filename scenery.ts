@@ -6,6 +6,7 @@ import type {models as loaded} from './models.js'
 import type * as driving from './driving.js'
 import {instance,type Spot} from './parked.js'
 import type {CarName} from './rides.js'
+import {frost} from './season.js'
 
 const fleet=['parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup'] as const satisfies CarName[]
 const paints=[0xe6e8ea,0xc1c6cb,0x858d95,0x22262c,0x263c57,0x8e2b2b,0x384b40,0x495562,0xd3d7db,0x5a3032]
@@ -56,11 +57,14 @@ export function scenery(scene:T.Scene,models:typeof loaded,bays:Bay[]){
     dummy.position.set(x,y,z);dummy.rotation.set(0,-angle,0)
     dummy.scale.set(w,h,d);record(geometry,color,car)
   }
-  const modelMaterial=new Map(fleet.flatMap(name=>models[name].map(p=>[p.geometry,p.material])))
-  // Parked, the lamps are off: only traffic draws the lit lenses.
+  // The paint is one for all, and unlike that of whatever moves it takes snow.
+  const coat=models['car-saloon'].find(({material})=>material.name==='paint')!.material.clone()
+  frost(coat)
+  const modelMaterial=new Map(fleet.flatMap(name=>models[name].map(p=>[p.geometry,p.material.name==='paint'?coat:p.material])))
+  // Parked, the lamps are off and nobody sits inside: only traffic draws the lit lenses and the driver.
   function park(car:Spot&{name:CarName}){
     ({angle,scale}=car)
-    for(const {geometry,material} of models[car.name])if(!material.name.endsWith('glow'))part(geometry,0,0,0,1,1,1,material.name==='paint'?car.paint:0xffffff,car)
+    for(const {geometry,material} of models[car.name])if(!/glow$|^driver$/.test(material.name))part(geometry,0,0,0,1,1,1,material.name==='paint'?car.paint:0xffffff,car)
   }
   for(const bay of bays){
     origin=new T.Vector3(bay.x,altitude(bay.x,bay.z)-.695,bay.z)

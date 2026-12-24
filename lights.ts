@@ -12,12 +12,12 @@ export const lampsAt={
   r32:{head:[.52,.631,-2.1],tail:[.556,.76,2.18]},
   w124:{head:[.58,.69,-2.2],tail:[.62,.68,2.62]},
   felicia:{head:[.58,.64,-1.92],tail:[.62,.7,1.87]},
-  'parked-car':{head:[.68,.67,-2],tail:[.7,.85,2.08]},
-  'car-estate':{head:[.72,.72,-2.32],tail:[.78,1,2.4]},
-  'car-saloon':{head:[.71,.73,-2.22],tail:[.76,.91,2.3]},
-  'car-suv':{head:[.73,.88,-2.16],tail:[.72,1.1,2.24]},
-  'car-van':{head:[.76,.86,-2.34],tail:[.88,1.4,2.46]},
-  'car-pickup':{head:[.72,.96,-2.58],tail:[.88,1.16,2.7]},
+  'parked-car':{head:[.59,.69,-1.9],tail:[.67,.94,1.93]},
+  'car-estate':{head:[.6,.66,-2.29],tail:[.75,1.1,2.28]},
+  'car-saloon':{head:[.54,.625,-2.2],tail:[.65,.857,2.23]},
+  'car-suv':{head:[.66,.95,-2.2],tail:[.7,1.1,2.2]},
+  'car-van':{head:[.67,.85,-2.38],tail:[.88,1.04,2.4]},
+  'car-pickup':{head:[.69,.95,-2.58],tail:[.86,1.15,2.62]},
 }
 
 /** How thick the air is with drops, 0 to 1, in mist, winter fog or rain: how much of a lamp's light shows beside the lamp. mist.ts sets it. */

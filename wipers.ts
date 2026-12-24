@@ -32,28 +32,34 @@ export const screens={
   ],
   tractor:[{foot:[1.9,.6],head:[2.66,.54],flat:[-.56,-.42],thick:1.3,blades:[{at:[.05,1.93],arm:.33,long:.5,from:178,to:4}]}],
   bus:[{foot:[2.06,1.19],head:[3.14,1.19],flat:[-6.002,-6.002],thick:1.7,blades:[{at:[.72,2.1],arm:.4,long:.66,from:179,to:88},{at:[-.41,2.1],arm:.4,long:.66,from:179,to:88}]}],
-  'parked-car':[pair([.925,.735],[1.345,.6])],
-  'car-estate':[pair([.985,.785],[1.41,.65])],
-  'car-saloon':[pair([.985,.745],[1.388,.6])],
-  'car-suv':[pair([1.12,.79],[1.56,.65])],
-  'car-van':[pair([1.19,.84],[1.84,.74])],
-  'car-pickup':[pair([1.215,.765],[1.712,.63])],
+  'parked-car':[pair([.995,.645],[1.36,.535])],
+  'car-estate':[pair([1.01,.685],[1.36,.575])],
+  'car-saloon':[pair([.955,.66],[1.3,.545])],
+  'car-suv':[pair([1.19,.72],[1.545,.61])],
+  'car-van':[pair([1.195,.8],[1.735,.72])],
+  'car-pickup':[pair([1.28,.715],[1.665,.605])],
   snowplough:[cab([1.87,1.12],[2.59,1.075])],
   'timber-lorry':[cab([1.93,1.14],[2.8,1.1])],
 } satisfies Record<string,readonly Screen[]>
 
 type Surface=(x:number,y:number)=>number
 const terms=(x:number,y:number)=>{const q=x*x;return [1,y,q,y*y,q*y,q*q,q*q*y,q*y*y]}
-// The depth of a screen at (x, y): the polynomial nearest to the corners of the glass's triangles that lie in it.
+// Places all over a triangle, as shares of its corners.
+const spread=Array.from({length:11},(_,i)=>Array.from({length:11-i},(_,j)=>[i/10,j/10,(10-i-j)/10])).flat()
+// The depth of a screen at (x, y): the polynomial nearest to what of the glass's triangles lies in it.
 function measure(glass:T.BufferGeometry,{foot,head,flat,rear}:Screen):Surface{
   if(flat)return (_,y)=>T.MathUtils.mapLinear(y,foot[0],head[0],...flat)
   const {position:p,normal:n}=glass.attributes,rows=terms(0,0).map(()=>new Float64Array(9)),middle=(foot[0]+head[0])/2
-  for(let k=0,all=glass.index?.count??p.count;k<all;k++){
-    const i=glass.index?.getX(k)??k,x=p.getX(i),y=p.getY(i)
+  for(let k=0,all=glass.index?.count??p.count;k<all;k+=3){
+    const corners=[k,k+1,k+2].map(k=>glass.index?.getX(k)??k)
     // The panes have an inner face and a rim too, which look down and sideways.
-    if(n.getZ(i)*(rear?1:-1)<.3||n.getY(i)<.02||y<foot[0]-.02||y>head[0]+.02||Math.abs(x)>T.MathUtils.mapLinear(y,foot[0],head[0],foot[1],head[1]))continue
-    const t=[...terms(x,y-middle),p.getZ(i)]
-    rows.forEach((row,j)=>t.forEach((v,k)=>row[k]+=v*t[j]))
+    if(corners.some(i=>n.getZ(i)*(rear?1:-1)<.3||n.getY(i)<.02))continue
+    for(const shares of spread){
+      const [x,y,z]=[0,1,2].map(axis=>corners.reduce((sum,i,j)=>sum+p.getComponent(i,axis)*shares[j],0))
+      if(y<foot[0]-.02||y>head[0]+.02||Math.abs(x)>T.MathUtils.mapLinear(y,foot[0],head[0],foot[1],head[1]))continue
+      const t=[...terms(x,y-middle),z]
+      rows.forEach((row,j)=>t.forEach((v,k)=>row[k]+=v*t[j]))
+    }
   }
   rows.forEach((row,i)=>{
     const by=row[i]
@@ -131,9 +137,10 @@ export function createWipers(list:readonly Screen[],glass=new T.BufferGeometry()
   return {mesh,lay,all}
 }
 
-/** The windows of a vehicle put together by models.ts: those of its material `name`, or the smooth parts baked in with the rest. */
-export function glassOf(parts:readonly Partial<{geometry:T.BufferGeometry,material:T.Material|T.Material[]}>[],name?:string){
-  if(name)return parts.find(({material})=>material&&'name' in material&&material.name===name)!.geometry!
+/** The windows of a vehicle put together by models.ts: those of its material `name`, or else the smooth parts baked in with the rest. */
+export function glassOf(parts:readonly Partial<{geometry:T.BufferGeometry,material:T.Material|T.Material[]}>[],name='clear'){
+  const panes=parts.find(({material})=>material&&'name' in material&&material.name===name)?.geometry
+  if(panes)return panes
   const geometry=parts.find(({geometry})=>geometry?.attributes.pbr)!.geometry!,{pbr,position,normal}=geometry.attributes,index:number[]=[]
   for(let i=0,n=geometry.index?.count??position.count;i<n;i++){
     const at=geometry.index?.getX(i)??i

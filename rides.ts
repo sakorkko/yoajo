@@ -332,12 +332,12 @@ export const rides:Record<RideName,Ride>={
     words:{...car.words,prompt:'promptTractor',controls:'controlsTractor',shift:'bucket'},
     step:(v,dt,i)=>haul(v,dt,{...i,shift:false}),gears:[10,4],
   },
-  'parked-car':parked(1.74,4.16,1.45,1.8,{voice:'felicia',step:small,gears:[30,5],pro:specs.felicia}),
-  'car-estate':parked(1.86,4.82,1.7,1.9),
-  'car-saloon':parked(1.76,4.64,1.47,1.8),
-  'car-suv':parked(1.84,4.58,1.67,2.1,{voice:'suv',step:offroad,gears:[28,5],pro:specs.heavy}),
-  'car-van':parked(1.9,4.9,2,2.4,{voice:'van',step:motorised(heavy,.66),gears:[28,5],pro:specs.heavy}),
-  'car-pickup':parked(1.86,5.4,1.83,2.2,{voice:'van',step:offroad,gears:[28,5],pro:specs.heavy}),
+  'parked-car':parked(1.68,3.98,1.47,1.8,{voice:'felicia',step:small,gears:[30,5],pro:specs.felicia}),
+  'car-estate':parked(1.84,4.72,1.49,1.8),
+  'car-saloon':parked(1.74,4.54,1.41,1.8),
+  'car-suv':parked(1.9,4.58,1.67,2.1,{voice:'suv',step:offroad,gears:[28,5],pro:specs.heavy}),
+  'car-van':parked(1.94,4.9,1.98,2.4,{voice:'van',step:motorised(heavy,.66),gears:[28,5],pro:specs.heavy}),
+  'car-pickup':parked(1.9,5.44,1.85,2.2,{voice:'van',step:offroad,gears:[28,5],pro:specs.heavy}),
   // A workhorse on a track half a metre wide with low lugs and a small engine.
   'parked-snowmobile':{...sled,voice:'lynx',loose:{still:.8,planes:8,digs:.6,slow:1.14,fast:.85,power:.6},discs:body(1.62,.55,5),box:{w:.56,nose:1.62,tail:1.62,tall:1.3},spray:{...sled.spray!,tail:[.75,1.6]}},
 }

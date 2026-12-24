@@ -37,8 +37,8 @@ interface Car extends Body{
 }
 const spec=(name:keyof typeof lampsAt&keyof typeof models,half:number,width:number,height:number):Spec=>({parts:models[name],half,width,height,head:lampsAt[name].head,tail:lampsAt[name].tail})
 const fleet=[
-  spec('parked-car',2.08,.87,1.55),spec('car-estate',2.42,.93,1.55),spec('car-saloon',2.32,.88,1.55),
-  spec('car-suv',2.29,.92,1.55),spec('car-van',2.45,.95,1.55),spec('car-pickup',2.7,.93,1.55),
+  spec('parked-car',1.99,.84,1.55),spec('car-estate',2.36,.92,1.55),spec('car-saloon',2.27,.87,1.55),
+  spec('car-suv',2.29,.95,1.55),spec('car-van',2.45,.97,1.55),spec('car-pickup',2.72,.95,1.55),
 ]
 const ploughSpec:Spec={parts:models.snowplough,half:4.45,width:1.3,height:1.55,head:[.98,.89],tail:[1,.83]}
 const lorry:Spec={parts:models['timber-lorry'],half:4.62,width:1.27,height:3.5,head:[.98,.88],tail:[1,.82]}
@@ -168,9 +168,13 @@ function glows(scene:T.Scene,shown:()=>readonly Car[],seen:(camera:T.Camera)=>vo
 
 export function traffic(scene:T.Scene,coaches:T.Group[]){
   const beams=paint(128,256,c=>{
-    const g=c.createRadialGradient(64,185,0,64,185,66)
+    const g=c.createRadialGradient(64,185,0,64,185,63)
     g.addColorStop(0,'#c7e4ff');g.addColorStop(1,'#789bff00')
-    c.scale(1,2.4);c.translate(0,-120);c.fillStyle=g;c.fillRect(0,120,128,110)
+    c.save();c.scale(1,2.4);c.translate(0,-120);c.fillStyle=g;c.fillRect(0,120,128,110);c.restore()
+    // It fades out towards the bumper too, where the picture ends.
+    const near=c.createLinearGradient(0,170,0,250)
+    near.addColorStop(0,'#000');near.addColorStop(1,'#0000')
+    c.globalCompositeOperation='destination-in';c.fillStyle=near;c.fillRect(0,0,128,256)
   })
   const pool=new T.MeshBasicMaterial({map:beams,transparent:true,opacity:.38,depthWrite:false,blending:T.AdditiveBlending})
   const head=new T.MeshBasicMaterial({color:0xe6faff}),lit=new T.MeshBasicMaterial({color:0xf01025}),braking=new T.MeshBasicMaterial({color:0xff7350})

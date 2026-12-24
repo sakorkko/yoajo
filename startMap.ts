@@ -82,7 +82,7 @@ export async function openMap(){
   el.className='roads';el.width=el.height=size/PX
   picture.insertBefore(add(el,west,north,PX),picture.querySelector('canvas'))
   c.scale(1/PX,1/PX);c.translate(-west,-north);c.lineJoin=c.lineCap='round'
-  for(const [line,color] of [[roads,'#9babc9'],[route,'#54e6ef']] as const){
+  for(const [line,color] of [[roads,'#9babc9'],[route,'#ffffff']] as const){
     const path=new Path2D(line)
     c.lineWidth=6*pixel;c.strokeStyle='#071423';c.stroke(path)
     c.lineWidth=3*pixel;c.strokeStyle=color;c.stroke(path)

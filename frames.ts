@@ -24,7 +24,7 @@ export function graph(canvas:HTMLCanvasElement){
   if(canvas.width!==Math.round(w*px)||canvas.height!==Math.round(h*px)){canvas.width=Math.round(w*px);canvas.height=Math.round(h*px)}
   c.setTransform(px,0,0,px,0,0);c.clearRect(0,0,w,h)
   const top=42,left=48,y=(ms:number)=>h-1.5-(h-3)*Math.min(ms,top)/top
-  c.font='600 11px Barlow';c.textBaseline='middle'
+  c.font='700 11px Nunito';c.textBaseline='middle'
   for(const ms of [1000/60,1000/30]){
     c.fillStyle='#a9bccd40';c.fillRect(left,Math.round(y(ms)),w-left,1)
     c.fillStyle='#bdcada';c.fillText(decimal(ms,1)+' ms',0,y(ms))
@@ -40,5 +40,5 @@ export function graph(canvas:HTMLCanvasElement){
     x=to;first=false
     line.lineTo(x,y(longest));longest=0
   }
-  c.lineWidth=1.75;c.lineJoin='round';c.strokeStyle='#56fff0';c.stroke(line)
+  c.lineWidth=1.75;c.lineJoin='round';c.strokeStyle='#ffc56e';c.stroke(line)
 }

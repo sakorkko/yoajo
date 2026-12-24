@@ -166,11 +166,13 @@ export function online(server:string,game:Game){
   return {
     /** Where the others are, for the maps. */
     get places(){return company.players.values()},
-    /** To be called before each frame is made: what the player's ride did in the last one goes out, and the others are put where they are by now. */
+    /** To be called before each frame is made: what the player's ride did in the last one goes out, and the others are put where they are by now. Says ten times a second whether anybody is there. */
     frame(dt:number,now:number){
-      if(now>=due){due=Math.max(due+1e3/RATE,now-20);send(before,now)}
+      const turn=now>=due
+      if(turn){due=Math.max(due+1e3/RATE,now-20);send(before,now)}
       before=now
       company.update(dt,now)
+      return turn&&company.players.size>0
     },
   }
 }

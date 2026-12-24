@@ -1486,7 +1486,8 @@ if(server)fetch(server+'/health',{signal:AbortSignal.timeout(4000)}).then(async(
 let last=performance.now()
 function frame(now:number){
   const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now
-  company?.frame(dt,now)
+  // The radar shows the others move while the player stands.
+  if(company?.frame(dt,now))lastMap=-1
   if(mode.open!=='map'){render(dt);keepReady();graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on)}
   requestAnimationFrame(frame)
 }

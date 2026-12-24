@@ -28,7 +28,7 @@ const older:[names:RegExp,kind:Kind][]=[
 ]
 // Relief that a model has as shapes of its own must not be drawn on it a second time, so what lies under it takes the quieter kind.
 const relief:[names:RegExp,over:Kind[],quiet:Kind][]=[
-  [/^(board|plank|panel|pine|raw)_(gaps|joints|seams|grooves)$|battens$/,['boards','planks'],'timber'],
+  [/^(board|plank|panel|pine|raw)_(gaps|joints|seams|grooves)$|battens$|^seams$/,['boards','planks'],'timber'],
   [/^log_(gaps|seam)$/,['logs'],'timber'],
   [/^(mortar|brick_course)$/,['brick'],'plaster'],
   [/^(tin_ribs|roof_(ribs?|seams?))$/,['seam','sheet'],'steel'],
@@ -47,12 +47,12 @@ export function kindsOf(names:string[],metal:(name:string)=>boolean,bright:(name
 }
 
 // Sizes are kept in steps of 8 cm, up to 10 m.
-const STEP=.08,MOST=127,PANES=kinds.indexOf('glass')
+const STEP=.08,MOST=127,PANES=kinds.indexOf('glass'),BARE=kinds.indexOf('timber')
 const steps=(metres:number)=>Math.min(MOST,Math.max(0,Math.round(metres/STEP)))
 /** Fills in, for every corner, its place on its face in metres, across and up, in `pbr.zw`, and in `glow.w` the kind, `seed` (0 to 31) and the face's size
  *  as whole bits: 5, 5, 7 and 7. A pane has its place as parts of its width and height, and a wall has the height of its top for a size. */
 export function lay(geometry:BufferGeometry,kind:Kind,seed:number){
-  const {position:p,normal:n,pbr,glow}=geometry.attributes,{count}=p,index=geometry.index,at=kinds.indexOf(kind)
+  const {position:p,normal:n,pbr,glow}=geometry.attributes,{count}=p,index=geometry.index,own=kinds.indexOf(kind)
   // Corners joined by triangles are one face, since faces that meet at an edge have corners of their own there.
   const face=Uint32Array.from({length:count},(_,i)=>i)
   const root=(i:number)=>{while(face[i]!==i)i=face[i]=face[face[i]];return i}
@@ -72,14 +72,16 @@ export function lay(geometry:BufferGeometry,kind:Kind,seed:number){
   }
   for(let i=0;i<count;i++){
     const k=root(i),[left,low,right,top,tilt]=boxes.get(k)!,w=right-left,h=top-low,u=pbr.getZ(i),v=pbr.getW(i)
-    if(at>=PANES){
+    if(own>=PANES){
       // The edges of a pane, and panes in a roof, stay plain.
       const real=tilt<.3&&w>.1&&h>.1
       pbr.setZ(i,real?(u-left)/w:0);pbr.setW(i,real?(v-low)/h:0)
-      glow.setW(i,real?at|(k*7+seed&31)<<5|steps(w)<<10|steps(h)<<17:0)
+      glow.setW(i,real?own|(k*7+seed&31)<<5|steps(w)<<10|steps(h)<<17:0)
     }else{
+      // A face no wider than a board or a log is one, modelled by itself, and only gets its grain.
+      const one=kind==='boards'&&w<.3||(kind==='planks'||kind==='logs')&&h<.3,at=one?BARE:own
       // The grain runs along the longer side of bare wood, and so do the boards of a floor.
-      if(kind==='timber'?w>h:tilt>.985&&(kind==='boards'?w>h:kind==='planks'&&h>w)){pbr.setZ(i,v);pbr.setW(i,u)}
+      if(at===BARE?w>h:tilt>.985&&(kind==='boards'?w>h:kind==='planks'&&h>w)){pbr.setZ(i,v);pbr.setW(i,u)}
       glow.setW(i,at|seed<<5|steps(top)<<17)
     }
   }

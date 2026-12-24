@@ -2,12 +2,13 @@ import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
-import {attribute,mix,step,vec3} from 'three/tsl'
+import {attribute,diffuseColor,mix,step} from 'three/tsl'
 import {landmarkModels} from './landmarks.js'
 import {done,download,preloadTextures} from './loading.js'
 import type {CarName as ParkedCar} from './rides.js'
-import {frost,upturned} from './season.js'
+import {frost,lying,upturned,white} from './season.js'
 import {kindsOf,lay} from './skins.js'
+import {glowAt,metalAt,normalAt,roughAt,surfaced} from './walls.js'
 import {damp,dim} from './wetness.js'
 
 preloadTextures()
@@ -30,13 +31,16 @@ const pbrAttr=attribute<'vec2'>('pbr','vec2')
 scultaMaterial.roughnessNode=pbrAttr.x
 scultaMaterial.metalnessNode=pbrAttr.y
 scultaMaterial.emissiveNode=attribute<'vec3'>('glow','vec3')
-// Snow settles on everything but the player's rides, which take a copy made before it does.
+// The player's rides take a copy made before the rest get surfaces and snow.
 export const rideMaterial=scultaMaterial.clone()
-// Nor on the vehicles' windows, the only parts this smooth.
-frost(scultaMaterial,upturned.mul(step(.1,pbrAttr.x)))
-// Rain darkens roofs and other flat tops and makes them shine.
-scultaMaterial.colorNode=vec3(mix(1,dim,upturned))
-scultaMaterial.roughnessNode=mix(pbrAttr.x,pbrAttr.x.min(.4),damp.mul(upturned))
+scultaMaterial.roughnessNode=mix(roughAt,roughAt.min(.4),damp.mul(upturned))
+scultaMaterial.metalnessNode=metalAt
+scultaMaterial.emissiveNode=glowAt
+scultaMaterial.normalNode=normalAt
+// Snow settles on all but the vehicles' windows, the only parts this smooth. The surface goes under it here and not into `colorNode`,
+// which the shadows would work out too. Rain darkens roofs and other flat tops and makes them shine.
+frost(scultaMaterial)
+Object.assign(scultaMaterial,{frostNode:mix(surfaced(diffuseColor.rgb).mul(mix(1,dim,upturned)),white,upturned.mul(step(.1,pbrAttr.x)).mul(lying))})
 
 const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow','dry_hay','wiper'])
 const noKeep=new Set<string>()

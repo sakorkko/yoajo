@@ -3,7 +3,7 @@ import roofs from './roofs.json'
 import type {Surface} from './houseSurfaces.js'
 
 /** What a photograph shows that the generator would not guess: the wall's and the roof's surface, the colour of the window frames, of the roof's edge, of a boarded gable, of the chimney and of the doors, a flat or a lean-to roof, how many garage doors, a garage in the house, and what is over the front door. */
-type Own={wall?:Surface,roof?:Surface,frame?:number,edge?:number,gable?:number,stack?:number,door?:number,flat?:boolean,lean?:boolean,doors?:number,garage?:boolean,porch?:'canopy'|'posts'|'veranda'|'none'}
+export type Own={wall?:Surface,roof?:Surface,frame?:number,edge?:number,gable?:number,stack?:number,door?:number,flat?:boolean,lean?:boolean,doors?:number,garage?:boolean,porch?:'canopy'|'posts'|'veranda'|'none'}
 /** What to build: use, wall material, wall colour, roof colour, trim colour, eaves height in metres (over 4.7 gives two storeys), roof rise per metre, and what else is known. */
 export type Look=[string,'brick'|'siding'|'plaster',number,number,number,number,number,Own?]
 

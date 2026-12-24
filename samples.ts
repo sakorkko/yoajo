@@ -191,7 +191,7 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
 
   // Until when a silence keeps cutting skids short: its reset or teleport must not carry a slide along.
   let cut = 0
-  let prefetched = false, locked = false, heldAt = -9, bank = 0, bankAt = -9, deerAt = -9
+  let prefetched = false, locked = false, heldAt = -9, bankAt = -9, deerAt = -9
 
   function update(state: SampleState) {
     const { rpm, speed, muted, vehicle, weather, sled, cues } = state
@@ -241,8 +241,10 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
       if (plough) ploughPan.pan.setTargetAtTime(plough.pan, now, .1)
 
       // Edge triggers with cooldowns, so a held state never machine-guns a one-shot.
-      if (cues.bank > 0 && !bank && now - bankAt > .6) { bankAt = now; shot('bank', .35 + .45 * clamp(Math.abs(speed) / 14)) }
-      bank = cues.bank
+      if (cues.bank > 0) {
+        if (now - bankAt > 1) shot('bank', .35 + .45 * clamp(Math.abs(speed) / 14))
+        bankAt = now
+      }
       let nearest = Infinity, pan = 0
       for (const d of cues.deer) {
         const a = around(d.x, d.z)
@@ -261,7 +263,6 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
 
   function silence() {
     const now = audio.currentTime
-    bank = 0
     cut = now + .03
     for (const name of Object.keys(skids)) loops.get(name)?.gain.gain.setTargetAtTime(0, now, .004)
     vehicles.silence()

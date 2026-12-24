@@ -5,7 +5,7 @@ import {altitude} from './elevation.js'
 import {drop} from './levels.js'
 import {night} from './daytime.js'
 import {buildingLights} from './lights.js'
-import {houses,type Look} from './houses.js'
+import {houses,type Look,type Own} from './houses.js'
 import {pictures,shellMaterial,surfaces,trimMaterial,windowMaterial,type Surface} from './houseSurfaces.js'
 import {landmarks,modelAt} from './landmarks.js'
 import {merged,type Part} from './merge.js'
@@ -25,14 +25,16 @@ const area=(p:number[][])=>p.reduce((sum,[x,z],i)=>{
 },0)/2
 
 // Houses face their nearest street, and only those near one get windows and doors.
-const streets=[route,...town.roads.filter(([kind])=>!['cycleway','footway','path','track'].includes(kind)).map(([,,line])=>line)].map((line:number[][])=>{
+const boxed=(lines:number[][][])=>lines.map(line=>{
   const xs=line.map(p=>p[0]),zs=line.map(p=>p[1])
   return {line,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}
 })
+const streets=boxed([route,...town.roads.filter(([kind])=>!['cycleway','footway','path','track'].includes(kind)).map(([,,line])=>line)])
+const ploughed=[...streets,...boxed(town.parking.map(lot=>[...lot,lot[0]]))]
 
-function nearest(x:number,z:number){
+function nearest(x:number,z:number,lines=streets){
   let distance=Infinity,position
-  for(const {line,x0,x1,z0,z1} of streets)if(Math.max(0,x0-x,x-x1)**2+Math.max(0,z0-z,z-z1)**2<distance)for(let i=1;i<line.length;i++){
+  for(const {line,x0,x1,z0,z1} of lines)if(Math.max(0,x0-x,x-x1)**2+Math.max(0,z0-z,z-z1)**2<distance)for(let i=1;i<line.length;i++){
     const [a,b]=line[i-1],[u,v]=line[i]
     const dx=u-a,dz=v-b
     const t=T.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1)
@@ -154,6 +156,77 @@ function cladding([use,wall,colour,roof,,height,pitch,own]:Look,size:number,vari
   return {wall:(pitch>=.45?variant%2:variant%5>2)?'planks':'boards',roof:roofing}
 }
 
+type Plan=ReturnType<typeof plan>
+/** What follows from a building's look, size and place, the same each time: `roll` gives a number from 0 to 1 for each of its choices. */
+function character({look,size,variation,cx,cz,main}:Plan){
+  const [use,,,,,height,pitch,own]=look,seed=Math.imul(Math.round(cx*10),73856093)^Math.imul(Math.round(cz*10),19349663)
+  const {wall:cover,roof:roofing}=cladding(look,size,variation),home=use==='home',shed=use==='shed'
+  const old=home&&pitch>=.45,row=home&&main.w>23&&height<4.7
+  return {cover,roofing,home,shed,own,height,old,row,low:home&&pitch<=.3&&!row,masonry:cover==='brick'||cover==='plaster',plinth:home?old?.55:.32:shed?.16:.27,roll:(n:number)=>winHash(seed,n)}
+}
+type Character=ReturnType<typeof character>
+/** The slots for windows and doors along a wall of a home. A long row house repeats a dwelling of three. */
+const slotsOf=(w:number,{row,old}:Character)=>Math.max(1,Math.round((w-(old?1.2:.6))/(row?2.6:old?2.9:3.3)))
+const baysOf=(use:string,w:number)=>Math.max(1,Math.round((w-.65)/(use==='shop'?2.45:2.9)))
+
+/** A door in the front wall: its middle along the wall, its width, how far out its steps or porch come, its slot, and what it is. */
+type Door={at:number,wide:number,out:number,slot:number,kind:'home'|'gate'|'plain'|'hall',porch?:Own['porch']}
+/** The doors of a building without a model, all in its wall `w` metres long towards the street. */
+function doorways(w:number,{look:[use],size}:Plan,c:Character):Door[]{
+  const {own,roll,height,home,shed,cover,masonry,row,old}=c
+  if(w<1.6)return []
+  if(shed){
+    const hall=size>=95,garage=own?.doors??(size>17&&size<95&&cover!=='logs'&&roll(9)<.75)
+    if(!garage&&(!hall||own?.doors===0))return [{at:w>3?w*(.3+roll(11)*.35):w/2,wide:Math.min(.95,w-.5),out:.7,slot:0,kind:'plain'}]
+    const dw=hall?Math.min(4,w*.45):2.5,n=typeof garage==='number'?garage:Math.max(1,Math.min(hall?3:4,Math.floor((w-.5)/(hall?9:3.1))))
+    const wide=Math.min(dw,(w-.5)/n-.35),rest=w/n-wide,own1=n===1&&w>dw*2.2&&!hall?-(w/2-wide/2-.8)*.6:0
+    return [...Array.from({length:n},(_,k):Door=>({at:(k+.5)*w/n+own1,wide,out:.9,slot:k,kind:'gate'})),
+      ...rest>1.9&&!own?.doors?[{at:w/n-Math.min(rest/3,.9),wide:.88,out:.5,slot:n,kind:'plain'} as const]:[]]
+  }
+  if(!home){
+    const bays=baysOf(use,w),spacing=(w-.5)/bays,slot=Math.floor(bays/2)
+    return [{at:.25+(slot+.5)*spacing,wide:use==='shop'?Math.min(spacing-.11,1.63):Math.min(1.7,spacing-.3),out:1.2,slot,kind:'hall'}]
+  }
+  const n=slotsOf(w,c),spacing=(w-.7)/n,main=n>2?1+Math.floor(roll(13)*(n-2)):n-1
+  const porch=own?.porch??(row?'canopy':old?roll(16)<.6?'veranda':'posts':roll(16)<.55?'posts':'canopy')
+  const garage=own?.garage||!row&&!old&&!masonry===roll(14)<.5&&w>13&&size>135&&roll(15)<.5
+  return Array.from({length:n},(_,slot):Door[]=>{
+    const at=.35+(slot+.5)*spacing
+    if(row?slot%3===1:slot===main)return [{at,wide:porch==='veranda'||porch==='posts'?Math.min(2.7,spacing+.3):1.7,out:porch==='veranda'?2.5:porch==='posts'?2.2:1.7,slot,kind:'home',porch}]
+    return garage&&slot===n-1&&spacing>2.7?[{at,wide:2.4,out:.8,slot,kind:'gate'}]:[]
+  }).flat()
+}
+
+/** The wall that a building shows to its nearest street, how far off that is, and how well a wall faces it. */
+function faced({cx,cz,edges,main}:Plan){
+  const {distance,position}=nearest(cx,cz),[rx,rz]=position!
+  const score=(e:typeof main)=>{
+    const x=rx-(e.a[0]+e.b[0])/2,z=rz-(e.a[1]+e.b[1])/2
+    return (x*e.dz-z*e.dx)/Math.max(1,Math.hypot(x,z))*.91+Math.min(e.w/23,1)*.52
+  }
+  return {distance,score,front:edges.filter(e=>e.w>2.9).sort((a,b)=>score(b)-score(a))[0]??main}
+}
+// How far from a street houses have windows and doors.
+const SEEN=260
+/** Where people keep the snow off by a building, as walks `r` metres to each side from one point to another: from its doors over their steps to the street or the car park, and along the walls of one with a model that has either before it. */
+export function* walks(building:Building):Generator<[x:number,z:number,r:number,u:number,w:number]>{
+  const p=plan(building),modelled=modelAt.has(building[1]),{distance,front}=faced(p)
+  if(p.size<1||distance>(modelled?150:SEEN))return
+  for(const e of modelled?p.edges.filter(e=>e.w>2.5):[front]){
+    const at=(t:number,out:number)=>[e.a[0]+e.dx*t+e.dz*out,e.a[1]+e.dz*t-e.dx*out] as const
+    const along:[number,number,number,number,number]=[...at(.5,.8),1.2,...at(e.w-.5,.8)]
+    if(!modelled&&p.look[0]==='shop')yield along
+    for(const {at:t,wide,out,kind} of modelled?[{at:e.w/2,wide:1.2,out:.5,kind:'hall'}]:doorways(e.w,p,character(p))){
+      const [x,z]=at(t,.5),{distance:d,position}=nearest(x,z,ploughed),[u,w]=position!
+      const before=(u-x)*e.dz-(w-z)*e.dx>.5*d&&d<45
+      if(modelled&&!before)continue
+      if(modelled)yield along
+      else yield [x,z,wide/2+.5,...at(t,out+.6)]
+      if(before)yield [...at(t,modelled?.5:out),kind==='gate'?1.3:.9,u,w]
+    }
+  }
+}
+
 type Vec=[number,number,number]
 // Each mesh covers one material in one city block so frustum and shadow passes can cull it.
 export function addBuildings(scene:T.Scene,models:typeof loaded){
@@ -214,31 +287,20 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
       }
     }
     if(modelAt.has(name))continue // drawn by the model above, or by the one that covers it
-    const {points,size,cx,cz,variation,look,edges,main,blocks:parts}=plan(building),[use,,wall,roof,trim,height,pitch,own]=look
+    const p=plan(building),{points,size,cx,cz,variation,look,edges,main,blocks:parts}=p,[use,,wall,roof,trim,height,pitch,own]=look
     if(size<1)continue
-    const road=nearest(cx,cz)
-    const [rx,rz]=road.position!
-    const close=road.distance<260
+    const {distance,score,front}=faced(p),close=distance<SEEN
     const key=`${Math.floor(cx/600)}:${Math.floor(cz/600)}`
     if(!chunks.has(key))chunks.set(key,{flat:new Map(),far:[],shell:{p:[],n:[],tint:[],uv:[],index:[]},panes:{p:[],n:[],win:[],pane:[],lamp:[],frame:[],index:[]}})
     chunk=chunks.get(key)!
     const groundMin=Math.min(...points.map(([x,z])=>altitude(x,z)-drop.land))
-    const roadScore=(e:typeof main)=>{
-      const x=rx-(e.a[0]+e.b[0])/2,z=rz-(e.a[1]+e.b[1])/2
-      return (x*e.dz-z*e.dx)/Math.max(1,Math.hypot(x,z))*.91+Math.min(e.w/23,1)*.52
-    }
-    const front=edges.filter(e=>e.w>2.9).sort((a,b)=>roadScore(b)-roadScore(a))[0]??main
     // The ground at the front is at 0 above this.
     const base=altitude((front.a[0]+front.b[0])/2,(front.a[1]+front.b[1])/2)-.76
     const small=`${Math.floor(cx/CELL)}:${Math.floor(cz/CELL)}`
     if(!cells.has(small))cells.set(small,{x:(Math.floor(cx/CELL)+.5)*CELL,y:base+2,z:(Math.floor(cz/CELL)+.5)*CELL,boxes:[]})
     cell=cells.get(small)!
-    const {wall:cover,roof:roofing}=cladding(look,size,variation)
-    const home=use==='home',shed=use==='shed',civic=use==='civic',masonry=cover==='brick'||cover==='plaster'
-    const old=home&&pitch>=.45,row=home&&main.w>23&&height<4.7,low=home&&pitch<=.3&&!row
-    const bSeed=Math.imul(Math.round(cx*10),73856093)^Math.imul(Math.round(cz*10),19349663)
-    const roll=(n:number)=>winHash(bSeed,n)
-    const plinth=home?old?.55:.32:shed?.16:.27,plain=vivid(trim)<60&&light(trim)>.5?trim:WHITE
+    const kind=character(p),{cover,roofing,home,shed,old,row,low,masonry,plinth,roll}=kind,civic=use==='civic'
+    const plain=vivid(trim)<60&&light(trim)>.5?trim:WHITE
     const bottom=Math.min(-.2,groundMin-base-.33)
 
     /** A flat piece whose corners go round it, seen from the side that `out` points to. */
@@ -369,7 +431,7 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
         for(const s of [-1,1])rail(centre+s*(dw/2+.045),foot-.02,centre+s*(dw/2+.045),foot+dh+.09,.04,.09,.08,trims)
         rail(centre-dw/2-.1,foot+dh+.05,centre+dw/2+.1,foot+dh+.05,.045,.1,.09,trims)
       }
-      const frontFace=e===front,facing=frontFace||roadScore(e)>-.25
+      const frontFace=e===front,facing=frontFace||score(e)>-.25,doors=frontFace?doorways(w,p,kind):[]
       const storefront=use==='shop'&&frontFace
       if(!close||w<1.6)continue
 
@@ -386,14 +448,13 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
       }
 
       if(shed){
-        const garage=own?.doors??(size>17&&size<95&&cover!=='logs'&&roll(9)<.75),hall=size>=95
+        const hall=size>=95
         if(frontFace){
-          if(garage||hall&&own?.doors!==0){
-            const dw=hall?Math.min(4,w*.45):2.5,dh=Math.min(height-.42,hall?3.9:2.15)
-            const n=typeof garage==='number'?garage:Math.max(1,Math.min(hall?3:4,Math.floor((w-.5)/(hall?9:3.1))))
-            const wide=Math.min(dw,(w-.5)/n-.35),lift=!hall||cover==='sheet'||masonry,color=own?.door??(lift?roll(10)<.6?WHITE:0x6d6f6e:roll(10)<.5?wall:0x8b7a63)
-            for(let k=0;k<n;k++){
-              const c=(k+.5)*(w/n)+(n===1&&w>dw*2.2&&!hall?-(w/2-wide/2-.8)*.6:0)
+          const lift=!hall||cover==='sheet'||masonry,color=own?.door??(lift?roll(10)<.6?WHITE:0x6d6f6e:roll(10)<.5?wall:0x8b7a63)
+          const gates=doors.some(d=>d.kind==='gate')
+          for(const {at:c,wide,kind} of doors){
+            if(kind==='gate'){
+              const dh=Math.min(height-.42,hall?3.9:2.15)
               if(lift){
                 door(c,.1,wide,dh,'panel',color)
                 if(hall)for(let i=0;i<3;i++)pane(c+(i-1)*wide*.3-.28,.1+dh*.56,.56,.3,0,0,.5,0,0,LAMPS[0],.05,.03)
@@ -407,17 +468,16 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
                 rail(c-wide,dh+.24,c+wide,dh+.24,.09,.07,.06,IRON)
               }
               rail(c+(lift?0:-.12),1.05,c+(lift?.16:-.12),lift?1.05:1.3,.085,.035,.04,IRON)
-              block('concrete',0x96948d,[...frame(c,-.3,.45)],yaw,wide+.3,.36,.9)
+              block('concrete',0x96948d,frame(c,-.3,.45),yaw,wide+.3,.36,.9)
+            }else if(gates)door(c,.14,wide,Math.min(2,height-.4),'boards',color)
+            else{
+              const dh=Math.min(1.92,height-.3)
+              door(c,.14,wide,dh,'boards',own?.door??(cover==='logs'?0x7a6a56:wall),cover==='logs'?0x8a7a64:plain)
+              rail(c+.3,1,c+.3,1.18,.09,.035,.05,IRON)
+              for(const y of [.4,dh-.1])rail(c-.4,y,c+.2,y,.055,.05,.02,IRON)
+              block('concrete',0x96948d,frame(c,-.3,.35),yaw,1.2,.4,.7)
+              if(w>3.4)pane(c>w/2?.55:w-1.2,1.15,.65,.6,.5,.5,roll(12),0,0,LAMPS[0],.012,cover==='logs'?.07:.09)
             }
-            const rest=w/n-wide
-            if(rest>1.9&&!own?.doors)door(w/n-Math.min(rest/3,.9),.14,.88,Math.min(2,height-.4),'boards',color)
-          }else{
-            const c=w>3?w*(.3+roll(11)*.35):w/2,dh=Math.min(1.92,height-.3)
-            door(c,.14,Math.min(.95,w-.5),dh,'boards',own?.door??(cover==='logs'?0x7a6a56:wall),cover==='logs'?0x8a7a64:plain)
-            rail(c+.3,1,c+.3,1.18,.09,.035,.05,IRON)
-            for(const y of [.4,dh-.1])rail(c-.4,y,c+.2,y,.055,.05,.02,IRON)
-            block('concrete',0x96948d,frame(c,-.3,.35),yaw,1.2,.4,.7)
-            if(w>3.4)pane(c>w/2?.55:w-1.2,1.15,.65,.6,.5,.5,roll(12),0,0,LAMPS[0],.012,cover==='logs'?.07:.09)
           }
         }else if(w>4&&(roll(20+edgeIdx)<.65||hall)&&top(w/2)<height+.1){
           const n=hall?Math.floor(w/4.2):1+ +(w>8),gw=hall?1.1:.7,gh=hall?.6:.55
@@ -427,11 +487,11 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
       }
 
       if(use==='shop'||civic){
-        const bays=Math.max(1,Math.round((w-.65)/(storefront?2.45:2.9))),spacing=(w-.5)/bays,doorBay=Math.floor(bays/2)
+        const bays=baysOf(storefront?use:'civic',w),spacing=(w-.5)/bays
         for(let k=0;k<bays;k++){
-          const centre=.25+(k+.5)*spacing,hasDoor=frontFace&&k===doorBay
+          const centre=.25+(k+.5)*spacing,hasDoor=doors.find(d=>d.slot===k)
           if(hasDoor){
-            const dw=storefront?Math.min(spacing-.11,1.63):Math.min(1.7,spacing-.3)
+            const dw=hasDoor.wide
             pane(centre-dw/2,.16,dw,2.1,.5,.42,roll(edgeIdx*97+k*17+7),storefront?7:1,storefront?13:4,shopLight,.03,.07)
             if(storefront)halo(centre-dw/2,.12,dw,2.08,shopLight)
             block('concrete',0x99978c,frame(centre,-.3,.6),yaw,dw+.8,.42,1.2)
@@ -451,19 +511,18 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
       }
 
       if(home){
-        // Windows stand in slots along the wall, their heads in one line with the door's. A long row house repeats a dwelling of three slots.
-        const floors=height>4.7?2:1,gable=top(w/2)>height+.6,n=Math.max(1,Math.round((w-(old?1.2:.6))/(row?2.6:old?2.9:3.3))),spacing=(w-.7)/n
-        const head=Math.min(plinth+2.14,height-(masonry?.3:.34)),doorSlot=n>2?1+Math.floor(roll(13)*(n-2)):n-1
-        const garage=frontFace&&!row&&!old&&!masonry===roll(14)<.5&&w>13&&size>135&&roll(15)<.5||own?.garage&&frontFace
+        // Windows stand in the slots without a door, their heads in one line with the door's.
+        const floors=height>4.7?2:1,gable=top(w/2)>height+.6,n=slotsOf(w,kind),spacing=(w-.7)/n
+        const head=Math.min(plinth+2.14,height-(masonry?.3:.34))
         for(let k=0;k<n;k++){
           const centre=.35+(k+.5)*spacing,unit=row?k%3:-1,wid=edgeIdx*97+k*7
-          const hasDoor=frontFace&&(row?unit===1:k===doorSlot)
-          if(garage&&k===n-1&&!hasDoor&&spacing>2.7){
+          const hasDoor=doors.find(d=>d.slot===k)
+          if(hasDoor?.kind==='gate'){
             door(centre,.08,2.4,2.1,'panel',WHITE,wood)
             block('concrete',0x96948d,frame(centre,-.3,.4),yaw,2.8,.36,.8)
             continue
           }
-          if(hasDoor)entrance(centre,spacing,k)
+          if(hasDoor)entrance(centre,spacing,k,hasDoor.porch)
           for(let floor=0;floor<floors;floor++){
             if(hasDoor&&!floor)continue
             const r=roll(wid+floor*31+401),living=row?unit===2:r<.34&&facing&&spacing>2.6
@@ -489,8 +548,8 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
       }
 
       /** The way in: steps, a door, a lamp, and what keeps the rain off them. */
-      function entrance(centre:number,room:number,k:number){
-        const gable=top(centre)>height+.5,style=own?.porch??(row?'canopy':old?roll(16)<.6?'veranda':'posts':roll(16)<.55?'posts':'canopy')
+      function entrance(centre:number,room:number,k:number,style:Own['porch']){
+        const gable=top(centre)>height+.5
         const y=base+plinth,dh=2.08,deck=(wide:number,deep:number)=>{
           block('concrete',0x9a9891,frame(centre,bottom,deep/2),yaw,wide,plinth-bottom-.03,deep,[own?.wall==='logs'||style==='posts'?'planks':'concrete',style==='posts'?0x8a7862:0x9a9891])
           const steps=Math.max(1,Math.round(plinth/.17)-1)

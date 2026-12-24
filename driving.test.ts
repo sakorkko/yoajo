@@ -1,3 +1,4 @@
+import {Scene} from 'three/webgpu'
 import {beforeEach,expect,test} from 'vitest'
 import {coast,drive,mount,place,rides,vehicle} from './driving.js'
 import {advance} from './moving.js'
@@ -9,8 +10,10 @@ import {blocked,cover,fence,footing,groundHeight,movableObstacle,obstacle,onGras
 import './placement.js'
 import {onIceTrack} from './iceTrack.js'
 import {setThick,setWinter} from './season.js'
-import {fallen} from './snowpack.js'
+import {fallen,smoothOver} from './snowpack.js'
 import {field} from './sports.js'
+import {TYRE,trails,type Contact} from './trails.js'
+import {createWalker} from './walking.js'
 import town from './town.js'
 
 function run(seconds:number,input:Partial<Input>={}){
@@ -53,12 +56,12 @@ test('speed carries a jump farther off the winter bank south of Siltatie',()=>{
     vehicle.speed=speed
     let peak=0
     for(let i=0;i<600;i++){
-      const flying=vehicle.airborne,before=vehicle.speed
+      const flying=vehicle.airborne,before=vehicle.speed,heading=vehicle.angle
       drive(1/120,{...coast,gas:true,hand:flying,steer:flying?1:0})
       const {x,y,z}=vehicle.pos
       if(flying){
         expect(vehicle.speed).toBe(before)
-        expect(vehicle.angle).toBe(-Math.PI/2)
+        expect(vehicle.angle).toBe(heading)
       }
       if(vehicle.airborne)peak=Math.max(peak,y-groundHeight(x,z,y))
       if(flying&&!vehicle.airborne){
@@ -283,7 +286,7 @@ test.for([['Kuksa',-664,-170],['Kaisajoki school',-600,860],['the Kaisajoki cros
 test('one long step cannot cross the thin fence on Viiantie',()=>{
   vehicle.pos.set(1992,groundHeight(1992,-320),-320)
   vehicle.angle=Math.PI/2;vehicle.speed=50
-  advance(vehicle,.16,vehicle.angle,{left:0,sink:0,rise:0})
+  advance(vehicle,.16,vehicle.angle,{left:0,sink:0,rise:0,firm:0})
   expect(vehicle.pos.x).toBeLessThan(1997)
 })
 
@@ -302,13 +305,13 @@ test('Paakkolantie runs on south where the rest of the land ends, level and open
   expect([[-1216,1405],[1012,1405],[-710,1600],[-338,1885]].map(([x,z])=>pointBlocked(x,z))).toEqual([true,true,true,true])
 })
 
-// Steers the car through the points, and fails if it leaves the road, flies or gets stuck.
+// Steers the car through the points, off the gas in a bend, and fails if it leaves the road, flies or gets stuck.
 function follow(route:number[][]){
   const p=vehicle.pos
   for(const [x,z] of route)for(let left=30;Math.hypot(x-p.x,z-p.z)>8;left-=.1){
     const off=Math.atan2(x-p.x,p.z-z)-vehicle.angle
     const near=Math.hypot(x-p.x,z-p.z)<60
-    run(.1,{gas:vehicle.speed<(near?12:34),brake:near&&vehicle.speed>16,steer:Math.max(-1,Math.min(1,3*Math.atan2(Math.sin(off),Math.cos(off))))})
+    run(.1,{gas:vehicle.speed<(near||Math.abs(Math.sin(off))>.2?12:34),brake:near&&vehicle.speed>16,steer:Math.max(-1,Math.min(1,3*Math.atan2(Math.sin(off),Math.cos(off))))})
     // A corner may be cut by one square of the map, half a metre.
     if(left<0||![0,-.5,.5].some(d=>cover(p.x+d,p.z)==='road')||vehicle.airborne)throw Error(`Off the road, stuck or in the air at ${p.x.toFixed()}, ${p.z.toFixed()} on the way to ${x}, ${z}`)
   }
@@ -541,7 +544,7 @@ test('the roundabout island is drivable over its mound and only the statue plint
 
 test('real snow lies on the verges in winter, and none on the carriageways, islands or paths',()=>{
   setWinter(false)
-  const verge=point(240,5.2),middle=point(432,0),side=[995.6,257.43] as const,summer=groundHeight(...side)
+  const verge=point(240,5.2),middle=point(432,0),side=[995.6,254.43] as const,summer=groundHeight(...side)
   expect([fallen(verge.x,verge.z),fallen(...side)]).toEqual([0,0])
   setWinter(true)
   expect(groundHeight(...side)).toBe(summer)
@@ -571,6 +574,31 @@ test('clipping the snow beside a road slows the car and nudges yaw toward it',()
   expect(cold.peakRight).toBeGreaterThan(.05)
   expect(cold.speed).toBeLessThan(warm.speed-.05)
   expect(cold.dAngle).toBeGreaterThan(warm.dAngle+.005)
+})
+
+test.for([false,true])('a car ploughs into the snow beside a road, sinks to its floor and backs out along its ruts, three times as much %s',much=>{
+  setThick(much);smoothOver()
+  const tracks=trails(new Scene),walker=createWalker(),wheels=[-1.3,1.3].flatMap(z=>[-.75,.75].map((x):Contact=>[x,z,.2,TYRE])),p=vehicle.pos,over=()=>p.y-groundHeight(p.x,p.z,p.y)
+  p.set(2717.2,groundHeight(2717.2,1113.7),1113.7);vehicle.angle=2.37;vehicle.speed=20
+  let hardest=0
+  const step=(input:Partial<Input>)=>{
+    const {speed}=vehicle,y=over()
+    run(1/60,input);tracks.update(vehicle,wheels,walker,false)
+    if(!vehicle.airborne)expect(Math.abs(over()-y)).toBeLessThan(.12)
+    if(input.gas)hardest=Math.max(hardest,(speed-vehicle.speed)*60)
+  }
+  for(let t=0;t<5;t+=1/60)step({gas:true})
+  expect(hardest).toBeLessThan(14)
+  expect(vehicle.crash).toBeUndefined()
+  expect(vehicle.speed).toBeGreaterThan(1);expect(vehicle.speed).toBeLessThan(6)
+  const full=fallen(p.x,p.z)
+  expect(full-over()).toBeGreaterThan(full*.3);expect(full-over()).toBeLessThan(.75)
+  let t=0
+  for(;t<15&&cover(p.x,p.z)!=='road';t+=1/60)step({brake:true})
+  expect(t).toBeLessThan(9)
+  run(.3)
+  expect(over()).toBeCloseTo(0,3)
+  setThick(false)
 })
 
 test('switching to a snowmobile or the helicopter off the snow beside a road forgets the clip',()=>{

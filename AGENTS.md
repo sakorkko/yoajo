@@ -29,6 +29,16 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - The player cars, `models/r32.sculta`, `w124.sculta` and `felicia.sculta`, keep their node trees instead: `car.ts` swaps their materials by name (`paint`, `glass`, lamp materials) and spins and steers the `wheel_*` groups, which are pivoted at the hubs. `models/tractor.sculta` does the same for `tractor.ts`, loader included, and the farm shows it baked like any prop. So do the cars of the parking bays (`parkedCar.ts`, wheels from `hub` in `parts/car.sculta`) and `parked-snowmobile.sculta` (`skidoo.ts`) once someone drives them.
 - `models/w124.sculta` is also in parts, for crashes: each door, lid, bumper, lamp and pane is a group of its own with its pivot at the hinge, and behind them are frames, an engine bay and a boot. Keep new parts closed or shells, since one sees them from all sides once they lie on the road.
 
+## The fell
+
+- Pallastunturi is a second place, 5.12 km square, far south of the town in the game's coordinates (`fell` in `fell.ts`, which says how they follow from the real ones), and only in winter: `setSeason` in `main.ts` takes one home in summer. `onFell(x, z)` says whether a place is on it; there is no other state, so the map, the radar, `yoajo.place` and the rides ask that. `upland(z)` is the same for a map's middle.
+- `openFell` in `main.ts` loads it all on the first visit and compiles it unseen; add what belongs there to `uplands`, which is hidden in the town. `fellWorker.ts` unpacks `public/fell.bin` off the page's thread. Until then `inside` keeps the fell closed. While one is there the town's traffic, trains, people and secrets stand still (`asleep` in `render`).
+- `fellHeight` is the bare ground, and `groundHeight` gives it there on every surface. `fellWind`, `fellWoods`, `fellSlope`, `fellRoad` and `fellSnow` (how deep the snow lies) read the same data as the shaders do through `lookAt` and `roadAt` of `fellLand.ts`: change a formula in both.
+- `fellLand.ts` draws the ground to the horizon as instances of one square, in sizes by distance, whose corners read the height in the shader. It has no mesh on the CPU to cast rays at or collide with.
+- `fellRoads` and `fellYards` are its ploughed ground. What has no skis and does not fly stays on it (`drifted` in `surfaces.ts`), and `suits` in `main.ts` gives the player a snowmobile for the rest. `ease` in `driving.ts` turns rides back softly at the land's edge.
+- The haze there is `open` in the presets of `atmosphere.ts`, and `sea` lays clouds below the tops in fog.
+- `fell-far.avif` and `fell-near.avif` in `public/space` are drawn from the elevation model, not photographed; the night darkens them by `DARK` in `startMap.ts`.
+
 ## Weather
 
 - `weather.ts` holds the weather as uniforms, 0 to 1: `rain`, `wet`, `mist`, `wind`, `gloom` (dark clouds) and `flash`. `atmosphere.ts` sets them every frame from its presets, by night (`PRESETS`, `NIGHTS`) and by day (`DAY`, `DAYS`), and `evening` in it makes the evening's looks from the day's, so a new weather needs none of its own; `lightning.ts` sets `flash`. All else only reads them, so the parts agree. An effect stays in the scene and scales with them, and one that is at 0 is hidden or skips its work in an `If`.

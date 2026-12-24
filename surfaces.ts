@@ -1,7 +1,7 @@
 import town from './town.js'
 import {landmarks,modelAt,roofHeights,roofs} from './landmarks.js'
 import {altitude,culvert} from './elevation.js'
-import {fellReady,fellRoads,fellYards,onFell} from './fell.js'
+import {fellReady,fellRoad,fellRoads,fellYards,onFell} from './fell.js'
 import {drop} from './levels.js'
 import {at,bankHeight,lotLevel,outlines} from './sideroads.js'
 import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,pathEdge,island,islands,ring,arms,polar,splitterOutline,mainBankHeight} from './stage.js'
@@ -355,12 +355,20 @@ export function perch(p:{x:number,y:number,z:number},discs:readonly (readonly nu
   return {top:rest.top,nx:rest.nx*push,nz:rest.nz*push}
 }
 
+// The deep snow beside the fell's ploughed ground, which is a wall to all that has no skis.
+function drifted(x:number,z:number,r:number):Hit|undefined{
+  if(!onFell(x,z))return
+  const depth=fellRoad(x,z)+Math.min(r,1)-1.2
+  if(depth<=0)return
+  const nx=fellRoad(x-1,z)-fellRoad(x+1,z),nz=fellRoad(x,z-1)-fellRoad(x,z+1),d=Math.hypot(nx,nz)
+  return d?{nx:nx/d,nz:nz/d,depth,tall:.6}:{nx:0,nz:0,depth:0}
+}
 export function vehicleHit(x:number,z:number,angle:number,{ride}:{ride:Ride},y?:number){
   const dx=Math.sin(angle),dz=-Math.cos(angle)
   const bank=y!==undefined&&frozen(surface(x,z,y))?y+(ride.skis?2:1.5):Infinity
   let deepest:Hit|undefined
   for(const [offset,r] of ride.discs){
-    const at={x:x+dx*offset,z:z+dz*offset,r},hit=disc(at.x,at.z,r,y,ride.height,bank)
+    const at={x:x+dx*offset,z:z+dz*offset,r},hit=disc(at.x,at.z,r,y,ride.height,bank)??(ride.skis||ride.flies?undefined:drifted(at.x,at.z,r))
     if(hit&&(!deepest||hit.depth>deepest.depth))deepest={...hit,disc:at}
   }
   return deepest

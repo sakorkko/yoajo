@@ -8,8 +8,8 @@ export const fell={x:4440,z:17440,w:5120,h:5120}
 export const CELL=4,RIM=32,NEAR=1345,EDGE=337,WIDE=1024,FAR={x:-13460,z:-460}
 // The ploughed ground lies in here, on posts 1 m apart: 128 at its edge and 16 more for each metre away from it, less inside.
 export const PLOUGHED={x:7400,z:21480,w:392,h:1080}
-/** The land's data: the coefficients of cubic B-splines for its height, near by and far away, how bare the wind blows it and its tree cover in steps of 4 %, for the shaders the slopes, the wind and the woods as half floats, and how far the ploughed ground is, as PLOUGHED has it. */
-export type Land={near:Float32Array,wide:Float32Array,wind:Float32Array,woods:Uint8Array,nearLook:Uint16Array,wideLook:Uint16Array,roads:Uint8Array}
+/** The land's data: the coefficients of cubic B-splines for its height, near by and far away, how bare the wind blows it and its tree cover in steps of 4 %, for the shaders the slopes, the wind and the woods as half floats, how far the ploughed ground is, as PLOUGHED has it, and the lines at every 20 m of height: x and z in turn, a line's end marked by NaN twice. */
+export type Land={near:Float32Array,wide:Float32Array,wind:Float32Array,woods:Uint8Array,nearLook:Uint16Array,wideLook:Uint16Array,roads:Uint8Array,contours:Float32Array}
 let land:Land|undefined,loading:Promise<Land>|undefined
 /** Loads the fell's data, which takes a second or so and none of it on the page's thread. Until then the fell is closed. */
 export const loadFell=()=>loading??=new Promise<Land>((resolve,reject)=>{
@@ -20,6 +20,10 @@ export const loadFell=()=>loading??=new Promise<Land>((resolve,reject)=>{
 })
 /** Whether a place is on the fell, `edge` metres or more from where it ends. */
 export const onFell=(x:number,z:number,edge=0)=>x>=fell.x+edge&&x<fell.x+fell.w-edge&&z>=fell.z+edge&&z<fell.z+fell.h-edge
+/** Whether a map shows the fell and not the town, by how far south its middle is. */
+export const upland=(z:number)=>z>14000
+/** Places one knows by name, for the map and the sign under the radar. */
+export const fellNames=[['Taivaskero',7260,18340.6],['Laukukero',6363.2,19499.3],['Palkaskero',8922.4,20781.6],['Pyhäkero',8045.7,18845.5],['Orotuskero',5732.5,17800.6],['Pallaskero',9209.2,22408.8],['Vatikuru',7271.8,20173.8],['Pallastunturi',7480,21530]] as const
 /** Whether its data has loaded. */
 export const fellReady=()=>!!land
 /** The bare ground's height on the fell, without its snow. */

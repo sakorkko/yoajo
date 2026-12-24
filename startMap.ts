@@ -2,8 +2,12 @@
 // closing in slowly on where the vehicle stands. loading.ts opens it before the main bundle is there. When all is loaded,
 // takeOff() hands it to arrival.ts, which dives from the very view it has come to.
 
+import {fell,onFell} from './fell.js'
+
 /** The satellite square in public/space that ends in -2: its west and north edge and its width in metres. */
 export const SQUARE=[-5300,-14300,25600] as const
+/** The same of the pictures of the fell, `fell-far` and `fell-near`. */
+export const HEIGHTS=[[-13480,-480,40960],[fell.x,fell.z,fell.w]] as const
 /** What a screen shows of the world, in metres. */
 export type Area={x:number,z:number,w:number,h:number}
 /** A map that fills the screen: its picture, laid in a world whose unit is a metre, and what the screen shows of it. */
@@ -13,10 +17,12 @@ export const lay=(el:HTMLElement,x:number,z:number,metres:number)=>{el.style.tra
 
 /** What is laid over the day's pictures to make them the evening's. */
 export const DUSK={summer:'#27181259',winter:'#17329170'}
+/** What the fell's pictures are multiplied by at night. */
+export const DARK='#26375c'
 
-const WIDE=22000,PX=10,[west,north,size]=SQUARE,space=document.getElementById('space')!
+const WIDE=22000,PX=10,space=document.getElementById('space')!
 const picture=document.createElement('div')
-let film:Animation|undefined,marked=false,at={x:700,z:-400}
+let film:Animation|undefined,marked=false,at={x:700,z:-400},[west,north,size]:readonly [number,number,number]=SQUARE
 const scale=()=>Math.max(innerWidth,innerHeight)/WIDE
 // A minute's slow approach, which the browser moves by itself however busy the game is with loading.
 function drift(){
@@ -44,6 +50,15 @@ function mark({x,z,angle}:{x:number,z:number,angle:number}){
 export async function openMap(){
   const saved=JSON.parse(localStorage.getItem('yoajo.place')??'null') as {x:number,z:number,angle:number}|null
   const season=localStorage.getItem('yoajo.season')==='winter'?'winter':'summer',time=localStorage.getItem('yoajo.time')??'night'
+  const high=season==='winter'&&!!saved&&onFell(saved.x,saved.z)
+  if(high){
+    [west,north,size]=HEIGHTS[0]
+    for(const [n,name] of ['far','near'].entries()){
+      const [x,z,w]=HEIGHTS[n],px=n?2560:2048,land=add(new Image(px,px),x,z,w/px)
+      land.onload=()=>land.classList.add('seen');land.src=`./space/fell-${name}.avif`
+    }
+    if(time==='night')Object.assign(add(document.createElement('i'),west,north,size).style,{width:'1px',height:'1px',background:DARK,mixBlendMode:'multiply'})
+  }else
   // A small picture comes at once, and the sharp one over it.
   for(const [name,px] of [['start',640],['2',2560]] as const){
     const land=add(new Image(px,px),west,north,size/px)
@@ -60,6 +75,7 @@ export async function openMap(){
   if(saved){at=saved;mark(saved)}
   space.append(picture);drift()
   addEventListener('resize',drift)
+  if(high)return
   // The bundle knows the roads too, but it waits for the models.
   const {roads,route,first}:{roads:string,route:string,first:{x:number,z:number,angle:number}}=await (await fetch('./models/roads.json')).json()
   const el=document.createElement('canvas'),c=el.getContext('2d')!,pixel=1/scale()

@@ -1,4 +1,4 @@
-import {CELL,EDGE,NEAR,PLOUGHED,WIDE,fellRoads,fellYards,type Land} from './fell.js'
+import {CELL,EDGE,NEAR,PLOUGHED,RIM,WIDE,fell,fellRoads,fellYards,type Land} from './fell.js'
 
 // Unpacks the fell's land away from the page's thread, which would stop for it. public/fell.bin is gzipped: the heights near by and far
 // away, each the step from what its neighbours to the west and north foretell, low bytes first and then the high ones, and the tree cover
@@ -90,7 +90,36 @@ async function unpack(){
     }
     roads[j*w+i]=Math.min(255,Math.max(0,128+16*away))
   }
-  post({near,wide,wind,woods:nearWoods,nearLook,wideLook,roads},[roads.buffer,near.buffer,wide.buffer,wind.buffer,nearWoods.buffer,nearLook.buffer,wideLook.buffer])
+  // Contours on the posts 16 m apart. Each cell's side that a line crosses has a number of its own, and pieces that share one are joined.
+  const lines:number[]=[],[lowest,highest]=coarse.reduce(([a,b],y)=>[Math.min(a,y),Math.max(b,y)],[999,-999])
+  for(let level=Math.ceil(lowest/20)*20;level<highest;level+=20){
+    const next=new Map<number,number[]>(),at=(side:number)=>{
+      const k=side>>1,down=side&1,o=k+(down?EDGE:1),t=(level-coarse[k])/(coarse[o]-coarse[k])
+      return [fell.x-CELL*RIM+4*CELL*(k%EDGE+(down?0:t)),fell.z-CELL*RIM+4*CELL*(Math.floor(k/EDGE)+(down?t:0))]
+    }
+    const join=(a:number,b:number)=>{for(const [from,to] of [[a,b],[b,a]])next.set(from,[...next.get(from)??[],to])}
+    for(let j=0;j<EDGE-1;j++)for(let i=0;i<EDGE-1;i++){
+      const k=j*EDGE+i,over=(n:number)=>coarse[n]>=level,cut:number[]=[]
+      if(over(k)!==over(k+1))cut.push(2*k)
+      if(over(k+1)!==over(k+1+EDGE))cut.push(2*k+3)
+      if(over(k+EDGE)!==over(k+1+EDGE))cut.push(2*(k+EDGE))
+      if(over(k)!==over(k+EDGE))cut.push(2*k+1)
+      for(let n=1;n<cut.length;n+=2)join(cut[n-1],cut[n])
+    }
+    // The open lines first, from their ends.
+    for(const start of [...[...next].filter(([,to])=>to.length===1).map(([from])=>from),...next.keys()]){
+      if(!next.get(start)?.length)continue
+      for(let side:number|undefined=start;side!==undefined;){
+        lines.push(...at(side))
+        const to:number|undefined=next.get(side)!.pop()
+        if(to!==undefined)next.set(to,next.get(to)!.filter(s=>s!==side))
+        side=to
+      }
+      lines.push(NaN,NaN)
+    }
+  }
+  const contours=new Float32Array(lines)
+  post({near,wide,wind,woods:nearWoods,nearLook,wideLook,roads,contours},[contours.buffer,roads.buffer,near.buffer,wide.buffer,wind.buffer,nearWoods.buffer,nearLook.buffer,wideLook.buffer])
 }
 let base=''
 onmessage=({data}:MessageEvent<string>)=>{base=data;unpack().catch(error=>setTimeout(()=>{throw error}))}

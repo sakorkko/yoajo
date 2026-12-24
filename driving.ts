@@ -3,7 +3,7 @@ import {Vector3, MathUtils} from 'three/webgpu'
 import {point,routeStart,section,length} from './stage.js'
 import town from './town.js'
 import {causeway,laneOffset,roads,type Profile} from './roads.js'
-import {fellRoads} from './fell.js'
+import {fell,fellRoads,onFell} from './fell.js'
 import {coast,rides,type Crash,type Input,type Ride} from './rides.js'
 import type {Spec} from './pro.js'
 // main.ts takes these from here, so that an edit to rides.ts swaps in live with this module.
@@ -99,8 +99,23 @@ export function place(x:number,z:number,reverse=false){
   v.pos.set(x,groundHeight(x,z),z)
 }
 
+// The fell has no fence. Over the last metres before its edge a ride slows down on its way out and turns along it.
+const HEED=90
+function ease(v:Vehicle,dt:number){
+  const {x,z}=v.pos
+  if(!onFell(x,z)||!v.speed)return
+  const way=v.angle-v.slip,dx=Math.sin(way)*Math.sign(v.speed),dz=-Math.cos(way)*Math.sign(v.speed)
+  for(const [left,out,turn] of [[x-fell.x,-dx,dz*Math.sign(dx)],[fell.x+fell.w-x,dx,dz*Math.sign(dx)],[z-fell.z,-dz,-dx*Math.sign(dz)],[fell.z+fell.h-z,dz,-dx*Math.sign(dz)]]){
+    if(left>HEED||out<=0)continue
+    const most=Math.max(0,left-4)*.3,fast=Math.abs(v.speed)*out
+    if(fast>most)v.speed=MathUtils.damp(v.speed,v.speed*most/fast,4,dt)
+    v.angle+=Math.sign(turn||1)*out*(1-left/HEED)*Math.min(1,Math.abs(v.speed)/6)*1.4*dt
+  }
+}
 export function drive(dt:number,input:Input){
-  const v=vehicle,travelled=v.ride.step(v,dt,input)
+  const v=vehicle
+  ease(v,dt)
+  const travelled=v.ride.step(v,dt,input)
   v.road=nearest(v.pos.x,v.pos.z)
   return travelled
 }

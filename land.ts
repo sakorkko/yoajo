@@ -1,4 +1,5 @@
 import {TILE,feather,tile} from './arrival.js'
+import {fell,upland} from './fell.js'
 import type {Area} from './startMap.js'
 import {HALF,across,legs,openings} from './strips.js'
 import {open} from './surfaces.js'
@@ -23,7 +24,7 @@ function relief(photo:HTMLImageElement){
  * and the town's own photo. `changed` is called when more of it has loaded. draw() paints it on a canvas whose unit is
  * a metre, `area` of it at `m` metres a pixel. renew() is for another season or time of day.
  */
-export function createLand(under:(c:CanvasRenderingContext2D)=>void,photo:HTMLImageElement,stripPhoto:HTMLImageElement,changed:()=>void){
+export function createLand(under:(c:CanvasRenderingContext2D,high?:boolean)=>void,photo:HTMLImageElement,stripPhoto:HTMLImageElement,changed:()=>void){
   // The land in squares of TILE metres, those drawn last at the end; undefined while one loads or where there is only the satellite photo.
   let tiles=new Map<string,HTMLCanvasElement|undefined>(),town:HTMLCanvasElement|undefined,strips:HTMLCanvasElement|undefined
   // Each row of the strips' photo fades out towards its sides.
@@ -71,8 +72,9 @@ export function createLand(under:(c:CanvasRenderingContext2D)=>void,photo:HTMLIm
   return {
     renew(){tiles=new Map();town=undefined},
     draw(c:CanvasRenderingContext2D,{x,z,w,h}:Area,m:number){
-      under(c)
-      if(m>5)return
+      const high=upland(z+h/2)
+      under(c,high)
+      if(high||m>5)return
       const seen=new Set<string>()
       for(let j=Math.floor(z/TILE);j*TILE<z+h;j++)for(let i=Math.floor(x/TILE);i*TILE<x+w;i++){
         const key=i+'_'+j,canvas=tiles.get(key)
@@ -88,7 +90,7 @@ export function createLand(under:(c:CanvasRenderingContext2D)=>void,photo:HTMLIm
 }
 
 /** The outlines of all the land one can go to, which overlap: the same as `inside` in surfaces.ts. */
-export const outlines=[...open.map(({x,z,w,h})=>[[x,z],[x+w,z],[x+w,z+h],[x,z+h]]),...openings].map(ring=>new Path2D('M'+ring.join('L')+'Z'))
+export const outlines=[...[...open,fell].map(({x,z,w,h})=>[[x,z],[x+w,z],[x+w,z+h],[x,z+h]]),...openings].map(ring=>new Path2D('M'+ring.join('L')+'Z'))
 const [hatch,h]=canvasOf(12,12)
 h.strokeStyle='#ff418b30';h.lineWidth=2.2
 h.beginPath();for(const o of [-12,0,12]){h.moveTo(o-2,14);h.lineTo(o+14,-2)};h.stroke()

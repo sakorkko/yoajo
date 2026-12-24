@@ -13,7 +13,7 @@ const SIDE=32,SMALL=64,ROOT=8192,LEVELS=8,MOST=1400
 
 export type FellLand=ReturnType<typeof addFellLand>
 /** Adds the land, hidden. `update` lays it out for a camera; call it before each drawing on the fell. */
-export function addFellLand(scene:T.Scene,land:Land){
+export function addFellLand(scene:T.Object3D,land:Land){
   const heights=(data:Float32Array,n:number)=>{const map=new T.DataTexture(data,n,n,T.RedFormat,T.FloatType);map.needsUpdate=true;return map}
   const looks=(data:Uint16Array,n:number)=>{
     const map=new T.DataTexture(data,n,n,T.RGBAFormat,T.HalfFloatType)
@@ -51,7 +51,7 @@ export function addFellLand(scene:T.Scene,land:Land){
   const grid=new T.PlaneGeometry(1,1,SIDE,SIDE).rotateX(-Math.PI/2).translate(.5,0,.5),geometry=new T.InstancedBufferGeometry()
   geometry.setIndex(grid.index);geometry.setAttribute('position',grid.attributes.position);geometry.setAttribute('normal',grid.attributes.normal)
   const squares=new T.InstancedBufferAttribute(new Float32Array(3*MOST),3);squares.setUsage(T.DynamicDrawUsage)
-  geometry.setAttribute('square',squares)
+  geometry.setAttribute('square',squares);geometry.instanceCount=1
   // How far a square reaches before the next size takes over, for each metre of its size, and how high the camera is over the ground.
   const reach=uniform(2.6).setGroup(renderGroup),aloft=uniform(0).setGroup(renderGroup)
   const material=new T.MeshStandardNodeMaterial({roughness:1})

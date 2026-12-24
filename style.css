@@ -324,7 +324,7 @@ dialog button{min-height:42px;padding:8px 12px;border-radius:8px;line-height:1.1
 #replay,#replayOld{font-size:13px}
 dialog .row{font-size:14px}
 dialog fieldset.row{padding:4px 0}
-dialog .choice,#volume{width:172px}
+dialog .choice,#volume{width:172px}#map #place{width:auto}
 #description{grid-area:3/2/auto/-1;place-self:end center;position:relative;margin:0 60px var(--b) 14px;max-width:100%;padding:6px 14px;border-radius:9px;background:var(--glass);font-size:14px;line-height:1.4;color:var(--accent);text-align:center;pointer-events:none}
 #secrets{margin:0;padding:10px 0;font-size:12px;line-height:1.4;font-weight:600;color:#b1bac1}
 dialog summary{display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-weight:800;list-style:none;-webkit-tap-highlight-color:transparent}
@@ -339,7 +339,8 @@ dialog summary:hover,details[open]>summary{color:var(--accent)}
 #credits footer{position:absolute;right:0;bottom:40px;width:min(440px,calc(100vw - 2*var(--gap)));padding:14px 16px;background:#0b1124f2;border:var(--line);border-radius:14px}
 .card{position:relative;display:grid;gap:8px;padding:14px;background:var(--glass);border:var(--line);border-radius:14px;box-shadow:0 6px 24px #0006;backdrop-filter:blur(10px)}
 .go{grid-area:1/1;grid-template-columns:1fr 1fr;margin:var(--t) 0 0 var(--l)}
-.go :is(#town,#resume){grid-column:1/-1}
+.go :is(#town,#place,#resume){grid-column:1/-1}
+#place{margin:0;border:0}
 .race{grid-area:3/1;margin:0 0 var(--b) var(--l);padding-bottom:8px}
 .tools{grid-area:1/3;position:relative;display:flex;gap:8px;align-self:start;margin:var(--t) var(--r) 0 0}
 .tools>.row{min-height:0;border:0;padding:0}

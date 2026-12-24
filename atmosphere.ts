@@ -1,11 +1,12 @@
 import * as T from 'three/webgpu'
 import { acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, distance, dot, exp, float, floor, fwidth, fract, hash as scatter, instanceIndex, length, max, mix, mod, normalize, normalWorldGeometry, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { clock, daylight, passTime, share, skylight } from './daytime.js'
+import { onFell } from './fell.js'
 import { graphics } from './graphics.js'
 import { passSeason, snow, winter } from './season.js'
 import { filming, onward, wind as windOn } from './timelapse.js'
 import { airlight } from './lights.js'
-import { air, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, snowing, wet, wind as blow } from './weather.js'
+import { air, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, sea, snowing, wet, wind as blow } from './weather.js'
 
 // What each season's weather goes through. Clear skies are listed twice in summer, to come round twice as often.
 const COLD = ['clear', 'snow', 'blizzard', 'fog'] as const, WARM = ['clear', 'breeze', 'clear', 'rain', 'storm', 'mist'] as const
@@ -18,16 +19,18 @@ type WeatherScalars = {
   sway: number; cloudFloor: number; stars: number; aurora: number; cloudAlpha: number; rain: number; mist: number
   // How much of the sky heaped clouds take, 1 all of it, and how dark their bellies are.
   pile: number; gloom: number
+  // The haze on the fell, where one sees 20 km in clear weather, and how thickly clouds lie below its tops.
+  open: number; sea: number
 }
 type WeatherPreset = WeatherScalars & { horizon: number; moon: number; sky: number; ground: number }
 type WeatherState = WeatherScalars & WeatherColors
 // Fog densities keep the road ahead legible beyond 60 m even in the thickest states
 // (at 60 m, FogExp2 .0115 retains 62% contrast and .0135 retains 52%).
 const PRESETS: Record<Cold, WeatherPreset> = {
-  clear:    { fog: .0046, horizon: 0x314e73, moon: 0xa4cbff, sky: 0x8bb2ff, ground: 0x7687ac, sunI: 1.18, fillI: .68, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .68, stars: 1.15, aurora: 1,   cloudAlpha: .55, rain: 0, mist: 0, pile: 0, gloom: 0 },
-  snow:     { fog: .0062, horizon: 0x3b587c, moon: 0x9cc3ff, sky: 0x8fb3ff, ground: 0x7d8cb0, sunI: 1.12, fillI: .72, snow: .56, snowSize: .065, fall: 1.1, wind: 1.3, sway: 1,   cloudFloor: .45, stars: 1,    aurora: .52, cloudAlpha: .78, rain: 0, mist: 0, pile: 0, gloom: 0 },
-  blizzard: { fog: .0115, horizon: 0x3f536e, moon: 0x8ba7cf, sky: 0x8a9eb9, ground: 0x7c8aa3, sunI: .78,  fillI: .80, snow: 1,   snowSize: .082, fall: 2.9, wind: 4.2, sway: 2.4, cloudFloor: .16, stars: 0,    aurora: 0,   cloudAlpha: .94, rain: 0, mist: 0, pile: 1, gloom: .3 },
-  fog:      { fog: .0135, horizon: 0x485f7c, moon: 0x93b0d4, sky: 0x94a8c4, ground: 0x8493aa, sunI: .74,  fillI: .84, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .26, stars: .08,  aurora: 0,   cloudAlpha: .92, rain: 0, mist: 0, pile: 0, gloom: 0 },
+  clear:    { fog: .0046, horizon: 0x314e73, moon: 0xa4cbff, sky: 0x8bb2ff, ground: 0x7687ac, sunI: 1.18, fillI: .68, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .68, stars: 1.15, aurora: 1,   cloudAlpha: .55, rain: 0, mist: 0, pile: 0, gloom: 0, open: .000036, sea: 0 },
+  snow:     { fog: .0062, horizon: 0x3b587c, moon: 0x9cc3ff, sky: 0x8fb3ff, ground: 0x7d8cb0, sunI: 1.12, fillI: .72, snow: .56, snowSize: .065, fall: 1.1, wind: 1.3, sway: 1,   cloudFloor: .45, stars: 1,    aurora: .52, cloudAlpha: .78, rain: 0, mist: 0, pile: 0, gloom: 0, open: .0009, sea: 0 },
+  blizzard: { fog: .0115, horizon: 0x3f536e, moon: 0x8ba7cf, sky: 0x8a9eb9, ground: 0x7c8aa3, sunI: .78,  fillI: .80, snow: 1,   snowSize: .082, fall: 2.9, wind: 4.2, sway: 2.4, cloudFloor: .16, stars: 0,    aurora: 0,   cloudAlpha: .94, rain: 0, mist: 0, pile: 1, gloom: .3, open: .0062, sea: 0 },
+  fog:      { fog: .0135, horizon: 0x485f7c, moon: 0x93b0d4, sky: 0x94a8c4, ground: 0x8493aa, sunI: .74,  fillI: .84, snow: 0,   snowSize: .065, fall: .9,  wind: .4,  sway: 1,   cloudFloor: .26, stars: .08,  aurora: 0,   cloudAlpha: .92, rain: 0, mist: 0, pile: 0, gloom: 0, open: .00012, sea: 1 },
 }
 // The same weather by day: "moon" is the sun, "sky" also the colour overhead, and "stars" how clearly the sun shows.
 const DAY: Record<Cold, WeatherPreset> = {
@@ -420,7 +423,9 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     fog.color.copy(now.horizon)
     // Bad weather lies low: from up in the air the land shows through it.
     // Haze covers the edge of a short view.
-    fog.density = Math.max(graphics.view === 'short' ? .0065 : 0, T.MathUtils.lerp(now.fog, Math.min(now.fog, .003), .8 * T.MathUtils.smoothstep(camera.position.y, 50, 140)))
+    const { x, y, z } = camera.position
+    fog.density = onFell(x, z) ? now.open : Math.max(graphics.view === 'short' ? .0065 : 0, T.MathUtils.lerp(now.fog, Math.min(now.fog, .003), .8 * T.MathUtils.smoothstep(y, 50, 140)))
+    sea.value = now.sea
     // One light is moon and sun. It is dark while neither is up.
     const risen = clock > .27 && clock < 2.4, lamp = risen ? bright : dark
     offset.copy(risen ? sunny : moonAt)

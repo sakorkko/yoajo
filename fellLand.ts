@@ -1,0 +1,112 @@
+import * as T from 'three/webgpu'
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,float,floor,fract,int,ivec2,mix,positionGeometry,positionWorld,renderGroup,smoothstep,texture,textureLoad,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
+import {CELL,EDGE,FAR,NEAR,PLOUGHED,RIM,WIDE,fell,fellHeight,type Land} from './fell.js'
+import {graphics} from './graphics.js'
+import {white} from './season.js'
+import {noiseAt} from './weather.js'
+
+// The fell's ground and all the land one sees from its tops, 41 km across, as one instanced square of SIDE by SIDE cells. Each frame it is
+// laid out anew: the smallest squares, with cells of 2 m, lie round the camera and each next size is twice as large, twice as far.
+// The corners read their height from the land's splines, and on its way outwards a square's grid melts into the next size's, so
+// nothing pops or cracks. No mesh is ever built.
+const SIDE=32,SMALL=64,ROOT=8192,LEVELS=8,MOST=1400
+
+export type FellLand=ReturnType<typeof addFellLand>
+/** Adds the land, hidden. `update` lays it out for a camera; call it before each drawing on the fell. */
+export function addFellLand(scene:T.Scene,land:Land){
+  const heights=(data:Float32Array,n:number)=>{const map=new T.DataTexture(data,n,n,T.RedFormat,T.FloatType);map.needsUpdate=true;return map}
+  const looks=(data:Uint16Array,n:number)=>{
+    const map=new T.DataTexture(data,n,n,T.RGBAFormat,T.HalfFloatType)
+    map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.anisotropy=8;map.needsUpdate=true
+    return map
+  }
+  const near=heights(land.near,NEAR),wide=heights(land.wide,WIDE),nearLook=looks(land.nearLook,NEAR),wideLook=looks(land.wideLook,WIDE)
+  const ploughed=new T.DataTexture(land.roads,PLOUGHED.w,PLOUGHED.h,T.RedFormat);ploughed.magFilter=ploughed.minFilter=T.LinearFilter;ploughed.needsUpdate=true
+  /** Where a place lies among the posts of the near and the far land. */
+  const closeBy=(p:T.Node<'vec2'>)=>p.sub(vec2(fell.x,fell.z)).div(CELL).add(RIM),farOff=(p:T.Node<'vec2'>)=>p.sub(vec2(FAR.x,FAR.z)).div(10*CELL)
+  const within=(at:T.Node<'vec2'>)=>at.x.greaterThan(2).and(at.y.greaterThan(2)).and(at.x.lessThan(NEAR-3)).and(at.y.lessThan(NEAR-3))
+  // As fellHeight in fell.ts.
+  const spline=(map:T.Texture,n:number,at:T.Node<'vec2'>)=>{
+    const u=at.clamp(1,n-3).toVar(),i=ivec2(floor(u)).toVar(),s=fract(u).toVar(),r=s.oneMinus().toVar()
+    const a=r.mul(r).mul(r).div(6).toVar(),d=s.mul(s).mul(s).div(6).toVar(),b=float(2/3).sub(s.mul(s).mul(s.negate().add(2)).div(2)).toVar(),c=a.add(b).add(d).oneMinus().toVar()
+    const row=(j:number)=>([a.x,b.x,c.x,d.x] as const).map((w,k)=>textureLoad(map,i.add(ivec2(k-1,j-1)),int(0)).r.mul(w)).reduce((sum,v)=>sum.add(v))
+    return ([a.y,b.y,c.y,d.y] as const).map((w,j)=>row(j).mul(w)).reduce((sum,v)=>sum.add(v))
+  }
+  const height=Fn(([p]:[T.Node<'vec2'>])=>{
+    const y=float(0).toVar(),at=closeBy(p)
+    If(within(at),()=>{y.assign(spline(near,NEAR,at))}).Else(()=>{y.assign(spline(wide,WIDE,farOff(p)))})
+    return y
+  })
+  /** The land's slope to the east and the south, its wind and its woods at a place. */
+  const lookAt=(p:T.Node<'vec2'>)=>{
+    const at=closeBy(p)
+    return within(at).select(texture(nearLook,at.add(.5).div(NEAR)),texture(wideLook,farOff(p).add(.5).div(WIDE)))
+  }
+  const roadAt=(p:T.Node<'vec2'>)=>{
+    const at=p.sub(vec2(PLOUGHED.x,PLOUGHED.z)).add(.5).div(vec2(PLOUGHED.w,PLOUGHED.h))
+    return at.x.greaterThan(0).and(at.y.greaterThan(0)).and(at.x.lessThan(1)).and(at.y.lessThan(1)).select(texture(ploughed,at).level(float(0)).r.mul(255).sub(128).div(16),float(8))
+  }
+
+  // The squares: corner and size.
+  const grid=new T.PlaneGeometry(1,1,SIDE,SIDE).rotateX(-Math.PI/2).translate(.5,0,.5),geometry=new T.InstancedBufferGeometry()
+  geometry.setIndex(grid.index);geometry.setAttribute('position',grid.attributes.position);geometry.setAttribute('normal',grid.attributes.normal)
+  const squares=new T.InstancedBufferAttribute(new Float32Array(3*MOST),3);squares.setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute('square',squares)
+  // How far a square reaches before the next size takes over, for each metre of its size, and how high the camera is over the ground.
+  const reach=uniform(2.6).setGroup(renderGroup),aloft=uniform(0).setGroup(renderGroup)
+  const material=new T.MeshStandardNodeMaterial({roughness:1})
+  material.positionNode=Fn(()=>{
+    const square=attribute<'vec3'>('square','vec3'),post=positionGeometry.xz.mul(SIDE).round().toVar(),p=square.xy.add(post.mul(square.z.div(SIDE))).toVar()
+    const away=vec3(p.x.sub(cameraPosition.x),aloft,p.y.sub(cameraPosition.z)).length(),melt=smoothstep(.72,.96,away.div(square.z.mul(reach)))
+    p.subAssign(fract(post.mul(.5)).mul(2).mul(melt).mul(square.z.div(SIDE)))
+    return vec3(p.x,height(p),p.y)
+  })()
+
+  const p=positionWorld.xz,look=lookAt(p).toVar(),away=positionWorld.sub(cameraPosition).length(),wind=look.z,woods=look.w
+  const steep=look.xy.length()
+  // Wind-packed snow lies in ripples and ridges along the wind, and soft snow in low, round heaps.
+  const ridges=(q:T.Node<'vec2'>)=>noiseAt(q.mul(vec2(.28,1.1))).mul(.12).add(noiseAt(q.mul(vec2(1.3,3.7)).add(9)).mul(.035)),heaps=(q:T.Node<'vec2'>)=>noiseAt(q.mul(.16)).mul(.34)
+  const relief=(q:T.Node<'vec2'>)=>mix(heaps(q),ridges(q),wind),gap=.22
+  const here=relief(p),bump=vec2(relief(p.add(vec2(gap,0))).sub(here),relief(p.add(vec2(0,gap))).sub(here)).div(gap).mul(smoothstep(160,20,away))
+  const road=varying(roadAt(p)),paved=smoothstep(.3,-.3,road)
+  const slope=look.xy.add(bump.mul(paved.oneMinus()))
+  material.normalNode=cameraViewMatrix.mul(vec4(vec3(slope.x.negate(),1,slope.y.negate()).normalize(),0)).xyz.normalize()
+  // Rock shows on steep faces, and stones and heath where the wind keeps the tops clean.
+  const rough=noiseAt(p.mul(.09)).mul(.5).add(noiseAt(p.mul(.43)).mul(.3)).add(noiseAt(p.mul(2.1)).mul(.2))
+  const rock=smoothstep(.62,.95,steep.add(rough.sub(.5).mul(.55))),bare=smoothstep(.66,.8,rough.add(wind.sub(1).mul(.35))).mul(wind).mul(.85)
+  const stone=mix(vec3(.105,.1,.098),vec3(.21,.2,.19),noiseAt(p.mul(1.7))),heath=mix(vec3(.12,.095,.065),stone,noiseAt(p.mul(.7)))
+  // Far away the woods are a colour of the ground.
+  const speck=mix(noiseAt(p.mul(.19)),float(.5),smoothstep(300,1500,away)),forest=woods.mul(1.5).mul(speck.mul(.9).add(.55)).clamp(0,.86)
+  const snowy=mix(white.mul(mix(1,.95,wind)),stone,rock)
+  const lane=white.mul(mix(.62,.8,noiseAt(p.mul(vec2(1.7,.6)))))
+  material.colorNode=mix(mix(mix(snowy,heath,bare),vec3(.075,.095,.1),forest),lane,paved)
+  const mesh=new T.Mesh(geometry,material)
+  // It leaves out what is out of view by itself.
+  mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.visible=false
+  scene.add(mesh)
+
+  const view=new T.Frustum(),into=new T.Matrix4(),box=new T.Box3()
+  let count=0
+  function lay(x:number,z:number,size:number,eye:T.Vector3){
+    box.min.set(x,-240,z);box.max.set(x+size,415,z+size)
+    if(!view.intersectsBox(box))return
+    const dx=Math.max(0,x-eye.x,eye.x-x-size),dz=Math.max(0,z-eye.z,eye.z-z-size),half=size/2
+    if(size>SMALL&&Math.hypot(dx,dz,aloft.value)<half*reach.value)for(const [a,b] of [[0,0],[half,0],[0,half],[half,half]])lay(x+a,z+b,half,eye)
+    else if(count<MOST){squares.setXYZ(count++,x,z,size)}
+  }
+  return {
+    mesh,height,lookAt,roadAt,
+    update(camera:T.PerspectiveCamera){
+      const {position:eye}=camera
+      reach.value=graphics.view==='short'?1.7:2.6
+      aloft.value=Math.max(0,eye.y-fellHeight(eye.x,eye.z))
+      camera.updateMatrixWorld()
+      view.setFromProjectionMatrix(into.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),T.WebGPUCoordinateSystem,camera.reversedDepth)
+      count=0
+      for(let i=0;i<5;i++)for(let j=0;j<5;j++)lay(fell.x+fell.w/2+(i-2.5)*ROOT,fell.z+fell.h/2+(j-2.5)*ROOT,ROOT,eye)
+      geometry.instanceCount=count
+      squares.clearUpdateRanges();squares.addUpdateRange(0,3*count);squares.needsUpdate=true
+      return count
+    },
+  }
+}

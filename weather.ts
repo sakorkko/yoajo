@@ -12,6 +12,8 @@ export const snowing=uniform(0).setGroup(renderGroup)
 export const wet=uniform(0).setGroup(renderGroup)
 /** Mist lying low over water and fields. */
 export const mist=uniform(0).setGroup(renderGroup)
+/** How thickly clouds lie on the lowland round the fell, below its tops. */
+export const sea={value:0}
 /** How brightly lightning lights the land right now. */
 export const flash=uniform(0).setGroup(renderGroup)
 /** Towards the lightning that lights the clouds. */

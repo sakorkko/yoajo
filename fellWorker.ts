@@ -1,0 +1,96 @@
+import {CELL,EDGE,NEAR,PLOUGHED,WIDE,fellRoads,fellYards,type Land} from './fell.js'
+
+// Unpacks the fell's land away from the page's thread, which would stop for it. public/fell.bin is gzipped: the heights near by and far
+// away, each the step from what its neighbours to the west and north foretell, low bytes first and then the high ones, and the tree cover
+// of both, each cell the step from the one to its west.
+const post=postMessage as (land:Land,moved:Transferable[])=>void
+const smoothstep=(x:number,a:number,b:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
+// To the 16 bits of a half float.
+const float=new Float32Array(1),bits=new Uint32Array(float.buffer)
+function half(v:number){
+  float[0]=v
+  const b=bits[0],e=(b>>>23&255)-112
+  return b>>>16&0x8000|(e<=0?0:e<<10|b>>>13&1023)
+}
+async function unpack(){
+  const packed=await fetch(new URL('./fell.bin',location.origin+base))
+  if(!packed.ok)throw Error('fell.bin '+packed.status)
+  const bytes=new Uint8Array(await new Response(packed.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+  let at=0
+  function heights(n:number,unit:number){
+    const steps=new Int32Array(n*n),out=new Float32Array(n*n)
+    for(let k=0;k<n*n;k++){
+      const step=(bytes[at+k]|bytes[at+n*n+k]<<8)<<16>>16,west=k%n?steps[k-1]:0,north=k>=n?steps[k-n]:0
+      steps[k]=step+(k>=n&&k%n?west+north-steps[k-n-1]:west+north)
+      out[k]=steps[k]*unit
+    }
+    at+=2*n*n
+    return out
+  }
+  function cover(n:number){
+    const out=new Uint8Array(n*n)
+    for(let k=0;k<n*n;k++)out[k]=bytes[at+k]+(k%n?out[k-1]:0)
+    at+=n*n
+    return out
+  }
+  const near=heights(NEAR,.1),wide=heights(WIDE,.5),nearWoods=cover(EDGE),wideWoods=cover(WIDE)
+  // The splines' slope and height at a post.
+  const slopes=(from:Float32Array,n:number,cell:number,k:number,j:number)=>{
+    const a=j?k-n:k,b=j<n-1?k+n:k,i=k%n,w=i?1:0,e=i<n-1?1:0
+    const dx=(from[a+e]-from[a-w]+4*(from[k+e]-from[k-w])+from[b+e]-from[b-w])/(12*cell),dz=(from[b-w]-from[a-w]+4*(from[b]-from[a])+from[b+e]-from[a+e])/(12*cell)
+    return [dx,dz] as const
+  }
+  // How bare the wind blows a place: the tops and edges that stand over what is round them, above the woods.
+  const coarse=new Float32Array(EDGE*EDGE)
+  for(let j=0;j<EDGE;j++)for(let i=0;i<EDGE;i++)coarse[j*EDGE+i]=near[4*j*NEAR+4*i]
+  const blur=(from:Float32Array,r:number)=>{
+    for(const [along,over] of [[1,EDGE],[EDGE,1]]){
+      const out=new Float32Array(from.length)
+      for(let line=0;line<EDGE;line++){
+        const p=(i:number)=>from[line*over+Math.min(EDGE-1,Math.max(0,i))*along]
+        let sum=0
+        for(let i=-r;i<=r;i++)sum+=p(i)
+        for(let i=0;i<EDGE;i++){out[line*over+i*along]=sum/(2*r+1);sum+=p(i+r+1)-p(i-r)}
+      }
+      from=out
+    }
+    return from
+  }
+  const local=blur(blur(coarse,2),2),broad=blur(blur(coarse,9),9),wind=new Float32Array(EDGE*EDGE)
+  for(let k=0;k<wind.length;k++)wind[k]=smoothstep(coarse[k]+(coarse[k]-local[k])*20+(coarse[k]-broad[k])*4,110,330)*(1-smoothstep(nearWoods[k],2,8))
+  const between=(from:ArrayLike<number>,u:number,v:number)=>{
+    const i=Math.min(EDGE-2,Math.floor(u)),j=Math.min(EDGE-2,Math.floor(v)),s=u-i,t=v-j,k=j*EDGE+i
+    return (from[k]*(1-s)+from[k+1]*s)*(1-t)+(from[k+EDGE]*(1-s)+from[k+EDGE+1]*s)*t
+  }
+  // What the shaders read: the slope towards the east and the south, the wind and the woods, 0 to 1.
+  const nearLook=new Uint16Array(4*NEAR*NEAR),wideLook=new Uint16Array(4*WIDE*WIDE)
+  for(let j=0,k=0;j<NEAR;j++)for(let i=0;i<NEAR;i++,k++){
+    const [dx,dz]=slopes(near,NEAR,CELL,k,j)
+    nearLook[4*k]=half(dx);nearLook[4*k+1]=half(dz);nearLook[4*k+2]=half(between(wind,i/4,j/4));nearLook[4*k+3]=half(between(nearWoods,i/4,j/4)*.04)
+  }
+  for(let j=0,k=0;j<WIDE;j++)for(let i=0;i<WIDE;i++,k++){
+    const [dx,dz]=slopes(wide,WIDE,10*CELL,k,j),woods=wideWoods[k]*.1
+    wideLook[4*k]=half(dx);wideLook[4*k+1]=half(dz);wideLook[4*k+2]=half(smoothstep(wide[k],130,300)*(1-smoothstep(woods,.05,.2)));wideLook[4*k+3]=half(woods)
+  }
+  const {x,z,w,h}=PLOUGHED,roads=new Uint8Array(w*h),edge=(ax:number,az:number,[a,b]:readonly number[],[c,d]:readonly number[])=>{
+    const t=Math.min(1,Math.max(0,((ax-a)*(c-a)+(az-b)*(d-b))/((c-a)**2+(d-b)**2)))
+    return Math.hypot(ax-a-t*(c-a),az-b-t*(d-b))
+  }
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    let away=8
+    for(const {half,line} of fellRoads)for(let n=1;n<line.length;n++)away=Math.min(away,edge(x+i,z+j,line[n-1],line[n])-half)
+    for(const yard of fellYards){
+      let inside=false,d=Infinity
+      yard.forEach((b,n)=>{
+        const a=yard.at(n-1)!
+        if(a[1]>z+j!==b[1]>z+j&&x+i<a[0]+(z+j-a[1])*(b[0]-a[0])/(b[1]-a[1]))inside=!inside
+        d=Math.min(d,edge(x+i,z+j,a,b))
+      })
+      away=Math.min(away,inside?-d:d)
+    }
+    roads[j*w+i]=Math.min(255,Math.max(0,128+16*away))
+  }
+  post({near,wide,wind,woods:nearWoods,nearLook,wideLook,roads},[roads.buffer,near.buffer,wide.buffer,wind.buffer,nearWoods.buffer,nearLook.buffer,wideLook.buffer])
+}
+let base=''
+onmessage=({data}:MessageEvent<string>)=>{base=data;unpack().catch(error=>setTimeout(()=>{throw error}))}

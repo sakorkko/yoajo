@@ -3,6 +3,7 @@ import {Vector3, MathUtils} from 'three/webgpu'
 import {point,routeStart,section,length} from './stage.js'
 import town from './town.js'
 import {causeway,laneOffset,roads,type Profile} from './roads.js'
+import {fellRoads} from './fell.js'
 import {coast,rides,type Crash,type Input,type Ride} from './rides.js'
 import type {Spec} from './pro.js'
 // main.ts takes these from here, so that an edit to rides.ts swaps in live with this module.
@@ -20,7 +21,7 @@ const segments:Segment[]=[]
 const ends=new Map<Path2D,string>()
 function connect(x:number,z:number,u:number,v:number,name:string,{half,shoulder,verge,tint}:Profile,main=false){
   const dx=u-x,dz=v-z,d=dx*dx+dz*dz
-  if(!d||d>500**2||!inside(x,z)||!inside(u,v))return
+  if(!d||d>500**2)return
   const path=main?mainRoad:network
   if(ends.get(path)!==`${x},${z}`)path.moveTo(x,z)
   path.lineTo(u,v);ends.set(path,`${u},${v}`)
@@ -34,8 +35,9 @@ connect(...town.bridge[0] as [number,number],...town.bridge[1] as [number,number
 for(const {kind,name,coords,profile} of roads){
   // The roundabout's north legs lie under the route, which is connected already.
   if(kind==='cycleway'||kind==='footway'||kind==='service'&&!name||name&&profile.rank>8)continue
-  for(let i=1;i<coords.length;i++)connect(...coords[i-1],...coords[i],name||'Keskusta',profile)
+  for(let i=1;i<coords.length;i++)if(inside(...coords[i-1])&&inside(...coords[i]))connect(...coords[i-1],...coords[i],name||'Keskusta',profile)
 }
+for(const {name,half,line} of fellRoads)for(let i=1;i<line.length;i++)connect(...line[i-1],...line[i],name,{...causeway,half})
 
 // The closest point can switch streets at any junction, regardless of heading.
 export function nearest(x:number,z:number){

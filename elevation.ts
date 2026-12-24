@@ -2,6 +2,8 @@ import town from './town.js'
 import { lines } from './roads.js'
 import { cutting } from './ditches.js'
 import { detail } from './detail.js'
+import { fellHeight, onFell } from './fell.js'
+import { drop } from './levels.js'
 import { smooth } from './smooth.js'
 import { basinCut } from './pier.js'
 import { shoreOf } from './shore.js'
@@ -605,6 +607,7 @@ function bilinear(grid: Float32Array, x: number, z: number) {
 
 // Returns metres above the N2000 datum in stage coordinates, with the roads graded into the terrain.
 export function altitude(x: number, z: number) {
+  if (onFell(x, z)) return fellHeight(x, z) + drop.land
   const share = handover(x, z)
   return (share === 1 ? stripAltitude(x, z) : share ? townAltitude(x, z) * (1 - share) + stripAltitude(x, z) * share : townAltitude(x, z)) - cutting(x, z)
 }

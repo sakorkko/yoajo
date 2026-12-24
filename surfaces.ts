@@ -1,6 +1,7 @@
 import town from './town.js'
 import {landmarks,modelAt,roofHeights,roofs} from './landmarks.js'
 import {altitude,culvert} from './elevation.js'
+import {fellReady,fellRoads,fellYards,onFell} from './fell.js'
 import {drop} from './levels.js'
 import {at,bankHeight,lotLevel,outlines} from './sideroads.js'
 import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,pathEdge,island,islands,ring,arms,polar,splitterOutline,mainBankHeight} from './stage.js'
@@ -27,7 +28,7 @@ export const region={x:-1400,z:-2700,w:4100,h:4580}
 export const world={x:-2600,z:-11300,w:20200,h:20200*region.h/region.w}
 export const open=[{...region,h:4100},{...region,x:-700,w:760}]
 /** Whether one can go there, `edge` metres or more from where the open land ends. */
-export const inside=(x:number,z:number,edge=0)=>open.some(b=>x>=b.x+edge&&x<b.x+b.w-edge&&z>=b.z+edge&&z<b.z+b.h-edge)||onStrip(x,z,edge)
+export const inside=(x:number,z:number,edge=0)=>open.some(b=>x>=b.x+edge&&x<b.x+b.w-edge&&z>=b.z+edge&&z<b.z+b.h-edge)||onStrip(x,z,edge)||winter&&fellReady()&&onFell(x,z,edge)
 const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255,built=256
 const frozen=(type:number)=>type===ice||type===streamIce
 // Water is solid all the way up, unlike what is `built`, which one can be above. The town's own has some green in it.
@@ -191,6 +192,8 @@ for(const deck of pierWalkable)mark(deck,pavement)
 for(const [line,height] of sportsFences)fence(line,height,.6)
 fence(turfNet,6.5,.6)
 for(const line of sawmillFences)fence(line,2.1,.3)
+for(const {line,half} of fellRoads)mark(line,pavement,2*half)
+for(const yard of fellYards)mark(yard,pavement)
 for(const [outline,height] of [...sportsSolids,...sawmillSolids])raise(outline,height)
 // Green marks freezable water under roads. Blue distinguishes the higher
 // stream (128) from the river (0).
@@ -307,6 +310,7 @@ export function piled(x:number,z:number,base:number){
 // Cars plough through the winter snowbanks; only snowmobiles and walkers ride up them (banks=true).
 // Street furniture passes banks=false, because it stays when the banks melt.
 export function groundHeight(x:number,z:number,y?:number,banks=true){
+  if(onFell(x,z))return altitude(x,z)-drop.land
   const type=surface(x,z,y)
   if(type===streamIce)return streamY
   const r=Math.hypot(x-ring.x,z-ring.z)

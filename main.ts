@@ -34,6 +34,8 @@ import {focusOn} from './focus.js'
 import {createPicture} from './picture.js'
 import {createGraphicsScreen} from './graphicsScreen.js'
 import {nearby} from './nearby.js'
+import {fellReady,loadFell,onFell} from './fell.js'
+import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
 import type {RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
@@ -234,10 +236,19 @@ const reflections=createMirror(renderer,scene,camera,sky.sun,(at,up)=>{
   at.set(x,mirrorY,z)
   return river
 })
+// How far one sees on the fell, in metres.
+const HORIZON=45000
 const picture=createPicture(renderer,scene,camera,reflections)
 /** How much room someone on foot takes, for the focus. */
 const WALKER={w:.4,nose:.4,tail:.4,tall:1.9}
+// The fell, the second place one can go to. Its land, its woods and its buildings are built when one first goes there.
+let fellLand:FellLand|undefined,fellOpens:Promise<void>|undefined
+const openFell=()=>fellOpens??=Promise.all([loadFell(),import('./fellLand.js')]).then(([land,{addFellLand}])=>{fellLand=addFellLand(scene,land)}).catch(error=>{fellOpens=undefined;throw error})
 function draw(){
+  const {x,z}=v.pos,high=onFell(x,z)&&!!fellLand,far=high?HORIZON:sight()
+  if(fellLand)fellLand.mesh.visible=high
+  if(high)fellLand!.update(camera)
+  if(!arrival.on&&camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
   const eye=arrival.on?v.pos:camera.position,pace=arrival.held?8:arrival.on?1:Infinity
   const settled=attachNear(eye,pace)
@@ -651,7 +662,8 @@ await ensureRide(garageRides[startName],false)
 fromGarage(startName)
 // Later ones start where the vehicle was left, or on the nearest road if it can't stand there now.
 const left=JSON.parse(localStorage.getItem('yoajo.place')??'null') as {x:number,y:number,z:number,angle:number}|null
-if(left){
+if(left&&winter&&onFell(left.x,left.z))await openFell().catch(console.error)
+if(left&&(fellReady()||!onFell(left.x,left.z))){
   const {x,y,z,angle}=left
   place(x,z,Math.cos(angle-nearest(x,z).street.angle)<0)
   const ground=groundHeight(x,z,y)

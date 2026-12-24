@@ -1467,12 +1467,13 @@ await within(15000,'trains',trains.then(drawn=>{drawTrains=drawn}))
 const putBack=showAll(!phone)
 // three.js waits for the next picture after every 8 ms of this, but not on a page that nobody sees. Here only the bar moves, which finds time anyway.
 Object.defineProperty(document,'hidden',{value:true,configurable:true})
-await picture.compile(reached)
+// What takes longer than this goes on being made while the game runs.
+const late=!await within(45000,'warming',picture.compile(reached).then(()=>true))
 Reflect.deleteProperty(document,'hidden')
 const speedPicture=createSpeedPicture(renderer,(eye,w,h)=>{woods.see(eye);return picture.beside(eye,w,h)},sky.sun),keepShot=createAlbum()
 await loaded('drawing')
 // The second drawing has the shadows' pipelines. Each waits for the graphics card, which Safari gives up if it is kept busy for seconds.
-await drawAhead(share=>reached(share*.5))
+await within(15000,'shadows',drawAhead(share=>reached(share*.5)))
 await within(5000,'first picture',pipelines.drawn())
 picture.draw()
 await within(5000,'second picture',pipelines.drawn())
@@ -1492,7 +1493,7 @@ async function warmRest(){
   const putBack=showAll(),made=picture.compile();putBack()
   await made
 }
-if(phone){
+if(phone||late){
   // What comes into sight before its pipeline is there, or casts its first shadow, is left out for a moment, since making it at once would stop the game.
   backend.createRenderPipeline=(o,made)=>makeNow(o,made??(o.scene===scene?[]:null))
 }

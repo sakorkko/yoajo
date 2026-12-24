@@ -104,7 +104,7 @@ import {createRain} from './rain.js'
 import {createSpray} from './spray.js'
 import * as driving from './driving.js'
 import {body as felt} from './pro.js'
-import './tuning.js'
+import {turnTuner} from './tuning.js'
 import {createPerson} from './personModel.js'
 import {canExitCar,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest,pull,clearing}=driving
@@ -670,6 +670,7 @@ function stepPolice(dt:number,crossing:readonly {x:number,z:number}[]){
 connect({plants})
 const graphicsScreen=createGraphicsScreen(renderer)
 el('toGraphics').onclick=()=>mode.show('graphics')
+el('tuning').onclick=()=>{if(mode.open){mode.show();turnTuner(true)}else turnTuner()}
 function leaveGraphics(){mode.show('map');el('toGraphics').focus()}
 el('fromGraphics').onclick=leaveGraphics
 // Hides everything but the touch controls, for screenshots and night cruising. On touch screens a tap on the view brings it back.
@@ -1691,7 +1692,8 @@ function me(){
 }
 // A host that sleeps while nobody plays holds the first question until it is up, or turns it away.
 async function meet(server:string,tries:number){
-  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{scene,camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,playing:()=>!mode.open,setSeason,repicture,film})
+  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{scene,camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,ways:tracks.ways,
+    solid:()=>mode.open||walker.active||trial.target()||errand.busy||replaying||arrival.on||abduction.dead?undefined:v,playing:()=>!mode.open,setSeason,repicture,film})
   else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)
 }
 if(server){leaderboards(rideName);meet(server,5).catch(console.error)}

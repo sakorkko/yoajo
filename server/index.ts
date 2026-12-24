@@ -46,7 +46,7 @@ function hear(me:Member,data:Buffer,binary:boolean){
   me.left-=RATE/2
   if(!ask){me.left-=RATE;return}
   // The one who asked is told too: if two change the world at once, all end up with the one that came last.
-  if(ask.is==='world'){if(me.id){world=ask.world;tell(ask)};return}
+  if(ask.is==='world'){if(me.id&&world){world={...world,...ask.world};tell(ask)};return}
   if(ask.is==='chat'){if(me.id)tell({...ask,id:me.id});return}
   if(me.id)return
   // Whoever comes back takes their old place.

@@ -2,8 +2,9 @@ import * as T from 'three/webgpu'
 import {playableBus} from './bus.js'
 import {createCar,createTrike} from './car.js'
 import {fadeAll} from './daytime.js'
+import {bumper} from './bump.js'
 import {vehicle,type Vehicle} from './driving.js'
-import {follow} from './follow.js'
+import {LATE,follow} from './follow.js'
 import {sight} from './graphics.js'
 import {createHeli} from './heli.js'
 import {lampsAt} from './lights.js'
@@ -13,12 +14,14 @@ import {createPotkuri} from './potkuri.js'
 import type {Player as Joined,Pose} from './server/protocol.js'
 import type {RideModel} from './rideModel.js'
 import {rides,type CarName,type RideName} from './rides.js'
+import {winter} from './season.js'
 import {createSled} from './skidoo.js'
 import {createTractor} from './tractor.js'
+import type {trails} from './trails.js'
 import type {Guest} from './traffic.js'
 
-// The other players online, each in the model of their ride, with their name over it. They are only seen: nothing collides with them and
-// no light of theirs is in the scene, so their lamps glow and light the road as those of the traffic do.
+// The other players online, each in the model of their ride, with their name over it. The player runs into them (`bump.ts`), and they leave
+// tracks. No light of theirs is in the scene, so their lamps glow and light the road as those of the traffic do.
 
 type Lamps=Pick<Guest,'half'|'head'|'tail'>
 const car=(name:keyof typeof lampsAt):Lamps=>{const {head,tail}=lampsAt[name];return {half:tail[2],head,tail}}
@@ -36,9 +39,16 @@ export const tint=(id:number)=>TINTS[(id-1)%TINTS.length]
 /** What main.ts lends for it. */
 export type Stage={scene:T.Scene,camera:T.Camera,coaches:T.Group[],guests:Guest[],addBeam(to:T.Object3D,half:number):T.Object3D,
   /** Makes the pipelines of what is in the scene but hidden, while the game goes on. */
-  warmUp(group:T.Object3D):Promise<void>}
+  warmUp(group:T.Object3D):Promise<void>
+  ways:ReturnType<typeof trails>['ways']
+  /** The player's ride, while others can run into it. */
+  solid():Vehicle|undefined}
 
-export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
+// How near the others' tracks are pressed as they drive. What they leave farther off waits, in pieces of so many points a metre apart, until the camera comes there.
+const NEAR=200,PIECE=8,KEPT=4000
+type Piece={contacts:ReturnType<RideModel['contacts']>,ride:Vehicle['ride'],way:{x:number,y:number,z:number,angle:number,airborne:boolean}[]}
+
+export function others({scene,camera,coaches,guests,addBeam,warmUp,ways,solid}:Stage){
   const copy=async(name:ModelName)=>(await loadCar(name)).clone() as T.Group
   const workSled=async(brakes:T.Material)=>createSled(await copy('parked-snowmobile'),brakes,.5,0xffffff)
   const parked=(name:CarName)=>async(brakes:T.Material)=>createParkedCar(name,await copy(name),0xffffff,brakes)
@@ -64,7 +74,7 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
     holder.rotation.order='YXZ';holder.add(group)
     const beam=addBeam(holder,lamps[ride].half)
     fadeAll(holder)
-    const v:Vehicle={...vehicle,ride:rides[ride],pos:new T.Vector3(),clip:{left:0,right:0},crash:undefined,broken:false,pro:undefined,loose:undefined,road:undefined}
+    const v:Vehicle={...vehicle,ride:rides[ride],pos:new T.Vector3(),clip:{left:0,right:0},skid:0,crash:undefined,broken:false,pro:undefined,loose:undefined,road:undefined}
     beam.visible=group.visible=false
     scene.add(holder)
     return {ride,model,holder,beam,brakes,v,painted:-1,
@@ -99,7 +109,7 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
       texture.needsUpdate=true
     }}
   }
-  const newcomer=(name:string,plate:string,color:string)=>({name,plate,color,placed:false,track:follow(),label:label(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
+  const newcomer=(name:string,plate:string,color:string)=>({name,plate,color,placed:false,track:follow(),press:ways(),bump:bumper(),piece:undefined as Piece|undefined,label:label(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
   type Player=ReturnType<typeof newcomer>
   const players=new Map<number,Player>(),leaving=new Set<Player>()
 
@@ -118,8 +128,32 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
       p.guest={mesh:body.holder,angle:0,brake:0,...lamps[ride]}
     }).catch(console.error).finally(()=>{p.coming=false})
   }
+  let pieces:Piece[]=[]
+  /** Presses the tracks of a player into the snow, or notes where they went while they are far off. */
+  function leave(p:Player,{v,model}:Body,far:number,hand:boolean){
+    if(far<NEAR){p.piece=undefined;p.press(v,model.contacts(),hand);return}
+    if(!winter){p.piece=undefined;return}
+    const {x,y,z}=v.pos,last=p.piece?.way.at(-1),gone=last?Math.hypot(x-last.x,z-last.z):Infinity,here={x,y,z,angle:v.angle,airborne:v.airborne}
+    if(gone<1)return
+    if(!p.piece||gone>8||p.piece.ride!==v.ride)p.piece={contacts:model.contacts(),ride:v.ride,way:[here]}
+    else if(p.piece.way.push(here)>PIECE){
+      pieces.push(p.piece);p.piece={...p.piece,way:[here]}
+      if(pieces.length>KEPT)pieces.shift()
+    }
+  }
+  const ghost:Vehicle={...vehicle,pos:new T.Vector3(),clip:{left:0,right:0},lift:0,skid:0}
+  /** Presses one of the pieces that the camera has come to: a few milliseconds of work. */
+  function catchUp(){
+    if(!winter)pieces=[]
+    const {x,z}=camera.position,i=pieces.findIndex(({way:[at]})=>Math.hypot(at.x-x,at.z-z)<NEAR)
+    if(i<0)return
+    const [{contacts,ride,way}]=pieces.splice(i,1),press=ways()
+    ghost.ride=ride
+    for(const {x,y,z,angle,airborne} of way){ghost.pos.set(x,y,z);ghost.angle=angle;ghost.airborne=airborne;press(ghost,contacts,false,[],true)}
+  }
   function show(p:Player,dt:number,now:number){
-    const pose=p.track.at(now),there=!!pose&&!p.gone&&!p.track.silent(now)
+    // From nearby they are seen where they are by now, so that both who meet see the same.
+    const pose=p.track.at(now,LATE*(1-T.MathUtils.smoothstep(p.pos.distanceTo(camera.position),40,90))),there=!!pose&&!p.gone&&!p.track.silent(now)
     // The name and the lamps fade, and halfway the vehicle goes too.
     p.seen=T.MathUtils.clamp(p.seen+(there&&p.body?dt:-dt)/.8,0,1)
     if(p.gone&&!p.seen){undress(p);leaving.delete(p);scene.remove(p.label.sprite);p.label.sprite.material.map!.dispose();p.label.sprite.material.dispose();return}
@@ -139,12 +173,16 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
     const size=T.MathUtils.clamp(far*.034,.42,9)
     sprite.scale.set(size*6.4,size,1);sprite.material.opacity=p.seen
     sprite.position.copy(p.pos);sprite.position.y+=v.ride.box.tall+.5+size*.5
+    v.pos.copy(p.pos);v.pos.y-=.028
+    Object.assign(v,{angle:pose.angle,speed:pose.speed,lift:pose.lift,airborne:pose.aloft})
+    leave(p,body,far,pose.hand)
     if(!shown)return
+    const me=solid()
+    if(me){const [vx,vz]=p.track.pace;p.bump(me,{v,vx,vz},dt)}
     body.dye(pose.paint);body.brakes.color.set(pose.brake?'#ff6655':'#ff0625')
     // Farther off nobody sees what moves on it.
     if(far>200)return
-    v.pos.copy(p.pos);v.pos.y-=.028
-    Object.assign(v,{angle:pose.angle,pitch:pose.pitch,roll:pose.roll,speed:pose.speed,steer:pose.steer,lean:pose.lean,rpm:pose.rpm,lift:pose.lift,sink:pose.sink,airborne:pose.aloft,height:pose.aloft?2:0,broken:pose.broken})
+    Object.assign(v,{pitch:pose.pitch,roll:pose.roll,steer:pose.steer,lean:pose.lean,rpm:pose.rpm,sink:pose.sink,height:pose.aloft?2:0,broken:pose.broken})
     const {gas,brake,hand,shift,mounted}=pose,travelled=pose.speed*dt
     holder.updateMatrixWorld()
     model.animate(v,{dt,travelled,driven:travelled,input:{gas,brake,hand,shift,clutch:false,steer:pose.steer},braking:brake,honking:pose.horn,mounted,rider:mounted})
@@ -160,6 +198,6 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
       if(p){p.gone=true;players.delete(id);leaving.add(p)}
     },
     push(id:number,pose:Pose,now:number){players.get(id)?.track.push(pose,now)},
-    update(dt:number,now:number){for(const p of [...players.values(),...leaving])show(p,dt,now)},
+    update(dt:number,now:number){for(const p of [...players.values(),...leaving])show(p,dt,now);catchUp()},
   }
 }

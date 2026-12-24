@@ -51,8 +51,8 @@ export function sees(a:Place,b:Place){
 }
 
 /** The velocity of a vehicle over the ground, and what sets it. A sideways push at a crawl gives way, since nothing on wheels goes sideways. */
-const velocity=({speed,angle,slip}:Vehicle)=>[speed*Math.sin(angle-slip),-speed*Math.cos(angle-slip)] as const
-function push(v:Vehicle,x:number,z:number){
+export const velocity=({speed,angle,slip}:Vehicle)=>[speed*Math.sin(angle-slip),-speed*Math.cos(angle-slip)] as const
+export function push(v:Vehicle,x:number,z:number){
   const [a,b]=velocity(v),u=a+x,w=b+z,on=u*Math.sin(v.angle)-w*Math.cos(v.angle),off=u*Math.cos(v.angle)+w*Math.sin(v.angle),sign=on<0?-1:1
   const slip=-Math.atan2(off*sign,Math.abs(on))
   v.slip=clamp(slip,-.6,.6);v.speed=Math.abs(slip)>.6?on:sign*Math.hypot(on,off)

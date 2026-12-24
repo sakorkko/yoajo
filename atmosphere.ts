@@ -6,6 +6,7 @@ import { graphics } from './graphics.js'
 import { passSeason, snow, winter } from './season.js'
 import { filming, onward, wind as windOn } from './timelapse.js'
 import { airlight } from './lights.js'
+import { fineness } from './phone.js'
 import { air, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, sea, snowing, wet, wind as blow } from './weather.js'
 
 // What each season's weather goes through. Clear skies are listed twice in summer, to come round twice as often.
@@ -308,7 +309,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const sun = new T.DirectionalLight(0xabcaff, 1.06)
   sun.position.copy(offset)
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.mapSize.setScalar(2048 * fineness)
   Object.assign(sun.shadow.camera, { near: 1, far: 300 })
   sun.shadow.normalBias = .035
   sun.shadow.bias = -.00022

@@ -2,6 +2,7 @@ import {TILE,feather,tile} from './arrival.js'
 import {fell,upland} from './fell.js'
 import type {Area} from './startMap.js'
 import {HALF,across,legs,openings} from './strips.js'
+import {fineness} from './phone.js'
 import {open} from './surfaces.js'
 import {townBounds} from './stage.js'
 
@@ -29,7 +30,7 @@ export function createLand(under:(c:CanvasRenderingContext2D,high?:boolean)=>voi
   let tiles=new Map<string,HTMLCanvasElement|undefined>(),town:HTMLCanvasElement|undefined,strips:HTMLCanvasElement|undefined
   // Each row of the strips' photo fades out towards its sides.
   function stripRelief(){
-    const canvas=relief(stripPhoto),{width:w,height:h}=canvas,c=canvas.getContext('2d')!,edge=c.createLinearGradient(0,0,0,h),rows=h/HALF
+    const canvas=relief(stripPhoto),{width:w,height:h}=canvas,c=canvas.getContext('2d')!,edge=c.createLinearGradient(0,0,0,h),rows=h/HALF/fineness
     for(let i=0;i<rows;i++)for(const [at,color] of [[.01,'#0000'],[.12,'#000'],[.88,'#000'],[.99,'#0000']] as const)edge.addColorStop((i+at)/rows,color)
     c.globalCompositeOperation='destination-in';c.fillStyle=edge;c.fillRect(0,0,w,h)
     return canvas
@@ -47,16 +48,16 @@ export function createLand(under:(c:CanvasRenderingContext2D,high?:boolean)=>voi
         if(v>side+TILE||v+2*HALF<side)continue
         // Each slice slants as the road does.
         c.save();c.transform(1,(across(leg,u+20)-HALF-v)/20,0,1,u,v)
-        c.drawImage(strips??=stripRelief(),leg.column+(u-leg.from)/2,leg.row*HALF,10,HALF,0,0,20,2*HALF);c.restore();drawn=true
+        c.drawImage(strips??=stripRelief(),(leg.column+(u-leg.from)/2)*fineness,leg.row*HALF*fineness,10*fineness,HALF*fineness,0,0,20,2*HALF);c.restore();drawn=true
       }
       c.restore()
     }
     return drawn
   }
   async function load(key:string,i:number,j:number){
-    const own=tiles,[canvas,c]=canvasOf(1024,1024),image=await tile(i,j)
+    const own=tiles,size=1024*fineness,[canvas,c]=canvasOf(size,size),image=await tile(i,j)
     if(own!==tiles)return
-    c.scale(1024/TILE,1024/TILE);c.translate(-i*TILE,-j*TILE)
+    c.scale(size/TILE,size/TILE);c.translate(-i*TILE,-j*TILE)
     under(c);c.globalCompositeOperation='overlay'
     if(image){c.drawImage(image,i*TILE,j*TILE,TILE,TILE);image.close()}
     else if(!drawStrips(c,i*TILE,j*TILE))return

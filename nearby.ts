@@ -62,9 +62,9 @@ function skipHidden(scene:T.Scene){
 
 // Takes the still meshes that are in the scene now, and what `later` was given, and returns a function that, given the
 // camera's position, keeps only those within `reach` metres attached, however far that is now. The renderer walks every object each frame, so land
-// out of sight would cost as much as land in view. That function says whether all of it is there yet. With a `pace` it takes
+// out of sight would cost as much as land in view. `uploaded` says whether the GPU has an attribute. That function says whether all of it is there yet. With a `pace` it takes
 // many frames over it, with 1 so many that a picture above it glides on. Attaching leaves `visible` alone, which the seasons use.
-export function nearby(scene:T.Scene,distance:()=>number){
+export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.BufferAttribute)=>boolean){
   let reach=distance()
   const slack=25,ahead=350,still:{mesh:T.Mesh,parent:T.Object3D,x:number,z:number,r:number}[]=[],large:T.Mesh[]=[],wide:T.InstancedMesh[]=[]
   const sphereOf=(m:T.Mesh)=>{
@@ -84,7 +84,12 @@ export function nearby(scene:T.Scene,distance:()=>number){
     still.push({mesh,parent,x:center.x,z:center.z,r:radius})
   }
   scene.traverse(o=>{if(o instanceof T.Mesh&&o.frustumCulled&&!o.children.length)keep(o,o.parent!)})
-  const finish=({parent}:Plot,meshes:T.Mesh[])=>{for(const mesh of meshes){mesh.matrixAutoUpdate=false;keep(mesh,parent)}}
+  // What the plots are made of, for as long as the page has it too. Nothing reads it there once the GPU has it, and all of it together is most of what a phone can spare.
+  const twice=new Set<T.BufferAttribute>()
+  const finish=({parent}:Plot,meshes:T.Mesh[])=>{for(const mesh of meshes){
+    mesh.matrixAutoUpdate=false;keep(mesh,parent)
+    if(!(mesh instanceof T.InstancedMesh))for(const a of [mesh.geometry.index,...Object.values(mesh.geometry.attributes)])if(a instanceof T.BufferAttribute)twice.add(a)
+  }}
   for(const plot of samples){
     const work=plot.build()
     let step=work.next()
@@ -103,6 +108,7 @@ export function nearby(scene:T.Scene,distance:()=>number){
   const weight=({geometry:g}:T.Mesh)=>sent.has(g)?0:Object.values(g.attributes).reduce((sum,a)=>sum+a.array.byteLength,g.index?.array.byteLength??0)
   return (eye:T.Vector3,pace=Infinity)=>{
     const most=1.5e6*pace
+    for(const a of twice)if(uploaded(a)){a.array=a.array.slice(0,0);twice.delete(a)}
     for(const mesh of fresh)mesh.frustumCulled=true
     fresh=[]
     const away=(s:{x:number,z:number,r:number})=>Math.hypot(s.x-x,s.z-z)-s.r,moved=Math.hypot(eye.x-x,eye.z-z)>=slack||reach!==distance()

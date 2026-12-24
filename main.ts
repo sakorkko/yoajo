@@ -28,6 +28,8 @@ import {coach,playableBus} from './bus.js'
 import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
+import {large,phone} from './phone.js'
+import {survived} from './guard.js'
 import {createMode} from './mode.js'
 import {connect,graphics,look,sight} from './graphics.js'
 import {focusOn} from './focus.js'
@@ -159,9 +161,9 @@ const photo=new Image(),landPhoto=new Image(),stripPhoto=new Image(),logo=new Im
 logo.src='./salmela.webp'
 signArt.src='./signs.webp'
 plantArt.src='./plants.webp'
-photo.src='./paakontie.avif'
-landPhoto.src='./maa.avif'
-stripPhoto.src='./strips.avif'
+photo.src=large('paakontie.avif')
+landPhoto.src=large('maa.avif')
+stripPhoto.src=large('strips.avif')
 // Reversed depth keeps far windows from flickering through the walls a few centimetres behind them.
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true,alpha:false,reversedDepthBuffer:true})
 renderer.lighting=new Lamplight()
@@ -203,7 +205,7 @@ addSmoke(scene,[...chimneys,paljuFlue])
 scene.updateMatrixWorld(true)
 scene.traverse(o=>{if(o!==scene&&o!==sky.sun&&o!==sky.sun.target)o.matrixAutoUpdate=false})
 // The far corners of a wide view lie well past camera.far.
-const attachNear=nearby(scene,()=>1.7*sight())
+const attachNear=nearby(scene,()=>1.7*sight(),a=>(renderer.backend as typeof renderer.backend&{has(of:T.BufferAttribute):boolean}).has(a))
 const arrival=createArrival(el('space'),streetLamps.map(lamp=>lamp.foot))
 // Draws the trains, once they are loaded.
 let drawTrains=()=>{}
@@ -1456,6 +1458,8 @@ await arrival.picture(onFell(v.pos.x,v.pos.z)).catch(console.error)
 arrival.start(v.pos,v.angle,takeOff(),finish)
 last=performance.now()
 frame(last)
+// A phone that ran out of memory does so within seconds of the first pictures too.
+setTimeout(()=>survived(phone),15e3)
 if(location.hash==='#uutta'){
   history.replaceState(null,'',location.pathname+location.search)
   mode.show('map');(el('news') as HTMLDetailsElement).open=true;el('news').scrollIntoView()

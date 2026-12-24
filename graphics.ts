@@ -1,5 +1,7 @@
 import type {DirectionalLight,PerspectiveCamera} from 'three/webgpu'
 import type {Key} from './i18n.js'
+import {deaths,forgive} from './guard.js'
+import {phone} from './phone.js'
 
 // The graphics settings, without the page. A setting is one entry in `settings`: its choices with their names, what each
 // preset picks, and `apply` if something has to be told when it changes. All else reads `graphics.<setting>` when it needs
@@ -66,7 +68,7 @@ const holds=(name:SettingName,choice:unknown)=>typeof choice==='string'&&choice 
 
 /** Whether the game picks the preset, and whether it is still finding out which. */
 export let automatic=false,judging=false
-const AUTO='auto'
+const AUTO='auto',FIRST=phone?'medium':'high'
 /** Reads what the player chose last time, or else what the game found this machine to manage. A preset is kept by its name, so that it covers settings that come later too. */
 export function restore(){
   const old=localStorage.getItem(OLD)
@@ -79,7 +81,9 @@ export function restore(){
   automatic=saved===AUTO
   const known=named(automatic?localStorage.getItem(FOUND):saved)
   judging=automatic&&!known
-  Object.assign(graphics,choicesOf(known??'high'))
+  Object.assign(graphics,choicesOf(known??FIRST))
+  // The last loading died, so this one is as light as the game still looks well with.
+  if(deaths){judging=false;Object.assign(graphics,choicesOf('low'));return}
   if(known||automatic)return
   const own:Record<string,unknown>=JSON.parse(saved)
   for(const name of names)if(holds(name,own[name]))Object.assign(graphics,{[name]:own[name]})
@@ -97,6 +101,7 @@ function put(to:Partial<Record<SettingName,string>>){
 }
 function change(to:Partial<Record<SettingName,string>>){
   automatic=judging=false
+  forgive()
   put(to)
   localStorage.setItem(KEY,preset()??JSON.stringify(graphics))
 }
@@ -106,7 +111,8 @@ export const choosePreset=(to:Preset)=>change(choicesOf(to))
 export function chooseAutomatic(){
   localStorage.setItem(KEY,AUTO);localStorage.removeItem(FOUND)
   automatic=judging=true
-  put(choicesOf('high'))
+  forgive()
+  put(choicesOf(FIRST))
 }
 
 // How long to let things calm down after loading, a dive or a change, and how long to watch after that, in ms.

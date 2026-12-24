@@ -596,14 +596,6 @@ const ways = [town.route, ...graded.map(l => l.coords)]
 const xs = ways.flat().map(p => p[0]), zs = ways.flat().map(p => p[1])
 const gx = Math.min(...xs) - margin, gz = Math.min(...zs) - margin
 const gw = Math.ceil((Math.max(...xs) + margin - gx) / cell) + 1, gh = Math.ceil((Math.max(...zs) + margin - gz) / cell) + 1
-const [p1, w1, held, p2, w2] = [0, 1, 2, 3, 4].map(() => new Float32Array(gw * gh))
-
-function bilinear(grid: Float32Array, x: number, z: number) {
-  const u = (x - gx) / cell, v = (z - gz) / cell
-  const i = Math.floor(u), j = Math.floor(v), k = j * gw + i
-  if (i < 0 || j < 0 || i >= gw - 1 || j >= gh - 1) return 0
-  return (grid[k] * (i + 1 - u) + grid[k + 1] * (u - i)) * (j + 1 - v) + (grid[k + gw] * (i + 1 - u) + grid[k + gw + 1] * (u - i)) * (v - j)
-}
 
 // Returns metres above the N2000 datum in stage coordinates, with the roads graded into the terrain.
 export function altitude(x: number, z: number) {
@@ -615,15 +607,16 @@ function townAltitude(x: number, z: number) {
   const u = (x - gx) / cell, v = (z - gz) / cell
   const i = Math.floor(u), j = Math.floor(v)
   let main = 0, core = 0, local = 0, gp1 = 0, gp2 = 0
-  if (i >= 0 && j >= 0 && i < gw - 1 && j < gh - 1) {
-    const k = j * gw + i, k1 = k + 1, kg = k + gw, kg1 = kg + 1
+  const square = i >= 0 && j >= 0 && i < gw - 1 && j < gh - 1 ? squares[(j >> 4) * sw + (i >> 4)] : undefined
+  if (square) {
+    const k = ((j & 15) * 17 + (i & 15)) * 5, k1 = k + 5, kg = k + 85, kg1 = k + 90
     const fx = u - i, fx1 = 1 - fx, fy = v - j, fy1 = 1 - fy
     const w00 = fx1 * fy1, w10 = fx * fy1, w01 = fx1 * fy, w11 = fx * fy
-    main = w1[k] * w00 + w1[k1] * w10 + w1[kg] * w01 + w1[kg1] * w11
-    core = held[k] * w00 + held[k1] * w10 + held[kg] * w01 + held[kg1] * w11
-    local = (w2[k] * w00 + w2[k1] * w10 + w2[kg] * w01 + w2[kg1] * w11) * (1 - core)
-    gp1 = p1[k] * w00 + p1[k1] * w10 + p1[kg] * w01 + p1[kg1] * w11
-    gp2 = p2[k] * w00 + p2[k1] * w10 + p2[kg] * w01 + p2[kg1] * w11
+    main = square[k + 1] * w00 + square[k1 + 1] * w10 + square[kg + 1] * w01 + square[kg1 + 1] * w11
+    core = square[k + 2] * w00 + square[k1 + 2] * w10 + square[kg + 2] * w01 + square[kg1 + 2] * w11
+    local = (square[k + 4] * w00 + square[k1 + 4] * w10 + square[kg + 4] * w01 + square[kg1 + 4] * w11) * (1 - core)
+    gp1 = square[k] * w00 + square[k1] * w10 + square[kg] * w01 + square[kg1] * w11
+    gp2 = square[k + 3] * w00 + square[k1 + 3] * w10 + square[kg + 3] * w01 + square[kg1 + 3] * w11
   }
   const base = (terrain(x, z) * (1 - main) + gp1) * (1 - local) + gp2 * (1 - core)
   const sc = streamCut(x, z), uc = underpassCut(x, z), bc = basinCut(x, z), sd = shore(x, z)
@@ -634,113 +627,134 @@ function townAltitude(x: number, z: number) {
   return uc ? withBasin * (1 - uc) + 29.74 * uc : withBasin
 }
 
-// Water, rasterised by scanline, keeps its surveyed bed except under the culvert's fill.
-const open = new Float32Array(gw * gh).fill(1)
-const river = town.river
-for (let j = 0; j < gh; j++) {
-  const z = gz + j * cell, cuts: number[] = []
-  for (let k = 0, l = river.length - 1; k < river.length; l = k++) {
-    const [x0, z0] = river[k], [x1, z1] = river[l]
-    if ((z0 > z) !== (z1 > z)) cuts.push(x0 + (z - z0) * (x1 - x0) / (z1 - z0))
-  }
-  cuts.sort((a, b) => a - b)
-  for (let k = 0; k + 1 < cuts.length; k += 2)
-    open.fill(0, j * gw + Math.max(0, Math.ceil((cuts[k] - gx) / cell)), j * gw + Math.min(gw, Math.floor((cuts[k + 1] - gx) / cell) + 1))
-}
-for (const [x, z] of fills) {
-  const i0 = Math.round((x - gx) / cell), j0 = Math.round((z - gz) / cell)
-  for (let j = j0 - 20; j <= j0 + 20; j++) for (let i = i0 - 20; i <= i0 + 20; i++) if (culvert(gx + i * cell, gz + j * cell, 7, 13.5, true)) open[j * gw + i] = 1
-}
-// Keep road grading off the open stream channel, underpass cutting and harbour basin so embankments stay open.
-for (let j = 0; j < gh; j++) {
-  const z = gz + j * cell, row = j * gw
-  const inStream = z > -95 && z < -5, inUnder = z > 155 && z < 235, inBasin = z > -275 && z < -180
-  if (!inStream && !inUnder && !inBasin) continue
-  for (let i = 0; i < gw; i++) {
-    const x = gx + i * cell
-    const sc = inStream && x > 1240 && x < 1335 ? streamCut(x, z) : 0
-    const uc = inUnder && x > 1165 && x < 1245 ? underpassCut(x, z) : 0
-    const bc = inBasin && x > 1020 && x < 1110 ? basinCut(x, z) : 0
-    const cut = Math.max(sc, uc, bc)
-    if (cut > .01) open[row + i] = Math.min(open[row + i], 1 - cut)
-  }
-}
-// The ground keeps its survey under the bridges' decks, up to their abutments.
-for (const [x, z, ux, uz, length] of spans) {
-  const i0 = Math.round((x - gx) / cell), j0 = Math.round((z - gz) / cell)
-  for (let j = j0 - 16; j <= j0 + 16; j++) for (let i = i0 - 16; i <= i0 + 16; i++) {
-    const dx = gx + i * cell - x, dz = gz + j * cell - z
-    if (Math.abs(ux * dx + uz * dz) < length - 8 && Math.abs(uz * dx - ux * dz) < 24) open[j * gw + i] = 0
-  }
-}
-// Soften the mask over a few metres, so grading eases out at the shore.
-for (const stride of [1, gw]) {
-  const mask = open.slice()
-  for (let c = 2 * stride; c < open.length - 2 * stride; c++)
-    open[c] = (mask[c - 2 * stride] + mask[c - stride] + mask[c] + mask[c + stride] + mask[c + 2 * stride]) / 5
-}
-
-// Profiles each line every metre and splats it into `p` and `w`. Heights are a Gaussian blend of nearby
-// profile points, with full weight out to the line's `core` half-width, fading to nothing `fade` m further;
-// `hold` gets how fully the core holds each cell, easing in over its outer 4 m.
-function grade(lines: number[][][], core: (line: number) => number, stiffness: number, p: Float32Array, w: Float32Array, hold: Float32Array, bridgeOver = (_line: number) => true) {
+// The grids are full only while the roads are graded into them. Afterwards what lies near a road is kept in squares of 16 cells, each
+// with the first row and column of the next, that hold p1, w1, held, p2 and w2 of a cell side by side. Elsewhere the ground is the survey's.
+const sw = Math.ceil(gw / 16), squares = gradedSquares()
+function gradedSquares() {
+  const [p1, w1, held, p2, w2] = [0, 1, 2, 3, 4].map(() => new Float32Array(gw * gh)), fade = 4
   const kh = new Float64Array(gw * gh), k = new Float64Array(gw * gh), reach = new Float32Array(gw * gh), inside = new Float32Array(gw * gh)
-  lines.forEach((line, n) => {
-    const inner = core(n), edge = inner + fade
-    const points = [line[0]]
-    let l = 1
-    for (let i = 1; i < line.length; i++) {
-      const [x0, z0] = line[i - 1], [x1, z1] = line[i], d = Math.hypot(x1 - x0, z1 - z0)
-      for (; l <= d; l++) points.push([x0 + (x1 - x0) * l / d, z0 + (z1 - z0) * l / d])
-      l -= d
+  function bilinear(grid: Float32Array, x: number, z: number) {
+    const u = (x - gx) / cell, v = (z - gz) / cell
+    const i = Math.floor(u), j = Math.floor(v), k = j * gw + i
+    if (i < 0 || j < 0 || i >= gw - 1 || j >= gh - 1) return 0
+    return (grid[k] * (i + 1 - u) + grid[k + 1] * (u - i)) * (j + 1 - v) + (grid[k + gw] * (i + 1 - u) + grid[k + gw + 1] * (u - i)) * (v - j)
+  }
+
+  // Water, rasterised by scanline, keeps its surveyed bed except under the culvert's fill.
+  const open = new Float32Array(gw * gh).fill(1)
+  const river = town.river
+  for (let j = 0; j < gh; j++) {
+    const z = gz + j * cell, cuts: number[] = []
+    for (let k = 0, l = river.length - 1; k < river.length; l = k++) {
+      const [x0, z0] = river[k], [x1, z1] = river[l]
+      if ((z0 > z) !== (z1 > z)) cuts.push(x0 + (z - z0) * (x1 - x0) / (z1 - z0))
     }
-    // Sample the terrain, or the main route where its core holds, which is far more binding.
-    const cores = points.map(([x, z]) => bilinear(held, x, z))
-    const over = bridgeOver(n)
-    const deck = points.map(([x, z]) => spans.find(([cx, cz, ux, uz, length, width]) =>
-      Math.abs(ux * (x - cx) + uz * (z - cz)) < length + 8 && Math.abs(uz * (x - cx) - ux * (z - cz)) < width)?.[6])
-    const weights = points.map(([x, z], m) => culvert(x, z) ? 0 : 1 + 1e4 * (over && underpass(x, z) ? 1 : cores[m]))
-    // Ways under a metre long, and the cycle paths along the culvert's top, have too little to profile.
-    if (weights.filter(Boolean).length < 2) return
-    const heights = smooth(points.map(([x, z], m) => cores[m] ? bilinear(p1, x, z) / bilinear(w1, x, z) : over && underpass(x, z) ? 33 : deck[m] ?? terrain(x, z)), weights, stiffness)
-    const edge2 = edge * edge
-    for (let m = 0; m < points.length; m++) {
-      const [x, z] = points[m], h = heights[m]
-      const j0 = Math.max(0, Math.ceil((z - edge - gz) / cell))
-      const j1 = Math.min(gh - 1, Math.floor((z + edge - gz) / cell))
-      for (let j = j0; j <= j1; j++) {
-        const dz = gz + j * cell - z, dz2 = dz * dz
-        const rem = edge2 - dz2
-        if (rem < 0) continue
-        const span = Math.sqrt(rem)
-        const i0 = Math.max(0, Math.ceil((x - span - gx) / cell))
-        const i1 = Math.min(gw - 1, Math.floor((x + span - gx) / cell))
-        const row = j * gw, expZ = Math.exp(-dz2 / 32)
-        for (let i = i0; i <= i1; i++) {
-          const dx = gx + i * cell - x, dx2 = dx * dx
-          const d2 = dx2 + dz2
-          if (d2 > edge2) continue
-          const c = row + i, kernel = expZ * Math.exp(-dx2 / 32), d = Math.sqrt(d2)
-          k[c] += kernel; kh[c] += kernel * h
-          const t = d <= inner ? 1 : (edge - d) / fade
-          const rt = t * t * (3 - 2 * t)
-          if (rt > reach[c]) reach[c] = rt
-          if (d < inner) {
-            const u = d <= inner - 4 ? 1 : (inner - d) / 4
-            const ru = u * u * (3 - 2 * u)
-            if (ru > inside[c]) inside[c] = ru
+    cuts.sort((a, b) => a - b)
+    for (let k = 0; k + 1 < cuts.length; k += 2)
+      open.fill(0, j * gw + Math.max(0, Math.ceil((cuts[k] - gx) / cell)), j * gw + Math.min(gw, Math.floor((cuts[k + 1] - gx) / cell) + 1))
+  }
+  for (const [x, z] of fills) {
+    const i0 = Math.round((x - gx) / cell), j0 = Math.round((z - gz) / cell)
+    for (let j = j0 - 20; j <= j0 + 20; j++) for (let i = i0 - 20; i <= i0 + 20; i++) if (culvert(gx + i * cell, gz + j * cell, 7, 13.5, true)) open[j * gw + i] = 1
+  }
+  // Keep road grading off the open stream channel, underpass cutting and harbour basin so embankments stay open.
+  for (let j = 0; j < gh; j++) {
+    const z = gz + j * cell, row = j * gw
+    const inStream = z > -95 && z < -5, inUnder = z > 155 && z < 235, inBasin = z > -275 && z < -180
+    if (!inStream && !inUnder && !inBasin) continue
+    for (let i = 0; i < gw; i++) {
+      const x = gx + i * cell
+      const sc = inStream && x > 1240 && x < 1335 ? streamCut(x, z) : 0
+      const uc = inUnder && x > 1165 && x < 1245 ? underpassCut(x, z) : 0
+      const bc = inBasin && x > 1020 && x < 1110 ? basinCut(x, z) : 0
+      const cut = Math.max(sc, uc, bc)
+      if (cut > .01) open[row + i] = Math.min(open[row + i], 1 - cut)
+    }
+  }
+  // The ground keeps its survey under the bridges' decks, up to their abutments.
+  for (const [x, z, ux, uz, length] of spans) {
+    const i0 = Math.round((x - gx) / cell), j0 = Math.round((z - gz) / cell)
+    for (let j = j0 - 16; j <= j0 + 16; j++) for (let i = i0 - 16; i <= i0 + 16; i++) {
+      const dx = gx + i * cell - x, dz = gz + j * cell - z
+      if (Math.abs(ux * dx + uz * dz) < length - 8 && Math.abs(uz * dx - ux * dz) < 24) open[j * gw + i] = 0
+    }
+  }
+  // Soften the mask over a few metres, so grading eases out at the shore.
+  for (const stride of [1, gw]) {
+    const mask = open.slice()
+    for (let c = 2 * stride; c < open.length - 2 * stride; c++)
+      open[c] = (mask[c - 2 * stride] + mask[c - stride] + mask[c] + mask[c + stride] + mask[c + 2 * stride]) / 5
+  }
+
+  // Profiles each line every metre and splats it into `p` and `w`. Heights are a Gaussian blend of nearby
+  // profile points, with full weight out to the line's `core` half-width, fading to nothing `fade` m further;
+  // `hold` gets how fully the core holds each cell, easing in over its outer 4 m.
+  function grade(lines: number[][][], core: (line: number) => number, stiffness: number, p: Float32Array, w: Float32Array, hold?: Float32Array, bridgeOver = (_line: number) => true) {
+    for (const grid of [kh, k, reach, inside]) grid.fill(0)
+    lines.forEach((line, n) => {
+      const inner = core(n), edge = inner + fade
+      const points = [line[0]]
+      let l = 1
+      for (let i = 1; i < line.length; i++) {
+        const [x0, z0] = line[i - 1], [x1, z1] = line[i], d = Math.hypot(x1 - x0, z1 - z0)
+        for (; l <= d; l++) points.push([x0 + (x1 - x0) * l / d, z0 + (z1 - z0) * l / d])
+        l -= d
+      }
+      // Sample the terrain, or the main route where its core holds, which is far more binding.
+      const cores = points.map(([x, z]) => bilinear(held, x, z))
+      const over = bridgeOver(n)
+      const deck = points.map(([x, z]) => spans.find(([cx, cz, ux, uz, length, width]) =>
+        Math.abs(ux * (x - cx) + uz * (z - cz)) < length + 8 && Math.abs(uz * (x - cx) - ux * (z - cz)) < width)?.[6])
+      const weights = points.map(([x, z], m) => culvert(x, z) ? 0 : 1 + 1e4 * (over && underpass(x, z) ? 1 : cores[m]))
+      // Ways under a metre long, and the cycle paths along the culvert's top, have too little to profile.
+      if (weights.filter(Boolean).length < 2) return
+      const heights = smooth(points.map(([x, z], m) => cores[m] ? bilinear(p1, x, z) / bilinear(w1, x, z) : over && underpass(x, z) ? 33 : deck[m] ?? terrain(x, z)), weights, stiffness)
+      const edge2 = edge * edge
+      for (let m = 0; m < points.length; m++) {
+        const [x, z] = points[m], h = heights[m]
+        const j0 = Math.max(0, Math.ceil((z - edge - gz) / cell))
+        const j1 = Math.min(gh - 1, Math.floor((z + edge - gz) / cell))
+        for (let j = j0; j <= j1; j++) {
+          const dz = gz + j * cell - z, dz2 = dz * dz
+          const rem = edge2 - dz2
+          if (rem < 0) continue
+          const span = Math.sqrt(rem)
+          const i0 = Math.max(0, Math.ceil((x - span - gx) / cell))
+          const i1 = Math.min(gw - 1, Math.floor((x + span - gx) / cell))
+          const row = j * gw, expZ = Math.exp(-dz2 / 32)
+          for (let i = i0; i <= i1; i++) {
+            const dx = gx + i * cell - x, dx2 = dx * dx
+            const d2 = dx2 + dz2
+            if (d2 > edge2) continue
+            const c = row + i, kernel = expZ * Math.exp(-dx2 / 32), d = Math.sqrt(d2)
+            k[c] += kernel; kh[c] += kernel * h
+            const t = d <= inner ? 1 : (edge - d) / fade
+            const rt = t * t * (3 - 2 * t)
+            if (rt > reach[c]) reach[c] = rt
+            if (d < inner) {
+              const u = d <= inner - 4 ? 1 : (inner - d) / 4
+              const ru = u * u * (3 - 2 * u)
+              if (ru > inside[c]) inside[c] = ru
+            }
           }
         }
       }
+    })
+    for (let c = 0; c < gw * gh; c++) {
+      w[c] = reach[c] * open[c]
+      p[c] = w[c] && w[c] * kh[c] / k[c]
+      if (hold) hold[c] = inside[c] * open[c]
     }
-  })
-  for (let c = 0; c < gw * gh; c++) {
-    w[c] = reach[c] * open[c]
-    p[c] = w[c] && w[c] * kh[c] / k[c]
-    hold[c] = inside[c] * open[c]
   }
+  grade([town.route], () => 12, 3e4, p1, w1, held)
+  grade(graded.map(l => l.coords), n => { const { half, shoulder, walk = 0 } = graded[n].profile; return half + shoulder + walk + 2 }, 1e4, p2, w2, undefined, n => graded[n].profile.rank >= 4)
+  return Array.from({ length: sw * Math.ceil(gh / 16) }, (_, n) => {
+    const i0 = n % sw * 16, j0 = Math.floor(n / sw) * 16, i1 = Math.min(gw, i0 + 17), j1 = Math.min(gh, j0 + 17)
+    let square: Float32Array | undefined
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+      const c = j * gw + i
+      if (w1[c] || held[c] || w2[c]) (square ??= new Float32Array(17 * 17 * 5)).set([p1[c], w1[c], held[c], p2[c], w2[c]], ((j - j0) * 17 + i - i0) * 5)
+    }
+    return square
+  })
 }
-
-const fade = 4
-grade([town.route], () => 12, 3e4, p1, w1, held)
-grade(graded.map(l => l.coords), n => { const { half, shoulder, walk = 0 } = graded[n].profile; return half + shoulder + walk + 2 }, 1e4, p2, w2, new Float32Array(gw * gh), n => graded[n].profile.rank >= 4)

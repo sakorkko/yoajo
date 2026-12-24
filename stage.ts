@@ -10,6 +10,7 @@ import {frost,lying,turning,white} from './season.js'
 import {RUT,dim,soak} from './wetness.js'
 
 import town from './town.js'
+import {fineness} from './phone.js'
 import {keskustie,keskustieNorth,kurjentie,roads} from './roads.js'
 
 
@@ -163,8 +164,9 @@ export function landCover(photo:HTMLImageElement){
 export const cutout={alphaToCoverage:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,blendDstAlpha:T.OneFactor} as const
 export function paint(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:number,h:number)=>void){
   const canvas=document.createElement('canvas')
-  canvas.width=w;canvas.height=h
-  draw(canvas.getContext('2d')!,w,h)
+  const c=canvas.getContext('2d')!,scale=w*h<2**20?1:fineness
+  canvas.width=w*scale;canvas.height=h*scale;c.scale(scale,scale)
+  draw(c,w,h)
   const tex=new T.CanvasTexture(canvas)
   tex.colorSpace=T.SRGBColorSpace
   tex.wrapS=tex.wrapT=T.RepeatWrapping
@@ -270,28 +272,31 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   }
   const isFine=(ix:number,iz:number)=>ix>=0&&iz>=0&&ix<sx&&iz<sz&&fine[iz*sx+ix]===1
   const coarseY=(ix:number,iz:number)=>pos.getY(iz*stride+ix)
-  const finePos:number[]=[],fineIdx:number[]=[],ids=new Map<number,number>()
-  function fineVertex(fx:number,fz:number){
-    const key=fz*(sx*n+1)+fx
-    let id=ids.get(key)
-    if(id!==undefined)return id
-    const ix=Math.floor(fx/n),iz=Math.floor(fz/n),u=fx%n/n,v=fz%n/n,px=x+fx*5/n,pz=z+fz*5/n
-    const y=!u&&v&&!(isFine(ix-1,iz)&&isFine(ix,iz))?coarseY(ix,iz)+(coarseY(ix,iz+1)-coarseY(ix,iz))*v
-      :!v&&u&&!(isFine(ix,iz-1)&&isFine(ix,iz))?coarseY(ix,iz)+(coarseY(ix+1,iz)-coarseY(ix,iz))*u
-      :altitude(px,pz)-drop.land
-    ids.set(key,id=finePos.length/3);finePos.push(px,y,pz)
-    return id
+  // In a block of its own, or what is returned below would keep all of these alive.
+  {
+    const finePos:number[]=[],fineIdx:number[]=[],ids=new Map<number,number>()
+    function fineVertex(fx:number,fz:number){
+      const key=fz*(sx*n+1)+fx
+      let id=ids.get(key)
+      if(id!==undefined)return id
+      const ix=Math.floor(fx/n),iz=Math.floor(fz/n),u=fx%n/n,v=fz%n/n,px=x+fx*5/n,pz=z+fz*5/n
+      const y=!u&&v&&!(isFine(ix-1,iz)&&isFine(ix,iz))?coarseY(ix,iz)+(coarseY(ix,iz+1)-coarseY(ix,iz))*v
+        :!v&&u&&!(isFine(ix,iz-1)&&isFine(ix,iz))?coarseY(ix,iz)+(coarseY(ix+1,iz)-coarseY(ix,iz))*u
+        :altitude(px,pz)-drop.land
+      ids.set(key,id=finePos.length/3);finePos.push(px,y,pz)
+      return id
+    }
+    for(let iz=0;iz<sz;iz++)for(let ix=0;ix<sx;ix++)if(fine[iz*sx+ix])for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const fx=ix*n+i,fz=iz*n+j,a=fineVertex(fx,fz),b=fineVertex(fx,fz+1),c=fineVertex(fx+1,fz+1),d=fineVertex(fx+1,fz)
+      fineIdx.push(a,b,d,b,c,d)
+    }
+    const fineGeo=new T.BufferGeometry()
+    fineGeo.setAttribute('position',new T.Float32BufferAttribute(finePos,3))
+    fineGeo.setIndex(fineIdx);fineGeo.computeVertexNormals()
+    const shoreTile=new T.Mesh(fineGeo,landMaterial)
+    shoreTile.receiveShadow=true;shoreTile.matrixAutoUpdate=false
+    scene.add(shoreTile)
   }
-  for(let iz=0;iz<sz;iz++)for(let ix=0;ix<sx;ix++)if(fine[iz*sx+ix])for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-    const fx=ix*n+i,fz=iz*n+j,a=fineVertex(fx,fz),b=fineVertex(fx,fz+1),c=fineVertex(fx+1,fz+1),d=fineVertex(fx+1,fz)
-    fineIdx.push(a,b,d,b,c,d)
-  }
-  const fineGeo=new T.BufferGeometry()
-  fineGeo.setAttribute('position',new T.Float32BufferAttribute(finePos,3))
-  fineGeo.setIndex(fineIdx);fineGeo.computeVertexNormals()
-  const shoreTile=new T.Mesh(fineGeo,landMaterial)
-  shoreTile.receiveShadow=true;shoreTile.matrixAutoUpdate=false
-  scene.add(shoreTile)
   for(const {idx,box} of tiles){
     const tileGeo=new T.BufferGeometry()
     tileGeo.setAttribute('position',pos)

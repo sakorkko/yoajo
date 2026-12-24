@@ -18,6 +18,13 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - Each draw costs the processor about as much as any other, however small. What stands still and shares a material goes through `merged` in `merge.ts`, one mesh for each part of the town.
 - Never change the size of the shadow map or `castShadow` while the game runs.
 
+## Memory
+
+- A phone's browser ends a page that takes much more than 1 GB and loads it anew, so what covers the whole map is made near the camera only: give still meshes to `later` in `nearby.ts`, or the parts of merged ones to `mergedLater` in `merge.ts`. `nearby` empties the arrays of a plot's meshes once the GPU has them, so no script can read those.
+- `phone.ts` says whether this is a phone. There `paint` in `stage.ts`, the trees' pictures and the shadow map are half as fine, and the pictures in `public/small` stand in for those of the same name: make one anew when its large one changes. A phone starts from the medium preset.
+- `guard.ts` keeps a page that dies while loading from doing so for ever: after one death it loads with the low preset, and after two it stops and says so. `loaded` tells it each step.
+- What a long step of the loading throws away piles up until it ends. `free` in `surfaces.ts` gives an array's memory back at once.
+
 ## Models
 
 - `models/*.sculta` are the sources. `pnpm models` (run by `dev` and `build`) evaluates them into `public/models/*.glb`, which is gitignored. Re-run it after editing a model, then reload the page.

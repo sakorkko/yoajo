@@ -1,10 +1,40 @@
 import * as T from 'three/webgpu'
+import {later} from './nearby.js'
 
 /** A shape at its place. `color` tints the shape's own, or white if it has none. */
 export type Part={geometry:T.BufferGeometry,matrix:T.Matrix4,color?:number}
 
 /** Makes one shape of many that stand still, so that they are one draw and not one for each kind. `names` are the attributes to keep, which every shape has, but for `color`. */
-export function merged(parts:Part[],names:readonly string[]=['position','normal','color']){
+export function merged(parts:Part[],names?:readonly string[]){
+  const work=merging(parts,names)
+  let step=work.next()
+  while(!step.done)step=work.next()
+  return step.value
+}
+/** The attributes of a model whose surfaces are shaded by them. */
+export const SURFACED=['position','normal','color','pbr','glow']
+/** Makes one mesh for each place of the map, only once the camera comes near. */
+export function mergedLater(parent:T.Object3D,places:Iterable<{material:T.Material,parts:Part[]}>,dress:(mesh:T.Mesh)=>void,names?:readonly string[]){
+  const kinds=new Map<T.Material,Part[][]>()
+  for(const {material,parts} of places){
+    const kind=kinds.get(material)
+    if(kind)kind.push(parts);else kinds.set(material,[parts])
+  }
+  for(const [material,kind] of kinds)later(kind.map(parts=>{
+    const box=new T.Box3(),own=new T.Box3()
+    for(const {geometry,matrix} of parts){
+      if(!geometry.boundingBox)geometry.computeBoundingBox()
+      box.union(own.copy(geometry.boundingBox!).applyMatrix4(matrix))
+    }
+    const {center:{x,z},radius:r}=box.getBoundingSphere(new T.Sphere())
+    return {x,z,r,parent,*build(){
+      const mesh=new T.Mesh(yield* merging(parts,names),material)
+      dress(mesh)
+      return [mesh]
+    }}
+  }))
+}
+function* merging(parts:Part[],names:readonly string[]=['position','normal','color']){
   let corners=0,ends=0
   for(const {geometry:{index,attributes:{position}}} of parts){corners+=position.count;ends+=(index??position).count}
   const out=new T.BufferGeometry(),order=new Uint32Array(ends),turned=new T.Matrix3(),tint=new T.Color()
@@ -34,6 +64,7 @@ export function merged(parts:Part[],names:readonly string[]=['position','normal'
     const last=index?.count??count
     for(let i=0;i<last;i++)order[end+i]=corner+(index?index.getX(i):i)
     corner+=count;end+=last
+    yield
   }
   return out.setIndex(new T.BufferAttribute(order,1))
 }

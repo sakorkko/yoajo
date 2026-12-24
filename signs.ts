@@ -312,7 +312,7 @@ export function addSigns(scene:T.Scene,drawings:HTMLImageElement){
   const height=y+shelf
   const map=paint(width,height,c=>{
     c.drawImage(drawings,0,0)
-    for(const f of faces.values()){c.setTransform(1,0,0,1,f.x,f.y);f.draw(c)}
+    for(const f of faces.values()){c.save();c.translate(f.x,f.y);f.draw(c);c.restore()}
   })
 
   const board={at:[] as number[],normal:[] as number[],uv:[] as number[],index:[] as number[]},poles:T.Matrix4[]=[]

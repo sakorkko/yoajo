@@ -4,14 +4,13 @@
 // through `loaded`. The bar never moves backwards, and while no real progress arrives it creeps
 // up to 8 points ahead, so a slow file never looks like a hang.
 
+import {diedAt,mayLoad,reach,retry,watch} from './guard.js'
 import {put,type Key} from './i18n.js'
+import {large} from './phone.js'
 import {openMap} from './startMap.js'
-
-void openMap()
 
 const bar=document.getElementById('bar')!,[step,percent]=document.getElementById('status')!.children as HTMLCollectionOf<HTMLElement>
 let real=0,shown=0,since=performance.now()
-put(step,'downloading')
 function advance(to:number){
   if(to>real){real=to;since=performance.now()}
 }
@@ -27,8 +26,9 @@ const creep=setInterval(()=>{
 // Called from models.ts once the main bundle has finished downloading so textures overlap with
 // model downloads instead of starving the JS bundle over HTTP/2.
 export function preloadTextures(){
+  const halved=['paakontie.avif','maa.avif','strips.avif','broadleaves.avif','conifers.avif']
   for(const file of ['paakontie.avif','maa.avif','strips.avif','salmela.webp','signs.webp','plants.webp','asphalt.avif','asphalt-n.avif','grass_ground.avif','asphalt-worn.avif','gravel.avif','gravel-packed.avif','gravel-n.avif','woodchips.avif','conifers.avif','broadleaves.avif']){
-    const link=Object.assign(document.createElement('link'),{rel:'preload',as:'image',href:'./'+file})
+    const link=Object.assign(document.createElement('link'),{rel:'preload',as:'image',href:halved.includes(file)?large(file):'./'+file})
     // TextureLoader requests in CORS mode; the preload has to match it to be reused.
     if(file.endsWith('.avif')&&file!=='paakontie.avif'&&file!=='maa.avif'&&file!=='strips.avif')link.crossOrigin='anonymous'
     document.head.append(link)
@@ -65,6 +65,7 @@ export function done(url:string){
 // moves before main.ts starts the next blocking step.
 export function loaded(share:number,next:Key){
   performance.mark('yoajo:'+next)
+  reach(next)
   advance(share)
   put(step,next)
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve)))
@@ -82,4 +83,19 @@ export function finish(){
   screen.ontransitionend=e=>{if(e.target===screen)screen.remove()}
 }
 
-void import('./main.js')
+/** Puts `why` in the loading screen's place, with a button to try again. */
+function stop(why:Key,small=''){
+  clearInterval(creep)
+  const box=document.getElementById('loading')!.firstElementChild!,text=document.createElement('p'),again=document.createElement('button'),note=document.createElement('small')
+  box.classList.add('stopped');put(text,why);put(again,'tryAgain');note.textContent=small
+  again.onclick=()=>{retry();location.reload()}
+  box.replaceChildren(box.firstElementChild!,text,again,note)
+}
+document.addEventListener('visibilitychange',()=>watch(document.visibilityState==='visible'))
+addEventListener('pagehide',()=>watch(false));addEventListener('pageshow',()=>watch(true))
+void openMap()
+if(!mayLoad())stop('gaveUp',diedAt)
+else{
+  put(step,'downloading');reach('downloading')
+  void import('./main.js')
+}

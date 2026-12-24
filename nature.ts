@@ -11,6 +11,7 @@ import {edges,eye,FADE,near,sunny,taken,type Shape} from './treeLook.js'
 import {inTreeData,type Tree,type TreeKind} from './trees.js'
 import type {Detail,TreeMaker} from './treeShapes.js'
 import * as THREE from 'three/webgpu'
+import {large} from './phone.js'
 
 // Plants the trees. Round the camera each is drawn from its shape, finer the nearer it is, and beyond that as a picture of it (treeLook.ts).
 // All that is drawn of one material is one mesh, whatever shapes and details are in it: `drawRuns` draws the pieces of it that are wanted.
@@ -63,7 +64,7 @@ function joined(shapes:THREE.BufferGeometry[],names:string[]){
   return {geometry:merged(shapes.map(geometry=>({geometry,matrix:still})),names),at}
 }
 const loadPicture=async(name:string)=>{
-  const map=await new THREE.TextureLoader().loadAsync('./'+name)
+  const map=await new THREE.TextureLoader().loadAsync(large(name))
   map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4
   return map
 }

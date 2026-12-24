@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {attribute,cameraPosition,cameraViewMatrix,cos,dFdx,dFdy,diffuseColor,distance,float,instanceIndex,int,interleavedGradientNoise,luminance,mix,normalGeometry,normalView,outputStruct,positionGeometry,positionViewDirection,positionWorld,renderGroup,screenCoordinate,sin,smoothstep,texture,time,uniform,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {frost,snow,turning,white} from './season.js'
 import {cutout} from './stage.js'
+import {fineness} from './phone.js'
 import {gust,lean,noiseAt,wet,wind} from './weather.js'
 
 // How the trees of the town look: their materials near by, and the pictures of whole trees that stand for them far off. A picture holds no
@@ -105,7 +106,7 @@ function stem(bark:T.DataArrayTexture){
 }
 
 /** Views round a tree and how high they are taken from, a cell of the picture in pixels, and how many shapes lie beside each other. */
-const ROUND=8,HIGH=[.05,.7],W=64,H=128,ACROSS=8,FINER=4
+const ROUND=8,HIGH=[.05,.7],W=64*fineness,H=128*fineness,ACROSS=8,FINER=4
 export type Shape={wood:T.BufferGeometry,sprays:T.BufferGeometry,needles:boolean,tall:number,wide:number}
 /** Takes the pictures of all shapes and returns the material that draws them, on the quad `card`. Those with needles come first; any other tree, of shape `s`, loses its leaves for shape `s+toBare`. */
 export function taken(renderer:T.WebGPURenderer,shapes:Shape[],{needles,leaves,bark}:Pictures,toBare:number){

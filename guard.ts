@@ -1,0 +1,33 @@
+// Keeps a page that dies while it loads from doing so for ever: a phone's browser loads a page anew by itself when it has taken too much
+// memory. Each step of the loading is noted down before it begins and the note goes once the game runs, so one that is still there says
+// that the last loading died, and where. A page that is closed, loaded anew or left for another app takes its note away first.
+
+const KEY='yoajo.loading'
+/** How many loadings may die before the page stops. The first makes the next one lighter. */
+const MOST=2
+type Note={deaths:number,step?:string,died?:string}
+
+/** How many loadings have died, and where the last one did. */
+export let deaths=0,diedAt:string|undefined
+let step:string|undefined
+const note=(now?:string)=>localStorage.setItem(KEY,JSON.stringify({deaths,step:now,died:diedAt} satisfies Note))
+
+/** Reads what the last loading left. */
+export function recall(){
+  const last=JSON.parse(localStorage.getItem(KEY)??'{"deaths":0}') as Note
+  step=undefined;diedAt=last.step??last.died;deaths=last.deaths+(last.step?1:0)
+  note()
+}
+recall()
+/** Whether to load at all. */
+export const mayLoad=()=>deaths<MOST
+/** Says that the loading has come to a step. */
+export function reach(next:string){note(step=next)}
+/** The page is out of sight or going away, where its end tells nothing, or back again. */
+export function watch(seen:boolean){if(step)note(seen?step:undefined)}
+/** The game runs. With `keep` it stays as light as it had to be. */
+export function survived(keep:boolean){step=undefined;if(keep&&deaths)note();else forgive()}
+/** Forgets what died, for a player who chooses the graphics anew. */
+export function forgive(){localStorage.removeItem(KEY)}
+/** Lets the page try once more, as light as it can be. */
+export function retry(){deaths=1;note()}

@@ -9,7 +9,7 @@ import {roads} from './roads.js'
 import {houses,type Look,type Own} from './houses.js'
 import {pictures,shellMaterial,surfaces,trimMaterial,windowMaterial,type Surface} from './houseSurfaces.js'
 import {landmarks,modelAt} from './landmarks.js'
-import {merged,type Part} from './merge.js'
+import {mergedLater,SURFACED,type Part} from './merge.js'
 import type {models as loaded} from './models.js'
 import type {Solid} from './collide.js'
 
@@ -965,9 +965,5 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
     group.add(lod)
   }
   // The modelled buildings of a block are one mesh.
-  for(const {material,parts} of solids.values()){
-    const mesh=new T.Mesh(merged(parts,['position','normal','color','pbr','glow']),material)
-    mesh.castShadow=mesh.receiveShadow=true
-    scene.add(mesh)
-  }
+  mergedLater(scene,solids.values(),mesh=>{mesh.castShadow=mesh.receiveShadow=true},SURFACED)
 }

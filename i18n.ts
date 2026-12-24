@@ -56,6 +56,7 @@ const en={
   controlsKick:keys('W: kick • S: brake • A D: steer • Shift: kick faster • F: get off • H: horn • R: return to road'),
   driftBest:'Best drift<span>Winter <b>{0}</b></span><span>Summer <b>{1}</b></span>',
   secrets:'Secrets found {0}/{1} • Gnomes {2}/{3}',bathe:'<kbd>F</kbd> Climb in the tub',getUp:'<kbd>F</kbd> Climb out',
+  gaveUp:'The game did not get through loading twice in a row. This device may not have enough memory for it.',tryAgain:'Try again',
   loading:'Loading',downloading:'Downloading',planting:'Planting trees',paving:'Paving roads',placing:'Placing buildings',adding:'Adding traffic',warming:'Warming up',
 }
 export type Key=keyof typeof en
@@ -109,6 +110,7 @@ const fi:Record<Key,string>={
   controlsKick:keys('W: potki • S: jarruta • A D: ohjaa • Shift: potki nopeammin • F: nouse pois • H: torvi • R: takaisin tielle'),
   driftBest:'Paras luisu<span>Talvi <b>{0}</b></span><span>Kesä <b>{1}</b></span>',
   secrets:'Salaisuuksia löydetty {0}/{1} • Tonttuja {2}/{3}',bathe:'<kbd>F</kbd> Astu paljuun',getUp:'<kbd>F</kbd> Nouse paljusta',
+  gaveUp:'Pelin lataus katkesi kahdesti peräkkäin. Laitteen muisti ei ehkä riitä siihen.',tryAgain:'Yritä uudelleen',
   loading:'Ladataan',downloading:'Ladataan',planting:'Istutetaan puita',paving:'Päällystetään teitä',placing:'Rakennetaan taloja',adding:'Lisätään liikennettä',warming:'Lämmitellään',
 }
 export type Lang='fi'|'en'

@@ -1,10 +1,10 @@
 import * as T from 'three/webgpu'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import town from './town.js'
 import {houses} from './houses.js'
 import {altitude} from './elevation.js'
 import {cover,disc,groundHeight,onGrass} from './surfaces.js'
 import {contact,type Solid} from './collide.js'
+import {mergedLater,SURFACED,type Part} from './merge.js'
 import type {models as loaded} from './models.js'
 import {instance,type Spot} from './parked.js'
 import {only} from './season.js'
@@ -213,12 +213,12 @@ export function addYards(scene:T.Scene,models:typeof loaded,props:YardProp[]){
     const square=squares.get(key)
     if(square)square.push(p);else squares.set(key,[p])
   }
-  function show(mesh:T.Mesh,winter:boolean){
+  function dress(mesh:T.Mesh,winter:boolean){
     mesh.castShadow=mesh.receiveShadow=true
     mesh.matrixAutoUpdate=false
     if(winter)only(mesh,true,2.2)
-    scene.add(mesh)
   }
+  const {material}=models['wheelie-bin'][0],places:{material:T.Material,parts:Part[],winter:boolean}[]=[]
   for(const square of squares.values()){
     const [{winter}]=square,sleds=square.filter(p=>p.sled),light=square.filter(p=>!p.sled)
     if(sleds.length)for(const {geometry,material} of models['parked-snowmobile']){
@@ -228,10 +228,10 @@ export function addYards(scene:T.Scene,models:typeof loaded,props:YardProp[]){
         if(material.name==='paint')mesh.setColorAt(i,tint.setHex(sled!.paint))
         sled!.drawn.push(instance(mesh,i,matrix))
       })
-      show(mesh,winter)
+      dress(mesh,winter)
+      scene.add(mesh)
     }
-    if(!light.length)continue
-    const parts=light.flatMap(({model,matrix})=>models[model].map(({geometry})=>(geometry.index?geometry.toNonIndexed():geometry.clone()).applyMatrix4(matrix)))
-    show(new T.Mesh(mergeGeometries(parts),models[light[0].model][0].material),winter)
+    if(light.length)places.push({material,winter,parts:light.flatMap(({model,matrix})=>models[model].map(({geometry})=>({geometry,matrix})))})
   }
+  for(const winter of [true,false])mergedLater(scene,places.filter(p=>p.winter===winter),mesh=>dress(mesh,winter),SURFACED)
 }

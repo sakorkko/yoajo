@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paint, heading, junctions, point, centre, centreSpan, crossings, island, kerbOffset, outer, rural, ringEnd, ring, arms, polar, splitterWidth } from './stage.js'
 import { altitude } from './elevation.js'
 import { drop } from './levels.js'
-import { merged, type Part } from './merge.js'
+import { mergedLater, type Part } from './merge.js'
 import { boxAlong, type Solid } from './collide.js'
 import { groundHeight, onGrass } from './surfaces.js'
 import { bridgeHeight } from './bridge.js'
@@ -722,12 +722,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
     scene.add(mesh)
   }
   addFlags(scene, models)
-  for (const { material, parts } of plain.values()) {
-    const mesh = new THREE.Mesh(merged(parts), material)
-    mesh.castShadow = solid.has(material)
-    mesh.receiveShadow = true
-    scene.add(mesh)
-  }
+  mergedLater(scene, plain.values(), mesh => { mesh.castShadow = solid.has(mesh.material as THREE.Material); mesh.receiveShadow = true })
   for (const [key, { geometry, material, poses }] of batches) {
     const mesh = new THREE.InstancedMesh(geometry, material, poses.length)
     if (key.startsWith('boats ')) only(mesh, false, 2.5)

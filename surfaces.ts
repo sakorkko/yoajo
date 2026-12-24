@@ -41,8 +41,27 @@ const loose='rgb('+pavement+',64,0)',paving=({surface}:Profile)=>surface==='asph
 // A read back takes a millisecond or so: stamp obstacles in batches.
 const side=256
 type Mark={coords:number[][],style:string,width:number,add:boolean}
-type Tile<Pixels=Uint8Array>={x:number,z:number,marks:Mark[],pixels?:Pixels}
-const tiles=new Map<number,Tile>(),blank=new Uint8Array((2*side)**2)
+type Tile<Pixels>={x:number,z:number,marks:Mark[],pixels?:Pixels}
+const tiles=new Map<number,Tile<Squares>>(),scratch=new Uint8Array((2*side)**2)
+// Most of a tile is alike, so it is kept in squares of 16 pixels, and all that are of one kind throughout share theirs.
+type Squares={at:Uint16Array,kinds:Uint8Array}
+function squares(pixels:Uint8Array):Squares{
+  const at=new Uint16Array((side/8)**2),from:number[]=[],plain=new Map<number,number>()
+  for(let n=0;n<at.length;n++){
+    const start=(n>>5)*32*side+(n&31)*16,kind=pixels[start]
+    let even=true
+    for(let row=0;even&&row<16;row++)for(let k=start+row*2*side,end=k+16;k<end;k++)if(pixels[k]!==kind){even=false;break}
+    const same=even?plain.get(kind):undefined
+    if(same!==undefined){at[n]=same;continue}
+    at[n]=from.length
+    if(even)plain.set(kind,from.length)
+    from.push(start)
+  }
+  const kinds=new Uint8Array(from.length*256)
+  from.forEach((start,n)=>{for(let row=0;row<16;row++)kinds.set(pixels.subarray(start+row*2*side,start+row*2*side+16),n*256+row*16)})
+  return {at,kinds}
+}
+const nothing=squares(scratch)
 const canvas=document.createElement('canvas')
 canvas.width=canvas.height=2*side
 const c=canvas.getContext('2d',{willReadFrequently:true})!
@@ -74,7 +93,9 @@ function clip({coords,width}:Mark,{x,z}:{x:number,z:number},rim=0){
   if(last)kept.push(last)
   return past?undefined:kept
 }
-function read(tile:Tile){
+// Loading reads back a gigabyte in one go, which a browser would only clear away after it. Taking the memory out of an array frees it at once.
+const free=(data:Uint32Array<ArrayBuffer>)=>data.buffer.transfer(0)
+function read(tile:Tile<Squares>){
   c.setTransform(1,0,0,1,0,0)
   c.clearRect(0,0,canvas.width,canvas.height)
   c.setTransform(2,0,0,2,-2*tile.x,-2*tile.z)
@@ -94,10 +115,10 @@ function read(tile:Tile){
     else c.fill()
   }
   const x=Math.max(0,Math.floor(2*west)),y=Math.max(0,Math.floor(2*north)),w=Math.min(2*side,Math.ceil(2*east))-x,h=Math.min(2*side,Math.ceil(2*south))-y
-  if(w<=0||h<=0)return blank
+  if(w<=0||h<=0)return nothing
   // All that is ever asked of a pixel fits in a byte, a quarter of what the canvas gives: from the lowest bit the kind
   // of ground (3 bits), firmly solid, green, a river outside the town, the stream and loose.
-  const data=new Uint32Array(c.getImageData(x,y,w,h).data.buffer),pixels=new Uint8Array(blank.length)
+  const data=new Uint32Array(c.getImageData(x,y,w,h).data.buffer),pixels=scratch.fill(0)
   for(let i=0,to=y*2*side+x,last=0,kind=0;i<data.length;to+=2*side-w)for(const end=i+w;i<end;i++,to++){
     const rgba=data[i]
     // Neighbours are mostly alike.
@@ -107,7 +128,8 @@ function read(tile:Tile){
     }
     pixels[to]=kind
   }
-  return pixels
+  free(data)
+  return squares(pixels)
 }
 
 function mark(coords:number[][],value:number|string,width=0,add=false){
@@ -136,6 +158,7 @@ function measure(tile:Tile<Int8Array>){
   }
   const data=new Uint32Array(s.getImageData(0,0,ROW,ROW).data.buffer),pixels=new Int8Array(ROW*ROW)
   for(let k=0;k<far.length;k++){const white=data[k]&255;far[k]=white?white<255?.25-white/510:-RIM:RIM}
+  free(data)
   // Every pixel off the edges hears from its neighbours, first from those before it and then from those after it.
   for(const way of [1,-1])for(let n=ROW+1;n<far.length-ROW-1;n++){
     const k=way>0?n:far.length-1-n,d=far[k]
@@ -315,7 +338,9 @@ function boxHit(x:number,z:number,r:number,y?:number,tall=1.9):Hit|undefined{
 
 function pixelAt(x:number,z:number){
   const tile=tiles.get(tileKey(Math.floor(x/side),Math.floor(z/side)))
-  return tile?(tile.pixels??=read(tile))[Math.floor((z-tile.z)*2)*canvas.width+Math.floor((x-tile.x)*2)]:0
+  if(!tile)return 0
+  const {at,kinds}=tile.pixels??=read(tile),px=Math.floor((x-tile.x)*2),pz=Math.floor((z-tile.z)*2)
+  return kinds[at[(pz>>4)*32+(px>>4)]*256+(pz&15)*16+(px&15)]
 }
 // Gravel, wood chips or the main street's verge, under the snow in winter.
 export const onGravel=(x:number,z:number)=>pixelAt(x,z)>127

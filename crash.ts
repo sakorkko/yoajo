@@ -261,6 +261,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
       dent(blow)
       if(scrape)return
       if(lost>=WRECK)wreck||=1e-6
+      loose?.fit(v.ride.box)
       way.set(crash.dx,0,crash.dz);shake=Math.min(1,shake+lost/22)
       if(lost>3)burst(blow.at,Math.min(40,lost*2),[paint.color,black],v,way)
       for(const {name,off} of suffer(worn,table,blow,!loose)){

@@ -36,6 +36,7 @@ export async function createLoose(){
     const made=physics.createShape(geometry,material,true,solid)
     made.setSimulationFilterData(new px.PxFilterData(is,meets,0,0));made.setLocalPose(posed(at,turn,other))
     actor.attachShape(made);made.release();px.destroy(geometry)
+    return made
   }
   // The package types this as static but has it on the prototype.
   const statics=px.PxRigidBodyExt.prototype as unknown as Px['PxRigidBodyExt']
@@ -45,7 +46,8 @@ export async function createLoose(){
 
   const car=physics.createRigidDynamic(pose)
   car.setRigidBodyFlag(px.PxRigidBodyFlagEnum.eKINEMATIC,true)
-  for(const [size,at] of [[new Vector3(1.6,.5,3.9),new Vector3(0,.6,.1)],[new Vector3(1.2,.4,2),new Vector3(0,1.15,.4)]])shape(car,block(size),CAR,PART,slick,at)
+  const hull=shape(car,block(new Vector3(1.6,.5,3.9)),CAR,PART,slick,new Vector3(0,.6,.1))
+  shape(car,block(new Vector3(1.2,.4,2)),CAR,PART,slick,new Vector3(0,1.15,.4))
   scene.addActor(car)
 
   // The engine counts in single precision, so it works near a point of its own.
@@ -94,6 +96,11 @@ export async function createLoose(){
   let car0:Object3D|undefined
   const axes={x:new Quaternion(),y:new Quaternion().setFromUnitVectors(new Vector3(1,0,0),new Vector3(0,1,0)),z:new Quaternion().setFromUnitVectors(new Vector3(1,0,0),new Vector3(0,0,1))}
   return {
+    /** Makes the body that parts land on as long as the car, or they would lie in the air behind a short one. */
+    fit({nose,tail}:{nose:number,tail:number}){
+      const front=nose-.37,back=tail-.17,geometry=block(size.set(1.6,.5,front+back))
+      hull.setGeometry(geometry);hull.setLocalPose(posed({x:0,y:.6,z:(back-front)/2},none,other));px.destroy(geometry)
+    },
     /** Lets a part of `root`, the car that moves at `way`, swing on its hinge at `pivot`. It meets nothing, or a mirror torn off it would push it shut. */
     hang(root:Object3D,group:Object3D,mass:number,pivot:Vector3,{axis,from,to}:Hinge,way:Vector3){
       car0=root

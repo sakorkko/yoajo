@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,If,cameraPosition,cameraWorldMatrix,exp,float,instanceIndex,mix,output,positionView,reference,renderGroup,sin,smoothstep,texture,uniform,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {daylight,night} from './daytime.js'
 import {altitude} from './elevation.js'
+import {fell,onFell} from './fell.js'
 import {drop} from './levels.js'
 import {murk} from './lights.js'
 import {roads} from './roads.js'
@@ -12,13 +13,15 @@ import {cover,onGravel,world} from './surfaces.js'
 import town from './town.js'
 import type {Tree} from './trees.js'
 import vegetation from './vegetation.json' with {type:'json'}
-import {mist,rain,wet,wind} from './weather.js'
+import {mist,rain,sea,wet,wind} from './weather.js'
 
 // The fog of the whole scene: the even haze of atmosphere.ts and, on top of it, the mist that lies on the land. The mist is no
 // object but a term in every material's fog, so it has no edges where it meets the ground, a car or a tree.
 
 // A map of the land with a cell every CELL metres: how high the cold air stands there and how readily mist gathers, 0 to 1.
-const CELL=40,cols=Math.ceil(world.w/CELL),rows=Math.ceil(world.h/CELL)
+const CELL=40,cols=Math.ceil(world.w/CELL),rows=Math.ceil((fell.z+fell.h-world.z)/CELL)
+// The height of the bottom of the clouds round the fell.
+const SEA=-120
 // What gathers mist, for the kinds of vegetation.json. Unlisted land is rough grass.
 const damp:Record<string,number>={crop:.95,meadow:1,wet:1,scrub:.75,lawn:.45,bare:.35},ROUGH=.65
 function lie(trees:Tree[]){
@@ -60,6 +63,9 @@ function lie(trees:Tree[]){
     }
     for(const k of land){height[k]/=sum[k];if(!pass)gathers[k]/=sum[k]}
   }
+  // Round the fell the clouds of a foggy day lie level over the whole lowland.
+  const upland=Math.ceil((world.h+2000)/CELL)*cols
+  height.fill(SEA,upland);gathers.fill(1,upland)
   const half=new Uint16Array(2*cols*rows)
   for(let k=0;k<cols*rows;k++){half[2*k]=T.DataUtils.toHalfFloat(height[k]);half[2*k+1]=T.DataUtils.toHalfFloat(gathers[k])}
   const map=new T.DataTexture(half,cols,rows,T.RGFormat,T.HalfFloatType)
@@ -168,6 +174,8 @@ export function addMist(scene:T.Scene,trees:Tree[]){
     thick.value=low<.002?0:mist.value*.055+cold*.05
     deep.value=3.6+3*mist.value+cold*6
     gathered.value=cold*.2
+    // The tops stand over the clouds and the hotel lies in them.
+    if(onFell(at.x,at.z)){thick.value=sea.value*.016;deep.value=215;gathered.value=0}
     drift.value.x+=dt*(.5+3*wind.value**2);drift.value.y+=dt*.15
     tint.value.copy(haze.color).lerp(lit.lerpColors(moonlit,white,daylight.value),.12+.02*daylight.value)
     const bank=bankHere(at.x-drift.value.x,at.z-drift.value.y),moist=land.moist(at.x,at.z)

@@ -3,7 +3,7 @@ import {finish,loaded} from './loading.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {loadCar,models} from './models.js'
-import {region,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,piled,footing,onDeck,onVerge} from './surfaces.js'
+import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,piled,footing,onDeck,onVerge} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
 import {setWinter,snow,winter} from './season.js'
 import {burning,daylight,fadeAll,night,setTime,time,times} from './daytime.js'
@@ -34,6 +34,8 @@ import {focusOn} from './focus.js'
 import {createPicture} from './picture.js'
 import {createGraphicsScreen} from './graphicsScreen.js'
 import {nearby} from './nearby.js'
+import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell.js'
+import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
 import type {RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
@@ -70,7 +72,7 @@ import {createWindborne} from './windborne.js'
 import {rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
 import {addSnow} from './snowfield.js'
-import {snowTop} from './snowpack.js'
+import {lands,snowTop,thaw} from './snowpack.js'
 import {addMist} from './mist.js'
 import {mirrors} from './wetness.js'
 import {createMirror,flat} from './mirror.js'
@@ -237,16 +239,70 @@ const reflections=createMirror(renderer,scene,camera,sky.sun,(at,up)=>{
   at.set(x,mirrorY,z)
   return river
 })
+// How far one sees on the fell, in metres.
+const HORIZON=45000
 const picture=createPicture(renderer,scene,camera,reflections)
 /** How much room someone on foot takes, for the focus. */
 const WALKER={w:.4,nose:.4,tail:.4,tall:1.9}
+// The fell, the second place one can go to. Its land, its woods and its buildings are built when one first goes there.
+let fellLand:FellLand|undefined,fellOpens:Promise<void>|undefined,fellMap:Partial<Record<'contours'|'tracks'|'lifts',Path2D>>={}
+// Stamps the trunks and stones round a place on the fell, which must be there before its snow is laid.
+let wooded=(_x:number,_z:number)=>{}
+const fellLife:((dt:number,eye:T.Vector3)=>void)[]=[]
+/** Lines for a map, from the coordinates of their points with a pair of NaN after each line. */
+function drawn(points:ArrayLike<number>){
+  let path='',pen='M'
+  for(let i=0;i<points.length;i+=2)if(isNaN(points[i]))pen='M';else{path+=pen+points[i].toFixed(1)+' '+points[i+1].toFixed(1);pen='L'}
+  return new Path2D(path)
+}
+const uplands=new T.Group()
+uplands.visible=false
+scene.add(uplands)
+async function buildFell(warm:boolean){
+  const [land,{addFellLand},places]=await Promise.all([loadFell(),import('./fellLand.js'),import('./fellPlaces.js')])
+  const built=addFellLand(uplands,land,deepSnow),{fellLifts,fellTracks}=places
+  fellMap={...fellMap,contours:drawn(land.contours),tracks:drawn(fellTracks.flatMap(([,line])=>[...line.flat(),NaN,NaN])),lifts:drawn(fellLifts.flatMap(line=>[...line.flat(),NaN,NaN]))}
+  if(warm)redraw()
+  for(const solid of places.fellSolids(fellHeight))obstacle(...solid)
+  const {addFellNature,driftAt}=await import('./fellNature.js')
+  const nature=await addFellNature(uplands,models,{height:fellHeight,snow:fellSnow,free:places.fellFree(fellPacked,fellRoad)})
+  lands.push((x,z)=>onFell(x,z)?fellSnow(x,z)+driftAt(x,z):undefined);thaw()
+  wooded=(x,z)=>{for(const solid of nature.solids(x,z))obstacle(...solid)}
+  wooded(v.pos.x,v.pos.z)
+  fellLife.push(dt=>{wooded(v.pos.x,v.pos.z);nature.update(dt,camera,v)})
+  // What lives there: each is told the time that has passed and where the camera is, while one is there.
+  fellLife.push(places.addFellPlaces(uplands,await places.loadFellPlaces(),fellHeight))
+  // The shaders are made before anyone gets there, or the first picture would stop the game.
+  // Then all of it is drawn once, small and unseen, which sends it to the GPU while the map is still open.
+  if(warm){
+    const alone=()=>{
+      const back:(()=>void)[]=[]
+      // What has lights stays, since the shaders depend on them.
+      for(const o of scene.children)if(o!==uplands&&o!==deepSnow.group&&o.visible&&!lit(o)){o.visible=false;back.push(()=>o.visible=true)}
+      deepSnow.dress(built.snow);back.push(()=>deepSnow.dress(deepSnow.material))
+      for(const kept of [uplands,deepSnow.group])kept.traverse(o=>{const {visible,frustumCulled}=o;o.visible=true;o.frustumCulled=false;back.push(()=>Object.assign(o,{visible,frustumCulled}))})
+      return ()=>back.forEach(put=>put())
+    }
+    const lit=(o:T.Object3D)=>{let has=false;o.traverse(l=>has||=l instanceof T.Light);return has}
+    const eye=new T.PerspectiveCamera(54,16/9,.1,HORIZON);eye.position.set(7480,300,21900);eye.lookAt(7480,50,21500)
+    nature.update(0,eye)
+    let putBack=alone();const compiled=picture.compile();putBack();await compiled
+    putBack=alone();built.update(eye);picture.beside(eye,64,36);putBack()
+  }
+  fellLand=built
+}
+const openFell=(warm=true)=>fellOpens??=buildFell(warm).catch(error=>{fellOpens=undefined;throw error})
 function draw(){
+  const high=onFell(v.pos.x,v.pos.z)&&!!fellLand,far=high?HORIZON:sight()
+  uplands.visible=high;deepSnow.dress(high?fellLand!.snow:deepSnow.material)
+  if(high)fellLand!.update(camera)
+  if(!arrival.on&&camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
   const eye=arrival.on?v.pos:camera.position,pace=arrival.held?8:arrival.on?1:Infinity
   camera.getWorldDirection(ahead).setY(0).normalize()
   // Low draws none of the finest square.
   const covered=deepSnow.update(eye,ahead,pace,graphics.plants==='off'?1:0),settled=attachNear(eye,pace)&&covered
-  plants.sowNear(eye,pace);drawTrains()
+  if(!high){plants.sowNear(eye,pace);drawTrains()}
   if(look.focus)focusOn(camera,walker.active&&mode.open!=='garage'?{pos:walker.pos,angle:walker.facing,box:WALKER}:{pos:v.pos,angle:v.angle,box:v.ride.box},mode.open==='garage'||mode.open==='photo'?mode.open:'road',arrival.landed)
   picture.draw(arrival.landed)
   return settled
@@ -437,11 +493,25 @@ function applyRide(next:Parked){
   drivers.reset()
   setHandling(pro)
   if(owned(name))localStorage.setItem('yoajo.ride',name)
-  if(v.road&&(landing||v.airborne||wide&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v)))){
+  if(v.road&&(landing||v.airborne||wide&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v))||!suits(next.ride,v.pos.x,v.pos.z))){
     lastMap=-1
-    place(v.pos.x,v.pos.z,Math.cos(v.angle-v.road.street.angle)<0)
+    recover()
   }
   updateHints()
+}
+// On the fell only what runs on snow or flies leaves the ploughed ground.
+const suits=(ride:Ride,x:number,z:number)=>!onFell(x,z)||!!ride.skis||!!ride.flies||cover(x,z)==='road'
+// Puts the vehicle back on the road, or on the fell, whose road may be far away, on the nearest gentle ground if it can go on from there.
+function recover(){
+  const {x,z}=v.pos,reverse=Math.cos(v.angle-v.road!.street.angle)<0
+  if(!onFell(x,z)||!v.ride.skis&&!v.ride.flies){place(x,z,reverse);return}
+  let to={x,z},angle=v.angle
+  for(let n=0;n<240;n++){
+    const r=Math.sqrt(n)*4,a=n*2.4,u=x+r*Math.cos(a),w=z+r*Math.sin(a)
+    if(inside(u,w,40)&&fellSlope(u,w)<.35&&!blocked(u,w,angle,v)){to={x:u,z:w};break}
+  }
+  place(x,z,reverse)
+  v.pos.set(to.x,snowTop(to.x,to.z),to.z);v.angle=angle;v.road=nearest(to.x,to.z)
 }
 // A ride out of the garage takes the place of what the player has, and of any other left about.
 function fromGarage(name:GarageName){
@@ -554,9 +624,14 @@ const mode=createMode({
         // The map opens around the player, as wide as the town's picture and within it, unless the player is out on a strip.
         fitAtlas()
         const p=walker.active?walker.pos:v.pos,scale=bounds.w/Math.max(atlas.width,atlas.height)
+        if(onFell(p.x,p.z)!==high)turnMap(!high)
+        put(el('reset').querySelector('span')!,onFell(v.pos.x,v.pos.z)&&(v.ride.skis||v.ride.flies)?'free':'reset')
         area.w=atlas.width*scale;area.h=atlas.height*scale
-        const around=(at:number,size:number,from:number,all:number)=>at<from||at>from+all?at-size/2:T.MathUtils.clamp(at-size/2,from,from+all-size)
-        showArea(around(p.x,area.w,bounds.x,bounds.w),around(p.z,area.h,bounds.z,bounds.h))
+        if(high)showArea(p.x-area.w/2,p.z-area.h/2)
+        else{
+          const around=(at:number,size:number,from:number,all:number)=>at<from||at>from+all?at-size/2:T.MathUtils.clamp(at-size/2,from,from+all-size)
+          showArea(around(p.x,area.w,bounds.x,bounds.w),around(p.z,area.h,bounds.z,bounds.h))
+        }
         drawMap(atlas,true)
         radioState()
       },
@@ -673,11 +748,12 @@ await ensureRide(garageRides[startName],false)
 fromGarage(startName)
 // Later ones start where the vehicle was left, or on the nearest road if it can't stand there now.
 const left=JSON.parse(localStorage.getItem('yoajo.place')??'null') as {x:number,y:number,z:number,angle:number}|null
-if(left){
+if(left&&winter&&onFell(left.x,left.z))await openFell(false).catch(console.error)
+if(left&&(fellReady()||!onFell(left.x,left.z))){
   const {x,y,z,angle}=left
   place(x,z,Math.cos(angle-nearest(x,z).street.angle)<0)
   const ground=groundHeight(x,z,y)
-  if(!blocked(x,z,angle,v,ground)){v.pos.set(x,ground,z);v.angle=angle;v.road=nearest(x,z)}
+  if(suits(v.ride,x,z)&&!blocked(x,z,angle,v,ground)){v.pos.set(x,ground,z);v.angle=angle;v.road=nearest(x,z)}
 }
 const keepPlace=()=>localStorage.setItem('yoajo.place',JSON.stringify({...v.pos,angle:v.angle}))
 addEventListener('pagehide',keepPlace)
@@ -774,7 +850,18 @@ const sharp=()=>Math.min(devicePixelRatio,2)
 // Moves the map's corner to (x, z), or as near as keeps it on the world. What is wider than the world is centred.
 function showArea(x:number,z:number){
   const keep=(at:number,size:number,from:number,all:number)=>size>all?from+(all-size)/2:T.MathUtils.clamp(at,from,from+all-size)
-  area.x=keep(x,area.w,everywhere.x,everywhere.w);area.z=keep(z,area.h,everywhere.z,everywhere.h)
+  const all=high?heights:everywhere
+  area.x=keep(x,area.w,all.x,all.w);area.z=keep(z,area.h,all.z,all.h)
+}
+// The fell's map: whether it is shown in place of the town's, the land on it and its contours, a line at every 20 m.
+let high=false
+const heights={x:fell.x-2000,z:fell.z-1200,w:fell.w+4000,h:fell.h+2400}
+function turnMap(to:boolean){
+  high=to
+  el('town').lastChild!.textContent=high?'PALLAS':'TERVOLA'
+  el('place').querySelectorAll('input')[+high].checked=true
+  if(high)openFell().then(()=>redraw(),console.error)
+  repicture()
 }
 // Gives the map its element's shape, with the same middle and scale as before.
 function fitAtlas(){
@@ -793,12 +880,18 @@ const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,
 const land=createLand(arrival.under,photo,stripPhoto,redraw)
 // Draws the maps anew with what has loaded since, in the `part` of the land it lies in, once a frame at most.
 let due=0
-function redraw({x,z,w,h}:typeof area=everywhere){
-  if(radarAt.x>x-600&&radarAt.x<x+w+600&&radarAt.z>z-600&&radarAt.z<z+h+600){radarAt.x=Infinity;lastMap=-1}
+function redraw(part?:typeof area){
+  if(!part||radarAt.x>part.x-600&&radarAt.x<part.x+part.w+600&&radarAt.z>part.z-600&&radarAt.z<part.z+part.h+600){radarAt.x=Infinity;lastMap=-1}
   if(mode.open==='map')due||=requestAnimationFrame(()=>{due=0;if(mode.open==='map')drawMap(atlas,true)})
 }
-const repicture=()=>void arrival.picture().then(()=>{land.renew();redraw()})
-repicture()
+// The town's squares stay as long as its season and time of day do, however often one goes to the fell in between.
+let pictured=''
+const repicture=()=>void arrival.picture(high).then(()=>{
+  const look=winter+time
+  if(!high&&look!==pictured){pictured=look;land.renew()}
+  redraw()
+})
+if(onFell(v.pos.x,v.pos.z))turnMap(true);else repicture()
 // The radar's static layer, a metre per pixel and 1200 m across, drawn again when the marker nears its edge. So most
 // updates only blit it and draw the marker. The radar shows more ground the faster one goes: `radarScale` pixels a metre.
 const NEAR=1.55,FAR=.8,radarBg=document.createElement('canvas'),radarAt={x:Infinity,z:0}
@@ -812,12 +905,25 @@ function getRadarBg({x,z}:{x:number,z:number}){
   rc.translate(600-x,600-z)
   land.draw(rc,{x:x-600,z:z-600,w:1200,h:1200},1)
   rc.fillStyle='#080d1fb0';rc.fillRect(x-600,z-600,1200,1200)
+  if(onFell(x,z))drawFell(rc,1,'#a8c6ff59')
   rc.lineJoin='round';rc.lineCap='round'
   for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
     rc.lineWidth=8.5;rc.strokeStyle='#071423';rc.stroke(path)
     rc.lineWidth=5;rc.strokeStyle=color;rc.stroke(path)
   }
   return radarBg
+}
+// The fell's contours, its ski trails in dashes and its lifts.
+function drawFell(c:CanvasRenderingContext2D,scale:number,faint:string){
+  const {contours,tracks,lifts}=fellMap
+  if(!contours||!tracks||!lifts)return
+  c.save();c.lineWidth=.9/scale;c.strokeStyle=faint;c.stroke(contours)
+  for(const [path,color,wide] of [[tracks,'#8fd0ff',1.8],[lifts,'#ff5191',2.6]] as const){
+    c.setLineDash([]);c.lineWidth=(wide+2)/scale;c.strokeStyle='#071423a0';c.stroke(path)
+    if(path===tracks)c.setLineDash([7/scale,5/scale])
+    c.lineWidth=wide/scale;c.strokeStyle=color;c.stroke(path)
+  }
+  c.restore()
 }
 function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}){
   const c=canvas.getContext('2d')!,{width:w,height:h}=canvas
@@ -831,6 +937,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     // Bright snow would drown the roads, and a summer night's woods are all but black.
     c.fillStyle=time!=='night'||winter?'#080d1f50':'#3a5a8028';c.fillRect(area.x,area.z,area.w,area.h)
     drawClosed(c,area,px)
+    if(high)drawFell(c,scale,time==='night'?'#a8c6ff48':'#1d365f4d')
     c.lineJoin='round';c.lineCap='round'
     for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
       c.lineWidth=6/scale;c.strokeStyle='#071423';c.stroke(path)
@@ -852,12 +959,12 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
       if(written.some(([l,t,r,b])=>x<r&&right>l&&top<b&&z>t))return
       written.push([x,top,right,z]);c.strokeText(name,x,z);c.fillText(name,x,z)
     }
-    for(const [name,x,z] of [[t('keskustieBridge'),1078,-130],[t('kemijokiBridge'),475,158],[t('churches'),798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393],['Veljekset Vaara',1963,-337]] as const){
+    if(!high)for(const [name,x,z] of [[t('keskustieBridge'),1078,-130],[t('kemijokiBridge'),475,158],[t('churches'),798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393],['Veljekset Vaara',1963,-337]] as const){
       c.fillStyle='#ff5191';c.beginPath();c.arc(x,z,6/scale,0,Math.PI*2);c.stroke();c.fill()
       c.fillStyle='#ffafcd';write(name,14,x+11/scale,z+5/scale)
     }
     c.fillStyle='white'
-    for(const [name,x,z] of labels)write(name,16,x,z)
+    for(const [name,x,z] of high?fellNames:labels)write(name,16,x,z)
   }
   if(target){
     c.beginPath();c.arc(target.x,target.z,17/scale,0,Math.PI*2)
@@ -890,7 +997,7 @@ function move(x:number,z:number,reverse=false){
 // Shows `by` times as much, with the ground at (u, w) of the map staying where it is.
 function zoomMap(by:number,u:number,w:number){
   const x=area.x+u*area.w,z=area.z+w*area.h
-  const wide=T.MathUtils.clamp(area.w*by,225,Math.max(everywhere.w,everywhere.h*area.w/area.h))
+  const wide=T.MathUtils.clamp(area.w*by,225,high?Math.min(heights.w,heights.h*area.w/area.h):Math.max(everywhere.w,everywhere.h*area.w/area.h))
   area.h*=wide/area.w;area.w=wide
   showArea(x-u*area.w,z-w*area.h)
 }
@@ -920,23 +1027,49 @@ function mapDrag(e:PointerEvent){
   mapPointer(e)
 }
 atlas.onlostpointercapture=e=>{fingers.delete(e.pointerId);atlas.classList.remove('dragging')}
+function snapshot(target:{x:number,z:number}){
+  const picture=document.createElement('canvas')
+  picture.width=atlas.width;picture.height=atlas.height
+  drawMap(picture,true,target);lay(picture,area.x,area.z,area.w/atlas.width)
+  return picture
+}
+// Shows a spot on the fell's map, and with `go` lands there, facing down the slope or along the road. One comes on a snowmobile if the ride can't cope with the snow.
+let going=false
+async function pickFell(x:number,z:number,go:boolean){
+  if(fellReady())put(help,'height',Math.round(fellHeight(x,z)+400));else put(help,'fetching')
+  drawMap(atlas,true,{x,z})
+  if(!go||going)return
+  going=true
+  try{
+    if(!fellLand)put(help,'fetching')
+    await openFell()
+    if(!suits(v.ride,x,z)){await ensureRide(garageRides.skidoo);fromGarage('skidoo')}
+    if(mode.open!=='map'||!high)return
+    const picture=snapshot({x,z}),road=nearest(x,z)
+    trial.quit();cut();wooded(x,z)
+    move(x,z)
+    v.pos.set(x,snowTop(x,z),z);v.road=road
+    if(cover(x,z)!=='road')v.angle=Math.atan2(fellHeight(x-4,z)-fellHeight(x+4,z),fellHeight(x,z+4)-fellHeight(x,z-4))
+    arrival.start(v.pos,v.angle,{picture,area:{...area}})
+  }catch(error){console.error(error);put(help,'closed')}
+  finally{going=false}
+}
 function mapPointer(e:MouseEvent){
   const r=atlas.getBoundingClientRect()
   const u=(e.clientX-r.left)/r.width,w=(e.clientY-r.top)/r.height
   const x=area.x+u*area.w,z=area.z+w*area.h
   if(e.type==='wheel'){e.preventDefault();zoomMap(Math.exp((e as WheelEvent).deltaY*.0015),u,w)}
   if(dragged&&(e.type==='click'||fingers.size))return
-  const closed=!inside(x,z)
+  const closed=high?!onFell(x,z,60):!inside(x,z)
   atlas.classList.toggle('closed',closed)
   if(closed){put(help,'closed');drawMap(atlas,true);return}
+  if(high){pickFell(x,z,e.type==='click');return}
   const dest=nearest(x,z)
   const open=!blocked(x,z,dest.street.angle,v)
   if(open){dest.x=x;dest.z=z}
   if(e.type==='click'){
     // The camera dives into the map as it is now.
-    const picture=document.createElement('canvas')
-    picture.width=atlas.width;picture.height=atlas.height
-    drawMap(picture,true,dest);lay(picture,area.x,area.z,area.w/atlas.width)
+    const picture=snapshot(dest)
     trial.quit();cut()
     move(dest.x,dest.z)
     if(open)v.pos.set(x,snowTop(x,z),z)
@@ -953,6 +1086,13 @@ atlas.onpointerleave=()=>{put(help,'mapHint');drawMap(atlas,true)}
 const film=(seconds:number)=>{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)roll(seconds)}
 function setSeason(on:boolean){
   film(5)
+  // The fell is winter's only.
+  if(!on){
+    const {x,z}=walker.active?walker.pos:v.pos
+    for(const p of strays())if(onFell(p.pos.x,p.pos.z)){p.putBack();carry(p,false)}
+    if(high)leaveFell()
+    if(onFell(x,z)){cut();move(...town.bridge[0] as [number,number])}
+  }
   // Summer has no ice, so whoever is out on the river goes back to the road.
   const icy=({x,y,z}:T.Vector3)=>!on&&cover(x,z,y)==='ice',stranded=icy(walker.active?walker.pos:v.pos)
   // The yards' snowmobiles are put away for the summer, and so is all that was left on the ice.
@@ -974,11 +1114,20 @@ function listWeathers(){
 listWeathers()
 weather.onchange=()=>{film(3.5);pickWeather([null,...weatherKinds()][weather.selectedIndex])}
 setting('season',winter,setSeason)
+function leaveFell(){turnMap(false);area.w=bounds.w;area.h=area.w*atlas.height/atlas.width;showArea(bounds.x,bounds.z);drawMap(atlas,true)}
+setting('place',!high,tervola=>{
+  if(tervola){leaveFell();return}
+  if(!winter){el('season').querySelector('input')!.checked=true;setSeason(true)}
+  turnMap(true)
+  area.h=fell.h*1.12;area.w=area.h*atlas.width/atlas.height
+  if(area.w<fell.w){area.w=fell.w*1.06;area.h=area.w*atlas.height/atlas.width}
+  showArea(fell.x+(fell.w-area.w)/2,fell.z+(fell.h-area.h)/2);drawMap(atlas,true)
+})
 el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=times[i]===time;input.onchange=()=>{film(4);setTime(times[i]);repicture()}})
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
 // The menu's map shows the town first, so its pictures are made once the player has landed.
-const readyMap=setInterval(()=>{if(arrival.on||mode.open)return;clearInterval(readyMap);land.gather(bounds).catch(console.error)},1000)
-el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
+const readyMap=setInterval(()=>{if(arrival.on||mode.open||high)return;clearInterval(readyMap);land.gather(bounds).catch(console.error)},1000)
+el('reset').onclick=()=>{arrival.stop();board(true);model.repair?.();drivers.reset();recover();orbit=0;mode.show()}
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
 el('resume').onclick=el('pause').onclick=el('gps').onclick=()=>mode.toggle('map')
 // Escape closes the dialog natively, and not always with a cancel event first.
@@ -1089,6 +1238,7 @@ function soundWeather(mounted:boolean){
 }
 
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
+  road.distance>9&&onFell(p.x,p.z)?fellNames.find(([,x,z])=>Math.hypot(p.x-x,p.z-z)<350)?.[0]??t('offRoad'):
   cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name
 function hud({rpm,label}:ReturnType<Ride['engine']>,dt:number){
   const scale=T.MathUtils.damp(radarScale,T.MathUtils.lerp(NEAR,FAR,T.MathUtils.smoothstep(Math.abs(v.speed),8,50)),2.5,dt),zooms=Math.abs(scale-radarScale)>.0005
@@ -1120,10 +1270,12 @@ function render(dt:number){
   if(replaying!==!!played){replaying=!!played;drivers.toggle(!replaying&&localStorage.getItem('yoajo.traffic')!=='false')}
   const mounted=!walker.active
   let travelled=0,driven=0,engine=v.ride.engine(v,input)
+  // The town sleeps while one is on the fell.
+  const asleep=onFell(v.pos.x,v.pos.z)
   if(!tuning){
     const left=strays()
     // A train could run into a vehicle left standing on the rails.
-    for(const p of posing?[]:stepTrains(dt,v,walker,left,drivers.cars)){
+    for(const p of posing||asleep?[]:stepTrains(dt,v,walker,left,drivers.cars)){
       p.leave(p.pos,p.angle)
       p.model?.group.position.copy(p.pos)
     }
@@ -1131,7 +1283,7 @@ function render(dt:number){
     const out=[...townspeople.crossing,...herd.deer]
     if(posing){
       if(gliding)orbit+=dt*.06
-      for(let t=dt;t>0;t-=1/120){
+      if(!asleep)for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         drivers.step(step,v,nearest,walker.active?walker.pos:undefined,out,left)
         herd.step(step,v,nearest)
@@ -1143,7 +1295,7 @@ function render(dt:number){
         const step=Math.min(t,1/120)
         if(bath.on)bath.step(walker,step)
         else stepWalk(walker,step,{forward,right:steer,sprint:shift,jump:slide},v)
-        drivers.step(step,v,nearest,walker.pos,out,left)
+        if(!asleep)drivers.step(step,v,nearest,walker.pos,out,left)
       }
       const road=nearest(walker.pos.x,walker.pos.z)
       el('street').textContent=streetName(walker.pos,road)
@@ -1153,6 +1305,7 @@ function render(dt:number){
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         travelled+=drive(step,input)
+        if(asleep)continue
         drivers.step(step,v,nearest,undefined,out,left)
         herd.step(step,v,nearest)
       }
@@ -1161,7 +1314,7 @@ function render(dt:number){
       hud(engine,dt)
       if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
     }
-    townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars)
+    if(!asleep)townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars)
   }else if(!dragging)orbit+=dt*.23
   // The garage pauses a replay.
   if(!posing)trial.update(tuning&&played?0:dt,v,input,camera)
@@ -1229,14 +1382,15 @@ function render(dt:number){
   const focus=walker.active?walker.pos:p
   softbox.position.copy(camera.position);softbox.position.y+=2
   softbox.intensity=(tuning?135:42)*(1-.8*daylight.value);softbox.distance=8
-  const speeding=flashSpeeders(dt,v,softbox)
+  const speeding=asleep?undefined:flashSpeeders(dt,v,softbox)
   sky.sun.target.position.copy(focus)
   sky.sun.position.copy(focus).add(sunward.copy(sky.offset))
   const contacts=model.contacts()
   const skidding=v.ride.smokes&&mounted&&!still&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
   lightning(dt,camera);sky.update(camera,dt);carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
-  drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,graphics.weather==='light')
-  if(!still){secrets(dt);hearTrains(dt,camera)}
+  if(asleep&&fellLand)for(const live of fellLife)live(dt,camera.position)
+  if(!asleep){drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,graphics.weather==='light')}
+  if(!still&&!asleep){secrets(dt);hearTrains(dt,camera)}
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!still)
   spray(v,contacts,drivers.cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
@@ -1296,7 +1450,7 @@ function frame(now:number){
   requestAnimationFrame(frame)
 }
 // A first visit may still be waiting for the fall's pictures. Without them the map only fades.
-await arrival.picture().catch(console.error)
+await arrival.picture(onFell(v.pos.x,v.pos.z)).catch(console.error)
 arrival.start(v.pos,v.angle,takeOff(),finish)
 last=performance.now()
 frame(last)

@@ -4,6 +4,7 @@ import type {Vehicle} from './driving.js'
 import type {Key} from './i18n.js'
 import {advance,snowAhead} from './moving.js'
 import {body as felt,grounds,ride as proStep,specs,wheelspin,type Spec} from './pro.js'
+import {onFell} from './fell.js'
 import {winter} from './season.js'
 import {carve} from './sledding.js'
 import {bankDepth,cover,groundHeight,inside} from './surfaces.js'
@@ -206,12 +207,12 @@ function fly(v:Vehicle,dt:number,{gas,brake,hand,steer,shift}:Input){
   if(!inside(x,z))z=p.z
   v.km+=Math.hypot(x-p.x,z-p.z)*.001
   // Ease into the landing and stay above the river even where the DEM dips below the water.
-  const floor=Math.max(27.04,groundHeight(x,z,p.y))
+  const high=onFell(x,z),floor=Math.max(high?-Infinity:27.04,groundHeight(x,z,p.y)),ceiling=high?700:145
   v.vy=damp(v.vy,climb*(climb>0?12:Math.min(12,1+v.height*1.5)),6,dt)
-  p.set(x,clamp(p.y+v.vy*dt,floor,145),z)
+  p.set(x,clamp(p.y+v.vy*dt,floor,ceiling),z)
   v.height=p.y-floor
   if(!v.height)v.vy=v.speed=0
-  if(p.y===145)v.vy=0
+  if(p.y===ceiling)v.vy=0
   return 0
 }
 

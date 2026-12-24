@@ -1,0 +1,28 @@
+# uses parts/farm.sculta parts/fell.sculta
+# Pallas lähtöportti, the open day room by the hotel that opened in 2026, after its outline in OpenStreetMap and photographs on Wikimedia Commons. Origin at its north corner, +X along the front to the south-east, +Y out of the front; z 0 is the floor.
+def pine(m) = m | mat("pine", color=(0.47,0.32,0.19), roughness=0.8)
+def slat(m) = m | mat("pine_gaps", color=(0.30,0.195,0.11), roughness=0.9)
+def felt(m) = m | mat("felt", color=(0.03,0.032,0.036), roughness=0.85)
+L = 36.4
+D = -18.2
+# The roof's height, a twisted plane: highest over the front's north end.
+def top(u,v) = 6.3-u*0.092+(v/18.2)*(2.7-u*0.066)
+def wall(a,b,c,d,z0,t=0.18) = sheet([[(a,b,z0),(c,d,z0)],[(a,b,top(a,b)-0.05),(c,d,top(c,d)-0.05)]],t=t)
+def lid(m0,m1,n0,n1,h,t) = sheet([[(u,v,top(u,v)+h) for v in [n0,(2*n0+n1)/3,(n0+2*n1)/3,n1]] for u in [m0+(m1-m0)*i/6 for i in range(7)]],t=t)
+walls = pine(union([wall(0.3,-0.5,8,-0.5,0.25), wall(17,-4.6,23,-7,0.25), wall(23,-7,23,-17.8,0.25), wall(23,-17.8,0.3,-17.8,0.25), wall(29,-1.2,35.8,-1.2,0.25), wall(29,-1.2,29,-17.8,0.25), wall(35.8,-17.8,29,-17.8,0.25)]))
+gaps = slat(union([block(0.4+i*0.3,0.43+i*0.3,-0.4,-0.385,0.25,top(0.4+i*0.3,-0.5)-0.1) for i in range(26)] + [block(29.1+i*0.3,29.13+i*0.3,-1.1,-1.085,0.25,top(29+i*0.3,-1.2)-0.1) for i in range(23)] + [block(0.5+i*0.5,0.53+i*0.5,-17.92,-17.9,0.25,top(0.5+i*0.5,-17.8)-0.1) for i in range(45)]))
+dark_ends = felt(union([wall(0.05,-18.1,0.05,-0.1,-0.1,0.3), wall(36.2,-18.1,36.2,-0.1,-0.1,0.3)]))
+ceiling = pine(lid(0.1,L-0.1,D+0.1,-0.1,-0.12,0.08))
+roof = felt(lid(-0.15,L+0.15,D-0.15,0.35,0.03,0.2))
+seams = dark(union([sheet([[(u-0.03,D-0.1,top(u,D)+0.18),(u+0.03,D-0.1,top(u,D)+0.18)],[(u-0.03,0.3,top(u,0.3)+0.18),(u+0.03,0.3,top(u,0.3)+0.18)]],t=0.06) for u in [i*1.5 for i in range(25)]]))
+cover = snow(lid(0.1,L-0.1,D+0.1,0.1,0.32,0.4))
+glazing = lit(sheet([[(8,-0.6,0.6),(17,-4.6,0.6)],[(8,-0.6,top(8,-0.6)-0.1),(17,-4.6,top(17,-4.6)-0.1)]],t=0.06))
+mullions = dark(union([block(8+i*1.5-0.04,8+i*1.5+0.04,-0.6-i*0.667-0.02,-0.6-i*0.667+0.14,0.5,top(8+i*1.5,-0.6-i*0.667)-0.1) for i in range(7)] + [sheet([[(8,-0.5,2.6),(17,-4.5,2.6)],[(8,-0.5,2.68),(17,-4.5,2.68)]],t=0.1)]))
+windows = lit(union([block(5,8,-17.98,-17.93,1,2.4), block(12,17,-17.98,-17.93,1,2.4), block(30.5,31.6,-1.12,-1.05,0.4,2.4)]))
+board = white(sheet([[(18.4,-5.0,1.1),(21.6,-6.28,1.1)],[(18.4,-5.0,2.6),(21.6,-6.28,2.6)]],t=0.08))
+bars = dark(union([block(x-0.04,x+0.04,-18.02,-17.9,0.95,2.45) for x in [5,6.5,8,12,13.25,14.5,15.75,17]]))
+base = concrete(union([block(0,L,D,0,-0.18,0), block(0.2,23.1,-18,-7.2,-4,0.3), block(0.2,8,-7.3,-0.5,-4,0.3), block(8,17,-7.3,-4.7,-4,0.3), block(29,36,-18,-1.1,-4,0.3), block(0.2,36.2,-17.9,-0.4,-4,-0.05)]))
+benches = pine(union([block(x,x+2.2,y-0.55,y,0.05,0.5) for (x,y) in [(9.5,-0.4),(12.6,-1.8),(30.6,-0.4)]] + [block(x,x+2.2,y-0.6,y-0.5,0.75,1) for (x,y) in [(9.5,-0.4),(12.6,-1.8)]] + [block(1,7,-0.42,-0.3,1.4,1.52)]))
+lamps = lamp(union([block(x-0.06,x+0.06,y,y+0.14,2.7,2.95) for (x,y) in [(4,-0.4),(31,-1.1),(34,-1.1),(20,-5.7)]]))
+ladder = dark(union([block(-0.35,-0.3,-13.4,-13.35,0.5,5.2), block(-0.35,-0.3,-12.9,-12.85,0.5,5.2)] + [block(-0.35,-0.3,-13.4,-12.85,0.7+i*0.35,0.74+i*0.35) for i in range(13)]))
+vent = dark(cyl(0.14,1,segs=8,at=(14,-9,top(14,-9)+0.6)))

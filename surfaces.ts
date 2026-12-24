@@ -1,6 +1,7 @@
 import town from './town.js'
 import {landmarks,modelAt,roofHeights,roofs} from './landmarks.js'
 import {altitude,culvert} from './elevation.js'
+import {fellReady,fellRoad,fellRoads,fellYards,onFell} from './fell.js'
 import {drop} from './levels.js'
 import {at,bankHeight,lotLevel,outlines} from './sideroads.js'
 import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,pathEdge,island,islands,ring,arms,polar,splitterOutline,mainBankHeight} from './stage.js'
@@ -27,7 +28,7 @@ export const region={x:-1400,z:-2700,w:4100,h:4580}
 export const world={x:-2600,z:-11300,w:20200,h:20200*region.h/region.w}
 export const open=[{...region,h:4100},{...region,x:-700,w:760}]
 /** Whether one can go there, `edge` metres or more from where the open land ends. */
-export const inside=(x:number,z:number,edge=0)=>open.some(b=>x>=b.x+edge&&x<b.x+b.w-edge&&z>=b.z+edge&&z<b.z+b.h-edge)||onStrip(x,z,edge)
+export const inside=(x:number,z:number,edge=0)=>open.some(b=>x>=b.x+edge&&x<b.x+b.w-edge&&z>=b.z+edge&&z<b.z+b.h-edge)||onStrip(x,z,edge)||winter&&fellReady()&&onFell(x,z,edge)
 const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255,built=256
 const frozen=(type:number)=>type===ice||type===streamIce
 // Water is solid all the way up, unlike what is `built`, which one can be above. The town's own has some green in it.
@@ -191,6 +192,8 @@ for(const deck of pierWalkable)mark(deck,pavement)
 for(const [line,height] of sportsFences)fence(line,height,.6)
 fence(turfNet,6.5,.6)
 for(const line of sawmillFences)fence(line,2.1,.3)
+for(const {line,half} of fellRoads)mark(line,pavement,2*half)
+for(const yard of fellYards)mark(yard,pavement)
 for(const [outline,height] of [...sportsSolids,...sawmillSolids])raise(outline,height)
 // Green marks freezable water under roads. Blue distinguishes the higher
 // stream (128) from the river (0).
@@ -307,6 +310,7 @@ export function piled(x:number,z:number,base:number){
 // Cars plough through the winter snowbanks; only snowmobiles and walkers ride up them (banks=true).
 // Street furniture passes banks=false, because it stays when the banks melt.
 export function groundHeight(x:number,z:number,y?:number,banks=true){
+  if(onFell(x,z))return altitude(x,z)-drop.land
   const type=surface(x,z,y)
   if(type===streamIce)return streamY
   const r=Math.hypot(x-ring.x,z-ring.z)
@@ -351,13 +355,21 @@ export function perch(p:{x:number,y:number,z:number},discs:readonly (readonly nu
   return {top:rest.top,nx:rest.nx*push,nz:rest.nz*push}
 }
 
+// The deep snow beside the fell's ploughed ground bogs down all that has no skis, and stops it some 6 m in, without a dent.
+function drifted(x:number,z:number,r:number):Hit|undefined{
+  if(!onFell(x,z))return
+  const depth=fellRoad(x,z)+Math.min(r,1)-7
+  if(depth<=0)return
+  const nx=fellRoad(x-1,z)-fellRoad(x+1,z),nz=fellRoad(x,z-1)-fellRoad(x,z+1),d=Math.hypot(nx,nz)
+  return d?{nx:nx/d,nz:nz/d,depth,tall:.6}:{nx:0,nz:0,depth:0}
+}
 export function vehicleHit(x:number,z:number,angle:number,{ride}:{ride:Ride},y?:number){
   const dx=Math.sin(angle),dz=-Math.cos(angle)
   const bank=y!==undefined&&frozen(surface(x,z,y))?y+(ride.skis?2:1.5):Infinity
   let deepest:Hit|undefined
   for(const [offset,r] of ride.discs){
-    const at={x:x+dx*offset,z:z+dz*offset,r},hit=disc(at.x,at.z,r,y,ride.height,bank)
-    if(hit&&(!deepest||hit.depth>deepest.depth))deepest={...hit,disc:at}
+    const at={x:x+dx*offset,z:z+dz*offset,r},solid=disc(at.x,at.z,r,y,ride.height,bank),hit=solid??(ride.skis||ride.flies?undefined:drifted(at.x,at.z,r))
+    if(hit&&(!deepest||hit.depth>deepest.depth))deepest={...hit,disc:solid&&at}
   }
   return deepest
 }

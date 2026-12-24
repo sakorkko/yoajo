@@ -8,7 +8,7 @@ import type * as driving from './driving.js'
 
 // Winter chimney smoke: a single instanced mesh of thin pale plumes animated purely in the vertex shader
 // and drifting along +X to match the weather wind direction in atmosphere.ts.
-export function addSmoke(scene: T.Scene, chimneys: [number, number, number][]) {
+export function addSmoke(scene: T.Object3D, chimneys: [number, number, number][]) {
   if (!chimneys.length) return
   const geo = new T.CylinderGeometry(.92, .16, 1, 8, 12, true)
   geo.translate(0, .5, 0)

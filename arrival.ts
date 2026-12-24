@@ -2,11 +2,12 @@ import * as T from 'three/webgpu'
 import {time} from './daytime.js'
 import {winter} from './season.js'
 import {region} from './surfaces.js'
-import {DUSK,SQUARE,lay,type Chart} from './startMap.js'
+import {onFell,upland} from './fell.js'
+import {DARK,DUSK,HEIGHTS,SQUARE,lay,type Chart} from './startMap.js'
 
 // Squares of satellite photo from all of southern Lapland to the river valley, `public/space/<season>-<time>-<n>.avif`,
 // coloured like the game's own ground: pixels, west and north edge and width in metres, and the heights between which it fades in.
-const SQUARES=[[2048,-61000,-67000,130000,1,0],[2080,-18500,-27500,52000,45000,28000],[2560,...SQUARE,22000,13000]] as const
+const SQUARES=[[2048,-61000,-67000,130000,1,0],[2080,-18500,-27500,52000,45000,28000],[2560,...SQUARE,22000,13000]] as const,FELL=[[2048,...HEIGHTS[0],1,0],[2560,...HEIGHTS[1],24000,15000]] as const
 // Aerial photo round the place one falls to, drawn from tiles: pixels, metres in each, and its heights as above.
 const NEAR=[[2048,4,9000,6000],[3072,2,4000,2600]] as const
 // The tiles are grey, brighter and darker than 128 as the ground is against its surroundings, for the satellite photo
@@ -19,7 +20,7 @@ const load=async(name:string)=>createImageBitmap(await (await fetch(`./space/${n
 export const tile=(i:number,j:number)=>{const row=ROWS[j-TOP];return row&&i>=row[0]&&i<=row[1]?load(`${i}_${j}`):undefined}
 // The picture gives way to the game's own land between these heights: in the town from high up, and along the roads
 // out of it, where that land is a strip 640 m wide, once the strip fills the screen.
-const TOWN=[800,430],STRIP=[400,240]
+const TOWN=[800,430],STRIP=[400,240],HIGH=[1900,900]
 // The view the fall is drawn for, which is the chase camera's at rest.
 const FOV=54*Math.PI/180,END=8
 // The frames in which the first fall is drawn once behind the map, and how long it waits for the land in all, in ms.
@@ -67,14 +68,15 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     return el
   }
   const photo=layer(space,'div'),ground=layer(photo,'div')
-  const squares=SQUARES.map(([px,x,z,w])=>{const el=layer(ground,'canvas');el.width=el.height=px;lay(el,x,z,w/px);return el})
+  // The town's pictures and the fell's, which have no size until they are painted.
+  const sets=[SQUARES,FELL].map(list=>({list,squares:list.map(([px,x,z,w])=>{const el=layer(ground,'canvas');el.width=el.height=0;lay(el,x,z,w/px);return el}),aimed:'',shown:'',ready:Promise.resolve()})),[{squares}]=sets
   const near=NEAR.map(()=>layer(ground,'canvas'))
   const clouds=CLOUDS.map(()=>{const world=layer(photo,'div'),bank=layer(world,'canvas');bank.width=bank.height=1024;return {world,bank}})
   const rim=layer(photo,'div','rim'),table=layer(space,'div')
   // The game loads behind a map in the same place, which these would cover.
   photo.hidden=true
   const cloud=drawClouds(),offset=new T.Vector3(),aim=new T.Vector3(),rest=new T.Vector3(),up=new T.Vector3(0,1,0),spot=new T.Vector3()
-  let films:Animation[]=[],view=(_:number):View=>({d:0,x:0,z:0,heading:0}),length=0,high=0,low=0,run=0,left=0,aimed='',shown='',ready=Promise.resolve()
+  let films:Animation[]=[],view=(_:number):View=>({d:0,x:0,z:0,heading:0}),length=0,top=0,low=0,run=0,left=0
   // The first fall holds still until it has been drawn once unseen, since what is new to the GPU stops the screen: what to call when it goes, since when it waits, and the frames drawn.
   let begin:(()=>void)|undefined,since=0,step=0,sharp=false
 
@@ -87,20 +89,23 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     c.globalAlpha=1
   }
   // Gets the pictures of the season and the time of day ready. Until they are, there is no fall.
-  function picture(){
-    const look=`${winter?'winter':'summer'}-${time}`
-    if(look!==aimed)ready=paint(aimed=look)
-    return ready
+  function picture(high=false){
+    const look=`${winter?'winter':'summer'}-${time}`,set=sets[+high]
+    if(look!==set.aimed)set.ready=paint(set,set.aimed=look)
+    return set.ready
   }
-  async function paint(look:string){
-    const season=winter?'winter':'summer'
-    const images=await Promise.all(SQUARES.map((_,n)=>load(`${season}-${time==='night'?'night':'day'}-${n}`)))
-    if(look!==aimed)return
-    for(const [n,[px,x,z,w]] of SQUARES.entries()){
-      const c=squares[n].getContext('2d')!
+  async function paint(set:typeof sets[number],look:string){
+    const season=winter?'winter':'summer',high=set.list===FELL
+    const images=await Promise.all(set.list.map((_,n)=>load(high?`fell-${n?'near':'far'}`:`${season}-${time==='night'?'night':'day'}-${n}`)))
+    if(look!==set.aimed)return
+    for(const [n,[px,x,z,w]] of set.list.entries()){
+      const el=set.squares[n],c=el.getContext('2d')!
+      if(el.width!==px)el.width=el.height=px
       c.clearRect(0,0,px,px);c.drawImage(images[n],0,0);images[n].close()
+      if(high&&time==='night'){c.globalCompositeOperation='multiply';c.fillStyle=DARK;c.fillRect(0,0,px,px);c.globalCompositeOperation='source-over'}
       if(time==='evening'){c.fillStyle=DUSK[season];c.fillRect(0,0,px,px)}
-      if(n){light(c,x,z,w/px);feather(c,px,px)}
+      if(n&&!high)light(c,x,z,w/px)
+      if(n||high)feather(c,px,px)
     }
     for(const [n,{bank}] of clouds.entries()){
       const c=bank.getContext('2d')!
@@ -109,9 +114,8 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       for(let i=0;i<5;i++){const a=n*2+i*2.5,r=256*(.35+i*.22);c.drawImage(cloud,320+Math.cos(a)*r,320+Math.sin(a)*r,384,384)}
       c.globalCompositeOperation='source-atop';c.fillStyle=time==='day'?'#fff0':time==='night'?'#7690c4d8':winter?'#b7a6c8c0':'#f0c8a4b0';c.fillRect(0,0,1024,1024)
     }
-    shown=look
+    set.shown=look
   }
-  void picture()
   // Draws the aerial photo round (x, z), a tile a frame, and shows it when all of it is there.
   async function sharpen(x:number,z:number){
     const own=++run,[,bx,bz,bw]=SQUARES[2],scale=bw/SQUARES[2][0],tiles:[number,number,Promise<ImageBitmap>][]=[]
@@ -147,7 +151,10 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   return {
     stop,picture,
     /** Draws the satellite photo on a map whose unit is a metre. */
-    under(c:CanvasRenderingContext2D){for(const [n,[,x,z,w]] of SQUARES.entries())c.drawImage(squares[n],x,z,w,w)},
+    under(c:CanvasRenderingContext2D,high=false){
+      const {list,squares}=sets[+high]
+      for(const [n,[,x,z,w]] of list.entries())if(squares[n].width)c.drawImage(squares[n],x,z,w,w)
+    },
     get on(){return films.length>0},
     /** Whether the first fall still waits. */
     get held(){return !!begin},
@@ -156,7 +163,9 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     /** Dives to `to`, where the vehicle faces `angle`, from the `chart` on the screen. Without a dive the chart fades away.
      *  With `off` it waits until all is ready to be drawn without a stop, and calls that as it goes. */
     start(to:{x:number,z:number},angle:number,{picture,area}:Chart,off?:()=>void){
-      if(!shown||shown!==aimed||matchMedia('(prefers-reduced-motion:reduce)').matches){
+      const high=onFell(to.x,to.z),{shown,aimed}=sets[+high]
+      // From one place to the other there is no dive: the map fades.
+      if(!shown||shown!==aimed||high!==upland(area.z+area.h/2)||matchMedia('(prefers-reduced-motion:reduce)').matches){
         space.animate({opacity:[1,0]},500).onfinish=()=>{stop();picture.remove()}
         off?.()
         return
@@ -164,7 +173,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       stop()
       const w=innerWidth,h=innerHeight,focal=h/2/Math.tan(FOV/2),turned=Math.atan2(Math.sin(angle),Math.cos(angle))
       const from:View={d:focal*area.w/w,x:area.x+area.w/2,z:area.z+area.h/2,heading:0}
-      ;[high,low]=Math.max(Math.abs(to.x-region.x-region.w/2)-region.w/2,Math.abs(to.z-region.z-region.h/2)-region.h/2)<-500?TOWN:STRIP
+      ;[top,low]=high?HIGH:Math.max(Math.abs(to.x-region.x-region.w/2)-region.w/2,Math.abs(to.z-region.z-region.h/2)-region.h/2)<-500?TOWN:STRIP
       // From here on the dive moves it, and no longer the start's own drift.
       for(const drift of picture.getAnimations())drift.cancel()
       table.append(picture)
@@ -178,10 +187,13 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       const fade=(el:Element,opacity:(d:number,ms:number)=>number)=>play(el,4,(v,ms)=>({opacity:opacity(v.d,ms)}))
       const world=(el:Element,height=0)=>play(el,1,v=>({transform:`translate(${w/2}px,${h/2}px) rotate(${-v.heading}rad) scale(${focal/Math.max(v.d-height,1)}) translate(${-v.x}px,${-v.z}px)`}))
       world(ground);world(table)
-      fade(photo,d=>smoothstep(d,low,high))
+      fade(photo,d=>smoothstep(d,low,top))
       fade(rim,d=>smoothstep(d,8000,60000))
       fade(table,(_,ms)=>1-smoothstep(ms/length,.06,.34))
-      for(const [n,el] of squares.entries())if(n)fade(el,d=>1-smoothstep(d,SQUARES[n][5],SQUARES[n][4]))
+      for(const [n,{list,squares}] of sets.entries())for(const [i,el] of squares.entries()){
+        el.hidden=n!==+high
+        if(i&&!el.hidden)fade(el,d=>1-smoothstep(d,list[i][5],list[i][4]))
+      }
       for(const [n,el] of near.entries())fade(el,d=>1-smoothstep(d,NEAR[n][3],NEAR[n][2]))
       for(const [n,{world:sky,bank}] of clouds.entries()){
         const height=CLOUDS[n],above=(d:number)=>d/height-1
@@ -189,7 +201,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
         fade(bank,d=>smoothstep(above(d),.02,.5)*(1-smoothstep(above(d),2,9))*.9)
       }
       space.hidden=photo.hidden=false;document.body.classList.add('arriving')
-      sharp=false;void sharpen(to.x,to.z).finally(()=>{sharp=true})
+      sharp=high;if(!high)void sharpen(to.x,to.z).finally(()=>{sharp=true})
       if(off){begin=off;since=performance.now();step=0;for(const film of films)film.pause()}
     },
     hurry(){for(const film of films)film.updatePlaybackRate(6)},
@@ -207,7 +219,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       left=clamp(Math.log(d/END)/Math.log(upright/END),0,1)
       const close=offset.length(),tilt=1-smoothstep(left,0,1)
       // The last part, on which the camera tilts up, ends where the chase camera is, however far that is behind this vehicle.
-      const height=d>upright?Math.min(d,high):close*(upright/close)**left
+      const height=d>upright?Math.min(d,top):close*(upright/close)**left
       // Straight down at first, with the way the vehicle faces at the top of the screen.
       spot.set(x,p.y,z).lerp(p,tilt)
       camera.position.copy(offset.divideScalar(close).lerp(up,1-tilt).setLength(height)).add(spot)

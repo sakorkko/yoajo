@@ -24,7 +24,7 @@ const cell=(x:number)=>Math.floor(x/6)
 function around(xs:number[],zs:number[],pad:number){
   const found=[]
   for(let i=cell(Math.min(...xs)-pad);i<=cell(Math.max(...xs)+pad);i++)for(let j=cell(Math.min(...zs)-pad);j<=cell(Math.max(...zs)+pad);j++){
-    const key=i*1024+j
+    const key=i*8192+j
     let at=cells.get(key)
     if(!at)cells.set(key,at={edges:[],blocks:[]})
     found.push(at)
@@ -64,7 +64,7 @@ function inset(coords:number[][],x:number,z:number){
 
 /** The deepest edge a disc meets. With `y`, the height of its feet, it passes over what is lower. */
 export function contact(x:number,z:number,r:number,y?:number,tall=1.9){
-  const at=cells.get(cell(x)*1024+cell(z))
+  const at=cells.get(cell(x)*8192+cell(z))
   if(!at)return
   let hit:Hit|undefined
   for(const e of at.edges){
@@ -77,10 +77,10 @@ export function contact(x:number,z:number,r:number,y?:number,tall=1.9){
   return hit
 }
 /** The edges near a point, each a wall `radius` thick to both sides along (dx, dz) from (x, z), and at least all within 1.3 m. */
-export const edgesAt=(x:number,z:number):readonly Edge[]=>cells.get(cell(x)*1024+cell(z))?.edges??[]
+export const edgesAt=(x:number,z:number):readonly Edge[]=>cells.get(cell(x)*8192+cell(z))?.edges??[]
 /** Whether someone at height y is clear of all that stands at a point which the raster of surfaces.ts, half a metre fine, calls built on. */
 export function clear(x:number,z:number,y:number,tall:number){
-  const at=cells.get(cell(x)*1024+cell(z))
+  const at=cells.get(cell(x)*8192+cell(z))
   if(!at)return false
   const inside=at.blocks.filter(of=>inset(of.coords!,x,z)),over=(of:Thing)=>passes(of,x,z,y,tall)
   // Outside them it is the blurred edge of something near, whose sides `contact` minds.
@@ -97,7 +97,7 @@ export function lean(rest:Rest,top:number,dx:number,dz:number){
 }
 /** Adds to `rest` the solids under a disc of someone whose middle is at p. */
 export function support(rest:Rest,x:number,z:number,r:number,p:{x:number,y:number,z:number}){
-  const at=cells.get(cell(x)*1024+cell(z))
+  const at=cells.get(cell(x)*8192+cell(z))
   if(!at)return
   for(const e of at.edges){
     const t=nearest(e,x,z),u=e.x+e.dx*t,w=e.z+e.dz*t

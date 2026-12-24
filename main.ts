@@ -43,6 +43,7 @@ import {nearby} from './nearby.js'
 import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell.js'
 import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
+import {poise} from './sledding.js'
 import type {Frame,RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
 import {addPeople} from './peopleModel.js'
@@ -104,7 +105,7 @@ import {createRain} from './rain.js'
 import {createSpray} from './spray.js'
 import * as driving from './driving.js'
 import {body as felt} from './pro.js'
-import './tuning.js'
+import {turnTuner} from './tuning.js'
 import {createPerson} from './personModel.js'
 import {canExitCar,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
 let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest,pull,clearing}=driving
@@ -670,6 +671,7 @@ function stepPolice(dt:number,crossing:readonly {x:number,z:number}[]){
 connect({plants})
 const graphicsScreen=createGraphicsScreen(renderer)
 el('toGraphics').onclick=()=>mode.show('graphics')
+el('tuning').onclick=()=>{if(mode.open){mode.show();turnTuner(true)}else turnTuner()}
 function leaveGraphics(){mode.show('map');el('toGraphics').focus()}
 el('fromGraphics').onclick=leaveGraphics
 // Hides everything but the touch controls, for screenshots and night cruising. On touch screens a tap on the view brings it back.
@@ -1546,7 +1548,7 @@ function render(dt:number){
   car.position.copy(p);car.position.y+=.028
   car.scale.y=1-v.dip*v.ride.squash
   if(flies)car.rotation.set(0,-angle,0)
-  else if(sled)car.rotation.set(v.pitch,-angle,v.roll,'YXZ')
+  else if(sled){car.rotation.set(v.pitch,-angle,v.roll,'YXZ');poise(car,v)}
   else{
     const roll=bank-(v.pro?0:v.steer*Math.min(.047,Math.abs(v.speed)*.003)),level=car.rotation.z-lean
     // The pro body leans on springs, so its weight rolls over and rocks once when a slide changes sides.
@@ -1597,7 +1599,8 @@ function render(dt:number){
   const focus=walker.active?walker.pos:p
   awaitLynx(focus)
   softbox.position.copy(camera.position);softbox.position.y+=2
-  softbox.intensity=(tuning?135:42)*(1-.8*daylight.value);softbox.distance=8
+  // On the road it is but a glimmer, or the ride would drag a pool of light through the black of the night. Whoever is on foot has no other light.
+  softbox.intensity=(tuning?135:walker.active?24:6)*(1-.8*daylight.value);softbox.distance=8
   const speeding=asleep?undefined:flashSpeeders(dt,v,softbox)
   flash=speeding?Math.round(Math.abs(v.speed)*3.6):0
   sky.sun.target.position.copy(focus)
@@ -1691,7 +1694,8 @@ function me(){
 }
 // A host that sleeps while nobody plays holds the first question until it is up, or turns it away.
 async function meet(server:string,tries:number){
-  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{scene,camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,playing:()=>!mode.open,setSeason,repicture,film})
+  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{scene,camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,ways:tracks.ways,
+    solid:()=>mode.open||walker.active||trial.target()||errand.busy||replaying||arrival.on||abduction.dead?undefined:v,playing:()=>!mode.open,setSeason,repicture,film})
   else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)
 }
 if(server){leaderboards(rideName);meet(server,5).catch(console.error)}

@@ -105,7 +105,6 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
   <div id="fps"><b></b> FPS <span id="ping" hidden><b></b> PING</span><canvas hidden></canvas></div>
   <button id="camera" aria-label="Kamera" data-i18n-aria="camera"><svg><use href="#i-camera"/></svg></button>
   <div id="countdown" hidden></div>
-  <button id="tuning" hidden></button>
   <div id="legend" hidden><div id="controls"></div><div data-i18n="help"></div></div>
   <div id="moment">
     <div id="hint" hidden></div>
@@ -157,6 +156,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
         <label id="hudToggle" class="tile"><input type="checkbox"><svg><use href="#i-gauges"/></svg><span data-i18n="gauges">Mittarit</span></label>
         <button id="photo" class="tile" title="Kuvaustila (O)" data-i18n-title="photoTitle"><svg><use href="#i-photo"/></svg><span data-i18n="photoMode">Kuvaustila</span></button>
         <label id="guide" class="tile"><input type="checkbox"><svg><use href="#i-keys"/></svg><span data-i18n="guide">Näppäinohje (K)</span></label>
+        <button id="tuning" class="tile"><svg><use href="#i-settings"/></svg><span data-i18n="tuning">Ajon säädöt (J)</span></button>
         <button id="fs" class="tile" hidden><svg><use href="#i-full"/></svg><span data-i18n="fullscreen">Koko näyttö</span></button>
       </div>
       <div id="fs-hint" hidden data-i18n="fsHint">Napauta <b>Jaa</b> → <b>Lisää Koti-valikkoon</b></div>

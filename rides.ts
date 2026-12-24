@@ -15,8 +15,8 @@ import {cover,groundHeight,inside} from './surfaces.js'
 // it is. Lengths are metres from the ride's origin; rideModel.ts describes the visible half.
 const {clamp,damp,smoothstep}=MathUtils
 
-/** A key holds a pedal all the way down. A gamepad's trigger says how far, over 0 to 1: `open` for the gas and `press` for the brake, 1 if left out. */
-export type Input={gas:boolean,brake:boolean,hand:boolean,clutch:boolean,steer:number,shift:boolean,open?:number,press?:number}
+/** A key holds a pedal all the way down. A gamepad's trigger says how far, over 0 to 1: `open` for the gas and `press` for the brake, 1 if left out. Its stick puts the `weight` of a sled's rider, -1 fore to 1 aft. */
+export type Input={gas:boolean,brake:boolean,hand:boolean,clutch:boolean,steer:number,shift:boolean,open?:number,press?:number,weight?:number}
 export const coast:Input={gas:false,brake:false,hand:false,clutch:false,steer:0,shift:false}
 
 type Spray={rate:number,gas:number,back:number,kick:number,fan:number,lift:number,wide:number,life:number,size:number,alpha:number,tail:readonly [y:number,z:number]}

@@ -64,7 +64,7 @@ kbd{display:inline-block;font:800 1.2rem Nunito;border-radius:.8rem;background:v
 .arriving #hud{opacity:.002}.arriving #thumbs{opacity:0}
 body:has(#map[open]) #hud{opacity:0}
 #hud.off,#hud.posing{background:none}
-#hud.posing>:not(#fps),#hud.off>*{visibility:hidden}
+#hud.posing>:not(#fps),#hud.off>:not(#tuner){visibility:hidden}
 #top{position:absolute;top:var(--t);left:0;right:0;width:fit-content;margin:auto;display:flex;align-items:center;justify-content:center;gap:var(--gap);max-width:calc(100% - var(--l) - var(--r));white-space:nowrap}
 #pause,#trial:not(.done){position:relative;height:5.4rem;border-radius:2.7rem;background:var(--glass);box-shadow:var(--shade)}
 #pause{display:flex;align-items:center;gap:1.2rem;padding:0 2.4rem .5rem}

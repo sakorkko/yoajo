@@ -73,31 +73,14 @@ export function trails(scene:T.Scene){
     return Math.max(clamp((v.skid-.12)/.3)*clamp((speed-2)/4),hand?.8*clamp((speed-1)/3):0,clamp((wheelspin(v)-1.5)/5))
   }
 
-  // Where each contact last left a mark, and how far along its trail that was.
-  const last:({x:number,z:number,d:number,left:number}|undefined)[]=[]
-  let belly:{x:number,z:number,left:number}|undefined,ride:Ride|undefined,stride=0,side=1,cold=winter
-  return {
-    update(v:Vehicle,contacts:Contact[],w:Walker,hand:boolean,towed:Contact[]=[]){
-      if(cold!==winter){
-        shown.value=cold?snow.value:1-snow.value
-        if(shown.value)return
-        shown.value=1;cold=winter;next=mesh.count=last.length=0
-      }
-      if(w.active){
-        const strength=w.grounded?packed(w.pos.x,w.pos.z,w.pos.y):0
-        if(!strength||w.distance<stride)stride=Math.max(stride,w.distance)
-        else{
-          stride=w.distance+(w.sprint?.95:.62);side=-side
-          const dx=Math.sin(w.facing),dz=-Math.cos(w.facing),x=w.pos.x-dz*side*.1,z=w.pos.z+dx*side*.1
-          const deep=fallen(x,z,w.pos.y)
-          // Beside a sled that is ridden the pro way they stamp the snow to a floor.
-          if(v.loose&&deep>DEEP&&carOffset(x,z,v).d<1.8){press(x-dx*.4,z-dz*.4,x+dx*.4,z+dz*.4,1.3,deep*.5);ease()}
-          // A foot drags its heel in and its toe out.
-          else if(deep>DEEP){press(x-dx*.12,z-dz*.12,x+dx*.12,z+dz*.12,.2,deep*.4);press(x-dx*.3,z-dz*.3,x+dx*.34,z+dz*.34,.16,deep*.78)}
-          else lay(x-dx*.14,z-dz*.14,x+dx*.14,z+dz*.14,w.pos.y,.12,FOOT,strength,0,1)
-        }
-        return
-      }
+  let stride=0,side=1,cold=winter
+  function ways(){
+    // Where each contact last left a mark, and how far along its trail that was.
+    const last:({x:number,z:number,d:number,left:number}|undefined)[]=[]
+    let belly:{x:number,z:number,left:number}|undefined,ride:Ride|undefined
+    /** `deep` presses only loose snow and leaves out the marks. */
+    return (v:Vehicle,contacts:Contact[],hand=false,towed:Contact[]=[],deep=false)=>{
+      if(cold!==winter)return
       if(ride!==v.ride){ride=v.ride;last.length=0}
       const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos,sliding=skid(v,hand)
       // How much snow is left under it, and under its belly, which lies `clear` metres higher.
@@ -124,13 +107,41 @@ export function trails(scene:T.Scene){
           }
           return
         }
-        if(!strength)last[i]=undefined
+        if(!strength||deep)last[i]=undefined
         else if(gap>8)last[i]={x,z,d:0,left}
         else if(gap>=STEP){
           lay(t!.x,t!.z,x,z,p.y,width,track?type:SKID,strength,t!.d,t!.d+gap)
           t!.x=x;t!.z=z;t!.d=(t!.d+gap)%(PITCH*1000)
         }
       })
+    }
+  }
+  const own=ways()
+  return {
+    /** The tracks of another vehicle, to be called with it whenever it has moved. */
+    ways,
+    update(v:Vehicle,contacts:Contact[],w:Walker,hand:boolean,towed:Contact[]=[]){
+      if(cold!==winter){
+        shown.value=cold?snow.value:1-snow.value
+        if(shown.value)return
+        shown.value=1;cold=winter;next=mesh.count=0
+      }
+      if(w.active){
+        const strength=w.grounded?packed(w.pos.x,w.pos.z,w.pos.y):0
+        if(!strength||w.distance<stride)stride=Math.max(stride,w.distance)
+        else{
+          stride=w.distance+(w.sprint?.95:.62);side=-side
+          const dx=Math.sin(w.facing),dz=-Math.cos(w.facing),x=w.pos.x-dz*side*.1,z=w.pos.z+dx*side*.1
+          const deep=fallen(x,z,w.pos.y)
+          // Beside a sled that is ridden the pro way they stamp the snow to a floor.
+          if(v.loose&&deep>DEEP&&carOffset(x,z,v).d<1.8){press(x-dx*.4,z-dz*.4,x+dx*.4,z+dz*.4,1.3,deep*.5);ease()}
+          // A foot drags its heel in and its toe out.
+          else if(deep>DEEP){press(x-dx*.12,z-dz*.12,x+dx*.12,z+dz*.12,.2,deep*.4);press(x-dx*.3,z-dz*.3,x+dx*.34,z+dz*.34,.16,deep*.78)}
+          else lay(x-dx*.14,z-dz*.14,x+dx*.14,z+dz*.14,w.pos.y,.12,FOOT,strength,0,1)
+        }
+        return
+      }
+      own(v,contacts,hand,towed)
     }
   }
 }

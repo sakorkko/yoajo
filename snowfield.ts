@@ -104,7 +104,7 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
   /** What tracks make of the snow's colour far off. */
   const marked=Fn(()=>{
     const seen=vec3(1).toVar()
-    If(tracked.greaterThan(0).and(far.lessThan(390)),()=>{seen.assign(shadeOf(spread().mul(2.6)))})
+    If(tracked.greaterThan(0).and(far.lessThan(390)),()=>{seen.assign(shadeOf(spread().mul(4)))})
     return seen
   })
 

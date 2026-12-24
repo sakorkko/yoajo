@@ -1,10 +1,11 @@
 import {createServer} from 'node:http'
 import {WebSocketServer,type WebSocket} from 'ws'
+import {serve} from './desk.ts'
 import {CLOSED,LONGEST,RATE,SEATS,VERSION,readAsk,readPose,type News,type World} from './protocol.ts'
 
-// The server of the online game: all who play it are together, and it passes on what their pages say. It drives nothing and keeps
-// nothing: the world they share is there for as long as somebody is. Node runs this file as it is. It takes the port from PORT, and from ORIGINS
-// the addresses of the pages that may come in, with commas between them.
+// The server of the online game: all who play it are together, and it passes on what their pages say. It drives nothing, and the
+// world they share is there for as long as somebody is. What it keeps, the leaderboards and saves on the move, is behind desk.ts. Node runs this
+// file as it is. It takes the port from PORT, from DATA the path of the file it keeps that in, and from ORIGINS the addresses of the pages that may come in, with commas between them.
 const {PORT=8784,ORIGINS}=process.env
 if(!ORIGINS)throw Error('ORIGINS must list the addresses of the game, such as https://example.org')
 const origins=ORIGINS.split(',')
@@ -58,9 +59,11 @@ function hear(me:Member,data:Buffer,binary:boolean){
   tell({is:'join',id,name:ask.name,plate:ask.plate},me)
 }
 
-const http=createServer(({url,headers:{origin}},answer)=>{
+const http=createServer((ask,answer)=>{
+  const {url,headers:{origin}}=ask
   // The host may ask too, and it has no origin.
   if(origin&&origins.includes(origin))answer.setHeader('Access-Control-Allow-Origin',origin)
+  if(serve(ask,answer))return
   answer.writeHead(url==='/health'?200:404,{'Cache-Control':'no-store'}).end()
 })
 const line=new WebSocketServer({server:http,maxPayload:4*LONGEST,verifyClient:({origin}:{origin:string})=>origins.includes(origin)})

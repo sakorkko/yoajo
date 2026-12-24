@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import { abs, attribute, cameraPosition, clamp, cos, dot, float, fract, instancedBufferAttribute, mix, normalWorldGeometry, normalize, positionGeometry, positionLocal, positionWorld, sin, smoothstep, time, uv, vec3 } from 'three/tsl'
 import { windSpeed } from './atmosphere.js'
 import { only, snow } from './season.js'
-import { wading } from './snowpack.js'
+import { scale, wading } from './snowpack.js'
 import { blocked } from './surfaces.js'
 import type * as driving from './driving.js'
 
@@ -196,10 +196,17 @@ export function addReindeer(scene: T.Scene, parts: { geometry: T.BufferGeometry;
   mesh.computeBoundingSphere()
   scene.add(mesh)
 
+  let lay = scale(0)
   return {
     deer,
     step(dt: number, v: driving.Vehicle, nearest: typeof driving.nearest) {
       let dirty = false, animDirty = false
+      // The snow rises and sinks under those that stand, too.
+      if (lay !== scale(0)) {
+        lay = scale(0)
+        for (let i = 0; i < deer.length; i++) writeMatrix(i)
+        dirty = true
+      }
       const p = v.pos
       // One mesh holds the herds all over the map, so the camera alone would never cull it.
       mesh.visible = deer.some(d => Math.hypot(d.x - p.x, d.z - p.z) < 400)

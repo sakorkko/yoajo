@@ -11,6 +11,7 @@ import { bridgeHeight } from './bridge.js'
 import { carriageway, causeway, gravelRoad, lehmikummuntieEast, roads, type Profile } from './roads.js'
 import type { models as loaded } from './models.js'
 import { only } from './season.js'
+import { shovelled } from './snowpack.js'
 import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from './pier.js'
 import { KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_YAW, KMARKET_LOT_Z, kmarketBackLamps } from './kmarketBack.js'
 import { farmLamps, farmProps } from './farm.js'
@@ -673,6 +674,7 @@ export function townProps(scene: THREE.Scene, models: typeof loaded, { streetLam
   planter(840, -6.74)
   for (const [s, side] of [[865, -1], [1052, 1]]) {
     at(s, side * (outer(s, side) + 0.6), side < 0 ? Math.PI : 0)
+    shovelled.push([origin.x, origin.z, 1.7])
     model(models.bench, 0, 0)
     model(models['litter-bin'], 0.04, -1.34)
   }

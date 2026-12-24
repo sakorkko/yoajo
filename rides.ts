@@ -7,7 +7,7 @@ import {body as felt,grounds,ride as proStep,specs,wheelspin,type Spec} from './
 import {onFell} from './fell.js'
 import {winter} from './season.js'
 import {carve} from './sledding.js'
-import {depthAt} from './snowpack.js'
+import {depthAt,fallen} from './snowpack.js'
 import {cover,groundHeight,inside} from './surfaces.js'
 
 // What each player ride is, free of models and the page: its size, handling and everything traffic, walkers, snow,
@@ -71,15 +71,19 @@ function rear(v:Vehicle,dt:number,{shift,brake}:Input){
 
 // Loose snow holds a car back the more, the deeper it is and the faster the car, down to a crawl from which it can always
 // drive on, more easily `back` along its own ruts: one that pushes with `push` m/s² comes through half a metre at 20 km/h, and with four-wheel drive faster.
+type Snow=ReturnType<typeof snowAhead>
 const wade=(powder:number,speed:number,push:number,back:boolean,rough=1,cap=1.15)=>Math.min(cap*push,Math.min(1.7,powder/.55)*(2.4+.65*speed)*rough*(back?.4:1)*push/9.3)
-// Wheels press the snow down to a third, or as far as the car's floor lets them.
-const bedded=({left,powder}:ReturnType<typeof snowAhead>)=>({left,sink:Math.min(.6,.67*powder),rise:1})
+// Wheels press the snow down to a third, or as far as the floor lets them. They climb it by the metre, and dig themselves down to a road ahead.
+function bedded({ride,speed}:Vehicle,{left,powder,full,ends}:Snow){
+  const most=Math.min(.6,ride.box.tall*.42),quick=Math.abs(speed)
+  return {left,sink:ends?left:Math.min(most,.67*powder),rise:.3+.16*quick,fall:4+.6*quick,firm:ends?0:Math.max(.2*full,full-most)}
+}
 
 // Handling shared by everything on wheels. `roll` updates the speed and returns the yaw rate and the slip of rolling tyres.
-type Roll=(v:Vehicle,dt:number,i:Input,s:{speed:number,grass:boolean,powder:number,ice:boolean,slide:number,combo:boolean,steering:number})=>readonly [yaw:number,slip:number]
+type Roll=(v:Vehicle,dt:number,i:Input,s:{speed:number,grass:boolean,snow:Snow,ice:boolean,slide:number,combo:boolean,steering:number})=>readonly [yaw:number,slip:number]
 const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=>(v:Vehicle,dt:number,i:Input)=>{
   const p=v.pos,snow=snowAhead(v)
-  if(v.airborne){v.clip.left=v.clip.right=0;return advance(v,dt,v.angle,bedded(snow))}
+  if(v.airborne){v.clip.left=v.clip.right=0;return advance(v,dt,v.angle,bedded(v,snow))}
   const speed=Math.abs(v.speed),oldAngle=v.angle
   v.steer=damp(v.steer,i.steer,10,dt)
   const ground=cover(p.x,p.z,p.y),grass=ground==='grass'||ground==='snow',ice=ground==='ice'
@@ -88,7 +92,7 @@ const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=
   const momentum=smoothstep(v.speed,from,to)
   const slide=combo||handSlides&&i.hand?momentum:0
   const steering=v.steer*(1-v.lift*(.78-.66*slide))
-  const [yaw,rollingSlip]=roll(v,dt,i,{speed,grass,powder:snow.powder,ice,slide,combo,steering})
+  const [yaw,rollingSlip]=roll(v,dt,i,{speed,grass,snow,ice,slide,combo,steering})
   // With the rear tyres sliding, the body rotates faster than the direction of travel.
   // As grip returns, split the correction between turning the body and pulling the path around.
   const grip=(slide?1.22:grass?3.2:4.6)*(ice?.35:1)
@@ -98,29 +102,29 @@ const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=
   v.skid=slide||v.skid&&Math.abs(v.slip-rollingSlip)>.05?Math.abs(v.slip):0
   if(!i.hand)v.angle-=clamp(slip-v.slip,-.53*dt,.53*dt)*momentum
   v.angle+=yaw*dt
-  return advance(v,dt,oldAngle,bedded(snow))
+  return advance(v,dt,oldAngle,bedded(v,snow))
 }
 
 // How deep each front corner, `hw` to the side and `front` ahead, is in the snow beside a road, and how hard that holds the
-// ride back, in m/s². Once all of it is in `powder`, `wade` does.
+// ride back, in m/s². Once its middle is in too, `wade` does.
 // `fade` and `air` are what the push loses with speed and its square, which sets the top speed.
 // `rough` is how much of the drag of soft ground and snowbanks it feels, all of it unless given.
 type Motor={push:number,fade:number,air:number,turn:number,drift:number,hw:number,front:number,rough?:number}
-function clip(v:Vehicle,speed:number,powder:number,{hw,front}:Motor){
+function clip(v:Vehicle,speed:number,{left:inside}:Snow,{hw,front}:Motor){
   const {x,z}=v.pos,c=Math.cos(v.angle),s=Math.sin(v.angle)
   const depth=(side:number)=>{
-    const d=winter&&speed>4?Math.min(.5,depthAt(x+side*c+front*s,z+side*s-front*c,v.pos.y)):0
+    const d=winter&&speed>4&&!inside?Math.min(.5,depthAt(x+side*c+front*s,z+side*s-front*c,v.pos.y)):0
     return d<.05?0:d
   }
   const left=v.clip.left=depth(-hw),right=v.clip.right=depth(hw)
-  return powder?0:Math.max(left,right)*(1.35+speed*.18)
+  return Math.max(left,right)*(1.35+speed*.18)
 }
 
-const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand,shift},{speed,grass,powder,ice,slide,combo,steering})=>{
-  const rough=m.rough??1,bankDrag=clip(v,speed,powder,m)*rough
+const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand,shift},{speed,grass,snow,ice,slide,combo,steering})=>{
+  const rough=m.rough??1,bankDrag=clip(v,speed,snow,m)*rough
   const push=brake?(v.speed>0?-17:-5):gas?(v.speed<0?15:m.push-speed*m.fade+(v.boost?6:0)):0
   const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
-  const drag=(hand?handDrag:.84)+speed*speed*m.air+(grass?1.2+speed*.19:0)*rough+bankDrag+wade(powder,speed,m.push,brake&&v.speed<.4,rough)
+  const drag=(hand?handDrag:.84)+speed*speed*m.air+(grass?1.2+speed*.19:0)*rough+bankDrag+wade(snow.powder,speed,m.push,brake&&v.speed<.4,rough)
   v.speed=clamp(v.speed+push*(ice?.45:1)*dt,-9,75)
   v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
   const turn=steering*Math.sign(v.speed)*Math.min(speed*m.turn,v.ride.pivot,22/Math.max(1,speed))
@@ -128,9 +132,9 @@ const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand,shift},{speed,grass,powder,ice
     steering*Math.min(ice?.4:.2,speed*(grass?.012:ice?.02:.004))]
 }
 
-const pedals:Roll=(v,dt,{gas,brake,hand},{speed,grass,powder,slide,combo,steering})=>{
+const pedals:Roll=(v,dt,{gas,brake,hand},{speed,grass,snow:{powder},slide,combo,steering})=>{
   const effort=brake?(v.speed>0?-5:-2):gas?2.45:0
-  const resistance=.15+speed*speed*.023+(grass?.7:0)+Math.min(1.35,powder*2)
+  const resistance=.15+speed*speed*.023+(grass?.7:0)+Math.min(1.35,powder*2)*(brake&&v.speed<.4?.4:1)
   v.speed=Math.max(-2,v.speed+effort*dt)
   v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),dt*(hand&&!combo?5:resistance+slide*.6))
   return [steering*Math.sign(v.speed)*Math.min(speed*.39,1.52),0]
@@ -139,7 +143,7 @@ const pedals:Roll=(v,dt,{gas,brake,hand},{speed,grass,powder,slide,combo,steerin
 // The kick-sled's rider pushes during the first `KICK` of each kick and glides through the rest. What the runners run on
 // sets how freely: `still` and `fast` are the drag at a standstill and what it gains with the square of the speed.
 export const KICK=.4
-const kicks:Roll=(v,dt,{gas,brake,hand,shift},{speed,grass,powder,ice,slide,steering})=>{
+const kicks:Roll=(v,dt,{gas,brake,hand,shift},{speed,grass,snow:{powder},ice,slide,steering})=>{
   const [still,fast,top]=ice?[.1,.002,8.1]:grass?[1.1+Math.min(.4,powder*.5),.1,6]:winter?[.22,.012,6]:[.9,.1,6]
   const pushing=gas&&!brake&&!hand,hurry=shift?1.25:1
   if(pushing||v.rpm){const next=v.rpm+dt*(.85+.06*speed)*hurry;v.rpm=next<1?next:pushing?next-1:0}
@@ -185,14 +189,14 @@ function pro(v:Vehicle,spec:Spec,dt:number,i:Input,m:Motor){
     v.clip.left=v.clip.right=0
     // A pro car keeps turning in the air, on an unchanged course.
     v.angle+=felt.yaw*dt;v.slip+=felt.yaw*dt
-    return advance(v,dt,angle,bedded(snow))
+    return advance(v,dt,angle,bedded(v,snow))
   }
   const speed=Math.abs(v.speed),ground=cover(p.x,p.z,p.y)
   rear(v,dt,i)
-  const drag=clip(v,speed,snow.powder,m)+wade(snow.powder,speed,4.2,i.brake&&v.speed<.4,m.rough,2),nudge=(v.clip.right-v.clip.left)*Math.min(1,speed/12)*1.4
+  const drag=clip(v,speed,snow,m)+wade(snow.powder,speed,4.2,i.brake&&v.speed<.4,m.rough,2),nudge=(v.clip.right-v.clip.left)*Math.min(1,speed/12)*1.4
   proStep(v,spec,grounds[ground==='road'||ground==='solid'?winter?'winter':'summer':ground],{...i,nos:v.boost,input:i.steer,lift:v.lift,drag,nudge},dt)
   v.skid=felt.skid
-  const before=v.speed,step=advance(v,dt,angle,bedded(snow))
+  const before=v.speed,step=advance(v,dt,angle,bedded(v,snow))
   // advance changes the speed only on a hit, which also knocks the spin out of the car.
   if(v.speed!==before){felt.yaw*=.3;felt.wheel=v.speed}
   return step
@@ -208,7 +212,7 @@ function fly(v:Vehicle,dt:number,{gas,brake,hand,steer,shift}:Input){
   if(!inside(x,z))z=p.z
   v.km+=Math.hypot(x-p.x,z-p.z)*.001
   // Ease into the landing and stay above the river even where the DEM dips below the water.
-  const high=onFell(x,z),floor=Math.max(high?-Infinity:27.04,groundHeight(x,z,p.y)),ceiling=high?700:145
+  const high=onFell(x,z),floor=Math.max(high?-Infinity:27.04,groundHeight(x,z,p.y)+Math.max(0,fallen(x,z,p.y)-.3)),ceiling=high?700:145
   v.vy=damp(v.vy,climb*(climb>0?12:Math.min(12,1+v.height*1.5)),6,dt)
   p.set(x,clamp(p.y+v.vy*dt,floor,ceiling),z)
   v.height=p.y-floor

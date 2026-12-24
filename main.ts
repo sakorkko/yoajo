@@ -72,7 +72,7 @@ import {createWindborne} from './windborne.js'
 import {rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
 import {addSnow} from './snowfield.js'
-import {lands,snowTop,thaw} from './snowpack.js'
+import {fallen,lands,snowTop,thaw} from './snowpack.js'
 import {addMist} from './mist.js'
 import {mirrors} from './wetness.js'
 import {createMirror,flat} from './mirror.js'
@@ -651,7 +651,7 @@ photoBtn.onclick=mode.photo
 type Sound=ReturnType<typeof createSamples>
 let audioLoad:Promise<Sound>|undefined
 const ensureAudio=()=>audioLoad??=import('./samples.js').then(m=>audio=m.createSamples())
-let lastMap=-1,lockReleasedAt=0,squat=0,lean=0,rocking=0,rush=0,climb=0
+let lastMap=-1,lockReleasedAt=0,squat=0,tipped=0,lean=0,rocking=0,rush=0,climb=0
 
 function exitPointerLock(){
   if(document.pointerLockElement===world)document.exitPointerLock()
@@ -1237,6 +1237,19 @@ function hud({rpm,label}:ReturnType<Ride['engine']>,dt:number){
   el('nos').classList.toggle('on',v.boost)
   el('speed').textContent=String(Math.round(Math.abs(v.speed)*3.6)).padStart(3,'0')
 }
+// What was left standing in the snow comes up and sinks with it when the player has more or less of it.
+let piled=thick
+function heave(){
+  const more=thick/piled-1
+  if(!more)return
+  piled=thick
+  for(const p of [...strays(),...walker.active?[{pos:v.pos,model:undefined}]:[]]){
+    const {x,y,z}=p.pos,up=y-groundHeight(x,z,y)
+    if(onFell(x,z)||up<=0||up>fallen(x,z,y)/(1+more)*1.1)continue
+    p.pos.y+=up*more
+    if(p.model)p.model.group.position.y+=up*more
+  }
+}
 let dead=false
 function secrets(dt:number){
   eggs({dt,p:walker.active?walker.pos:v.pos,v,walker,camera,photo:mode.open==='photo',honking:!walker.active&&!muted&&mode.held('KeyH'),racing:!!trial.target()})
@@ -1316,11 +1329,11 @@ function render(dt:number){
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
   const {flies}=v.ride
-  const sled=v.ride.sled,[slope,rawBank]=sled?[v.pitch,v.roll]:attitude(p,dx,dz)
+  const sled=v.ride.sled,[slope,rawBank]=sled?[v.pitch,v.roll]:attitude(p,dx,dz),tilt=sled?0:Math.atan(v.ramp)
   const path=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24):slope
   // Level the axles with the landing surface before the nose digs in.
   const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y):2
-  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x-squat,path,13,dt),T.MathUtils.smoothstep(clearance,0,2))
+  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x-squat-tipped,path,13,dt),T.MathUtils.smoothstep(clearance,0,2))
   const bank=v.airborne?0:rawBank
   car.position.copy(p);car.position.y+=.028
   car.scale.y=1-v.dip*v.ride.squash
@@ -1332,7 +1345,8 @@ function render(dt:number){
     rocking+=(((v.pro?-.055*Math.tanh(felt.ay/5):0)-lean)*75-rocking*8)*dt
     lean+=rocking*dt
     squat=v.pro&&!v.airborne?felt.ax*.0025:0
-    car.rotation.set(pitch+squat,-angle,T.MathUtils.damp(level,roll,14,dt)+lean,'YXZ')
+    tipped=tilt
+    car.rotation.set(pitch+squat+tipped,-angle,T.MathUtils.damp(level,roll,14,dt)+lean,'YXZ')
   }
   const braking=!flies&&mounted&&(input.brake||input.hand)
   brakes.color.set(braking?'#ff6655':'#ff0625')
@@ -1372,7 +1386,7 @@ function render(dt:number){
   sky.sun.position.copy(focus).add(sunward.copy(sky.offset))
   const contacts=model.contacts()
   const skidding=v.ride.smokes&&mounted&&!still&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
-  lightning(dt,camera);sky.update(camera,dt);carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
+  lightning(dt,camera);sky.update(camera,dt);heave();carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
   if(asleep&&fellLand)for(const live of fellLife)live(dt,camera.position)
   if(!asleep){drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,graphics.weather==='light')}
   if(!still&&!asleep){secrets(dt);hearTrains(dt,camera)}

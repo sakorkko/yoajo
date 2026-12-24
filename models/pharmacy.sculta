@@ -1,5 +1,6 @@
+# uses parts/fittings.sculta
 # Keskustie 94 shopping block. Origin at the NW corner, +Y east along the north wall, +X south; the shopfront faces +X over the car park, the pizzeria wing faces -Y onto Keskustie.
-def white(m) = m | mat("render", color=(0.949,0.949,0.933), roughness=0.8)
+def white(m) = m | mat("plaster_white", color=(0.87,0.87,0.85), roughness=0.8)
 def coping(m) = m | mat("coping", color=(0.84,0.85,0.84), metallic=0.2, roughness=0.5)
 def mint(m) = m | mat("canopy", color=(0.812,0.863,0.835), metallic=0.25, roughness=0.5)
 def edge(m) = m | mat("canopy_edge", color=(0.624,0.722,0.675), metallic=0.25, roughness=0.5)
@@ -26,7 +27,7 @@ plinth = concrete(extrude2d(_plan,-1,0.3))
 walls = white(extrude2d(_plan,0.3,5.45) | cut(extrude2d(_inner,5.15,6)))
 east_walls = white(extrude2d(_east,5.45,6.05) | cut(extrude2d(_east_inner,5.75,7)))
 copings = coping(union([extrude2d(_plan,5.45,5.52) | cut(extrude2d(_inner,5,6)) | cut(extrude2d(_east,5,6)), extrude2d(_east,6.05,6.12) | cut(extrude2d(_east_inner,5,7))]))
-roof = union([extrude2d(_inner,5.15,5.17), extrude2d(_east_inner,5.75,5.77)]) | mat("membrane", color=(0.78,0.79,0.79), roughness=0.9)
+roof = union([extrude2d(_inner,5.15,5.17), extrude2d(_east_inner,5.75,5.77)]) | mat("felt_pale", color=(0.66,0.67,0.67), roughness=0.9)
 units = metal(union([box(2.2,1.4,0.8,at=[(6,11,5.55),(8,21,5.55),(28,35,6.15),(10,36,6.15)]), cyl(0.35,1.2,segs=14,at=[(4,3.2,5.7),(13,31,6.3)]), box(1,1,0.5,at=(3,20,5.4))]))
 
 # Tower over the pizzeria corner: a single-pitch roof rising south, ribbed metal above the glazing, a mast on the high corner.
@@ -87,3 +88,23 @@ side_frames = frame(union([box(1.36,0.08,2.36,at=(18.4,29,1.4)) | cut(box(1.2,1,
 rear_doors = metal(union([box(0.08,3.2,3,at=(0,33,1.8)), box(0.08,1,2.1,at=[(0,8,1.35),(-3.73,21,1.35)]), box(1,0.08,2.1,at=(30,44.92,1.35))]))
 rear_lights = lamp(box(0.06,0.3,0.2,at=[(-0.06,33,3.6),(-0.06,8,2.7),(-3.79,21,2.7)]))
 bins = mat(box(0.8,1.2,1.2,at=[(-2.2,2+i*1.3,0.6) for i in range(3)]), "bins", color=(0.25,0.45,0.25), roughness=0.7)
+# The yard sides, which no photo shows: hoods, frames and steps for the doors above, store windows high in the walls, grilles, pipes from the flat roof and a ladder to it.
+def yard_s(m) = onto(m,0,41.33,180)
+def yard_e(m) = onto(m,39.4,0,90)
+def yard_ee(m) = onto(m,0,44.93,180)
+def yard_w(m) = onto(m,-0.02,0,-90)
+def yard_ww(m) = onto(m,-0.18,0,-90)
+def yard_n(m) = onto(m,-3.73,0,-90)
+_se = [(28.8,2.4,0.95,2.25),(33.8,2.4,0.95,2.25),(38.8,2.4,0.95,2.25)]
+_ss = [(-4,1.6,2,2.9),(-7.4,1.6,2,2.9),(-20.6,1.6,2,2.9)]
+_ee = [(-26.4,1.6,2,2.9),(-37.6,1.6,2,2.9)]
+_w = [(-5.6,1.4,1.4,2.5),(-12.4,1.4,1.4,2.5),(-15.8,1.4,1.4,2.5)]
+_ww = [(-30.2,1.6,2,2.9),(-39.4,1.6,2,2.9)]
+_n = [(-19.6,1.4,1.4,2.5),(-24.2,1.4,1.4,2.5)]
+yard_glass = glass(union([yard_s(fit_panes(_ss)), yard_ee(fit_panes(_ee)), yard_w(fit_panes(_w)), yard_ww(fit_panes(_ww)), yard_n(fit_panes(_n))]))
+def dress(ws) = union([fit_frames(ws,0.5), fit_sills(ws)])
+yard_frames = frame(union([yard_e(dress(_se)), yard_s(dress(_ss)), yard_ee(dress(_ee)), yard_w(dress(_w)), yard_ww(dress(_ww)), yard_n(dress(_n)), yard_s(fit_frames([(-13.4,1,0.3,2.4)],0)), yard_w(fit_frames([(-8.5,1,0.3,2.4)],0)), yard_ww(fit_frames([(-34.6,3.2,0.3,3.3)],0)), yard_n(fit_frames([(-21.5,1,0.3,2.4)],0)), yard_ee(fit_frames([(-30.5,1,0.3,2.4)],0)), yard_ww(union([fit_box(-34.6,-31.4,-0.06,0,0.7+i*0.5,0.73+i*0.5) for i in range(6)]))]))
+yard_metal = metal(union([yard_s(fit_doors([(-13.4,1,0.3,2.4)])), yard_s(fit_hood(-13.4,1,2.7,0.9)), yard_w(fit_hood(-8.5,1,2.95,0.9)), yard_n(fit_hood(-21.5,1,2.95,0.9)), yard_ee(fit_hood(-30.5,1,2.7,0.9)), yard_ww(fit_hood(-34.6,3.2,3.85,1.2)), yard_s(fit_ladder(-16.4,0.4,6)), yard_e(fit_louvre(31.9,1,3.4,4.2)), yard_e(fit_louvre(37,1,3.4,4.2)), yard_s(fit_louvre(-10.6,1,3.2,4)), yard_ee(fit_louvre(-34.4,1.4,3.2,4.2)), yard_e(fit_cabinet(27.2,0.9,0.8,1.1)), yard_s(fit_cabinet(-18.4,0.9)), yard_w(fit_cabinet(-10.4,0.9))]
+  + [yard_e(fit_pipe(u,5.9,-0.2,0.12)) for u in [26.8,44.4]] + [yard_s(fit_pipe(u,5.9,-0.2,0.12)) for u in [-0.6,-21.6]] + [yard_ee(fit_pipe(-28,5.9,-0.2,0.12)), yard_w(fit_pipe(-0.5,5.3,-0.2,0.12)), yard_w(fit_pipe(-16.4,5.3,-0.2,0.12)), yard_ww(fit_pipe(-26,5.9,-0.2,0.12)), roof_flue([(20,33,5.8),(34,30,5.8),(8,33,5.8)],0.9,0.8), roof_vent([(4,13.6,5.15),(11,24,5.15),(24,33,5.75),(31,41,5.75)],0.6,0.14)]))
+yard_steps = concrete(union([yard_ww(fit_box(-35,-31,-1.4,0.02,-0.8,0.26)), yard_s(fit_steps(-13.4,1,0.3,2)), yard_w(fit_steps(-8.5,1,0.3,2)), yard_n(fit_steps(-21.5,1,0.3,2)), yard_ee(fit_steps(-30.5,1,0.3,2))]))
+yard_lamps = lamp(union([yard_s(fit_bulb(-12,2)), yard_ee(fit_bulb(-29.1,2))]))

@@ -1,3 +1,4 @@
+# uses parts/fittings.sculta
 # Kurkiareena (Urheilukuja 1, Tervola) & adjacent huoltorakennus (service building).
 # Origin at buildings[4] NW corner (1390.0, 142.2); +X runs SSW (61.07 m), +Y runs ESE (31.56 m).
 # West side (y = 0) faces the gravel car park; south gable (x = 61.07) faces the paved yard & athletics track.
@@ -10,12 +11,12 @@ def roof_rib(m) = m | mat("roof_rib", color=(0.78, 0.80, 0.82), roughness=0.55)
 def steel(m) = m | mat("galvanized", color=(0.66, 0.69, 0.71), metallic=0.35, roughness=0.48)
 def dark_metal(m) = m | mat("dark_metal", color=(0.18, 0.19, 0.21), metallic=0.25, roughness=0.52)
 def concrete(m) = m | mat("concrete", color=(0.56, 0.56, 0.54), roughness=0.92)
-def svc_wall(m) = m | mat("svc_siding", color=(0.76, 0.78, 0.77), roughness=0.84)
-def svc_roof(m) = m | mat("svc_roof", color=(0.86, 0.88, 0.89), metallic=0.18, roughness=0.56)
+def svc_wall(m) = m | mat("boards_service", color=(0.72,0.74,0.73), roughness=0.84)
+def svc_roof(m) = m | mat("seam_service", color=(0.74,0.76,0.77), metallic=0.18, roughness=0.56)
 def trim_white(m) = m | mat("trim_white", color=(0.94, 0.94, 0.92), roughness=0.58)
 def sign_blue(m) = m | mat("sign_blue", color=(0.12, 0.28, 0.48), emissive=(0.04, 0.10, 0.20), roughness=0.40)
-def warm(m) = m | mat("warm_window", color=(1.0, 0.90, 0.70), emissive=(0.88, 0.68, 0.38), roughness=0.24)
-def dim_glass(m) = m | mat("dim_glass", color=(0.22, 0.26, 0.30), emissive=(0.07, 0.06, 0.05), roughness=0.22)
+def warm(m) = m | mat("lit", color=(1.0, 0.90, 0.70), emissive=(0.88, 0.68, 0.38), roughness=0.24)
+def dim_glass(m) = m | mat("glass", color=(0.22, 0.26, 0.30), emissive=(0.07, 0.06, 0.05), roughness=0.22)
 def lamp(m) = m | mat("lamp_glow", color=(1.0, 0.97, 0.90), emissive=(1.0, 0.92, 0.74))
 
 def blk(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
@@ -207,3 +208,21 @@ svc_lamps = lamp(union([
   box(0.26, 0.12, 0.14, at=(73.0, 28.82, 2.68)),
   box(0.12, 0.26, 0.14, at=(64.3, 42.20, 2.68)),
 ]))
+# The hall's long east side: exits in frames, warm-air inlets, tensioners at the foot of each bay, wall lamps like the car park's.
+def east(m) = onto(m,L,W,180)
+more_steel = steel(union([east(fit_louvre(8,1.6,0.9,2)), east(fit_louvre(44,1.6,0.9,2)), east(fit_hood(30.1,1.5,2.5,1)), east(fit_frames([(30.1,1.5,-0.15,2.28)],0.5)), east(fit_cabinet(33.4,0.7,0.8,1.1)), fit_cabinet(27,0.7,0.8,1.1), fit_louvre(33,1.2,0.9,1.8), fit_frames([(23.1,1.4,-0.15,2.28)],0), onto(fit_cabinet(4.2,0.8,0.7,1),L,0,90), onto(fit_hood(-MID_Y-0.85,1.7,2.5,1),0,0,-90)]
+  + [union([box(0.05,0.06,0.5,at=[(x+0.9+i*0.82,-0.03,0.55) for i in range(5)]+[(x+0.9+i*0.82,W+0.03,0.55) for i in range(5)]) for x in [L*k/12 for k in range(12)]])] + [box(L,0.05,0.07,at=[(L/2,-0.03,0.8),(L/2,W+0.03,0.8)])]))
+east_lamps = lamp(box(0.45,0.12,0.14,at=[(x,W+0.08,4.55) for x in [5.5,20.5,35.5,50.5]]))
+# The service building's far walls: the same windows with sills, a staff door on steps, pipes, vents and a ladder to the roof.
+def far(m) = onto(m,77.88,54.54,180)
+def gable(m) = onto(m,59.64,54.54,-90)
+_far = [(1.4,1.6,1.35,2.45),(4.6,1.6,1.35,2.45),(11,1.6,1.35,2.45),(14.6,1.6,1.35,2.45)]
+_gable = [(1.4,1.5,1.35,2.45),(9,1.5,1.35,2.45)]
+_yard = [(30.8,1.6,1.35,2.45),(34.4,1.6,1.35,2.45),(38,1.6,1.35,2.45)]
+_track = [(31,1.6,1.35,2.45),(35,1.6,1.35,2.45),(39,1.6,1.35,2.45),(45.2,1.8,1.35,2.5),(49.8,1.8,1.35,2.5)]
+far_white = trim_white(union([far(fit_frames(_far)), far(fit_sills(_far)), gable(fit_frames(_gable)), gable(fit_sills(_gable)), far(fit_frames([(8.2,1,0.6,2.7)],0)), onto(fit_sills(_track),77.88,0,90), onto(fit_sills([(-u-w,w,l,t) for (u,w,l,t) in _yard]),68.31,0,-90),
+  along_x([(41.78, SE - 0.25), (48.41, SR - 0.06), (55.04, SE - 0.25), (55.04, SE + 0.05), (48.41, SR + 0.25), (41.78, SE + 0.05)], 59.06, 59.14), along_x([(41.78, SE - 0.25), (48.41, SR - 0.06), (55.04, SE - 0.25), (55.04, SE + 0.05), (48.41, SR + 0.25), (41.78, SE + 0.05)], 78.38, 78.46), along_y([(67.81, WE - 0.24), (73.10, WR - 0.06), (78.38, WE - 0.24), (78.38, WE + 0.05), (73.10, WR + 0.23), (67.81, WE + 0.05)], 28.32, 28.40)]))
+far_glass = dim_glass(union([far(fit_panes(_far)), gable(fit_panes(_gable))]))
+far_door = dark_metal(union([far(fit_doors([(8.2,1,0.6,2.7)])), far(fit_pipe(0.4,3.35,0,0.5)), far(fit_pipe(17.8,3.35,0,0.5)), onto(fit_pipe(29.2,3.15,0,0.48),77.88,0,90), onto(fit_pipe(-29.2,3.15,0,0.48),68.31,0,-90)]))
+far_steps = concrete(union([far(fit_steps(8.2,1,0.6,3,-0.6)), onto(fit_steps(72.3,1.4,0.25,1,-0.6),0,28.9,0), onto(fit_steps(62.2,4.2,0.25,1,-0.6),0,42.28,0)]))
+far_metal = steel(union([far(fit_hood(8.2,1,2.95,0.9)), gable(fit_louvre(5.6,1,4.2,5)), gable(fit_cabinet(4.4,1)), far(fit_louvre(12.9,0.8,2,2.6)), onto(fit_hood(72.3,1.4,2.75,1),0,28.9,0), onto(fit_hood(62.2,1.4,2.75,1),0,42.28,0), onto(fit_hood(65,1.4,2.75,1),0,42.28,0), roof_flue([(66,49.6,5.7),(72,46.8,5.6)],0.8,0.9), roof_vent([(62.6,49.2,5.8),(69.4,49.4,5.8),(75.8,49.2,5.8),(73.8,33,4.9),(73.8,38,4.9)],0.6,0.13), far(roof_rail(0.2,18,-0.1,3.75)), onto(roof_rail(28.8,42,-0.1,3.52),77.88,0,90)]))

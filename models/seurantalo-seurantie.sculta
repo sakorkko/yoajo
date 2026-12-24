@@ -3,9 +3,8 @@
 # Footprint, east wing, north porch shadow and cruciform dark-metal roof match the NLS orthophoto (aerial_seurantalo16.png).
 # Wall height, window layout/mullions, east entrance porch, sign, lantern and chimney are inferred traditional Finnish nuorisoseurantalo details.
 def red(m) = m | mat("boards", color=(0.40,0.145,0.14), roughness=0.9)
-def seam(m) = m | mat("board_gaps", color=(0.25,0.09,0.09), roughness=0.95)
 def white(m) = m | mat("white", color=(0.91,0.91,0.89), roughness=0.65)
-def roof_mat(m) = m | mat("metal_roof", color=(0.23,0.245,0.265), metallic=0.28, roughness=0.62)
+def roof_mat(m) = m | mat("seam_roof", color=(0.23,0.245,0.265), metallic=0.28, roughness=0.62)
 def roof_seam(m) = m | mat("roof_seam", color=(0.16,0.175,0.195), metallic=0.35, roughness=0.58)
 def concrete(m) = m | mat("concrete", color=(0.56,0.55,0.53), roughness=0.9)
 def wood(m) = m | mat("deck", color=(0.46,0.42,0.38), roughness=0.92)
@@ -39,11 +38,6 @@ walls = red(union([
 ]))
 
 # Vertical board seams + horizontal plinth drip / string course (kept strictly inside _plan).
-vseams_n = seam(box(0.03,12.64,3.15,at=[(0.4+i*0.42,6.3,2.55) for i in range(11)]))
-vseams_s = seam(box(0.03,16.34,3.15,at=[(5.2+i*0.42,8.15,2.55) for i in range(45)]))
-vseams_e = seam(box(19.3,0.03,3.15,at=[(14.7,0.3+i*0.42,2.55) for i in range(29)]))
-vseams_es = seam(box(10.1,0.03,3.15,at=[(19.3,12.6+i*0.42,2.55) for i in range(9)]))
-vseams_w = seam(box(9.1,0.03,3.15,at=[(9.58,13.0+i*0.42,2.55) for i in range(13)]))
 _plan_band = [(-0.04,-0.04),(-0.04,12.65),(4.96,12.65),(5.03,18.66),(14.21,18.72),(14.20,16.41),(24.41,16.32),(24.36,-0.04)]
 strings = white(union([
   extrude2d(_plan_band,0.89,1.01),
@@ -63,7 +57,6 @@ roofs = roof_mat(union([
   alongy(_roof_c,-0.38,19.04)
 ]))
 # Standing seam ribs + ridge caps matching exact roof slopes.
-seams_roof = roof_seam(union([alongx([(y,4.28+0.4877*min(y+0.42,16.72-y)),(y+0.05,4.28+0.4877*min(y+0.47,16.72-y-0.05)),(y+0.05,4.20+0.4877*min(y+0.47,16.72-y-0.05)),(y,4.20+0.4877*min(y+0.42,16.72-y))],14.55,24.7) for y in [0.8,2.2,3.6,5.0,6.4,9.8,11.2,12.6,14.0,15.4]]))
 ridge_ns = roof_seam(union([box(19.9,0.28,0.14,at=(14.75,8.15,8.46)), box(6.5,0.28,0.14,at=(2.85,6.3,8.24)), box(0.28,19.4,0.14,at=(9.58,9.34,8.26))]))
 fascias = white(union([
   alongx([(-0.45,4.28),(6.3,8.24),(13.05,4.28),(13.05,4.04),(6.3,8.00),(-0.45,4.04)],-0.42,-0.35),

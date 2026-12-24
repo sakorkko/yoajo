@@ -18,6 +18,9 @@ export type Landmark={
   solids?:[x:number,y:number,width:number,depth:number,height:number][],
 }
 
+// The boarded screens between the gardens of the Hakalantie terraces, by the `_garden` of their models.
+const screens=(gardens:number[])=>gardens.map((y):[number,number,number,number,number]=>[10.35,y+3.65,1.2,.12,1.85]);
+
 // Keyed by model: models/<key>.sculta.
 const records={
   'kuksa-torni':{at:['Kuksan torni'],heights:[11.3]},
@@ -230,8 +233,8 @@ const records={
     ],
   },
   // Hakalantie's long terrace is two models end to end; the shorter one behind it repeats the eastern half.
-  'rivitalo-hakalantie-lansi':{at:['Rivitalo Hakalantie, länsiosa'],heights:[3.7]},
-  'rivitalo-hakalantie':{at:['Rivitalo Hakalantie, itäosa','Rivitalo Hakalantie, takatalo'],heights:[3.7]},
+  'rivitalo-hakalantie-lansi':{at:['Rivitalo Hakalantie, länsiosa'],heights:[3.7],solids:screens([4,10.2,16.4,22.6])},
+  'rivitalo-hakalantie':{at:['Rivitalo Hakalantie, itäosa','Rivitalo Hakalantie, takatalo'],heights:[3.7],solids:screens([3.9,10.05,16.2,22.35,28.5,36.6,42.7,48.6])},
   'rivitalo-ahontie-keltainen':{at:['Rivitalo Ahontie, keltainen'],heights:[6]},
   'rivitalo-ahontie-tiili':{at:['Rivitalo Ahontie, punatiili'],heights:[4.7]},
   'rivitalo-ahontie-valkoinen':{at:['Rivitalo Ahontie, valkoinen'],heights:[3.6]},

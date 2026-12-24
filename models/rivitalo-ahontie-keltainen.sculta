@@ -1,20 +1,19 @@
+# uses parts/fittings.sculta
 # Yellow row house on Ahontie, behind the bank. Origin at the footprint's NW corner, +X south along the house, +Y east; the driveway is along +Y, Ahontie off -X.
 # A low range with four porches faces the driveway, and a broader range behind it shows its tall boarded gable at x 29.6.
 # The driveway is drawn at z 0.12 to 0.2 and the west garden falls to -0.8 at the far end, so up() lifts the house and its base runs to z -1.
 def up(m) = m | move(0,0,0.15)
-def yellow(m) = up(m) | mat("yellow_boards", color=(0.94,0.77,0.43), roughness=0.8)
-def groove(m) = up(m) | mat("board_joints", color=(0.68,0.52,0.25), roughness=0.9)
+def yellow(m) = up(m) | mat("planks_yellow", color=(0.83,0.7,0.44), roughness=0.8)
 def white(m) = up(m) | mat("white", color=(0.93,0.93,0.91), roughness=0.6)
-def brick(m) = up(m) | mat("brick", color=(0.5,0.23,0.17), roughness=0.88)
-def roofing(m) = up(m) | mat("roof", color=(0.43,0.23,0.2), roughness=0.85)
-def red(m) = up(m) | mat("red_metal", color=(0.55,0.17,0.14), roughness=0.6)
+def brick(m) = up(m) | mat("brick", color=(0.48,0.235,0.18), roughness=0.88)
+def roofing(m) = up(m) | mat("felt_brown", color=(0.37,0.24,0.205), roughness=0.85)
+def red(m) = up(m) | mat("red_sheet", color=(0.48,0.2,0.165), roughness=0.6)
 def concrete(m) = up(m) | mat("concrete", color=(0.52,0.52,0.51), roughness=0.9)
 def timber(m) = up(m) | mat("deck", color=(0.3,0.2,0.16), roughness=0.85)
 def glass(m) = up(m) | mat("glass", color=(0.2,0.24,0.27), emissive=(0.025,0.03,0.035), roughness=0.15)
 def lit(m) = up(m) | mat("lit", color=(0.93,0.85,0.68), emissive=(0.66,0.52,0.32), roughness=0.3)
 def lamp(m) = up(m) | mat("light", color=(1,0.96,0.86), emissive=(1,0.86,0.62))
 def metal(m) = up(m) | mat("galvanized", color=(0.5,0.53,0.56), metallic=0.32, roughness=0.6)
-def ink(m) = up(m) | mat("numbers", color=(0.12,0.1,0.1), roughness=0.6)
 def blue(m) = up(m) | mat("parking_sign", color=(0.1,0.22,0.55), roughness=0.5)
 
 def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
@@ -47,16 +46,9 @@ tall_roof = roofing(union([slab(6.3,tall(6.3),8.4,5.85,18.7,tall(18.7),0.08,29,6
 tall_trim = white(union([slab(6.3,tall(6.3)-0.07,8.4,5.78,18.7,tall(18.7)-0.07,0.22,x,x+0.12) for x in [28.97,67.6]] + [slab(4.2,tall(4.2)-0.07,5.5,tall(5.5)-0.07,6.4,tall(6.4)-0.07,0.22,28.97,29.09), block(29,67.7,18.64,18.8,2.98,3.16), block(29,67.7,E,18.65,3.02,3.07), block(29,67.7,6.2,6.34,5.02,5.2), block(29,37.2,4.1,4.24,4.45,4.62)]))
 
 # White bands split the walls into lapped boards above and below and upright boards between.
+upright = up(union([block(0.66,29.65,F-0.02,F+0.012,1.1,2.52), block(G-0.012,G+0.02,F,17.5,1.1,2.52), block(29.7,67.1,E-0.02,E+0.012,1.1,2.52), block(29.7,67.1,6.788,6.82,1.1,2.52), block(0.33,29.7,W-0.012,W+0.02,1.1,2.52)])) | mat("boards_yellow", color=(0.83,0.7,0.44), roughness=0.8)
 _bands = [(0.1,0.22),(1.02,1.12),(2.5,2.6)]
 bands = white(union([block(0.66,29.7,F,F+0.03,a,b) for (a,b) in _bands] + [block(G-0.03,G,F,17.7,a,b) for (a,b) in _bands] + [block(29.7,67.1,E,E+0.03,a,b) for (a,b) in _bands] + [block(29.7,67.1,6.77,6.8,a,b) for (a,b) in _bands] + [block(0.3,29.7,W-0.03,W,a,b) for (a,b) in _bands] + [block(G-0.05,G+0.1,17.5,17.7,0.15,3.42), block(0.2,0.34,W-0.02,W+0.2,2.8,3.2), block(0.2,0.34,F-0.4,F-0.2,2.8,3.2)]))
-def laps(z0,z1) = [z0+0.17*i for i in range(1,(z1-z0)//0.17)]
-joints = groove(union([block(0.66,29.65,F,F+0.008,z,z+0.02) for z in laps(0.22,1.02)+laps(2.6,3.05)]
-  + [block(G-0.008,G,F,17.5,z,z+0.02) for z in laps(0.22,1.02)]
-  + [block(G-0.008,G,max(6.5,8.4-(5.6-z)/0.28),min(17.5,8.4+(5.6-z)/0.255),z,z+0.02) for z in [4.45+0.17*i for i in range(7)]]
-  + [block(G-0.008,G,F-max(0,(z-3.2)/S),min(17.5,8.4+(5.6-z)/0.255),z,z+0.02) for z in laps(2.6,4.5)]
-  + [block(0.312,0.32,max(W+0.2,R-(4.45-z)/S),min(F-0.4,R+(4.45-z)/S),z,z+0.02) for z in laps(2.8,4.45)]
-  + [block(0.8+0.3*i,0.815+0.3*i,F,F+0.008,1.12,2.5) for i in range(96)]
-  + [block(G-0.008,G,F+0.2+0.3*i,F+0.215+0.3*i,1.12,2.5) for i in range(25)]))
 
 # Openings on the driveway wall: doors by left edge, wide windows with a narrow side light, small high windows.
 _doors = [1.5,8.35,9.6,16.95,18.4,23.6,24.95]
@@ -80,13 +72,10 @@ decks = timber(union([block(a,b,F,11.15,-0.3,0.4) for (a,b) in _porches] + [bloc
 posts = white(union([block(x-0.06,x+0.06,10.98,11.1,0.4,1.9) for x in _posts] + [block(x-0.1,x+0.1,10.94,11.14,1.85,2.9) for x in _posts] + [block(x-0.02,x+0.02,F,11,0.55,1.15) for x in _rails] + [block(x-0.045,x+0.045,F,11,1.13,1.18) for x in _rails]))
 downpipes = white(union([tube([(x,10.7,2.98),(x,10.22,2.55),(x,10.22,0.1)],r=0.05,segs=6) for x in [11.25,19.6]] + [tube([(0.4,10.8,3),(0.4,10.75,2.7),(0.4,10.75,0.1)],r=0.06,segs=6), tube([(29.2,18.75,3),(29.5,18.55,2.6),(29.5,18.55,0.2)],r=0.05,segs=6)]))
 
-# The tall gable: slatted screen closing the terrace end, house numbers, two wall lamps and parking plates.
+# The tall gable: slatted screen closing the terrace end, two wall lamps and parking plates.
 def screen(x) = union([block(x,x+0.06,17.65,18.4,0.4+i*0.11,0.47+i*0.11) for i in range(20)] + [block(x-0.03,x+0.09,18.36,18.46,0.16,3.05)])
 _flats = [37.1,44.6,52.1,59.6]
 screens = white(union([screen(x) for x in [G-0.03,37.1,44.6,52.1,59.6,67]]))
-def north(m,y) = m | rot(0,0,-90) | move(G-0.01,y,0)
-number = ink(north(text3d("8 - 10",height=0.26,depth=0.03) | rot(90,0,0) | move(0,0,2.95),16.2))
-door_numbers = ink(union([text3d(n,height=0.2,depth=0.03) | rot(90,0,180) | move(x+0.22,F+0.01,2.28) for (n,x) in [("1",2.65),("2",8.05),("3",11),("4",16.5),("5",19.45),("6",23.15),("7",26.1)]]))
 plates = blue(union([block(G-0.03,G,y,y+0.45,1.14,1.24) for y in [12.9,15.4]]))
 lamps = lamp(union([block(x-0.07,x+0.07,F+0.04,F+0.2,2.14,2.32) for x in [2.65,8,10.95,16.4,26.15]] + [block(G-0.2,G-0.04,y-0.07,y+0.07,2.14,2.3) for y in [12,17.1]]))
 lamp_hoods = white(union([block(x-0.1,x+0.1,F,F+0.24,2.32,2.37) for x in [2.65,8,10.95,16.4,26.15]] + [block(G-0.24,G,y-0.1,y+0.1,2.3,2.35) for y in [12,17.1]]))
@@ -102,3 +91,19 @@ _stacks = [6.5,13.6,22.5,28.2]
 chimneys = red(union([block(x-0.55,x+0.55,4.65,5.45,4.2,5.3) for x in _stacks] + [cyl(0.1,0.7,segs=8,at=(x,9.2,5.9)) for x in [31.5,33]]))
 caps = timber(union([block(x-0.65,x+0.65,4.55,5.55,5.36,5.43) for x in _stacks]))
 mast = metal(union([tube([(G-0.1,8.6,4.8),(28.85,8.6,4.95),(28.85,8.6,9.9)],r=0.035,segs=6), box(0.03,0.9,0.03,at=[(28.85,8.6,z) for z in [9.1,9.4,9.7]]), box(0.6,0.03,0.03,at=[(28.85,8.6,z) for z in [8.3,8.5]])]))
+# Garden doors on steps, small windows and pipes along the west walls, windows in the far gable, sills under all, rails against sliding snow.
+def garden(m) = onto(m,0,W,0)
+def garden_high(m) = onto(m,0,6.8,0)
+def far_end(m) = onto(m,67.1,0,90)
+def mid(m) = onto(m,0,4.75,0)
+_mid = [(31,1.5,1.1,2.3),(34,1.5,1.1,2.3)]
+mid_white = white(mid(union([fit_frames(_mid), fit_sills(_mid)] + [fit_box(29.7,36.7,-0.03,0.01,a,b) for (a,b) in _bands])))
+mid_glass = glass(mid(fit_panes(_mid)))
+_garden = [(6.6,0.95,0.12,2.4),(14,0.95,0.12,2.4),(21.4,0.95,0.12,2.4),(27.6,0.95,0.12,2.4)]
+_garden_high = [(42.6,0.95,0.12,2.4),(49.6,0.95,0.12,2.4),(56.6,0.95,0.12,2.4),(63.6,0.95,0.12,2.4)]
+_end = [(8.4,1.6,1.2,2.4),(13.6,1.6,1.2,2.4)]
+garden_white = white(union([garden(union([fit_doors(_garden), fit_frames(_garden,0), fit_sills([(3.1,1.5,1.03,2),(10.6,1.5,1.03,2),(18.1,1.5,1.03,2),(25.1,1.5,1.03,2)]), fit_pipe(0.8,3,-0.6,0.55), fit_pipe(20.6,3,-0.7,0.55)])), garden_high(union([fit_doors(_garden_high), fit_frames(_garden_high,0), fit_sills([(39.1,1.5,1.03,2),(46.1,1.5,1.03,2),(53.1,1.5,1.03,2),(60.1,1.5,1.03,2)]), fit_pipe(38,5,-0.7,0.5), fit_pipe(66.6,5,-0.7,0.5)])), far_end(union([fit_frames(_end), fit_sills(_end)])), onto(fit_sills([(x,1.5,1.05,2) for x in [-5.5,-15.2,-28.95]]) ,0,F,180)]))
+garden_glass = glass(union([garden(fit_box(u+0.2,u+0.75,-0.07,0,1.2,2.2)) for (u,w,l,t) in _garden] + [garden_high(fit_box(u+0.2,u+0.75,-0.07,0,1.2,2.2)) for (u,w,l,t) in _garden_high] + [far_end(fit_panes(_end))]))
+garden_steps = timber(union([garden(fit_steps(u,0.95,0.12,2,-1)) for (u,w,l,t) in _garden] + [garden_high(fit_steps(u,0.95,0.12,2,-1)) for (u,w,l,t) in _garden_high]))
+fittings = metal(union([roof_rail(0,29,0.3,low(0.3)), roof_rail(29.4,67.4,18,tall(18)), roof_rail(37.6,67.4,6.8,tall(6.8)), roof_rail(0,29,10.2,low(10.2)), far_end(fit_louvre(8.1,0.6,4.4,4.9)), far_end(fit_cabinet(11.4,1)), garden(fit_cabinet(9.4,0.9)), garden_high(fit_cabinet(52,0.9)), roof_vent([(3.4,6.6,4.2),(10.4,6.6,4.2),(19,6.6,4.2),(26,6.6,4.2),(41,9.4,5.45),(48.4,9.4,5.45),(55.8,9.4,5.45),(63,9.4,5.45)],0.5,0.09), garden_high(fit_pump(58.2,0.4))]))
+high_stacks = red(roof_flue([(38.4,9.6,5.3),(45.8,9.6,5.3),(53.2,9.6,5.3),(60.6,9.6,5.3)],0.8,0.7))

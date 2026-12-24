@@ -1,20 +1,22 @@
+# uses parts/fittings.sculta
 # Lapinniemen koulu, Itäpuolentie 1545. Origin at the main block's SE corner, +X north along the 64 m road front, +Y west; Itäpuolentie is to -Y.
 # One model covers the main block, both wings, the courtyard walkway and the boiler house, so town.json's other four footprints carry no model of their own.
 # Rendered ground sits near z -0.1 at the origin, 0.6 along the north half and 1.4 at most, so the concrete runs from z -1.2 to 0.45.
 # The long walls stand 0.8 degrees off the short first edge that aims the model; site() turns everything onto them.
 def site(m) = m | rot(0,0,-0.8)
-def brick(m) = site(m) | mat("brick", color=(0.635,0.38,0.298), roughness=0.88)
-def painted(m) = site(m) | mat("painted_base", color=(0.604,0.31,0.239), roughness=0.85)
-def stack(m) = site(m) | mat("chimney_brick", color=(0.561,0.341,0.278), roughness=0.9)
+def brick(m) = site(m) | mat("brick", color=(0.59,0.365,0.29), roughness=0.88)
+def painted(m) = site(m) | mat("brick_painted", color=(0.54,0.3,0.24), roughness=0.85)
+def stack(m) = site(m) | mat("brick_chimney", color=(0.53,0.33,0.27), roughness=0.9)
 def concrete(m) = site(m) | mat("concrete", color=(0.68,0.65,0.6), roughness=0.9)
 def white(m) = site(m) | mat("white", color=(0.929,0.922,0.894), roughness=0.6)
-def blind(m) = site(m) | mat("blinds", color=(0.788,0.808,0.816), emissive=(0.05,0.055,0.06), roughness=0.3)
+def blind(m) = site(m) | mat("curtain", color=(0.76,0.775,0.775), emissive=(0.05,0.055,0.06), roughness=0.3)
 def lit(m) = site(m) | mat("lit", color=(0.93,0.9,0.8), emissive=(0.66,0.6,0.46), roughness=0.3)
 def dark(m) = site(m) | mat("dark", color=(0.13,0.14,0.15), roughness=0.4)
-def roofing(m) = site(m) | mat("roof", color=(0.478,0.2,0.169), roughness=0.65)
-def tile(m) = site(m) | mat("tiles", color=(0.66,0.33,0.25), roughness=0.75)
-def membrane(m) = site(m) | mat("membrane", color=(0.42,0.42,0.43), roughness=0.9)
-def boards(m) = site(m) | mat("yellow_boards", color=(0.929,0.745,0.525), roughness=0.8)
+def glass(m) = site(m) | mat("glass", color=(0.13,0.16,0.18), roughness=0.2)
+def roofing(m) = site(m) | mat("seam_roof", color=(0.42,0.205,0.18), roughness=0.65)
+def tile(m) = site(m) | mat("tiles", color=(0.55,0.31,0.245), roughness=0.75)
+def membrane(m) = site(m) | mat("felt", color=(0.42,0.42,0.43), roughness=0.9)
+def boards(m) = site(m) | mat("boards_yellow", color=(0.84,0.7,0.5), roughness=0.8)
 def timber(m) = site(m) | mat("timber", color=(0.72,0.52,0.3), roughness=0.75)
 def metal(m) = site(m) | mat("galvanized", color=(0.6,0.62,0.64), metallic=0.32, roughness=0.6)
 def panel(m) = site(m) | mat("sign_grey", color=(0.8,0.81,0.8), emissive=(0.2,0.2,0.2), roughness=0.5)
@@ -59,7 +61,7 @@ copings = roofing(union([tube([(0.1,-0.7,Z+0.03),(0.1,7.35,Z+8.05*S+0.03),(0.1,1
 # Yellow-boarded plant room on the roof, sloping up to the north, with small dark windows on its east and north sides.
 plant = boards(along_y([(45.8,8.3),(58,8.3),(58,11.7),(45.8,10)],8.8,14.2))
 plant_roof = roofing(along_y([(45.5,9.96),(58.3,11.74),(58.3,11.94),(45.5,10.16)],8.5,14.5))
-plant_windows = dark(union([block(x,x+w,8.74,8.9,10,10.6) for (x,w) in [(52.6,0.7),(54.1,1.2)]] + [block(57.9,58.06,y,y+0.8,10,11) for y in [10,12]]))
+plant_windows = glass(union([block(x,x+w,8.74,8.9,10,10.6) for (x,w) in [(52.6,0.7),(54.1,1.2)]] + [block(57.9,58.06,y,y+0.8,10,11) for y in [10,12]]))
 vents = metal(box(1.5,1.2,1,at=[(1.9,7.4,10.4),(15,7.4,9.9),(24,7.4,9.9)]))
 vent_bases = roofing(union([box(2,1.6,0.8,at=(1.9,7.4,9.7)), box(0.3,0.3,0.9,at=[(17,6,9.9),(27,6,9.9),(36,6,9.9)])]))
 
@@ -113,8 +115,8 @@ boiler_gables = brick(union([along_x([(-12.1,0.85),(-6.8,0.85),(-6.8,2.3),(-9.45
 boiler_boards = boards(block(2.3,10.9,-12.05,-6.85,0.85,2.35))
 boiler_roof = tile(along_x([(-12.6,2.2),(-9.45,3.63),(-6.3,2.2),(-6.3,2.08),(-9.45,3.48),(-12.6,2.08)],1.8,11.4))
 boiler_fascia = white(block(1.8,11.4,-12.68,-12.58,2.04,2.2))
-boiler_bay = dark(block(2.6,4.9,-12.1,-11.9,0.85,2))
-boiler_windows = dark(block(5.4,6.5,-12.12,-12,1.2,1.95) | array(2,step=(4.1,0,0)))
+boiler_bay = glass(block(2.6,4.9,-12.1,-11.9,0.85,2))
+boiler_windows = glass(block(5.4,6.5,-12.12,-12,1.2,1.95) | array(2,step=(4.1,0,0)))
 boiler_lattice = white(union([block(5.36+i*0.275,5.44+i*0.275,-12.16,-12,1.15,2) for i in range(5)] + [block(5.36,6.54,-12.16,-12,1.17+i*0.25,1.23+i*0.25) for i in range(4)]) | array(2,step=(4.1,0,0)))
 gate = boards(block(2.3,5.2,-12.5,-12.44,-0.05,0.85))
 gate_frame = white(union([block(x,x+0.12,-12.54,-12.42,-0.3,0.95) for x in [2.2,3.7,5.2]] + [block(2.2,5.3,-12.54,-12.42,z,z+0.1) for z in [-0.1,0.85]]))
@@ -136,7 +138,7 @@ wing_walls = brick(union([south_wing(wing_body(14.2,48.6)), west_wing(wing_body(
 wing_roofs = roofing(union([south_wing(wing_roof(14.2,48.6)), west_wing(wing_roof(13.6,42.5))]))
 wing_frames = white(union([south_wing(wing_ribbon(48.6)), west_wing(wing_ribbon(42.5)), south_wing(surround(7.7,8.9,1.35,3.05,1)), south_wing(surround(10.3,10.85,1.35,3.05,1))]))
 wing_blinds = blind(union([south_wing(wing_panes(48.6)), west_wing(wing_panes(42.5)), south_wing(pane(7.7,8.9,1.35,3.05))]))
-wing_dark = dark(south_wing(pane(10.3,10.85,1.35,3.05)))
+wing_dark = glass(south_wing(pane(10.3,10.85,1.35,3.05)))
 
 # Covered walkway round the courtyard and through the gap between the main block and the south wing: a flat roof on timber posts.
 _walk = [(-8.7,0,10.2,14.7),(-8.7,-4.4,14,60),(-5,34.9,23.1,27.4),(34.9,39.7,23.1,82.5),(-7.4,35,65.8,70.4)]
@@ -149,3 +151,30 @@ walk_lamps = lamp(box(0.3,0.3,0.05,at=[(-4.4,12.5,3.03),(-6.5,20,3.03),(-6.5,35,
 _lamps = [(-12,-24.5),(14,-24.5),(34,-24.5),(52,-24.5)]
 lamp_posts = white(union([tube([(x,y,-1),(x,y,3.6),(x+0.15,y,3.95),(x+0.5,y,4.1),(x+0.85,y,3.95),(x+0.95,y,3.7)],r=0.05,segs=6) for (x,y) in _lamps] + [cone(0.32,0.06,0.25,segs=12,at=(x+0.95,y,3.6)) for (x,y) in _lamps]))
 lamp_heads = lamp(sphere(0.14,segs=10,rings=6,at=[(x+0.95,y,3.45) for (x,y) in _lamps]))
+# The courtyard's walls, which no photo shows, repeat the road front's window groups as (u0, u1, z0, z1, panes); west() turns a drawing onto a +Y wall, u towards -X.
+def west(m,x,y) = m | rot(0,0,180) | move(x,y,0)
+def frames_of(ws) = union([surround(a,b,c,d,n) for (a,b,c,d,n) in ws])
+def panes_of(ws) = union([pane(a,b,c,d) for (a,b,c,d,n) in ws])
+_yard = [(-38.4,-32.9,4.3,5.9,6),(-31,-25.5,4.3,5.9,6),(-23.6,-18.1,4.3,5.9,6),(-16.2,-10.7,4.3,5.9,6),(-38.4,-32.9,1.6,2.9,6),(-31,-25.5,1.6,2.9,6),(-18.6,-13.1,1.6,2.9,6)]
+_corner = [(-8.6,-4.6,1.6,2.9,4),(-8.6,-4.6,3.9,5,4)]
+_corner_side = [(-22.8,-17,1.6,2.9,6),(-22.8,-17,3.9,5,6)]
+_range = [(-31.6,-25.8,5,6.6,6),(-40.2,-34.4,5,6.6,6),(-48.8,-43,5,6.6,6),(-57.4,-51.6,5,6.6,6),(-40.2,-34.4,1.6,2.9,6),(-48.8,-43,1.6,2.9,6),(-57.4,-51.6,1.6,2.9,6)]
+_range_end = [(-45.8,-41.8,5,6.6,4),(-62,-58,5,6.6,4),(-45.8,-41.8,1.6,2.9,4),(-52.4,-51.7,5,6.6,1)]
+_wing_side = [(4,8.5,1.5,3,4),(12,16.5,1.5,3,4),(20,24.5,1.5,3,4),(28,32.5,1.5,3,4),(36,40.5,1.5,3,4)]
+_wing_end = [(-5.6,-2.2,1.5,3,3),(-12,-8.8,1.5,3,3)]
+yard_frames = white(union([west(frames_of(_yard),0,23.1), west(frames_of(_corner),0,24.5), south(frames_of(_corner_side),0,0), south(frames_of(_range),39.7,0), west(frames_of(_range_end),0,58.4), south_wing(north(frames_of(_wing_side),14.2,0)), west_wing(north(frames_of(_wing_side),13.6,0)), south_wing(west(frames_of(_wing_end),0,48.6)), west_wing(west(frames_of(_wing_end),0,42.5))]))
+yard_blinds = blind(union([west(panes_of(_yard),0,23.1), south(panes_of(_corner_side),0,0), south(panes_of(_range),39.7,0), south_wing(north(panes_of(_wing_side),14.2,0)), west_wing(west(panes_of(_wing_end),0,42.5))]))
+yard_lit = lit(union([west(panes_of(_corner),0,24.5), west(panes_of(_range_end),0,58.4), west_wing(north(panes_of(_wing_side),13.6,0)), south_wing(west(panes_of(_wing_end),0,48.6))]))
+# Doors on steps under hoods, downpipes, and the wings' gutters.
+def exit(u) = union([fit_frames([(u,1.1,0.5,2.7)],0), fit_hood(u,1.1,2.95,0.9)])
+yard_doors = timber(union([west(fit_doors([(-22.4,1.1,0.5,2.7)]),0,23.1), south(fit_doors([(-33.4,1.1,0.5,2.7)]),39.7,0), west(fit_doors([(-55.6,1.1,0.5,2.7)]),0,58.4), south_wing(west(fit_doors([(-7.7,1.1,0.5,2.7)]),0,48.6)), west_wing(west(fit_doors([(-7.7,1.1,0.5,2.7)]),0,42.5))]))
+yard_trim = white(union([west(exit(-22.4),0,23.1), south(exit(-33.4),39.7,0), west(exit(-55.6),0,58.4), south_wing(west(exit(-7.7),0,48.6)), west_wing(west(exit(-7.7),0,42.5))]
+  + [south(fit_pipe(u,7.95,0,0.65),39.7,0) for u in [-24.4,-42,-58]] + [west(fit_pipe(u,6.9,0,0.12),0,23.1) for u in [-24.6,-10.4]]
+  + [south_wing(north(fit_pipe(u,4.45,-0.1,0.62),14.2,0)) for u in [0.6,18.2,34.2,48]] + [west_wing(north(fit_pipe(u,4.45,0.1,0.62),13.6,0)) for u in [0.6,18.2,41.9]] + [south_wing(south(fit_pipe(u,4.45,-0.1,0.62),0,0)) for u in [-0.6,-24,-48]] + [west_wing(south(fit_pipe(u,4.45,0.1,0.62),0,0)) for u in [-0.6,-24,-41.9]]
+  + [south_wing(north(fit_gutter(0,48.6,4.56,0.72),14.2,0)), south_wing(south(fit_gutter(-48.6,0,4.56,0.72),0,0)), west_wing(north(fit_gutter(0,42.5,4.56,0.72),13.6,0)), west_wing(south(fit_gutter(-42.5,0,4.56,0.72),0,0))]))
+yard_steps = concrete(union([south(fit_steps(-33.4,1.1,0.5,2,-0.6),39.7,0), west(fit_steps(-55.6,1.1,0.5,2,-0.6),0,58.4), south_wing(west(fit_steps(-7.7,1.1,0.5,3,-1),0,48.6)), west_wing(west(fit_steps(-7.7,1.1,0.5,3,-1),0,42.5))]))
+yard_lamps = lamp(union([south(fit_bulb(-32,2.2),39.7,0), west(fit_bulb(-54.2,2.2),0,58.4), south_wing(west(fit_bulb(-6.3,2.2),0,48.6)), west_wing(west(fit_bulb(-6.3,2.2),0,42.5))]))
+# On the roofs: rails against sliding snow along the eaves, exhausts and vents; grilles in the gables.
+def wing_top(l,w) = union([roof_flue([(w/2-1.2,l*0.3,5.9),(w/2+1.2,l*0.7,5.9)],0.8,0.9), roof_vent([(w/2+1.4,l*(0.12+0.2*i),5.9) for i in range(5)],0.6,0.13)])
+roof_metal = metal(union([south_wing(wing_top(48.6,14.2)), west_wing(wing_top(42.5,13.6)), roof_vent([(8+i*7,9.2,9.1) for i in range(5)],0.6,0.14), roof_flue([(52,34,10.4),(52,48,10.4),(30,18.8,7)],0.8,1.1), west(fit_louvre(-53,1.2,8.6,9.6),0,58.4), south_wing(west(fit_louvre(-7.7,1.1,4.6,5.4),0,48.6)), west_wing(west(fit_louvre(-7.4,1.1,4.6,5.4),0,42.5)), west_wing(fit_louvre(6.2,1.1,4.6,5.4)), west(fit_cabinet(-40.2,0.9,0.7,1),0,23.1)]))
+rails = roofing(union([roof_rail(1,64,-0.25,Z+0.45*S), roof_rail(0.6,38.6,14.95,Z+0.45*S), north(roof_rail(0.4,58,-0.25,Z+0.45*S),64.2,0), south_wing(north(roof_rail(0.3,48.3,-0.2,4.75),14.2,0)), south_wing(south(roof_rail(-48.3,-0.3,-0.2,4.75),0,0)), west_wing(north(roof_rail(0.3,42.2,-0.2,4.75),13.6,0)), west_wing(south(roof_rail(-42.2,-0.3,-0.2,4.75),0,0))]))

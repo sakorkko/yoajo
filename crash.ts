@@ -162,7 +162,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
         const fold=Math.sin(w*15+Math.sin(u*7)*1.3)*Math.cos(u*5+h*6),fine=Math.sin(u*23-h*19+w*11),bulge=Math.sin(Math.PI*clamp(s/far,0,1))*deep*spread*soft
         const along=push*(1+.12*fold)
         a[k]+=px*along-pz*push*.08*fine+buckle*Math.sin(w*4.3+h*3.1)*Math.sin(h*3)
-        a[k+1]+=(h>.72?bulge*(.34+.22*fold):0)+push*.05*fine+buckle*Math.sin(u*4.1+w*3.3)*ease(h,.5,1.2)
+        a[k+1]+=ease(h,.67,.77)*bulge*(.34+.22*fold)+push*.05*fine+buckle*Math.sin(u*4.1+w*3.3)*ease(h,.5,1.2)
         a[k+2]+=pz*along+px*push*.08*fine
         const ox=a[k]-u,oy=a[k+1]-h,oz=a[k+2]-w,moves=Math.hypot(ox,oy,oz),most=Math.max(before,crushed*soft)
         if(moves>most){const f=most/moves;a[k]=u+ox*f;a[k+1]=h+oy*f;a[k+2]=w+oz*f}

@@ -284,8 +284,9 @@ async function buildFell(warm:boolean){
       return ()=>back.forEach(put=>put())
     }
     const lit=(o:T.Object3D)=>{let has=false;o.traverse(l=>has||=l instanceof T.Light);return has}
-    let putBack=alone();const compiled=picture.compile();putBack();await compiled
     const eye=new T.PerspectiveCamera(54,16/9,.1,HORIZON);eye.position.set(7480,300,21900);eye.lookAt(7480,50,21500)
+    nature.update(0,eye)
+    let putBack=alone();const compiled=picture.compile();putBack();await compiled
     putBack=alone();built.update(eye);picture.beside(eye,64,36);putBack()
   }
   fellLand=built

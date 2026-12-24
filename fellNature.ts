@@ -345,7 +345,7 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
 
   /** What each tree has left of its snow once it was shaken. */
   const shaken=new Map<number,number>(),at=new T.Vector2(1e9,1e9),nearAt=new T.Vector2(1e9,1e9)
-  let range:typeof RANGE[keyof typeof RANGE]=RANGE.full
+  let range:typeof RANGE[keyof typeof RANGE]|undefined
   const put=(shape:Drawn,full:boolean,...copy:Parameters<Copies['add']>)=>{for(const c of full?shape.fine:shape.rough)c.add(...copy)}
   const show=(which:'fine'|'rough')=>{for(const s of everything)for(const c of s[which])c.flush()}
   /** Copies everything within `r` of a point. It pauses now and then, so that it can be spread over frames. */
@@ -370,9 +370,9 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
     }
   }
   // What is drawn in full, and the heath.
-  function refill(px:number,pz:number){
-    nearAt.set(px,pz);full.value.set(px,pz,range.near)
-    for(const _ of gather(px,pz,range.near,true));
+  function refill(px:number,pz:number,{near}:{near:number}){
+    nearAt.set(px,pz);full.value.set(px,pz,near)
+    for(const _ of gather(px,pz,near,true));
     show('fine')
     for(const [i,j] of cellsNear(px,pz,46,2.3)){
       const u=(i+own(i,j))*2.3,w=(j+own(i,j,1))*2.3
@@ -385,7 +385,7 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
     heath.flush()
   }
   // What is drawn roughly, and the drifts. The old stays until all of the new is there.
-  function* renew(px:number,pz:number){
+  function* renew(px:number,pz:number,range:{far:number}){
     at.set(px,pz)
     yield* gather(px,pz,range.far,false)
     show('rough');middle.value.set(px,pz,range.far)
@@ -417,7 +417,7 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
   }
 
   const herd=addHerd(group,models,ground)
-  let blockShare=-1,renewing:ReturnType<typeof renew>|undefined
+  let blockShare=-1,renewing:ReturnType<typeof renew>|undefined,pace=1
   const seenAt=new T.Vector2(1e9,1e9)
   scene.add(group)
   const given=new Set<number>()
@@ -448,18 +448,14 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
         for(const k of treesNear(pos.x,pos.z,3.4))if(pos.y<y[k]+tall[k]&&hypot(x[k]-pos.x,z[k]-pos.z)<girth[k]*.95+.55)fresh=shake(k,clamp(abs(speed)/14,.2,1),vx,vz)||fresh
       }
       powder.flush()
-      const far=hypot(px-at.x,pz-at.y),all=wanted!==range||far>90
+      const far=hypot(px-at.x,pz-at.y),other=wanted!==range,elsewhere=other||far>90
       range=wanted
-      if(all||fresh||hypot(px-nearAt.x,pz-nearAt.y)>9)refill(px,pz)
-      if(all){
-        // Another place or another setting: all of it at once.
-        for(const s of everything)for(const c of s.rough)c.n=0
-        for(const _ of renew(px,pz));
-        renewing=undefined
-      }else{
-        if(far>24)renewing??=renew(px,pz)
-        for(const t=performance.now();renewing&&performance.now()-t<1;)if(renewing.next().done)renewing=undefined
-      }
+      if(elsewhere||fresh||hypot(px-nearAt.x,pz-nearAt.y)>9)refill(px,pz,range)
+      if(elsewhere){for(const s of everything)for(const c of s.rough)c.n=0;renewing=undefined}
+      if(far>24||other)renewing??=renew(px,pz,range)
+      // It is spread over frames: a little as one rides, more in another place, where specks stand in meanwhile, and all at once for another setting.
+      if(renewing)pace=other?Infinity:elsewhere?5:pace
+      for(const t=performance.now();renewing&&performance.now()-t<pace;)if(renewing.next().done){renewing=undefined;pace=1}
       if(range.share!==blockShare||hypot(px-seenAt.x,pz-seenAt.y)>24){
         seenAt.set(px,pz)
         blockShare=range.share

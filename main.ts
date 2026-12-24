@@ -769,8 +769,12 @@ const help=el('description')
 put(help,'mapHint')
 const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000],['Nelostie',4600,-5070],['Loue',7950,-6800],['Itäpuolentie',7000,-3560],['Nelostie',11300,-7800],['Ossauksentie',15800,-7960],['Löylyvaarantie',60,-3360],['Varejoki',-520,-4400]] as const
 const land=createLand(arrival.under,photo,stripPhoto,redraw)
-// Draws the maps anew with what has loaded since.
-function redraw(){radarAt.x=Infinity;lastMap=-1;if(mode.open==='map')drawMap(atlas,true)}
+// Draws the maps anew with what has loaded since, in the `part` of the land it lies in, once a frame at most.
+let due=0
+function redraw({x,z,w,h}:typeof area=everywhere){
+  if(radarAt.x>x-600&&radarAt.x<x+w+600&&radarAt.z>z-600&&radarAt.z<z+h+600){radarAt.x=Infinity;lastMap=-1}
+  if(mode.open==='map')due||=requestAnimationFrame(()=>{due=0;if(mode.open==='map')drawMap(atlas,true)})
+}
 const repicture=()=>void arrival.picture().then(()=>{land.renew();redraw()})
 repicture()
 // The radar's static layer, a metre per pixel and 1200 m across, drawn again when the marker nears its edge. So most
@@ -950,6 +954,8 @@ weather.onchange=()=>{film(3.5);pickWeather([null,...weatherKinds()][weather.sel
 setting('season',winter,setSeason)
 el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=times[i]===time;input.onchange=()=>{film(4);setTime(times[i]);repicture()}})
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
+// The menu's map shows the town first, so its pictures are made once the player has landed.
+const readyMap=setInterval(()=>{if(arrival.on||mode.open)return;clearInterval(readyMap);land.gather(bounds).catch(console.error)},1000)
 el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
 el('resume').onclick=el('pause').onclick=el('gps').onclick=()=>mode.toggle('map')
@@ -1226,7 +1232,7 @@ function showAll(){
   scene.traverse(o=>{if(!o.visible&&!(o instanceof T.Light)&&(o!==plants.group||graphics.plants!=='off')){hidden.push(o);o.visible=true}})
   scene.traverseVisible(o=>{
     const m=(o as T.Mesh).material as T.Material|undefined
-    if(!m||!o.frustumCulled)return
+    if(!m||!o.frustumCulled||!o.layers.mask)return
     const key=[m.id,+('isInstancedMesh' in o),+o.receiveShadow,+o.castShadow,...Object.entries((o as T.Mesh).geometry.attributes).map(([name,{itemSize}])=>name+itemSize)].join(':')
     if(seen.has(key))return
     seen.add(key);o.frustumCulled=false;culled.push(o)

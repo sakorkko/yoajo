@@ -20,10 +20,10 @@ function relief(photo:HTMLImageElement){
 
 /**
  * The land from above for the maps: the satellite photo that `under` draws, coloured detail over it where the game has land,
- * and the town's own photo. `changed` is called when more of it has loaded. draw() paints it on a canvas whose unit is
+ * and the town's own photo. `changed` is called with what has loaded since. draw() paints it on a canvas whose unit is
  * a metre, `area` of it at `m` metres a pixel. renew() is for another season or time of day.
  */
-export function createLand(under:(c:CanvasRenderingContext2D)=>void,photo:HTMLImageElement,stripPhoto:HTMLImageElement,changed:()=>void){
+export function createLand(under:(c:CanvasRenderingContext2D)=>void,photo:HTMLImageElement,stripPhoto:HTMLImageElement,changed:(part:Area)=>void){
   // The land in squares of TILE metres, those drawn last at the end; undefined while one loads or where there is only the satellite photo.
   let tiles=new Map<string,HTMLCanvasElement|undefined>(),town:HTMLCanvasElement|undefined,strips:HTMLCanvasElement|undefined
   // Each row of the strips' photo fades out towards its sides.
@@ -59,7 +59,7 @@ export function createLand(under:(c:CanvasRenderingContext2D)=>void,photo:HTMLIm
     under(c);c.globalCompositeOperation='overlay'
     if(image){c.drawImage(image,i*TILE,j*TILE,TILE,TILE);image.close()}
     else if(!drawStrips(c,i*TILE,j*TILE))return
-    tiles.set(key,canvas);changed()
+    tiles.set(key,canvas);changed({x:i*TILE,z:j*TILE,w:TILE,h:TILE})
   }
   function drawTown(){
     const {x,z,w,h}=townBounds,[canvas,c]=canvasOf(photo.width,photo.height)
@@ -70,6 +70,13 @@ export function createLand(under:(c:CanvasRenderingContext2D)=>void,photo:HTMLIm
   }
   return {
     renew(){tiles=new Map();town=undefined},
+    /** Gets the pictures of an area ready, one at a time, so that a map that opens there need not make them all at once. */
+    async gather({x,z,w,h}:Area){
+      for(let j=Math.floor(z/TILE);j*TILE<z+h;j++)for(let i=Math.floor(x/TILE);i*TILE<x+w;i++)if(!tiles.has(i+'_'+j)){
+        tiles.set(i+'_'+j,undefined)
+        await load(i+'_'+j,i,j);await new Promise(requestAnimationFrame)
+      }
+    },
     draw(c:CanvasRenderingContext2D,{x,z,w,h}:Area,m:number){
       under(c)
       if(m>5)return

@@ -4,7 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,MeshStandardMaterial,type MeshPhysicalMaterial,type Object3D} from 'three/webgpu'
 import {attribute,diffuseColor,mix,step} from 'three/tsl'
 import {landmarkModels} from './landmarks.js'
-import {done,download,preloadTextures} from './loading.js'
+import {done,download,loaded,preloadTextures} from './loading.js'
 import type {CarName as ParkedCar} from './rides.js'
 import {frost,lying,upturned,white} from './season.js'
 import {kindsOf,lay} from './skins.js'
@@ -286,3 +286,4 @@ const names=[...vehicles,...props,...landmarkModels],plain=new Set<string>(vehic
 /** Every model but the player's rides, by the name of its models/*.sculta. */
 export const models=Object.fromEntries(await Promise.all(names.map(async name=>[name,await load(name,!plain.has(name))]))) as Record<typeof names[number],Awaited<ReturnType<typeof load>>>
 if(startCar)await loadCar(startCar)
+await loaded('surveying')

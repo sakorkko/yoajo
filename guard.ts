@@ -9,7 +9,7 @@ type Note={deaths:number,step?:string,died?:string}
 
 /** How many loadings have died, and where the last one did. */
 export let deaths=0,diedAt:string|undefined
-let step:string|undefined
+let step:string|undefined,seen=true
 const note=(now?:string)=>localStorage.setItem(KEY,JSON.stringify({deaths,step:now,died:diedAt} satisfies Note))
 
 /** Reads what the last loading left. */
@@ -22,9 +22,9 @@ recall()
 /** Whether to load at all. */
 export const mayLoad=()=>deaths<MOST
 /** Says that the loading has come to a step. */
-export function reach(next:string){note(step=next)}
+export function reach(next:string){step=next;if(seen)note(step)}
 /** The page is out of sight or going away, where its end tells nothing, or back again. */
-export function watch(seen:boolean){if(step)note(seen?step:undefined)}
+export function watch(visible:boolean){seen=visible;if(step)note(seen?step:undefined)}
 /** The game runs. With `keep` it stays as light as it had to be. */
 export function survived(keep:boolean){step=undefined;if(keep&&deaths)note();else forgive()}
 /** Forgets what died, for a player who chooses the graphics anew. */

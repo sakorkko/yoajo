@@ -1,5 +1,5 @@
 import {latest} from './changelog.js'
-import {finish,loaded} from './loading.js'
+import {breathe,fail,finish,loaded,reached,trouble,within} from './loading.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {loadCar,models} from './models.js'
@@ -34,6 +34,7 @@ import {createMode} from './mode.js'
 import {connect,graphics,look,sight} from './graphics.js'
 import {focusOn} from './focus.js'
 import {createPicture} from './picture.js'
+import {tendPipelines} from './pipelines.js'
 import {createGraphicsScreen} from './graphicsScreen.js'
 import {nearby} from './nearby.js'
 import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell.js'
@@ -169,7 +170,12 @@ const renderer=new T.WebGPURenderer({canvas:world,antialias:true,alpha:false,rev
 renderer.lighting=new Lamplight()
 const initRenderer=renderer.init()
 await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),signArt.decode(),plantArt.decode(),document.fonts.load('800 14px Barlow'),document.fonts.load('14px Liikenne'),initRenderer])
-await loaded(.8,'planting')
+// A graphics card that is lost takes the picture with it, while the game loads or later.
+const lose=renderer.onDeviceLost,complain=renderer.onError
+renderer.onDeviceLost=info=>{lose.call(renderer,info);fail(`${info.api} device lost: ${info.message}`,true)}
+renderer.onError=info=>{complain.call(renderer,info);const {type,message}=info as unknown as {type:string,message:string};trouble(`${type}: ${message}`.slice(0,160))}
+const pipelines=tendPipelines(renderer)
+await loaded('planting')
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,sight())
@@ -187,9 +193,9 @@ const [sky,floor,woods]=await Promise.all([atmosphere(scene,renderer),ground(sce
 // What casts the trees' shadows is drawn for the sun only.
 sky.sun.shadow.camera.layers.enable(1)
 const moveMist=addMist(scene,trees)
-await loaded(.88,'paving')
+await loaded('paving')
 const paving=sideRoads(scene,floor)
-await loaded(.9,'placing')
+await loaded('placing')
 const lamps=streets(scene,models,{streetLamps,guardRails,power,mailboxes},floor.asphalt,floor.lawn,paving[0])
 scenery(scene,models,bays)
 addYards(scene,models,yardProps)
@@ -295,7 +301,7 @@ function draw(){
   picture.draw(arrival.landed)
   return settled
 }
-await loaded(.92,'adding')
+await loaded('adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
 const herd=addReindeer(scene,models.reindeer),townspeople=addPeople(scene,models['kick-sled'])
@@ -374,15 +380,17 @@ const builders:Record<GarageName,()=>Promise<RideModel>>={
 const rideLoads=new Map<Parked,Promise<void>>(),compiled=new Set<RideName>()
 // Objects of the same kind share their pipelines.
 const kindOf=(o:T.Object3D,m:T.Material)=>[m.id,+('isInstancedMesh' in o),+o.receiveShadow,+o.castShadow,...Object.entries((o as T.Mesh).geometry.attributes).map(([name,{itemSize}])=>name+itemSize)].join(':')
+type Making={createRenderPipeline(object:{scene:T.Object3D},made:Promise<void>[]|null):void}
+const backend=renderer.backend as typeof renderer.backend&Making,makeNow=backend.createRenderPipeline.bind(backend)
 // The shadows' pipelines are only made by drawing them, one after the other. Told to collect promises, three.js makes them side by side
 // and leaves out what isn't ready.
-async function drawAhead(){
-  const backend=renderer.backend as typeof renderer.backend&{createRenderPipeline(object:unknown,made:Promise<void>[]|null):void},made:Promise<void>[]=[]
-  const make=backend.createRenderPipeline.bind(backend)
-  backend.createRenderPipeline=o=>make(o,made)
+async function drawAhead(progress?:(share:number)=>void){
+  const made:Promise<void>[]=[],make=backend.createRenderPipeline
+  backend.createRenderPipeline=o=>makeNow(o,made)
   picture.draw()
   backend.createRenderPipeline=make
-  await Promise.all(made)
+  let n=0
+  await Promise.all(made.map(each=>each.then(()=>progress?.(++n/made.length))))
 }
 async function buildRide(p:Parked,warm:boolean){
   const {name,spot}=p,created=await (owned(name)?builders[name]():name==='parked-snowmobile'?buildSled(name,.5,spot!.paint):buildParked(name,spot!.paint))
@@ -591,7 +599,7 @@ const softbox=new T.PointLight(0xb9cfff,24,8)
 scene.add(softbox)
 // A first visit starts at the foot of the big bridge's west ramp, facing across the river towards town.
 place(...town.bridge[0] as [number,number])
-await loaded(.95,'warming')
+await loaded('warming')
 
 let audio:Sound|undefined,radio:ReturnType<typeof createRadio>|undefined,radioLoad:Promise<ReturnType<typeof createRadio>>|undefined,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
 let photoMode:ReturnType<typeof createPhoto>|undefined,photoLoad:Promise<ReturnType<typeof createPhoto>>|undefined,trialLocked=false,replaying=false
@@ -1426,10 +1434,10 @@ function render(dt:number){
 // One representative per unique material/instancing/shadow/vertex layout gets every pipeline ready without walking all 1,800 meshes.
 // Hidden meshes (the other rides, the walker) are shown for the warm-up too; otherwise their first appearance compiles for seconds.
 // Returns what puts all of them back.
-function showAll(){
+function showAll(rest=true){
   const culled:T.Object3D[]=[],seen=new Set<string>(),hidden:T.Object3D[]=[]
   // But for the plants if they are off: their shaders can wait until the player turns them on.
-  scene.traverse(o=>{if(!o.visible&&!(o instanceof T.Light)&&(o!==plants.group||graphics.plants!=='off')){hidden.push(o);o.visible=true}})
+  if(rest)scene.traverse(o=>{if(!o.visible&&!(o instanceof T.Light)&&(o!==plants.group||graphics.plants!=='off')){hidden.push(o);o.visible=true}})
   scene.traverseVisible(o=>{
     const m=(o as T.Mesh).material as T.Material|undefined
     if(!m||!o.frustumCulled||!o.layers.mask)return
@@ -1442,17 +1450,22 @@ function showAll(){
     for(const o of hidden)o.visible=false
   }
 }
-await trains.then(drawn=>drawTrains=drawn,console.error)
-const putBack=showAll()
+await within(15000,'trains',trains.then(drawn=>{drawTrains=drawn}))
+// A phone's browser takes long over each pipeline, so there the load makes those of what one sees at first, and the rest follow while the game runs.
+const putBack=showAll(!phone)
 // three.js waits for the next picture after every 8 ms of this, but not on a page that nobody sees. Here only the bar moves, which finds time anyway.
 Object.defineProperty(document,'hidden',{value:true,configurable:true})
-await picture.compile()
+await picture.compile(reached)
 Reflect.deleteProperty(document,'hidden')
 const speedPicture=createSpeedPicture(renderer,(eye,w,h)=>{woods.see(eye);return picture.beside(eye,w,h)},sky.sun),keepShot=createAlbum()
-// The second drawing has the shadows' pipelines.
-await drawAhead()
+await loaded('drawing')
+// The second drawing has the shadows' pipelines. Each waits for the graphics card, which Safari gives up if it is kept busy for seconds.
+await drawAhead(share=>reached(share*.5))
+await within(5000,'first picture',pipelines.drawn())
 picture.draw()
-speedPicture.warm(speedCameras[0],softbox,v)
+await within(5000,'second picture',pipelines.drawn())
+reached(.7)
+if(!phone)speedPicture.warm(speedCameras[0],softbox,v)
 putBack()
 const ready=new Set([picture.samples()])
 // The style with all effects draws into another kind of target than the rest, and that takes every pipeline anew. They are made in the
@@ -1462,6 +1475,16 @@ function keepReady(){
   ready.add(picture.samples())
   const putBack=showAll();picture.compile().catch(console.error);putBack()
 }
+/** Makes the pipelines that the loading left out, once the vehicle stands on the ground. */
+async function warmRest(){
+  const putBack=showAll(),made=picture.compile();putBack()
+  await made
+}
+if(phone){
+  // What comes into sight before its pipeline is there, or casts its first shadow, is left out for a moment, since making it at once would stop the game.
+  backend.createRenderPipeline=(o,made)=>makeNow(o,made??(o.scene===scene?[]:null))
+}
+pipelines.run()
 let last=performance.now()
 function frame(now:number){
   const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now
@@ -1469,8 +1492,8 @@ function frame(now:number){
   requestAnimationFrame(frame)
 }
 // A first visit may still be waiting for the fall's pictures. Without them the map only fades.
-await arrival.picture(onFell(v.pos.x,v.pos.z)).catch(console.error)
-arrival.start(v.pos,v.angle,takeOff(),finish)
+await within(10000,'space',arrival.picture(onFell(v.pos.x,v.pos.z)))
+arrival.start(v.pos,v.angle,takeOff(),()=>{finish(`${pipelines.made} pipelines`);if(phone)setTimeout(()=>warmRest().catch(console.error),6000)})
 last=performance.now()
 frame(last)
 // A phone that ran out of memory does so within seconds of the first pictures too.

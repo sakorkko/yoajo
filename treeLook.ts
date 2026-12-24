@@ -135,20 +135,22 @@ export function taken(renderer:T.WebGPURenderer,shapes:Shape[],{needles,leaves,b
   copy.outputNode=outputStruct(texture(sheet.textures[0],uv()).level(level),texture(sheet.textures[1],uv()).level(level)) as T.Node
   const quad=new T.QuadMesh(copy),stage=new T.Scene(),camera=new T.OrthographicCamera(),was=renderer.getClearColor(new T.Color()),wasAlpha=renderer.getClearAlpha(),{autoClear}=renderer
   renderer.setClearColor(0,0)
+  // Kept to the end: three.js drops a shader with the last mesh that has it, and would make it anew for the next tree.
+  const used:T.InstancedMesh[]=[]
   shapes.forEach((shape,i)=>{
     frame.value=frames[i];tall.value=shape.tall
     const meshes=[new T.InstancedMesh(shape.wood,wood,ROUND*HIGH.length),new T.InstancedMesh(shape.sprays,shape.needles?fir:leaf,ROUND*HIGH.length)]
     for(const m of meshes)m.frustumCulled=false
     stage.add(...meshes)
     renderer.autoClear=true;renderer.setRenderTarget(sheet);renderer.render(stage,camera)
-    stage.remove(...meshes);meshes.forEach(m=>m.dispose())
+    stage.remove(...meshes);used.push(...meshes)
     all.viewport.set(i%ACROSS*W*ROUND,Math.floor(i/ACROSS)*H*HIGH.length,W*ROUND,H*HIGH.length)
     // The mips are made after the last one.
     for(const t of all.textures)t.generateMipmaps=i===shapes.length-1
     renderer.autoClear=!i;renderer.setRenderTarget(all);quad.render(renderer)
   })
   renderer.setRenderTarget(null);renderer.setClearColor(was,wasAlpha);renderer.autoClear=autoClear
-  sheet.dispose();for(const m of [fir,leaf,wood,copy])m.dispose()
+  sheet.dispose();for(const m of [...used,fir,leaf,wood,copy])m.dispose()
 
   const sizes=uniformArray<'vec2'>(shapes.map(({tall},i)=>new T.Vector2(frames[i],tall)),'vec2'),mine=sizes.element(int(size.z.add(.5)))
   const heart=root.xyz.add(vec3(0,mine.y.mul(size.y).mul(.5),0)),to=cameraPosition.sub(heart),flat=to.xz.length().max(.01),way=to.x.atan(to.z),rise=to.y.atan(flat).max(0)

@@ -131,8 +131,8 @@ export function develop(look:Look,scene:T.PassNode,camera:T.PerspectiveCamera,co
   }
   return Fn(()=>{
     const plain=sRGBTransferOETF(clamp((look.temporal?frame.rgb:seen.rgb).mul(shutter),0,1)) as T.Node<'vec3'>
-    // Film bleaches strong colours and turns bright green to yellow, but northern lights, tail lamps, neon and the glow under the
-    // car must keep their hue: these are only dimmed towards white's brightness, and take no other colour from the look. By day only the strongest.
+    // Film bleaches strong colours and turns bright green to yellow, but northern lights, tail lamps and neon signs
+    // must keep their hue: these are only dimmed towards white's brightness, and take no other colour from the look. By day only the strongest.
     const c=picture.toVar(),top=max(c.r,c.g,c.b,1e-4).toVar(),strong=top.sub(min(c.r,c.g,c.b)).div(top).smoothstep(mix(.35,.6,daylight),mix(.7,.95,daylight)).mul(mix(.92,.65,daylight)).toVar()
     const exposure=byLight(look.exposure).mul(shutter),lamp=c.mul(top.mul(exposure).negate().exp().oneMinus().div(top)).toVar()
     c.mulAssign(colour(look.tint))

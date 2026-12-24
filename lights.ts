@@ -98,11 +98,6 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   }))
   contact.rotation.x=-Math.PI/2;contact.position.y=.045
   car.add(contact)
-  const neon=new T.Mesh(new T.PlaneGeometry(5.8,8.5),new T.MeshBasicMaterial({
-    map:glow,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
-  }))
-  fade(neon.material)
-  neon.rotation.x=-Math.PI/2;neon.position.y=.066;car.add(neon)
   // A lamp's glow is drawn .8 m towards the camera, so the bodywork around the lamp does not cut into it, and only
   // from the side the lamp faces: `way` is the sign of its local z.
   const flare=(color:T.ColorRepresentation,opacity:number,way:number)=>{
@@ -114,20 +109,13 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   }
   const red=flare(0xff0320,.38,1),front=flare(0xbdeaff,.32,-1)
   // Each car carries its own lamps; the renderer skips those of the hidden cars.
-  let neonColor:T.ColorRepresentation=0x10efff
-  const unders:T.PointLight[]=[],tails:T.PointLight[]=[]
-  function rig(model:keyof typeof lampsAt,coupe:T.Object3D,underglow=true){
+  const tails:T.PointLight[]=[]
+  function rig(model:keyof typeof lampsAt,coupe:T.Object3D){
     const {head:[hx,hy,hz],tail:[tx,ty,tz]}=lampsAt[model]
     const tail=new T.PointLight(0xff0729,2,4,1.65)
     tail.position.set(0,.6,tz+.5)
     coupe.add(tail)
     tails.push(tail)
-    if(underglow){
-      const under=new T.PointLight(neonColor,6,3.8,1.8)
-      under.position.y=.24
-      coupe.add(under)
-      unders.push(under)
-    }
     for(const side of [-1,1]){
       const lamp=new T.SpotLight(0xcceaff,155,56,.48,.8,1.32)
       lamp.position.set(hx*side,hy,hz)
@@ -149,14 +137,8 @@ export function lighting(scene:T.Scene,car:T.Object3D,lamps:T.Vector3[],paving:T
   const top=[0,0,0]
   return {
     rig,
-    tint(color:T.ColorRepresentation){
-      neonColor=color
-      for(const under of unders)under.color.set(color)
-      neon.material.color.set(color)
-    },
     // `skid` is a rear wheel while the tyres slide.
     update({airborne,ride}:Vehicle,braking:boolean,skid:Contact|undefined,dt:number,focus:T.Vector3){
-      neon.visible=!airborne&&ride.options.includes('neon')
       contact.visible=!airborne&&!!ride.shadow
       if(ride.shadow)contact.scale.set(...ride.shadow,1)
       for(const sprite of smoke)if(sprite.visible){

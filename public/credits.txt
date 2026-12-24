@@ -86,6 +86,7 @@ The land from above on the maps and in the dive (space/summer-*.avif, space/wint
 Pallastunturi (fell.bin, space/fell-*.avif): NLS Finland 2 m elevation model (sheets V4132 and V4141) and, for the land round it, 10 m elevation model (sheets V411 to V414), via CSC/Funet open mirror, CC BY 4.0, resampled and quantized. Tree cover from the multi-source national forest inventory 2021 of Natural Resources Institute Finland (Luke), CC BY 4.0. Its roads, car parks and place names from OpenStreetMap contributors (ODbL 1.0).
 http://urn.fi/urn:nbn:fi:att:f8f2ff42-6ab6-45a6-a822-b8d62e48afe8
 What grows where (vegetation.json) outlined on the NLS orthophoto via Kapsi, CC BY 4.0.
+Pallastunturi's hotel, lifts, huts, fences, trails and signposts: places from OpenStreetMap contributors (ODbL 1.0), roofs from the NLS orthophoto via Kapsi and heights from the NLS 2 m elevation model (both CC BY 4.0). Models made after Wikimedia Commons photographs by Ximonic (Simo Räsänen), Htm, Mikkoau, Elina Kataja, Sampo Kiviniemi and Fanny Schertzer (CC BY-SA 3.0 and 4.0) and Argus fin (public domain).
 The Kuksa junction (medians, lane arrows and wooden tower) estimated from Google Street View and the NLS orthophoto.
 
 Three.js

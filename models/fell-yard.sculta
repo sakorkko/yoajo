@@ -1,0 +1,13 @@
+# uses parts/farm.sculta parts/fell.sculta
+# The small houses west of Hotelli Pallas, where OpenStreetMap and the aerial photo have them; there are no free photographs of them, so they are plain. Origin at game (7300, 21450), +X east, +Y north, z 0 at 44 m.
+# Each stands in its own frame, ridge along +X with its middle at the origin: x, y, turn, length, width, floor, eaves and ridge.
+_red = [(21.1,-4.9,-32,26.1,8.4,0.3,2.9,4.6), (32.2,17.1,-26,8.7,8,1,2.5,4)]
+_grey = [(68.9,11.1,44.7,15.6,7.8,2,2.8,4.5), (-22.8,-6.1,55.3,10.5,6.3,-5,2.5,3.9), (-41.8,0.9,58.5,15.1,9.4,-2.5,2.8,4.6), (-6,-90.4,-88.5,3.7,2.9,-10.2,2.1,2.9), (-38.5,-62.2,29.2,5.9,4.1,-6.1,2.2,3.2), (103.6,-109.9,-20.6,5,2.7,3.6,2.1,2.8)]
+def at(m,x,y,a,z) = m | rot(0,0,a) | move(x,y,z)
+walls = beam(union([at(alongx(gable(-w/2,w/2,e,r,-2.2),-l/2,l/2),x,y,a,z) for (x,y,a,l,w,z,e,r) in _red+_grey]))
+boards = seam(union([at(union([lath(-l/2,l/2,-w/2,w/2,0.2+i*0.32,0.23+i*0.32) for i in range(8)]),x,y,a,z) for (x,y,a,l,w,z,e,r) in _red+_grey]))
+tiles = union([at(alongx(sheeting(-w/2,w/2,e,r,0.6,0.03,0.1),-l/2-0.6,l/2+0.6),x,y,a,z) for (x,y,a,l,w,z,e,r) in _red]) | mat("red_roof", color=(0.42,0.10,0.085), roughness=0.75)
+roofs = grey(union([at(alongx(sheeting(-w/2,w/2,e,r,0.6,0.03,0.1),-l/2-0.6,l/2+0.6),x,y,a,z) for (x,y,a,l,w,z,e,r) in _grey]))
+cover = snow(union([at(alongx(sheeting(-w/2,w/2,e,r,0.54,0.12,0.42),-l/2-0.52,l/2+0.52),x,y,a,z) for (x,y,a,l,w,z,e,r) in _red+_grey]))
+doors = casing(union([at(south(pane(1,2),-w/2,0,0.1,1),x,y,a,z) for (x,y,a,l,w,z,e,r) in _red+_grey]))
+windows = lit(union([at(south(pane(1.1,0.9),-w/2,l*0.28,1,1.1),x,y,a,z) for (x,y,a,l,w,z,e,r) in _red+_grey]))

@@ -1,0 +1,10 @@
+# uses parts/farm.sculta parts/fell.sculta
+# Two houses by Pallaskota where OpenStreetMap has them, the dry toilet and a house whose use it does not say; there are no free photographs, so they are plain. Origin at game (8155, 21970), +X east, +Y north, z 0 at the toilet's floor.
+# Each stands in its own frame, ridge along +X with its middle at the origin: x, y, turn, length, width, floor, eaves and ridge.
+_all = [(-13.7,-2.4,74.5,4.9,4,0,2.3,3.2), (15.7,2.9,-79.2,10.2,6.4,2.3,2.5,4)]
+def at(m,x,y,a,z) = m | rot(0,0,a) | move(x,y,z)
+walls = logs(union([at(alongx(gable(-w/2,w/2,e,r,-1.8),-l/2,l/2),x,y,a,z) for (x,y,a,l,w,z,e,r) in _all]))
+gaps = seam(union([at(union([lath(-l/2,l/2,-w/2,w/2,0.2+i*0.3,0.23+i*0.3) for i in range(8)]),x,y,a,z) for (x,y,a,l,w,z,e,r) in _all]))
+roof = grey(union([at(alongx(sheeting(-w/2,w/2,e,r,0.6,0.03,0.1),-l/2-0.6,l/2+0.6),x,y,a,z) for (x,y,a,l,w,z,e,r) in _all]))
+cover = snow(union([at(alongx(sheeting(-w/2,w/2,e,r,0.54,0.12,0.46),-l/2-0.52,l/2+0.52),x,y,a,z) for (x,y,a,l,w,z,e,r) in _all]))
+doors = casing(union([at(south(pane(1,2),-w/2,0,0.05,1),x,y,a,z) for (x,y,a,l,w,z,e,r) in _all]))

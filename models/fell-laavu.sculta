@@ -1,0 +1,9 @@
+# uses parts/farm.sculta parts/fell.sculta
+# The shelter below the hotel, an open lean-to of logs towards its fire. Its size is OpenStreetMap's and its looks are a common lean-to's. It opens to -Y; origin in the middle.
+sides = logs(union([block(x,x+0.18,-1.5+i*0.12,1.65,i*0.2,0.19+i*0.2) for (i,x) in [(i,-2.3) for i in range(5)]+[(i,2.12) for i in range(5)]] + [block(-2.5,2.5,1.45,1.63,i*0.2,0.19+i*0.2) for i in range(5)] + [block(x,x+0.16,-1.3,-1.14,0,2.15) for x in [-2.29,2.13]] + [block(-2.6,2.6,-1.34,-1.16,2.05,2.23)]))
+floor = casing(block(-2.15,2.15,-1.1,1.5,-0.6,0.42))
+roof = grey(sheet([[(-2.7,-1.9,2.55),(2.7,-1.9,2.55)],[(-2.7,2,0.95),(2.7,2,0.95)]],t=0.09))
+cover = snow(sheet([[(-2.62,-1.82,2.8),(2.62,-1.82,2.8)],[(-2.62,1.95,1.22),(2.62,1.95,1.22)]],t=0.36))
+stones = stone(union([box(0.36,0.28,0.3,at=(0.72*cos(k*2*pi/9),-3.6+0.72*sin(k*2*pi/9),0.1)) for k in range(9)] + [cyl(0.7,0.7,segs=10,at=(0,-3.6,-0.35))]))
+logsin = beam(union([box(0.95,0.12,0.12,at=(0,-3.6,0.12)), box(0.12,0.95,0.12,at=(0,-3.6,0.22))]))
+fire = ember(union([cone(0.24,0,0.75,segs=5,at=(0,-3.6,0.45)), cone(0.15,0,0.5,segs=5,at=(0.2,-3.5,0.36)), cone(0.14,0,0.42,segs=5,at=(-0.18,-3.72,0.34))]))

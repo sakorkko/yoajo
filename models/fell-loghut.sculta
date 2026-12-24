@@ -1,0 +1,13 @@
+# uses parts/farm.sculta parts/fell.sculta
+# Porokämppä above the hotel, a small log hut with a stone chimney, after its outline in OpenStreetMap and a photograph in snow. Origin at its south-west corner, ridge along +Y.
+W = 4.6
+D = 6.3
+walls = logs(hutlogs(W,D,2,3.1,0.05))
+core = seam(hutcore(W,D,2,3.1,0.05))
+roof = grey(hutroof(W,D,2,3.1,0.7))
+cover = snow(hutsnow(W,D,2,3.1,0.7,0.46))
+chimney = stone(block(2.6,3.4,3.6,4.3,2.4,4))
+cap = snow(block(2.62,3.38,3.62,4.28,4,4.2))
+door = casing(south(pane(0.9,1.75),-0.01,W/2,0.1,0.9))
+frames = casing(union([east(frame(0.7,0.6,2,0.09),W,v,0.95,0.7) for v in [2,4.4]]))
+windows = glass(union([east(pane(0.7,0.6),W,v,0.95,0.7) for v in [2,4.4]]))

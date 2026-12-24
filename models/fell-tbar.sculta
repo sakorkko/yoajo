@@ -1,0 +1,5 @@
+# uses parts/farm.sculta
+# A T-bar as it hangs empty from the lift's rope at the origin.
+reel = dark(union([cyl(0.17,0.16,segs=10,axis=x,at=(0,0,-0.45)), block(-0.03,0.03,-0.03,0.03,-0.35,0.02)]))
+line = dark(block(-0.015,0.015,-0.015,0.015,-3.6,-0.5))
+bar = union([block(-0.03,0.03,-0.03,0.03,-4.7,-3.6), block(-0.6,0.6,-0.04,0.04,-4.78,-4.68)]) | mat("ash", color=(0.42,0.27,0.13), roughness=0.7)

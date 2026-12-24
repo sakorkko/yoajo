@@ -1,0 +1,6 @@
+# uses parts/farm.sculta parts/fell.sculta
+# The stone on Taivaskero where the flame of the 1952 Olympics was lit, after a photograph on Wikimedia Commons. It faces -Y.
+slab = dark(box(0.95,0.09,0.72,at=(0,0,0.85)) | rot(-6,0,0))
+flame = white(union([box(0.12,0.012,0.18,at=(0.24,-0.052,0.86)), box(0.26,0.012,0.03,at=(-0.2,-0.05,0.98)), box(0.26,0.012,0.03,at=(-0.2,-0.05,0.9)), box(0.26,0.012,0.03,at=(-0.2,-0.05,0.82))]) | rot(-6,0,0))
+cairn = stone(union([icosphere(r,at=(x,y,z)) for (x,y,z,r) in [(-0.6,0.25,0.15,0.36),(0,0.35,0.2,0.42),(0.6,0.25,0.15,0.36),(-0.3,-0.2,0.08,0.3),(0.35,-0.22,0.06,0.3),(0.9,0,0,0.3),(-0.9,0,0,0.3),(0.05,0.5,0.6,0.28)]]))
+rime = snow(union([box(0.8,0.16,0.07,at=(0,0.02,1.26)), icosphere(0.22,at=(0.05,0.5,0.86)), icosphere(0.24,at=(-0.6,0.28,0.42)), icosphere(0.24,at=(0.62,0.28,0.42))]))

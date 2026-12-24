@@ -106,7 +106,7 @@ export function addFellLand(scene:T.Object3D,land:Land,snow:Pick<ReturnType<type
       const q=p.sub(vec2(x,z)),u=q.dot(vec2(Math.cos(angle),Math.sin(angle))),v=q.dot(vec2(-Math.sin(angle),Math.cos(angle))).abs()
       return smoothstep(.22,.1,kind==='bowl'?q.length().sub(wide/2).abs():u.add(.3).abs().max(v.sub(wide/2-.5)))
     }).reduce((all,one)=>all.add(one))
-    return {color:mix(color,vec3(.06,.2,.62),dye.mul(noiseAt(p.mul(3)).mul(.35).add(.5))),slope}
+    return {color:mix(color,vec3(.06,.2,.62),dye.mul(noiseAt(p.mul(3)).mul(.35).add(.5))),slope,fresh:rock.max(bare).max(paved).max(even.mul(.8)).max(dye.min(1)).oneMinus()}
   }
   const {color,slope}=surface()
   material.normalNode=cameraViewMatrix.mul(vec4(vec3(slope.x.negate(),1,slope.y.negate()).normalize(),0)).xyz.normalize()
@@ -129,7 +129,7 @@ export function addFellLand(scene:T.Object3D,land:Land,snow:Pick<ReturnType<type
   return {
     mesh,
     /** What the snow's squares wear here. */
-    snow:snow.clad(deep.color,deep.slope),
+    snow:snow.clad(deep.color,deep.slope,deep.fresh),
     height,lookAt,roadAt,packedAt,
     update(camera:T.PerspectiveCamera){
       const {position:eye}=camera

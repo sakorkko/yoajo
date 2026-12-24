@@ -18,18 +18,21 @@ export const sledTune={float:1,bite:1,slide:1,power:1,weight:1,dig:1,deep:1,free
 
 /**
  * The pro way: what a sled is like in loose snow, where it can get stuck. `still` is how deep it settles when slow and `planes` the speed in m/s at
- * which half of that is gone, `digs` how fast its lugs dig, `slow` and `fast` how well the track holds at a crawl and at speed, and `power` its engine's.
+ * which half of that is gone, `digs` how fast its lugs dig, `slow` and `fast` how well the track holds at a crawl and at speed, `power` its engine's, and `snap` how fast that answers the thumb.
  */
-export type Loose={still:number,planes:number,digs:number,slow:number,fast:number,power:number}
+export type Loose={still:number,planes:number,digs:number,slow:number,fast:number,power:number,snap:number}
+/** What tells a snowmobile from the mountain sleds on either way: its engine's power, how hard that pushes at most, and how readily it turns and leans. */
+export type Build={power:number,torque:number,turn:number}
 
 // What lasts from step to step besides the vehicle: how far the track has dug itself in, how firm the snow under it is
 // packed by it, both 0 to 1, which way it last pushed, how steep the ground is along and across, and how fast the nose turns in the air.
 // On the pro way also: how far under the untouched snow its tail lies in metres, how much of the snow that it hangs on is off the running boards, 0 to 1,
 // the rider's thumb on the throttle, the side and the end that they last threw their weight on, how long it has hung at the back, 0 to 1,
 // and how much deeper than it settles by itself the tail hangs.
-const fresh={dig:0,firm:0,way:0,up:0,side:0,tumble:0,hole:0,clear:0,thumb:0,swung:0,tipped:0,rear:0,pit:0},felt={...fresh}
-/** Forgets how the last sled lay, for one that is put somewhere else. */
-export const lift=()=>{Object.assign(felt,fresh)}
+const fresh={dig:0,firm:0,way:0,up:0,side:0,tumble:0,hole:0,clear:0,thumb:0,swung:0,tipped:0,since:0,rear:0,pit:0}
+const felt={...fresh}
+/** Forgets how the last sled lay, for one that is put somewhere else, and how `clear` of snow that is. */
+export const lift=(clear=0)=>{Object.assign(felt,fresh,{clear})}
 
 // How hard the track holds along (`pull`) and the sled across (`edge`), as shares of its weight, what it takes to roll,
 // how fast a slide ends (`catches`), and how much the track can spin.
@@ -53,8 +56,8 @@ function slopes({pos:p,angle}:Vehicle){
 // On the pro way it can dig itself down to PIT.
 const DEEP=.9,HOLD=.6,PIT=1
 const firm=({full}:ReturnType<typeof snowAhead>,pro?:Loose)=>pro?Math.max(.08*full,full-PIT*sledTune.deep):Math.max(.2*full,full-HOLD)
-/** Shakes or stamps some of the snow that a stuck sled hangs on down under its track. */
-export function ease(){felt.clear=Math.min(1,felt.clear+.24*sledTune.free);felt.hole-=.2*felt.pit*sledTune.free}
+/** Shakes or stamps some of the snow that a stuck sled hangs on down under its track. `share` is how much of a whole one it is. */
+export function ease(share=1){const much=share*sledTune.free;felt.clear=Math.min(1,felt.clear+.3*much);felt.hole-=.28*felt.pit*much}
 /** Turns a sled that stands by hand. Its tail comes out of its hole onto other snow. */
 export function heave(v:Pick<Vehicle,'angle'>,turn:number){v.angle+=turn;felt.hole*=Math.exp(-1.6*Math.abs(turn)*sledTune.free)}
 const cosOf=(...rises:number[])=>1/Math.hypot(1,...rises)
@@ -91,11 +94,11 @@ function soar(v:Vehicle,dt:number,{gas,brake,hand,steer,shift,clutch}:Input){
 export function carve(v:Vehicle,dt:number,input:Input){
   if(v.airborne)return soar(v,dt,input)
   const {gas,brake,hand,steer,shift,clutch}=input,angle=v.angle
-  const kind=cover(v.pos.x,v.pos.z,v.pos.y),pro=v.loose,snow=snowAhead(v,pro&&brake&&v.speed<=.1?-1:undefined),ground=grounds[kind==='solid'||kind==='road'?winter?'road':'bare':kind]
+  const kind=cover(v.pos.x,v.pos.z,v.pos.y),build=v.ride.sled!,pro=v.loose,snap=pro?.snap??1,snow=snowAhead(v,pro&&brake&&v.speed<=.1?-1:undefined),ground=grounds[kind==='solid'||kind==='road'?winter?'road':'bare':kind]
   v.soft=kind==='snow'||kind==='grass'
   // On the pro way Shift throws the rider's weight forward and Ctrl back, and either also to the side steered to.
   if(pro)v.heft=damp(v.heft,Number(clutch)-Number(shift),7,dt)
-  const back=Math.max(0,v.heft),fore=Math.max(0,-v.heft),thrown=pro?shift!==clutch:shift
+  const free=pro?felt.clear:0,back=Math.max(0,v.heft),fore=Math.max(0,-v.heft),thrown=pro?shift!==clutch:shift
   felt.rear=damp(felt.rear,back,back>felt.rear?.8:4,dt)
   // How far the skis hang light on a climb: weight forward holds them down, and left at the back it lets the nose rise more and more.
   const light=pro?smoothstep(felt.up,.15,.6)*(1-fore+1.4*felt.rear)*Number(gas&&!hand):0
@@ -114,7 +117,7 @@ export function carve(v:Vehicle,dt:number,input:Input){
   const speed=Math.abs(v.speed),slow=1/(1+(speed/(pro?4:3.5))**2),drive=hand?0:brake?(x>.1?0:-1):gas?1:pro&&felt.thumb>.15&&(felt.way>0||x<=.1)?felt.way:0
   // Keys are all or nothing, so on the pro way the thumb comes down and up slowly at a crawl, and tapping keeps it halfway.
   if(drive&&drive!==felt.way)felt.thumb=0
-  const pressed=gas||brake,thumb=pro?felt.thumb=damp(felt.thumb,Number(pressed),lerp(pressed?12:8,pressed?3:2.6,slow),dt):1
+  const pressed=gas||brake,thumb=pro?felt.thumb=damp(felt.thumb,Number(pressed),lerp(pressed?12:8,pressed?3:2.6,slow)*snap,dt):1
 
   // Stuck snow gives way in the end: the track packs a floor under itself, faster when rocked to and fro or with the
   // rider's weight thrown about. Moving on, it comes to loose snow again.
@@ -127,11 +130,11 @@ export function carve(v:Vehicle,dt:number,input:Input){
   const pit=felt.pit=pro?Math.max(0,felt.hole-trod-settles):0,hung=smoothstep(pit,.05,.24)*(1-.85*felt.clear)
 
   // The engine's torque and power against the hold of the track, which spins with what is left.
-  const grip=pro?lerp(pro.fast,pro.slow,slow)*(1+.22*back*slow)*(1-.34*Math.min(1.8,light))*(1-.36*deep*Math.min(1,powder/1.1)*slow)*(1-.3*deep*slow*clamp(v.spin/12,0,1))*(1-(drive<0?.45:.74)*hung):1-.4*felt.dig*deep*smoothstep(powder,.4,1.1)
-  const hold=press*ground.pull*grip,strength=230*power/weight*(pro?.power??1)*thumb
+  const grip=pro?lerp(pro.fast,pro.slow,slow)*(1+.22*back*slow)*(1-.34*Math.min(1.8,light))*(1-(.36*Math.min(1,powder/1.1)+.3*clamp(v.spin/12,0,1))*deep*slow*(1-free))*(1+.6*free*slow*deep)*(1-(drive<0?.45:.74)*hung):1-.4*felt.dig*deep*smoothstep(powder,.4,1.1)
+  const hold=press*ground.pull*grip,strength=230*build.power*power/weight*(pro?.power??1)*thumb
   let push=0
   if(drive>0){
-    const most=15*power/weight*thumb,wants=Math.min(most,strength/Math.max(4,x+v.spin))
+    const most=15*build.torque*power/weight*(pro?.power??1)*thumb,wants=Math.min(most,strength/Math.max(4,x+v.spin))
     push=Math.min(hold,strength/Math.max(4,x),most)
     v.spin=clamp(v.spin+(wants-hold)*2.6*dt,deep*Math.min(4,x*.1),lerp(Math.min(6,ground.spin),ground.spin,deep||+(kind==='ice'))*(slow>.5?thumb**2:1))
   }else{
@@ -146,20 +149,22 @@ export function carve(v:Vehicle,dt:number,input:Input){
   if(pro){
     const rests=trod+settles
     felt.hole=felt.hole<rests?damp(felt.hole,rests,4,dt):rests+(felt.hole-rests)*Math.exp(-speed*dt/1.1)
-    felt.hole=Math.min(felt.hole+.24*pro.digs*sledTune.dig*slow*deep*(1+light)*Math.min(1.3,powder/.8)*clamp((v.spin-2)/14,0,1)*dt,Math.max(rests,snow.full-firm(snow,pro)))
+    felt.hole=Math.min(felt.hole+.24*pro.digs*sledTune.dig*slow*deep*(1-.85*free)*(1+light)*Math.min(1.3,powder/.8)*clamp((v.spin-2)/14,0,1)*dt,Math.max(rests,snow.full-firm(snow,pro)))
     sink=Math.max(0,felt.hole-trod)
     // The rider rocks it from side to side with the bars, or to and fro with their weight: snow comes off the boards and falls under the track, unless that throws it out again.
+    // Quicker ones than twice a second each count for less.
+    felt.since+=dt
     const rocked=(at:number,last:number)=>{
-      const to=Math.abs(at)>.6?Math.sign(at):last
-      if(last&&to!==last&&slow>.6)ease()
+      const to=Math.abs(at)>.45?Math.sign(at):last
+      if(last&&to!==last&&slow>.6){ease(Math.min(1,felt.since/.5));felt.since=0;if(pit>.02)v.shake=to}
       return to
     }
     felt.swung=rocked(v.steer,felt.swung);felt.tipped=rocked(v.heft,felt.tipped)
-    felt.clear=clamp(felt.clear-dt*(.06+.5*speed+.7*clamp((v.spin-9)/14,0,1)),0,1)
+    felt.clear=clamp(felt.clear-dt*(.06+.1*speed+(drive>0?12*slow*smoothstep(thumb,.7,.82):0)),0,1)
     felt.dig=Math.min(1,pit/.3)
   }
-  const wading=((pro?6*settles:10*sink)+Math.min(1.1,.25+.7*powder)*(1.2+.15*speed)+(pro?0:3*slow*smoothstep(powder,.8,1.4)))*(1-.65*felt.firm)*(x<0?.5:1)*(1-.3*v.lift)*deep
-    +pit*(drive<0?5:12)+fore*deep*(1-light)*(.5+.13*speed)*(1-smoothstep(felt.up,.1,.3))
+  const wading=((pro?6*settles:10*sink)+Math.min(1.1,.25+.7*powder)*(1.2+.15*speed)+(pro?0:3*slow*smoothstep(powder,.8,1.4)))*(1-.65*felt.firm)*(x<0?.5:1)*(1-.3*v.lift)*(1-.75*free)*deep
+    +pit*(drive<0?5:12)*(1-.85*free)+fore*deep*(1-light)*(.5+.13*speed)*(1-smoothstep(felt.up,.1,.3))
   const braking=hand||brake&&x>.1
   const drag=ground.roll+speed*speed*ground.air+wading+(drive||x<0?0:.9)+Math.max(0,-x-6)*1.5+(braking?hold*(hand?.75:.9):0)
   x+=(push-G*felt.up*cosOf(felt.up))*dt
@@ -167,17 +172,17 @@ export function carve(v:Vehicle,dt:number,input:Input){
   if(!hand)x-=Math.sign(x)*Math.min(Math.abs(x),drag*dt)
 
   // The rider leans into the turn, and with Shift lays the sled on its side. Uphill of a slope that holds its edge there.
-  v.steer=damp(v.steer,steer,12,dt)
-  v.lean=damp(v.lean,steer*(thrown?1:.6),thrown?6:5,dt)
+  v.steer=damp(v.steer,steer,12*build.turn,dt)
+  v.lean=damp(v.lean,steer*(thrown?1:.6),(thrown?6:5)*build.turn,dt)
   // Shift without steering pulls the skis up, or on the pro way Ctrl.
-  v.lift=damp(v.lift,(pro?clutch&&!shift:shift)&&drive>0?smoothstep(x,.5,6)*(1-Math.min(1,Math.abs(v.steer)*1.4)):0,6,dt)
+  v.lift=damp(v.lift,(pro?clutch&&!shift:shift)&&drive>0?smoothstep(x,.5,6/snap)*(1-Math.min(1,Math.abs(v.steer)*1.4)):0,6*snap,dt)
   const steep=Math.abs(felt.side),uphill=v.lean*Math.sign(felt.side),leaned=Math.abs(v.lean)
   const spinning=clamp(v.spin/16,0,1)*(1-.7*deep)
   const edge=press*ground.edge*sledTune.slide*(1+.35*Math.max(0,leaned-.6)*(1+deep))*(hand?.42:1)*(1-.3*spinning)
     *(1-clamp((steep-(pro?.2:.3))*(pro?1.5:1.1)*(1-uphill),0,.6))
 
   // The skis turn it by the weight on them. Power takes that off them on hard ground, and a lifted throttle puts it back.
-  const skis=sledTune.bite*(1-.65*v.lift)*(1+.3*fore)*(1-.5*clamp(felt.up,0,.7)*Number(drive>0))*(drive>0?1-.2*(1-deep):1.08)
+  const skis=build.turn*sledTune.bite*(1-.65*v.lift)*(1+.3*fore)*(1-.5*clamp(felt.up,0,.7)*Number(drive>0))*(drive>0?1-.2*(1-deep):1.08)
   const tight=lerp(.33,lerp(.26,.42,smoothstep(leaned,.55,.95)),deep)
   const most=Math.min(Math.abs(x)*tight,v.ride.pivot,edge*(hand?2.6:kind==='ice'?1.45:1.04)/Math.max(1,speed))*skis
   // A slide opens only so far under the keys, and closes by itself once they are let go.
@@ -210,8 +215,10 @@ export function carve(v:Vehicle,dt:number,input:Input){
   v.rpm=damp(v.rpm,drive?.46+.47*smoothstep(track,0,4)+.04*Math.exp(-((track-5)**2)/9):.15+.52*smoothstep(speed,3,36),drive?14:6,dt)
 
   // In the powder the nose rides high, the more so the deeper the tail digs.
-  const squat=pro?deep*(.05*planing-.07*fore*(1-planing))+Math.atan(pit*.75)+.12*light:deep*(.05*planing+.16*felt.dig)*Math.min(1,drive>0?1:.3)
-  v.pitch=damp(v.pitch,Math.atan(felt.up+v.ramp)+squat,12,dt);v.roll=damp(v.roll,Math.atan(felt.side),12,dt)
+  const squat=pro?deep*(.05*planing-.07*fore*(1-planing))+Math.atan(pit*.75)+.12*light+.005*Math.max(0,push)*slow:deep*(.05*planing+.16*felt.dig)*Math.min(1,drive>0?1:.3)
+  v.pitch=damp(v.pitch,Math.atan(felt.up+v.ramp)+squat,12,dt)
+  // While the bars rock it in its pit, the whole sled rolls over.
+  v.roll=damp(v.roll,Math.atan(felt.side)-.2*v.steer*slow*Math.min(1,Math.max(5*pit,free)),12,dt)
   felt.tumble=0
   const level=cosOf(felt.up*Math.cos(v.slip)-felt.side*Math.sin(v.slip))
   const step=advance(v,dt,angle,{left:snow.left,sink,rise:1.6+.22*speed,firm:firm(snow,pro)},level)

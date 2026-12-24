@@ -227,6 +227,8 @@ export function loadCar(name:CarName):Promise<Object3D>{
   }
   return p
 }
+// Whoever drives, in parts (models/driver.mjs) that driver.ts seats and personModel.ts walks. The fourth number of a colour is its roughness, 0 where it shines by itself.
+const driver=glb('driver')
 const startCar=({coupe:'r32',w124:'w124',felicia:'felicia',skidoo:'skidoo',lynx:'lynx',tractor:'tractor'} as Partial<Record<GarageName,CarName>>)[ownRide()]
 if(startCar)void loadCar(startCar)
 // These stay as they are: vehicles, and what is towed.
@@ -287,3 +289,17 @@ const names=[...vehicles,...props,...landmarkModels],plain=new Set<string>(vehic
 /** Every model but the player's rides, by the name of its models/*.sculta. */
 export const models=Object.fromEntries(await Promise.all(names.map(async name=>[name,await load(name,!plain.has(name))]))) as Record<typeof names[number],Awaited<ReturnType<typeof load>>>
 if(startCar)await loadCar(startCar)
+export type DriverPart='calm'|'caught'|'hair'|'tufts'|'beanie'|'grip'|'hold'|'shirtSleeve'|'coatSleeve'|'shirt'|'coat'|'jeans'|'trousers'|'rest'|'jeansLeg'|'trousersLeg'|'head'|'palm'
+const {scene:seated}=await driver
+seated.updateMatrixWorld()
+/** A part of the driver for `rideMaterial`, mirrored for the left if need be. */
+export function driverPart(name:DriverPart,left=false){
+  const {geometry,matrixWorld}=seated.getObjectByName(name) as Mesh<BufferGeometry>,g=unpack(geometry,left?new Matrix4().makeScale(-1,1,1).multiply(matrixWorld):matrixWorld)
+  const from=geometry.attributes.color,n=from.count,color=new Float32Array(n*3),pbr=new Float32Array(n*2),glow=new Float32Array(n*3)
+  for(let i=0;i<n;i++){
+    const rough=from.getW(i),lit=rough<.05
+    for(const [k,v] of [from.getX(i),from.getY(i),from.getZ(i)].entries()){color[i*3+k]=lit?.01:v;glow[i*3+k]=v*(lit?1:.03)}
+    pbr[i*2]=lit?.12:rough
+  }
+  return g.setAttribute('color',new Float32BufferAttribute(color,3)).setAttribute('pbr',new Float32BufferAttribute(pbr,2)).setAttribute('glow',new Float32BufferAttribute(glow,3))
+}

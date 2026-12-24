@@ -72,6 +72,8 @@ export type Vehicle={
   sink:number,lean:number,spin:number
   // Where a snowmobile's rider has thrown their weight on the pro way: -1 forward, 1 back.
   heft:number
+  // The side that a stuck snowmobile was just rocked to, -1 or 1, until snowfx.ts has let the snow fall off it.
+  shake:number
   // The slope it climbs in the snow, forwards, besides that of the ground.
   ramp:number
   // How a snowmobile lies on the ground or flies, in radians: nose up and right side up. The model adds the rider's lean.
@@ -83,9 +85,9 @@ export type Vehicle={
   // The same for a snowmobile.
   loose?:Loose
 }
-export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false,sink:0,ramp:0,lean:0,heft:0,spin:0,pitch:0,roll:0,bottle:1,boost:false,dry:false}
+export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false,sink:0,ramp:0,lean:0,heft:0,shake:0,spin:0,pitch:0,roll:0,bottle:1,boost:false,dry:false}
 function rest(v:Vehicle){
-  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.sink=v.ramp=v.lean=v.heft=v.spin=v.pitch=v.roll=v.clip.left=v.clip.right=0
+  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.sink=v.ramp=v.lean=v.heft=v.shake=v.spin=v.pitch=v.roll=v.clip.left=v.clip.right=0
   v.boost=v.broken=false;v.crash=undefined
   lift()
 }

@@ -83,6 +83,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
   <div id="legend" hidden><div id="controls"></div><div data-i18n="help"></div></div>
   <div id="moment">
     <div id="hint" hidden></div>
+    <button id="free" hidden data-i18n="unstick"><kbd>Z</kbd> Irrota</button>
     <button id="foot" hidden><svg><use href="#i-out"/></svg><span></span></button>
     <div id="prompt"></div>
   </div>
@@ -117,7 +118,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
       <button data-panel="info" aria-expanded="false"><svg><use href="#i-info"/></svg><span data-i18n="info">Tietoja</span></button>
     </div>
     <section id="settings" class="panel" hidden>
-      <fieldset id="handling" class="row" aria-label="Ajotuntuma" data-i18n-aria="handling"><span><span data-i18n="handling">Ajotuntuma</span><small data-i18n="handlingNote">Pro autoissa, bussissa ja moottorikelkoissa</small></span><span class="choice"><label><input type="radio" name="handling"><span data-i18n="easy">Helppo</span></label><label><input type="radio" name="handling"><span data-i18n="pro">Pro</span></label></span></fieldset>
+      <fieldset id="handling" class="row" aria-label="Ajotuntuma" data-i18n-aria="handling"><span><span data-i18n="handling">Ajotuntuma</span><small data-i18n="handlingNote">Autoille ja kelkoille erikseen, kelkoissa oletuksena Pro</small></span><span class="choice"><label><input type="radio" name="handling"><span data-i18n="easy">Helppo</span></label><label><input type="radio" name="handling"><span data-i18n="pro">Pro</span></label></span></fieldset>
       <div class="tiles">
         <label id="traffic" class="tile"><input type="checkbox"><svg><use href="#i-traffic"/></svg><span data-i18n="traffic">Liikenne</span></label>
         <label id="moreSnow" class="tile"><input type="checkbox"><svg><use href="#i-deep"/></svg><span data-i18n="moreSnow">Paljon lunta</span></label>

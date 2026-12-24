@@ -1,4 +1,4 @@
-import {CELL,EDGE,NEAR,PACKED,PLOUGHED,RIM,WIDE,fell,fellRoads,fellYards,type Land} from './fell.js'
+import {CELL,EDGE,NEAR,PACKED,PLOUGHED,RIM,WIDE,fell,fellRoads,fellYards,type Land} from './fellData.js'
 
 // Unpacks the fell's land away from the page's thread, which would stop for it. public/fell.bin is gzipped: the heights near by and far
 // away, each the step from what its neighbours to the west and north foretell, low bytes first and then the high ones, and the tree cover

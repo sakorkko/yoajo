@@ -261,7 +261,20 @@ async function buildFell(warm:boolean){
   // What lives there: each is told the time that has passed and where the camera is, while one is there.
   fellLife.push(places.addFellPlaces(uplands,await places.loadFellPlaces(),fellHeight))
   // The shaders are made before anyone gets there, or the first picture would stop the game.
-  if(warm){uplands.visible=true;const compiled=picture.compile();uplands.visible=false;await compiled}
+  // Then all of it is drawn once, small and unseen, which sends it to the GPU while the map is still open.
+  if(warm){
+    const alone=()=>{
+      const back:(()=>void)[]=[]
+      // What has lights stays, since the shaders depend on them.
+      for(const o of scene.children)if(o!==uplands&&o.visible&&!lit(o)){o.visible=false;back.push(()=>o.visible=true)}
+      uplands.traverse(o=>{const {visible,frustumCulled}=o;o.visible=true;o.frustumCulled=false;back.push(()=>Object.assign(o,{visible,frustumCulled}))})
+      return ()=>back.forEach(put=>put())
+    }
+    const lit=(o:T.Object3D)=>{let has=false;o.traverse(l=>has||=l instanceof T.Light);return has}
+    let putBack=alone();const compiled=picture.compile();putBack();await compiled
+    const eye=new T.PerspectiveCamera(54,16/9,.1,HORIZON);eye.position.set(7480,300,21900);eye.lookAt(7480,50,21500)
+    putBack=alone();built.update(eye);picture.beside(eye,64,36);putBack()
+  }
   fellLand=built
 }
 const openFell=(warm=true)=>fellOpens??=buildFell(warm).catch(error=>{fellOpens=undefined;throw error})

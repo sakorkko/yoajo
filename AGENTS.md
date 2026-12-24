@@ -35,6 +35,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - A Sculta material's name says what its surface is by its start: `boards`, `planks`, `logs`, `brick`, `plaster`, `sheet`, `seam`, `tiles`, `felt`, `concrete`, `stone`, `steel`, `timber`, `glass`, `curtain` or `lit` (`boards_yellow`). `skins.ts` reads the name and keeps each face's place in `pbr.zw` and `glow.w`, and `walls.ts` draws it, so model no boards or courses. `load(name,true)` turns it on; the `vehicles` in `models.ts` stay plain.
 - `scultaMaterial` leaves `colorNode` empty, since the shadows would work it out too: its colour goes through `frostNode`.
 - A first line `# uses parts/<name>.sculta` puts that file of shared definitions before the model, and may name several; preview such a model with `cat models/parts/car.sculta models/car-suv.sculta | pnpm exec sculta eval --scene --render preview.png --view quad -`.
+- `mayrakoira.ts` draws the twelve-pack of beer: `twelvePack(models)` is one, its carton in a print painted there, in millimetres.
 - `parts/fittings.sculta` holds the wall and roof fittings of buildings without materials: gutters, pipes, ladders, hoods, vents.
 - `parts/farm.sculta` serves the `fell-*` models too: `frame` and `lit` are theirs, and town farms use `cased` and `lamplit`.
 - The sawmill's surfaces are bands of one strip of texture (`bands` in `sawmill.ts`).

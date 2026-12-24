@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {snowTop,wading} from './snowpack.js'
 import {disc,perch,pointBlocked} from './surfaces.js'
 import type {Vehicle} from './driving.js'
+import {depthAt} from './snowpack.js'
 import {move,recover} from './collide.js'
 
 export const WALK_SPEED=1.6
@@ -122,7 +123,8 @@ export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing){
   if(mag>1){f/=mag;r/=mag}
   const moving=mag>.01
   const top=input.sprint?SPRINT_SPEED:WALK_SPEED
-  const moveSpeed=moving?top*Math.min(1,mag):0
+  // Loose snow is slow to wade.
+  const moveSpeed=moving?top*Math.min(1,mag)/(1+Math.min(2,2.2*depthAt(w.pos.x,w.pos.z,w.pos.y))):0
   w.sprint=moving&&input.sprint
   let moved=0
   if(moving){

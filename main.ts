@@ -574,7 +574,7 @@ photoBtn.onclick=mode.photo
 type Sound=ReturnType<typeof createSamples>
 let audioLoad:Promise<Sound>|undefined
 const ensureAudio=()=>audioLoad??=import('./samples.js').then(m=>audio=m.createSamples())
-let lastMap=-1,lockReleasedAt=0,squat=0,lean=0,rocking=0,rush=0
+let lastMap=-1,lockReleasedAt=0,squat=0,lean=0,rocking=0,rush=0,climb=0
 
 function exitPointerLock(){
   if(document.pointerLockElement===world)document.exitPointerLock()
@@ -1154,7 +1154,7 @@ function render(dt:number){
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
   const {skis,flies}=v.ride,banked=winter&&skis&&cover(p.x,p.z,p.y)!=='ice'
-  const [slope,rawBank]=attitude(p,dx,dz,banked?skis:undefined)
+  const sled=v.ride.sled,[slope,rawBank]=sled?[v.pitch,v.roll]:attitude(p,dx,dz,banked?skis:undefined)
   const path=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24):slope
   // Level the axles with the landing surface before the nose digs in.
   const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y,!!skis):2
@@ -1163,6 +1163,7 @@ function render(dt:number){
   car.position.copy(p);car.position.y+=.028
   car.scale.y=1-v.dip*v.ride.squash
   if(flies)car.rotation.set(0,-angle,0)
+  else if(sled)car.rotation.set(v.pitch,-angle,v.roll,'YXZ')
   else{
     const roll=bank-(v.pro?0:v.steer*Math.min(.047,Math.abs(v.speed)*.003)),level=car.rotation.z-lean
     // The pro body leans on springs, so its weight rolls over and rocks once when a slide changes sides.
@@ -1178,7 +1179,11 @@ function render(dt:number){
   if(walker.active&&!tuning){
     updateFootCamera(walker,camera,dt)
     camera.clearViewOffset()
-  }else model.camera(camera,v,{orbit,mode:posing?0:view,tuning,pitch,dt})
+  }else{
+    // A sled's camera leans with the hill it is on, not with its nose, and through a jump it follows the arc.
+    if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):v.pitch,3.5,dt)
+    model.camera(camera,v,{orbit,mode:posing?0:view,tuning,pitch:sled?climb:pitch,dt})
+  }
   if(!walker.active||tuning){
     // A dolly zoom under nitrous: the view opens while the camera closes in, so the car's tail keeps its size and the road stretches away.
     rush=T.MathUtils.clamp(rush+(v.boost&&mounted&&!tuning?dt/.8:-dt/1.5),0,1)

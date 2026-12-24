@@ -12,7 +12,7 @@ import {filming} from './timelapse.js'
 import {level} from './volume.js'
 import {Beat,createWipers,glassOf,need,screens} from './wipers.js'
 import type * as driving from './driving.js'
-import {crashed} from './rides.js'
+import {crashed} from './moving.js'
 
 export type VehicleKind='car'|'bus'|'plough'
 export function trafficRoster(cold=winter):VehicleKind[]{

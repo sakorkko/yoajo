@@ -61,6 +61,8 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 - `rides.ts` describes every ride without models or the page: footprint, handling, engine, snow spray and hint wording. The vehicle carries it as `v.ride`; read a fact from there instead of asking which ride it is. `voice` names the engine in `audio.ts` it sounds like. `box.tall` is a ride's height for whoever jumps over it.
 - The visible half is a `RideModel` (`rideModel.ts`), built in `car.ts` (cars and trike), `bus.ts`, `heli.ts`, `skidoo.ts`, `potkuri.ts`, `tractor.ts` and `parkedCar.ts`. `main.ts` picks the builder; its comment lists what a new ride needs.
+- `sledding.ts` is how a snowmobile rides, on the flat, on slopes and in the air, and `sledTune` in it is its share of the panel on J. It works in body axes: `x` along the sled and `y` to its right, in m/s along the ground. It tilts the body itself (`v.pitch`, `v.roll`); all other rides are tilted by `attitude` in `main.ts`.
+- `moving.ts` moves every ride on wheels, runners or a track: `snowAhead` feels the snow in front of it, never under it, since that is its own track, and `advance` lets it sink in and float up. In snow `v.pos.y` is the snow's top less `v.sink`. `wade` in `rides.ts` is how loose snow bogs down a car; no depth stops one for good.
 - `tune` in `pro.ts` holds the multipliers that the panel on J (`tuning.ts`) sets while driving. To keep values someone copied from it, multiply them into the constants they scale and leave `tune` at 1.
 
 - `drift.ts` scores slides without the page. `driftHud.ts` shows the score beside the car, keeps each season's best and is off in trials.
@@ -71,7 +73,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Crashes
 
-- `advance` in `rides.ts` leaves a hit in `v.crash`: where, which way and how much speed it took. The model shows it and clears it. Handling stays the same until the car is a wreck, `v.broken`, which only limps (`LIMP` in `rides.ts`).
+- `advance` in `moving.ts` leaves a hit in `v.crash`: where, which way and how much speed it took. The model shows it and clears it. Handling stays the same until the car is a wreck, `v.broken`, which only limps (`LIMP` in `rides.ts`).
 - `damage.ts` sorts a hit without the page: `damaged` lists a car's parts, where they are and what they stand in m/s before they hang (`loose`) and come off (`off`), and `suffer` adds hits up. One hit of `WRECK` or more goes through the whole car. To make another car break, put its parts in groups and add its record there.
 - `crash.ts` shows it: `dent` moves the vertices near the hit, `wear` is how scratched each one is, panes crack, lamps go dark and chips fly. Everything it shows is on the car, hidden, from the start, so that it is compiled by the first crash.
 - `loose.ts` has the parts that hang or have come off in PhysX (`physx-js-webidl`), and nothing else. It loads when the car first drives, and until then a crash only dents. The land is a height field in tiles of 6 m under each part, with boxes from `solidsNear`.

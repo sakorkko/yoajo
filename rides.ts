@@ -6,7 +6,7 @@ import {advance,snowAhead} from './moving.js'
 import {body as felt,grounds,ride as proStep,specs,wheelspin,type Spec} from './pro.js'
 import {onFell} from './fell.js'
 import {winter} from './season.js'
-import {carve,type Loose} from './sledding.js'
+import {carve,type Build,type Loose} from './sledding.js'
 import {depthAt,fallen} from './snowpack.js'
 import {cover,groundHeight,inside} from './surfaces.js'
 
@@ -33,7 +33,7 @@ export type Ride={
   // On skis or runners it goes on top of the snow and climbs steeper shores.
   skis?:boolean
   // A snowmobile, whose body sledding.ts tilts.
-  sled?:boolean
+  sled?:Build
   // Fastest turn, rad/s.
   pivot:number
   // Room traffic leaves: gap to stop at, distance ahead that keeps a stopped car waiting, and sideways margin.
@@ -256,12 +256,12 @@ const car:Ride={
 }
 const sled:Ride={
   voice:'skidoo',
-  discs:body(1.55,.59,5),height:1.9,box:{w:.59,nose:1.6,tail:1.6,tall:1.3},door:.1,skis:true,sled:true,
+  discs:body(1.55,.59,5),height:1.9,box:{w:.59,nose:1.6,tail:1.6,tall:1.3},door:.1,skis:true,sled:{power:1,torque:1,turn:1},
   pivot:2.1,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
   spray:{rate:48,gas:1.45,back:.36,kick:.34,fan:1.6,lift:1.35,wide:.34,life:1.2,size:.48,alpha:1.15,tail:[.68,1.55]},
   shadow:[.34,.66],squash:0,options:[],idle:.34,
   // A mountain sled, on a track 3.91 x .406 m with lugs of 76 mm.
-  loose:{still:1,planes:6,digs:1,slow:1.05,fast:1,power:1},
+  loose:{still:.95,planes:4.4,digs:.13,slow:1.74,fast:1.22,power:1.3,snap:1.8},
   words:{resume:'resumeRide',prompt:'promptSled',controls:'controlsSled',shift:'lift',hand:'brake',on:'getOn',off:'getOff'},
   step:carve,
   engine:(v,{gas,brake,hand})=>({rpm:v.rpm,gear:1,label:v.speed<0?'R':'D',throttle:!hand&&(brake?v.speed<0:gas)}),
@@ -314,7 +314,7 @@ export const rides:Record<RideName,Ride>={
   },
   skidoo:sled,
   // Its track of 3.7 x .381 m with lugs of 64 mm digs less and pulls it off gently, but it needs more speed to float and climbs less.
-  lynx:{...sled,voice:'lynx',loose:{still:.88,planes:7,digs:.72,slow:1.12,fast:.94,power:.9}},
+  lynx:{...sled,voice:'lynx',loose:{still:.84,planes:5.2,digs:.1,slow:1.7,fast:1.14,power:1.15,snap:1.45}},
   potkuri:{
     voice:'potkuri',
     discs:body(.98,.3,4),height:1.9,box:{w:.28,nose:1.05,tail:.82,tall:.92},door:-.4,skis:true,
@@ -338,6 +338,10 @@ export const rides:Record<RideName,Ride>={
   'car-suv':parked(1.9,4.58,1.67,2.1,{voice:'suv',step:offroad,gears:[28,5],pro:specs.heavy}),
   'car-van':parked(1.94,4.9,1.98,2.4,{voice:'van',step:motorised(heavy,.66),gears:[28,5],pro:specs.heavy}),
   'car-pickup':parked(1.9,5.44,1.85,2.2,{voice:'van',step:offroad,gears:[28,5],pro:specs.heavy}),
-  // A workhorse on a track half a metre wide with low lugs and a small engine.
-  'parked-snowmobile':{...sled,voice:'lynx',loose:{still:.8,planes:8,digs:.6,slow:1.14,fast:.85,power:.6},discs:body(1.62,.55,5),box:{w:.56,nose:1.62,tail:1.62,tall:1.3},spray:{...sled.spray!,tail:[.75,1.6]}},
+  // The work sled: heavy, on a track half a metre wide with low lugs, and with a small engine that never revs high.
+  'parked-snowmobile':{
+    ...sled,voice:'worksled',sled:{power:.26,torque:.95,turn:.72},pivot:1.5,loose:{still:1,planes:6,digs:2.4,slow:1.1,fast:.95,power:1,snap:.8},
+    discs:body(1.62,.55,5),box:{w:.56,nose:1.62,tail:1.62,tall:1.3},spray:{...sled.spray!,tail:[.75,1.6]},
+    engine:(v,i)=>({...sled.engine(v,i),rpm:v.rpm*.7}),
+  },
 }

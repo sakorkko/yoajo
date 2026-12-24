@@ -88,6 +88,9 @@ export function createSnowFx(scene: T.Scene) {
       fling(Math.cos(a) * ride.box.w * .8, .1, Math.sin(a) * nose * .8, speed * .4 - Math.sin(a) * out, (dust ? .8 : 1.4) + landed * .22 * rand(), Math.cos(a) * out,
         dust ? 1.8 + rand() : .7 + rand() * .4, dust ? .9 : .55, dust ? .22 : .6, dust ? .05 : .8)
     }
+    // What a stuck sled carries on its boards slides off as it is rocked.
+    if (v.shake) for (let n = 26; n--;)
+      fling(v.shake * ride.box.w * (.5 + rand() * .7), .1 + rand() * .25, (rand() - .4) * 2.4, 0, .4 + rand() * 1.3, v.shake * (.5 + rand() * 1.6), .6 + rand() * .5, .42, .75, .6 + rand() * .4)
     if (deep < .03 || v.airborne) return
     const quick = ramp(speed, 2, 18), spin = Math.max(v.spin, wheelspin(v)), churn = Math.min(1, spin / 13 + speed / 30 * (throttle ? 1 : .4))
     // Out of its own hole a stuck sled throws it low, as clods, so that one sees how it lies.
@@ -143,6 +146,7 @@ export function createSnowFx(scene: T.Scene) {
       }
       tick(dt)
       if (riding) powder(v, contacts, dt, throttle)
+      v.shake = 0
       const p = v.pos, speed = Math.abs(v.speed)
       const c = Math.cos(v.angle), s = Math.sin(v.angle)
       const dir = v.angle - v.slip

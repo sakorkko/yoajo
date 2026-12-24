@@ -73,6 +73,7 @@ import {createLightning} from './lightning.js'
 import {createWindborne} from './windborne.js'
 import {rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
+import {free,stuck} from './stuck.js'
 import {addSnow} from './snowfield.js'
 import {fallen,lands,snowTop,thaw} from './snowpack.js'
 import {addMist} from './mist.js'
@@ -451,18 +452,18 @@ function switchLamps(group:T.Object3D,on:boolean){
     }
   })
 }
-// Pro handling exists for the cars, the bus and the snowmobiles; the other rides always handle the easy way.
-let pro=localStorage.getItem('yoajo.handling')==='pro'
-function setHandling(on:boolean){
-  pro=on
-  localStorage.setItem('yoajo.handling',on?'pro':'easy')
+// Pro handling exists for the cars, the bus and the snowmobiles; the other rides always handle the easy way. The snowmobiles have a choice of their own, Pro until the player picks Easy on one.
+const handlingKey=()=>v.ride.sled?'yoajo.handling.sled':'yoajo.handling'
+function setHandling(){
+  const saved=localStorage.getItem(handlingKey()),on=v.ride.sled?saved!=='easy':saved==='pro'
+  el('handling').querySelectorAll('input')[on?1:0].checked=true
   v.pro=on?v.ride.pro:undefined;v.loose=on?v.ride.loose:undefined
   felt.yaw=felt.ax=felt.ay=0;felt.wheel=v.speed
   el<HTMLFieldSetElement>('handling').disabled=!v.ride.pro&&!v.ride.loose
   const {name}=current,hard=v.pro||v.loose
   trial.ride(name+(hard?'.pro':''),()=>(owned(name)?el(name).textContent:t(name))+(hard?' '+t('pro'):''),model.group)
 }
-setting('handling',!pro,easy=>{setHandling(!easy);updateHints()})
+setting('handling',true,easy=>{localStorage.setItem(handlingKey(),easy?'easy':'pro');setHandling();updateHints()})
 // Gives the player a ride whose model is built, where the last one is.
 function applyRide(next:Parked){
   audio?.silence()
@@ -479,7 +480,7 @@ function applyRide(next:Parked){
   for(const id of ['paint','neon'] as const)el(id).hidden=(el(id).previousElementSibling as HTMLElement).hidden=!options.includes(id)
   el('livery').hidden=!options.includes('livery')
   drivers.reset()
-  setHandling(pro)
+  setHandling()
   if(owned(name))localStorage.setItem('yoajo.ride',name)
   if(v.road&&(landing||v.airborne||wide&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v))||!suits(next.ride,v.pos.x,v.pos.z))){
     lastMap=-1
@@ -737,6 +738,11 @@ function toggleFoot(){
   }
 }
 el('foot').onclick=toggleFoot
+el('free').onclick=()=>{
+  if(el('free').hidden)return
+  const puff=()=>snowfx.burst(v.pos.x,v.pos.y,v.pos.z,0,1.4,0,30,.8)
+  puff();free(v);puff();el('free').hidden=true
+}
 const initialRide=(localStorage.getItem('yoajo.ride')||'coupe') as GarageName
 const startName:GarageName=garageNames.includes(initialRide)&&(!unlocked[initialRide]||has(unlocked[initialRide]))?initialRide:'coupe'
 pendingRide=startName
@@ -1149,7 +1155,7 @@ function press(code:string){
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
 })
-const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle',KeyK:'guide',KeyJ:'tuning'}
+const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle',KeyK:'guide',KeyJ:'tuning',KeyZ:'free'}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
   if(mode.open==='map'){if(e.code==='KeyM')mode.show();return}
@@ -1220,7 +1226,7 @@ const rolling=(side:number):Wheels=>{
 }
 const cues=()=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked,wheels:v.airborne?undefined:[rolling(-1),rolling(1)] as const,
   worn:!!v.road?.street.worn,wet:wet.value,deck:onDeck(v.pos.x,v.pos.z,v.pos.y),rails:overRails(v.pos.x,v.pos.z),roof:inCabin(),
-  skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
+  rocked:!!v.shake,skid:v.skid,hand:trial.keys()?.hand??mode.held('Space'),deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>({wind:snow.value*Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7))})
 // The summer's weather has recordings of its own that go on around a walker too. They load once
 // a key has started the sound.
@@ -1346,6 +1352,7 @@ function render(dt:number){
     if(next)ensureRide(next).catch(()=>{})
   }
   updateActionHint()
+  el('free').hidden=!stuck(v,dt,input,mounted&&!still&&!replaying)
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
   const {flies}=v.ride

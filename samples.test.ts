@@ -37,7 +37,7 @@ test('a teleport in the middle of a slide cuts its sound', async () => {
   vi.stubGlobal('fetch', async (url: string) => { if (!url.includes('skid-corner')) throw 0; return new Response('') })
   const sounds = createSamples(audio), step = (skid: number) => sounds.update({
     rpm: 0, speed: 20, throttle: false, slip: 0, gear: 1, muted: false, vehicle: 'heli', surface: 'road', winter: false,
-    cues: { x: 0, z: 0, angle: 0, bank: 0, deer: [], tyres: true, skid, hand: false, worn: false, wet: 0, deck: false, roof: false },
+    cues: { x: 0, z: 0, angle: 0, rocked: false, bank: 0, deer: [], tyres: true, skid, hand: false, worn: false, wet: 0, deck: false, roof: false },
   })
   step(.6)
   // Frames of a fast display, the first of them at once.

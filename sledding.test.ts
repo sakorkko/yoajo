@@ -5,7 +5,7 @@ vi.mock('./surfaces.js',async real=>({...await real<typeof import('./surfaces.js
   cover:()=>land.kind,groundHeight:(_x:number,z:number)=>50-Math.tan(land.slope)*z-(-z>land.edge?4:0),vehicleHit:()=>undefined,blocked:()=>false,perch:()=>undefined}))
 vi.mock('./snowpack.js',()=>({fallen:()=>land.depth,depthAt:(x:number,z:number)=>land.trod.get(land.cell(x,z))??land.depth}))
 import {coast,mount,rides,vehicle as v} from './driving.js'
-import type {GarageName,Input} from './rides.js'
+import type {Input,RideName} from './rides.js'
 import {setWinter} from './season.js'
 import {ease} from './sledding.js'
 
@@ -14,7 +14,7 @@ function run(seconds:number,input:Partial<Input>={},until=()=>false){
   for(;t<seconds&&!until();t+=1/120)v.ride.step(v,1/120,{...coast,...input})
   return t
 }
-function stand(depth:number,degrees=0,ride:GarageName='skidoo'){
+function stand(depth:number,degrees=0,ride:RideName='skidoo'){
   Object.assign(land,{depth,slope:degrees*Math.PI/180,edge:Infinity,kind:depth?'snow':'road'})
   land.trod.clear()
   mount(rides[ride]);v.pos.set(0,50,0);v.angle=0;v.airborne=false
@@ -127,8 +127,8 @@ test('on Easy a sled rides as it always has, whatever Ctrl does',()=>{
 
 // The pro way, on snow that remembers where the sled has gone.
 type Keys=(t:number)=>Partial<Input>
-const USUAL=.56,TRIPLE=1.7,sleds=['skidoo','lynx'] as const
-const pin:Keys=()=>({gas:true}),tap:Keys=t=>({gas:t%.3<.15}),back:Keys=t=>({...tap(t),clutch:true}),away=()=>v.speed>5
+const USUAL=.56,TRIPLE=1.7,sleds=['skidoo','lynx'] as const,WORK='parked-snowmobile'
+const pin:Keys=()=>({gas:true}),tap:Keys=t=>({gas:t%.3<.15}),back:Keys=t=>({...tap(t),clutch:true}),away=()=>v.speed>(v.ride===rides[WORK]?3:5)
 function trample(left:number,from:number,to:number,half:number){
   const s=Math.sin(v.angle),c=Math.cos(v.angle)
   for(let a=from;a<=to;a+=.15)for(let b=-half;b<=half;b+=.15){
@@ -145,16 +145,16 @@ function go(seconds:number,keys:Keys,until=()=>false){
   return i/120
 }
 // Rides in slowly and comes to rest.
-function halt(ride:GarageName,depth:number,degrees=0){
+function halt(ride:RideName,depth:number,degrees=0){
   Object.assign(land,{depth,slope:degrees*Math.PI/180,edge:Infinity,kind:'snow'});land.trod.clear()
   mount(rides[ride]);v.loose=v.ride.loose;v.pos.set(0,50+depth,0);v.angle=0;v.airborne=false;v.speed=8
   go(9,()=>({}),()=>!v.speed)
 }
-// In the usual snow it takes a slope too.
-function stick(ride:GarageName,depth:number){
-  halt(ride,depth,depth<1?14:0)
+// In the usual snow it takes a slope too, and always for a strong sled.
+function stick(ride:RideName,depth:number,degrees=ride===WORK?depth<1?15:0:depth<1?25:15){
+  halt(ride,depth,degrees)
   go(6,pin)
-  expect(v.speed).toBeLessThan(.3);expect(v.spin).toBeGreaterThan(20)
+  expect(v.speed).toBeLessThan(.3);expect(v.spin).toBeGreaterThan(9)
 }
 test('pro: speed carries a sled over a field of any snow',()=>{
   for(const ride of sleds)for(const depth of [USUAL,TRIPLE]){
@@ -164,35 +164,60 @@ test('pro: speed carries a sled over a field of any snow',()=>{
     expect(least).toBeGreaterThan(9);expect(v.sink).toBeLessThan(.2)
   }
 })
-test('pro: from a stop in deep snow a pinned throttle digs a sled in nose up, and a tapped one with the weight back gets away',()=>{
-  for(const ride of sleds){
-    halt(ride,TRIPLE)
-    const rested=v.sink
-    go(3,pin)
-    expect(v.speed).toBeLessThan(.5);expect(v.sink).toBeGreaterThan(rested+.2);expect(v.pitch).toBeGreaterThan(.2)
-    const then=v.sink
-    go(5,pin)
-    expect(v.speed).toBeLessThan(.3);expect(v.sink).toBeGreaterThanOrEqual(then-.01)
-    halt(ride,TRIPLE);expect(go(8,back,away)).toBeLessThan(4)
-    halt(ride,USUAL);expect(go(8,pin,away)).toBeLessThan(3)
+test('pro: from a stop on the flat the strong sleds ride off however deep it is, and a pinned throttle digs the work sled in nose up',()=>{
+  for(const ride of sleds)for(const depth of [USUAL,TRIPLE])for(const keys of [pin,tap]){halt(ride,depth);expect(go(8,keys,away)).toBeLessThan(2)}
+  halt(WORK,TRIPLE)
+  const rested=v.sink
+  go(3,pin)
+  expect(v.speed).toBeLessThan(.5);expect(v.sink).toBeGreaterThan(rested+.2);expect(v.pitch).toBeGreaterThan(.2)
+  const then=v.sink
+  go(5,pin)
+  expect(v.speed).toBeLessThan(.3);expect(v.sink).toBeGreaterThanOrEqual(then-.01)
+  halt(WORK,TRIPLE);expect(go(8,back,away)).toBeLessThan(4)
+  halt(WORK,USUAL);expect(go(8,pin,away)).toBeLessThan(3)
+})
+test('pro: who gets stuck by the same foolish and the same sensible ride',()=>{
+  const stuck=(keys:Keys,depth:number,degrees:number)=>([...sleds,WORK] as const).filter(ride=>{halt(ride,depth,degrees);go(8,keys,away);return !away()})
+  // Full throttle from a standstill, and a gentle one with the weight back.
+  expect([[USUAL,0],[USUAL,15],[TRIPLE,0],[TRIPLE,8],[TRIPLE,15]].map(([depth,degrees])=>stuck(pin,depth,degrees))).toEqual([[],[WORK],[WORK],[WORK],[...sleds,WORK]])
+  expect([[USUAL,0],[USUAL,15],[TRIPLE,0],[TRIPLE,8],[TRIPLE,15]].map(([depth,degrees])=>stuck(back,depth,degrees))).toEqual([[],[],[],[],[WORK]])
+})
+test('the work sled is slow, on either way',()=>{
+  for(const pro of [false,true]){
+    const run30=(ride:RideName)=>{stand(0,0,ride);v.loose=pro?v.ride.loose:undefined;const t=go(20,pin,()=>v.speed>18);go(30,pin);return [t,v.speed*3.6]}
+    const [soon,fast]=run30('skidoo'),[late,slow]=run30(WORK)
+    expect(late).toBeGreaterThan(soon*2);expect(slow).toBeGreaterThan(70);expect(slow).toBeLessThan(80);expect(fast).toBeGreaterThan(140)
   }
+})
+const every=(half:number,gas:Keys=()=>({})):Keys=>t=>({...gas(t),steer:Math.floor(t/half)%2?1:-1})
+test('pro: three to five swings of the bars free a sled from its deepest pit, for a gentle throttle and not for a full one',()=>{
+  for(const ride of [...sleds,WORK] as const)for(const depth of [USUAL,TRIPLE])for(const degrees of ride===WORK?depth===USUAL?[15]:[0,15]:[depth===USUAL?25:15])for(const half of [.5,.7])for(const gas of [undefined,tap]){
+    const name=`${ride} in ${depth} m at ${degrees} degrees, ${half} s${gas?' with gas':''}`
+    const after=(swings:number,then:Keys)=>{stick(ride,depth,degrees);go(half*(swings+1),every(half,gas));go(6,then,away);return away()}
+    // Straight up 25 degrees nobody starts, freed or not.
+    if(degrees<25){const least=[1,2,3,4,5].find(n=>after(n,tap));expect(least,name).toBeGreaterThanOrEqual(2);expect(least,name).toBeLessThanOrEqual(4)}
+    if(!gas)expect(after(3,pin),name).toBe(false)
+  }
+})
+test('pro: bars held to one side free nothing, and an analogue stick counts as keys do',()=>{
+  const freed=(steer:(t:number)=>number)=>{stick(WORK,TRIPLE);go(3,t=>({steer:steer(t)}));return go(6,tap,away)<6}
+  expect(freed(()=>1)).toBe(false);expect(freed(t=>.7*Math.sin(t*Math.PI/.55))).toBe(true)
 })
 test('pro: every way out of a hole takes some seconds, and holding the throttle is none',()=>{
   const ways:Record<string,()=>number>={
     reverse:()=>{const z=v.pos.z;return go(15,()=>({brake:true}),()=>v.pos.z-z>4)+go(10,back,away)},
-    sides:()=>go(15,t=>t<4?{steer:t%.7<.35?1:-1}:back(t),away),
+    sides:()=>go(15,t=>t<3?every(.5)(t):back(t),away),
     weight:()=>go(15,t=>t<4?{shift:t%1<.5,clutch:t%1>=.5}:back(t),away),
-    skis:()=>go(15,t=>t<4?{steer:1,shift:true}:back(t),away),
     // Eight steps beside the sled and before it, which take about as many seconds.
     feet:()=>{trample(land.depth*.5,1.6,2.8,.8);for(let i=0;i<8;i++)ease();return 8+go(7,tap,away)},
   }
-  for(const ride of sleds)for(const depth of [USUAL,TRIPLE]){
+  for(const depth of [USUAL,TRIPLE]){
     for(const [name,way] of Object.entries(ways)){
-      stick(ride,depth)
+      stick(WORK,depth)
       const t=way()
-      expect(t,`${name}, ${ride} in ${depth} m`).toBeGreaterThan(2);expect(t,`${name}, ${ride} in ${depth} m`).toBeLessThan(14)
+      expect(t,`${name} in ${depth} m`).toBeGreaterThan(2);expect(t,`${name} in ${depth} m`).toBeLessThan(14)
     }
-    stick(ride,depth);expect(go(15,pin,away)).toBeGreaterThanOrEqual(15)
+    stick(WORK,depth);expect(go(15,pin,away)).toBeGreaterThanOrEqual(15)
   }
 })
 test('pro: dropped uphill into untouched deep snow, with no track behind it, a sled that has dug in still comes out',()=>{
@@ -209,7 +234,7 @@ test('pro: weight forward carries a climb, and hung at the back it ends dug in, 
     const up=(keys:Keys)=>{halt(ride,USUAL,30);v.speed=16;const from=v.pos.z;go(8,keys,()=>v.speed<.3);return from-v.pos.z}
     const forward=up(()=>({gas:true,shift:true})),none=up(pin),hung=up(()=>({gas:true,clutch:true}))
     expect(forward).toBeGreaterThan(none*1.3);expect(none).toBeGreaterThan(hung)
-    go(2,pin);expect(v.speed).toBeLessThan(.3);expect(v.sink).toBeGreaterThan(.35)
+    go(2,pin);expect(v.speed).toBeLessThan(.3);expect(v.sink).toBeGreaterThan(.3)
     const z=v.pos.z
     expect(go(10,()=>({brake:true}),()=>v.pos.z-z>4)).toBeLessThan(5)
   }

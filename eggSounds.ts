@@ -28,14 +28,14 @@ export function bell(pitch:number,level:number,at=0,fade=.5,to?:AudioNode){
     tone.start(from);tone.stop(from+fade)
   }
 }
-/** Plays public/sounds/`name`.mp3 round and round through the gain it returns, which starts silent. */
-export function loop(name:string){
+/** Plays public/sounds/`name`.mp3 round and round through the gain it returns, which starts silent, to `to` if given. `begun` gets it as it starts. */
+export function loop(name:string,to?:AudioNode,begun?:(source:AudioBufferSourceNode)=>void){
   const {audio,out}=ear(),gain=audio.createGain()
-  gain.gain.value=0;gain.connect(out)
+  gain.gain.value=0;gain.connect(to??out)
   fetch(`./sounds/${name}.mp3`).then(r=>r.arrayBuffer()).then(b=>audio.decodeAudioData(b)).then(take=>{
     const [data]=seamless([take.getChannelData(0)],Math.round(audio.sampleRate*.06)),source=audio.createBufferSource()
     source.buffer=audio.createBuffer(1,data.length,audio.sampleRate);source.buffer.copyToChannel(data,0)
-    source.loop=true;source.connect(gain);source.start()
+    source.loop=true;source.connect(gain);source.start();begun?.(source)
   }).catch(()=>{})
   return gain.gain
 }

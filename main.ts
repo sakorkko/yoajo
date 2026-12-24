@@ -62,7 +62,7 @@ import {createWeatherSound} from './weatherSound.js'
 import {drop} from './santa.js'
 import {createPotkuri} from './potkuri.js'
 import {createTractor,parkTractor} from './tractor.js'
-import {find,has,whenFound,type Secret} from './secrets.js'
+import {allFound,find,GNOMES,gnomesFound,has,onFind,whenFound,type Hinted} from './secrets.js'
 import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
@@ -516,10 +516,17 @@ async function selectRide(name:GarageName){
   }catch(e){console.error(e)}
   el(name).removeAttribute('aria-busy')
 }
-for(const name of garageNames)el(name).onclick=()=>selectRide(name)
-// Rides that are in the garage only once they have been found in the town.
-const unlocked:Partial<Record<GarageName,Secret>>={potkuri:'sled',tractor:'tractor'}
-for(const [name,secret] of Object.entries(unlocked))whenFound(secret,()=>el(name).hidden=false)
+// Rides and paints that open once a secret has been found.
+const unlocked:Partial<Record<GarageName,Hinted>>={potkuri:'sled',tractor:'tractor'}
+const paintSecrets:Partial<Record<Key,Hinted>>={Iris:'disco',Pacific:'bath',Arctic:'fisher',Cherry:'santa',Citrus:'duck',Lagoon:'monster',Graphite:'ufo',Gold:'gnomes'}
+const hint=(secret?:Hinted)=>secret==='gnomes'?put(el('finding'),'find:gnomes',gnomesFound(),GNOMES):put(el('finding'),secret?`find:${secret}`:'findOut')
+for(const name of garageNames){
+  const secret=unlocked[name]
+  if(secret){el(name).classList.add('locked');whenFound(secret,()=>el(name).classList.remove('locked'))}
+  el(name).onclick=()=>secret&&!has(secret)?hint(secret):selectRide(name)
+}
+// A dot on the garage's button says that there is something new in it.
+onFind(()=>document.body.classList.add('found'))
 function selectLivery(green:boolean){
   bus.livery(green)
   put(el('livery'),green?'green':'cream')
@@ -602,7 +609,7 @@ let posed={speed:0,slip:0,orbit:0,yaw:0,pitch:0},gliding=false
 const mode=createMode({
   screens:{
     garage:{
-      enter(){board(true);model.repair?.();garage.hidden=false;el('hud').hidden=true;v.lift=0;orbit=.93},
+      enter(){board(true);model.repair?.();garage.hidden=false;document.body.classList.remove('found');hint();el('finding').hidden=allFound();el('hud').hidden=true;v.lift=0;orbit=.93},
       exit(){garage.hidden=true;el('hud').hidden=false;v.lift=orbit=0},
     },
     map:{
@@ -812,17 +819,25 @@ function palette(id:string,colors:[Key,string][],pick:(color:string)=>void,key=(
     swatch.style.backgroundColor=value
     swatch.dataset.i18nTitle=swatch.dataset.i18nAria=name
     swatch.onclick=()=>{
+      const secret=locked(name)
+      if(secret){hint(secret);return}
       pick(value)
       for(const b of el(id).children)b.setAttribute('aria-pressed',String(b===swatch))
       localStorage.setItem(key(),name)
     }
     el(id).append(swatch)
-    if(value===GOLD){swatch.hidden=true;whenFound('gnomes',()=>{swatch.hidden=false})}
   }
   apply(el(id))
   const swatches=[...el(id).children] as HTMLElement[]
+  // A ride's own colour, and the one it had when it was picked, are open to it, found or not.
+  let kept:Key|undefined
+  const locked=(name:Key)=>{const secret=id==='paint'&&name!==kept&&name!==first()?paintSecrets[name]:undefined;return secret&&!has(secret)?secret:undefined}
+  const lock=()=>swatches.forEach((s,i)=>s.classList.toggle('locked',!!locked(colors[i][0])))
+  if(id==='paint')onFind(lock)
   const restore=()=>{
-    const saved=localStorage.getItem(key())??first();(swatches.find((s,i)=>colors[i][0]===saved&&!s.hidden)??swatches[0]).click()
+    const saved=localStorage.getItem(key())??first()
+    kept=colors.find(([name])=>name===saved)?.[0]
+    lock();(swatches.find((s,i)=>colors[i][0]===kept)??swatches[0]).click()
   }
   restore()
   return restore

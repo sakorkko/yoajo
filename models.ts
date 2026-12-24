@@ -277,6 +277,9 @@ const props=[
   'ufo',
   'kemijoen-hirvio',
   'tonttu',
+  'ankka',
+  'pipo',
+  'disco-lato',
   'speed-camera',
 ] as const
 const names=[...vehicles,...props,...landmarkModels],plain=new Set<string>(vehicles)

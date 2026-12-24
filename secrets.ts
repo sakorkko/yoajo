@@ -2,15 +2,20 @@ import {put} from './i18n.js'
 import {chime} from './eggSounds.js'
 
 // Which of the town's secrets the player has found, kept for good. Each lives in a module of its own that eggs.ts runs.
-const all=['santa','bath','fisher','ufo','monster','sled','tractor','gnomes'] as const
+const all=['santa','bath','fisher','ufo','monster','duck','disco','sled','tractor','gnomes'] as const
 export const GNOMES=10
-export type Secret=typeof all[number]|`gnome${number}`
+/** One that counts, and has a hint in i18n.ts. */
+export type Hinted=typeof all[number]
+export type Secret=Hinted|`gnome${number}`
 const found=new Set((localStorage.getItem('yoajo.secrets')??'').split(',').filter(Boolean))
-const waiting:[Secret,()=>void][]=[]
+const waiting:[Secret,()=>void][]=[],always:(()=>void)[]=[]
 export const has=(secret:Secret)=>found.has(secret)
 export const gnomesFound=()=>Array.from({length:GNOMES},(_,i)=>+has(`gnome${i}`)).reduce((a,b)=>a+b)
 /** Runs `then` once a secret is found: at once if it was found before. */
 export function whenFound(secret:Secret,then:()=>void){has(secret)?then():waiting.push([secret,then])}
+/** Runs `then` each time one that counts is found. */
+export const onFind=(then:()=>void)=>{always.push(then)}
+export const allFound=()=>all.every(has)
 // placement.ts leads here from the solid ones among the secrets, so tests import this without the page.
 function tally(){
   const line=document.getElementById('secrets')
@@ -24,5 +29,6 @@ export function find(secret:Secret){
   chime()
   tally()
   for(const [name,then] of waiting)if(name===secret)then()
+  if(!secret.startsWith('gnome')||secret==='gnomes')for(const then of always)then()
 }
 tally()

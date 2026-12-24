@@ -13,6 +13,7 @@ import {farmCars,farmSolids,farmTrees,inYard,tractorAt} from './farm.js'
 import {kmarketBackSolids} from './kmarketBack.js'
 import {inBelts,islandCar,kuurnaSolids,kuurnaTrees} from './kuurna.js'
 import {mastSolid} from './mast.js'
+import {barn,discoSolids} from './disco.js'
 import {graveSolids,placeGraves,walks as graveWalks} from './graves.js'
 import {hedgeSolids} from './hedges.js'
 import {landmarks,modelAt} from './landmarks.js'
@@ -21,7 +22,7 @@ import {parked,type Spot} from './parked.js'
 import {parkCars} from './scenery.js'
 import {parkingLampSolids} from './sports.js'
 import {onRailway,railwaySolids} from './railway.js'
-import {fishermanSolids} from './river.js'
+import {duckSolid,fishermanSolids} from './river.js'
 import {shovelled} from './snowpack.js'
 import {cover,inside,obstacle,winterObstacle} from './surfaces.js'
 import {placeLamps,placeMailboxes,placePower,placeRails,shelterSolids,styles,underPowerLine} from './townProps.js'
@@ -53,7 +54,7 @@ export const bays=[...parkCars(nearest),islandCar]
 
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
 for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...crossingPosts,...farmSolids,...kuurnaSolids])obstacle(...solid)
-for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,...speedCameraSolids,vanSolid(policeVan),...shelterSolids])obstacle(...solid)
+for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,duckSolid,...discoSolids,...speedCameraSolids,vanSolid(policeVan),...shelterSolids])obstacle(...solid)
 
 /** Every vehicle that stands in the town for the player to take. */
 export const vehicles=[...bays.flatMap(({car})=>car??[]),...farmCars,paljuSled].map(found)
@@ -74,6 +75,7 @@ for(const {solid,winter} of yardProps)if(solid)winter?winterObstacle(...solid):o
 vehicles.push(tractor,...yardProps.flatMap(({sled})=>sled?found(sled):[]))
 
 // People keep the snow off what they use: vehicles, the graves with a candle, what stands by the houses, and the ways to doors.
+shovelled.push([barn.x,barn.z,4.6])
 for(const {pos:{x,z}} of vehicles)shovelled.push([x,z,2.4])
 // The cars in the farms' yards can also get out of them.
 for(const {x,z} of [...farmCars,tractorAt]){const road=nearest(x,z);shovelled.push([x,z,1.8,road.x,road.z])}

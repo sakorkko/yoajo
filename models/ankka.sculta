@@ -1,0 +1,12 @@
+# The giant rubber duck on the Kemijoki (duck.ts), 5 m long. Faces +Y, the water's surface at Z=0. Its wings and tail end in points, as on the bath toy.
+def ball(rx, ry, rz, x, y, z) = sphere(1, segs=40, rings=26) | scale(rx, ry, rz) | move(x, y, z)
+def oval(w, h, c) = [(w * cos(2 * pi * i / 36), c + h * sin(2 * pi * i / 36)) for i in range(36)]
+def rubber(m) = m | mat("rubber", color=(1.0, 0.7, 0.02), roughness=0.3, emissive=(0.09, 0.055, 0.0)) | smooth(75)
+# From the breast back to the tail's tip, as (y, half width, half height, height of the middle).
+body = rubber(loft([(-y, oval(w, h, c)) for (y, w, h, c) in [(2.12, 0.08, 0.08, 0.95), (2.05, 0.55, 0.5, 0.95), (1.85, 1.0, 0.88, 0.93), (1.5, 1.38, 1.18, 0.88), (1.0, 1.64, 1.36, 0.8), (0.4, 1.76, 1.42, 0.74), (-0.3, 1.74, 1.38, 0.74), (-0.9, 1.56, 1.22, 0.82), (-1.4, 1.26, 0.98, 1.0), (-1.85, 0.9, 0.7, 1.28), (-2.25, 0.55, 0.42, 1.62), (-2.6, 0.26, 0.2, 1.95), (-2.82, 0.05, 0.05, 2.16)]]) | rot(90, 0, 0))
+neck = rubber(revolve([(0.9, 1.4), (0.98, 1.9), (0.86, 2.15), (0.8, 2.3), (0.9, 2.5), (0, 2.5), (0, 1.4)], segs=40) | move(0, 1.05, 0))
+head = rubber(ball(1.14, 1.18, 1.1, 0, 1.15, 3.1))
+wings = rubber(loft([(-y, oval(w, h, c)) for (y, w, h, c) in [(1.0, 0.05, 0.06, 1.0), (0.8, 0.22, 0.4, 1.0), (0.3, 0.32, 0.62, 1.05), (-0.3, 0.3, 0.58, 1.15), (-0.9, 0.2, 0.38, 1.38), (-1.35, 0.1, 0.18, 1.62), (-1.6, 0.02, 0.03, 1.78)]]) | rot(90, 0, 0) | move(1.62, 0, 0.05) | mirror(x))
+bill = union([ball(0.62, 0.66, 0.15, 0, 2.28, 3.05) | rot(0, 0, 0), ball(0.52, 0.52, 0.13, 0, 2.2, 2.8), ball(0.5, 0.35, 0.3, 0, 2.05, 2.95)]) | mat("bill", color=(0.95, 0.16, 0.01), roughness=0.35) | smooth(75)
+whites = ball(0.23, 0.12, 0.3, 0.48, 2.13, 3.5) | mirror(x) | mat("whites", color=(0.95, 0.95, 0.93), roughness=0.3) | smooth(75)
+pupils = ball(0.13, 0.08, 0.18, 0.47, 2.21, 3.5) | mirror(x) | mat("pupils", color=(0.01, 0.01, 0.012), roughness=0.2) | smooth(75)

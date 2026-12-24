@@ -1,0 +1,4 @@
+# The knitted hat that the rubber duck wears in winter (duck.ts), with its brim at Z=0.
+cap = revolve([(0, 0), (1.1, 0), (1.09, 0.35), (0.95, 0.72), (0.62, 1.02), (0.2, 1.16), (0, 1.17)], segs=40) | mat("wool", color=(0.6, 0.02, 0.03), roughness=0.95) | smooth(60)
+brim = union([torus(1.1, 0.17, segs=40, rings=12), torus(1.1, 0.17, segs=40, rings=12, at=(0, 0, 0.17))]) | mat("brim", color=(0.9, 0.9, 0.88), roughness=0.95) | smooth(60)
+bobble = sphere(0.34, segs=20, rings=14, at=(0, 0, 1.38)) | mat("bobble", color=(0.92, 0.92, 0.9), roughness=1) | smooth(75)

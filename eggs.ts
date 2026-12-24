@@ -2,6 +2,8 @@ import type * as T from 'three/webgpu'
 import type {Vehicle} from './driving.js'
 import type {models as loaded} from './models.js'
 import type {Walker} from './walking.js'
+import {addDisco} from './disco.js'
+import {addDuck} from './duck.js'
 import {addFisherman} from './fisherman.js'
 import {addGnomes} from './gnomes.js'
 import {addMonster} from './monster.js'
@@ -24,6 +26,6 @@ export type Egg=(now:Moment)=>void
 export type Models=typeof loaded
 /** `move` puts the player, back in the vehicle, on the nearest road. */
 export function addEggs(scene:T.Scene,models:Models,move:(x:number,z:number)=>void):Egg{
-  const eggs=[addSanta(scene,models),addFisherman(scene,models),addUfo(scene,models,move),addMonster(scene,models),addGnomes(scene,models),hideSled(scene,models)]
+  const eggs=[addSanta(scene,models),addFisherman(scene,models),addUfo(scene,models,move),addMonster(scene,models),addDuck(scene,models),addDisco(scene,models),addGnomes(scene,models),hideSled(scene,models)]
   return now=>{for(const egg of eggs)egg(now)}
 }

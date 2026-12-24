@@ -136,8 +136,10 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 ## Secrets
 
 - `eggs.ts` runs the hidden extras, one module each, and says what they are given every frame; the tub (`bath.ts`) and the kick-sled and tractor rides are wired in `main.ts`, where `unlocked` names the secret that puts a ride in the garage. `secrets.ts` keeps which are found: call `find`, which only chimes (no messages on screen), and unlock with `whenFound`.
+- Each paint but the first opens with a secret (`paintSecrets` in `main.ts`), as do two rides (`unlocked`). A locked one shows a hint in the garage, the only place where the game speaks of secrets: a new secret needs a `find:<name>` text in `i18n.ts`. A ride's own colour, and the one it had when it was picked, stay open to it.
+- `disco.ts` is the reindeer's barn off Viiantie, whose `jytke.mp3` is exactly 32 beats long, since they dance to its clock. `duck.ts` is the rubber duck in the river, placed by `river.ts`.
 - To see Joulupukki at once, open the page with `?joulupukki` on a winter night. Clear `yoajo.secrets` in localStorage to start over.
-- Secrets add no lights to the scene, since that recompiles every material: use emissive or additive materials. Keep them away from the churchyard.
+- Secrets add no lights to the scene, since that recompiles every material: use emissive or additive materials, or `buildingLights`. Keep them away from the churchyard.
 
 ## World data
 

@@ -2,7 +2,7 @@ import {MathUtils} from 'three/webgpu'
 import type {Solid} from './collide.js'
 import town from './town.js'
 
-// The two secrets of the Kemijoki, without a scene: fisherman.ts and monster.ts draw them.
+// The secrets of the Kemijoki, without a scene: fisherman.ts, monster.ts and duck.ts draw them.
 
 // Someone fishes through the ice of the Kemijoki, just upstream of the big bridge. A horn makes them shake a fist; whoever
 // waits quietly nearby sees them pull up a pike as long as a child. They face `yaw`, with the hole 0.85 m ahead.
@@ -11,6 +11,10 @@ export const seat={x:590,z:146,yaw:2.5}
 const at=(side:number,ahead:number)=>[seat.x+side*Math.cos(seat.yaw)+ahead*Math.sin(seat.yaw),seat.z+side*Math.sin(seat.yaw)-ahead*Math.cos(seat.yaw)] as const
 // The fisher, the hole, the auger and the pulk. The river is solid in summer anyway.
 export const fishermanSolids=[[0,0],[0,.8],[.65,.5],[-.95,.3],[-.8,-.25]].map(([a,b]):Solid=>[...at(a,b),.5,.5,1.3])
+
+/** The giant rubber duck off the boat ramp at the end of Museotie, which it looks at in winter. It is found from `near` metres off. */
+export const duckAt={x:672,z:345,yaw:1.35,near:36}
+export const duckSolid:Solid=[duckAt.x,duckAt.z,3.6,4.4,4,duckAt.yaw]
 
 export const PATIENCE=12
 type Does='jig'|'fist'|'pull'|'show'|'rest'

@@ -2,7 +2,7 @@ import {MathUtils} from 'three/webgpu'
 import {move,recover} from './collide.js'
 import type {Vehicle} from './driving.js'
 import {depthAt,fallen} from './snowpack.js'
-import {blocked,groundHeight,perch,vehicleHit} from './surfaces.js'
+import {blocked,cover,groundHeight,perch,vehicleHit} from './surfaces.js'
 
 // Moves a vehicle over the ground, through loose snow and the air, and against the map. How fast it goes is for its
 // ride's `step` in rides.ts.
@@ -12,26 +12,34 @@ const {damp,clamp}=MathUtils
 export type Crash={x:number,z:number,dx:number,dz:number,lost:number,tall:number,pole:boolean}
 export function crashed(v:Vehicle,crash:Crash){if(!v.crash||crash.lost>v.crash.lost)v.crash=crash}
 
+// The snow's edge reaches a little way onto a road, where it only tugs at the wheels.
+const lies=(x:number,z:number,y:number)=>cover(x,z,y)==='road'?0:fallen(x,z,y)
+// Only so many metres of the snow's top are loose, and what lies deeper carries whoever has pressed down those.
+const LOOSE=.9
 /**
- * The snow a vehicle is about to run on: `left` metres of it, of which `powder` are still loose. It is felt just ahead of
- * the way it goes, since what lies under it is its own track.
+ * The snow a vehicle is about to run on: `left` metres of it, of which `powder` are still loose, out of the `full` that fell.
+ * It is felt just ahead of the way it goes, since what lies under it is its own track. `ends` says that a road or ice comes there.
  */
 export function snowAhead(v:Vehicle){
-  const here=fallen(v.pos.x,v.pos.z,v.pos.y)
+  const here=lies(v.pos.x,v.pos.z,v.pos.y)
   // On a road it feels none, however near the edge its nose is.
-  if(!here)return {left:0,powder:0}
+  if(!here)return {left:0,powder:0,full:0,ends:false}
   const {nose,tail}=v.ride.box,way=v.speed<0?-1:1,reach=way*((way>0?nose:tail)+.3),dir=v.angle-v.slip
-  let x=v.pos.x+Math.sin(dir)*reach,z=v.pos.z-Math.cos(dir)*reach,full=fallen(x,z,v.pos.y)
-  if(!full){x=v.pos.x;z=v.pos.z;full=here}
-  const left=depthAt(x,z,v.pos.y)
-  // Pressed to under half of its depth, it carries.
-  return {left,powder:left*clamp((left/full-.45)/.5,0,1)}
+  let x=v.pos.x+Math.sin(dir)*reach,z=v.pos.z-Math.cos(dir)*reach,full=lies(x,z,v.pos.y)
+  const ends=!full
+  if(ends){x=v.pos.x;z=v.pos.z;full=here}
+  const left=depthAt(x,z,v.pos.y),top=Math.min(full,LOOSE)
+  // With its loose top pressed to under half, it carries.
+  return {left,powder:left*clamp(((left-full)/top+.55)/.5,0,1),full,ends}
 }
-/** `sink` is how deep in `left` metres of snow a vehicle settles, and `rise` how fast it comes up from below that, per second. */
-export type Bed={left:number,sink:number,rise:number}
+/**
+ * `sink` is how deep in `left` metres of snow a vehicle settles, and `rise` and `fall` how fast it comes to that from below and above, per second.
+ * It never goes under the `firm` lowest metres.
+ */
+export type Bed={left:number,sink:number,rise:number,fall?:number,firm:number}
 
 /** Moves it by its speed and direction. On a slope its speed is along the ground, and `level` the share of that which shows on the map. */
-export function advance(v:Vehicle,dt:number,oldAngle:number,{left,sink,rise}:Bed,level=1){
+export function advance(v:Vehicle,dt:number,oldAngle:number,{left,sink,rise,fall=4,firm}:Bed,level=1){
   const p=v.pos
   recover(p,(x,z)=>blocked(x,z,oldAngle,v,p.y))
   // What it rides on in the snow is this high above the bare ground.
@@ -69,8 +77,8 @@ export function advance(v:Vehicle,dt:number,oldAngle:number,{left,sink,rise}:Bed
   if(left){
     // The faster it comes down, the deeper it goes in, and the snow slows it on the way.
     if(v.airborne&&p.y<bare+left)v.vy*=Math.exp(-4*dt)
-    const settled=left-sink
-    floor=Math.max(floor,bare+(v.airborne?Math.max(0,settled+Math.min(0,v.vy*.05)):clamp(damp(carried,settled,settled>carried?rise:4,dt),0,left)))
+    const settled=Math.max(Math.min(firm,left),left-sink),here=depthAt(p.x,p.z,p.y)
+    floor=Math.max(floor,bare+(v.airborne?Math.min(here,Math.max(firm,settled+Math.min(0,v.vy*.05))):Math.min(damp(carried,settled,settled>carried?rise:fall,dt),Math.max(left,here))))
   }
   const rest=p.y>floor&&perch(p,v.ride.discs,v.angle)
   if(rest&&rest.top>=y&&rest.top>floor){
@@ -86,10 +94,13 @@ export function advance(v:Vehicle,dt:number,oldAngle:number,{left,sink,rise}:Bed
   }else{
     if(v.airborne)v.dip=Math.min(.14,Math.abs(v.vy)*.018)
     // Follow the rise, limiting the kick from a single step up a kerb.
-    v.vy=v.airborne?0:Math.min((floor-p.y)/dt,v.vy+60*dt)
+    // The snow that wheels climb gives way too much to throw them up.
+    v.vy=v.airborne?0:Math.min((left&&!v.ride.skis?bare+carried-p.y:floor-p.y)/dt,v.vy+60*dt)
     v.airborne=false
     p.y=floor
   }
+  // Climbing in it or going down tips the vehicle.
+  v.ramp=damp(v.ramp,left&&!v.airborne&&Math.abs(step)>1e-4?clamp((p.y-groundHeight(p.x,p.z,p.y)-carried)/step,-.4,.4):0,8,dt)
   v.sink=left&&Math.max(0,bare+left-p.y)
   return step
 }

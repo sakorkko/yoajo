@@ -651,7 +651,7 @@ photoBtn.onclick=mode.photo
 type Sound=ReturnType<typeof createSamples>
 let audioLoad:Promise<Sound>|undefined
 const ensureAudio=()=>audioLoad??=import('./samples.js').then(m=>audio=m.createSamples())
-let lastMap=-1,lockReleasedAt=0,squat=0,lean=0,rocking=0,rush=0,climb=0
+let lastMap=-1,lockReleasedAt=0,squat=0,tipped=0,lean=0,rocking=0,rush=0,climb=0
 
 function exitPointerLock(){
   if(document.pointerLockElement===world)document.exitPointerLock()
@@ -1316,11 +1316,11 @@ function render(dt:number){
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)
   const {flies}=v.ride
-  const sled=v.ride.sled,[slope,rawBank]=sled?[v.pitch,v.roll]:attitude(p,dx,dz)
+  const sled=v.ride.sled,[slope,rawBank]=sled?[v.pitch,v.roll]:attitude(p,dx,dz),tilt=sled?0:Math.atan(v.ramp)
   const path=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24):slope
   // Level the axles with the landing surface before the nose digs in.
   const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y):2
-  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x-squat,path,13,dt),T.MathUtils.smoothstep(clearance,0,2))
+  const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x-squat-tipped,path,13,dt),T.MathUtils.smoothstep(clearance,0,2))
   const bank=v.airborne?0:rawBank
   car.position.copy(p);car.position.y+=.028
   car.scale.y=1-v.dip*v.ride.squash
@@ -1332,7 +1332,8 @@ function render(dt:number){
     rocking+=(((v.pro?-.055*Math.tanh(felt.ay/5):0)-lean)*75-rocking*8)*dt
     lean+=rocking*dt
     squat=v.pro&&!v.airborne?felt.ax*.0025:0
-    car.rotation.set(pitch+squat,-angle,T.MathUtils.damp(level,roll,14,dt)+lean,'YXZ')
+    tipped=tilt
+    car.rotation.set(pitch+squat+tipped,-angle,T.MathUtils.damp(level,roll,14,dt)+lean,'YXZ')
   }
   const braking=!flies&&mounted&&(input.brake||input.hand)
   brakes.color.set(braking?'#ff6655':'#ff0625')

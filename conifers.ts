@@ -48,8 +48,8 @@ function drawing(){
       })
       for(let i=0;i<n;i++)for(let j=0;j<sides;j++){
         const a=first[i]+j,b=first[i+1]+j
-        wood.index.push(a,b,a+1)
-        if(i<n-1)wood.index.push(a+1,b,b+1)
+        wood.index.push(a,a+1,b)
+        if(i<n-1)wood.index.push(a+1,b+1,b)
       }
     },
     /** A sheet of the picture `[l,b,r,t]`, bent over `nu` by `nv` squares. `at` says for a place on it, 0 to 1 across and up, where that is, how it is turned to the light, how much sky and how level. */
@@ -84,8 +84,8 @@ function spruce(variant:number,detail:Detail){
   d.tube(Array.from({length:rings+1},(_,i)=>stem(SPRUCE*.96*(i/rings)**1.3)),t=>s.stem*(1-t**1.3*.94)+(t?0:s.stem*.45),fine?8:rough?4:5,0,0,()=>0)
   let count=0
   for(let w=0;w<s.whorls;w++){
-    const t=w/(s.whorls-.4),y0=mixed(s.from,SPRUCE-.75,t**.94),many=Math.round(s.each+random()*1.2-.6),turn=random()*tau
-    const reach=s.wide*(1-t)**s.taper*mixed(.72,1,ramp(0,.16,t))+.2
+    const t=w/(s.whorls-.4),y0=mixed(s.from,SPRUCE-.6,t**.94),many=Math.round(s.each+random()*1.2-.6),turn=random()*tau
+    const reach=s.wide*(1-t**1.25)**s.taper*mixed(.72,1,ramp(0,.16,t))+.24
     for(let k=0;k<many;k++){
       const a=turn+(k+(random()-.5)*.6)/many*tau,own=random(),long=reach*(1+(random()-.6)*2*s.ragged),y=y0+(random()-.5)*.35,pick=random()<.62?0:1,lost=random()<s.ragged*.35
       if(lost||long<.12)continue
@@ -93,16 +93,16 @@ function spruce(variant:number,detail:Detail){
       const turned=rough?1.5:detail==='plain'?1.18:1,out:P=[cos(a),0,sin(a)],side:P=[-out[2],0,out[0]],base=stem(y)
       const slope=mixed(-s.sag,.5,ramp(.3,1,t))+(random()-.5)*.28,lift=mixed(.3,.1,t)*(.4+own*1.1),path=(u:number):P=>along([base[0],max(.06,base[1]+long*(slope*u+lift*u**2.4)),base[2]],out,long*u*(1-.12*Math.abs(slope)))
       // A short bough shows the outer end of the picture, so that its twigs are as large as the others'.
-      const [l,b,r,top]=BOUGHS[pick],cut=max(0,1-long/s.scale)*.62,half=max(long,s.scale*.42)*.27*turned,sky=(u:number)=>mixed(.22,1,u**.75)*mixed(.8,1,t)
+      const [l,b,r,top]=BOUGHS[pick],cut=max(0,1-long/s.scale)*.62,half=max(long,s.scale*.42)*mixed(.27,.36,t)*turned,sky=(u:number)=>mixed(.22,1,u**.75)*mixed(.8,1,t)
       const low=t<.72
       if(!rough||count%4===0)d.sheet([l,mixed(b,top,cut),r,top],fine?2:rough?1:t<.35?2:1,fine?low?3:2:rough?1:2,own,(u,v)=>{
         const x=u*2-1,wing=Math.abs(x),p=along(path(v*(rough?1.08:1)),side,x*half)
-        p[1]-=(fine||!rough&&t<.35?wing:0)*half*mixed(.75,.25,t)*(1-v*.4)
+        p[1]-=(fine||!rough&&t<.35?wing:0)*half*mixed(.75,.45,t)*(1-v*.4)
         return {p,n:[out[0]*.75+side[0]*x*.45,.62,out[2]*.75+side[2]*x*.45],sky:sky(v)*(1-.12*wing),level:mixed(.95,.6,wing),give:v}
       })
       // What hangs from it, seen from the side, and seen from its end.
-      const deep=min(.95,max(.35,long*.46))*mixed(1,.6,t)*(rough?1.6:1)
-      if(rough?count%2===1:t<.86)d.sheet([mixed(COMB[0],COMB[2],cut),COMB[1],COMB[2],COMB[3]],fine&&low?2:1,1,own,(u,v)=>{
+      const deep=min(.95,max(.35,long*.46))*mixed(1,.6,t)*(rough?1.9:1)
+      if(rough?count%2===1:t<(fine?.9:.78))d.sheet([mixed(COMB[0],COMB[2],cut),COMB[1],COMB[2],COMB[3]],fine&&low?2:1,1,own,(u,v)=>{
         const p=along(path(u),side,(own-.5)*.5*(1-v)*deep);p[1]+=deep*(v-.76)
         return {p,n:[out[0]+side[0]*(own-.5),.12+v*.3,out[2]+side[2]*(own-.5)],sky:sky(u)*mixed(.62,1,v),level:v*.45,give:u}
       })
@@ -127,11 +127,11 @@ function spruce(variant:number,detail:Detail){
 /** `from` is where the crown begins, `wide` its reach and `high` where that is, 0 to 1 up the crown; `rise` how steeply its limbs go up, `cloud` the size of a cloud of needles, `stubs` how many dead limbs are below. */
 type Pine={from:number,wide:number,high:number,limbs:number,rise:number,cloud:number,forks:number,bow:number,crook:number,stubs:number,stem:number}
 const pines:Pine[]=[
-  {from:8.6,wide:1.9,high:.35,limbs:19,rise:.35,cloud:1.15,forks:5.4,bow:.35,crook:.5,stubs:7,stem:.15},
-  {from:9.6,wide:1.6,high:.5,limbs:15,rise:.5,cloud:1.1,forks:5.6,bow:-.6,crook:.7,stubs:10,stem:.135},
-  {from:6.8,wide:2.2,high:.3,limbs:20,rise:.25,cloud:1.15,forks:5,bow:.9,crook:.8,stubs:6,stem:.16},
-  {from:4,wide:3.7,high:.25,limbs:20,rise:.22,cloud:1.4,forks:6,bow:.3,crook:.6,stubs:3,stem:.24},
-  {from:1.1,wide:2.9,high:.05,limbs:26,rise:.6,cloud:1.4,forks:3.6,bow:.15,crook:.25,stubs:0,stem:.15},
+  {from:8.6,wide:1.9,high:.35,limbs:19,rise:.35,cloud:1.05,forks:6.6,bow:.35,crook:.5,stubs:7,stem:.15},
+  {from:9.6,wide:1.6,high:.5,limbs:15,rise:.5,cloud:1,forks:7,bow:-.6,crook:.7,stubs:10,stem:.135},
+  {from:6.8,wide:2.2,high:.3,limbs:20,rise:.25,cloud:1.05,forks:6.4,bow:.9,crook:.8,stubs:6,stem:.16},
+  {from:4,wide:3.7,high:.25,limbs:20,rise:.22,cloud:1.3,forks:7.4,bow:.3,crook:.6,stubs:3,stem:.24},
+  {from:1.1,wide:2.9,high:.05,limbs:26,rise:.6,cloud:1.25,forks:4.8,bow:.15,crook:.25,stubs:0,stem:.15},
 ]
 const PINE=15
 function pine(variant:number,detail:Detail){
@@ -147,7 +147,7 @@ function pine(variant:number,detail:Detail){
   const cloud=(at:P,out:P,size:number,own:number,sky:number,give:number)=>{
     count++
     if(rough&&count%2)return
-    const big=size*(rough?1.45:detail==='plain'?1.12:1),heart=along(at,[0,1,0],big*.3),n=([x,y,z]:P):P=>[(x-heart[0])/big*1.1+out[0]*.5,(y-heart[1])/big*1.3+.42,(z-heart[2])/big*1.1+out[2]*.5]
+    const big=size*(rough?1.45:detail==='plain'?1.12:1),heart=along(at,[0,1,0],big*.3),n=([x,y,z]:P):P=>[(x-heart[0])/big*1.1+out[0]*.5,(y-heart[1])/big*1.2+.6,(z-heart[2])/big*1.1+out[2]*.5]
     const cards=fine?3:2
     for(let k=0;k<cards;k++){
       const a=own*tau+k*PI/cards,lean=(own*7+k*.37)%1*.5-.25
@@ -158,7 +158,7 @@ function pine(variant:number,detail:Detail){
     }
     // Its top, a shallow dome tipped outwards.
     if(!rough)d.sheet(STAR,fine?2:1,fine?2:1,own,(u,v)=>{
-      const x=(u-.5)*big*1.1,z=(v-.5)*big*1.1,c=cos(own*40),e=sin(own*40),dx=x*c-z*e,dz=x*e+z*c,fall=(dx*out[0]+dz*out[2])*.4+(x*x+z*z)/big*(fine?.7:.2)
+      const x=(u-.5)*big*1.1,z=(v-.5)*big*1.1,c=cos(own*40),e=sin(own*40),dx=x*c-z*e,dz=x*e+z*c,fall=(dx*out[0]+dz*out[2])*(own*1.1-.1)+(x*x+z*z)/big*(fine?.7:.2)
       const p:P=[at[0]+dx+out[0]*big*.12,at[1]+big*(fine?.56:.45)-fall,at[2]+dz+out[2]*big*.12]
       return {p,n:n(p),sky:sky*.98,level:.95,give:give+.1}
     })
@@ -176,7 +176,7 @@ function pine(variant:number,detail:Detail){
     cloud(at(1),unit([cos(b),0,sin(b)]),s.cloud*mixed(1,.8,t),own,sky(1),.9)
     const forks=Math.round(s.forks*min(1,.35+reach/s.wide*.75)+random()*.8-.4)
     for(let k=0;k<forks;k++){
-      const u=mixed(young?.25:.36,.85,(k+random()*.6)/max(1,forks)),from=at(u),turned=b+(k%2?1:-1)*(.65+random()*.6),long=reach*.36*(1.25-u*.6)+.1,fork=random(),out:P=[cos(turned),0,sin(turned)],end=along(from,[out[0],.35+random()*.5,out[2]],long)
+      const u=mixed(young?.25:.36,.85,(k+random()*.6)/max(1,forks)),from=at(u),turned=b+(k%2?1:-1)*(.65+random()*.6),long=reach*.36*(1.25-u*.6)+.1,fork=random(),out:P=[cos(turned),0,sin(turned)],end=along(from,[out[0],random()*1.3-.05,out[2]],long*(.7+fork*.7))
       if(fine)d.tube([from,end],w=>.02*(1-w*.5),3,own,.9,()=>1)
       cloud(end,out,s.cloud*(.72+random()*.3)*mixed(1,.85,t),fork,sky(u),.6+u*.3)
     }

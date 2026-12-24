@@ -472,3 +472,17 @@ dialog#shot[open]{display:block}
 @media(max-width:1279px){#shots summary{width:44px;padding:0}#shots summary span{display:none}}
 @media(max-width:760px){#print{top:calc(var(--pad) + env(safe-area-inset-top) + 50px);width:210px}}
 @media(max-height:460px){#print{top:calc(var(--pad) + env(safe-area-inset-top) + 20px);width:190px}}
+
+/* What an errand asks and how it ended, in the panel it shares with the time trial, and its part of the menu. */
+#runNote{grid-area:4/1/5/5;max-width:min(46ch,calc(100vw - 48px));margin:6px 4px 3px 0;white-space:normal;font-size:15px;line-height:1.35;letter-spacing:0}
+#trial.errand #trialTime{font-size:52px}
+#hud:has(#runNote:not([hidden])) #countdown{top:43%}
+#runNote b{display:block;color:var(--accent)}
+#runBar{grid-area:3/1/4/5;height:5px;margin:5px 4px 2px 0;border-radius:3px;background:linear-gradient(90deg,var(--accent) calc(var(--left)*100%),#ffffff2e 0)}
+.race :is(#errandStart,#errands){grid-column:1/-1}
+#errandStart{text-align:left;font-size:14px}#errandStart small{display:block;font-size:13px;color:var(--accent)}
+#errands summary{justify-content:flex-start;min-height:32px;font-size:13px}
+#errands :is(#errandList,button){display:block;width:100%}#errands button{min-height:36px;margin-top:6px;text-align:left;font-size:13px}
+#errands[open]{max-height:38vh;overflow-y:auto;touch-action:pan-y}
+@media(pointer:coarse),(max-width:760px),(max-height:460px){#trial.errand #trialTime{font-size:42px}}
+@media(max-height:460px){#runNote{font-size:13px;margin:3px 4px 2px 0}#hud:has(#runNote:not([hidden])) #countdown{top:58%}}

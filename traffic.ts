@@ -266,7 +266,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   let out:Car[]=[],all:readonly Car[]=town
   // A driver who is hit shouts, but not again until the last shout is well over.
   const shout=new Audio('./perkele.mp3')
-  let remaining=0,on=true
+  let remaining=0,on=true,tailed:{car:Car,touched:boolean}|undefined
   let kickX=0,kickZ=0,spin=0
   function reset(){
     remaining=0
@@ -333,6 +333,20 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     plough(){syncSeason();const {mesh:{position:{x,y,z}},angle,half,width}=plough;return {x,y,z,angle,half,width,active:on&&winter&&plough.plough}},
     // The cars on the road, for those who cross it.
     get cars():readonly Car[]{return on?all:[]},
+    /** Shifts the town's loop so that a plain car is just short of a place, for the player to follow. */
+    tail(x:number,z:number){
+      const car=town.find(c=>!c.bus&&!c.plough)!,{length}=car.lane,to=new T.Vector3()
+      let best=Infinity,u=0
+      for(let at=0;at<length;at+=3){
+        locate(car.lane,at,to)
+        const d=Math.hypot(to.x-x,to.z-z)
+        if(d<best){best=d;u=at}
+      }
+      const by=u-6-car.u
+      for(const c of town){c.u=T.MathUtils.euclideanModulo(c.u+by,c.lane.length);put(c)}
+      const mine=tailed={car,touched:false}
+      return {car,touched:()=>mine.touched,end(){tailed=undefined}}
+    },
     // Switched off, the cars are hidden and neither move nor collide.
     toggle(value:boolean){
       on=value;reset()
@@ -406,6 +420,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         if(!hit)continue
         const {nx,nz,depth,body}=hit,met=struck(v,body)
         const impact=Math.abs(v.speed)+car.speed
+        if(tailed?.car===car)tailed.touched=true
         car.u=u;put(car)
         if(!remaining&&impact>.2){
           remaining=2.7

@@ -25,6 +25,8 @@ export type RideModel={
   phone?(held:boolean):void
   // Undoes what crashes did to it.
   repair?():void
+  // Eggs loose in its basket, for an errand: `load` puts in a new dozen, `left` counts those still there and `clear` takes them out.
+  eggs?:{load():Promise<void>,left():number,clear():void}
 }
 
 export const tyres=(wheels:T.Object3D[],width:number)=>()=>wheels.map(({position:{x,z}}):Contact=>[x,z,width,TYRE])

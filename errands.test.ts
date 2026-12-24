@@ -1,0 +1,85 @@
+import {expect,test} from 'vitest'
+import {begin,step,suits,type Errand,type Run,type Seen} from './errands.js'
+import type {RideName} from './rides.js'
+
+const base:Errand={id:'errand1',start:[0,0,0],lends:'felicia',stops:[[0,-500]],gives:'w124'}
+const still:Seen={x:0,z:0,height:0,speed:0,flash:0,eggs:12,banked:0,pot:0,gap:20,touched:false}
+const go=(own:Partial<Errand>,cold=false,pro=false)=>begin({...base,...own},cold,pro)
+/** Runs `seconds` with the same things seen, until it ends. */
+function pass(run:Run,seconds:number,seen:Partial<Seen>={},dt=.05){
+  for(let t=0;t<seconds-1e-6;t+=dt){const end=step(run,dt,{...still,...seen});if(end)return end}
+}
+
+test('the last stop wins, at any speed but not from high up, and the clock loses, a quarter later in winter',()=>{
+  expect(pass(go({seconds:10}),1,{z:-495,speed:30})).toBe('won')
+  expect(pass(go({seconds:10}),9,{z:-495,height:20})).toBeUndefined()
+  expect(pass(go({seconds:10}),10.2)).toBe('late')
+  expect(pass(go({seconds:10},true),12.3)).toBeUndefined()
+  expect(pass(go({seconds:10},true),12.7)).toBe('late')
+})
+
+test('any later stop skips the guiding ones before it, and none of them is needed',()=>{
+  const run=go({stops:[[0,-100],[0,-200],[0,-300],[0,-500]]})
+  pass(run,.1,{z:-190,height:90})
+  expect(run.next).toBe(2)
+  pass(run,.1,{z:-100})
+  expect(run.next).toBe(2)
+  expect(pass(run,.1,{z:-500})).toBe('won')
+})
+
+test('halts want one to stand, in order, and nothing past them counts before',()=>{
+  const run=go({stops:[[0,-100],[0,-200,true],[0,-300],[0,-400,true]]})
+  pass(run,2,{z:-400})
+  pass(run,2,{z:-300})
+  expect(run.next).toBe(0)
+  pass(run,2,{z:-200,speed:3})
+  expect(run.next).toBe(0)
+  pass(run,.8,{z:-200});pass(run,.1,{z:-200,speed:2});pass(run,.8,{z:-200})
+  expect(run.next).toBe(0)
+  pass(run,.4,{z:-200})
+  expect(run.next).toBe(2)
+  expect(pass(run,2,{z:-400})).toBe('won')
+})
+
+test('the eggs are lost once fewer than six are left in the basket, even at the door',()=>{
+  const run=go({eggs:true})
+  expect(pass(run,1,{eggs:6})).toBeUndefined()
+  expect(pass(run,1,{eggs:5,z:-500})).toBe('broken')
+  expect(pass(go({eggs:true}),1,{eggs:6,z:-500})).toBe('won')
+})
+
+test('a picture counts from the speed asked for, which the pro way has its own of',()=>{
+  const photo={easy:130,pro:120}
+  expect(pass(go({photo,stops:[]}),900,{flash:125})).toBeUndefined()
+  expect(pass(go({photo,stops:[]}),1,{flash:130})).toBe('won')
+  expect(pass(go({photo,stops:[]},false,true),1,{flash:125})).toBe('won')
+})
+
+test('the tail is held for 90 seconds, its bar lasts 6 outside the bounds and fills up again, and a touch loses it',()=>{
+  const tail=true,stops:Errand['stops']=[]
+  expect(pass(go({tail,stops}),89.9)).toBeUndefined()
+  expect(pass(go({tail,stops},true),90.1)).toBe('won')
+  const run=go({tail,stops})
+  expect([pass(run,5,{gap:45}),pass(run,5),pass(run,5,{gap:5})]).toEqual([undefined,undefined,undefined])
+  expect(pass(run,5,{gap:5})).toBe('close')
+  expect(pass(go({tail,stops}),6.1,{gap:41})).toBe('away')
+  expect(pass(go({tail,stops}),1,{touched:true})).toBe('touched')
+})
+
+test('drift points add up, and the open pot counts with them',()=>{
+  const run=go({points:1000})
+  pass(run,.05,{banked:600})
+  expect(pass(run,1,{pot:390})).toBeUndefined()
+  expect(run.points).toBe(600)
+  expect(pass(run,1,{pot:400})).toBe('won')
+  expect(pass(go({points:1000},true),90.1,{pot:900})).toBe('short')
+})
+
+test('each errand turns down the rides it cannot be driven in',()=>{
+  const rides:RideName[]=['coupe','felicia','car-van','trike','bus','heli','skidoo','potkuri','tractor']
+  const fit=(own:Partial<Errand>)=>rides.filter(name=>suits({...base,...own},name))
+  expect(fit({})).toEqual(['coupe','felicia','car-van','heli','skidoo'])
+  expect(fit({ride:'bus'})).toEqual(['bus'])
+  expect(fit({photo:{easy:1,pro:1}})).toEqual(['coupe','felicia'])
+  for(const own of [{tail:true},{points:1}] as const)expect(fit(own)).toEqual(['coupe','felicia','car-van'])
+})

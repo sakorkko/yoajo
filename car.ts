@@ -159,7 +159,6 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     group, phone, setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair,
     animate(v, frame) {
       if (v.crash) wreck?.hit(v)
-      v.crash = undefined
       burning.value = THREE.MathUtils.damp(burning.value, +(v.boost && frame.mounted), 14, frame.dt)
       for (const mesh of flames) mesh.visible = burning.value > .02
       turnWheels(wheels, v, frame, wheels[0].position.y)
@@ -337,6 +336,8 @@ export function createTrike():RideModel{
   }
   pedal(0)
   return {
+    // Stands in until the eggs are there.
+    eggs:{load:async()=>{},left:()=>12,clear(){}},
     group,contacts:tyres(wheels,.05),setPaint(color){frame.color.set(color);frame.metalness=color===GOLD?.8:0;frame.roughness=color===GOLD?.28:.52},
     animate(v,frame){
       const {travelled,input:{gas,brake,hand,shift},honking,dt}=frame

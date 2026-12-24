@@ -1387,7 +1387,7 @@ function render(dt:number){
     const ahead=camera.getWorldDirection(new T.Vector3).setY(0).normalize(),tail=Math.max(0,p.clone().sub(camera.position).dot(ahead)-2.2)
     camera.position.addScaledVector(ahead,tail*(1-half(lens)/half(camera.fov)))
     // Upright, the whole vehicle needs a wider picture than the screen, above the card.
-    if(tuning&&innerWidth<innerHeight)camera.setViewOffset(innerWidth,innerHeight,-.35*innerWidth,-.12*innerHeight,1.7*innerWidth,1.7*innerHeight)
+    if(tuning&&innerWidth<innerHeight)camera.setViewOffset(innerWidth,innerHeight,-.25*innerWidth,-.04*innerHeight,1.5*innerWidth,1.5*innerHeight)
     else if(tuning)camera.setViewOffset(innerWidth,innerHeight,-innerWidth*.17,0,innerWidth,innerHeight)
     else camera.clearViewOffset()
   }

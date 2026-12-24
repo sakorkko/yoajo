@@ -215,7 +215,7 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #where{top:var(--t);left:50%;width:max-content;max-width:calc(100% - 40px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
 #place{background:var(--glass);box-shadow:var(--shade);border-radius:24px;padding:4px;pointer-events:auto}
 #place span{height:40px;padding:0 22px;border-radius:20px;font-size:14px}
-#description{padding:6px 14px;border-radius:16px;font-size:13px;text-align:center;text-shadow:0 0 4px #000,0 1px 5px #000}
+#description{padding:5px 14px;border-radius:16px;background:#1b1e2ab8;font-size:13px;text-align:center}
 #description[data-i18n=closed]{color:#ffb0a3}
 #ride{top:var(--t);left:var(--l);width:var(--side);padding:6px 10px 10px;border-radius:var(--round);background:radial-gradient(70% 60% at 50% 40%,#ffffff24,transparent),var(--glass);box-shadow:var(--shade)}
 #tune{position:relative;display:block;width:min(100%,250px);aspect-ratio:2;margin:auto;background:none}
@@ -306,7 +306,7 @@ footer{line-height:1.7}
 }
 
 /* The garage: a card beside the ride, or under it upright. */
-#garage{position:fixed;left:var(--l);top:50%;transform:translateY(-50%);width:min(340px,46vw);display:grid;gap:12px;max-height:calc(100dvh - 2*var(--pad));padding:14px;overflow:auto;scrollbar-width:none;border-radius:30px;background:var(--glass);box-shadow:var(--shade);touch-action:pan-y}
+#garage{position:fixed;left:var(--l);top:50%;transform:translateY(-50%);width:min(340px,46vw);display:grid;gap:12px;max-height:calc(100dvh - 2*var(--pad));padding:14px;border-radius:30px;background:var(--glass);box-shadow:var(--shade);touch-action:pan-y}
 #rides{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
 #rides button{min-width:0;border-radius:16px}
 #rides img{display:block;width:100%;aspect-ratio:4/3;padding:3px;object-fit:contain;pointer-events:none}
@@ -320,10 +320,11 @@ footer{line-height:1.7}
 .swatches .locked::after{width:13px;height:13px;opacity:.6}
 #livery{height:44px;border-radius:22px;font-weight:700}
 #finding{font-size:12px;line-height:1.35;color:var(--dim);text-align:center}
-#done{position:fixed;left:calc(100% + var(--gap));top:0;background:var(--glass);box-shadow:var(--shade)}
+#done{position:absolute;left:calc(100% + var(--gap));top:0;background:var(--glass);box-shadow:var(--shade)}
 @media(max-height:620px){#garage{gap:7px;padding:9px;border-radius:26px}.swatches button{height:32px}}
 @media(max-width:760px) and (orientation:portrait){
  #garage{top:auto;bottom:var(--b);right:var(--r);width:auto;transform:none}
+ #done{left:auto;right:0;top:auto;bottom:calc(100% + var(--gap))}
 }
 
 /* The graphics screen: a card beside the running game. */

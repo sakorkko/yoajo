@@ -3,7 +3,7 @@ import {barn,inBarn} from './disco.js'
 import {nearest} from './driving.js'
 import './placement.js'
 import {duckAt} from './river.js'
-import {setWinter} from './season.js'
+import {setThick,setWinter} from './season.js'
 import {cover,groundHeight,onRiver} from './surfaces.js'
 import {createWalker,footBlocked,stepWalk} from './walking.js'
 
@@ -19,6 +19,8 @@ function walk(from:[number,number],to:[number,number]){
   return near
 }
 
+// The tests share their storage, and another one may have asked for the deep snow, which is slow to wade through.
+setThick(false)
 test('one walks into the reindeer’s barn through its doorway, but not through its walls',()=>{
   for(const cold of [true,false]){
     setWinter(cold)

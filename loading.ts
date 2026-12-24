@@ -3,7 +3,7 @@
 // main.ts reports each step through `loaded` and how far it is through `reached`, and pace.ts makes of
 // them the share of the time that has passed. Whatever ends the loading early is told on the screen.
 
-import {diedAt,mayLoad,reach,retry,watch} from './guard.js'
+import {deaths,diedAt,lost,mayLoad,reach,retry,watch} from './guard.js'
 import {put,type Key} from './i18n.js'
 import {createPace,trySpeed,type Times} from './pace.js'
 import {large,phone} from './phone.js'
@@ -24,7 +24,7 @@ const troubles:string[]=[]
 export function trouble(what:string){if(troubles.length<6){troubles.push(what);console.warn(what)}}
 /** How the loading went, for whoever has to find out why it is slow or fails. */
 let summary=''
-export const story=()=>[summary,...troubles].join(' · ')
+export const story=()=>[summary,...troubles,...deaths?[`${deaths}× ${diedAt}`]:[]].join(' · ')
 // The bar glides on to where it should be in a second, off the main thread, so that a step that blocks the page doesn't stop it.
 const AHEAD=1000,STUCK=60000
 const ticking=setInterval(()=>{
@@ -138,9 +138,14 @@ function stop(why:Key,small:string,lighter:boolean){
   screen.ontransitionend=null;screen.classList.remove('done');document.body.append(screen)
 }
 const reason=(why:unknown)=>why instanceof Error?`${why.name}: ${why.message}`:String(why)
-/** The game cannot go on. Says so on the screen, with the step and the technical reason in small print. */
-export function fail(why:unknown,lighter=false){
+let leaving=false
+/** The game cannot go on. Says so on the screen, with the step and the technical reason in small print. Without its graphics card the page loads anew, lighter, by itself. */
+export function fail(why:unknown){
   console.error(why)
+  if(leaving)return
+  // Safari tells first by an error of whatever was asked of the card next.
+  const lighter=/device lost|GPUDevice/.test(reason(why))
+  if(lighter&&lost(reason(why).slice(0,120))){leaving=true;clearInterval(ticking);location.reload();return}
   if(!box.classList.contains('stopped'))stop('broke',[`${at} ${percent.textContent}`,reason(why),...troubles].join(' · ').slice(0,400),lighter)
 }
 // Whatever nobody catches would leave the bar where it is for good. The browser's own notices, and what other sites' scripts do, come without an error.

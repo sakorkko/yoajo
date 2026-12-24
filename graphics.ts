@@ -117,10 +117,11 @@ export function restore(){
   const saved=localStorage.getItem(KEY)??AUTO,known=presets.find(p=>p===saved)
   target=targets.find(rate=>String(rate)===localStorage.getItem(TARGET))??60
   automatic=saved===AUTO
-  // The last loading died, so this one is as light as the game still looks well with.
-  govern(deaths?'low':FIRST,JSON.parse(localStorage.getItem(FOUND)??'[]') as string[])
-  Object.assign(graphics,deaths?choicesOf('low'):automatic?left():choicesOf(known??FIRST))
-  if(deaths||known||automatic)return
+  // The last loading died, so this one is as light as the game still looks well with, and the one after that as light as it can be.
+  const light=deaths&&(deaths>1?'potato':'low')
+  govern(light||FIRST,JSON.parse(localStorage.getItem(FOUND)??'[]') as string[])
+  Object.assign(graphics,light?choicesOf(light):automatic?left():choicesOf(known??FIRST))
+  if(light||known||automatic)return
   const own:Record<string,unknown>=JSON.parse(saved)
   for(const name of names)if(holds(name,own[name]))Object.assign(graphics,{[name]:own[name]})
 }

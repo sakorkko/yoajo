@@ -312,7 +312,6 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   scene.environment = reflection.texture
   scene.add(sky)
 
-  renderer.shadowMap.enabled = true
   const sun = new T.DirectionalLight(0xabcaff, 1.06)
   sun.position.copy(offset)
   sun.castShadow = true

@@ -30,7 +30,7 @@ import type {createSamples} from './samples.js'
 import type {createRadio} from './radio.js'
 import type {createPhoto} from './photo.js'
 import {large,phone} from './phone.js'
-import {survived} from './guard.js'
+import {deaths,survived} from './guard.js'
 import {createMode} from './mode.js'
 import {createThumbs} from './thumbs.js'
 import * as ui from './ui.js'
@@ -186,11 +186,12 @@ const initRenderer=renderer.init()
 await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),signArt.decode(),plantArt.decode(),document.fonts.load('800 14px Barlow'),document.fonts.load('800 14px Nunito'),document.fonts.load('14px Liikenne'),initRenderer])
 // A graphics card that is lost takes the picture with it, while the game loads or later.
 const lose=renderer.onDeviceLost,complain=renderer.onError
-renderer.onDeviceLost=info=>{lose.call(renderer,info);fail(`${info.api} device lost: ${info.message}`,true)}
+renderer.onDeviceLost=info=>{lose.call(renderer,info);fail(`${info.api} device lost: ${info.message}`)}
 renderer.onError=info=>{complain.call(renderer,info);const {type,message}=info as unknown as {type:string,message:string};trouble(`${type}: ${message}`.slice(0,160))}
 const pipelines=tendPipelines(renderer)
 await loaded('planting')
-renderer.shadowMap.enabled=true
+// Without shadows there is a quarter less to compile, for a phone on which the last loading died.
+renderer.shadowMap.enabled=!deaths
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,sight())
 function resize(){
@@ -1588,6 +1589,7 @@ Reflect.deleteProperty(document,'hidden')
 const speedPicture=createSpeedPicture(renderer,(eye,w,h)=>{woods.see(eye);return picture.beside(eye,w,h)},sky.sun),keepShot=createAlbum()
 await loaded('drawing')
 // The second drawing has the shadows' pipelines. Each waits for the graphics card, which Safari gives up if it is kept busy for seconds.
+await within(5000,'uploads',pipelines.drawn())
 await within(15000,'shadows',drawAhead(share=>reached(share*.5)))
 await within(5000,'first picture',pipelines.drawn())
 picture.draw()

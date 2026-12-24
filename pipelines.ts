@@ -1,12 +1,13 @@
 import type * as T from 'three/webgpu'
 import {trouble} from './loading.js'
+import {phone} from './phone.js'
 
 // The pipelines that three.js has made in the background, a few at a time, so that a phone's browser can still draw meanwhile. A browser
 // that never says whether one is ready must not hold the game up: after `PATIENCE` ms without any of them ready the rest are made on the spot.
 
 const PATIENCE=20000
-/** How many are made at the same time while the game loads and while it runs. */
-const LOADING=16,RUNNING=2
+/** How many are made at the same time while the game loads and while it runs. A phone's browser may end its graphics process over more. */
+const LOADING=phone?4:16,RUNNING=2
 
 type Description={multisample?:object}
 /** The part of a GPUDevice that this needs, which TypeScript doesn't know yet. */

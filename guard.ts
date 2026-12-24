@@ -3,8 +3,8 @@
 // that the last loading died, and where. A page that is closed, loaded anew or left for another app takes its note away first.
 
 const KEY='yoajo.loading'
-/** How many loadings may die before the page stops. The first makes the next one lighter. */
-const MOST=2
+/** How many loadings may die before the page stops. Each makes the next one lighter. */
+const MOST=3
 type Note={deaths:number,step?:string,died?:string}
 
 /** How many loadings have died, and where the last one did. */
@@ -29,5 +29,11 @@ export function watch(visible:boolean){seen=visible;if(step)note(seen?step:undef
 export function survived(keep:boolean){step=undefined;if(keep&&deaths)note();else forgive()}
 /** Forgets what died, for a player who chooses the graphics anew. */
 export function forgive(){localStorage.removeItem(KEY)}
-/** Lets the page try once more, as light as it can be. */
-export function retry(){deaths=1;note()}
+/** Notes that the graphics card was lost, which the page itself outlives. Says whether to load anew at once: only while loading, and not for ever. */
+export function lost(why:string){
+  if(!step)return false
+  diedAt=step+' · '+why;step=undefined;deaths++;note()
+  return mayLoad()
+}
+/** Lets the page try once more, lighter than the last time. */
+export function retry(){deaths=Math.min(deaths+1,MOST-1);note()}

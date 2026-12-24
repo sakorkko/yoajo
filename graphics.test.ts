@@ -87,6 +87,8 @@ test('after a loading that died the game starts light and never raises that by i
   localStorage.setItem('yoajo.loading','{"deaths":1}');recall();restore()
   drive(120,4,4)
   expect(preset()).toBe('low')
+  localStorage.setItem('yoajo.loading','{"deaths":2}');recall();restore()
+  expect(preset()).toBe('potato')
   forgive();recall()
 })
 

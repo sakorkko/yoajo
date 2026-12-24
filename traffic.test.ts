@@ -28,6 +28,7 @@ import './placement.js'
 import { setWinter } from './season.js'
 import { inside } from './surfaces.js'
 import { SIGHT, struck, traffic, trafficRoster } from './traffic.js'
+import { errands } from './errandPlaces.js'
 import { ahead, locate, stops, trips } from './network.js'
 import { deerContact, reindeerHerds } from './nightlife.js'
 
@@ -239,6 +240,47 @@ test('they wait behind a vehicle left in their lane and at a place in `stops`', 
   drive(3)
   expect(car.speed).toBeGreaterThan(3)
 })
+test('the car to tail comes past the start in time, with an open road and no turning round for 90 seconds', () => {
+  const [x, z] = errands.find(e => e.tail)!.start
+  for (const winter of [true, false]) {
+    setWinter(winter)
+    const t = traffic(new T.Scene(), [new T.Group()])
+    place(x, z)
+    vehicle.pos.set(x, vehicle.pos.y, z)
+    const go = (seconds: number) => { for (let i = 0; i < seconds * 20; i++) t.step(1 / 20, vehicle, nearest) }
+    // The second start comes after so long that the cars have closed up behind the plough.
+    for (const before of [0, 900]) {
+      go(before)
+      const { car, touched, end } = t.tail(x, z), from = car.mesh.position.clone()
+      expect([car.bus, car.plough, car.trip]).toEqual([false, false, undefined])
+      expect(Math.hypot(from.x - x, from.z - z)).toBeGreaterThan(30)
+      go(3)
+      expect(Math.hypot(car.mesh.position.x - x, car.mesh.position.z - z)).toBeLessThan(25)
+      let long = 0
+      for (let s = 0; s < 90; s++) {
+        const { x: a, z: b } = car.mesh.position
+        go(1)
+        long += Math.hypot(car.mesh.position.x - a, car.mesh.position.z - b)
+        for (const other of t.cars) if (other !== car && !other.trip) {
+          const d = ahead(car.lane, car.u, other.mesh.position.x, other.mesh.position.z, 2, 150)
+          expect(d).toBeUndefined()
+        }
+      }
+      expect(long).toBeGreaterThan(1000)
+      // It is on the bridge, still on its way west, and has not turned at the far end.
+      expect(car.lane.limit[Math.round(car.u / 3)]).toBeGreaterThan(13)
+      expect(Math.sin(car.angle)).toBeLessThan(-.9)
+      expect(touched()).toBe(false)
+      vehicle.pos.copy(car.mesh.position)
+      go(.05)
+      expect(touched()).toBe(true)
+      end()
+      vehicle.pos.set(x, from.y, z)
+      go(20)
+      expect(car.speed).toBeLessThan(14.1)
+    }
+  }
+}, 40_000)
 test('a crash dents the part of the vehicle that met the other car, however far off that one\'s middle is',()=>{
   const v={pos:new T.Vector3(),angle:0,ride:rides.coupe},{nose,w}=v.ride.box,at=(x:number,z:number,angle:number)=>struck(v,{half:2.2,width:.9,angle,mesh:{position:{x,z}}})
   // Into the flank of a car whose middle is off to the left: the whole nose.

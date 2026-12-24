@@ -23,7 +23,7 @@ stones = stone(union([union([box(0.6,0.7,0.95,at=(x,S+0.3+i*2.84,-0.28)) for i i
 roof = sheet_roof(house(hallroof(B-A,N-S,E,R,0.5)))
 caps = cap(house(hallridge(B-A,N-S,R,0.5)))
 rafters = grey(union([house(hallrafters(B-A,N-S,E,R,0.5)), block(A-0.03,B+0.03,S-0.09,S,E-0.12,E), block(A-0.03,B+0.03,N,N+0.09,E-0.12,E)]))
-trims = white(union([house(halltrims(B-A,N-S,E,R,0.5))]+[east(frame(1.15,0.95,2,0.1),B,y,0.95,1.15) for y in [2.08,12.78]]+[east(surround(1,2,0.1),B,11.2,0.05,1), south(frame(0.6,0.6,1,0.08),S-0.04,3.9,2.75,0.6), north(frame(0.6,0.6,1,0.08),N+0.04,3.9,2.75,0.6)]))
+trims = white(union([house(halltrims(B-A,N-S,E,R,0.5))]+[east(cased(1.15,0.95,2,0.1),B,y,0.95,1.15) for y in [2.08,12.78]]+[east(surround(1,2,0.1),B,11.2,0.05,1), south(cased(0.6,0.6,1,0.08),S-0.04,3.9,2.75,0.6), north(cased(0.6,0.6,1,0.08),N+0.04,3.9,2.75,0.6)]))
 panes = glass(union([east(pane(1.15,0.95),B,y,0.95,1.15) for y in [2.08,12.78]]+[south(pane(0.6,0.6),S-0.04,3.9,2.75,0.6), north(pane(0.6,0.6),N+0.04,3.9,2.75,0.6)]))
 doors = plank(union([east(doorboards(1,2),B,11.2,0.05,1)]+[west(doorboards(2.6,2.1),A,y,0.1,2.6) for y in [4.3,9.8]]))
 door_bars = grey(union([east(doorbars(1,2,1),B,11.2,0.05,1), block(B,B+0.9,10.5,11.9,-0.35,0)]+[west(doorbars(2.6,2.1,2),A,y,0.1,2.6) for y in [4.3,9.8]]+[block(A-0.9,A,y,y+2.8,-0.35,0.02) for y in [2.9,8.4]]))

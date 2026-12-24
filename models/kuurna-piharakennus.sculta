@@ -16,7 +16,7 @@ def lay(m) = across(m,D,0,0)
 caps = tinrib(lay(hallridge(D,W,R,0.45)))
 rafters = bare(union([lay(hallrafters(D,W,E,R,0.5)) | cut(block(-1,4.7,-2,0.1,0,9))]+[alongx([(0.1,E-0.12),(-1.5,E-0.12-1.6*_s),(-1.5,E+0.02-1.6*_s),(0.1,E+0.02)],-0.2+i*0.92,-0.13+i*0.92) for i in range(6)]))
 gutters = steel(union([lay(hallgutters(D,W,E,R,0.5)) | cut(block(-1,4.7,-2,0.1,0,9)) | cut(block(-1,20,D-0.1,D+2,0,9)), east(slats(0.5,0.35),W,D/2,4.05,0.5), west(slats(0.6,0.4),0,D/2,3.6,0.6)]))
-back_frames = white(union([south(frame(0.8,0.6,2,0.1),0,x,1.6,0.8) for x in [6.5,9.5]]+[west(surround(1,2,0.1),0,2.2,0.2,1)]))
+back_frames = white(union([south(cased(0.8,0.6,2,0.1),0,x,1.6,0.8) for x in [6.5,9.5]]+[west(surround(1,2,0.1),0,2.2,0.2,1)]))
 back_panes = glass(union([south(pane(0.8,0.6),0,x,1.6,0.8) for x in [6.5,9.5]]))
 back_door = reddark(west(doorboards(1,2),0,2.2,0.2,1))
 back_bars = bare(west(doorbars(1,2,1),0,2.2,0.2,1))
@@ -28,14 +28,14 @@ gutter = white(tube([(-0.45,D+0.6,E-0.33),(W+0.35,D+0.6,E-0.4),(W+0.3,D+0.55,E-0
 # North, towards the drive: from the left as seen from outside, so x is W-u.
 def yard(m) = m | rot(0,0,180) | move(W,D+0.02,0)
 def river(m) = m | rot(0,0,90) | move(W+0.02,0,0)
-def frames(o) = union([frame(w,h,2,0.11) | move(a,0,z) for (a,z,w,h) in o])
+def frames(o) = union([cased(w,h,2,0.11) | move(a,0,z) for (a,z,w,h) in o])
 def panes(o) = union([pane(w,h) | move(a,0,z) for (a,z,w,h) in o])
 _nl = [(0.9,1.15,1.2,1.1),(3.7,1.15,1.2,1.1)]
 _nd = [(6.4,1.15,1.2,1.1)]
 _el = [(4.0,1.15,1.5,1.1)]
 _ed = [(1.2,1.15,1.5,1.1),(2.95,3.1,0.85,0.75)]
 window_frames = white(union([yard(frames(_nl+_nd)), river(frames(_el+_ed))]))
-panes_lit = lit(union([yard(panes(_nl)), river(panes(_el))]))
+panes_lit = lamplit(union([yard(panes(_nl)), river(panes(_el))]))
 panes_dark = glass(union([yard(panes(_nd)), river(panes(_ed))]))
 # White plank doors: a narrow one to the sauna's porch, and the workshop's pair.
 doors = white(yard(union([block(9.5,10.4,-0.06,0.02,F,F+2.0), block(11.2,12.5,-0.06,0.02,F,F+2.15), block(12.53,13.83,-0.06,0.02,F,F+2.15)])))
@@ -52,7 +52,7 @@ logs_dark = dark(block(0,4.2,-0.5,-0.14,-0.4,1.4))
 def hut(m) = m | rot(0,0,8) | move(20.1,10.4,0)
 hut_walls = red(hut(alongx(gable(-1.15,1.15,1.75,2.5,-0.5),-1.2,1.2)))
 hut_roof = tin(hut(alongx(sheeting(-1.15,1.15,1.75,2.5,0.25,0.02,0.06),-1.45,1.45)))
-hut_trims = white(hut(union([alongx(sheeting(-1.15,1.15,1.75,2.5,0.27,-0.1,0.12),1.44,1.5), alongx(sheeting(-1.15,1.15,1.75,2.5,0.27,-0.1,0.12),-1.5,-1.44), block(-0.75,-0.05,1.13,1.19,0.05,1.45), frame(0.5,0.5,2,0.07) | rot(0,0,180) | move(0.85,1.17,0.75), frame(0.7,0.6,2,0.07) | rot(0,0,-90) | move(-1.22,0.35,0.7)] + [block(x-0.05,x+0.05,y-0.05,y+0.05,-0.3,1.72) for (x,y) in [(-1.17,-1.12),(-1.17,1.12),(1.17,-1.12),(1.17,1.12)]])))
+hut_trims = white(hut(union([alongx(sheeting(-1.15,1.15,1.75,2.5,0.27,-0.1,0.12),1.44,1.5), alongx(sheeting(-1.15,1.15,1.75,2.5,0.27,-0.1,0.12),-1.5,-1.44), block(-0.75,-0.05,1.13,1.19,0.05,1.45), cased(0.5,0.5,2,0.07) | rot(0,0,180) | move(0.85,1.17,0.75), cased(0.7,0.6,2,0.07) | rot(0,0,-90) | move(-1.22,0.35,0.7)] + [block(x-0.05,x+0.05,y-0.05,y+0.05,-0.3,1.72) for (x,y) in [(-1.17,-1.12),(-1.17,1.12),(1.17,-1.12),(1.17,1.12)]])))
 hut_panes = glass(hut(union([pane(0.5,0.5) | rot(0,0,180) | move(0.85,1.17,0.75), pane(0.7,0.6) | rot(0,0,-90) | move(-1.22,0.35,0.7)])))
 
 # A garden swing with a pale canopy, looking over the lawn.

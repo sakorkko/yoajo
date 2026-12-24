@@ -44,9 +44,9 @@ _w = [14.5,17.5,20.5,27.4,30.4,33.4,36.4,42.6,45.6,48.6,51.6,54.4]
 _e = [14.5,18.0,21.5,39.5,43.0,46.5,50.0,53.5]
 _n = [3,7.5,27.5,31]
 _h = [26,30,34,41.5,45]
-frames = white(union([east(frame(1.4,0.8,2,0.1),W,y,2.1,1.4) for y in _n]+[east(frame(1.4,0.8,2,0.1),36.5,y,1.9,1.4) for y in _h]+[south(frame(1.4,0.8,2,0.1),C,x,1.5,1.4) for x in _w] + [north(frame(1.4,0.8,2,0.1),C+CW,x,1.5,1.4) for x in _e] + [north(frame(1.4,0.8,2,0.1) | rot(0,0,-90),0,0,0,0) | move(X0+CL,y,1.5) for y in [13.6,20.9]] +
-  [west(frame(1.6,0.8,2,0.1),24.66,y,2.3,1.6) for y in [28.5,35.5,42.5]] + [south(frame(2.2,0.65,2,0.1),0,6.9,4.55,2.2)]))
-panes = lit(union([south(pane(1.4,0.8),C,x,1.5,1.4) for x in _w] + [north(pane(1.4,0.8),C+CW,x,1.5,1.4) for x in _e] + [north(pane(1.4,0.8) | rot(0,0,-90),0,0,0,0) | move(X0+CL,y,1.5) for y in [13.6,20.9]] + [west(pane(1.6,0.8),24.66,y,2.3,1.6) for y in [28.5,35.5,42.5]]))
+frames = white(union([east(cased(1.4,0.8,2,0.1),W,y,2.1,1.4) for y in _n]+[east(cased(1.4,0.8,2,0.1),36.5,y,1.9,1.4) for y in _h]+[south(cased(1.4,0.8,2,0.1),C,x,1.5,1.4) for x in _w] + [north(cased(1.4,0.8,2,0.1),C+CW,x,1.5,1.4) for x in _e] + [north(cased(1.4,0.8,2,0.1) | rot(0,0,-90),0,0,0,0) | move(X0+CL,y,1.5) for y in [13.6,20.9]] +
+  [west(cased(1.6,0.8,2,0.1),24.66,y,2.3,1.6) for y in [28.5,35.5,42.5]] + [south(cased(2.2,0.65,2,0.1),0,6.9,4.55,2.2)]))
+panes = lamplit(union([south(pane(1.4,0.8),C,x,1.5,1.4) for x in _w] + [north(pane(1.4,0.8),C+CW,x,1.5,1.4) for x in _e] + [north(pane(1.4,0.8) | rot(0,0,-90),0,0,0,0) | move(X0+CL,y,1.5) for y in [13.6,20.9]] + [west(pane(1.6,0.8),24.66,y,2.3,1.6) for y in [28.5,35.5,42.5]]))
 panes_dark = glass(union([east(pane(1.4,0.8),W,y,2.1,1.4) for y in _n]+[east(pane(1.4,0.8),36.5,y,1.9,1.4) for y in _h]+[south(pane(2.2,0.65),-0.02,6.9,4.55,2.2)] + [block(-0.05,0.02,y,y+0.75,2.35,2.85) for y in [16.4,17.5,18.6]] + [block(-0.05,0.02,29.6,30.0,2.3,2.8)]))
 cow_doors = reddark(union([south(doorboards(2.2,2.3),C,24.5,0.1,2.2), south(doorboards(1,2.1),C,39.7,0.1,1), east(doorboards(2.4,2.5),X0+CL,17.2,0.1,2.4)]))
 cow_bars = grey(union([south(doorbars(2.2,2.3,2),C,24.5,0.1,2.2), south(doorbars(1,2.1,1),C,39.7,0.1,1), east(doorbars(2.4,2.5,2),X0+CL,17.2,0.1,2.4), south(surround(1,2.1,0.1),C,39.7,0.1,1)]))

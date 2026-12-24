@@ -1,20 +1,34 @@
+# uses parts/farm.sculta
 # The 220 kV switchyard of Ossauskoski with its control house. Origin at the north-west corner of the house, +Y east along its
 # front and +X south. The lines from the power station come in from the north-east; one leaves to the south.
 def steel(m) = m | mat("steel", color=(0.5,0.53,0.54), metallic=0.3, roughness=0.55)
 def wire(m) = m | mat("wire", color=(0.09,0.1,0.11), roughness=0.6)
 def insulator(m) = m | mat("insulator", color=(0.3,0.14,0.09), roughness=0.35)
 def concrete(m) = m | mat("concrete", color=(0.52,0.51,0.48), roughness=0.92)
-def wall(m) = m | mat("wall", color=(0.66,0.63,0.55), roughness=0.9)
-def roofing(m) = m | mat("roof", color=(0.36,0.42,0.47), metallic=0.1, roughness=0.6)
+def wall(m) = m | mat("plaster", color=(0.66,0.63,0.55), roughness=0.9)
+def roofing(m) = m | mat("seam_roof", color=(0.36,0.42,0.47), metallic=0.1, roughness=0.6)
 def dark(m) = m | mat("dark", color=(0.07,0.08,0.09), roughness=0.4)
 def lamp(m) = m | mat("lamp", color=(1,0.95,0.85), emissive=(1,0.86,0.6))
 def b(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
 # A conductor that sags by d on its way from one point to another.
 def line(a,b,c,p,q,r,d) = tube([(a+(p-a)*t,b+(q-b)*t,c+(r-c)*t-4*d*t*(1-t)) for t in [0,0.17,0.33,0.5,0.67,0.83,1]],r=0.045,segs=6)
+# Its low hall with a taller part in the middle, a steel door and a double one, windows at both ends and louvres for the relays' heat.
+house = wall(b(0,11,0,14.8,-0.2,3.4))
+upstairs = roofing(union([b(1.5,9.5,0.5,14.3,3.6,4.12), b(-0.4,11.4,-0.4,15.2,3.42,3.62), b(1.3,9.7,0.3,14.5,4.12,4.24)]))
+footing = concrete(union([b(-0.06,11.06,-0.06,14.86,-1,0.12), b(-1.5,0,1.7,3.5,-0.6,0.18), b(11,12.4,10.4,12.8,-0.6,0.1)]))
+edges = steel(union([b(-0.44,-0.38,-0.44,15.24,3.34,3.68), b(11.38,11.44,-0.44,15.24,3.34,3.68), b(-0.44,11.44,-0.44,-0.38,3.34,3.68), b(-0.44,11.44,15.18,15.24,3.34,3.68),
+  west(surround(1.1,2.15,0.09),0,2.6,0.18,1.1), east(surround(2,2.3,0.09),11,11.6,0.1,2), b(-1.3,0,1.8,3.4,2.62,2.7), b(11,12.1,10.4,12.8,2.62,2.7),
+  union([west(cased(w,1.25,n,0.08),0,y,1.15,w) for (y,w,n) in [(6.75,2.4,3),(11.2,2.4,3)]]), north(cased(2.4,1.25,3,0.08),14.8,4.25,1.15,2.4), south(cased(1.4,1.25,2,0.08),0,8.4,1.15,1.4),
+  union([east(slats(1.3,1),11,y,1.5,1.3) for y in [2.4,5.2,8]]), south(slats(1.2,0.9),0,3,1.9,1.2), north(slats(1.2,0.9),14.8,8.6,1.9,1.2),
+  tube([(-0.3,14.5,3.4),(-0.12,14.5,3.1),(-0.12,14.5,0.1)],r=0.05,segs=6), tube([(-0.3,0.3,3.4),(-0.12,0.3,3.1),(-0.12,0.3,0.1)],r=0.05,segs=6), tube([(11.3,14.5,3.4),(11.12,14.5,3.1),(11.12,14.5,0.1)],r=0.05,segs=6), tube([(11.3,0.3,3.4),(11.12,0.3,3.1),(11.12,0.3,0.1)],r=0.05,segs=6),
+  # A ladder to the roof, the ventilators there and the aerial that talks to the control room.
+  b(9.6,9.65,-0.3,-0.25,0.4,4.4), b(10.1,10.15,-0.3,-0.25,0.4,4.4), union([b(9.6,10.15,-0.3,-0.26,0.6+i*0.3,0.64+i*0.3) for i in range(12)]),
+  cowl(4,3.6,4.2), cowl(4,10.8,4.2), cyl(0.05,5,segs=6,at=(8.6,1.4,6.6)), b(8,9.2,1.38,1.42,8,8.04), b(8,9.2,1.38,1.42,8.5,8.54), b(-1.45,-1.4,1.75,1.8,0.1,1.1), b(-1.45,0,1.75,1.8,1.05,1.1)]))
+steeldoors = mat(union([west(block(0,1.1,-0.05,0.02,0,2.15),0,2.6,0.18,1.1), east(block(0,0.99,-0.05,0.02,0,2.3),11,12.1,0.1,1), east(block(0,0.99,-0.05,0.02,0,2.3),11,11.1,0.1,1)]),"steel_door",color=(0.24,0.33,0.36),roughness=0.55)
+vents = dark(union([union([east(pane(1.3,1),11,y,1.5,1.3) for y in [2.4,5.2,8]]), south(pane(1.2,0.9),0,3,1.9,1.2), north(pane(1.2,0.9),14.8,8.6,1.9,1.2)]))
+panes = glass(union([west(pane(2.4,1.25),0,11.2,1.15,2.4), north(pane(2.4,1.25),14.8,4.25,1.15,2.4), south(pane(1.4,1.25),0,8.4,1.15,1.4)]))
+litpanes = lamplit(west(pane(2.4,1.25),0,6.75,1.15,2.4))
 
-house = wall(b(0,11,0,14.8,-1,3.4))
-lid = roofing(union([b(-0.4,11.4,-0.4,15.2,3.4,3.6), b(1.5,9.5,-0.2,15,3.6,4)]))
-openings = dark(union([b(-0.05,0,2,3.2,0.2,2.3), b(-0.05,0,5.5,8,1.2,2.4), b(-0.05,0,10,12.5,1.2,2.4), b(3,5.5,14.8,14.85,1.2,2.4)]))
 
 # Two rows of lattice masts under long beams, with lightning rods on every other mast.
 _south = [-72,-54,-36,-18,0,18,38,59]

@@ -46,9 +46,9 @@ door_bars = rawgap(union([lane(doorbars(4.4,3.27,2),6.2,4.4),lane(doorbars(4.3,3
 rails = dark(union([lane(doorrail(l,3.27,2),y,l) for (y,l) in [(1.2,4.4),(6.2,4.4),(10.8,5.1),(16.1,4.3)]]+[east(doorrail(3.4,2.9,2),W,15.3,0.3,3.4), west(bracket(),A,10.7,3.75,0)]))
 posts = white(union([block(A-0.17,A,y,y+0.13,0.05,3.4) for y in [1.02,6.07,10.6,15.97]]))
 
-frames = white(union([north(frame(1.2,0.8,2,0.1),N,5.8,1.4,1.2)]+[north(frame(1.55,1.0,2,0.1),D,x,1.15,1.55) for x in [14.6,19.4]]+[frame(4.0,1.15,4,0.1) | move(3.6,0.46,2.15)] + [frame(1.55,1.0,2,0.1) | move(x,C-0.03,1.15) for x in [13.05,16.35,19.65]]))
+frames = white(union([north(cased(1.2,0.8,2,0.1),N,5.8,1.4,1.2)]+[north(cased(1.55,1.0,2,0.1),D,x,1.15,1.55) for x in [14.6,19.4]]+[cased(4.0,1.15,4,0.1) | move(3.6,0.46,2.15)] + [cased(1.55,1.0,2,0.1) | move(x,C-0.03,1.15) for x in [13.05,16.35,19.65]]))
 panes = glass(union([north(pane(1.2,0.8),N,5.8,1.4,1.2)]+[north(pane(1.55,1.0),D,x,1.15,1.55) for x in [14.6,19.4]]+[pane(4.0,1.15) | move(3.6,0.46,2.15)] + [pane(1.55,1.0) | move(x,C-0.03,1.15) for x in [16.35,19.65]]))
-panes_lit = lit(pane(1.55,1.0) | move(13.05,C-0.03,1.15))
+panes_lit = lamplit(pane(1.55,1.0) | move(13.05,C-0.03,1.15))
 
 diesel = tank(union([cyl(0.62,2.0,segs=20,axis=x,at=(15.2,20.4,1.15)) | smooth(30), cyl(0.12,0.16,segs=8,at=(14.6,20.4,1.82))]))
 cradle = steel(union([block(14.5,14.6,19.9,20.9,-0.4,0.75), block(15.8,15.9,19.9,20.9,-0.4,0.75), box(0.3,0.25,0.4,at=(16.35,20.4,1.2)), tube([(16.35,20.2,1.1),(16.4,20.0,0.4),(16.4,20.15,0.35),(16.4,20.25,1.0)],r=0.025,segs=6)]))

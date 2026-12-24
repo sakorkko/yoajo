@@ -42,7 +42,7 @@ def frontal(m,x,y) = m | move(x,y-0.02,0)
 def rightward(m,x,y) = m | rot(0,0,90) | move(x+0.02,y,0)
 def rearward(m,x,y) = m | rot(0,0,180) | move(x,y+0.02,0)
 def leftward(m,x,y) = m | rot(0,0,-90) | move(x-0.02,y,0)
-def frames(o) = union([frame(w,h,2,0.1) | move(a,0,z) for (a,z,w,h) in o])
+def frames(o) = union([cased(w,h,2,0.1) | move(a,0,z) for (a,z,w,h) in o])
 def panes(o) = union([pane(w,h) | move(a,0,z) for (a,z,w,h) in o])
 # Lit ones first, then dark ones.
 _nl = [(0.9,1.35,1.3,1.25),(6.2,1.35,1.3,1.25)]
@@ -55,7 +55,7 @@ _wl = [(1.8,1.35,1.3,1.25)]
 _rd = [(1.6,1.35,1.3,1.25)]
 _gd = [(0.85,1.5,0.8,1.0)]
 window_frames = white(union([rearward(frames(_nl+_nd),B,N), rightward(frames(_el+_ed),B,S), frontal(frames(_sl+_sd),0,0), leftward(frames(_wl),0,5.8), rightward(frames(_rd),W,0), leftward(frames(_gd),A,N)]))
-panes_lit = lit(union([rearward(panes(_nl),B,N), rightward(panes(_el),B,S), frontal(panes(_sl),0,0), leftward(panes(_wl),0,5.8)]))
+panes_lit = lamplit(union([rearward(panes(_nl),B,N), rightward(panes(_el),B,S), frontal(panes(_sl),0,0), leftward(panes(_wl),0,5.8)]))
 panes_drawn = curtain(union([rearward(panes(_nd),B,N), frontal(panes(_sd),0,0)]))
 panes_dark = glass(union([rightward(panes(_ed),B,S), rightward(panes(_rd),W,0), leftward(panes(_gd),A,N)]))
 
@@ -71,9 +71,9 @@ porch = white(union([alongx(sheeting(P,Q,2.55,3.05,0.27,-0.12,0.14),-1.55,-1.5),
 decks = wood(union([block(-1.36,A,P,Q,F-0.14,F-0.02), block(-1.7,-1.36,P+0.45,Q-0.45,-0.4,F-0.17), block(-2.04,-1.7,P+0.45,Q-0.45,-0.4,F-0.33)] +
   [block(8.05+i*0.15,8.18+i*0.15,2.6,S,0.24,0.29) for i in range(19)] + [block(8.05,10.9,y,y+0.1,-0.5,0.24) for y in [2.65,4.0,5.35]]))
 front_door = door(block(A-0.05,A,P+0.65,P+1.6,F,F+2.05))
-door_light = lit(block(A-0.065,A-0.04,P+0.9,P+1.35,F+1.2,F+1.8))
+door_light = lamplit(block(A-0.065,A-0.04,P+0.9,P+1.35,F+1.2,F+1.8))
 door_trim = white(union([block(A-0.07,A,P+0.53,P+0.65,F,F+2.17), block(A-0.07,A,P+1.6,P+1.72,F,F+2.17), block(A-0.07,A,P+0.53,P+1.72,F+2.05,F+2.17), block(8.45,8.55,S-0.06,S,0.3,2.4), block(9.45,9.55,S-0.06,S,0.3,2.4), block(8.45,9.55,S-0.06,S,2.3,2.42)]))
-terrace_door = lit(block(8.55,9.45,S-0.03,S+0.01,0.32,2.3))
+terrace_door = lamplit(block(8.55,9.45,S-0.03,S+0.01,0.32,2.3))
 porch_lamp = lamp(box(0.12,0.16,0.22,at=(A-0.08,P+1.95,2.05)))
 
 chimney = white(block(6.3,7.15,8.0,8.6,4.8,7.0))

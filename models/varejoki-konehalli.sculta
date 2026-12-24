@@ -12,8 +12,8 @@ walls = redlay(lay(hall(W,L,E,R,0.25)))
 plinth = concrete(union([block(0.04,L-0.04,0.04,W-0.04,-1.8,0.25)]+[block(x-0.2,x+4.4,W,W+1.5,-1.2,0.06) for x in [3.0,9.4,16.4]]))
 roof = tin(lay(hallroof(W,L,E,R,0.65)))
 caps = tinrib(lay(hallridge(W,L,R,0.65)))
-trims = white(union([lay(halltrims(W,L,E,R,0.65)), block(-0.05,0.02,0,W,E-0.06,E+0.08), block(L-0.02,L+0.05,0,W,E-0.06,E+0.08), west(frame(5.6,0.8,5,0.12),0,6.2,1.3,5.6), west(frame(0.8,0.8,1,0.1),0,5.9,4.55,0.8), east(frame(1.4,0.8,2,0.1),L,3.2,1.5,1.4), east(surround(1.0,2.1,0.11),L,8.4,0.1,1.0)]+
-  [south(frame(1.2,0.7,2,0.1),0,x,1.6,1.2) for x in [8.2,18.2]]))
+trims = white(union([lay(halltrims(W,L,E,R,0.65)), block(-0.05,0.02,0,W,E-0.06,E+0.08), block(L-0.02,L+0.05,0,W,E-0.06,E+0.08), west(cased(5.6,0.8,5,0.12),0,6.2,1.3,5.6), west(cased(0.8,0.8,1,0.1),0,5.9,4.55,0.8), east(cased(1.4,0.8,2,0.1),L,3.2,1.5,1.4), east(surround(1.0,2.1,0.11),L,8.4,0.1,1.0)]+
+  [south(cased(1.2,0.7,2,0.1),0,x,1.6,1.2) for x in [8.2,18.2]]))
 rafters = bare(lay(hallrafters(W,L,E,R,0.65)))
 gutters = steel(union([lay(hallgutters(W,L,E,R,0.65)), cowl(9,W/2,R), cowl(19,W/2,R), east(slats(0.7,0.6),L,W/2,4.5,0.7)]))
 panes = glass(union([west(pane(5.6,0.8),0,6.2,1.3,5.6), west(pane(0.8,0.8),0,5.9,4.55,0.8), east(pane(1.4,0.8),L,3.2,1.5,1.4)]+[south(pane(1.2,0.7),0,x,1.6,1.2) for x in [8.2,18.2]]))

@@ -33,15 +33,15 @@ _yard = [8.6,11.2]
 _garden = [1.4,5.0,15.2,18.5]
 _ends = [(-7.6,1.45,1.3,1.25),(-3.0,1.45,1.3,1.25),(-5.35,4.15,1.4,1.1)]
 def wide(m,y) = m | rot(0,0,90) | move(0.02,y,1.45)
-frames = white(union([west(frame(1.3,1.25,2,0.1),-W,y,1.45,1.3) for y in _yard+[1.5]] + [west(frame(0.7,0.9,1,0.1),-W,13.7,1.75,0.7), wide(frame(3.2,1.3,4,0.1),9.2) | move(1.6,0,0)] + [wide(frame(1.5,1.25,2,0.1),y) for y in _garden] +
-  [south(frame(w,h,2,0.1),0,x+w/2,z,w) for (x,z,w,h) in _ends] + [north(frame(w,h,2,0.1),L,x+w/2,z,w) for (x,z,w,h) in _ends] + [south(frame(0.9,1.1,1,0.1),y,-10.6,1.5,0.9) for y in [P,Q]] + [north(frame(0.9,1.1,1,0.1),y+4.6,-10.6,1.5,0.9) for y in [P,Q]]))
-panes_lit = lit(union([west(pane(1.3,1.25),-W,y,1.45,1.3) for y in _yard] + [south(pane(1.3,1.25),0,-6.95,1.45,1.3), south(pane(1.4,1.1),0,-4.65,4.15,1.4), wide(pane(3.2,1.3),9.2) | move(1.6,0,0), wide(pane(1.5,1.25),5.0), north(pane(1.3,1.25),L,-2.35,1.45,1.3), south(pane(0.9,1.1),Q,-10.6,1.5,0.9)]))
+frames = white(union([west(cased(1.3,1.25,2,0.1),-W,y,1.45,1.3) for y in _yard+[1.5]] + [west(cased(0.7,0.9,1,0.1),-W,13.7,1.75,0.7), wide(cased(3.2,1.3,4,0.1),9.2) | move(1.6,0,0)] + [wide(cased(1.5,1.25,2,0.1),y) for y in _garden] +
+  [south(cased(w,h,2,0.1),0,x+w/2,z,w) for (x,z,w,h) in _ends] + [north(cased(w,h,2,0.1),L,x+w/2,z,w) for (x,z,w,h) in _ends] + [south(cased(0.9,1.1,1,0.1),y,-10.6,1.5,0.9) for y in [P,Q]] + [north(cased(0.9,1.1,1,0.1),y+4.6,-10.6,1.5,0.9) for y in [P,Q]]))
+panes_lit = lamplit(union([west(pane(1.3,1.25),-W,y,1.45,1.3) for y in _yard] + [south(pane(1.3,1.25),0,-6.95,1.45,1.3), south(pane(1.4,1.1),0,-4.65,4.15,1.4), wide(pane(3.2,1.3),9.2) | move(1.6,0,0), wide(pane(1.5,1.25),5.0), north(pane(1.3,1.25),L,-2.35,1.45,1.3), south(pane(0.9,1.1),Q,-10.6,1.5,0.9)]))
 panes_drawn = curtain(union([west(pane(1.3,1.25),-W,1.5,1.45,1.3), north(pane(1.3,1.25),L,-6.95,1.45,1.3), wide(pane(1.5,1.25),15.2)]))
 panes = glass(union([west(pane(0.7,0.9),-W,13.7,1.75,0.7), south(pane(1.3,1.25),0,-2.35,1.45,1.3), north(pane(1.4,1.1),L,-4.65,4.15,1.4), south(pane(0.9,1.1),P,-10.6,1.5,0.9)] + [north(pane(0.9,1.1),y+4.6,-10.6,1.5,0.9) for y in [P,Q]] + [wide(pane(1.5,1.25),y) for y in [1.4,18.5]]))
 def twice(m) = union([m | move(0,P,0), m | move(0,Q,0)])
 doors = door(twice(block(-12.26,-12.18,1.8,2.8,0.55,2.6)))
 door_frames = white(twice(union([block(-12.25,-12.16,1.68,1.8,0.5,2.72), block(-12.25,-12.16,2.8,2.92,0.5,2.72), block(-12.25,-12.16,1.68,2.92,2.6,2.72)])))
-door_glass = lit(twice(block(-12.28,-12.2,2.1,2.5,1.6,2.35)))
+door_glass = lamplit(twice(block(-12.28,-12.2,2.1,2.5,1.6,2.35)))
 steps = concrete(twice(union([block(-13.5,-12.1,1.2,3.4,-1.2,0.46), block(-13.9,-13.5,1.2,3.4,-1.2,0.28), block(-14.3,-13.9,1.2,3.4,-1.2,0.1)])))
 def rail(y) = union([block(-13.45,-12.2,y,y+0.04,0.95,0.99), block(-13.45,-12.2,y,y+0.04,1.4,1.44), block(-13.45,-13.41,y,y+0.04,0.4,1.4)])
 rails = dark(twice(union([rail(1.2),rail(3.36)])))

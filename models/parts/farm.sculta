@@ -11,7 +11,8 @@ def dark(m) = m | mat("dark", color=(0.13,0.13,0.14), roughness=0.85)
 def concrete(m) = m | mat("concrete", color=(0.56,0.56,0.54), roughness=0.95)
 def glass(m) = m | mat("glass", color=(0.15,0.19,0.22), emissive=(0.02,0.03,0.035), roughness=0.14)
 def curtain(m) = m | mat("curtain", color=(0.62,0.6,0.55), emissive=(0.05,0.045,0.035), roughness=0.5)
-def lit(m) = m | mat("lit", color=(0.36,0.31,0.23), emissive=(0.62,0.46,0.25), roughness=0.3)
+def lit(m) = m | mat("lit", color=(0.93,0.86,0.7), emissive=(0.62,0.5,0.3), roughness=0.4)
+def lamplit(m) = m | mat("lit", color=(0.5,0.44,0.34), emissive=(0.62,0.46,0.25), roughness=0.3)
 def bare(m) = m | mat("timber", color=(0.62,0.5,0.36), roughness=0.95)
 def lamp(m) = m | mat("lamp", color=(1,0.96,0.85), emissive=(1,0.9,0.68))
 def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
@@ -24,9 +25,11 @@ def slope(a,b,e,r) = (r-e)*2/(b-a)
 def sheeting(a,b,e,r,o,h,t) = [(a-o,e-o*slope(a,b,e,r)+h),((a+b)/2,r+h),(b+o,e-o*slope(a,b,e,r)+h),(b+o,e-o*slope(a,b,e,r)+h+t),((a+b)/2,r+h+t),(a-o,e-o*slope(a,b,e,r)+h+t)]
 # How high a gable wall reaches at v.
 def rise(a,b,e,r,v) = r-abs(v-(a+b)/2)*slope(a,b,e,r)
-# Parts of a window or door drawn facing -Y with its lower left corner at the origin, to be turned and moved to its wall: casings
-# of width t with a drip board over them and a sill under, round n lights in sashes of their own, and the panes.
-def frame(w,h,n,t) = union([block(-t-0.03,w+t+0.03,-0.12,0.02,h+t-0.02,h+t+0.02), block(-t-0.02,w+t+0.02,-0.13,0.02,-t-0.03,-t+0.02), block(-t,w+t,-0.08,0.02,-t,0), block(-t,w+t,-0.08,0.02,h,h+t), block(-t,0,-0.08,0.02,0,h), block(w,w+t,-0.08,0.02,0,h)]+
+# Parts of a window or door drawn facing -Y with its lower left corner at the origin, to be turned and moved to its wall: a plain
+# frame of width t round n panes, casings of that width with a drip board over them and a sill under, round n lights in sashes of
+# their own, and the panes.
+def frame(w,h,n,t) = union([block(-t,w+t,-0.07,0.02,-t,0),block(-t,w+t,-0.07,0.02,h,h+t),block(-t,0,-0.07,0.02,0,h),block(w,w+t,-0.07,0.02,0,h)]+[block(w*i/n-0.035,w*i/n+0.035,-0.055,0.02,0,h) for i in range(1,n)])
+def cased(w,h,n,t) = union([block(-t-0.03,w+t+0.03,-0.12,0.02,h+t-0.02,h+t+0.02), block(-t-0.02,w+t+0.02,-0.13,0.02,-t-0.03,-t+0.02), block(-t,w+t,-0.08,0.02,-t,0), block(-t,w+t,-0.08,0.02,h,h+t), block(-t,0,-0.08,0.02,0,h), block(w,w+t,-0.08,0.02,0,h)]+
   [block(w*i/n-0.035,w*i/n+0.035,-0.06,0.02,0,h) for i in range(1,n)]+[block(0,w,-0.045,0.02,z,z+0.05) for z in [0,h-0.05]]+[block(w*i/n,w*i/n+0.05,-0.045,0.02,0,h) for i in range(n)]+[block(w-0.05,w,-0.045,0.02,0,h)])
 def pane(w,h) = block(0,w,-0.02,0.02,0,h)
 # Turned and moved to a wall that faces -X, +X, +Y or -Y, to x and y there and sill height z; w is the part's width.

@@ -22,11 +22,11 @@ def pair(a) = union([block(a,a+1.27,-0.07,0.02,F,F+2.15), block(a+1.3,a+2.57,-0.
 def braces(a) = union([block(a+0.06,a+1.21,-0.1,0.02,z,z+0.11) for z in [0.35,1.85]] + [block(a+1.36,a+2.51,-0.1,0.02,z,z+0.11) for z in [0.35,1.85]])
 def casing(a) = union([block(a-0.13,a,-0.08,0.02,F,F+2.28), block(a+2.57,a+2.7,-0.08,0.02,F,F+2.28), block(a,a+2.57,-0.08,0.02,F+2.15,F+2.28)])
 doors = reddark(front(union([pair(0.65),pair(4.05)])))
-door_trims = white(front(union([braces(0.65),braces(4.05),casing(0.65),casing(4.05), frame(0.7,0.6,2,0.09) | move(3.3,0,3.05)])))
+door_trims = white(front(union([braces(0.65),braces(4.05),casing(0.65),casing(4.05), cased(0.7,0.6,2,0.09) | move(3.3,0,3.05)])))
 gable_pane = glass(front(pane(0.7,0.6) | move(3.3,0,3.05)))
 front_iron = dark(union([west(bracket(),0,D/2,2.6,0), front(union([block(a+x,a+x+0.55,-0.115,-0.06,z,z+0.05) for (a,x,z) in [(0.65,0.02,0.45),(0.65,0.02,1.9),(0.65,2.0,0.45),(0.65,2.0,1.9),(4.05,0.02,0.45),(4.05,0.02,1.9),(4.05,2.0,0.45),(4.05,2.0,1.9)]]))]))
 front_lamp = lamp(west(bulb(),0,D/2,2.6,0))
-side_frames = white(union([frame(1.1,0.8,2,0.1) | move(2.8,-0.02,1.2), frame(1.1,0.8,2,0.1) | rot(0,0,180) | move(3.9,D+0.02,1.2)]))
+side_frames = white(union([cased(1.1,0.8,2,0.1) | move(2.8,-0.02,1.2), cased(1.1,0.8,2,0.1) | rot(0,0,180) | move(3.9,D+0.02,1.2)]))
 side_panes = glass(union([pane(1.1,0.8) | move(2.8,-0.02,1.2), pane(1.1,0.8) | rot(0,0,180) | move(3.9,D+0.02,1.2)]))
 # A bin by the corner and an old ladder on the wall.
 bin = dark(union([block(-0.9,-0.35,-1.0,-0.4,-0.3,0.95), block(-0.95,-0.3,-1.05,-0.35,0.95,1.02)]))

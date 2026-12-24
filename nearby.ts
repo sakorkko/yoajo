@@ -14,6 +14,8 @@ function handOver(mesh:T.Mesh,children:T.Mesh[]){
   }
   mesh.add(...children);mesh.layers.disableAll()
 }
+// The squares that `split` cut: the ground, roads and water of the whole town.
+const squares=new WeakSet<T.Mesh>()
 const cellOf=(x:number,z:number)=>Math.floor(x/300)*1024+Math.floor(z/300)
 // Replaces what a mesh draws with children of at most a 300 m square each, on the same vertices, so the camera can cull them.
 function split(mesh:T.Mesh){
@@ -30,7 +32,9 @@ function split(mesh:T.Mesh){
     part.attributes=geometry.attributes
     part.setIndex(idx)
     part.boundingBox=box;part.boundingSphere=box.getBoundingSphere(new T.Sphere())
-    return new T.Mesh(part,mesh.material)
+    const square=new T.Mesh(part,mesh.material)
+    squares.add(square)
+    return square
   }))
 }
 // The same for instances, which stay where they are for good.
@@ -63,7 +67,7 @@ function skipHidden(scene:T.Scene){
 // Takes the still meshes that are in the scene now, and what `later` was given, and returns a function that, given the
 // camera's position, keeps only those within `reach` metres attached, however far that is now. The renderer walks every object each frame, so land
 // out of sight would cost as much as land in view. `uploaded` says whether the GPU has an attribute. That function says whether all of it is there yet. With a `pace` it takes
-// many frames over it, with 1 so many that a picture above it glides on. Attaching leaves `visible` alone, which the seasons use.
+// many frames over it, with 1 so many that a picture above it glides on, but no more time when frames are slow, and lays the ground first. Attaching leaves `visible` alone, which the seasons use.
 export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.BufferAttribute)=>boolean){
   let reach=distance()
   const slack=25,ahead=350,still:{mesh:T.Mesh,parent:T.Object3D,x:number,z:number,r:number}[]=[],large:T.Mesh[]=[],wide:T.InstancedMesh[]=[]
@@ -104,9 +108,17 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
   // A mesh goes to the GPU the first time it is drawn. The frame it is attached in draws it even out of view, or a turn
   // of the camera would send a whole wood at once. The nearest go first.
   let x=Infinity,z=0,fresh:T.Mesh[]=[],waiting:{mesh:T.Mesh,parent:T.Object3D}[]=[]
-  const sent=new WeakSet<T.BufferGeometry>()
-  const weight=({geometry:g}:T.Mesh)=>sent.has(g)?0:Object.values(g.attributes).reduce((sum,a)=>sum+a.array.byteLength,g.index?.array.byteLength??0)
+  // The squares share their vertices, which go to the GPU but once.
+  const sent=new WeakSet<ArrayBufferView>()
+  const weight=({geometry:g}:T.Mesh)=>{
+    let sum=0
+    for(const a of [g.index,...Object.values(g.attributes)])if(a&&!sent.has(a.array)){sent.add(a.array);sum+=a.array.byteLength}
+    return sum
+  }
+  let last=0
   return (eye:T.Vector3,pace=Infinity)=>{
+    const now=performance.now()
+    pace*=T.MathUtils.clamp((now-last)*.06,1,2);last=now
     const most=1.5e6*pace
     for(const a of twice)if(uploaded(a)){a.array=a.array.slice(0,0);twice.delete(a)}
     for(const mesh of fresh)mesh.frustumCulled=true
@@ -129,12 +141,12 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
     if(moved||built){
       const near=still.filter(s=>away(s)<reach+slack),wanted=new Set(near)
       for(const s of still)if(s.mesh.parent&&!wanted.has(s))s.parent.remove(s.mesh)
-      waiting=near.filter(s=>!s.mesh.parent).sort((a,b)=>away(a)-away(b))
+      waiting=near.filter(s=>!s.mesh.parent).sort((a,b)=>+squares.has(b.mesh)-+squares.has(a.mesh)||away(a)-away(b))
     }
     let n=0
     for(let load=0;n<waiting.length&&load<most;n++){
       const {mesh,parent}=waiting[n]
-      load+=weight(mesh);sent.add(mesh.geometry)
+      load+=weight(mesh)
       parent.add(mesh);mesh.frustumCulled=false;fresh.push(mesh)
     }
     waiting.splice(0,n)

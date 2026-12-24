@@ -4,8 +4,9 @@ import {altitude,culvert} from './elevation.js'
 import {fellReady,fellRoad,fellRoads,fellYards,onFell} from './fell.js'
 import {drop} from './levels.js'
 import {at,lotLevel,outlines} from './sideroads.js'
-import {point,routeStart,ringEnd,kerbed,junctions,kerbOffset,outer,paved,pathEdge,island,islands,ring,arms,polar,splitterOutline} from './stage.js'
+import {point,routeStart,ringEnd,kerbed,junctions,crossings,rural,kerbOffset,outer,paved,pathEdge,island,islands,ring,arms,polar,splitterOutline} from './stage.js'
 
+import {tracks} from './railway.js'
 import {bridgeHeight,deckHeight,deckHit,decks} from './bridge.js'
 import {plan} from './buildings.js'
 import {churchHeight} from './churches.js'
@@ -40,15 +41,15 @@ const loose='rgb('+pavement+',64,0)',paving=({surface}:Profile)=>surface==='asph
 // A read back takes a millisecond or so: stamp obstacles in batches.
 const side=256
 type Mark={coords:number[][],style:string,width:number,add:boolean}
-type Tile={x:number,z:number,marks:Mark[],pixels?:Uint8Array}
+type Tile<Pixels=Uint8Array>={x:number,z:number,marks:Mark[],pixels?:Pixels}
 const tiles=new Map<number,Tile>(),blank=new Uint8Array((2*side)**2)
 const canvas=document.createElement('canvas')
 canvas.width=canvas.height=2*side
 const c=canvas.getContext('2d',{willReadFrequently:true})!
 c.lineJoin=c.lineCap='round'
 const tileKey=(i:number,j:number)=>i*1024+j
-function stamp(coords:number[][],style:string,width:number,add=false){
-  const xs=coords.map(p=>p[0]),zs=coords.map(p=>p[1]),pad=width/2+1,mark={coords,style,width,add}
+function stamp<Pixels>(tiles:Map<number,Tile<Pixels>>,coords:number[][],style:string,width:number,add=false,rim=0){
+  const xs=coords.map(p=>p[0]),zs=coords.map(p=>p[1]),pad=width/2+1+rim,mark={coords,style,width,add}
   for(let i=Math.floor((Math.min(...xs)-pad)/side);i<=(Math.max(...xs)+pad)/side;i++)for(let j=Math.floor((Math.min(...zs)-pad)/side);j<=(Math.max(...zs)+pad)/side;j++){
     const key=tileKey(i,j)
     let tile=tiles.get(key)
@@ -59,8 +60,8 @@ function stamp(coords:number[][],style:string,width:number,add=false){
 }
 // What of a mark is on a tile, if any. Of points on end that all lie past one side of it only the first and the last count,
 // so a long road, whose box covers many tiles, costs each no more than its own stretch there.
-function clip({coords,width}:Mark,{x,z}:Tile){
-  const pad=width/2+1,west=x-pad,east=x+side+pad,north=z-pad,south=z+side+pad,kept:number[][]=[]
+function clip({coords,width}:Mark,{x,z}:{x:number,z:number},rim=0){
+  const pad=width/2+1+rim,west=x-pad,east=x+side+pad,north=z-pad,south=z+side+pad,kept:number[][]=[]
   let past=15,run=0,last:number[]|undefined
   for(const p of coords){
     const out=(p[0]<west?1:p[0]>east?2:0)|(p[1]<north?4:p[1]>south?8:0)
@@ -110,7 +111,46 @@ function read(tile:Tile){
 }
 
 function mark(coords:number[][],value:number|string,width=0,add=false){
-  stamp(coords,typeof value==='string'?value:'rgb('+value+',0,0)',width,add)
+  stamp(tiles,coords,typeof value==='string'?value:'rgb('+value+',0,0)',width,add)
+}
+// Beside it is a map of what the ploughs keep clear, white on black, for the loose snow. It is read back by its soft edges as how far
+// each pixel is from the nearest edge, in 1/32 m and up to RIM metres, so that a road aslant to the pixels has a straight edge.
+const RIM=4,ROW=2*(side+2*RIM),sweeps=new Map<number,Tile<Int8Array>>(),far=new Float32Array(ROW*ROW)
+const sheet=document.createElement('canvas')
+sheet.width=sheet.height=ROW
+const s=sheet.getContext('2d',{willReadFrequently:true})!
+s.lineJoin='round'
+/** Marks an area, or a line `width` metres wide, as ploughed, or as left under the snow. The last mark of a place counts. */
+function plough(coords:number[][],clear=true,width=0){stamp(sweeps,coords,clear?'#fff':'#000',width,false,RIM)}
+function measure(tile:Tile<Int8Array>){
+  s.setTransform(1,0,0,1,0,0)
+  s.fillStyle='#000';s.fillRect(0,0,ROW,ROW)
+  s.setTransform(2,0,0,2,2*(RIM-tile.x),2*(RIM-tile.z))
+  for(const mark of tile.marks){
+    const coords=clip(mark,tile,RIM)
+    if(!coords)continue
+    s.strokeStyle=s.fillStyle=mark.style;s.lineWidth=mark.width
+    s.beginPath()
+    for(const [x,z] of coords)s.lineTo(x,z)
+    if(mark.width)s.stroke();else s.fill()
+  }
+  const data=new Uint32Array(s.getImageData(0,0,ROW,ROW).data.buffer),pixels=new Int8Array(ROW*ROW)
+  for(let k=0;k<far.length;k++){const white=data[k]&255;far[k]=white?white<255?.25-white/510:-RIM:RIM}
+  // Every pixel off the edges hears from its neighbours, first from those before it and then from those after it.
+  for(const way of [1,-1])for(let n=ROW+1;n<far.length-ROW-1;n++){
+    const k=way>0?n:far.length-1-n,d=far[k]
+    if(d>.25)far[k]=Math.min(d,Math.max(far[k-way],-.25)+.5,Math.max(far[k-way*ROW],-.25)+.5,Math.max(far[k-way*(ROW+1)],-.25)+.707,Math.max(far[k-way*(ROW-1)],-.25)+.707)
+    else if(d<-.25)far[k]=Math.max(d,Math.min(far[k-way],.25)-.5,Math.min(far[k-way*ROW],.25)-.5,Math.min(far[k-way*(ROW+1)],.25)-.707,Math.min(far[k-way*(ROW-1)],.25)-.707)
+  }
+  for(let k=0;k<far.length;k++)pixels[k]=Math.max(-127,Math.min(127,Math.round(far[k]*32)))
+  return pixels
+}
+/** How many metres a place is from the nearest edge of what is ploughed, less than 0 on it, and 4 at most either way. */
+export function ploughed(x:number,z:number){
+  const tile=sweeps.get(tileKey(Math.floor(x/side),Math.floor(z/side)))
+  if(!tile)return RIM
+  const map=tile.pixels??=measure(tile),u=(x-tile.x+RIM)*2-.5,v=(z-tile.z+RIM)*2-.5,a=Math.floor(u),b=Math.floor(v),k=b*ROW+a,p=u-a,q=v-b
+  return ((map[k]*(1-p)+map[k+1]*p)*(1-q)+(map[k+ROW]*(1-p)+map[k+ROW+1]*p)*q)/32
 }
 // What solids stand on: a bridge's deck or the ground.
 const foot=(x:number,z:number)=>bridgeHeight(x,z)??altitude(x,z)-drop.land
@@ -132,17 +172,23 @@ mark(town.stream,solid)
 // The rivers outside the town never freeze over. Their shores are no walls, which would stand across the bridges.
 for(const {coords} of waters)mark(coords,wet)
 // A raised path lies under the carriageways, so that the mouths crossing it stay level.
-for(const {line:{profile:{walk}},rows} of outlines)if(walk)mark([...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()],kerb)
+for(const {line:{profile:{walk}},rows} of outlines)if(walk){
+  const path=[...rows.map(r=>at(r,r.w)),...rows.map(r=>at(r,r.w+.2+walk)).reverse()]
+  mark(path,kerb);plough(path)
+}
 // Stacked as they are drawn, so that a gravel lane ends under the street it joins and a car park hides the lanes below it.
 // The outline can fold over itself in a sharp bend, so the centreline is stroked too.
 const stacked=[...outlines].sort((a,b)=>a.line.level-b.line.level)
 for(const under of [true,false]){
   for(const {line:{level,profile},rows} of stacked)if(level<lotLevel===under){
-    const {half,shoulder}=profile
+    const {half,shoulder,ragged}=profile
     mark(rows.map(r=>[r.x,r.z]),paving(profile),2*half)
     mark([...rows.map(r=>at(r,r.w+shoulder)),...rows.map(r=>at(r,-r.w-shoulder)).reverse()],paving(profile))
+    // The snow lies on the shoulders, up to where the paving crumbles.
+    plough(rows.slice(1,-1).map(r=>[r.x,r.z]),true,2*(half-ragged))
+    plough([...rows.map(r=>at(r,r.w-ragged)),...rows.map(r=>at(r,ragged-r.w)).reverse()])
   }
-  if(under)for(const {coords,profile} of lots)mark(coords,paving(profile))
+  if(under)for(const {coords,profile} of lots){mark(coords,paving(profile));plough(coords)}
 }
 // The raised verge or path runs out to the route's outer edge behind a kerb line that opens across
 // side-street mouths (curving into them up to the stream); driveways and crossings there stay
@@ -152,34 +198,45 @@ const along=(from:number,to:number,offset:(s:number)=>number)=>Array.from({lengt
   return [p.x,p.z]
 })
 const band=(from:number,to:number,inside:(s:number)=>number,outside:(s:number)=>number)=>[...along(from,to,inside),...along(from,to,outside).reverse()]
+// Leaves the snow between two offsets, along every run of stations that has any, and `past` its last.
+const snowy=(from:number,to:number,has:(s:number)=>boolean,inside:(s:number)=>number,outside:(s:number)=>number,past=0)=>{
+  for(let s=from,start=from;s<=to;s++)if(!has(s))start=s+1;else if(s===to||!has(s+1))plough(band(start,s+past,inside,outside),false)
+}
 const kerbAt=(s:number,side:number)=>Math.min(kerbOffset(s,side),outer(s,side))
 for(const side of [-1,1]){
-  mark(band(routeStart,ringEnd,()=>0,s=>side*outer(s,side)),kerb)
+  mark(band(routeStart,ringEnd,()=>0,s=>side*outer(s,side)),kerb);plough(band(routeStart,ringEnd,()=>0,s=>side*(rural(s,side)?4:outer(s,side))))
   mark(band(routeStart,ringEnd,()=>0,s=>side*(kerbed(s)&&paved(s,side)?outer(s,side):kerbAt(s,side))),street)
   // The verge is grass, then gravel.
   mark(band(routeStart,ringEnd,s=>side*kerbAt(s,side),s=>side*(kerbed(s)&&!paved(s,side)?Math.max(kerbAt(s,side),Math.min(pathEdge(s,side),outer(s,side))):kerbAt(s,side))),'rgb(0,64,0)',0,true)
+  const rim=(s:number)=>Math.min(kerbOffset(s,side)+.15,outer(s,side))
+  snowy(routeStart,ringEnd,s=>kerbed(s)&&!paved(s,side),s=>side*rim(s),s=>side*Math.max(rim(s),Math.min(pathEdge(s,side),outer(s,side))),1)
 }
 const mouth=(s:number)=>junctions.some(j=>Math.abs(s-j)<6)
 mark(band(1001,1249,()=>4,()=>4.9),loose)
 mark(band(1001,1249,s=>mouth(s)?6.5:4.9,()=>6.5),grass)
-for(const [from,to] of [...islands.map(c=>[c-6,c+6]),[1272,ringEnd]])mark(band(from,to,s=>island(s),s=>-island(s)),kerb)
+for(const [from,to] of [...islands.map(c=>[c-6,c+6]),[1272,ringEnd]]){
+  mark(band(from,to,s=>island(s),s=>-island(s)),kerb)
+  snowy(from,to,s=>!crossings.some(c=>Math.abs(s-c)<2),s=>island(s),s=>-island(s))
+}
 // Guard rails along the embankment over the stream.
 for(const [side,from] of [[1,750],[-1,800]])fence(along(from,865,()=>side*6.2),.74,.75)
 // The roundabout: outer kerb, carriageway (out past the kerb line in the arms' mouths), the raised sett
 // apron, the central island (grass mound inside its kerb) and the statue's plinth; then the side arms' splitters.
 const circle=(r:number,from=0,to=360)=>Array.from({length:Math.ceil((to-from)/3)+1},(_,i)=>polar(Math.min(to,from+3*i),r))
-mark(circle(19.3),kerb)
+mark(circle(19.3),kerb);plough(circle(19.3))
 mark(circle(19),street)
-for(const [,,mouth,half] of arms)mark([[ring.x,ring.z],...circle(21.5,mouth-half,mouth+half)],street)
+for(const [,,mouth,half] of arms){
+  const open=[[ring.x,ring.z],...circle(21.5,mouth-half,mouth+half)]
+  mark(open,street);plough(open)
+}
 mark(circle(12.2),kerb)
-mark(circle(7.6),grass)
+mark(circle(7.6),grass);plough(circle(7.6),false)
 barrier(ring.x,ring.z,ring.x,ring.z,1.25,{height:4.3,foot})
 mark(circle(1.25),solid)
-for(const [bearing,nose] of arms.slice(1))mark(splitterOutline(bearing,nose),kerb)
-for(const median of medians)mark(median,kerb)
-for(const area of sportsPaving)mark(area,pavement)
-for(const area of sportsGravel)mark(area,loose)
-for(const area of sportsGrass)mark(area,grass)
+for(const island of [...arms.slice(1).map(([bearing,nose])=>splitterOutline(bearing,nose)),...medians]){mark(island,kerb);plough(island,false)}
+for(const area of sportsPaving){mark(area,pavement);plough(area)}
+for(const area of sportsGravel){mark(area,loose);plough(area)}
+for(const area of sportsGrass){mark(area,grass);plough(area,false)}
 for(const building of town.buildings)if(!roofs.has(building[1]))raise(building[2],roofHeights.get(building[1])??plan(building).top)
 for(const footprint of town.churches)raise(footprint,churchHeight)
 
@@ -188,12 +245,14 @@ for(const {line,width,height} of streamRails)fence(line,height,width)
 for(const {line,width,height} of deckRails)rail(line,width,{height,foot})
 for(const {x,z,ux,uz,from,to,rails,top,aloft} of decks)for(const [o,height] of rails)
   rail([from,to].map(s=>[x+s*ux-o*uz,z+s*uz+o*ux]),.32,{height,aloft,foot:(u,w)=>top((u-x)*ux+(w-z)*uz)})
-for(const deck of pierWalkable)mark(deck,pavement)
+for(const deck of pierWalkable){mark(deck,pavement);plough(deck)}
 for(const [line,height] of sportsFences)fence(line,height,.6)
 fence(turfNet,6.5,.6)
 for(const line of sawmillFences)fence(line,2.1,.3)
-for(const {line,half} of fellRoads)mark(line,pavement,2*half)
-for(const yard of fellYards)mark(yard,pavement)
+for(const {line,half} of fellRoads){mark(line,pavement,2*half);plough(line,true,2*half)}
+for(const yard of fellYards){mark(yard,pavement);plough(yard)}
+for(const track of tracks)plough(track.map(r=>[r.x,r.z]),true,5)
+for(const line of town.platforms)plough(line,true,2.4)
 for(const [outline,height] of [...sportsSolids,...sawmillSolids])raise(outline,height)
 // Green marks freezable water under roads. Blue distinguishes the higher
 // stream (128) from the river (0).
@@ -282,9 +341,16 @@ function surface(x:number,z:number,y?:number){
   const type=(pixel&7)*64
   return type>kerb?pixel&48?solid:built:type
 }
+/** How far below altitude() the ground lies under the snow at a place, or, on what is ploughed, somewhat lower than that is drawn. */
+export function bed(x:number,z:number,clear:boolean){
+  const type=(pixelAt(x,z)&7)*64,raised=type===street||type===kerb
+  return clear?type===street?.67:type===kerb?.56:.72:raised?drop.kerb:drop.land
+}
 export function onStream(x:number,z:number,y?:number){return surface(x,z,y)===streamIce}
 export const onRiver=(x:number,z:number)=>!!(pixelAt(x,z)&16)
 export function onGrass(x:number,z:number){return surface(x,z)===grass&&!contact(x,z,0)}
+/** The height of the winter's ice on the town's waters, wherever the map has those. */
+export function iceAt(x:number,z:number){const pixel=pixelAt(x,z);return pixel&16?pixel&64?streamY:iceHeight(x,z):undefined}
 /** The grass between the main street's kerb and its path. */
 export const onVerge=(x:number,z:number)=>surface(x,z)===kerb&&onGravel(x,z)
 // What a point is, for handling: road (any paving), snow (unpaved ground in winter, the main street's verges too), grass, ice (the frozen river) or solid.

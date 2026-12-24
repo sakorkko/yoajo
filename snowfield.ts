@@ -72,8 +72,8 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
     If(tracked.greaterThan(0),()=>{
       If(n.lessThan(FINE-.5),()=>{cut.assign(finely(p).x)}).ElseIf(n.lessThan(FINE+.5),()=>{cut.assign(widely(p).x)})
     })
-    // Where none lies it is out of sight under the ground.
-    y.assign(here.x.add(deep).sub(cut.mul(snow).mul(thick).min(deep)).sub(smoothstep(.06,0,deep).mul(.14)))
+    // Where none lies yet, or any more, it is out of sight under the ground. In winter snowpack.ts sees to that.
+    y.assign(here.x.add(deep).sub(cut.mul(snow).mul(thick).min(deep)).sub(smoothstep(.06,0,deep).mul(snow.oneMinus().mul(9).min(1)).mul(.14)))
     return vec4(slope,here.y,y)
   })
   const local=positionLocal.xz,step=float(GRAIN).mul(float(2).pow(level)),place=local.mul(step).add(middleOf()).toVar()
@@ -145,14 +145,15 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
   const photo=surveyed(place,int(level.sub(FINE).max(0))).zw,bright=brightness(vec3(place.x,0,place.y),photo).toVarying()
   const material=clad(white.mul(bright),bumpy)
 
-  // The land lies lower where it is deep under the snow, whose corners are elsewhere, and has the tracks farther off.
-  const sunk=Fn(([q]:[Place])=>{
+  // The land lies lower where it is deep under the snow, whose corners are elsewhere, and has the tracks farther off. The town's, whose
+  // roads are drawn apart from it, does so everywhere once it is winter (`all`), or it would stick out beside them.
+  const sunk=(q:Place,all=false)=>Fn(()=>{
     const sunk=float(0).toVar(),away=q.sub(middle).length().toVar(),reach=spacing(FINE+1)*QUADS/2
-    If(snow.greaterThan(0).and(away.lessThan(reach)),()=>{sunk.assign(smoothstep(.2,.5,risen(q,surveyed(q,int(1)).y)).mul(smoothstep(reach,reach*.8,away)).mul(.35))})
+    If(snow.greaterThan(0).and(away.lessThan(reach)),()=>{sunk.assign(smoothstep(.2,.5,risen(q,surveyed(q,int(1)).y)).max(all?snow.sub(.9).mul(10).max(0):0).mul(smoothstep(reach,reach*.8,away)).mul(.35))})
     return sunk
-  })
+  })()
   for(const m of [land,strip]){
-    m.positionNode=positionLocal.sub(vec3(0,sunk(positionLocal.xz),0))
+    m.positionNode=positionLocal.sub(vec3(0,sunk(positionLocal.xz,true),0))
     m.colorNode=(m.colorNode as T.Node<'vec3'>).mul(mix(vec3(1),marked(),snow))
   }
 

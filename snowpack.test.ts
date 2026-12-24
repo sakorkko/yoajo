@@ -4,7 +4,9 @@ import {coast,mount,rides,vehicle as v} from './driving.js'
 import './placement.js'
 import {setWinter} from './season.js'
 import {depthAt,fallen,press,smoothOver,snowTop,thaw,wading} from './snowpack.js'
-import {cover,groundHeight,onRiver} from './surfaces.js'
+import {at as beside,outlines} from './sideroads.js'
+import {point} from './stage.js'
+import {groundHeight,ploughed} from './surfaces.js'
 import {SKI,TRACK,trails} from './trails.js'
 import {createWalker} from './walking.js'
 
@@ -16,13 +18,29 @@ test('snow lies deep on open land, not on roads, ice or in summer',()=>{
   let snowy=0
   for(let x=1000;x<1300;x+=7)for(let z=-600;z<-300;z+=7){
     const deep=fallen(x,z)
-    if(cover(x,z)==='road'||onRiver(x,z))expect(deep).toBeLessThan(.3)
+    if(ploughed(x,z)<-.4)expect(deep).toBe(0)
     if(deep>.35)snowy++
   }
   expect(snowy).toBeGreaterThan(100)
   for(let i=0;i<60;i+=3){expect(fallen(at.x+i,at.z)).toBeGreaterThan(.3);expect(fallen(at.x+i,at.z)).toBeLessThan(.95)}
   setWinter(false)
   expect(fallen(at.x,at.z)).toBe(0)
+})
+
+test('snow lies up to the edge of the paving, which is straight beside a slanting road, and on the refuge islands',()=>{
+  const {rows,line:{profile:{ragged}}}=outlines.find(({line:{profile},rows})=>profile.half===3.5&&rows.some(r=>Math.hypot(r.x-1918,r.z+356)<9))!
+  let open=0
+  for(const row of rows.slice(2,-2))for(const side of [-1,1]){
+    // Not where another road joins it.
+    if(ploughed(...beside(row,side*(row.w+2)))<1.5)continue
+    open++
+    expect(Math.abs(ploughed(...beside(row,side*(row.w-ragged))))).toBeLessThan(.2)
+    expect(fallen(...beside(row,side*(row.w+.5)))).toBeGreaterThan(.1)
+  }
+  expect(open).toBeGreaterThan(50)
+  const island=point(341.5,0),crossing=point(345,0)
+  expect(fallen(island.x,island.z)).toBeGreaterThan(.1)
+  expect(fallen(crossing.x,crossing.z)).toBe(0)
 })
 
 test('a track stays pressed, beside another, and is never raised',()=>{

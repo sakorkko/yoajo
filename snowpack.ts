@@ -1,11 +1,12 @@
 import {contact} from './collide.js'
-import {altitude} from './elevation.js'
+import {altitude,shore as stream} from './elevation.js'
 import {upland} from './fell.js'
 import {drop} from './levels.js'
-import {onRailway} from './railway.js'
-import {cover,groundHeight,inside,onDeck,onRiver,onVerge} from './surfaces.js'
+import {bed,cover,groundHeight,iceAt,inside,onDeck,onRiver,ploughed} from './surfaces.js'
+import {shoreOf} from './shore.js'
 import {snow,thick} from './season.js'
 import {ring} from './stage.js'
+import town from './town.js'
 
 // The loose snow of the winter, free of the scene and the page. Its top lies `depthAt` metres above the ground that
 // `groundHeight` gives, and whatever goes in it presses it down. snowfield.ts draws it from the same numbers.
@@ -13,7 +14,7 @@ import {ring} from './stage.js'
 // amount: `scale` makes more of it, tracks and all. What is pressed is kept
 // in cells of GRAIN metres, in tiles that exist only where something has gone, for as long as the season lasts.
 export const CELL=.4,GRAIN=.1,SIDE=64
-const N=32,ROOM=6,EDGE=1.3,TILES=2500,TRACKS=3000
+const N=32,ROOM=3,EDGE=1.3,TILES=2500,TRACKS=3000
 
 /** Lands with a snow of their own: each says how many metres lie at a place, or undefined where it isn't theirs. Roads, ice, walls and trunks thin it all the same. */
 export const lands:((x:number,z:number)=>number|undefined)[]=[]
@@ -34,16 +35,25 @@ const drifted=(x:number,z:number)=>{
 const OPEN=0,SHUT=1,WALL=2
 /** How many times the usual amount lies there now. The fell keeps its own. */
 export const scale=(z:number)=>snow.value*(upland(z)?1:thick)
-function kindOf(x:number,z:number){
-  const kind=cover(x,z)
-  return kind==='snow'||kind==='grass'?onRailway(x,z)?SHUT:OPEN:kind!=='solid'||onRiver(x,z)?SHUT:inside(x,z)?WALL:OPEN
+// What a place is, given how far from the ploughed edge.
+function kindOf(x:number,z:number,edge:number){
+  return cover(x,z)==='solid'&&!onRiver(x,z)?inside(x,z)?WALL:OPEN:edge<=0||onDeck(x,z)?SHUT:OPEN
 }
-
-// The ground under it: the main street's verges and the roundabout lie higher than other land.
-const bare=(x:number,z:number)=>Math.hypot(x-ring.x,z-ring.z)<23||onVerge(x,z)?groundHeight(x,z):altitude(x,z)-drop.land
+// How far from the edge a post is, less than 0 on what is ploughed or frozen. Snow hangs a little way out over the ice, or lies as far as a bank stands clear of it.
+const river=shoreOf(town.river)
+function edgeAt(x:number,z:number,land:number){
+  const ice=iceAt(x,z),shore=1.2-Math.max(river(x,z),stream(x,z))
+  return Math.min(ploughed(x,z),ice===undefined?shore:Math.max(shore,2*(land-ice)))
+}
+// The ground under it: the main street's verges, the islands and the roundabout lie higher than other land.
+const bare=(x:number,z:number,high:number)=>Math.hypot(x-ring.x,z-ring.z)<23?groundHeight(x,z):high-bed(x,z,false)
+// The snow's edge is where its slope meets the ploughed surface, so it goes on down below that, evenly, on the first posts past it: so
+// the edge runs straight between posts of any spacing.
+const dip=(edge:number,wide:number)=>Math.max(edge/wide,-1)*.5*Math.min(1,wide)
+const HIDDEN=.14
 
 type Tile={ground:Float32Array,deep:Float32Array}
-const tiles=new Map<number,Tile>(),P=N+1,R=P+2*ROOM
+const tiles=new Map<number,Tile>(),P=N+1,R=P+2*ROOM,BESIDE=[-1,1,-R,R,-R-1,R+1,-R+1,R-1,-2,2,-2*R,2*R]
 const key=(i:number,j:number)=>(i+32768)*65536+j+32768
 const size=CELL*N
 /** Works out the snow of the tile a place lies on, unless that is done. Says whether it had to: it takes a few milliseconds. */
@@ -55,56 +65,55 @@ export function lay(x:number,z:number){
   return true
 }
 function settle(x0:number,z0:number):Tile{
-  // How far each post is from the nearest road or ice, with a rim round the tile, and which posts are in walls.
-  const kinds=new Uint8Array(R*R),far=new Float32Array(R*R),land=new Float32Array(R*R)
+  const kinds=new Uint8Array(R*R),far=new Float32Array(R*R),land=new Float32Array(R*R),low=new Float32Array(R*R)
   for(let a=0;a<R;a++)for(let b=0;b<R;b++){
-    const x=x0+(a-ROOM)*CELL,z=z0+(b-ROOM)*CELL,k=a*R+b
-    kinds[k]=kindOf(x,z);far[k]=kinds[k]===SHUT?0:9
-    land[k]=kinds[k]===OPEN?bare(x,z):altitude(x,z)-drop.land
-  }
-  const near=(k:number,a:number,b:number,da:number,db:number,d:number)=>{if(a+da>=0&&a+da<R&&b+db>=0&&b+db<R)far[k]=Math.min(far[k],far[k+da*R+db]+d)}
-  for(const way of [-1,1])for(let n=0;n<R*R;n++){
-    const k=way<0?n:R*R-1-n,a=Math.floor(k/R),b=k%R
-    near(k,a,b,way,0,CELL);near(k,a,b,0,way,CELL);near(k,a,b,way,way,CELL*1.414);near(k,a,b,way,-way,CELL*1.414)
+    const x=x0+(a-ROOM)*CELL,z=z0+(b-ROOM)*CELL,k=a*R+b,high=altitude(x,z)
+    far[k]=edgeAt(x,z,high-drop.land);kinds[k]=kindOf(x,z,far[k])
+    land[k]=kinds[k]===SHUT?high-drop.land:bare(x,z,high)
+    low[k]=kinds[k]===SHUT&&far[k]<=0&&!upland(z)?high-bed(x,z,true):-Infinity
   }
   const swept=shovelled.filter(([x,z,r])=>x>x0-r-2&&x<x0+size+r+2&&z>z0-r-2&&z<z0+size+r+2)
   const all=new Float32Array(R*R),tile={ground:new Float32Array(P*P),deep:new Float32Array(P*P)}
   for(let a=2;a<R-2;a++)for(let b=2;b<R-2;b++){
     const k=a*R+b
-    if(kinds[k]!==OPEN)continue
+    // It lies right up to a wall, so the first posts within have as much as those before it, and a rail or a trunk makes no gap.
+    if(far[k]<=0||kinds[k]===SHUT||kinds[k]===WALL&&!BESIDE.some(n=>kinds[k+n]===OPEN))continue
     const x=x0+(a-ROOM)*CELL,z=z0+(b-ROOM)*CELL,wall=contact(x,z,1.3)
     // It gathers in hollows, blows off edges, and lies thinner by walls and round trunks.
     const hollow=(land[k-2]+land[k+2]+land[k-2*R]+land[k+2*R])/4-land[k]
-    let d=(drifted(x,z)+Math.max(-.12,Math.min(.3,hollow*.8)))*smoothstep(-.1,EDGE,far[k])
-    // The plough heaps it up along the edge.
-    if(!upland(z))d+=smoothstep(.1,1,far[k])*smoothstep(2.4,1.1,far[k])*(.2+.09*wave(x/2.3,z/2.3)+.05*wave(x*1.3,z*1.3))
+    let d=(drifted(x,z)+Math.max(-.12,Math.min(.3,hollow*.8)))*smoothstep(0,EDGE,far[k])
+    // The plough cuts it off at the edge and heaps it up along that.
+    if(!upland(z))d+=.1*Math.min(1,far[k]/CELL)+smoothstep(.1,1,far[k])*smoothstep(2.4,1.1,far[k])*(.2+.09*wave(x/2.3,z/2.3)+.05*wave(x*1.3,z*1.3))
     if(wall)d*=1-.45*Math.min(1,wall.depth/1.3)**2
     for(const [u,v,r] of swept)d*=.12+.88*smoothstep(r*.7,r+1.4,Math.hypot(x-u,z-v)+.9*wave(x/1.7,z/1.7)+.3*wave(x*1.7,z*1.7))
     all[k]=d
   }
   for(let a=0;a<P;a++)for(let b=0;b<P;b++){
     const k=(a+ROOM)*R+b+ROOM
-    let d=0,n=0
-    // Evened out a little, or its edge along a slanting road would be a row of steps.
-    if(kinds[k]===OPEN)for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const o=k+v*R+u,w=kinds[o]===WALL?0:(2-Math.abs(u))*(2-Math.abs(v));d+=all[o]*w;n+=w}
-    d/=n||1
-    // It lies right up to a wall, a little way into which the posts have what lies before it.
-    if(kinds[k]===WALL)for(const n of [-1,1,-R,R,-R-1,R+1,-R+1,R-1,-2,2,-2*R,2*R])d=Math.max(d,all[k+n])
-    tile.deep[a*P+b]=d;tile.ground[a*P+b]=land[k]
+    const d=all[k]
+    let y=land[k],by=-Infinity
+    for(let v=-1;v<2;v++)for(let u=-1;u<2;u++)by=Math.max(by,low[k+v*R+u])
+    // The way it lies on a road's shoulder, whose gravel is higher than the land.
+    if(by===-Infinity)y-=smoothstep(.06,0,d)*HIDDEN
+    else y=far[k]>0?Math.max(y,by+(y-by)*Math.min(1,far[k]/.6)):by+dip(far[k],CELL)
+    tile.deep[a*P+b]=d;tile.ground[a*P+b]=y
   }
   return tile
 }
 const tileAt=(x:number,z:number)=>{lay(x,z);return tiles.get(key(Math.floor(x/size),Math.floor(z/size)))!}
-/** Writes the ground, and how deep snow lies on it in the middle of a winter, at a place into `to`. A post takes the numbers of one; `coarse` metres between them, they are told from the map alone, and none lies on one that has a road or ice so near. */
+/** Writes the ground, and how deep snow lies on it in the middle of a winter, at a place into `to`. A post takes the numbers of one; `coarse` metres between them, they are told from the map alone. */
 export function survey(x:number,z:number,coarse:number,to:Float32Array,at:number){
   if(!coarse){
     const {ground,deep}=tileAt(x,z),a=Math.floor(x/size),b=Math.floor(z/size),k=Math.round((x-a*size)/CELL)*P+Math.round((z-b*size)/CELL)
     to[at]=ground[k];to[at+1]=deep[k]
     return
   }
-  const r=coarse*.45,free=kindOf(x,z)===OPEN&&kindOf(x-r,z)!==SHUT&&kindOf(x+r,z)!==SHUT&&kindOf(x,z-r)!==SHUT&&kindOf(x,z+r)!==SHUT
-  to[at]=free?bare(x,z):altitude(x,z)-drop.land
-  to[at+1]=free?drifted(x,z):0
+  const high=altitude(x,z),edge=edgeAt(x,z,high-drop.land)
+  let kind=kindOf(x,z,edge)
+  // What is narrower than a trunk or a wall makes no hole.
+  if(kind===WALL&&kindOf(x+1,z,edge)===OPEN)kind=edge>0?OPEN:SHUT
+  to[at]=kind===OPEN?bare(x,z,high):edge>0||kind===WALL?high-drop.land-HIDDEN:high-bed(x,z,true)+dip(edge,coarse)
+  to[at+1]=kind===OPEN?drifted(x,z)*Math.min(1,edge/coarse):0
 }
 function deepAt(x:number,z:number){
   const {deep}=tileAt(x,z),u=(x/size-Math.floor(x/size))*N,v=(z/size-Math.floor(z/size))*N,a=Math.floor(u),b=Math.floor(v),k=a*P+b,s=u-a,t=v-b

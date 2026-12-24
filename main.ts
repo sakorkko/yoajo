@@ -34,7 +34,7 @@ import {focusOn} from './focus.js'
 import {createPicture} from './picture.js'
 import {createGraphicsScreen} from './graphicsScreen.js'
 import {nearby} from './nearby.js'
-import {fell,fellHeight,fellNames,fellReady,fellSlope,loadFell,onFell} from './fell.js'
+import {fell,fellHeight,fellNames,fellReady,fellSlope,fellSnow,loadFell,onFell} from './fell.js'
 import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
 import type {RideModel} from './rideModel.js'
@@ -72,7 +72,7 @@ import {createWindborne} from './windborne.js'
 import {rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
 import {addSnow} from './snowfield.js'
-import {snowTop} from './snowpack.js'
+import {lands,snowTop,thaw} from './snowpack.js'
 import {addMist} from './mist.js'
 import {mirrors} from './wetness.js'
 import {createMirror,flat} from './mirror.js'
@@ -258,10 +258,11 @@ uplands.visible=false
 scene.add(uplands)
 async function buildFell(warm:boolean){
   const [land,{addFellLand},places]=await Promise.all([loadFell(),import('./fellLand.js'),import('./fellPlaces.js')])
-  const built=addFellLand(uplands,land),{fellLifts,fellTracks}=places
+  const built=addFellLand(uplands,land,deepSnow),{fellLifts,fellTracks}=places
   fellMap={...fellMap,contours:drawn(land.contours),tracks:drawn(fellTracks.flatMap(([,line])=>[...line.flat(),NaN,NaN])),lifts:drawn(fellLifts.flatMap(line=>[...line.flat(),NaN,NaN]))}
   if(warm)redraw()
   for(const solid of places.fellSolids(fellHeight))obstacle(...solid)
+  lands.push((x,z)=>onFell(x,z)?fellSnow(x,z):undefined);thaw()
   // What lives there: each is told the time that has passed and where the camera is, while one is there.
   fellLife.push(places.addFellPlaces(uplands,await places.loadFellPlaces(),fellHeight))
   // The shaders are made before anyone gets there, or the first picture would stop the game.
@@ -270,8 +271,9 @@ async function buildFell(warm:boolean){
     const alone=()=>{
       const back:(()=>void)[]=[]
       // What has lights stays, since the shaders depend on them.
-      for(const o of scene.children)if(o!==uplands&&o.visible&&!lit(o)){o.visible=false;back.push(()=>o.visible=true)}
-      uplands.traverse(o=>{const {visible,frustumCulled}=o;o.visible=true;o.frustumCulled=false;back.push(()=>Object.assign(o,{visible,frustumCulled}))})
+      for(const o of scene.children)if(o!==uplands&&o!==deepSnow.group&&o.visible&&!lit(o)){o.visible=false;back.push(()=>o.visible=true)}
+      deepSnow.dress(built.snow);back.push(()=>deepSnow.dress(deepSnow.material))
+      for(const kept of [uplands,deepSnow.group])kept.traverse(o=>{const {visible,frustumCulled}=o;o.visible=true;o.frustumCulled=false;back.push(()=>Object.assign(o,{visible,frustumCulled}))})
       return ()=>back.forEach(put=>put())
     }
     const lit=(o:T.Object3D)=>{let has=false;o.traverse(l=>has||=l instanceof T.Light);return has}
@@ -284,7 +286,7 @@ async function buildFell(warm:boolean){
 const openFell=(warm=true)=>fellOpens??=buildFell(warm).catch(error=>{fellOpens=undefined;throw error})
 function draw(){
   const high=onFell(v.pos.x,v.pos.z)&&!!fellLand,far=high?HORIZON:sight()
-  uplands.visible=high
+  uplands.visible=high;deepSnow.dress(high?fellLand!.snow:deepSnow.material)
   if(high)fellLand!.update(camera)
   if(!arrival.on&&camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
@@ -484,7 +486,7 @@ function recover(){
     if(inside(u,w,40)&&fellSlope(u,w)<.35&&!blocked(u,w,angle,v)){to={x:u,z:w};break}
   }
   place(x,z,reverse)
-  v.pos.set(to.x,groundHeight(to.x,to.z),to.z);v.angle=angle;v.road=nearest(to.x,to.z)
+  v.pos.set(to.x,snowTop(to.x,to.z),to.z);v.angle=angle;v.road=nearest(to.x,to.z)
 }
 // A ride out of the garage takes the place of what the player has, and of any other left about.
 function fromGarage(name:GarageName){
@@ -1011,7 +1013,7 @@ async function pickFell(x:number,z:number,go:boolean){
     const picture=snapshot({x,z}),road=nearest(x,z)
     trial.quit();cut()
     move(x,z)
-    v.pos.set(x,groundHeight(x,z),z);v.road=road
+    v.pos.set(x,snowTop(x,z),z);v.road=road
     if(cover(x,z)!=='road')v.angle=Math.atan2(fellHeight(x-4,z)-fellHeight(x+4,z),fellHeight(x,z+4)-fellHeight(x,z-4))
     arrival.start(v.pos,v.angle,{picture,area:{...area}})
   }catch(error){console.error(error);put(help,'closed')}

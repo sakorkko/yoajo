@@ -355,10 +355,10 @@ export function perch(p:{x:number,y:number,z:number},discs:readonly (readonly nu
   return {top:rest.top,nx:rest.nx*push,nz:rest.nz*push}
 }
 
-// The deep snow beside the fell's ploughed ground, which is a wall to all that has no skis.
+// The deep snow beside the fell's ploughed ground bogs down all that has no skis, and stops it some 6 m in, without a dent.
 function drifted(x:number,z:number,r:number):Hit|undefined{
   if(!onFell(x,z))return
-  const depth=fellRoad(x,z)+Math.min(r,1)-1.2
+  const depth=fellRoad(x,z)+Math.min(r,1)-7
   if(depth<=0)return
   const nx=fellRoad(x-1,z)-fellRoad(x+1,z),nz=fellRoad(x,z-1)-fellRoad(x,z+1),d=Math.hypot(nx,nz)
   return d?{nx:nx/d,nz:nz/d,depth,tall:.6}:{nx:0,nz:0,depth:0}
@@ -368,8 +368,8 @@ export function vehicleHit(x:number,z:number,angle:number,{ride}:{ride:Ride},y?:
   const bank=y!==undefined&&frozen(surface(x,z,y))?y+(ride.skis?2:1.5):Infinity
   let deepest:Hit|undefined
   for(const [offset,r] of ride.discs){
-    const at={x:x+dx*offset,z:z+dz*offset,r},hit=disc(at.x,at.z,r,y,ride.height,bank)??(ride.skis||ride.flies?undefined:drifted(at.x,at.z,r))
-    if(hit&&(!deepest||hit.depth>deepest.depth))deepest={...hit,disc:at}
+    const at={x:x+dx*offset,z:z+dz*offset,r},solid=disc(at.x,at.z,r,y,ride.height,bank),hit=solid??(ride.skis||ride.flies?undefined:drifted(at.x,at.z,r))
+    if(hit&&(!deepest||hit.depth>deepest.depth))deepest={...hit,disc:solid&&at}
   }
   return deepest
 }

@@ -42,6 +42,11 @@ async function unpack({base,tracks,pistes,yards}:Snow){
     const dx=fell.x+(i-RIM)*CELL-7556.5,dz=fell.z+(j-RIM)*CELL-21516.7,a=dx*Math.cos(turn)-dz*Math.sin(turn),b=-dx*Math.sin(turn)-dz*Math.cos(turn)
     const k=j*NEAR+i;near[k]+=(57.9-near[k])*(1-smoothstep(Math.hypot(Math.max(0,-a,a-36),Math.max(0,b,-18-b)),5,16))
   }
+  // Snow fills the small hollows of the open land, and evens out its bumps. Along its rows, then down its columns.
+  for(const by of [1,NEAR]){
+    const was=near.slice()
+    for(let k=NEAR;k<near.length-NEAR;k++){const off=(was[k-by]+was[k+by])/2-was[k];near[k]+=off*(off>0?.5:.35)*smoothstep(was[k],70,110)}
+  }
   // The splines' slope and height at a post.
   const slopes=(from:Float32Array,n:number,cell:number,k:number,j:number)=>{
     const a=j?k-n:k,b=j<n-1?k+n:k,i=k%n,w=i?1:0,e=i<n-1?1:0

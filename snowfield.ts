@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
-import {Fn,If,cameraPosition,cos,dFdx,dFdy,float,floor,fract,int,ivec2,mix,normalize,positionLocal,positionWorld,renderGroup,sin,smoothstep,texture,textureLoad,transformNormalToView,uniform,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,cameraPosition,cameraViewMatrix,cos,dFdx,dFdy,float,floor,fract,int,ivec2,mix,normalize,positionLocal,positionWorld,renderGroup,sin,smoothstep,texture,textureLoad,uniform,vec2,vec3,vec4} from 'three/tsl'
 import {CELL,DEEP,FLAT,GRAIN,PITCH,SIDE,changed,lay,pressedAt,smoothOver,survey,thaw,tileKey,untouched} from './snowpack.js'
+import {upland} from './fell.js'
 import {snow,white} from './season.js'
 import {EDGE,TOP,across,legAt,photoAt} from './strips.js'
 import {noiseAt} from './weather.js'
@@ -108,8 +109,6 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
     return seen
   })
 
-  const material=new T.MeshStandardNodeMaterial({roughness:1})
-  material.positionNode=vec3(positionLocal.x,corner.w,positionLocal.z)
   // The slope of the tracks, how dark it is in them, and how much light their pattern takes.
   const relief=Fn(()=>{
     const out=vec4(0,0,0,1).toVar()
@@ -125,26 +124,35 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
     })
     return out
   })().toVar()
-  // Wind ripples and grain, which fade before they would flicker.
-  const ripple=noiseAt(vec2(p.x.mul(1.1).add(p.y.mul(.5)),p.y.mul(3.4))).sub(.5).mul(smoothstep(45,12,far)),grainy=noiseAt(p.mul(31)).sub(.5).mul(smoothstep(9,3,far))
-  const slope=corner.xy.add(relief.xy.mul(near)).toVar()
-  const bumpy=slope.add(vec2(ripple.mul(.02).add(grainy.mul(.05)),ripple.mul(.04).add(noiseAt(p.mul(31).add(17)).sub(.5).mul(smoothstep(9,3,far)).mul(.05))))
-  material.normalNode=transformNormalToView(normalize(vec3(bumpy.x.negate(),1,bumpy.y.negate())))
-  const photo=surveyed(place,int(level.sub(FINE).max(0))).zw,bright=brightness(vec3(place.x,0,place.y),photo).toVarying()
   const inTrack=mix(marked(),shadeOf(relief.z.max(0)).mul(relief.w),near)
   // Here and there a crystal catches the light, another one as one moves.
   const flake=floor(p.mul(70)),glint=fract(sin(flake.dot(vec2(12.9898,78.233)).mod(6.2831)).mul(43758.5453)),turned=fract(glint.mul(57).add(cameraPosition.x.add(cameraPosition.z).add(cameraPosition.y).mul(.9)))
   const sparkle=smoothstep(.985,1,glint).mul(smoothstep(.55,.5,turned.sub(.5).abs().add(.4))).mul(smoothstep(11,3,far))
-  material.colorNode=white.mul(bright).mul(inTrack).mul(sparkle.mul(1.6).add(1))
+  // Small shapes near the camera are drawn steeper than they are, so that they show in flat light.
+  const crisp=smoothstep(26,3,far).mul(4).add(1)
+  /** A material for the squares: the snow of a land, given its color and slope without tracks from the slope of the snow's top. */
+  function clad(color:T.Node<'vec3'>,slope:Place){
+    const material=new T.MeshStandardNodeMaterial({roughness:1}),bumpy=slope.add(relief.xy.mul(near).mul(crisp)).toVar()
+    material.positionNode=vec3(positionLocal.x,corner.w,positionLocal.z)
+    // In the world, not by the squares, whose sizes would bend it.
+    material.normalNode=cameraViewMatrix.mul(vec4(normalize(vec3(bumpy.x.negate(),1,bumpy.y.negate())),0)).xyz.normalize()
+    material.colorNode=color.mul(inTrack).mul(sparkle.mul(1.6).add(1))
+    return material
+  }
+  // Wind ripples and grain, which fade before they would flicker.
+  const ripple=noiseAt(vec2(p.x.mul(1.1).add(p.y.mul(.5)),p.y.mul(3.4))).sub(.5).mul(smoothstep(45,12,far)),grainy=noiseAt(p.mul(31)).sub(.5).mul(smoothstep(9,3,far))
+  const bumpy=corner.xy.add(crisp.mul(vec2(ripple.mul(.02).add(grainy.mul(.05)),ripple.mul(.04).add(noiseAt(p.mul(31).add(17)).sub(.5).mul(smoothstep(9,3,far)).mul(.05)))))
+  const photo=surveyed(place,int(level.sub(FINE).max(0))).zw,bright=brightness(vec3(place.x,0,place.y),photo).toVarying()
+  const material=clad(white.mul(bright),bumpy)
 
   // The land lies lower where it is deep under the snow, whose corners are elsewhere, and has the tracks farther off.
-  const under=Fn(()=>{
-    const q=positionLocal.xz,sunk=float(0).toVar(),away=q.sub(middle).length().toVar(),reach=spacing(FINE+1)*QUADS/2
+  const sunk=Fn(([q]:[Place])=>{
+    const sunk=float(0).toVar(),away=q.sub(middle).length().toVar(),reach=spacing(FINE+1)*QUADS/2
     If(snow.greaterThan(0).and(away.lessThan(reach)),()=>{sunk.assign(smoothstep(.2,.5,risen(q,surveyed(q,int(1)).y)).mul(smoothstep(reach,reach*.8,away)).mul(.35))})
-    return positionLocal.sub(vec3(0,sunk,0))
+    return sunk
   })
   for(const m of [land,strip]){
-    m.positionNode=under()
+    m.positionNode=positionLocal.sub(vec3(0,sunk(positionLocal.xz),0))
     m.colorNode=(m.colorNode as T.Node<'vec3'>).mul(mix(vec3(1),marked(),snow))
   }
 
@@ -180,7 +188,8 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
     const s=CELL*2**layer,k=(layer*POSTS*POSTS+wrap(j,POSTS)*POSTS+wrap(i,POSTS))*4
     survey(i*s,j*s,layer>1?s:0,posts,k)
     const x=i*s,z=j*s
-    if(x<EDGE&&z>TOP)return
+    // The fell has no photo.
+    if(x<EDGE&&z>TOP||upland(z))return
     const leg=legAt(x,z),[u,v]=leg.turned?photoAt(leg,z,x-across(leg,z)):photoAt(leg,x,z-across(leg,x))
     posts[k+2]=u;posts[k+3]=v
   }
@@ -239,7 +248,9 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
 
   const goal=new T.Vector3()
   let ti=NaN,tj=NaN,cold=false
-  return {material,
+  return {material,group,clad,sunk,marked,slope:corner.xy,
+    /** Gives the squares the material of a land, that of the town or one from `clad`. */
+    dress(worn:T.MeshStandardNodeMaterial){for(const mesh of squares)mesh.material=worn},
     /** 1 where nothing has gone through the snow, down to 0 in a track, near the camera. */
     whole:(p:Place)=>tracked.greaterThan(0).and(p.sub(cameraPosition.xz).length().lessThan(40)).select(smoothstep(.06,.02,widely(p).x),float(1)),
     update(eye:T.Vector3,ahead:T.Vector3,pace:number,first=0){

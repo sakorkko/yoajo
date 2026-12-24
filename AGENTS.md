@@ -37,7 +37,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `fellLand.ts` draws the ground to the horizon as instances of one square, in sizes by distance, whose corners read the height in the shader. It has no mesh on the CPU to cast rays at or collide with.
 - `fellWorker.ts` levels the ground under Pallas Gate, which is newer than the survey, and works out where the snow is groomed or trodden (`fellPacked`). `shaped` in `fell.ts` adds the kickers and the bowl, and `fellLand.ts` has the same formula.
 - What lives on the fell goes into `uplands` in `buildFell`, before it compiles, and its `update(dt, eye)` into `fellLife`. Its solids are stamped there too, not in `placement.ts`, since their heights need the land.
-- `fellRoads` and `fellYards` are its ploughed ground. What has no skis and does not fly stays on it (`drifted` in `surfaces.ts`), and `suits` in `main.ts` gives the player a snowmobile for the rest. `ease` in `driving.ts` turns rides back softly at the land's edge.
+- `fellRoads` and `fellYards` are its ploughed ground. What has no skis bogs down in the snow beside it and gets no farther than 6 m (`drifted` in `surfaces.ts`), and `suits` in `main.ts` gives the player a snowmobile for the rest. `ease` in `driving.ts` turns rides back softly at the land's edge.
 - The haze there is `open` in the presets of `atmosphere.ts`, and `sea` lays clouds below the tops in fog.
 - `fell-far.avif` and `fell-near.avif` in `public/space` are drawn from the elevation model, not photographed; the night darkens them by `DARK` in `startMap.ts`.
 
@@ -60,7 +60,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 - `snowpack.ts` holds the winter's loose snow without the scene: `fallen` metres came down, `depthAt` are left, and `press` takes them away. The snow's top is `groundHeight(x,z,y,false)+depthAt(x,z,y)`. The depth is worked out on posts 0.4 m apart in tiles of 12.8 m, a millisecond or more each, when somebody first asks: ask only near the player, and after all solids are stamped. Tracks are cells of 0.1 m, which last until the snow is gone.
 - Land with a snow of its own adds a function to `lands`. Roads, ice, walls and trunks thin that too. `shovelled`, which `placement.ts` fills, keeps vehicles, doorsteps and lanterns clear. What walks stands at `wading`, and what lies on top at `snowTop`.
-- `snowfield.ts` draws it as six squares of triangles within each other, from maps that wrap round as the camera moves, and sinks it into the land from about 110 m on. The land under it is lowered nearby, and both show tracks far off from the coarse map. It must come before whatever reads `floor.land`'s nodes, as it adds to them.
+- `snowfield.ts` draws it as six squares of triangles within each other, from maps that wrap round as the camera moves, and sinks it into the land from about 110 m on. The land under it is lowered nearby, and both show tracks far off from the coarse map. It must come before whatever reads `floor.land`'s nodes, as it adds to them. `clad` makes the squares' material for a land and `dress` puts it on: the fell's comes from `surface` in `fellLand.ts`, which colours the ground beyond the squares too, so that no ring shows.
 - `trails.ts` presses the snow where it is deep, from how high `v.pos.y` is over the ground, and lays its marks only on packed snow, banks and ice.
 
 ## Time-lapse

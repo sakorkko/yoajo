@@ -31,11 +31,12 @@ const grounds={
   ice:{pull:.9,edge:.72,roll:1,air:.0022,catches:2.6,spin:12},
 }
 
-// The ground's rise per metre along and across the sled, to its right, under all of its length.
+// The ground's rise per metre along and across the sled, to its right, under all of its length. Where it breaks off ahead,
+// as at a jump's lip, the skis go on straight over the edge.
 function slopes({pos:p,angle}:Vehicle){
   const s=Math.sin(angle),c=Math.cos(angle)
   const at=(ahead:number,right:number)=>groundHeight(p.x+ahead*s+right*c,p.z-ahead*c+right*s,p.y,true)
-  const a=at(1.4,-.5),b=at(1.4,.5),d=at(-1.4,-.5),e=at(-1.4,.5)
+  const d=at(-1.4,-.5),e=at(-1.4,.5),on=2*at(0,0)-(d+e)/2-.2,a=Math.max(at(1.4,-.5),on),b=Math.max(at(1.4,.5),on)
   return [clamp((a+b-d-e)/5.6,-1.4,1.4),clamp((b+e-a-d)/2,-1.4,1.4)] as const
 }
 const cosOf=(...rises:number[])=>1/Math.hypot(1,...rises)

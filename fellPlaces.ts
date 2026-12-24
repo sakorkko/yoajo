@@ -30,7 +30,7 @@ export const fellPlay:{kind:'kicker'|'bowl',x:number,z:number,angle:number,long:
   {kind:'kicker',x:7105,z:20560,angle:1.9,long:13,wide:9,high:2.1},
   {kind:'kicker',x:7180,z:20840,angle:1.65,long:10,wide:8,high:1.5},
   {kind:'kicker',x:7420,z:19560,angle:1.5,long:16,wide:11,high:2.6},
-  {kind:'bowl',x:7270,z:19900,angle:0,long:34,wide:34,high:3},
+  {kind:'bowl',x:7480,z:20692,angle:0,long:34,wide:34,high:3},
 ]
 
 // A box of a model in its own frame: its middle, how far it is turned from +X towards +Y in degrees, its size, and how high its eaves and its ridge along its length are.
@@ -150,6 +150,9 @@ const lick=sin(time.mul(9).add(positionWorld.x.mul(7)).add(positionLocal.y.mul(6
 flame.positionNode=positionLocal.add(vec3(lick.mul(.07),sin(time.mul(13).add(positionWorld.z.mul(9))).mul(.12),sin(time.mul(11)).mul(.05)).mul(tip))
 flame.colorNode=vec3(2.6,.95,.16).mul(lick.mul(.12).add(.95)).mul(tip.mul(-.45).add(1))
 
+// The posts beside the kickers' lips, by which one finds them.
+const stakes=fellPlay.filter(p=>p.kind==='kicker').flatMap(({x,z,angle,wide})=>[-1,1].map(side=>{const u=Math.cos(angle),w=Math.sin(angle),off=side*(wide/2+2);return {x:x-w*off,z:z+u*off,u,w}}))
+
 /** The lifts, for the map. */
 export const fellLifts=lifts
 /** Draws it all. Call what it returns every frame that the fell is drawn: it hides what is too far off to see and moves the lifts. */
@@ -186,7 +189,7 @@ export function addFellPlaces(scene:T.Object3D,models:Models,height:Height){
   // Lengths of board shear with the slope, so that their posts stay upright.
   stand('fell-fence',rails.map(({x,z,u,w})=>{const y=height(x,z);return matrix.clone().set(u,0,-w,x,(height(x+u*3,z+w*3)-y)/3,1,0,y,w,0,u,z,0,0,0,1)}),1300)
   const facing=({x,z,u,w}:{x:number,z:number,u:number,w:number})=>turnTo(x,height(x,z),z,Math.atan2(u,w))
-  stand('fell-post',[...posts,...guides.map(([x,z])=>({x,z,u:0,w:1}))].map(facing),600,false)
+  stand('fell-post',[...posts,...guides.map(([x,z])=>({x,z,u:0,w:1})),...stakes].map(facing),600,false)
   stand('fell-cross',crosses.map(facing),900,false)
   stand('fell-powerpole',wires.flatMap(line=>line.map(([x,z],i)=>{const [a,b]=line[Math.max(0,i-1)],[c,d]=line[Math.min(line.length-1,i+1)];return turnTo(x,height(x,z),z,Math.atan2(c-a,d-b))})),2000)
   stand('fell-pylon',lifts.flatMap(line=>line.slice(1,-1).map(([x,z],i)=>{const [a,b]=line[i],[c,d]=line[i+2];return turnTo(x,height(x,z),z,Math.atan2(c-a,d-b))})),4000)

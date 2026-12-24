@@ -3,6 +3,7 @@ import {Fn,If,attribute,cameraPosition,cameraViewMatrix,float,floor,fract,int,iv
 import {CELL,FAR,NEAR,PACKED,PLOUGHED,RIM,WIDE,fell,fellHeight,type Land} from './fell.js'
 import {graphics} from './graphics.js'
 import {white} from './season.js'
+import type {addSnow} from './snowfield.js'
 import {noiseAt} from './weather.js'
 
 // The fell's ground and all the land one sees from its tops, 41 km across, as one instanced square of SIDE by SIDE cells. Each frame it is
@@ -12,8 +13,8 @@ import {noiseAt} from './weather.js'
 const SIDE=32,SMALL=32,ROOT=8192,LEVELS=8,MOST=1400
 
 export type FellLand=ReturnType<typeof addFellLand>
-/** Adds the land. `update` lays it out for a camera; call it before each drawing on the fell. */
-export function addFellLand(scene:T.Object3D,land:Land){
+/** Adds the land, which lies under `snow` as the town's does. `update` lays it out for a camera; call it before each drawing on the fell. */
+export function addFellLand(scene:T.Object3D,land:Land,snow:Pick<ReturnType<typeof addSnow>,'sunk'|'marked'|'slope'|'clad'>){
   const heights=(data:Float32Array,n:number)=>{const map=new T.DataTexture(data,n,n,T.RedFormat,T.FloatType);map.needsUpdate=true;return map}
   const looks=(data:Uint16Array,n:number)=>{
     const map=new T.DataTexture(data,n,n,T.RGBAFormat,T.HalfFloatType)
@@ -75,30 +76,42 @@ export function addFellLand(scene:T.Object3D,land:Land){
     const square=attribute<'vec3'>('square','vec3'),post=positionGeometry.xz.mul(SIDE).round().toVar(),p=square.xy.add(post.mul(square.z.div(SIDE))).toVar()
     const away=vec3(p.x.sub(cameraPosition.x),aloft,p.y.sub(cameraPosition.z)).length(),melt=smoothstep(.72,.96,away.div(square.z.mul(reach)))
     p.subAssign(fract(post.mul(.5)).mul(2).mul(melt).mul(square.z.div(SIDE)))
-    return vec3(p.x,height(p),p.y)
+    return vec3(p.x,height(p).sub(snow.sunk(p)),p.y)
   })()
 
-  const p=positionWorld.xz,look=lookAt(p).toVar(),away=positionWorld.sub(cameraPosition).length(),wind=look.z,woods=look.w
-  const steep=look.xy.length()
-  // Wind-packed snow lies in ripples and ridges along the wind, and soft snow in low, round heaps.
-  const crest=(q:T.Node<'vec2'>)=>noiseAt(q).mul(2).sub(1).abs().oneMinus().pow(2)
-  const ridges=(q:T.Node<'vec2'>)=>crest(q.mul(vec2(.17,.8))).mul(noiseAt(q.mul(.06)).mul(.11).add(.02)).add(crest(q.mul(vec2(.9,3.4)).add(9)).mul(.035)),heaps=(q:T.Node<'vec2'>)=>noiseAt(q.mul(.16)).mul(.34)
-  const relief=(q:T.Node<'vec2'>)=>mix(heaps(q),ridges(q),wind),gap=.12
-  const here=relief(p),bump=vec2(relief(p.add(vec2(gap,0))).sub(here),relief(p.add(vec2(0,gap))).sub(here)).div(gap).mul(smoothstep(160,20,away))
-  const road=varying(roadAt(p)),paved=smoothstep(.3,-.3,road)
-  // Groomed and trodden snow is even, and lies where the wind would have left none.
-  const even=smoothstep(.5,-.3,packedAt(p)).toVar(),lumps=varying(vec2(shaped(p.add(vec2(.7,0))).sub(shaped(p.sub(vec2(.7,0)))),shaped(p.add(vec2(0,.7))).sub(shaped(p.sub(vec2(0,.7))))).div(1.4))
-  const slope=look.xy.add(lumps).add(bump.mul(paved.oneMinus()).mul(even.mul(-.85).add(1)))
+  // What one sees of the ground, for the land and for the deep snow near the camera alike: its color and its slope, which is `top` near by if that is given.
+  function surface(top?:T.Node<'vec2'>){
+    const p=positionWorld.xz,look=lookAt(p).toVar(),away=positionWorld.sub(cameraPosition).length(),wind=look.z,woods=look.w
+    const steep=look.xy.length()
+    // Wind-packed snow lies in ripples and ridges along the wind, and soft snow in low, round heaps.
+    const crest=(q:T.Node<'vec2'>)=>noiseAt(q).mul(2).sub(1).abs().oneMinus().pow(2)
+    const ridges=(q:T.Node<'vec2'>)=>crest(q.mul(vec2(.17,.8))).mul(noiseAt(q.mul(.06)).mul(.11).add(.02)).add(crest(q.mul(vec2(.9,3.4)).add(9)).mul(.035)),heaps=(q:T.Node<'vec2'>)=>noiseAt(q.mul(.16)).mul(.34)
+    const relief=(q:T.Node<'vec2'>)=>mix(heaps(q),ridges(q),wind),gap=.12
+    const here=relief(p),bump=vec2(relief(p.add(vec2(gap,0))).sub(here),relief(p.add(vec2(0,gap))).sub(here)).div(gap).mul(smoothstep(160,20,away))
+    const road=varying(roadAt(p)),paved=smoothstep(.3,-.3,road)
+    // Groomed and trodden snow is even, and lies where the wind would have left none.
+    const even=smoothstep(.5,-.3,packedAt(p)).toVar(),lumps=varying(vec2(shaped(p.add(vec2(.7,0))).sub(shaped(p.sub(vec2(.7,0)))),shaped(p.add(vec2(0,.7))).sub(shaped(p.sub(vec2(0,.7))))).div(1.4))
+    const lie=look.xy.add(lumps),slope=(top?mix(top,lie,smoothstep(40,90,away)):lie).add(bump.mul(paved.oneMinus()).mul(even.mul(-.85).add(1))).toVar()
+    // Rock shows on steep faces, and stones and heath where the wind keeps the tops clean.
+    const rough=noiseAt(p.mul(.09)).mul(.5).add(noiseAt(p.mul(.43)).mul(.3)).add(noiseAt(p.mul(2.1)).mul(.2)).add(noiseAt(p.mul(8.3)).sub(.5).mul(smoothstep(60,8,away)).mul(.34)).toVar()
+    const rock=smoothstep(.62,.95,steep.add(rough.sub(.5).mul(.55))),bare=smoothstep(.88,.97,rough.sub(.5).mul(.3).add(wind)).mul(.9)
+    const stone=mix(vec3(.105,.1,.098),vec3(.21,.2,.19),noiseAt(p.mul(1.7)).mul(.6).add(noiseAt(p.mul(11)).mul(.4))),heath=mix(vec3(.12,.095,.065),stone,noiseAt(p.mul(.7)))
+    // Far away the woods are a colour of the ground. The inventory finds a little of them on every top.
+    const speck=mix(noiseAt(p.mul(.19)),float(.5),smoothstep(300,1500,away)),forest=woods.sub(.13).max(0).mul(1.8).mul(smoothstep(120,900,away)).mul(speck.mul(.9).add(.55)).clamp(0,.86)
+    const snowy=mix(white.mul(mix(1,.95,wind)),stone,rock)
+    const lane=white.mul(mix(.62,.8,noiseAt(p.mul(vec2(1.7,.6)))))
+    const color=mix(mix(mix(mix(snowy,heath,bare),vec3(.075,.095,.1),forest),white.mul(vec3(.87,.89,.93)),even),lane,paved)
+    // Lines of dye across the kickers' lips and round the bowl, as one has them to see the snow's shape by.
+    const dye=land.play.map(({kind,x,z,angle,wide})=>{
+      const q=p.sub(vec2(x,z)),u=q.dot(vec2(Math.cos(angle),Math.sin(angle))),v=q.dot(vec2(-Math.sin(angle),Math.cos(angle))).abs()
+      return smoothstep(.22,.1,kind==='bowl'?q.length().sub(wide/2).abs():u.add(.3).abs().max(v.sub(wide/2-.5)))
+    }).reduce((all,one)=>all.add(one))
+    return {color:mix(color,vec3(.06,.2,.62),dye.mul(noiseAt(p.mul(3)).mul(.35).add(.5))),slope}
+  }
+  const {color,slope}=surface()
   material.normalNode=cameraViewMatrix.mul(vec4(vec3(slope.x.negate(),1,slope.y.negate()).normalize(),0)).xyz.normalize()
-  // Rock shows on steep faces, and stones and heath where the wind keeps the tops clean.
-  const rough=noiseAt(p.mul(.09)).mul(.5).add(noiseAt(p.mul(.43)).mul(.3)).add(noiseAt(p.mul(2.1)).mul(.2)).add(noiseAt(p.mul(8.3)).sub(.5).mul(smoothstep(60,8,away)).mul(.34)).toVar()
-  const rock=smoothstep(.62,.95,steep.add(rough.sub(.5).mul(.55))),bare=smoothstep(.88,.97,rough.sub(.5).mul(.3).add(wind)).mul(.9)
-  const stone=mix(vec3(.105,.1,.098),vec3(.21,.2,.19),noiseAt(p.mul(1.7)).mul(.6).add(noiseAt(p.mul(11)).mul(.4))),heath=mix(vec3(.12,.095,.065),stone,noiseAt(p.mul(.7)))
-  // Far away the woods are a colour of the ground. The inventory finds a little of them on every top.
-  const speck=mix(noiseAt(p.mul(.19)),float(.5),smoothstep(300,1500,away)),forest=woods.sub(.13).max(0).mul(1.8).mul(smoothstep(120,900,away)).mul(speck.mul(.9).add(.55)).clamp(0,.86)
-  const snowy=mix(white.mul(mix(1,.95,wind)),stone,rock)
-  const lane=white.mul(mix(.62,.8,noiseAt(p.mul(vec2(1.7,.6)))))
-  material.colorNode=mix(mix(mix(mix(snowy,heath,bare),vec3(.075,.095,.1),forest),white.mul(vec3(.87,.89,.93)),even),lane,paved)
+  material.colorNode=color.mul(snow.marked())
+  const deep=surface(snow.slope)
   const mesh=new T.Mesh(geometry,material)
   // It leaves out what is out of view by itself.
   mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false
@@ -114,7 +127,10 @@ export function addFellLand(scene:T.Object3D,land:Land){
     else if(count<MOST){squares.setXYZ(count++,x,z,size)}
   }
   return {
-    mesh,height,lookAt,roadAt,packedAt,
+    mesh,
+    /** What the snow's squares wear here. */
+    snow:snow.clad(deep.color,deep.slope),
+    height,lookAt,roadAt,packedAt,
     update(camera:T.PerspectiveCamera){
       const {position:eye}=camera
       reach.value=graphics.view==='short'?1.7:2.6

@@ -14,6 +14,9 @@ export type Seat={hips:Point,wheel:Point}
 
 const RIM=.185
 export const HEAD=.93
+// How far the seat leans the trunk back, and how far out the shoulders are.
+const LEAN=.24
+export const SHOULDER=.183
 // The arm's bones and where its wrist is, as in models/driver.mjs, and in the hand from the wrist: the middle of the rim it grips, and the ear's end of the phone.
 const UPPER=.25,LOWER=.225,WRIST=-UPPER-LOWER,GRIP=new T.Vector3(-.03,-.093,0),EARPIECE=new T.Vector3(-.027,-.1235,-.0596)
 // The steering column's direction towards the driver, and up along the face of the wheel.
@@ -67,7 +70,7 @@ export function createDriver(ride:T.Group,{hips,wheel}:Seat){
   const grasp=(side:number,at:T.Vector3,inside:T.Vector3,fingers:T.Vector3,thumb:T.Vector3,pole:T.Vector3):Grasp=>{
     const y=fingers.clone().negate(),z=thumb.clone().negate(),hand=new T.Quaternion().setFromRotationMatrix(basis.makeBasis(y.clone().cross(z),y,z))
     const to=inside.clone().setX(inside.x*side).applyQuaternion(hand).negate().add(at)
-    return {to,hand,bones:reach(seat.clone().add(new T.Vector3(side*.1935,.437,.107)),to,pole,UPPER,LOWER)}
+    return {to,hand,bones:reach(seat.clone().add(new T.Vector3(side*SHOULDER,.437,.107)),to,pole,UPPER,LOWER)}
   }
   const steering=(side:number,turn:number)=>{
     const a=(side<0?2.75:.39)-turn,x=Math.cos(a),y=Math.sin(a),along=(u:number,v:number)=>new T.Vector3(u,0,0).addScaledVector(upright,v)
@@ -114,8 +117,8 @@ export function createDriver(ride:T.Group,{hips,wheel}:Seat){
     return made
   }
   const seasons=(['winter','summer'] as const).map(season=>{
-    const cold=season==='winter',clothes=new T.Group(),hat=cold?['beanie','tufts'] as const:['hair'] as const
-    mesh(mergeGeometries((cold?['coat','trousers'] as const:['shirt','jeans'] as const).map(name=>driverPart(name).translate(...hips))),clothes)
+    const cold=season==='winter',clothes=new T.Group(),hat=cold?['beanie'] as const:['hair'] as const
+    mesh(mergeGeometries((cold?['coat','trousers'] as const:['shirt','jeans'] as const).map((name,i)=>driverPart(name).rotateX(i?0:LEAN).translate(...hips))),clothes)
     // The arms come first, as only they are sent to the GPU again.
     const sleeved=(name:'grip'|'hold',left:boolean)=>sleevedArm(name,cold,left)
     const whole=(face:'calm'|'caught',arms:T.BufferGeometry[])=>{

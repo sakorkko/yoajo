@@ -242,11 +242,9 @@ export function trials(scene:T.Scene,panel:RunPanel,begin:(x:number,z:number,rev
   el('trialStart').onclick=()=>start()
   el('replay').onclick=()=>start(true)
   el('replayOld').onclick=()=>start(true,'.old')
-  share.onclick=async()=>{
+  share.onclick=()=>{
     const text=(id:string)=>el(id).textContent!
-    const outcome=await copyPicture(card.draw({route:route.name,time:text('trialTime'),result:text('trialBest'),ride:label()}))
-    const words=share.querySelector('span')!
-    put(words,outcome);setTimeout(()=>put(words,'share'),1500)
+    copyPicture(card.draw({route:route.name,time:text('trialTime'),result:text('trialBest'),ride:label()}),share.querySelector('span')!)
   }
   return {
     // Best times are kept per ride, so switching rides ends a run.

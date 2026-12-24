@@ -58,6 +58,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
 <symbol id="i-brake" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 8.500v7M15.5 8.500v7"/></symbol>
 <symbol id="i-gas" viewBox="0 0 24 24"><path d="M7 13.500l5-5 5 5M7 18.500l5-5 5 5"/></symbol>
 <symbol id="i-steer" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol>
+<symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a5.5 5.5 0 0 1 5.5-5.5h2a5.5 5.5 0 0 1 5.5 5.5v1M15.5 4.800a3.5 3.5 0 0 1 0 6.400M18 14a5.5 5.5 0 0 1 3.5 5v1"/></symbol>
 <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
 <symbol id="i-graphics" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 20.500h7M7 13l3-3.5 2.5 2.5 1.5-1.5 3 2.5"/></symbol>
 <symbol id="i-race" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.500v4l2.5 1.500M9.5 3h5M12 3v3"/></symbol>
@@ -112,11 +113,13 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
       <p class="finding"></p>
     </div>
     <div id="dock">
+      <button id="toCompany" data-panel="company" aria-expanded="false" hidden><svg><use href="#i-people"/></svg><span data-i18n="company">Yhdessä</span><b></b></button>
       <button data-panel="settings" aria-expanded="false"><svg><use href="#i-settings"/></svg><span data-i18n="settings">Asetukset</span></button>
       <button id="toGraphics"><svg><use href="#i-graphics"/></svg><span data-i18n="graphics">Grafiikka</span></button>
       <button data-panel="race" aria-expanded="false"><svg><use href="#i-race"/></svg><span data-i18n="runs">Tehtävät</span></button>
       <button data-panel="info" aria-expanded="false"><svg><use href="#i-info"/></svg><span data-i18n="info">Tietoja</span></button>
     </div>
+    <section id="company" class="panel" hidden></section>
     <section id="settings" class="panel" hidden>
       <fieldset id="handling" class="row" aria-label="Ajotuntuma" data-i18n-aria="handling"><span><span data-i18n="handling">Ajotuntuma</span><small data-i18n="handlingNote">Autoille ja kelkoille erikseen, kelkoissa oletuksena Pro</small></span><span class="choice"><label><input type="radio" name="handling"><span data-i18n="easy">Helppo</span></label><label><input type="radio" name="handling"><span data-i18n="pro">Pro</span></label></span></fieldset>
       <div class="tiles">

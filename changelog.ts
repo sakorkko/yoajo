@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-24.7'
+export const latest='2026-12-24.8'
 const updates:Update[]=[
+  {
+    fi:['24.12. Yhdessä ajoa ja seitsemän keikkaa','Aja yhdessä: tee valikosta huone ja lähetä linkki kavereille. Samaan maailmaan mahtuu kahdeksan','Seitsemän keikkaa, joilla uusi pelaaja ajaa itselleen lisää ajoneuvoja. Aiemmin pelanneilla pysyy kaikki, minkä he ovat jo saaneet','Moottorikelkoissa on enemmän potkua ja Pro-ajotuntuma valmiina. Lumesta pääsee irti keinuttamalla puolelta toiselle tai Irrota-napilla (Z)','Tuore lumi kimaltelee kuun, auringon ja lamppujen valossa','Uusi kuski, jolla on kunnon kädet ja puhelin','Kuvat kopioituvat leikepöydälle, eikä niitä enää tarvitse tallentaa tiedostoon'],
+    en:['24 Dec: Driving together and seven errands','Drive together: make a room in the menu and send your friends the link. Eight fit in the same world','Seven errands that win a new player more vehicles. Whoever has played before keeps all they had','The snowmobiles have more punch and start with Pro handling. Rock from side to side, or press Free it (Z), to get out of the snow','Fresh snow glitters in the light of the moon, the sun and lamps','A new driver with proper hands and a phone','Pictures are copied to the clipboard, with no file to save'],
+  },
   {
     fi:['24.12. Tasaisempi lataus','Latauspalkki etenee tasaisesti, ja jos lataus ei onnistu, ruutu kertoo syyn','Peli tekee puhelimessa vähemmän työtä ennen kuin pääsee ajamaan','Jokainen pelaaja saa arvotun rekisterikilven, joka pysyy samana kaikissa autoissa','Auton alla ei ole enää värillistä valoa'],
     en:['24 Dec: Steadier loading','The loading bar moves evenly, and if loading fails the screen says why','On a phone the game does less work before you can drive','Every player gets a number plate drawn by lot, the same one on all their cars','No more coloured light under the cars'],

@@ -238,19 +238,23 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #sky #weather{position:absolute}#sky>label:has(select){position:relative;inset:auto;border-radius:var(--round)}
 #sky svg{width:28px;height:28px;color:var(--accent)}#sky b{font-size:15px;font-weight:800;white-space:nowrap}
 .next label:not(:has(:checked)){visibility:hidden}
+#sky>:has(:disabled){opacity:.6}#sky :disabled{cursor:default}
 .next input{position:absolute;opacity:0}:is(.next,#sky label):has(:focus-visible){outline:2px solid white;outline-offset:2px}
 #weather{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}#weather option{background:#1b1e2a}
 #dock{right:var(--r);bottom:var(--b);width:var(--side);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:5px;border-radius:29px;background:var(--glass);box-shadow:var(--shade)}
 #dock button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:52px;border-radius:24px;background:none;font-size:var(--fine);font-weight:700;color:var(--dim)}
 #dock button svg{color:white}
 #dock button:hover{background:var(--soft)}
+/* How many drive together. */
+#dock b{position:absolute;top:2px;left:calc(50% + 7px);min-width:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--ink);font-size:12px;font-weight:800;line-height:18px}#dock b:empty{display:none}
+#dock [aria-expanded=true] b{background:var(--ink);color:white}
 #dock [aria-expanded=true],#dock [aria-expanded=true]:hover{background:var(--accent);color:var(--ink)}#dock [aria-expanded=true] svg{color:inherit}
 #cards>.panel{right:var(--r);bottom:calc(var(--b) + 62px + var(--gap));width:var(--side);max-height:calc(100dvh - var(--t) - var(--b) - 62px - 88px - 2*var(--gap));display:grid;align-content:start;gap:8px;padding:12px;border-radius:var(--round);background:var(--glass);box-shadow:var(--shade);transition:opacity .2s,transform .3s var(--out)}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;height:70px;padding:4px 2px;border-radius:20px;background:var(--soft);font-size:var(--fine);font-weight:700;line-height:1.1;text-align:center;transition:transform .15s,background .15s}
 .tile input{position:absolute;opacity:0}.tile:has(:focus-visible){outline:2px solid white;outline-offset:2px}
 .tile:is([aria-pressed=true],:has(:checked)){background:var(--accent);color:var(--ink)}
-.tile:disabled{opacity:.4;cursor:default}
+.tile:is(:disabled,:has(:disabled)){opacity:.4;cursor:default}
 #fs-hint{padding:10px 14px;border-radius:16px;background:var(--soft)}#fs-hint b{color:var(--accent)}
 #loudness{display:flex;gap:8px}
 #sound{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--accent)}#sound[aria-pressed=false]{color:var(--dim)}

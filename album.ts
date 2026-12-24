@@ -1,4 +1,4 @@
-import {download,stamp} from './card.js'
+import {copyPicture,png} from './card.js'
 import {apply} from './i18n.js'
 
 // The speed cameras' pictures: the last ones are kept in the browser and shown in the menu, newest first.
@@ -38,14 +38,22 @@ export function keepShots(changed:(shots:readonly Shot[])=>void){
   }
 }
 
+// The clipboard takes no JPEG.
+async function asPng(blob:Blob){
+  const image=await createImageBitmap(blob),canvas=document.createElement('canvas')
+  canvas.width=image.width;canvas.height=image.height
+  canvas.getContext('2d')!.drawImage(image,0,0)
+  return png(canvas)
+}
+
 /** Fills the menu's section with the pictures. What it returns shows a new one beside the road and keeps it. */
 export function createAlbum(){
   const el=(id:string)=>document.getElementById(id)!
   const section=el('shots'),list=section.querySelector('.panel')!,large=document.createElement('dialog'),urls=new Map<number,string>()
   large.id='shot'
-  large.innerHTML='<img alt=""><div><button data-i18n="save"></button><button data-i18n="remove"></button><button data-i18n="dismiss" autofocus></button></div>'
+  large.innerHTML='<img alt=""><div><button data-i18n="share"></button><button data-i18n="remove"></button><button data-i18n="dismiss" autofocus></button></div>'
   document.body.append(large);apply(large)
-  const picture=large.querySelector('img')!,[save,remove,close]=large.querySelectorAll('button')
+  const picture=large.querySelector('img')!,[copy,remove,close]=large.querySelectorAll('button')
   const src=({at,blob}:Shot)=>urls.get(at)??urls.set(at,URL.createObjectURL(blob)).get(at)!
   const album=keepShots(shots=>{
     section.hidden=!shots.length
@@ -56,7 +64,7 @@ export function createAlbum(){
       button.append(small)
       button.onclick=()=>{
         picture.src=src(shot)
-        save.onclick=()=>download(shot.blob,stamp(new Date(shot.at),'jpg'))
+        copy.onclick=()=>copyPicture(asPng(shot.blob),copy)
         remove.onclick=()=>{large.close();album.remove(shot.at)}
         large.showModal()
       }

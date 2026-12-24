@@ -1,0 +1,10 @@
+#company{grid-template-columns:1fr auto}
+#company>[hidden]{display:none}
+#company button{min-height:46px;padding:0 18px;border-radius:23px;font-weight:700}
+#company #together{background:var(--accent);color:var(--ink);font-size:16px;font-weight:800}#company:not(.in) #together{grid-column:1/-1}
+#company :is(input,ul,p){grid-column:1/-1}
+#company input{min-width:0;height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--soft);color:white;font:inherit;font-weight:700;user-select:text;-webkit-user-select:text}
+#company ul{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+#company li{padding:5px 12px;border-radius:16px;background:var(--soft);font-weight:700}
+#company li.me{color:var(--accent)}
+#company p{padding:0 6px;font-size:13px;color:var(--dim)}

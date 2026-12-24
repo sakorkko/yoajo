@@ -18,7 +18,7 @@ export enum Kit {always,winter,summer,pompom,longHair,backpack,vest,shorts,longs
 type Part={limb?:Limb,dye?:Dye,kit?:Kit,color?:number,axis?:[T.Vector3,T.Vector3]}
 // Joints in the figure's own space: how far out the limb hangs, the heights it turns and bends at, and how far back it hangs.
 type Joint=[x:number,top:number,bend:number,z:number]
-const person:Joint[]=[[0,.95,-9,0],[-.092,.9,.48,0],[.092,.9,.48,0],[-.215,1.4,1.13,0],[.215,1.4,1.13,0],[0,1.5,-9,0]]
+const person:Joint[]=[[0,.95,-9,0],[-.092,.9,.48,0],[.092,.9,.48,0],[-.19,1.4,1.13,0],[.19,1.4,1.13,0],[0,1.5,-9,0]]
 const dog:Joint[]=[[0,.4,-9,0],[-.075,.36,.19,-.2],[.075,.36,.19,-.2],[-.075,.36,.19,.2],[.075,.36,.19,.2],[0,.46,-9,-.24]]
 
 // Leaves out what is worn in the `other` season.
@@ -46,12 +46,12 @@ function builder(joints:Joint[],...other:Kit[]){
 }
 const ball=(r:number,x:number,y:number,z:number,sx=1,sy=1,sz=1,detail=10)=>new T.SphereGeometry(r,detail,Math.ceil(detail*.7)).scale(sx,sy,sz).translate(x,y,z)
 const box=(w:number,h:number,d:number,x:number,y:number,z:number)=>new T.BoxGeometry(w,h,d).translate(x,y,z)
-// A part of the player's figure, whose colours tint the skin, but not the whites of the eyes.
-function sculpted(name:'head'|'palm',left=false){
+// A part of models/driver.mjs, whose colours tint the dye, but not the eyes.
+function sculpted(name:'head'|'crop'|'chin'|'tee'|'parka'|'palm',dye:Dye,left=false){
   const g=driverPart(name,left),{color,pbr}=g.attributes,tan=new T.Color(0xdcab8b),tone=new Float32Array(color.count*4)
   for(let i=0;i<color.count;i++){
     const eye=pbr.getX(i)<.4
-    tone.set(eye?[color.getX(i),color.getY(i),color.getZ(i),Dye.plain]:[color.getX(i)/tan.r,color.getY(i)/tan.g,color.getZ(i)/tan.b,Dye.skin],i*4)
+    tone.set(eye?[color.getX(i),color.getY(i),color.getZ(i),Dye.plain]:[color.getX(i)/tan.r,color.getY(i)/tan.g,color.getZ(i)/tan.b,dye],i*4)
   }
   g.deleteAttribute('color').deleteAttribute('pbr').deleteAttribute('glow').setAttribute('tone',new T.BufferAttribute(tone,4))
   return g
@@ -63,21 +63,16 @@ const turned=(profile:[number,number][],x=0,z=0,depth=1,sides=12)=>new T.LatheGe
 export function figure(other:Kit){
   // Umbrellas are for the summer's rain.
   const {add,geometry}=builder(person,other,...other===Kit.summer?[Kit.umbrella]:[])
-  // Trunk: a quilted parka to mid-thigh, or a T-shirt over the hips.
-  const quilt=Array.from({length:19},(_,i):[number,number]=>{
-    const y=.72+i*.04,t=i/18
-    return [T.MathUtils.lerp(.208,.186,t)+(i%2?.007:-.004)-(t>.8?(t-.8)*.22:0)+.024*Math.max(0,1-t*3),y]
-  })
-  add(turned([[.19,.735],...quilt,[.095,1.475],[.07,1.5]],0,0,.76),{dye:Dye.coat,kit:Kit.winter})
+  // Trunk: a parka to mid-thigh, or a T-shirt over the hips. The hips of the sculpted parts are .95 m up.
+  add(sculpted('parka',Dye.coat).translate(0,.95,0),{kit:Kit.winter})
+  add(turned([[.19,.735],[.205,.74],[.2,.86],[.19,.98]],0,0,.76),{dye:Dye.coat,kit:Kit.winter})
   add(turned([[.238,.73],[.24,.75],[.237,.77]],0,0,.76),{dye:Dye.reflector,kit:Kit.winter})
   add(box(.022,.7,.014,0,1.1,-.152),{kit:Kit.winter,color:0x15171a})
   for(const s of [-1,1])add(box(.1,.018,.012,s*.105,.93,-.137),{kit:Kit.winter,color:0x15171a})
-  add(ball(.13,0,1.44,.085,1.1,.7,.7),{dye:Dye.coat,kit:Kit.winter})
   add(new T.TorusGeometry(.115,.032,6,14).rotateX(1.25).scale(1,1,.95).translate(0,1.475,.025),{kit:Kit.fur,color:0xb39c7c})
   add(new T.TorusGeometry(.082,.036,6,12).rotateX(Math.PI/2).translate(0,1.475,-.008),{dye:Dye.hat,kit:Kit.winter})
-  add(turned([[.187,.83],[.189,.85],[.177,1],[.17,1.15],[.18,1.3],[.168,1.4],[.1,1.465],[.06,1.475]],0,0,.75),{dye:Dye.coat,kit:Kit.summer})
-  add(turned([[.056,1.44],[.052,1.54]],0,.008,1,8),{dye:Dye.skin})
-  add(turned([[.03,.8],[.15,.83],[.162,.9],[.155,1]],0,0,.72),{dye:Dye.trousers})
+  add(sculpted('tee',Dye.coat).translate(0,.95,0),{kit:Kit.summer})
+  add(turned([[.03,.8],[.145,.83],[.153,.9],[.14,.97]],0,0,.64),{dye:Dye.trousers})
   add(turned([[.219,.95],[.216,1.02],[.21,1.2],[.204,1.34],[.155,1.44]],0,0,.79),{kit:Kit.vest,color:0xd9f000})
   for(const y of [1.03,1.17])add(turned([[.221,y],[.219,y+.045]],0,0,.79),{dye:Dye.reflector,kit:Kit.vest})
   add(box(.27,.36,.13,0,1.2,.2),{kit:Kit.backpack,color:0x2d4a63});add(box(.21,.16,.05,0,1.12,.285),{kit:Kit.backpack,color:0x23394d})
@@ -86,16 +81,17 @@ export function figure(other:Kit){
   add(new T.CylinderGeometry(.032,.032,.008,8).rotateZ(Math.PI/2).translate(.248,.8,-.02),{dye:Dye.reflector,kit:Kit.winter})
   // Head, with hair that shows below a beanie.
   const head=Limb.head
-  add(sculpted('head').scale(1.15,1.08,1.1).translate(0,1.63,.004),{limb:head,dye:Dye.skin})
-  add(ball(.075,0,1.556,-.03,.92,.72,.98),{limb:head,dye:Dye.hair,kit:Kit.beard})
-  add(new T.SphereGeometry(.114,12,7,0,6.29,0,1.62).scale(.94,1.14,1.04).rotateX(.42).translate(0,1.64,.008),{limb:head,dye:Dye.hair,kit:Kit.summer})
+  add(sculpted('head',Dye.skin).scale(1.12,1.08,1.1).translate(0,1.63,.004),{limb:head})
+  add(sculpted('chin',Dye.hair).scale(1.12,1.08,1.1).translate(0,1.63,.004),{limb:head,kit:Kit.beard})
+  for(const s of [-1,1])add(box(.026,.006,.008,s*.034,1.66,-.081),{limb:head,dye:Dye.hair})
+  add(sculpted('crop',Dye.hair).scale(1.12,1.08,1.1).translate(0,1.63,.004),{limb:head,kit:Kit.summer})
   add(ball(.105,0,1.56,.045,1,1.35,.62),{limb:head,dye:Dye.hair,kit:Kit.longHair})
   add(turned([[.112,1.665],[.119,1.672],[.119,1.715],[.112,1.722]],0,.004,1.06),{limb:head,dye:Dye.hat,kit:Kit.winter,color:0xb8b8b8})
   add(turned([[.112,1.72],[.108,1.752],[.09,1.785],[.056,1.812],[0,1.822]],0,.004,1.06),{limb:head,dye:Dye.hat,kit:Kit.winter})
   add(turned([[.1125,1.728],[.1115,1.742]],0,.004,1.06),{limb:head,kit:Kit.pompom,color:0xf2efe6})
   add(ball(.038,0,1.848,.004,1,1,1,8),{limb:head,kit:Kit.pompom,color:0xf2efe6})
   for(const s of [-1,1]){
-    const leg=s<0?Limb.legL:Limb.legR,arm=s<0?Limb.armL:Limb.armR,lx=s*.092,ax=s*.215
+    const leg=s<0?Limb.legL:Limb.legR,arm=s<0?Limb.armL:Limb.armR,lx=s*.092,ax=s*.19
     const shape=(k:number,to:number,from=.1)=>([[.05,.1],[.054,.2],[.062,.34],[.06,.43],[.062,.48],[.067,.53],[.078,.7],[.082,.82],[.07,.9]] as [number,number][]).filter(([,y])=>y>=from&&y<=to).map(([r,y]):[number,number]=>[r*k,y])
     add(turned(shape(1.06,1),lx,0,1,9),{limb:leg,dye:Dye.trousers,kit:Kit.longs})
     add(turned([[.074,.5],...shape(1.2,1,.53)],lx,0,1,9),{limb:leg,dye:Dye.trousers,kit:Kit.shorts})
@@ -107,21 +103,22 @@ export function figure(other:Kit){
     add(ball(.053,lx,.055,-.045,.86,.9,2),{limb:leg,kit:Kit.summer,color:0x3a4450})
     add(box(.088,.024,.24,lx,.012,-.04),{limb:leg,kit:Kit.summer,color:0xe8e8e4})
     add(turned([[.068,.29],[.069,.325]],lx,0,1,9),{limb:leg,dye:Dye.reflector,kit:Kit.winter})
-    add(turned([[.02,1.462],[.05,1.45],[.068,1.41],[.068,1.34],[.06,1.24],[.058,1.17],[.059,1.13],[.057,1.09],[.052,.98],[.055,.9]].reverse() as [number,number][],ax,0,1,9),{limb:arm,dye:Dye.coat,kit:Kit.winter})
+    add(turned([[0,1.47],[.05,1.45],[.069,1.4],[.066,1.28],[.062,1.17],[.06,1.13],[.058,1.09],[.054,.98],[.054,.9]].reverse() as [number,number][],ax,0,1,9),{limb:arm,dye:Dye.coat,kit:Kit.winter})
     add(turned([[.06,.96],[.061,.99]],ax,0,1,9),{limb:arm,dye:Dye.reflector,kit:Kit.winter})
     add(turned([[.046,.8],[.052,.86],[.047,.915]],ax,-.006,1.15,8),{limb:arm,kit:Kit.winter,color:0x26282c})
     add(ball(.047,ax,.825,-.012,.8,1.35,1.1,8),{limb:arm,kit:Kit.winter,color:0x26282c})
     add(ball(.021,ax-s*.02,.86,-.055,.9,1.7,.9,6),{limb:arm,kit:Kit.winter,color:0x26282c})
-    add(turned([[.056,1.18],[.06,1.3],[.062,1.38],[.046,1.43],[.015,1.45]],ax-s*.028,0,1,9),{limb:arm,dye:Dye.coat,kit:Kit.summer})
-    add(turned([[.026,.87],[.034,.98],[.038,1.08],[.037,1.13],[.041,1.2],[.044,1.3]],ax-s*.028,0,1,8),{limb:arm,dye:Dye.skin,kit:Kit.summer})
-    add(sculpted('palm',s<0).translate(ax-s*.028,1.355,-.002),{limb:arm,dye:Dye.skin,kit:Kit.summer})
+    add(turned([[.058,1.2],[.056,1.3],[.052,1.4],[.036,1.436],[0,1.45]],ax,0,1,9),{limb:arm,dye:Dye.coat,kit:Kit.summer})
+    add(turned([[.026,.87],[.034,.98],[.038,1.08],[.037,1.13],[.041,1.2],[.044,1.3]],ax,0,1,8),{limb:arm,dye:Dye.skin,kit:Kit.summer})
+    add(sculpted('palm',Dye.skin,s<0).translate(ax,1.355,-.002),{limb:arm,kit:Kit.summer})
   }
   add(box(.09,.3,.26,-.225,.62,-.01),{limb:Limb.armL,kit:Kit.bag,color:0xe8b414});add(box(.012,.12,.1,-.225,.8,-.01),{limb:Limb.armL,kit:Kit.bag,color:0xe8b414})
   // A hood over hair or hat. In summer it comes with a light raincoat that covers the arms.
   add(new T.SphereGeometry(.138,14,9,0,6.29,0,1.95).scale(.96,1.2,1.06).rotateX(.62).translate(0,1.64,.016),{limb:head,dye:Dye.coat,kit:Kit.hood})
   if(other===Kit.winter){
-    add(turned([[.226,.68],[.228,.7],[.205,1],[.196,1.15],[.2,1.3],[.186,1.41],[.12,1.475],[.075,1.51]],0,0,.79),{dye:Dye.coat,kit:Kit.hood})
-    for(const s of [-1,1])add(turned([[.044,.86],[.047,.98],[.05,1.08],[.05,1.13],[.055,1.2],[.066,1.34],[.064,1.4],[.046,1.45],[.015,1.47]],s*.187,0,1,9),{limb:s<0?Limb.armL:Limb.armR,dye:Dye.coat,kit:Kit.hood})
+    add(turned([[.215,.68],[.217,.7],[.19,1],[.165,1.04]],0,0,.76),{dye:Dye.coat,kit:Kit.hood})
+    add(sculpted('parka',Dye.coat).translate(0,.95,0),{kit:Kit.hood})
+    for(const s of [-1,1])add(turned([[.044,.86],[.047,.98],[.05,1.08],[.05,1.13],[.056,1.2],[.066,1.34],[.069,1.4],[.05,1.45],[0,1.47]],s*.19,0,1,9),{limb:s<0?Limb.armL:Limb.armR,dye:Dye.coat,kit:Kit.hood})
     // The umbrella rests back over the shoulder from the right hand.
     const held=(g:T.BufferGeometry)=>g.rotateX(.2).rotateZ(.15).translate(.2,1.24,-.33),[foot,tip]=[0,1].map(y=>new T.Vector3(0,y,0).applyEuler(new T.Euler(.2,0,0)).applyAxisAngle(new T.Vector3(0,0,1),.15).add(new T.Vector3(.2,1.24,-.33)))
     const ribs=[[.53,.65],[.46,.755],[.33,.85],[.17,.905],[0,.925]] as [number,number][]

@@ -1,17 +1,18 @@
 import {time as hour} from './daytime.js'
-import {t} from './i18n.js'
+import {put,t} from './i18n.js'
 import {winter} from './season.js'
 
 const [W,H]=[1280,720]
-export const stamp=(d=new Date(),kind='png')=>{
-  const p=(n:number)=>String(n).padStart(2,'0')
-  return `yoajo-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${kind}`
+const stamp=()=>{
+  const d=new Date(),p=(n:number)=>String(n).padStart(2,'0')
+  return `yoajo-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`
 }
-export function download(blob:Blob,name:string){
+function download(blob:Blob){
   const url=URL.createObjectURL(blob),a=document.createElement('a')
-  a.href=url;a.download=name;a.click()
+  a.href=url;a.download=stamp();a.click()
   setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
+export const png=(canvas:HTMLCanvasElement)=>new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('No picture')),'image/png'))
 
 /** The picture of a finished time trial that players post elsewhere: the view at the finish with the time on it. */
 export function createCard(){
@@ -44,18 +45,22 @@ export function createCard(){
       c.font='900 54px Nunito';c.fillStyle='#ffffff';c.fillText('Yöajo',W-x,H-68)
       c.font='600 24px Nunito';c.fillStyle='#bdcada';c.fillText(location.host+location.pathname.replace(/\/$/,''),W-x,H-30)
       c.textAlign='left'
-      return new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('No picture')),'image/png'))
+      return png(canvas)
     },
   }
 }
-/** Puts a picture on the clipboard, or downloads it where the browser won't. Call it straight from a click. */
-export async function copyPicture(picture:Promise<Blob>){
+const resets=new WeakMap<HTMLElement,number>()
+/** Puts a picture on the clipboard, or downloads it where the browser won't, and tells how it went for a moment in `words`, which else read `share`. Call it straight from a click. */
+export async function copyPicture(picture:Promise<Blob>,words:HTMLElement){
+  const tell=(key:'copied'|'saved'|'error')=>{
+    put(words,key);clearTimeout(resets.get(words))
+    resets.set(words,window.setTimeout(()=>put(words,'share'),1500))
+  }
   try{
     // Safari takes the promise itself, but no picture made after a wait.
     await navigator.clipboard.write([new ClipboardItem({'image/png':picture})])
-    return 'copied'
+    tell('copied')
   }catch{
-    download(await picture,stamp())
-    return 'saved'
+    await picture.then(blob=>{download(blob);tell('saved')},()=>tell('error'))
   }
 }

@@ -29,7 +29,7 @@ export const settings={
     apply({plants},choice){plants.group.visible=choice!=='off';plants.grow(choice==='full')},
   }),
   view:setting({
-    name:'sight',weight:'moderate',choices:{short:'short',full:'long'},potato:'short',low:'short',medium:'full',high:'full',
+    name:'sight',weight:'moderate',choices:{near:'nearby',short:'short',full:'long'},potato:'near',low:'short',medium:'full',high:'full',
     apply({camera}){camera.far=sight();camera.updateProjectionMatrix()},
   }),
   glow:setting({name:'glow',weight:'slight',choices:{off:'off',on:'on'},potato:'off',low:'off',medium:'on',high:'on'}),
@@ -57,7 +57,7 @@ export const graphics=choicesOf('high')
 /** The preset that the choices make up, or none once the player has changed one. */
 export const preset=()=>presets.find(p=>names.every(name=>graphics[name]===settings[name][p]))
 /** How many metres one sees. */
-export const sight=()=>graphics.view==='short'?280:430
+export const sight=()=>({near:160,short:280,full:430})[graphics.view]
 /** How large to draw the scene that FSR enlarges, as a part of the canvas's width and height. */
 export const scale=()=>({off:1,ultra:.77,quality:.67,balanced:.59,performance:.5,potato:.1})[graphics.fsr]
 const holds=(name:SettingName,choice:unknown)=>typeof choice==='string'&&choice in settings[name].choices

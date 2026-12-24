@@ -104,7 +104,7 @@ export const surfaced=Fn(([base]:[T.Node<'vec3'>])=>{
     const under=size.y.sub(p.y).max(0),runs=smoothstep(.55,.95,streak).mul(exp(under.mul(-.8))).mul(step(size.y,10)).mul(.55)
     const splash=smoothstep(1,0,p.y).mul(wide.mul(.5).add(grit.mul(.3)).add(.1))
     color.assign(mix(color,vec3(.09,.07,.05).add(color.mul(.25)),max(runs,splash.mul(.85)).mul(wall)))
-    const lichen=smoothstep(.55,.9,wide.mul(.65).add(grit.mul(.35))).mul(float(is('tiles','felt','concrete')).mul(.26)).mul(upturned)
+    const lichen=smoothstep(.55,.9,wide.mul(.65).add(grit.mul(.35))).mul(float(is('tiles','felt','concrete')).mul(.16)).mul(upturned)
     color.assign(mix(color,vec3(.27,.29,.22),lichen))
     finish.x.assign(finish.x.add(grit.sub(.5).mul(.16)).add(lichen.mul(.2)).clamp(.05,1))
     const unit=across.dot(across).max(up.dot(up)).max(1e-12).inverseSqrt()

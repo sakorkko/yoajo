@@ -161,6 +161,13 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `people.ts` builds the network of footways, kerbside paths and road edges that the townspeople walk, and moves them without a scene; `peopleModel.ts` draws them. A carriageway is crossed only on a link marked `cross`. A new zebra on a side road goes in `zebras` in `townProps.ts`, which both the paint and the walkers read.
 - Nobody is ever hurt: people leap clear, or tumble, get up and walk on, and they never slow a vehicle.
 
+## Animals on the roads
+
+- `animals.ts` brings the reindeer and moose without the scene: one herd at a time, 300 to 520 m ahead on the road the player drives, every few kilometres out of the town and none on the clock (`quiet`). `wild` says where they may be, and `findPlaces` favours moose where the sign A20.1 warns of them. `?poro` or `?hirvi` in the address brings that kind again and again.
+- No vehicle ever touches one: they notice it, walk or trot off, leap (`jump`) at the last moment, and `spare` moves whoever is still in the way. `animals.test.ts` drives cars through herds at all speeds; run it after changing a number there.
+- `models/animals.mjs` sculpts them with the tools of `driver.mjs`, and `animalModel.ts` moves them in the vertex stage. The joints stand in its `frames`, so a leg or neck that moves in the model moves there too. A hoof that is down stays where it is in the world and `reach` bends the leg to it, so give an animal a speed and a heading and never a gait. The fourth number of a colour tells fur, horn, collar and eye apart.
+- `models/reindeer.sculta` is left for the disco, Joulupukki's team and the herd on the fell.
+
 ## Secrets
 
 - `eggs.ts` runs the hidden extras, one module each, and says what they are given every frame; the tub (`bath.ts`) and the kick-sled and tractor rides are wired in `main.ts`, where getting on the tractor or the Lynx finds it. `secrets.ts` keeps which are found: call `find`, which only chimes (no messages on screen), and unlock with `whenFound`.

@@ -72,9 +72,10 @@ export function createSnowFx(scene: T.Scene) {
     // How deep it lies before the vehicle, which has not pressed that down yet.
     const [ax, az] = [p.x + dx * (nose + .5), p.z + dz * (nose + .5)]
     deep = T.MathUtils.damp(deep, ramp(depthAt(ax, az, p.y), .08, .5), 7, dt)
-    const landed = falling < -1.5 && !v.airborne ? -falling : 0
+    // Hard ground throws it back up at once.
+    const landed = falling < -1.5 && (!v.airborne || v.vy > 0) ? -falling : 0
     falling = v.airborne ? v.vy : 0
-    if (v.airborne) return
+    if (v.airborne && !landed) return
     const some = (rate: number) => Math.min(24, Math.floor(rate * dt + rand()))
     const fling = (x: number, y: number, z: number, ahead: number, up: number, right: number, life: number, size: number, alpha: number, heavy: number) => {
       const wx = p.x + x * c - z * s, wz = p.z + x * s + z * c
@@ -85,7 +86,7 @@ export function createSnowFx(scene: T.Scene) {
       fling(Math.cos(a) * ride.box.w * .8, .1, Math.sin(a) * nose * .8, speed * .4 - Math.sin(a) * out, (dust ? .8 : 1.4) + landed * .22 * rand(), Math.cos(a) * out,
         dust ? 1.8 + rand() : .7 + rand() * .4, dust ? .9 : .55, dust ? .22 : .6, dust ? .05 : .8)
     }
-    if (deep < .03) return
+    if (deep < .03 || v.airborne) return
     const quick = ramp(speed, 2, 18), spin = Math.max(v.spin, wheelspin(v)), churn = Math.min(1, spin / 13 + speed / 30 * (throttle ? 1 : .4))
     const front = contacts.slice(0, 2), driven = contacts.slice(2), share = (sled ? 1 : .7) / driven.length
     for (const [x, z, width] of driven) {

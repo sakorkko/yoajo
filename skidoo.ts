@@ -160,11 +160,12 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
     return groundHeight(point.x,point.z,v.pos.y)+snow(point.x,point.z,v.pos.y)-middle-(point.y-group.parent!.position.y)
   }
   // `heave` is how far the body has sunk on its springs, `sinking` how fast it does, and `rough` how much the ground has shaken it lately.
-  let heave=0,sinking=0,rough=0,vy=0,flew=false,stand=0,lean=0,tilt=0,deep=0,ends=[0,0]
+  let heave=0,sinking=0,rough=0,vy=0,dip=0,stand=0,lean=0,tilt=0,deep=0,ends=[0,0]
   const offsets=[0,0]
   function spring(v:Vehicle,dt:number){
-    const jolt=flew&&!v.airborne?Math.max(0,-vy)*.3:v.airborne||flew?0:clamp(v.vy-vy,-1.2,1.2)*.16
-    vy=v.vy;flew=v.airborne
+    // A landing, which `v.dip` tells of, or a bump under way.
+    const jolt=Math.max(0,v.dip-dip)*14+(v.airborne?0:clamp(v.vy-vy,-1.2,1.2)*.16)
+    vy=v.airborne?0:v.vy;dip=v.dip
     sinking+=jolt
     for(let t=dt;t>0;t-=1/120){
       const step=Math.min(t,1/120)
@@ -181,12 +182,11 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
       spring(v,dt)
       deep=damp(deep,v.airborne?0:smoothstep(loose,.08,.45),6,dt)
       lean=damp(lean,v.lean,9,dt)
-      tilt=damp(tilt,v.airborne?tilt*.6:v.steer*quick*.2*(1-.4*deep)+lean*(.08+.42*deep),10,dt)
-      // The attitude of the ground is on the group's parent, and here is what the sled does on top of it: it rears up over the
-      // idler, digs its tail in where the track spins in deep snow, and rolls onto one ski.
-      const reared=v.lift*.38,dug=deep*(.1*smoothstep(v.spin,1,12)+.05*smoothstep(v.sink,.1,.5))
-      group.rotation.set(reared+dug,0,-tilt)
-      group.position.y=back*Math.sin(reared)+.35*Math.sin(dug)+Math.abs(tilt)*.25*(1-.6*deep)-heave
+      tilt=damp(tilt,lean*(.2+.3*deep),10,dt)
+      // How the sled lies on the ground is on the group's parent. Here it only rears up over the idler and rolls onto one ski as the rider leans.
+      const reared=v.lift*.38
+      group.rotation.set(reared,0,-tilt)
+      group.position.y=back*Math.sin(reared)+Math.abs(tilt)*.25*(1-.6*deep)-heave
 
       group.updateWorldMatrix(true,false)
       const {x,z,y}=v.pos,ground=groundHeight(x,z,y),lies=ground+fallen(x,z,y)
@@ -216,7 +216,7 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
       tail.intensity=braking?7:1.4
 
       rider.visible=shown
-      stand=damp(stand,+(v.airborne||rough>.3||deep>.5&&speed>2.5||Math.abs(lean)>.3||v.lift>.3),4.5,dt)
+      stand=damp(stand,+(v.airborne||rough>.3||deep>.5&&speed>2.5||Math.abs(lean)>.45||v.lift>.3),4.5,dt)
       if(shown)pose(v,{bars,stand,lean,roll:tilt,heave})
 
       caked.value=winter?clamp(caked.value+dt*(deep*(quick*.16+Math.min(12,v.spin)*.02)-.012-Math.abs(sinking)*.35-(1-deep)*quick*.07),0,1):0

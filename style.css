@@ -166,7 +166,7 @@ a{color:inherit}
 #garage{position:fixed;max-height:95vh;overflow:auto;left:var(--pad);top:50%;transform:translateY(-50%);width:min(325px,36vw);backdrop-filter:blur(12px)}
 #rides{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:12px 0}
 #rides button{background:#1b2b42;color:white;padding:10px 0;font-weight:800;border-radius:6px}
-#tractor{grid-column:1/-1}
+#tractor,#worksled{grid-column:1/-1}
 #garage .locked{opacity:.45}
 #paint .locked::before{content:'?';font-weight:800;color:white;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000}
 #garage #finding{min-height:3.2em;margin:10px 0 0;font-size:13px}

@@ -54,7 +54,7 @@ import {addKuksa} from './kuksa.js'
 import {addSpeedCameras,speedCameras} from './speedCameras.js'
 import {createSpeedPicture} from './speedPicture.js'
 import {createAlbum} from './album.js'
-import {addPalju,paljuFlue} from './palju.js'
+import {addPalju,paljuFlue,paljuSled} from './palju.js'
 import {bath} from './bath.js'
 import {addEggs} from './eggs.js'
 import {ear,hush} from './eggSounds.js'
@@ -372,6 +372,7 @@ const builders:Record<GarageName,()=>Promise<RideModel>>={
   lynx:()=>buildSled('lynx',.381),
   potkuri:async()=>createPotkuri(models),
   tractor:async()=>createTractor(await loadCar('tractor') as T.Group,brakes),
+  worksled:()=>buildSled('parked-snowmobile',.5,paljuSled.paint),
 }
 const rideLoads=new Map<Parked,Promise<void>>(),compiled=new Set<RideName>()
 // Objects of the same kind share their pipelines.
@@ -730,6 +731,7 @@ async function takeOver(next:Parked){
   if(reachable(walker,v,everything)!==next)return
   const {pos:{x,y,z},angle,name}=next
   if(name==='tractor'||name==='lynx')find(name)
+  if(next.spot===paljuSled)find('worksled')
   current.leave(v.pos,v.angle)
   scene.attach(model.group)
   switchLamps(model.group,false)

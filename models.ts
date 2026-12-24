@@ -227,7 +227,7 @@ export function loadCar(name:CarName):Promise<Object3D>{
   }
   return p
 }
-const startCar=({coupe:'r32',w124:'w124',felicia:'felicia',skidoo:'skidoo',lynx:'lynx',tractor:'tractor'} as Partial<Record<GarageName,CarName>>)[ownRide()]
+const startCar=({coupe:'r32',w124:'w124',felicia:'felicia',skidoo:'skidoo',lynx:'lynx',tractor:'tractor',worksled:'parked-snowmobile'} as Partial<Record<GarageName,CarName>>)[ownRide()]
 if(startCar)void loadCar(startCar)
 // These stay as they are: vehicles, and what is towed.
 const vehicles=[

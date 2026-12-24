@@ -16,7 +16,7 @@ const short=(value:string)=>value.length<2000
 // Every key that moves, and what its value has to be, since the game reads its own storage without a doubt. New keys that are the player's belong here.
 const KEYS:[RegExp,(value:string)=>boolean][]=[
   [/^mode$/,value=>value==='free'||value==='story'],
-  [/^(story\.)?(secrets|ride|green|paint(\.[\w.-]+)?)$/,short],
+  [/^(story\.)?(secrets|ride|green|roof|paint(\.[\w.-]+)?)$/,short],
   [/^(story\.)?place$/,value=>{const place=json(value);return !!place&&['x','y','z','angle'].every(name=>number(place[name]))}],
   [/^(best|drift)\.[\w.-]+$/,value=>Number(value)>0&&Number.isFinite(Number(value))],
   [/^ghost\.[\w.-]+$/,value=>!!json(value)],

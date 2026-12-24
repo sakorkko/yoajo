@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.2'
+export const latest='2026-12-25.3'
 const updates:Update[]=[
+  {
+    fi:['25.12. Viisi uutta tehtävää','Tarinassa on viisi uutta tehtävää: koulukyyti, heinäkuorma, naapuri ojassa, yövuoron kahvit ja yllätysjuhlat. Palkintoina on uusia värejä ja jotain katolle','Poliisiauto ei enää aja takaa-ajossa päin mustaa pakettiautoa'],
+    en:['25 Dec: Five new errands','The story has five new errands: a school run, a load of hay, a neighbour in the ditch, coffee for the night shift and a surprise party. They win you new paints and something for the roof','A police car in a chase no longer drives into the black van'],
+  },
   {
     fi:['25.12. Kilpa-ajoja verkossa ja peliohjain','Verkossa voi ajaa kilpaa aika-ajojen radoilla ja leikkiä rosvoa ja poliisia: haasta muut valikon kohdasta Verkossa','Kukaan ei enää aloita toisen auton sisältä','Peliä voi pelata Xbox- ja PlayStation-ohjaimella, myös valikoissa. Kytke ohjain ja paina jotain nappia'],
     en:['25 Dec: Online races and gamepads','Online you can race on the courses of the time trials and play cops and robbers: challenge the others under Online in the menu','Nobody starts inside another car any more','Play with an Xbox or PlayStation controller, menus included. Connect it and press any button'],

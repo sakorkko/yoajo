@@ -1,8 +1,8 @@
 import * as T from 'three/webgpu'
 import type {Vehicle} from './driving.js'
-import {errands} from './errandPlaces.js'
-import {begin,due,EGGS,step,suits,type Errand,type Lost,type Run,type Seen} from './errands.js'
-import {lang,put,type Key} from './i18n.js'
+import {ditch,errands} from './errandPlaces.js'
+import {begin,due,EGGS,leaving,step,suits,type Errand,type Lost,type Run,type Seen} from './errands.js'
+import {lang,put,t,type Key} from './i18n.js'
 import type {RideModel} from './rideModel.js'
 import {score} from './results.js'
 import type {GarageName,Input,RideName} from './rides.js'
@@ -12,10 +12,13 @@ import {winter} from './season.js'
 import {find,has} from './secrets.js'
 import {at as byTub,tub} from './palju.js'
 import {speedCameras} from './speedCameras.js'
+import {hay,letGo,strand,wreck} from './rope.js'
 import {snowTop} from './snowpack.js'
 import {paint} from './stage.js'
 import {groundHeight} from './surfaces.js'
+import {time as now} from './daytime.js'
 import {cut,filming} from './timelapse.js'
+import {towing} from './trailers.js'
 import {lightBeam} from './trials.js'
 
 // Runs the errands in the game: the ring of light at the open one's start, the panel, the marks on the way and the menu.
@@ -31,20 +34,28 @@ type Page={
   pro():boolean
   /** Puts the ride, repaired, exactly there, with the menu closed. */
   pose(at:Errand['start']):void
-  toWinter():void
+  toWinter(night:boolean):void
+  /** Holds a weather over the player's until it is called without one. */
+  weather(kind?:Errand['weather']):void
+  /** Hangs the trailer of hay on the tractor. */
+  hitch():void
+  /** Sends so many police cars after the player, or calls them off. */
+  police(cars:number):void
   /** The eggs in the basket of the ride one has, seen from above the rim until `giveBack`. */
   eggs():RideModel['eggs']
   /** Switches traffic on, whatever the player has chosen, with a car to follow that passes a place as the countdown ends. */
   tail(x:number,z:number):Tail
 }
-const RING=3.6,LATE:Partial<Record<Errand['id'],Key>>={errand1:'errand1:late',errand7:'errand7:late'}
+const RING=3.6,WHY=['errand1:late','errand7:late','errand8:late','errand9:late','errand10:late','errand11:late','errand12:late','errand12:away'] as const satisfies Key[]
 // How long a win stays in the panel, in seconds.
 const STAYS=15
-const reason=(errand:Errand,why:Lost):Key=>why==='late'&&LATE[errand.id]||`lost:${why}`
+// When the school bus sets out, in seconds of the day.
+const MORNING=7*3600+40*60+25
+const reason=(errand:Errand,why:Lost):Key=>WHY.find(key=>key===`${errand.id}:${why}`)??`lost:${why}`
 const spaced=(n:number)=>n.toLocaleString('fi')
 
-/** `pack` is the twelve-pack that the first errand fetches and the last one brings to the sauna. */
-export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
+/** `pack` is the twelve-pack that the first errand fetches and the seventh brings to the sauna, and `props` draws whatever else belongs to a run. */
+export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,props:(dt:number,v:Vehicle,run?:Run)=>void,page:Page){
   const el=(id:string)=>document.getElementById(id)!
   // All of it is made now, hidden, so that nothing compiles on the road.
   const sheen=paint(4,64,(c,w,h)=>{
@@ -88,11 +99,15 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
       return again
     }))
   }
-  function release(){tail?.end();basket?.clear();tail=basket=undefined;goal.group.visible=false}
+  function release(){
+    if(run?.errand.weather)page.weather()
+    if(run?.errand.chase)page.police(0)
+    letGo();tail?.end();basket?.clear();tail=basket=undefined;goal.group.visible=false
+  }
   /** Takes the player to the start of an errand. `gentle` holds the countdown until they touch the gas. */
   async function start(errand:Errand,gentle=false){
     if(run&&run.errand!==errand)quit()
-    release();panel.take(runner);panel.box.className='errand';cut()
+    release();panel.take(runner);panel.box.className=errand.leaves?'errand timed':'errand';cut()
     const mine=++turn,pose=()=>{page.pose(errand.start);home=undefined}
     run=begin(errand,winter||!!errand.season,page.pro());state='fetching';time=-3;shot=0;patient=gentle;armed=false
     put(panel.name,errand.id)
@@ -106,7 +121,10 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
       page.lend(errand.lends);pose()
     }
     // The film plays from here, and the new season may have moved the ride.
-    if(errand.season&&!winter){page.toWinter();pose()}
+    if(errand.season&&(!winter||errand.night&&now!=='night')){page.toWinter(!!errand.night);pose()}
+    page.weather(errand.weather)
+    strand(errand.pulls==='car'?ditch:undefined)
+    if(errand.pulls==='hay')page.hitch()
     if(errand.eggs){
       const eggs=page.eggs()
       try{await eggs?.load()}catch(error){console.error(error);if(mine===turn)quit();return}
@@ -118,7 +136,7 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
   }
   function quit(){
     turn++
-    release()
+    release();strand()
     run=undefined
     panel.free(runner)
     page.giveBack()
@@ -138,26 +156,31 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
   function target(from:{x:number,z:number}):{x:number,z:number}|undefined{
     if(!run||state==='over')return
     if(tail)return tail.car.mesh.position
-    const {stops,photo}=run.errand,far=(p:{x:number,z:number})=>Math.hypot(p.x-from.x,p.z-from.z)
+    const {stops,photo}=run.errand,left=run.next===due(run)&&load(run)
+    if(left)return left
+    const far=(p:{x:number,z:number})=>Math.hypot(p.x-from.x,p.z-from.z)
     if(photo)return speedCameras.reduce((a,b)=>far(b)<far(a)?b:a)
     const [x,z]=stops[run.next]??stops.at(-1)!
     return {x,z}
   }
-  // What is left of a clock. The first errand's is a time of day, which gets from 20.55 to 21.00 as the time runs out.
+  /** What has to be pulled, while it does not hang on the tractor. */
+  const load=({errand:{pulls}}:Run)=>pulls==='car'?wreck.rope?undefined:wreck.pos:pulls&&towing()!==hay()?hay().pos:undefined
+  const two=(n:number)=>String(n).padStart(2,'0'),daily=(s:number)=>[Math.floor(s/3600),two(Math.floor(s/60%60)),two(Math.floor(s%60))].join(lang==='fi'?'.':':')
+  // What is left of a clock. The first errand's is a time of day, which gets from 20.55 to 21.00 as the time runs out, and so is the school bus's.
   function clock({errand,limit,time,kmh}:Run){
+    if(errand.leaves)return daily(MORNING+time)
     if(!limit)return kmh+' km/h'
-    const left=Math.ceil(Math.max(0,limit-time)),now=20*3600+55*60+Math.floor(300*Math.min(1,time/limit)),two=(n:number)=>String(n).padStart(2,'0')
-    if(errand.id!=='errand1')return Math.floor(left/60)+':'+two(left%60)
-    return [now/3600,now/60%60,now%60].map(n=>two(Math.floor(n))).join(lang==='fi'?'.':':')
+    const left=Math.ceil(Math.max(0,limit-time))
+    return errand.id==='errand1'?daily(20*3600+55*60+300*Math.min(1,time/limit)):Math.floor(left/60)+':'+two(left%60)
   }
   function count(r:Run,left:number,gap:number,pot:number){
-    const {errand:{eggs,points,photo,stops}}=r,halts=stops.filter(stop=>stop[2])
-    return eggs?`${left}/${EGGS}`:points?`${spaced(r.points+pot)}/${spaced(points)}`:tail?Math.round(gap)+' m':
-      photo?shot?shot+' km/h':'':halts.length?`${stops.slice(0,r.next).filter(stop=>stop[2]).length}/${halts.length}`:''
+    const {errand:{eggs,points,photo,stops,soft,chase}}=r,at=leaving(r),halts=stops.filter(stop=>stop[2])
+    return at?t('leaves',daily(MORNING+at)):eggs?`${left}/${EGGS}`:points?`${spaced(r.points+pot)}/${spaced(points)}`:tail||chase&&gap<1e3?Math.round(gap)+' m':soft==='coffee'?Math.round(r.bar*100)+' %':
+      photo?shot?shot+' km/h':'':halts.length>1?`${stops.slice(0,r.next).filter(stop=>stop[2]).length}/${halts.length}`:''
   }
   /** The pack waits in the first errand's goal, at the last one's start until it is under way, and by the tub once that is won. */
   function lay({pos:{x,z}}:Vehicle){
-    const [first,last]=[errands[0],errands.at(-1)!],on=busy()?run!.errand:undefined
+    const [first,last]=[errands[0],errands[6]],on=busy()?run!.errand:undefined
     const [shop]=first.stops.slice(-1),[a,b,angle]=last.start
     const at=on===first?[shop[0],shop[1]]:(on??open())===last&&(!on||state!=='on')?[a+2.3*Math.cos(angle),b+2.3*Math.sin(angle)]:has(last.id)&&on!==last?[tubX,tubZ]:undefined
     pack.visible=!!at&&Math.hypot(at[0]-x,at[1]-z)<150
@@ -186,9 +209,9 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
     /** The open errand's name, for the street line, when one is near its ring. */
     near({x,z}:{x:number,z:number}):Key|undefined{const next=busy()?undefined:open();return next&&Math.hypot(x-next.start[0],z-next.start[1])<25?next.id:undefined},
     /** Call it once a frame after the vehicle has moved. */
-    update(dt:number,v:Vehicle,cam:T.Camera,input:Input,foot:boolean,seen:Omit<Seen,'eggs'|'gap'|'touched'>){
+    update(dt:number,v:Vehicle,cam:T.Camera,input:Input,foot:boolean,seen:Omit<Seen,'eggs'|'touched'|'hooked'>){
       pulse+=dt
-      guard(dt,v,foot);lay(v)
+      guard(dt,v,foot);lay(v);props(dt,v,run)
       if(!run)return
       if(state==='over'){
         if((time+=dt)>STAYS&&won)quit()
@@ -199,7 +222,12 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
       if(state!=='on'){
         hold(v,home??={pos:v.pos.clone(),angle:v.angle})
         if(input.gas)patient=false
-        if(state==='counting'&&!patient&&!filming()&&(time+=dt)>=0){state='on';panel.note.hidden=true;put(panel.line,`${run.errand.id}:goal`)}
+        if(state==='counting'&&!patient&&!filming()&&(time+=dt)>=0){
+          state='on';panel.note.hidden=true;put(panel.line,`${run.errand.id}:goal`)
+          // The snow has fallen by now.
+          if(wreck.there)strand(ditch)
+          if(run.errand.chase)page.police(run.errand.chase)
+        }
         panel.counting(time,time>-3&&time<=.8)
       }else{
         time+=dt
@@ -207,17 +235,17 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
       }
       // Whoever turns the world to summer has given up the ice.
       if(state==='on'&&run.errand.season&&!winter){quit();return}
-      const at=target(v.pos)!,gap=tail?Math.hypot(at.x-v.pos.x,at.z-v.pos.z):0
-      const left=basket?.left()??EGGS,end=state==='on'&&step(run,dt,{...seen,eggs:left,gap,touched:!!tail?.touched()})
+      const at=target(v.pos)!,gap=tail?Math.hypot(at.x-v.pos.x,at.z-v.pos.z):seen.gap
+      const left=basket?.left()??EGGS,end=state==='on'&&step(run,dt,{...seen,eggs:left,gap,touched:!!tail?.touched(),hooked:!load(run)})
       shot=Math.max(shot,seen.flash)
       panel.clock.textContent=clock(run);panel.count.textContent=count(run,left,gap,seen.pot)
       if(end){finish(run,end);return}
       // The arrow points at the next turn, and the distance is to where one has to get.
       const {stops}=run.errand,to=due(run)
       panel.aim(v,cam,at,undefined,run.errand.photo?0:stops.slice(run.next,to).reduce((sum,[x,z],i)=>sum+Math.hypot(stops[run!.next+i+1][0]-x,stops[run!.next+i+1][1]-z),0))
-      panel.bar.hidden=!tail;panel.bar.style.setProperty('--left',run.bar.toFixed(3))
+      panel.bar.hidden=!tail&&!run.errand.soft;panel.bar.style.setProperty('--left',run.bar.toFixed(3))
       // Only what has to be reached is marked in the world: the next halt or the goal. The traffic marks the car to follow.
-      const stop=run.errand.points?undefined:stops[to]
+      const loose=load(run),stop=run.errand.points?undefined:loose?[loose.x,loose.z]:stops[to]
       goal.group.visible=!!stop
       if(stop)stand(goal.group,stop[0],stop[1],Math.hypot(stop[0]-v.pos.x,stop[1]-v.pos.z)<150)
       goal.material.opacity=.7+.3*Math.sin(pulse*5);beam.material.opacity=.48+.2*Math.sin(pulse*4)

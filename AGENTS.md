@@ -180,7 +180,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 ## Secrets
 
 - `eggs.ts` runs the hidden extras, one module each, and says what they are given every frame; the tub (`bath.ts`) and the kick-sled and tractor rides are wired in `main.ts`, where getting on the tractor or the Lynx finds it. `secrets.ts` keeps which are found: call `find`, which only chimes (no messages on screen), and unlock with `whenFound`.
-- In the story each paint but the first opens with a secret or, `Lager`, with the last errand (`paintSecrets` in `main.ts`), and so do the rides (`keys` in `garage.ts`). A locked one shows a hint in the garage, the only place where the game speaks of secrets, but for the Lynx's on the map: a new secret needs a `find:<name>` text in `i18n.ts`, and an errand shows its name. Errands won, the Lynx and the work sled are kept beside the secrets, but not counted among them. A ride's own colour, and the one it had when it was picked, stay open to it.
+- In the story each paint but the first opens with a secret or an errand (`paintSecrets` in `main.ts`), and so do the rides (`keys` in `garage.ts`). A locked one shows a hint in the garage, the only place where the game speaks of secrets, but for the Lynx's on the map: a new secret needs a `find:<name>` text in `i18n.ts`, and an errand shows its name. Errands won, the Lynx and the work sled are kept beside the secrets, but not counted among them. A ride's own colour, and the one it had when it was picked, stay open to it.
 - `disco.ts` is the reindeer's barn off Viiantie, whose `jytke.mp3` is exactly 32 beats long, since they dance to its clock. `duck.ts` is the rubber duck in the river, placed by `river.ts`.
 - To see Joulupukki at once, open the page with `?joulupukki` on a winter night. Clear `yoajo.secrets` in localStorage (`yoajo.story.secrets` for the story) to find them all anew, and all of `yoajo.*` to be a new player.
 - Secrets add no lights to the scene, since that recompiles every material: use emissive or additive materials, or `buildingLights`. Keep them away from the churchyard.
@@ -228,6 +228,10 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 - `errands.ts` holds the rules of the errands without the page: `begin` a run, then `step` it with what is `Seen` in a frame. `errandPlaces.ts` says where and by what clock.
 - `errandHud.ts` runs them in the game: the ring, the panel, the marks and the menu's button. What it needs done to the player's ride goes through the `Page` that `main.ts` gives it.
+- `errandProps.ts` draws what the later errands put into the world, all of it there and hidden from the start: the schoolchildren (`pupils`), the car in the ditch with its owner and rope, and the party's `guests`. They stand aside for whatever the player drives. More people posed by hand go through a `troupe` in `peopleModel.ts`.
+- `rope.ts` is the car in the ditch and its rope without the page: `strand` puts it there, the rope takes hold by itself once the tractor stands near its nose, and `roped` wraps the step of driving outside `towed`. `hay()` is the farm trailer of errand 9, which `sendHome` puts back first; hook it after the last `pose`.
+- `errandHud.ts` takes back what it set when a run ends: the weather held by `setWeather` and the police of a `chase`, whose `news()` goes to the errand alone.
+- `roof.ts` puts a beacon or balloons on the player's cars, which errands 10 and 12 give (`topKeys` in `main.ts`). The choice is kept for each mode as `roof`.
 - `runPanel.ts` alone owns the panel `#trial` and the countdown. A time trial or an errand calls `take`, which ends the other's run.
 - `v.crash` lasts one frame: `main.ts` clears it once the model has read it.
 

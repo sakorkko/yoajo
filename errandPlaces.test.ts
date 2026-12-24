@@ -1,18 +1,22 @@
-import {afterEach,expect,test} from 'vitest'
+import {afterEach,expect,test,vi} from 'vitest'
+vi.mock('./models.js',()=>({models:{}}))
 import {Euler,MathUtils,Quaternion,Vector3} from 'three/webgpu'
 import {createBasket} from './basket.js'
-import {coast,drive,mount,rides,vehicle} from './driving.js'
-import {errands} from './errandPlaces.js'
-import type {Errand,ErrandId} from './errands.js'
+import {coast,drive,mount,nearest,rides,vehicle} from './driving.js'
+import {ditch,errands,pupils} from './errandPlaces.js'
+import {begin,step,type Errand,type ErrandId,type Seen} from './errands.js'
 import {createDrift,worth} from './drift.js'
 import {loops,trips} from './network.js'
 import './placement.js'
+import {createPolice,sees} from './police.js'
 import type {RideName} from './rides.js'
+import {hay,roped,strand,wreck} from './rope.js'
 import {setWinter} from './season.js'
 import {caught} from './speedCameras.js'
 import {ring} from './stage.js'
 import {blocked,cover,groundHeight,pointBlocked} from './surfaces.js'
 import town from './town.js'
+import {hook,sendHome,towed,towing,unhook} from './trailers.js'
 
 type Place=[x:number,z:number]
 const far=([x,z]:number[],[u,w]:number[])=>Math.hypot(x-u,z-w)
@@ -87,7 +91,8 @@ function go(route:Place[],hurry:number,side:number,each?:(dt:number)=>void){
     if(end<4&&v.speed<1)return {time,long}
     const ahead=line[Math.min(line.length-1,i+Math.round(Math.max(2,v.speed*.35)))]
     const off=Math.atan2(ahead[0]-here[0],here[1]-ahead[1])-v.angle+v.slip,aim=Math.min(limit[i],hurry*pace(v.road?.street.name))
-    long+=drive(dt,{...coast,gas:v.speed<Math.max(1.5,aim-.5),brake:v.speed>aim+1||end<4,steer:Math.max(-1,Math.min(1,3*Math.atan2(Math.sin(off),Math.cos(off))))})
+    const keys={...coast,gas:v.speed<Math.max(1.5,aim-.5),brake:v.speed>aim+1||end<4,steer:Math.max(-1,Math.min(1,3*Math.atan2(Math.sin(off),Math.cos(off))))}
+    long+=roped(v,dt,()=>towed(v,dt,()=>drive(dt,keys)))
     each?.(dt)
     if(v.crash)throw Error(`Hit something at ${here.map(n=>n.toFixed())} after ${time.toFixed()} s, at angle ${v.angle.toFixed(2)}, ${v.speed.toFixed(1)} m/s: ${JSON.stringify(v.crash)}`)
     if(far(line[i],here)>12||time>1500)throw Error(`Lost at ${here.map(n=>n.toFixed())}, near ${line[i].map(n=>n.toFixed())}, after ${time.toFixed()} s`)
@@ -190,5 +195,79 @@ test('a careful rider who follows the arrow keeps nearly all of the eggs, summer
       basket.ride(at.set(0,.9,.664).applyQuaternion(turn).add(v.pos),turn,dt)
     })
     expect(basket.left()).toBeGreaterThan(9)
+  }
+})
+
+/** The ways from halt to halt, along the roads where the stops lie far apart. */
+function legsOf(stops:Errand['stops']){
+  const legs:Place[][]=[[]]
+  let last:Place|undefined
+  for(const [i,[x,z,halt]] of stops.entries()){
+    const at:Place=[x,z]
+    legs.at(-1)!.push(...last&&far(last,at)>45?way(last,at):[],at);last=at
+    if(halt&&i<stops.length-1)legs.push([])
+  }
+  return legs
+}
+/** Goes an errand's legs, one to each halt or to those given, as its rules see it, and returns how it ends and what is left of its bar. */
+function play(e:Errand,ride:RideName,cold:boolean,hurry:number,side:number,legs?:Place[][],each?:(dt:number)=>Partial<Seen>){
+  setWinter(cold);stand(e,ride);v.road=nearest(v.pos.x,v.pos.z)
+  if(e.pulls==='hay'){sendHome(hay());hook(hay(),v)}
+  if(e.pulls==='car')strand(ditch)
+  const r=begin(e,cold,false),there:number[]=[]
+  let end:ReturnType<typeof step>
+  const look=(dt:number)=>{
+    const more=each?.(dt)
+    end??=step(r,dt,{x:v.pos.x,z:v.pos.z,height:0,speed:v.speed,course:v.angle-v.slip,flash:0,eggs:12,banked:0,pot:0,gap:0,touched:false,hooked:!!wreck.rope||!!towing(),...more})
+  }
+  legs??=legsOf(e.stops)
+  for(const leg of legs){
+    go(leg,hurry,side,look);there.push(r.time)
+    // Stands until it may go on.
+    for(let t=0,{next}=r;t<(e.leaves?60:2)&&r.next===next&&!end;t+=1/60){v.speed=0;roped(v,1/60,()=>0);look(1/60)}
+  }
+  unhook();strand()
+  return {end,time:r.time,bar:r.bar,there}
+}
+test('the school bus gets to every stop a little before it leaves, summer and winter, and gentle driving is no trouble',()=>{
+  const e=errand('errand8'),halts=e.stops.filter(stop=>stop[2])
+  for(const cold of [false,true]){
+    const {end,bar,there}=play(e,'bus',cold,.8,2)
+    expect(end).toBe('won');expect(bar).toBeGreaterThan(.8)
+    for(const [i,at] of e.leaves!.entries())expect(at-there[i]).toBeGreaterThan(4),expect(at-there[i]).toBeLessThan(16)
+  }
+  // The children stand clear of the road, where the bus stops.
+  for(const [i,[x,z]] of pupils.entries()){const near=far([x,z],halts[i] as unknown as Place);expect(near).toBeGreaterThan(2.5);expect(near).toBeLessThan(10);expect(pointBlocked(x,z,groundHeight(x,z))).toBe(false)}
+})
+test('the tractor gets the hay over the river, and the car out of the ditch, with time to spare',()=>{
+  const over=errand('errand9')
+  for(const cold of [false,true]){
+    const {end,time}=play(over,'tractor',cold,1,3)
+    expect(end).toBe('won');expect(time*1.2).toBeLessThan(over.seconds!)
+  }
+  // Past the car, a stand with the tail to it, and on.
+  const car=errand('errand10'),{end,time}=play(car,'tractor',true,1,3,[[...legsOf(car.stops)[0].filter(([,z])=>z<-1660),[1902.5,-1645],[1900.5,-1641]],[[1886,-1612],[1870,-1579],[1867,-1573]]])
+  expect(end).toBe('won');expect(time*1.5).toBeLessThan(car.seconds!)
+  expect(play(car,'tractor',true,1,3).end).toBe(undefined)
+})
+test.for(['w124','felicia'] as const)('the coffee stays in the pot in a %s that takes the bends calmly, and not in a hasty one',ride=>{
+  const e=errand('errand11'),calm=play(e,ride,true,1,3.5),hasty=play(e,ride,true,1.6,9)
+  expect(calm.end).toBe('won');expect(calm.bar).toBeGreaterThan(.4);expect(calm.time*1.15).toBeLessThan(e.seconds!);expect(calm.time*1.35).toBeGreaterThan(e.seconds!)
+  expect(hasty.end).toBe('spilt')
+})
+test.for(['w124','felicia'] as const)('the police follow a %s all through the town to the party, and catch whoever stops',ride=>{
+  const e=errand('errand12')
+  for(const [cold,leg] of [[false],[true],[false,[[877.9,767.9],[878,600]]]] as [boolean,Place[]?][]){
+    const police=createPolice(v,()=>.5)
+    let on=false
+    const {end,time}=play(e,ride,cold,1,5,leg&&[leg],dt=>{
+      if(!on){on=true;police.start(e.chase)}
+      const hit=v.crash
+      police.step(dt,{cars:[],crossing:[],hides:(a,b)=>!sees(a,b),off:true})
+      v.crash=hit
+      return {police:police.news()?.end,gap:Math.min(...police.chasing.map(c=>c.v.pos.distanceTo(v.pos)))}
+    })
+    if(leg)continue
+    expect(end).toBe('won');expect(time*1.15).toBeLessThan(e.seconds!)
   }
 })

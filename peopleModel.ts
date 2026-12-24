@@ -214,21 +214,26 @@ const raincoats=[0x2f4256,0xc9a227,0x3f5a48,0x5d6a75,0x7c3f3a,0x24282e],umbrella
 const some=<V>(list:V[],seed:number,salt:number)=>list[Math.floor((seed*salt)%1*list.length)]
 
 type Pose={yaw?:number,legL?:number,legR?:number,kneeL?:number,kneeR?:number,armL?:number,armR?:number,elbowL?:number,elbowR?:number,tilt?:number,head?:number,girth?:number,spread?:number,lit?:number}
-/** One person to pose by hand, in the given colours and dressed for the season; `group` goes in the scene or on a vehicle. Positive angles swing a limb forward, and a negative knee bends it. Hips are .9 m up. */
-export function someone({coat,trousers,hat,skin=0xe3b596,hair=0x6b4a2c,beard=false}:{coat:number,trousers:number,hat:number,skin?:number,hair?:number,beard?:boolean}){
-  const group=new T.Group(),looks=[crowd(figure(Kit.winter),1),crowd(figure(Kit.summer),1)]
+/** Someone's colours, what they wear besides (a sum of 2**Kit) and their share of a grown-up's size. */
+export type Look={coat:number,trousers:number,hat:number,skin?:number,hair?:number,beard?:boolean,wears?:number,size?:number}
+/** Up to `max` people to pose by hand, dressed for the season: call `begin`, then `add` each of them, then `end`. `group` goes in the scene or on a vehicle. Positive angles swing a limb forward, and a negative knee bends it. Hips are .9 m up. */
+export function troupe(max:number){
+  const group=new T.Group(),looks=[crowd(figure(Kit.winter),max),crowd(figure(Kit.summer),max)]
   group.add(...looks.map(l=>l.mesh))
   return {
     group,
-    pose(x:number,y:number,z:number,{yaw=0,legL=0,legR=0,kneeL=0,kneeR=0,armL=0,armR=0,elbowL=0,elbowR=0,tilt=0,head=0,girth=1,spread=.07,lit=0}:Pose){
-      const kit=1+2**(winter?Kit.winter:Kit.summer)+2**Kit.longs+(beard?2**Kit.beard:0)
-      looks.forEach((look,i)=>{
-        look.begin()
-        if(+winter===i)look.push(x,y,z,yaw,legL,legR,kneeL,kneeR,armL,armR,elbowL,elbowR,tilt,head,girth,spread,coat,trousers,hat,skin,hair,kit,lit,1)
-        look.end()
-      })
+    begin(){for(const look of looks)look.begin()},
+    end(){for(const look of looks)look.end()},
+    add({coat,trousers,hat,skin=0xe3b596,hair=0x6b4a2c,beard=false,wears=0,size=1}:Look,x:number,y:number,z:number,{yaw=0,legL=0,legR=0,kneeL=0,kneeR=0,armL=0,armR=0,elbowL=0,elbowR=0,tilt=0,head=0,girth=1,spread=.07,lit=0}:Pose){
+      const kit=1+2**(winter?Kit.winter:Kit.summer)+2**Kit.longs+(beard?2**Kit.beard:0)+wears
+      looks[+winter].push(x,y,z,yaw,legL,legR,kneeL,kneeR,armL,armR,elbowL,elbowR,tilt,head,girth,spread,coat,trousers,hat,skin,hair,kit,lit,size)
     },
   }
+}
+/** One person to pose by hand, as in a `troupe`. */
+export function someone(look:Look){
+  const {group,begin,add,end}=troupe(1)
+  return {group,pose(x:number,y:number,z:number,pose:Pose){begin();add(look,x,y,z,pose);end()}}
 }
 
 /** Adds the townspeople to the scene; `sled` is the kick-sled's model. */

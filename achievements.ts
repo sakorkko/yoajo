@@ -16,7 +16,7 @@ type Goal={
 const KEY='yoajo.achievements',saved=localStorage.getItem(KEY)
 /** What adds up over the visits: the rides driven, the kilometres and the metres on foot. */
 const sums={rides:[] as RideName[],km:0,walked:0}
-const errandsWon=()=>[1,2,3,4,5,6,7].filter(n=>has(`errand${n}` as Secret)).length
+const errandsWon=()=>Array.from({length:12},(_,i)=>i+1).filter(n=>has(`errand${n}` as Secret)).length
 const stored=(key:string)=>Number(localStorage.getItem(key))||0
 const lap=(end:string)=>+Object.keys(localStorage).some(key=>key.startsWith('yoajo.best.')&&key.endsWith(end))
 /** How many courses of the time trials have a best time. */
@@ -27,7 +27,7 @@ const garage:RideName[]=['felicia','w124','trike','bus','coupe','heli','skidoo',
 
 const goals={
   first:{icon:'flag',at:errandsWon},
-  errands:{icon:'trophy',at:errandsWon,of:7},
+  errands:{icon:'trophy',at:errandsWon,of:12},
   trial:{icon:'race',at:()=>+Object.keys(localStorage).some(key=>key.startsWith('yoajo.best.kylan-kierros.'))},
   courses:{icon:'again',at:driven,of:4},
   // A best time that was beaten is kept as the old one.

@@ -60,7 +60,8 @@ const timetable=trips.flatMap(({gap,lorries,lane},i)=>{
   })
 })
 
-function beaconMaterial(){
+/** The amber lamp of whatever clears the roads. */
+export function beaconMaterial(){
   const m=new T.MeshBasicNodeMaterial()
   const slow=smoothstep(float(.2),float(.55),sin(time.mul(6.2)))
   const doubleFlash=smoothstep(float(.55),float(.85),sin(time.mul(12.4).add(.9)))

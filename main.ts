@@ -51,7 +51,11 @@ import {addPeople} from './peopleModel.js'
 import {trials} from './trials.js'
 import {createRunPanel} from './runPanel.js'
 import {errandRuns} from './errandHud.js'
+import {errandProps} from './errandProps.js'
+import {createRoof,tops,type Top} from './roof.js'
+import {hay,roped} from './rope.js'
 import {errands} from './errandPlaces.js'
+import type {ErrandId} from './errands.js'
 import {watch,win} from './achievements.js'
 import {listAchievements} from './achievementList.js'
 import {leaderboards} from './leaderboards.js'
@@ -79,7 +83,7 @@ import {createWeatherSound} from './weatherSound.js'
 import {drop} from './santa.js'
 import {createPotkuri} from './potkuri.js'
 import {createTractor,parkTractor} from './tractor.js'
-import {astray,hook,offered,towed,towing,unhook,wheelsOf} from './trailers.js'
+import {astray,hook,offered,sendHome,towed,towing,unhook,wheelsOf} from './trailers.js'
 import {createTrailers} from './trailerModel.js'
 import {find,GNOMES,gnomesFound,has,onFind,whenFound,type Opener} from './secrets.js'
 import {lock,ownRide,shut,startOver} from './garage.js'
@@ -90,7 +94,7 @@ import {addAnimals} from './animalModel.js'
 import {addSmoke} from './nightlife.js'
 import {buildingLights,lighting,shine} from './lights.js'
 import {Lamplight} from './lamplight.js'
-import {atmosphere,pickWeather,pickedWeather,weatherKinds,windSpeed} from './atmosphere.js'
+import {atmosphere,pickWeather,pickedWeather,setWeather,weatherKinds,windSpeed} from './atmosphere.js'
 import {createLightning} from './lightning.js'
 import {createWhirl} from './whirl.js'
 import {createWindborne} from './windborne.js'
@@ -388,7 +392,7 @@ scene.add(car)
 const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene),spray=createSpray(scene),lightning=createLightning(scene,renderer),carried=createWindborne(scene,chimneys),whirl=createWhirl(scene)
 scene.add(person.group)
 const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving])
-const drawTrailers=createTrailers(scene,models,car,light.red)
+const drawTrailers=createTrailers(scene,models,car,light.red),roof=createRoof(scene)
 const mirror=mirrors([floor.asphalt,...paving.slice(0,2)],lamps,buildingLights)
 // three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
 // disappear recompiled every material in town on a ride switch (seconds). The ride lamps stay hidden as
@@ -574,6 +578,7 @@ function applyRide(next:Parked,lent=false){
   el('nos').toggleAttribute('hidden',!nos)
   el('paint').hidden=!options.includes('paint')
   el('livery').hidden=!options.includes('livery')
+  crown()
   drivers.reset()
   setHandling()
   if(own)keep('ride',name)
@@ -620,14 +625,20 @@ function giveBack(){
 }
 /** Puts the ride, repaired, exactly there, with the menu closed. */
 function pose([x,z,angle]:readonly [number,number,number]){unhook();move(x,z);v.pos.set(x,snowTop(x,z),z);v.angle=angle;v.road=nearest(x,z)}
-const errand=errandRuns(scene,panel,twelvePack(models),{
+const errand=errandRuns(scene,panel,twelvePack(models),errandProps(scene,models),{
   riding:()=>current.name,
   fetch:name=>ensureRide(garageRides[name]),
   lend,giveBack,
   // The setting of the cars, since the one that is lent may not be there yet.
   pro:()=>localStorage.getItem('yoajo.handling')==='pro',
   pose,
-  toWinter,
+  toWinter(night){
+    if(!winter)toWinter()
+    if(night&&time!=='night'){el('daytime').querySelector('input')!.checked=true;setTime('night');repicture()}
+  },
+  weather:kind=>setWeather(kind??null,!!kind),
+  hitch(){sendHome(hay());hook(hay(),v)},
+  police(cars){if(cars)police.start(cars);else police.stop()},
   eggs(){before??=view;view||=1;return model.eggs},
   tail(x,z){
     drivers.toggle(true)
@@ -645,14 +656,14 @@ async function selectRide(name:GarageName){
   el(name).removeAttribute('aria-busy')
 }
 // Paints that open once a secret has been found or an errand won. garage.ts says what opens the rides.
-const paintSecrets:Partial<Record<Key,Opener>>={Iris:'disco',Pacific:'bath',Arctic:'fisher',Cherry:'santa',Citrus:'duck',Lagoon:'monster',Graphite:'ufo',Gold:'gnomes',Lager:'errand7'}
+const paintSecrets:Partial<Record<Key,Opener>>={Iris:'disco',Pacific:'bath',Arctic:'fisher',Cherry:'santa',Citrus:'duck',Lagoon:'monster',Graphite:'ufo',Gold:'gnomes',Lager:'errand7',Canary:'errand8',Tractor:'errand9',Roast:'errand11'}
+const isErrand=(name:Opener):name is ErrandId=>name.startsWith('errand')
 function hint(secret?:Opener){
   const e=el('finding')
   switch(secret){
     case undefined:put(e,'findOut');break
     case 'gnomes':put(e,'find:gnomes',gnomesFound(),GNOMES);break
-    case 'errand1':case 'errand2':case 'errand3':case 'errand4':case 'errand5':case 'errand6':case 'errand7':put(e,'errandHint',secret.slice(-1),t(secret));break
-    default:put(e,`find:${secret}`)
+    default:if(isErrand(secret))put(e,'errandHint',secret.slice(6),t(secret));else put(e,`find:${secret}`)
   }
 }
 for(const name of garageNames)el(name).onclick=()=>{const secret=lock(name);if(secret)hint(secret);else selectRide(name)}
@@ -667,6 +678,19 @@ function selectLivery(green:boolean){
 }
 el('livery').onclick=()=>selectLivery(kept('green')!=='true')
 selectLivery(kept('green')==='true')
+// What the later errands give for the roof of the player's own cars.
+const topKeys:Record<Top,Opener|undefined>={bare:undefined,beacon:'errand10',balloons:'errand12'}
+const ownTop=()=>tops.find(top=>top===kept('roof')&&!shut(topKeys[top]))??'bare'
+function crown(){
+  const top=ownTop(),bears=!!v.ride.nos
+  el('roof').hidden=!bears;put(el('roof'),top);roof.put(bears?top:'bare',model.group)
+}
+el('roof').onclick=()=>{
+  const open=tops.filter(top=>!shut(topKeys[top]))
+  if(open.length<tops.length)hint(topKeys[tops.find(top=>shut(topKeys[top]))!])
+  keep('roof',open[(open.indexOf(ownTop())+1)%open.length]);crown()
+}
+whenPicked(crown)
 function setTraffic(on:boolean){
   drivers.toggle(on)
   localStorage.setItem('yoajo.traffic',String(on))
@@ -677,7 +701,7 @@ setTraffic(withTraffic)
 const setPolice=(on:boolean)=>{police.on=on;localStorage.setItem('yoajo.police',String(on))},withPolice=localStorage.getItem('yoajo.police')!=='false'
 setting('police',withPolice,setPolice)
 setPolice(withPolice)
-let fineShown=0
+let fineShown=0,policeNews:ReturnType<typeof police.news>
 /** Moves the police by a frame, and says how a chase ended. */
 function stepPolice(dt:number,crossing:readonly {x:number,z:number}[]){
   const off=walker.active||replaying||!!trial.target()||errand.busy||!!company?.on||onFell(v.pos.x,v.pos.z)
@@ -689,7 +713,9 @@ function stepPolice(dt:number,crossing:readonly {x:number,z:number}[]){
     else if(!there&&i>=0)guests.splice(i,1)
   }
   if(police.chasing.length)lastMap=-1
-  const news=police.news()
+  policeNews=police.news()
+  // An errand's chase is its own.
+  const news=errand.busy?undefined:policeNews
   if(news?.end==='away'){win('away');if(news.cars>1)win('both')}
   else if(news?.fine){put(el('fine'),'fined',news.kmh,news.fine);fineShown=5}
   fineShown=Math.max(0,fineShown-dt);el('fine').hidden=!fineShown
@@ -1014,7 +1040,7 @@ function palette(id:string,colors:[Key,string][],pick:(color:string)=>void,key:(
   return restore
 }
 // Each ride keeps its own colour. The Felicia starts out red, the others in the colour they once shared.
-repaint=palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#cc0a0c'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD],['Lager','#a34a08']],setPaint,()=>`paint.${current.name}`,()=>current.name==='felicia'?'Cherry':kept('paint'))
+repaint=palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#cc0a0c'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD],['Lager','#a34a08'],['Canary','#f2c200'],['Tractor','#2e6b22'],['Roast','#2a160c']],setPaint,()=>`paint.${current.name}`,()=>current.name==='felicia'?'Cherry':kept('paint'))
 el('tune').onclick=el('swap').onclick=el('done').onclick=()=>mode.toggle('garage')
 el('startOver').onclick=startOver
 
@@ -1554,7 +1580,7 @@ function render(dt:number){
     }else{
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
-        travelled+=towed(v,step,()=>drive(step,input))
+        travelled+=roped(v,step,()=>towed(v,step,()=>drive(step,input)))
         if(asleep)continue
         drivers.step(step,v,nearest,undefined,out,halted)
       }
@@ -1576,7 +1602,7 @@ function render(dt:number){
   if(!posing){
     // Only what is drifted on the ice counts for an errand.
     const {x,y,z}=v.pos,{banked,pot}=score&&cover(x,z,y)==='ice'?score:{banked:0,pot:0}
-    errand.update(dt,v,camera,input,walker.active,{x,z,height:v.height,speed:v.speed,flash,banked,pot})
+    errand.update(dt,v,camera,input,walker.active,{x,z,height:v.height,speed:v.speed,flash,banked,pot,course:v.angle-v.slip,police:policeNews?.end,gap:Math.min(...police.chasing.map(c=>c.v.pos.distanceTo(v.pos)))})
   }
   // Loaded ahead, so that climbing in takes no wait.
   if(walker.active){
@@ -1613,7 +1639,7 @@ function render(dt:number){
   brakes.color.set(braking?'#ff6655':'#ff0625')
   doing={dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&(posing||view!==2)}
   model.animate(v,doing)
-  car.updateMatrixWorld();drawTrailers(v,walker.active?walker.pos:p,dt)
+  car.updateMatrixWorld();drawTrailers(v,walker.active?walker.pos:p,dt);roof.update(dt,v)
   const pulled=towing()
   towBack=T.MathUtils.damp(towBack,pulled?pulled.pole+pulled.ride.box.tail:0,3,dt)
   if(mounted&&!still&&!replaying)pad.feel(v,()=>[-1,1].filter(side=>rolling(side).on==='gravel').length/2)

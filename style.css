@@ -222,6 +222,8 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #tune :is(img,i){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #tune img{filter:drop-shadow(0 10px 10px #0006)}
 #tune i{mix-blend-mode:multiply;-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat}
+#ride.locked #tune img{filter:brightness(0) invert(1);opacity:.25}#ride.locked #tune i,#ride:not(.locked) .finding{display:none}
+.finding{font-size:12px;line-height:1.35;color:var(--dim);text-align:center}#ride .finding{padding:4px 6px 2px}
 #go{left:var(--l);bottom:var(--b);width:var(--side);display:flex;flex-wrap:wrap;gap:var(--gap)}
 #go button{display:grid;place-items:center;width:58px;height:58px;border-radius:29px;background:var(--glass);box-shadow:var(--shade)}
 #go #resume{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:var(--ink);font-size:17px;font-weight:800;white-space:nowrap}
@@ -254,6 +256,7 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #volume::-moz-range-thumb{box-sizing:border-box;width:44px;height:44px;border-radius:50%;background:white;border:9px solid var(--accent)}
 #race button{min-height:46px;padding:6px 16px;border-radius:23px;text-align:left;font-weight:700}
 #trialStart{display:grid;align-items:center;font-size:16px;font-weight:800!important}#trialStart small{font-size:12px;font-weight:600;color:var(--dim)}
+#race #startOver{min-height:40px;font-size:13px;color:var(--dim)}
 #race .row,#info p{padding:0 6px}
 #driftBest{display:flex;flex-wrap:wrap;gap:2px 12px;padding:4px 6px;font-size:12px;color:var(--dim)}#driftBest b{color:white;font-variant-numeric:tabular-nums}
 #info{line-height:1.45}#info p{font-size:12px;color:var(--dim)}
@@ -298,6 +301,7 @@ footer{line-height:1.7}
  #sky>*,#sky>label:has(select){height:66px;background:var(--soft);box-shadow:none;border-radius:20px}#sky label{flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}
  #sky svg{width:24px;height:24px}
  #ride{display:grid;grid-template-columns:132px minmax(0,1fr);align-items:center;padding:6px 10px 6px 6px;background:var(--soft)}#tune{width:100%}.name h2{font-size:17px}
+ #ride .finding{grid-column:1/-1}
  #ride .name{grid-template-columns:40px minmax(0,1fr) 40px}#ride .name button{width:40px;height:44px;background:none}
  #dock{background:var(--soft)}
  #cards>.panel{overflow:visible}
@@ -319,7 +323,6 @@ footer{line-height:1.7}
 .swatches [aria-pressed=true]::after{box-shadow:0 0 0 3px #20232f,0 0 0 5.5px white}
 .swatches .locked::after{width:13px;height:13px;opacity:.6}
 #livery{height:44px;border-radius:22px;font-weight:700}
-#finding{font-size:12px;line-height:1.35;color:var(--dim);text-align:center}
 #done{position:absolute;left:calc(100% + var(--gap));top:0;background:var(--glass);box-shadow:var(--shade)}
 @media(max-height:620px){#garage{gap:7px;padding:9px;border-radius:26px}.swatches button{height:32px}}
 @media(max-width:760px) and (orientation:portrait){

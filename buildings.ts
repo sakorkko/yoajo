@@ -614,9 +614,12 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
               if(w>3.4)pane(c>w/2?.55:w-1.2,1.15,.65,.6,.5,.5,roll(12),0,0,LAMPS[0],.012,cover==='logs'?.07:.09)
             }
           }
-        }else if(w>4&&!gap&&(roll(20+edgeIdx)<.65||hall)&&top(w/2)<height+.1){
-          const n=hall?Math.floor(w/4.2):1+ +(w>8),gw=hall?1.1:.7,gh=hall?.6:.55
-          for(let k=0;k<n;k++)window((k+.5)*w/n-gw/2,Math.max(1.1,height-gh-.55),gw,gh,.5,0,edgeIdx*97+k*7,.08,false)
+        }
+        // Windows in the walls without doors, and in what is left of the front past the bay of a carport.
+        const from=frontFace?port?.to??w:0,long=w-from
+        if(long>4&&(frontFace||!gap)&&(roll(20+edgeIdx)<.65||hall)&&top(w/2)<height+.1){
+          const n=hall?Math.floor(long/4.2):1+ +(long>8),gw=hall?1.1:.7,gh=hall?.6:.55
+          for(let k=0;k<n;k++)window(from+(k+.5)*long/n-gw/2,Math.max(1.1,height-gh-.55),gw,gh,.5,0,edgeIdx*97+k*7,.08,false)
         }
         continue
       }

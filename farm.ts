@@ -36,6 +36,8 @@ export const farmSolids = farmProps.map(({ prop, x, z, yaw }): Solid => {
   return [x - Math.sin(yaw) * ahead, z - Math.cos(yaw) * ahead, width, length, height, -yaw]
 })
 export const tractorAt: Spot = { name: 'tractor', x: 1998.4, z: -1974.8, angle: -2.33, scale: 1, paint: 0xffffff, drawn: [] }
+// In the open bay of the red barn at the farm before the end of Kivalontie (1076 in houses.ts), with its nose to the yard.
+export const lynxAt: Spot = { name: 'lynx', x: 10194.3, z: 8549.25, angle: 1.59, scale: 1, paint: 0xffffff, drawn: [] }
 // The birches in the yard by Varejoki and the round willow behind the house, from the orthophoto and Street View: [x, z, height, kind].
 const yardTrees: [x: number, z: number, h: number, kind: Tree['kind']][] = [
   [-1023.6, -4511, 15, 'birch'], [-1025.4, -4507.6, 13, 'birch'], [-1022.4, -4506.4, 11, 'birch'], [-1019.6, -4466.6, 14, 'birch'], [-1012.2, -4467.4, 15.5, 'birch'],

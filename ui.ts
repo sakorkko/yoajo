@@ -47,12 +47,12 @@ export function lay(){
   return upright?{x:.5,y:(el('where').offsetHeight+cards.offsetTop-sheet.scrollTop)/2/h}:{x:(el('ride').offsetLeft+el('ride').offsetWidth+dock.offsetLeft)/2/w,y:.5}
 }
 
-// The arrows by a ride's name go through those that are open to the player. Whoever leafs through them loads only the one they stop at.
-const rides=[...el('rides').children] as HTMLElement[],picture=el('tune').querySelector('img')!,paint=el('tune').querySelector('i')!
+// The arrows by a ride's name go through all of them, and only the one the player stops at is loaded. One that is locked is a silhouette with the hint that its button gives.
+const rides=[...el('rides').children] as HTMLElement[],card=el('ride'),picture=el('tune').querySelector('img')!,paint=el('tune').querySelector('i')!
 const painted=['coupe','w124','felicia','trike']
 let shown='',settling=0
 function draw(name:string,label:string){
-  shown=name
+  shown=name;card.classList.toggle('locked',!!el(name)?.classList.contains('locked'))
   for(const title of document.querySelectorAll('.name h2'))title.textContent=label
   picture.hidden=!el(name)
   if(!picture.hidden)picture.src=`./rides/${name}.webp`
@@ -63,10 +63,10 @@ function draw(name:string,label:string){
 export function showRide(name:string,label:string){clearTimeout(settling);draw(name,label)}
 export const showPaint=(color:string)=>{paint.style.backgroundColor=`color-mix(in srgb,${color} 76%,white)`}
 for(const arrow of document.querySelectorAll<HTMLElement>('[data-turn]'))arrow.onclick=()=>{
-  const open=rides.filter(ride=>!ride.classList.contains('locked')),at=open.findIndex(ride=>ride.id===shown)
-  const next=open[(at+Number(arrow.dataset.turn)+open.length)%open.length]
+  const {length}=rides,at=rides.findIndex(ride=>ride.id===shown),next=rides[(at+Number(arrow.dataset.turn)+length)%length]
   clearTimeout(settling);draw(next.id,next.textContent!)
-  settling=window.setTimeout(()=>next.click(),350)
+  if(next.classList.contains('locked'))next.click()
+  else settling=window.setTimeout(()=>next.click(),350)
 }
 
 /** Names an element that shows only an icon. */

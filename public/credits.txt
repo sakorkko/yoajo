@@ -84,6 +84,7 @@ Centre lines, guard rails and ditches: the road register of the Finnish Transpor
 Speed cameras on Nelostie: two from OpenStreetMap (ODbL 1.0) and their warning signs from Väylävirasto's road sign register, CC BY 4.0; their looks from Google Street View, July 2021, April 2025 and July 2025.
 The land from above on the maps and in the dive (space/summer-*.avif, space/winter-*.avif): contains modified Copernicus Sentinel data 2023 and 2024 (Sentinel-2 L2A, 22 February 2023, 28 June and 7–8 August 2024), via the Element 84 Earth Search open data on AWS. Bands 4, 3 and 2 were cropped, resampled and color-adjusted. Its details near the ground (the other pictures in space/): NLS Finland orthophoto via Kapsi, CC BY 4.0, reduced to differences in brightness.
 What grows where (vegetation.json) outlined on the NLS orthophoto via Kapsi, CC BY 4.0.
+Pallastunturi's hotel, lifts, huts, fences, trails and signposts: places from OpenStreetMap contributors (ODbL 1.0), roofs from the NLS orthophoto via Kapsi and heights from the NLS 2 m elevation model (both CC BY 4.0). Models made after Wikimedia Commons photographs by Ximonic (Simo Räsänen), Htm, Mikkoau, Elina Kataja, Sampo Kiviniemi and Fanny Schertzer (CC BY-SA 3.0 and 4.0) and Argus fin (public domain).
 The Kuksa junction (medians, lane arrows and wooden tower) estimated from Google Street View and the NLS orthophoto.
 
 Three.js

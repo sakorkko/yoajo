@@ -1,0 +1,4 @@
+# uses parts/farm.sculta
+# A street lamp of the hotel's car park, after a photograph.
+post = steel(union([cyl(0.05,5.4,segs=8,at=(0,0,2.2)), cyl(0.2,0.05,segs=12,at=(0,0,5.12))]))
+globe = lamp(cyl(0.16,0.26,segs=10,at=(0,0,4.96)))

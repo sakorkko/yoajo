@@ -1,0 +1,18 @@
+# Shared by the buildings on Pallastunturi, after parts/farm.sculta: "# uses parts/farm.sculta parts/fell.sculta".
+def logs(m) = m | mat("logs", color=(0.20,0.165,0.13), roughness=0.95)
+def seam(m) = m | mat("log_gaps", color=(0.075,0.065,0.055), roughness=0.98)
+def beam(m) = m | mat("beams", color=(0.075,0.07,0.068), roughness=0.92)
+def casing(m) = m | mat("casing", color=(0.30,0.20,0.13), roughness=0.85)
+def grey(m) = m | mat("dark_roof", color=(0.075,0.08,0.085), roughness=0.75)
+def stone(m) = m | mat("stones", color=(0.40,0.35,0.29), roughness=0.97)
+def snow(m) = m | mat("roof_snow", color=(0.8,0.84,0.9), roughness=0.95)
+def ember(m) = m | mat("flames", color=(1,0.42,0.08), emissive=(1.6,0.55,0.08), roughness=0.9)
+# Snow settles on whatever faces up, and on a ledge this thin it glitters, so the tops of laths and logs slope: a lath stands 6 mm out of a wall between x0 and x1, y0 and y1, and a log narrows to the core behind it.
+def rect(x0,x1,y0,y1,o) = [(x0-o,y0-o),(x1+o,y0-o),(x1+o,y1+o),(x0-o,y1+o)]
+def lath(x0,x1,y0,y1,z0,z1) = loft([(z0,[(x0-0.006,y0-0.006),(x1+0.006,y0-0.006),(x1+0.006,y1+0.006),(x0-0.006,y1+0.006)]),(z1,[(x0+0.008,y0+0.008),(x1-0.008,y0+0.008),(x1-0.008,y1-0.008),(x0+0.008,y1-0.008)])])
+def log(x0,x1,y0,y1,z0,z1) = loft([(z0,rect(x0,x1,y0,y1,0)),(z1-0.05,rect(x0,x1,y0,y1,0)),(z1,rect(x0,x1,y0,y1,-0.014))])
+# A hut of round logs w along X and l along Y from the origin, its ridge along Y: walls, gables and log ends that cross at the corners, from z up to the eaves.
+def hutlogs(w,l,e,r,z) = union([log(-0.25,w+0.25,y,y+0.18,z+i*0.22,z+i*0.22+0.2) for (i,y) in [(i,0) for i in range(round((e-z)/0.22))]+[(i,l-0.18) for i in range(round((e-z)/0.22))]] + [log(x,x+0.18,-0.25,l+0.25,z+0.11+i*0.22,z+0.11+i*0.22+0.2) for (i,x) in [(i,0) for i in range(round((e-z)/0.22))]+[(i,w-0.18) for i in range(round((e-z)/0.22))]] + [alongy(gable(0.03,w-0.03,e,r,e-0.1),0,0.14), alongy(gable(0.03,w-0.03,e,r,e-0.1),l-0.14,l)])
+def hutcore(w,l,e,r,z) = alongy(gable(0.012,w-0.012,e,r,z-0.9),0.012,l-0.012)
+def hutroof(w,l,e,r,o) = alongy(sheeting(0,w,e,r,o,0.04,0.1),-o,l+o)
+def hutsnow(w,l,e,r,o,t) = alongy(sheeting(0,w,e,r,o-0.06,0.12,t),0.08-o,l+o-0.08)

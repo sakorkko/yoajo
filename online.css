@@ -1,7 +1,13 @@
 /* The players and the chat: a panel like the others on a small screen, and down the left side of the menu on a large one. */
-#company{align-content:start}
+#company{align-content:start;grid-template-columns:minmax(0,1fr)}
+#map #company.idle{display:none!important}
+/* The way in, as large as the way back to the road and in a colour of its own. */
+#go #together{display:flex;align-items:center;justify-content:center;gap:1rem;width:100%;background:var(--good);color:var(--ink);font-size:1.7rem;font-weight:800}
+#together svg{width:2.4rem;height:2.4rem}
+/* Upright the row above it is all that shows of the lowered sheet. */
+@media(max-width:760px) and (orientation:portrait){#go #together{order:1}}
 #company button{min-height:4.6rem;padding:0 1.8rem;border-radius:2.3rem;font-weight:700}
-#company :is(#together,form button){background:var(--accent);color:var(--ink);font-size:1.6rem;font-weight:800}
+#company form button{background:var(--accent);color:var(--ink);font-size:1.6rem;font-weight:800}
 #company form,#chat form{display:flex;gap:.8rem}
 :is(#company,#chat) input{flex:1;min-width:0;height:4.6rem;padding:0 1.6rem;border:0;border-radius:2.3rem;background:var(--soft);color:white;font:inherit;font-weight:700;pointer-events:auto;user-select:text;-webkit-user-select:text}
 :is(#company,#chat) input::placeholder{color:var(--dim);opacity:1}
@@ -30,7 +36,7 @@
 @media(min-width:1000px) and (min-height:700px){
  #toCompany{display:none!important}
  #map #company{display:flex!important;flex-direction:column;left:var(--l);right:auto;bottom:calc(var(--b) + 5.8rem + var(--gap));max-height:calc(100dvh - var(--t) - var(--b) - 5.8rem - 28rem - 2*var(--gap));overflow:hidden}
- #map #company:empty{display:none!important}
+ #map:has(#update:not([hidden])) #company{bottom:calc(var(--b) + 10.2rem + 2*var(--gap))}
  #map #talk{flex:0 1 auto;min-height:6rem;max-height:none}
  #map #company>:not(#talk){flex:none}
  #map:not([open]) #company{transform:translateX(calc(-100% - var(--l) - 2rem))}

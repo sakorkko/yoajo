@@ -10,7 +10,7 @@ import type {RideName} from './rides.js'
 import {SEASONS,season,setThick,thick,type Season} from './season.js'
 import {makeRoom} from './spots.js'
 import {retune,tuned} from './tuning.js'
-import {showWeather} from './ui.js'
+import {openPanel,showWeather} from './ui.js'
 
 // Playing online: everybody who is there drives in the same world. One is offline until one goes in under a name. This has the connection to the
 // server, the list of players and the chat. main.ts loads it only if there is a server and it answers. The game goes on whatever the net does.
@@ -57,7 +57,7 @@ export function online(server:string,game:Game){
   // `key` is there while one is online, or trying to be.
   let key:string|undefined,socket:WebSocket|undefined,id=0,name='',tries=0,again=0,shared:Partial<World>={},status:Key|undefined,asking=false
 
-  const box=document.querySelector('#company')!,tab=document.querySelector<HTMLElement>('#toCompany')!,start=make('button',{id:'together'}),leaves=make('button',{id:'leave'}),list=make('ul',{id:'players'}),log=make('ul',{id:'talk'}),note=make('p')
+  const box=document.querySelector('#company')!,tab=document.querySelector<HTMLElement>('#toCompany')!,start=make('button',{id:'together',innerHTML:'<svg><use href="#i-people"/></svg><span></span>'}),leaves=make('button',{id:'leave'}),list=make('ul',{id:'players'}),log=make('ul',{id:'talk'}),note=make('p')
   const login=field('nickname',NAME,text=>{
     login.input.value=text=cleanName(text)
     if(!text)return
@@ -66,13 +66,14 @@ export function online(server:string,game:Game){
   }),join=make('button'),talk=field('sayIt',TALK,text=>{speak(text);talk.input.value=''})
   login.input.value=localStorage.getItem('yoajo.nickname')??''
   login.form.append(join)
-  put(start,'together');put(join,'goOnline');put(leaves,'leaveOnline')
-  box.append(start,login.form,note,list,contest.box,log,talk.form,leaves)
-  tab.hidden=false
-  start.onclick=()=>{asking=true;refresh();login.input.focus()}
+  put(start.querySelector('span')!,'together');put(join,'goOnline');put(leaves,'leaveOnline')
+  document.querySelector('#go')!.prepend(start)
+  box.append(login.form,note,list,contest.box,log,talk.form,leaves)
+  start.onclick=()=>{asking=true;refresh();openPanel('company');login.input.focus()}
   function refresh(){
     start.hidden=!!key||asking;login.form.hidden=!!key||!asking
-    leaves.hidden=!key
+    // Offline the large button is the way in, and the panel has nothing to show.
+    leaves.hidden=!key;tab.hidden=!key&&!asking&&!status;box.classList.toggle('idle',tab.hidden)
     list.hidden=log.hidden=talk.form.hidden=!id
     note.hidden=!status
     if(status)put(note,status)

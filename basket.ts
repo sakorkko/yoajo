@@ -3,7 +3,7 @@ import {snowTop} from './snowpack.js'
 
 // Twelve eggs loose in the basket behind the trike's rider, without the page: a solver of its own, since PhysX would be
 // 2 MB more for a phone to load. An egg aboard is counted in the basket's frame, whose origin is the middle of its straw
-// and whose axes are the trike's, and one that has left it in the world's.
+// and whose axes are the trike's, and one that has left it in the world's. A broken one's `turn` is that of its splat.
 const {clamp}=MathUtils
 
 /** Half of an egg's width and of its length, and the basket: its half axes at the rim and how deep the straw is hollowed. */
@@ -11,9 +11,11 @@ export const EGG={wide:.032,long:.041},BASKET={a:.236,b:.205,deep:.1}
 /** How high the straw lies `s` of the way from the middle to the rim. */
 export const straw=(s:number)=>BASKET.deep*s**3
 const STEP=1/240,G=9.81
-// How fast the basket takes on the trike's speed, per second, and the most it is thrown by, in m/s². The handling
-// is an arcade's, whose speed may jump in a single frame.
-const TAKES=9,MOST=20,SOFT=10,NOD=1.5,KICK=1.5,HOP=35,FEELS=.79
+// The handling is an arcade's, whose speed may jump in a single frame. So the basket takes on the trike's speed at `TAKES` a
+// second, thrown by `MOST` m/s² at most, of which the eggs feel `FEELS`, and ever less of it past `SOFT`.
+const TAKES=9,MOST=20,SOFT=10,FEELS=.79
+// It nods as the trike brakes, which adds to that. A bump throws it by up to `HOP` m/s² and tips it back by `KICK` of that.
+const NOD=1.5,HOP=35,KICK=1.5
 const SPREAD=EGG.long**2-EGG.wide**2,INERTIA=.4*EGG.wide*EGG.long
 
 export type Egg={at:Vector3,way:Vector3,spin:Vector3,turn:Quaternion,state:'aboard'|'falling'|'broken'}
@@ -97,6 +99,7 @@ export function createBasket(){
       // Put somewhere else, it carries nothing over.
       if(!known||step.length()>1+60*dt){known=1;height=at.y;rising=0;was.copy(at);step.set(0,0,0)}
       speed.copy(step).divideScalar(dt)
+      // At first it is taken to have gone as fast all along.
       if(known<3){known++;taken.copy(speed).setY(0)}
       step.copy(speed).setY(0).sub(taken).multiplyScalar((1-Math.exp(-TAKES*dt))/dt).clampLength(0,MOST)
       taken.addScaledVector(step,dt)
@@ -115,7 +118,7 @@ export function createBasket(){
             // Over the rim. The rider's back is in the way of one that goes forwards, so it falls off to the side.
             n.set(e.at.x,0,e.at.z).normalize()
             e.way.addScaledVector(n,Math.max(0,.5-e.way.dot(n)))
-            if(n.z<-.5){e.way.x+=.8*(Math.sign(e.at.x)||1);e.way.z=Math.max(e.way.z,-.3)}
+            if(n.z<-.5){e.way.x+=6*e.at.x+.4*(Math.sign(e.at.x)||1);e.way.z=Math.max(e.way.z,-.3)}
             e.way.applyQuaternion(turn).add(speed);e.spin.applyQuaternion(turn);e.at.applyQuaternion(turn).add(at);e.turn.premultiply(turn)
             e.state='falling'
           }else if(e.state==='falling'){
@@ -123,7 +126,12 @@ export function createBasket(){
             const {x,y,z}=e.spin
             e.turn.premultiply(rest.set(x*each/2,y*each/2,z*each/2,1)).normalize()
             const floor=snowTop(e.at.x,e.at.z,e.at.y)
-            if(e.at.y<floor+EGG.wide){e.at.y=floor;e.state='broken'}
+            if(e.at.y<floor+EGG.wide){
+              // It lies as the ground does, turned the way it flew.
+              const rise=(x:number,z:number)=>(floor-snowTop(e.at.x+x,e.at.z+z,e.at.y))/.15
+              e.at.y=floor;e.state='broken'
+              e.turn.setFromUnitVectors(push.set(0,1,0),n.set(rise(.15,0),1,rise(0,.15)).clampLength(0,2).normalize()).multiply(rest.setFromAxisAngle(push,Math.atan2(e.way.x,e.way.z)))
+            }
           }
         }
       }

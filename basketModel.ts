@@ -40,7 +40,7 @@ function splat(){
     p.setXYZ(i,x*r,p.getY(i)*.05,z*r)
   }
   white.computeVertexNormals()
-  const bits=[[.24,.2,.3],[-.27,.13,1.9],[-.08,-.29,4]].map(([x,z,turn])=>paint(new T.SphereGeometry(.13,9,4,0,2*Math.PI,0,1.1).rotateX(2.5).rotateY(turn).translate(x,.13,z),'#c98d5e'))
+  const bits=[[.24,.2,.3],[-.27,.13,1.9],[-.08,-.29,4]].map(([x,z,turn])=>paint(new T.SphereGeometry(.11,7,3,0,4,0,1.2).scale(1,.5,.8).rotateX(.25).rotateY(turn).translate(x,.01,z),'#c98d5e'))
   return mergeGeometries([paint(white,'#efeadb'),paint(new T.SphereGeometry(.15,16,8).scale(1,.62,1).translate(.03,.07,-.02),'#ff9d0a'),...bits])
 }
 
@@ -59,7 +59,7 @@ export function createEggs(group:T.Group,cat:T.Object3D){
   return {
     eggs:{
       async load(){basket.fill();lying.fill(LIES);show(true)},
-      left:basket.left,
+      left:()=>on?basket.left():0,
       clear(){show(false)},
     } satisfies RideModel['eggs'],
     /** The trike was put somewhere else, or to a stop by no hit. */
@@ -80,7 +80,7 @@ export function createEggs(group:T.Group,cat:T.Object3D){
         if(broken&&lying[i]>0){lying[i]-=dt;splats.visible=true}
         // It spreads as it lands, drawn out the way it flew.
         const wide=broken?.27*Math.min(1,.3+(LIES-lying[i])*9,Math.max(0,lying[i]/2)):0
-        put.position.y+=.03;put.rotation.set(0,Math.atan2(e.way.x,e.way.z),0);put.scale.set(wide,.27*Math.min(1,wide*4),wide*(1+Math.min(1,.07*Math.hypot(e.way.x,e.way.z))))
+        put.position.y+=.03;put.scale.set(wide,.27*Math.min(1,wide*4),wide*(1+Math.min(1,.07*Math.hypot(e.way.x,e.way.z))))
         put.updateMatrix();splats.setMatrixAt(i,put.matrix.premultiply(back))
       })
       shells.instanceMatrix.needsUpdate=splats.instanceMatrix.needsUpdate=true

@@ -87,7 +87,7 @@ function pair(group:T.Object3D,name:string){
 }
 
 const UPPER=.29,LOWER=.27,THIGH=.44,SHIN=.42
-type Posture={bars:T.Object3D,stand:number,lean:number,roll:number,heave:number}
+type Posture={bars:T.Object3D,stand:number,lean:number,roll:number,heave:number,heft:number}
 // Poses the rider's limbs, which hang from their joints, so that the hands stay on the grips and the boots on the boards.
 // `grip` is how far out the grips are, and `board` where an ankle is over its running board.
 function createRider(rider:T.Object3D,grip:number,board:T.Vector3){
@@ -101,11 +101,11 @@ function createRider(rider:T.Object3D,grip:number,board:T.Vector3){
     top.position.copy(joint);top.quaternion.copy(a);top.scale.y=stretch
     bottom.position.copy(middle);bottom.quaternion.copy(b);bottom.scale.y=stretch
   }
-  return (v:Vehicle,{bars,stand,lean,roll,heave}:Posture)=>{
+  return (v:Vehicle,{bars,stand,lean,roll,heave,heft}:Posture)=>{
     const off=Math.abs(lean),hang=smoothstep(off,.45,.85),to=Math.sign(lean)
-    hips.set(lean*lerp(.1,.33,stand),lerp(.905,1.16,stand)-off*.1+heave*.7,lerp(.26,.3,stand)-v.lift*.14)
+    hips.set(lean*lerp(.1,.33,stand),lerp(.905,1.16,stand)-off*.1+heave*.7,lerp(.26,.3,stand)-v.lift*.14+heft*.3)
     torso.position.copy(hips)
-    torso.rotation.set(-lerp(.3,.68,stand)-v.lift*.15,-v.steer*.12-lean*.12,roll*.6-lean*.4,'YXZ')
+    torso.rotation.set(-lerp(.3,.68,stand)-v.lift*.15-heft*(heft>0?.12:-.28),-v.steer*.12-lean*.12,roll*.6-lean*.4,'YXZ')
     head.position.set(0,.5,0).applyEuler(torso.rotation).add(hips)
     // The rider looks where the sled goes, with the head level.
     head.rotation.set(-.06-v.lift*.3,-v.steer*.5-lean*.3,roll*.75-lean*.05,'YXZ')
@@ -160,7 +160,7 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
     return groundHeight(point.x,point.z,v.pos.y)+snow(point.x,point.z,v.pos.y)-middle-(point.y-group.parent!.position.y)
   }
   // `heave` is how far the body has sunk on its springs, `sinking` how fast it does, and `rough` how much the ground has shaken it lately.
-  let heave=0,sinking=0,rough=0,vy=0,dip=0,stand=0,lean=0,tilt=0,deep=0,swing=0,ends=[0,0]
+  let heave=0,sinking=0,rough=0,vy=0,dip=0,stand=0,lean=0,heft=0,tilt=0,deep=0,swing=0,ends=[0,0]
   const offsets=[0,0]
   function spring(v:Vehicle,dt:number){
     // A landing, which `v.dip` tells of, or a bump under way.
@@ -181,7 +181,7 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
       const speed=Math.abs(v.speed),quick=smoothstep(speed,1,12),loose=winter?depthAt(v.pos.x,v.pos.z,v.pos.y):0
       spring(v,dt)
       deep=damp(deep,v.airborne?0:smoothstep(loose,.08,.45),6,dt)
-      lean=damp(lean,v.lean,9,dt)
+      lean=damp(lean,v.lean,9,dt);heft=damp(heft,v.heft,9,dt)
       tilt=damp(tilt,lean*(.2+.3*deep),10,dt)
       // How the sled lies on the ground is on the group's parent. Here it only rears up over the idler and rolls onto one ski as the rider leans.
       const reared=v.lift*.38
@@ -216,8 +216,8 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
       tail.intensity=braking?7:1.4
 
       rider.visible=shown
-      stand=damp(stand,+(v.airborne||rough>.3||deep>.5&&speed>2.5||Math.abs(lean)>.45||v.lift>.3),4.5,dt)
-      if(shown)pose(v,{bars,stand,lean,roll:tilt,heave})
+      stand=damp(stand,+(v.airborne||rough>.3||deep>.5&&speed>2.5||Math.abs(lean)>.45||Math.abs(heft)>.3||v.loose&&v.sink>.5||v.lift>.3),4.5,dt)
+      if(shown)pose(v,{bars,stand,lean,roll:tilt,heave,heft})
 
       caked.value=winter?clamp(caked.value+dt*(deep*(quick*.16+Math.min(12,v.spin)*.02)-.012-Math.abs(sinking)*.35-(1-deep)*quick*.07),0,1):0
       if(powder){

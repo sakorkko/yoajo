@@ -447,18 +447,18 @@ function switchLamps(group:T.Object3D,on:boolean){
     }
   })
 }
-// Pro handling exists for the cars and the bus; the other rides always handle the easy way.
+// Pro handling exists for the cars, the bus and the snowmobiles; the other rides always handle the easy way.
 let pro=localStorage.getItem('yoajo.handling')==='pro'
 function setHandling(on:boolean){
   pro=on
   localStorage.setItem('yoajo.handling',on?'pro':'easy')
-  v.pro=on?v.ride.pro:undefined
+  v.pro=on?v.ride.pro:undefined;v.loose=on?v.ride.loose:undefined
   felt.yaw=felt.ax=felt.ay=0;felt.wheel=v.speed
-  el<HTMLFieldSetElement>('handling').disabled=!v.ride.pro
-  const {name}=current
-  trial.ride(name+(v.pro?'.pro':''),()=>(owned(name)?el(name).textContent:t(name))+(v.pro?' '+t('pro'):''),model.group)
+  el<HTMLFieldSetElement>('handling').disabled=!v.ride.pro&&!v.ride.loose
+  const {name}=current,hard=v.pro||v.loose
+  trial.ride(name+(hard?'.pro':''),()=>(owned(name)?el(name).textContent:t(name))+(hard?' '+t('pro'):''),model.group)
 }
-setting('handling',!pro,easy=>setHandling(!easy))
+setting('handling',!pro,easy=>{setHandling(!easy);updateHints()})
 // Gives the player a ride whose model is built, where the last one is.
 function applyRide(next:Parked){
   audio?.silence()
@@ -658,6 +658,7 @@ function exitPointerLock(){
 }
 function updateHints(){
   const shiftBtn=document.querySelector<HTMLElement>('#touch [data-key="ShiftLeft"]')!
+  el('back').hidden=walker.active||!v.loose
   if(walker.active){
     el('dial').hidden=true
     put(el('resume'),'resumeWalk')
@@ -672,9 +673,9 @@ function updateHints(){
     el('dial').hidden=el('horn').hidden=false
     el('prompt').hidden=started&&!flies
     put(el('resume'),words.resume)
-    put(el('prompt'),words.prompt)
-    put(el('controls'),words.controls)
-    put(shiftBtn,words.shift)
+    put(el('prompt'),v.loose?'promptSledPro':words.prompt)
+    put(el('controls'),v.loose?'controlsSledPro':words.controls)
+    put(shiftBtn,v.loose?'weightFore':words.shift)
     put(el('handbrake'),words.hand)
   }
 }

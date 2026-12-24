@@ -20,11 +20,11 @@ const LOOSE=.9
  * The snow a vehicle is about to run on: `left` metres of it, of which `powder` are still loose, out of the `full` that fell.
  * It is felt just ahead of the way it goes, since what lies under it is its own track. `ends` says that a road or ice comes there.
  */
-export function snowAhead(v:Vehicle){
+export function snowAhead(v:Vehicle,way=v.speed<0?-1:1){
   const here=lies(v.pos.x,v.pos.z,v.pos.y)
   // On a road it feels none, however near the edge its nose is.
   if(!here)return {left:0,powder:0,full:0,ends:false}
-  const {nose,tail}=v.ride.box,way=v.speed<0?-1:1,reach=way*((way>0?nose:tail)+.3),dir=v.angle-v.slip
+  const {nose,tail}=v.ride.box,reach=way*((way>0?nose:tail)+.3),dir=v.angle-v.slip
   let x=v.pos.x+Math.sin(dir)*reach,z=v.pos.z-Math.cos(dir)*reach,full=lies(x,z,v.pos.y)
   const ends=!full
   if(ends){x=v.pos.x;z=v.pos.z;full=here}

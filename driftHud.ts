@@ -1,6 +1,7 @@
 import {createDrift,worth} from './drift.js'
 import type {Vehicle} from './driving.js'
 import {put} from './i18n.js'
+import {score as rank} from './results.js'
 import {winter} from './season.js'
 
 // Shows the drift score at the top of the screen while the car slides, and keeps the best one of each season.
@@ -38,7 +39,7 @@ export function drifting(){
     if(end){
       const total=worth(drift),record=end==='banked'&&total>best(winter)
       if(drift.pot>=LEAST){
-        if(end==='banked')banked=total
+        if(end==='banked'){banked=total;rank('drift',total)}
         if(record){localStorage.setItem(key(winter),String(total));menu()}
         show(end==='lost'?Math.round(drift.pot/10)*10:total,end==='lost'?drift.times:1,'on '+(record?'best':end))
         hold=end==='lost'?.8:1.6

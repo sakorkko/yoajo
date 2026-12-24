@@ -52,6 +52,9 @@ import {errandRuns} from './errandHud.js'
 import {errands} from './errandPlaces.js'
 import {watch,win} from './achievements.js'
 import {listAchievements} from './achievementList.js'
+import {leaderboards} from './leaderboards.js'
+import {scoring} from './results.js'
+import {transfers} from './transfer.js'
 import {twelvePack} from './mayrakoira.js'
 import {stepTrains} from './train.js'
 import {trainSound} from './trainSound.js'
@@ -649,6 +652,8 @@ setting('guide',guided,on=>{el('legend').hidden=!on;localStorage.setItem('yoajo.
 document.body.classList.toggle('unread',localStorage.getItem('yoajo.news')!==latest)
 el('news').ontoggle=()=>{localStorage.setItem('yoajo.news',latest);document.body.classList.remove('unread')}
 listAchievements()
+transfers()
+scoring.riding=()=>({ride:current.name,pro:!!(v.pro||v.loose)})
 // A newer build has another name for its script. The button loads it and opens What's new.
 const build=document.querySelector('script[type=module]')!.getAttribute('src')!
 async function checkUpdate(){
@@ -1633,7 +1638,7 @@ async function meet(server:string,tries:number){
   if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{scene,camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,playing:()=>!mode.open,setSeason,repicture,film})
   else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)
 }
-if(server)meet(server,5).catch(console.error)
+if(server){leaderboards(rideName);meet(server,5).catch(console.error)}
 let last=performance.now()
 function frame(now:number){
   const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now

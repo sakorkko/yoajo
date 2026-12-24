@@ -33,6 +33,7 @@ import {large,phone,release,unit} from './phone.js'
 import {deaths,survived} from './guard.js'
 import {createMode} from './mode.js'
 import {createThumbs} from './thumbs.js'
+import {createGamepad} from './gamepad.js'
 import * as ui from './ui.js'
 import {automatic,connect,graphics,look,sight,toward} from './graphics.js'
 import {focusOn} from './focus.js'
@@ -1323,7 +1324,7 @@ function press(code:string){
   mode.press(code)
   arrival.hurry()
   if(!walker.active){
-    if(!muted&&!v.ride.flies)ensureAudio()
+    if(!muted&&!v.ride.flies)ensureAudio().then(a=>a.wake())
     started=true;el('prompt').hidden=true
   }
 }
@@ -1331,6 +1332,7 @@ document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
 })
 const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle',KeyK:'guide',KeyJ:'tuning',KeyZ:'free',KeyQ:'tow'}
+function tap(code:string){if(code==='KeyF')toggleFoot();else el(shortcuts[code]).click()}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
   if(mode.open==='map'){if(e.code==='KeyM')mode.show();return}
@@ -1344,11 +1346,8 @@ window.addEventListener('keydown',e=>{
     if(document.pointerLockElement===world){document.exitPointerLock();return}
     if(performance.now()-lockReleasedAt<250)return
   }
-  if(e.code==='KeyF'){
-    e.preventDefault();toggleFoot();return
-  }
-  if(shortcuts[e.code]){
-    e.preventDefault();el(shortcuts[e.code]).click()
+  if(e.code==='KeyF'||shortcuts[e.code]){
+    e.preventDefault();tap(e.code)
   }else if(e.code.startsWith('Shift')||e.code.startsWith('Control')||['KeyW','KeyS','KeyA','KeyD','KeyE','Space','KeyH'].includes(e.code)||e.code.startsWith('Arrow')){
     e.preventDefault();press(e.code)
   }
@@ -1365,6 +1364,16 @@ function turnCamera(dx:number,dy:number,sens:number){
   }else orbit+=dx*.008
 }
 const thumbs=coarse?createThumbs({mode,press,vehicle:()=>v,walker,turnCamera}):undefined
+// The pad moves the map under the middle of what the cards leave free, and goes there.
+const midMap=(type:string)=>{const r=atlas.getBoundingClientRect();return new MouseEvent(type,{clientX:r.left+middle.x*r.width,clientY:r.top+middle.y*r.height})}
+const pad=createGamepad({mode,press,tap,vehicle:()=>v,walker,turnCamera,map:{
+  move(x,y,by){
+    dragged=false;zoomMap(by,middle.x,middle.y);showArea(area.x+x*area.w,area.z+y*area.h)
+    const at=midMap('mousemove');mapPointer(at)
+    return {x:at.clientX,y:at.clientY}
+  },
+  go(){dragged=false;mapPointer(midMap('click'))},
+}})
 world.onpointerdown=e=>{
   if(mode.open==='photo')return
   world.setPointerCapture(e.pointerId);dragging=true;gliding=false
@@ -1461,11 +1470,13 @@ function render(dt:number){
   if(mode.open==='photo'){photoMode?.update(dt);secrets(dt);draw();return}
   const {held}=mode,played=trial.keys()
   const tuning=mode.open==='garage',posing=mode.open==='graphics',still=tuning||posing
-  const {gas,brake,hand:slide,clutch,steer,shift}:Input=played??{
+  const {hold}=pad
+  const {gas,brake,hand:slide,clutch,steer,shift,open,press,weight}:Input=played??{
     gas:held('KeyW','ArrowUp'),brake:held('KeyS','ArrowDown'),hand:held('Space'),clutch:held('ControlLeft','ControlRight','KeyE'),
-    steer:thumbs?.steer??Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),shift:held('ShiftLeft','ShiftRight'),
+    steer:hold?.steer??thumbs?.steer??Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),shift:held('ShiftLeft','ShiftRight'),
+    open:hold?.open,press:hold?.press,weight:hold?.weight,
   }
-  const input:Input=walker.active||posing||abduction.dead?coast:{gas,brake,hand:slide,clutch,steer,shift}
+  const input:Input=walker.active||posing||abduction.dead?coast:{gas,brake,hand:slide,clutch,steer,shift,open,press,weight}
   // A replay has the roads to itself.
   if(replaying!==!!played){replaying=!!played;drivers.toggle(!replaying&&wantsTraffic())}
   const mounted=!walker.active
@@ -1490,7 +1501,7 @@ function render(dt:number){
       }
     }else if(walker.active){
       radarScale=NEAR
-      const forward=Number(gas)-Number(brake)
+      const forward=hold?.forward??Number(gas)-Number(brake)
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         if(bath.on)bath.step(walker,step)
@@ -1511,7 +1522,8 @@ function render(dt:number){
       driven=v.pro?felt.wheel*dt:travelled
       engine=v.ride.engine(v,input)
       hud(engine,dt)
-      if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
+      if(pad.look!==undefined)orbit=T.MathUtils.damp(orbit,pad.look*2.8,8,dt)
+      else if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
     }
     if(!asleep)herd.update(dt,v,walker.active?walker.pos:undefined,drivers.cars,{camera,horn:doing.honking,quiet:!!trial.target()||errand.busy||replaying})
     if(!asleep)townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars,police.cars.map(c=>c.v))
@@ -1565,6 +1577,7 @@ function render(dt:number){
   car.updateMatrixWorld();drawTrailers(v,walker.active?walker.pos:p,dt)
   const pulled=towing()
   towBack=T.MathUtils.damp(towBack,pulled?pulled.pole+pulled.ride.box.tail:0,3,dt)
+  if(mounted&&!still&&!replaying)pad.feel(v,()=>[-1,1].filter(side=>rolling(side).on==='gravel').length/2)
   // The model has read the hit.
   v.crash=undefined
   person.update(walker,dt)
@@ -1702,7 +1715,7 @@ if(server){leaderboards(rideName);meet(server,5).catch(console.error)}
 let last=performance.now()
 function frame(now:number){
   const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now
-  thumbs?.update()
+  thumbs?.update();pad.update(dt)
   // The maps show the others move while the player stands.
   if(company?.frame(dt,now)){lastMap=-1;redrawAtlas()}
   if(mode.open!=='map'){render(dt);keepReady();graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on&&!filming())}
@@ -1710,7 +1723,9 @@ function frame(now:number){
 }
 // A first visit may still be waiting for the fall's pictures. Without them the map only fades.
 await within(10000,'space',arrival.picture(onFell(v.pos.x,v.pos.z)).catch(error=>trouble(`space: ${error}`)))
+const asking=setInterval(()=>pad.update(.03),30)
 await picked()
+clearInterval(asking)
 if(fresh&&playing==='story'&&!has('errand1'))errand.start(errands[0],true)
 arrival.start(v.pos,v.angle,takeOff(),()=>{finish(`${pipelines.made} pipelines`);if(phone)setTimeout(()=>warmRest().catch(console.error),6000)})
 last=performance.now()

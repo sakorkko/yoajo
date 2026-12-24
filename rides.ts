@@ -150,7 +150,7 @@ const kicks:Roll=(v,dt,{gas,brake,hand,shift,open=1,press=1},{speed,grass,snow:{
   const [still,fast,top]=ice?[.1,.002,8.1]:grass?[1.1+Math.min(.4,powder*.5),.1,6]:winter?[.22,.012,6]:[.9,.1,6]
   const pushing=gas&&!brake&&!hand,hurry=shift?1.25:1
   if(pushing||v.rpm){const next=v.rpm+dt*(.85+.06*speed)*hurry;v.rpm=next<1?next:pushing?next-1:0}
-  const push=brake?(v.speed>0?-3:v.speed>-1?-2:0)*press:pushing&&v.rpm<KICK?1.8/KICK*hurry*Math.max(0,1-v.speed/(top*hurry))*open:0
+  const push=brake?(v.speed>0?-3:v.speed>-1?-2:0)*press:pushing&&v.rpm<KICK?1.8/KICK*hurry*Math.max(0,1-v.speed/(top*hurry))*(.6+.4*open):0
   v.speed+=push*dt
   v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),(still+speed*speed*fast+(hand?ice?1.7:3.6:0))*dt)
   return [steering*Math.sign(v.speed)*Math.min(speed*.55,1.7)*(1+slide*.5),steering*Math.min(ice?.4:.1,speed*(ice?.07:.02))]

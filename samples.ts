@@ -77,7 +77,9 @@ export function skidMix(ground: Ground, angle: number, speed: number, hand: bool
 export function createSamples(context?: BaseAudioContext, base = './sounds/') {
   const AudioCtor = globalThis.AudioContext ?? (globalThis as Webkit).webkitAudioContext
   const audio = context ?? new AudioCtor()
-  if (audio.state === 'suspended' && 'resume' in audio) (audio as AudioContext).resume().catch(() => {})
+  // A browser may hold the sound back until a press that it takes for the player's own, which a gamepad's is not everywhere.
+  function wake() { if (audio.state === 'suspended' && 'resume' in audio) (audio as AudioContext).resume().catch(() => {}) }
+  wake()
   const out = context ? context.destination : output(audio as AudioContext)
   const vehicles = createAudio(audio, out)
   const node = <N extends AudioNode>(n: N, to: AudioNode) => (n.connect(to), n)
@@ -272,5 +274,5 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
     master.gain.setTargetAtTime(0, now, .024)
   }
 
-  return { ...vehicles, update, silence }
+  return { ...vehicles, update, silence, wake }
 }

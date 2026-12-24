@@ -17,7 +17,7 @@ export function createParkedCar(name:CarName,group:T.Group,paint:number,brakes:T
   const [y,z,camera]=seats[name]
   const wheels=['fl','fr','rl','rr'].map(corner=>group.getObjectByName(`wheel_${corner}`)!)
   for(const part of ['wipers','driver'])group.getObjectByName(part)!.removeFromParent()
-  const {group:seated,phone,update}=createDriver(group,seat(y,z))
+  const {group:seated,phone,passenger,update}=createDriver(group,seat(y,z))
   batchTree(group,{paint:tinted(group,paint),headglow:headlight,tailglow:brakes,glass:clear},new Set([...wheels,seated]))
   for(const wheel of wheels){
     batchTree(wheel,{})
@@ -25,7 +25,7 @@ export function createParkedCar(name:CarName,group:T.Group,paint:number,brakes:T
   }
   const wipe=fitWipers(group,screens[name],glassOf(group.children as T.Mesh[],clear.name))
   return {
-    group,phone,contacts:tyres(wheels,.21),
+    group,phone,passenger,contacts:tyres(wheels,.21),
     animate(v,frame){
       turnWheels(wheels,v,frame,wheels[0].position.y)
       update(v.steer,frame.mounted)

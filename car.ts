@@ -108,7 +108,7 @@ const plume = new THREE.ConeGeometry(1, 1, 20, 8, true).rotateX(Math.PI / 2).tra
 export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?: THREE.Material): RideModel {
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)
-  const { group: seated, phone, update } = createDriver(group, seats[model])
+  const { group: seated, phone, passenger, update } = createDriver(group, seats[model])
   const own = lamps && paint.clone(), breakable = own ? undefined : damaged[model], materials = own ? { ...swaps, paint: own, taillight: lamps } : breakable ? { ...swaps, paint: coat } : swaps
   const parts = pieces(group, breakable ?? {}, materials)
   batchTree(group, materials, new Set([...wheels, seated, ...[...parts.values()].map(part => part.group)]))
@@ -161,7 +161,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?
   })
   const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], coat, seats[model].hips[0]), film = bonnetOrChase()
   return {
-    group, phone, setPaint: own ? color => dye(own, color) : setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair, broken: wreck?.broken,
+    group, phone, passenger, setPaint: own ? color => dye(own, color) : setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair, broken: wreck?.broken,
     setPlate(text) {
       face.map!.dispose()
       face.map = numberPlate(text)

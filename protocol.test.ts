@@ -24,7 +24,7 @@ test('messages are read only in their own form',()=>{
   expect(isCode(key)).toBe(true)
   expect(readAsk(JSON.stringify({...hello,extra:1}))).toEqual({is:'hello',name:'Yö ajaja',plate:'HÖK-123',key,world})
   for(const bad of ['','null','[]','{"is":"hello"}',JSON.stringify({...hello,key:'x'}),JSON.stringify({...hello,name:5}),JSON.stringify({...hello,name:' \u202e'}),...['','hök-123','HÖK-1234','<b>-1',7].map(plate=>JSON.stringify({...hello,plate})),JSON.stringify({...hello,world:{...world,weather:'lava'}}),JSON.stringify({...hello,name:'x'.repeat(LONGEST)})])expect(readAsk(bad)).toBeUndefined()
-  expect(readNews(JSON.stringify({is:'welcome',id:2,world,players:[{id:1,name:'A',plate:'AÖK-100'},{id:99,name:'B',plate:'AÖK-100'},{id:3,name:'C'},null]}))).toEqual({is:'welcome',id:2,world,players:[{id:1,name:'A',plate:'AÖK-100'}]})
+  expect(readNews(JSON.stringify({is:'welcome',id:2,world,players:[{id:1,name:'A',plate:'AÖK-100'},{id:99,name:'B',plate:'AÖK-100'},{id:3,name:'C'},null]}))).toEqual({is:'welcome',id:2,world,players:[{id:1,name:'A',plate:'AÖK-100',with:0}]})
   expect(readNews(JSON.stringify({is:'join',id:9,name:'A',plate:'AÖK-100'}))).toBeUndefined()
 })
 test('a change of the world names only what changes, and no number of the handling is out of bounds',()=>{
@@ -32,6 +32,11 @@ test('a change of the world names only what changes, and no number of the handli
   expect(read({tune})).toEqual({is:'world',world:{tune}})
   expect(read({deep:true,weather:'lava'})).toEqual({is:'world',world:{deep:true}})
   for(const bad of [[],tune.slice(1),[...tune.slice(1),301],[...tune.slice(1),1.5],[...tune.slice(1),null]])expect(read({tune:bad})).toBeUndefined()
+})
+test('a passenger names a seat, or 0 for none',()=>{
+  expect([1,0].map(driver=>readAsk(JSON.stringify({is:'ride',with:driver})))).toEqual([{is:'ride',with:1},{is:'ride',with:0}])
+  expect(readNews(JSON.stringify({is:'ride',id:2,with:1}))).toEqual({is:'ride',id:2,with:1})
+  for(const driver of [-1,99,1.5,'1',null])expect(readAsk(JSON.stringify({is:'ride',with:driver}))).toBeUndefined()
 })
 test('what is said is one line that is not too long, and nothing empty is said',()=>{
   expect(readAsk(JSON.stringify({is:'chat',text:' Moi\n\u202e kaikki '}))).toEqual({is:'chat',text:'Moi kaikki'})

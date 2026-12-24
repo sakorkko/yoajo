@@ -56,8 +56,8 @@ export function readPose(bytes:Uint8Array):Pose|undefined{
   return {...Object.fromEntries(numbers),...Object.fromEntries(FLAGS.map((flag,i)=>[flag,!!(flags>>i&1)])),ride,paint:view.getUint32(0)&0xffffff,t:view.getUint32(5)} as Pose
 }
 
-/** Another player, as the server tells of them: their nickname, and the number plate of their cars. */
-export type Player={id:number,name:string,plate:string}
+/** Another player, as the server tells of them: their nickname, the number plate of their cars, and whose passenger they are, or 0. */
+export type Player={id:number,name:string,plate:string,with:number}
 /** Milliseconds: how long the others may join a race or a chase, how long all then stand at the start, how much later the first chaser gets away,
  *  how long the chase lasts at most, how long whoever is caught must wait to catch others, and how long one may stay outside the arena. */
 export const OFFER=15e3,LINE=5e3,LEAD=1e4,ROUND=18e4,FRESH=3e3,STRAY=8e3
@@ -69,10 +69,10 @@ export type Contestant={id:number,name:string,gate:number,time:number,chases:boo
 export type Contest={kind:'race'|'chase',stage:'open'|'on'|'over',go:number,course:string,gates:number,x:number,z:number,players:Contestant[]}
 /** What a page may say of a contest: begin one, join or leave it, the time at which it passed a gate, the first being 0, and whom it caught. */
 export type Move={is:'race',course:string,gates:[number,number][]}|{is:'chase',x:number,z:number}|{is:'in'}|{is:'out'}|{is:'gate',n:number,time:number}|{is:'catch',id:number}
-/** What a page asks: to come in, to change some of the world for all, to say something, and what the server's clock shows. `key` is the page's own secret, by which it gets its place back. */
-export type Ask={is:'hello',name:string,plate:string,key:string,world:World}|{is:'world',world:Partial<World>}|{is:'chat',text:string}|{is:'clock',t:number}|Move
+/** What a page asks: to come in, to change some of the world for all, to say something, to be the passenger of the player `with`, or of nobody with 0, and what the server's clock shows. `key` is the page's own secret, by which it gets its place back. */
+export type Ask={is:'hello',name:string,plate:string,key:string,world:World}|{is:'world',world:Partial<World>}|{is:'chat',text:string}|{is:'ride',with:number}|{is:'clock',t:number}|Move
 /** What the server tells: who is there and which world it is to the one who came in, and to all what changes and what is said. */
-export type News={is:'welcome',id:number,world:World,players:Player[]}|({is:'join'}&Player)|{is:'leave',id:number}|{is:'world',world:Partial<World>}|{is:'chat',id:number,text:string}|{is:'clock',t:number,now:number}|{is:'contest',now:number,contest:Contest|null}
+export type News={is:'welcome',id:number,world:World,players:Player[]}|({is:'join'}&Player)|{is:'leave',id:number}|{is:'world',world:Partial<World>}|{is:'chat',id:number,text:string}|{is:'ride',id:number,with:number}|{is:'clock',t:number,now:number}|{is:'contest',now:number,contest:Contest|null}
 /** No message in JSON is longer. */
 export const LONGEST=2000
 
@@ -114,7 +114,7 @@ function readWorld(value:unknown):World|undefined{
 }
 function readPlayer(value:unknown):Player|undefined{
   const name=isObject(value)&&typeof value.name==='string'&&cleanName(value.name)
-  return isObject(value)&&isId(value.id)&&name&&isPlate(value.plate)?{id:value.id,name,plate:value.plate}:undefined
+  return isObject(value)&&isId(value.id)&&name&&isPlate(value.plate)?{id:value.id,name,plate:value.plate,with:isId(value.with)?value.with:0}:undefined
 }
 const isNumber=(value:unknown,most:number):value is number=>typeof value==='number'&&Math.abs(value)<=most
 const isTime=(value:unknown):value is number=>isNumber(value,1e13)
@@ -145,6 +145,7 @@ export function readAsk(text:string):Ask|undefined{
   if(move)return move
   if(ask?.is==='clock'&&isTime(ask.t))return {is:'clock',t:ask.t}
   if(ask?.is==='chat'&&typeof ask.text==='string'){const text=cleanTalk(ask.text);return text?{is:'chat',text}:undefined}
+  if(ask?.is==='ride'&&(ask.with===0||isId(ask.with)))return {is:'ride',with:ask.with}
   if(ask?.is==='world'){const world=readParts(ask.world);return Object.keys(world).length?{is:'world',world}:undefined}
   const world=readWorld(ask?.world)
   if(!ask||!world)return
@@ -160,6 +161,7 @@ export function readNews(text:string):News|undefined{
   if(news.is==='world')return {is:'world',world:readParts(news.world)}
   if(news.is==='leave'&&isId(news.id))return {is:'leave',id:news.id}
   if(news.is==='chat'&&isId(news.id)&&typeof news.text==='string')return {is:'chat',id:news.id,text:cleanTalk(news.text)}
+  if(news.is==='ride'&&isId(news.id)&&(news.with===0||isId(news.with)))return {is:'ride',id:news.id,with:news.with}
   if(news.is==='join'&&player)return {is:'join',...player}
   if(news.is==='welcome'&&world&&isId(news.id)&&Array.isArray(news.players))
     return {is:'welcome',id:news.id,world,players:news.players.map(readPlayer).filter(p=>!!p)}

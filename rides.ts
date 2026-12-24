@@ -31,6 +31,8 @@ export type Ride={
   // Too wide for the centreline: spawns in its lane, and traffic keeps its distance even while it drives.
   wide?:boolean
   flies?:boolean
+  // Has a seat for another player.
+  seat?:boolean
   // On skis or runners it goes on top of the snow and climbs steeper shores.
   skis?:boolean
   // A snowmobile, whose body sledding.ts tilts.
@@ -250,7 +252,7 @@ const offroad=motorised({...heavy,rough:.5},.66)
 const car:Ride={
   voice:'w124',
   discs:body(2.15,.9,5),height:1.9,box:{w:.97,nose:2.22,tail:2.22,tall:1.4},door:.1,
-  pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
+  seat:true,pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
   spray,shadow:[1,1],smokes:true,squash:.6,options:['paint'],
   words:{resume:'resumeDrive',prompt:'promptBus',controls:'controlsBus',shift:'lift',hand:'hb',on:'getIn',off:'getOut'},
   step:motorised(saloon,.76),gears:[33,6],engine:geared,
@@ -313,7 +315,7 @@ export const rides:Record<RideName,Ride>={
   heli:{
     voice:'heli',
     // A round cabin with a thin tail boom.
-    discs:[...body(2.1,1,4),...Array.from({length:6},(_,i)=>[-1.5-.8*i,.4])],height:3,box:{w:1,nose:2.1,tail:5.9,tall:2.9,boom:.4},door:.1,flies:true,
+    discs:[...body(2.1,1,4),...Array.from({length:6},(_,i)=>[-1.5-.8*i,.4])],height:3,box:{w:1,nose:2.1,tail:5.9,tall:2.9,boom:.4},door:.1,flies:true,seat:true,
     pivot:0,room:{gap:7.1,hold:7.7,side:1.1},knock:{max:3,spin:0},squash:0,options:[],
     words:{resume:'resumeFlight',prompt:'promptFly',controls:'controlsFly',shift:'down',hand:'up',on:'getIn',off:'getOut'},
     step:fly,
@@ -334,7 +336,7 @@ export const rides:Record<RideName,Ride>={
   tractor:{
     // From the linkage at the back to the rim of the bucket.
     ...car,voice:'tractor',discs:Array.from({length:6},(_,i)=>[.82*i-1.25,1.14]),height:3,box:{w:1.13,nose:4,tail:2.4,tall:3},door:-.3,
-    pivot:1.5,room:{gap:5.2,hold:5.8,side:1.2},
+    seat:false,pivot:1.5,room:{gap:5.2,hold:5.8,side:1.2},
     spray:{...spray,wide:.32,size:.55,tail:[.85,2.1]},shadow:[1.2,1.3],squash:.3,options:[],
     words:{...car.words,prompt:'promptTractor',controls:'controlsTractor',shift:'bucket'},
     step:(v,dt,i)=>haul(v,dt,{...i,shift:false}),gears:[10,4],

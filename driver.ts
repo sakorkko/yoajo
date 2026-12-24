@@ -18,7 +18,7 @@ export const HEAD=.93
 const LEAN=.24
 export const SHOULDER=.183
 // The arm's bones and where its wrist is, as in models/driver.mjs, and in the hand from the wrist: the middle of the rim it grips, and the ear's end of the phone.
-const UPPER=.25,LOWER=.225,WRIST=-UPPER-LOWER,GRIP=new T.Vector3(-.03,-.093,0),EARPIECE=new T.Vector3(-.027,-.1235,-.0596)
+const UPPER=.25,LOWER=.225,WRIST=-UPPER-LOWER,GRIP=new T.Vector3(-.03,-.093,0),EARPIECE=new T.Vector3(-.027,-.1235,-.0596),PALM=new T.Vector3(-.03,-.09,0)
 // The steering column's direction towards the driver, and up along the face of the wheel.
 const column=new T.Vector3(0,Math.cos(1.15),Math.sin(1.15)),upright=new T.Vector3(0,column.z,-column.y)
 const vec=(p:Point)=>new T.Vector3(...p)
@@ -47,7 +47,7 @@ type Reach=ReturnType<typeof reach>
 /**
  * Seats a driver in a ride and takes the ride's own steering wheel along, so call it before the tree is batched and keep
  * `group` out of the batch. A ride without a wheel of its own gets one. `update` turns the wheel and shows the driver,
- * and `phone` puts the phone in the driver's hand or takes it away.
+ * and `phone` puts the phone in the driver's hand or takes it away. `passenger` seats somebody in the other front seat.
  */
 export function createDriver(ride:T.Group,{hips,wheel}:Seat){
   const group=new T.Group(),driver=new T.Group(),rim=new T.Group(),hub=vec(wheel)
@@ -67,10 +67,10 @@ export function createDriver(ride:T.Group,{hips,wheel}:Seat){
   type Grasp={to:T.Vector3,hand:T.Quaternion,bones:Reach}
   const basis=new T.Matrix4()
   // A hand whose fingers point along `fingers` and its thumb along `thumb`, with `inside`, a place in the hand, at `at`.
-  const grasp=(side:number,at:T.Vector3,inside:T.Vector3,fingers:T.Vector3,thumb:T.Vector3,pole:T.Vector3):Grasp=>{
+  const grasp=(side:number,at:T.Vector3,inside:T.Vector3,fingers:T.Vector3,thumb:T.Vector3,pole:T.Vector3,from=seat):Grasp=>{
     const y=fingers.clone().negate(),z=thumb.clone().negate(),hand=new T.Quaternion().setFromRotationMatrix(basis.makeBasis(y.clone().cross(z),y,z))
     const to=inside.clone().setX(inside.x*side).applyQuaternion(hand).negate().add(at)
-    return {to,hand,bones:reach(seat.clone().add(new T.Vector3(side*SHOULDER,.437,.107)),to,pole,UPPER,LOWER)}
+    return {to,hand,bones:reach(from.clone().add(new T.Vector3(side*SHOULDER,.437,.107)),to,pole,UPPER,LOWER)}
   }
   const steering=(side:number,turn:number)=>{
     const a=(side<0?2.75:.39)-turn,x=Math.cos(a),y=Math.sin(a),along=(u:number,v:number)=>new T.Vector3(u,0,0).addScaledVector(upright,v)
@@ -146,10 +146,29 @@ export function createDriver(ride:T.Group,{hips,wheel}:Seat){
     }
   }
   for(const {drive,call} of seasons){drive.move(both());call.move(both())}
+  let guest:T.Group|undefined
+  /** Somebody beside the driver, with the hands on their knees and in clothes of another colour. */
+  function seatGuest(){
+    const all=new T.Group(),there=seat.clone().setX(-seat.x),face=head.clone().setPosition(there.x,seat.y+.637,seat.z+.12)
+    for(const cold of [true,false]){
+      const arms=[-1,1].map(side=>{
+        const arm=sleevedArm('rest',cold,side<0),posed=arm.clone()
+        pose(posed,arm,0,grasp(side,there.clone().add(new T.Vector3(side*.11,.115,-.3)),PALM,new T.Vector3(-side*.15,-.12,-1).normalize(),new T.Vector3(-side,0,.15).normalize(),new T.Vector3(side*.6,-1,.3),there))
+        return posed
+      })
+      const above=mergeGeometries([driverPart(cold?'coat':'shirt').rotateX(LEAN).translate(there.x,there.y,there.z),...arms]),{color}=above.attributes
+      // What is blue on the driver is brown here, and skin stays skin.
+      for(let i=0;i<color.count;i++)if(color.getZ(i)>color.getX(i))color.setXYZ(i,color.getZ(i),color.getY(i),color.getX(i))
+      only(mesh(mergeGeometries([above,driverPart(cold?'trousers':'jeans').translate(there.x,there.y,there.z),...(cold?['calm','beanie'] as const:['calm','hair'] as const).map(name=>driverPart(name).applyMatrix4(face))]),all),cold)
+    }
+    group.add(all)
+    return all
+  }
   hold(false)
   driver.visible=false
   return {
     group,phone:hold,
+    passenger(on:boolean){if(on)guest??=seatGuest();if(guest)guest.visible=on},
     update(steer:number,seated:boolean){
       driver.visible=seated
       const turn=steer*.9,worn=seasons.find(({clothes})=>clothes.visible)

@@ -3,14 +3,16 @@ import {pickWeather,pickedWeather,weatherNow} from './atmosphere.js'
 import {contests,type Field} from './contest.js'
 import {cycle,cycling,setTime,time} from './daytime.js'
 import {apply,put,t,type Key} from './i18n.js'
-import {others,tint,type Stage} from './others.js'
+import {others,tint,type Player,type Stage} from './others.js'
 import {ownPlate} from './plate.js'
 import {CLOSED,NAME,RATE,SIZE,TALK,TIMES,VERSION,cleanName,cleanTalk,isCode,randomCode,readNews,readPose,writePose,type Ask,type News,type Pose,type RIDES,type World} from './server/protocol.js'
 import type {RideName} from './rides.js'
 import {SEASONS,season,setThick,thick,type Season} from './season.js'
+import {shotgun} from './shotgun.js'
 import {makeRoom} from './spots.js'
 import {retune,tuned} from './tuning.js'
 import {openPanel,showWeather} from './ui.js'
+import {canEnterCar,canExitCar,type Walker} from './walking.js'
 
 // Playing online: everybody who is there drives in the same world. One is offline until one goes in under a name. This has the connection to the
 // server, the list of players and the chat. main.ts loads it only if there is a server and it answers. The game goes on whatever the net does.
@@ -28,6 +30,9 @@ type Game=Stage&Field&{
   /** Draws the maps anew for another time of day. */
   repicture():void
   film(seconds:number):void
+  /** Seats the player beside this one, and takes them back to their own ride. */
+  climbIn(driver:Player):void
+  goBack():void
 }
 const words:Partial<Record<number,Key>>={[CLOSED.reload]:'oldPage',[CLOSED.full]:'gameFull',[CLOSED.misused]:'shutOut',[CLOSED.replaced]:'shutOut'}
 /** Milliseconds between the poses of a ride that stands, which only say that somebody is there. */
@@ -36,7 +41,7 @@ const REST=5e3
 const arrivals=[400,1400,2600]
 /** Lines of the chat that the menu keeps. */
 const KEPT=60
-function make<K extends 'div'|'button'|'input'|'ul'|'li'|'p'|'b'|'form'>(name:K,own:Partial<HTMLElementTagNameMap[K]>={}){
+function make<K extends 'div'|'button'|'input'|'ul'|'li'|'p'|'b'|'span'|'form'>(name:K,own:Partial<HTMLElementTagNameMap[K]>={}){
   const element=document.createElement(name)
   Object.assign(element,own)
   return element
@@ -55,7 +60,7 @@ function field(name:Key,maxLength:number,done:(text:string)=>void){
 export function online(server:string,game:Game){
   const company=others(game),contest=contests({...game,company,say:ask=>say(ask),id:()=>id})
   // `key` is there while one is online, or trying to be.
-  let key:string|undefined,socket:WebSocket|undefined,id=0,name='',tries=0,again=0,shared:Partial<World>={},status:Key|undefined,asking=false
+  let key:string|undefined,socket:WebSocket|undefined,id=0,name='',tries=0,again=0,seen='',shared:Partial<World>={},status:Key|undefined,asking=false
 
   const box=document.querySelector('#company')!,tab=document.querySelector<HTMLElement>('#toCompany')!,start=make('button',{id:'together',innerHTML:'<svg><use href="#i-people"/></svg><span></span>'}),leaves=make('button',{id:'leave'}),list=make('ul',{id:'players'}),log=make('ul',{id:'talk'}),note=make('p')
   const login=field('nickname',NAME,text=>{
@@ -77,15 +82,34 @@ export function online(server:string,game:Game){
     list.hidden=log.hidden=talk.form.hidden=!id
     note.hidden=!status
     if(status)put(note,status)
-    const rows=[...company.players].map(([id,{name}])=>({id,name}))
-    list.replaceChildren(...[...id?[{id,name:t('you',name)}]:[],...rows].map(({id,name})=>{
-      const row=make('li',{textContent:name})
-      row.style.setProperty('--tint',tint(id))
+    const rows=[...company.players.values()]
+    seen=seats()
+    list.replaceChildren(...[...id?[{id,name:t('you',name)}]:[],...rows].map(p=>{
+      const row=make('li'),driver=lifts.get(p.id),whose=driver&&(driver===id?name:company.players.get(driver)?.name)
+      row.append(make('span',{textContent:whose?`${p.name} → ${whose}`:p.name}))
+      row.style.setProperty('--tint',tint(p.id))
+      const mine='takes' in p&&lifts.get(id)===p.id
+      if('takes' in p&&(mine||open(p))){
+        const button=make('button',{onclick:()=>mine?game.goBack():say({is:'ride',with:p.id})})
+        put(button,mine?'backToOwn':'in');row.append(button)
+      }
       return row
     }))
     contest.refresh()
     tab.querySelector('b')!.textContent=id?String(rows.length+1):''
   }
+
+  // Who is whose passenger, by their ids, as the server says.
+  const lifts=new Map<number,number>()
+  function seat(who:number,driver:number){
+    if(driver)lifts.set(who,driver);else lifts.delete(who)
+    company.seat(lifts)
+    const p=company.players.get(driver)
+    if(who===id&&p&&p!==shotgun.driver)game.climbIn(p)
+  }
+  /** Whether this player has a seat for one's own. */
+  const open=(p:Player)=>p.takes&&!!p.body&&!p.full&&!lifts.has(p.id)&&![...lifts.values()].includes(id)
+  const seats=()=>[...company.players.values()].map(p=>+open(p)).join()
 
   // The chat, in the menu with all that was said and over the game with the latest lines, which fade.
   const said=make('ul'),reply=field('sayIt',TALK,text=>{speak(text);reply.input.blur()}),over=make('div',{id:'chat'})
@@ -156,9 +180,12 @@ export function online(server:string,game:Game){
       if(who)line(news.id,who,news.text)
       return
     }
-    if(news.is==='leave'){
+    if(news.is==='ride')seat(news.id,news.with)
+    else if(news.is==='leave'){
       const who=company.players.get(news.id)?.name
-      company.leave(news.id)
+      company.leave(news.id);lifts.delete(news.id)
+      for(const [who,driver] of lifts)if(driver===news.id)lifts.delete(who)
+      company.seat(lifts)
       if(who)line(news.id,who,undefined,true)
     }else if(news.is==='join'){company.join(news);line(news.id,news.name)}
     else{
@@ -167,19 +194,20 @@ export function online(server:string,game:Game){
       // Where others are already, nothing goes on changing by itself here.
       if(news.players.length)setWorld(news.world)
       share(news.world)
-      news.players.forEach(company.join);contest.prepare()
+      news.players.forEach(company.join);for(const p of news.players)if(p.with)seat(p.id,p.with)
+      contest.prepare()
       for(const ms of arrivals)setTimeout(settle,ms,news.players.map(p=>p.id))
     }
     refresh()
   }
   /** Whoever comes in where one stands who was there `before` gives way, unless they are already driving. Asked a few times, since that one may have just come too. */
   function settle(before:number[]){const v=game.vehicle();if(id&&Math.abs(v.speed)<1&&!contest.racing)makeRoom(v,places().filter(p=>before.includes(p.id)))}
-  const places=()=>[...company.players.entries()].flatMap(([id,p])=>p.placed&&p.ride?[{id,pos:p.pos,angle:p.angle,ride:p.ride,name:p.name,color:contest.color(id)??p.color}]:[])
+  const places=()=>[...company.players.entries()].flatMap(([id,p])=>p.placed&&p.ride?[{id,pos:p.pos,angle:p.angle,ride:p.ride,name:p.title,color:contest.color(id)??p.color}]:[])
   // Lets go of the connection without waiting for the other end, which may be out of reach.
   function hangUp(){
     if(socket){socket.onopen=socket.onmessage=socket.onclose=null;socket.close()}
     if(id)contest.gone()
-    socket=undefined;id=0
+    socket=undefined;id=0;lifts.clear()
     for(const id of [...company.players.keys()])company.leave(id)
   }
   function connect(){
@@ -250,6 +278,7 @@ export function online(server:string,game:Game){
     const now=performance.now()
     if(now-before>1e3)send(now,now)
     if(!id)return
+    if(seats()!==seen)refresh()
     const mine=changes(),parts=Object.keys(mine) as (keyof World)[]
     if(!parts.length)return
     shared={...shared,...mine}
@@ -267,6 +296,12 @@ export function online(server:string,game:Game){
     /** Where the others are, for the maps. */
     get places(){return places()},
     contest,
+    /** Whether somebody rides along with the player. */
+    get full(){return [...lifts.values()].includes(id)},
+    /** Who would take the walker along from where they stand. */
+    near:(w:Walker)=>[...company.players.values()].find(p=>open(p)&&p.ride&&p.body&&canExitCar(p.body.v)&&!p.body.v.airborne&&canEnterCar(w,{pos:p.pos,angle:p.angle,ride:p.ride})),
+    /** Asks for the seat beside the player of this id, or with 0 says that one has got out. */
+    ride(driver:number){say({is:'ride',with:driver})},
     /** To be called before each frame is made: what the player's ride did in the last one goes out, and the others are put where they are by now. Says ten times a second whether anybody is there. */
     frame(dt:number,now:number){
       const turn=now>=due

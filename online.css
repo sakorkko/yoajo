@@ -16,6 +16,7 @@
 #players{display:grid;gap:.2rem}
 #players li{display:flex;align-items:center;gap:1rem;padding:.5rem .6rem;font-size:1.5rem;font-weight:700}
 #players li::before{content:'';width:1.1rem;height:1.1rem;border-radius:50%;background:var(--tint)}
+#players span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#players button{min-height:3.4rem;padding:0 1.4rem;background:var(--soft);font-size:1.3rem}
 #contests>div{display:grid;gap:.8rem}#contests select{height:4.6rem;padding:0 1.4rem;border:0;border-radius:2.3rem;background:var(--soft);font-weight:700}
 #contests button{width:100%}#contests p{margin-bottom:.8rem}
 #offer{background:var(--accent)!important;color:var(--ink)}#offer kbd{background:#0002}.touch #offer{padding:0 2rem}

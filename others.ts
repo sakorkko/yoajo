@@ -4,7 +4,7 @@ import {playableBus} from './bus.js'
 import {createCar,createTrike} from './car.js'
 import {fadeAll} from './daytime.js'
 import {bumper} from './bump.js'
-import {vehicle,type Vehicle} from './driving.js'
+import {coast,vehicle,type Vehicle} from './driving.js'
 import {LATE,follow} from './follow.js'
 import {sight} from './graphics.js'
 import {createHeli} from './heli.js'
@@ -16,6 +16,7 @@ import type {Player as Joined,Pose} from './server/protocol.js'
 import type {RideModel} from './rideModel.js'
 import {rides,type CarName,type Ride,type RideName} from './rides.js'
 import {winter} from './season.js'
+import {shotgun} from './shotgun.js'
 import {createSled} from './skidoo.js'
 import {poise} from './sledding.js'
 import {createTractor} from './tractor.js'
@@ -116,7 +117,7 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
   type Beacon=typeof mine
   const lamp=beacons.make().group
   lamp.visible=false;scene.add(lamp)
-  const newcomer=(name:string,plate:string,color:string)=>({name,plate,color,placed:false,track:follow(),press:ways(),bump:bumper(),piece:undefined as Piece|undefined,label:label(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,chases:false,ride:undefined as Ride|undefined,beacon:undefined as Beacon|undefined,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
+  const newcomer=(id:number,name:string,plate:string,color:string)=>({id,name,plate,color,title:name,placed:false,takes:false,full:false,track:follow(),press:ways(),bump:bumper(),piece:undefined as Piece|undefined,label:label(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,chases:false,ride:undefined as Ride|undefined,input:coast,beacon:undefined as Beacon|undefined,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
   type Player=ReturnType<typeof newcomer>
   const players=new Map<number,Player>(),leaving=new Set<Player>()
 
@@ -160,12 +161,13 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     for(const {x,y,z,angle,airborne} of way){ghost.pos.set(x,y,z);ghost.angle=angle;ghost.airborne=airborne;press(ghost,contacts,false,[],true)}
   }
   function show(p:Player,dt:number,now:number){
-    // From nearby they are seen where they are by now, so that both who meet see the same.
-    const pose=p.track.at(now,LATE*(1-T.MathUtils.smoothstep(p.pos.distanceTo(camera.position),40,90))),there=!!pose&&!p.gone&&!p.track.silent(now)
+    // From nearby they are seen where they are by now, so that both who meet see the same. A passenger sees the smoother way.
+    const pose=p.track.at(now,shotgun.driver===p?0:LATE*(1-T.MathUtils.smoothstep(p.pos.distanceTo(camera.position),40,90))),there=!!pose&&!p.gone&&!p.track.silent(now)
     // The name and the lamps fade, and halfway the vehicle goes too.
     p.seen=T.MathUtils.clamp(p.seen+(there&&p.body?dt:-dt)/.8,0,1)
     if(p.gone&&!p.seen){undress(p);leaving.delete(p);scene.remove(p.label.sprite);p.label.sprite.material.map!.dispose();p.label.sprite.material.dispose();return}
-    if(!pose)return
+    if(!pose){p.takes=false;return}
+    p.takes=there&&pose.mounted&&!!rides[pose.ride].seat
     p.pos.set(pose.x,pose.y,pose.z);p.angle=pose.angle;p.ride=rides[pose.ride];p.placed=true
     if(p.body?.ride!==pose.ride&&!p.coming)dress(p,pose.ride)
     const {body,guest,label:{sprite}}=p
@@ -174,11 +176,12 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     holder.position.copy(p.pos);holder.rotation.set(pose.pitch,-pose.angle,pose.roll)
     if(v.ride.sled)poise(holder,pose)
     model.group.visible=shown
-    beam.visible=shown&&pose.mounted&&!pose.aloft
+    // The one the player rides with has the real headlights, which main.ts puts there.
+    beam.visible=shown&&pose.mounted&&!pose.aloft&&shotgun.driver!==p
     guest.angle=pose.angle;guest.brake=+pose.brake
     const lit=guests.indexOf(guest),light=shown&&pose.mounted
     if(light&&lit<0)guests.push(guest);else if(!light&&lit>=0)guests.splice(lit,1)
-    sprite.visible=near&&p.seen>0
+    sprite.visible=near&&p.seen>0&&shotgun.driver!==p
     const size=T.MathUtils.clamp(far*.034,.42,9)
     sprite.scale.set(size*6.4,size,1);sprite.material.opacity=p.seen
     sprite.position.copy(p.pos);sprite.position.y+=v.ride.box.tall+.5+size*.5
@@ -188,6 +191,7 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     if(!shown)return
     const me=solid()
     if(me){const [vx,vz]=p.track.pace;p.bump(me,{v,vx,vz},dt)}
+    model.passenger?.(p.full)
     body.dye(pose.paint);body.brakes.color.set(pose.brake?'#ff6655':'#ff0625')
     if(p.chases){
       p.beacon??=beacons.make()
@@ -197,6 +201,7 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     if(far>200)return
     Object.assign(v,{pitch:pose.pitch,roll:pose.roll,steer:pose.steer,lean:pose.lean,rpm:pose.rpm,sink:pose.sink,height:pose.aloft?2:0,broken:pose.broken})
     const {gas,brake,hand,shift,mounted}=pose,travelled=pose.speed*dt
+    p.input={...coast,gas,hand}
     holder.updateMatrixWorld()
     model.animate(v,{dt,travelled,driven:travelled,input:{gas,brake,hand,shift,clutch:false,steer:pose.steer},braking:brake,honking:pose.horn,mounted,rider:mounted})
   }
@@ -205,12 +210,20 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     /** A blue light that nobody has, to make its shaders with. */
     lamp,
     join({id,name,plate}:Joined){
-      const p=newcomer(name,plate,tint(id))
+      const p=newcomer(id,name,plate,tint(id))
       p.label.write(name,p.color);scene.add(p.label.sprite);players.set(id,p)
     },
     leave(id:number){
       const p=players.get(id)
       if(p){p.gone=true;players.delete(id);leaving.add(p)}
+    },
+    /** Seats passengers, whose ids `lifts` has with their drivers'. They are named with the driver, and not over their own ride. */
+    seat(lifts:ReadonlyMap<number,number>){
+      for(const p of players.values()){
+        const guests=[...lifts].filter(([,driver])=>driver===p.id).map(([id])=>id),title=lifts.has(p.id)?'':[p.name,...guests.flatMap(id=>players.get(id)?.name??[])].join(' + ')
+        p.full=guests.length>0
+        if(title!==p.title)p.label.write(p.title=title,p.color)
+      }
     },
     push(id:number,pose:Pose,now:number){players.get(id)?.track.push(pose,now)},
     /** Gives a blue light to these players, and to the player's own ride if they chase too, `riding` this. */
@@ -222,3 +235,5 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     update(dt:number,now:number){beacons.flash(now);for(const p of [...players.values(),...leaving])show(p,dt,now);catchUp()},
   }
 }
+/** Another player. `takes` says whether they sit in something that has a second seat, and `full` whether somebody has it. */
+export type Player=ReturnType<typeof others>['players'] extends Map<number,infer P>?P:never

@@ -83,13 +83,13 @@ export function canEnterCar(w:Walker,v:Standing){
   return w.active&&carOffset(w.pos.x,w.pos.z,v).d<=ENTER_RANGE&&Math.abs(w.pos.y-v.pos.y)<3
 }
 
-// Place the player beside the parked vehicle on the driver's side, falling back around the perimeter.
-export function exitCar(w:Walker,v:Vehicle){
+// Place the player beside the parked vehicle on the driver's side, or with 1 as `side` on the other one, falling back around the perimeter.
+export function exitCar(w:Walker,v:Vehicle,side=-1){
   if(w.active||!canExitCar(v))return false
   const {box:{w:cw,nose,tail},door}=v.ride
   const c=Math.cos(v.angle),s=Math.sin(v.angle)
   const spots:[number,number][]=[
-    [-(cw+.72),door],[cw+.72,door],[0,-(tail+.85)],[0,nose+.85],[-(cw+1.2),0],[cw+1.2,0],
+    [side*(cw+.72),door],[-side*(cw+.72),door],[0,-(tail+.85)],[0,nose+.85],[-(cw+1.2),0],[cw+1.2,0],
   ]
   // Not up on a wall of snow while there is another side.
   for(const step of [.7,Infinity])for(const [lx,lz] of spots){

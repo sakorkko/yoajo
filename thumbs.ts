@@ -2,6 +2,7 @@ import type {Vehicle} from './driving.js'
 import type {createMode} from './mode.js'
 import type {createWalker} from './walking.js'
 import type {Key} from './i18n.js'
+import {shotgun} from './shotgun.js'
 
 // The screen as the control. A thumb may land anywhere below the view: on the left it steers, on the right it drives,
 // and where it landed is its middle. A mark with small icons lies where each thumb rests until the player has used them.
@@ -48,6 +49,7 @@ export function createThumbs({mode,press,vehicle,walker,turnCamera}:Kit){
 
   function jobs():[Jobs,Jobs]{
     const v=vehicle(),{words,flies,gears}=v.ride
+    if(shotgun.driver)return [{},{}]
     if(walker.active)return [{up:['up','KeyW'],down:['down','KeyS']},{on:['jump','']}]
     if(flies)return [{up:['gas','KeyW'],down:['brake','KeyS']},{up:['up','Space'],down:['down','ShiftLeft']}]
     return [{up:['horn','KeyH'],down:v.loose?['aft','ControlLeft']:v.pro&&gears?['clutch','ControlLeft']:undefined},

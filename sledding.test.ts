@@ -113,9 +113,12 @@ test('with the weight kept at one end a sled goes right round in the air, and co
     expect(speed).toBeGreaterThan(15);expect(pitch).toBeLessThan(.3)
   }
   expect(Math.abs(jump({gas:true},9).turned)).toBeLessThan(.2)
-  // Kept there until the ground comes, half a turn too far.
-  const {speed,pitch}=jump({gas:true,clutch:true},1.75)
-  expect(speed).toBeLessThan(9);expect(pitch).toBeLessThan(.3)
+  // Down on its back it all but stops, and is soon upright again.
+  stand(1);Object.assign(v,{airborne:true,vy:-6,pitch:3,speed:24});v.pos.y+=1
+  run(1,{gas:true,clutch:true},()=>!v.airborne)
+  expect(v.airborne).toBe(false);expect(v.speed).toBeLessThan(9)
+  run(1.5)
+  expect(Math.abs(v.pitch)).toBeLessThan(.3)
 })
 test('a car bogs down in deep snow but always crawls on, and four-wheel drive copes better',()=>{
   const crawl=(ride:'coupe'|'car-suv'|'bus')=>{

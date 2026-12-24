@@ -4,8 +4,9 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,MeshStandardMaterial,type MeshPhysicalMaterial,type Object3D} from 'three/webgpu'
 import {attribute,diffuseColor,mix,step} from 'three/tsl'
 import {landmarkModels} from './landmarks.js'
-import {done,download,preloadTextures} from './loading.js'
-import type {CarName as ParkedCar} from './rides.js'
+import {done,download,loaded,preloadTextures} from './loading.js'
+import {ownRide} from './garage.js'
+import type {CarName as ParkedCar,GarageName} from './rides.js'
 import {frost,lying,upturned,white} from './season.js'
 import {kindsOf,lay} from './skins.js'
 import {glowAt,metalAt,normalAt,roughAt,surfaced} from './walls.js'
@@ -45,7 +46,7 @@ Object.assign(scultaMaterial,{frostNode:mix(surfaced(diffuseColor.rgb).mul(mix(1
 /** The windows one sees through: those of the town's cars, and of the rides that have solid, dark `glass` until someone drives them. */
 export const clear=new MeshStandardMaterial({name:'clear',color:0x090c0f,metalness:.3,roughness:.08,transparent:true,opacity:.42,depthWrite:false})
 
-const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow','driver','dry_hay','wiper'])
+const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow','driver','dry_hay','wiper','carton'])
 const noKeep=new Set<string>()
 function canBake(m:Material,keep:Set<string>):m is MeshStandardMaterial{
   const s=m as MeshStandardMaterial
@@ -226,8 +227,9 @@ export function loadCar(name:CarName):Promise<Object3D>{
   }
   return p
 }
-const savedRide=localStorage.getItem('yoajo.ride')||'coupe'
-const startCar:CarName|undefined=savedRide==='coupe'?'r32':savedRide==='w124'?'w124':savedRide==='felicia'?'felicia':savedRide==='skidoo'?'skidoo':savedRide==='lynx'?'lynx':savedRide==='tractor'?'tractor':undefined
+// Whoever drives, in parts (models/driver.mjs) that driver.ts seats and personModel.ts walks. The fourth number of a colour is its roughness, 0 where it shines by itself.
+const driver=glb('driver')
+const startCar=({coupe:'r32',w124:'w124',felicia:'felicia',skidoo:'skidoo',lynx:'lynx',tractor:'tractor',worksled:'parked-snowmobile'} as Partial<Record<GarageName,CarName>>)[ownRide()]
 if(startCar)void loadCar(startCar)
 // These stay as they are: vehicles, and what is towed.
 const vehicles=[
@@ -281,8 +283,24 @@ const props=[
   'pipo',
   'disco-lato',
   'speed-camera',
+  'mayrakoira',
 ] as const
 const names=[...vehicles,...props,...landmarkModels],plain=new Set<string>(vehicles)
 /** Every model but the player's rides, by the name of its models/*.sculta. */
 export const models=Object.fromEntries(await Promise.all(names.map(async name=>[name,await load(name,!plain.has(name))]))) as Record<typeof names[number],Awaited<ReturnType<typeof load>>>
 if(startCar)await loadCar(startCar)
+export type DriverPart='calm'|'caught'|'hair'|'tufts'|'beanie'|'grip'|'hold'|'shirtSleeve'|'coatSleeve'|'shirt'|'coat'|'jeans'|'trousers'|'rest'|'jeansLeg'|'trousersLeg'|'head'|'palm'
+const {scene:seated}=await driver
+seated.updateMatrixWorld()
+/** A part of the driver for `rideMaterial`, mirrored for the left if need be. */
+export function driverPart(name:DriverPart,left=false){
+  const {geometry,matrixWorld}=seated.getObjectByName(name) as Mesh<BufferGeometry>,g=unpack(geometry,left?new Matrix4().makeScale(-1,1,1).multiply(matrixWorld):matrixWorld)
+  const from=geometry.attributes.color,n=from.count,color=new Float32Array(n*3),pbr=new Float32Array(n*2),glow=new Float32Array(n*3)
+  for(let i=0;i<n;i++){
+    const rough=from.getW(i),lit=rough<.05
+    for(const [k,v] of [from.getX(i),from.getY(i),from.getZ(i)].entries()){color[i*3+k]=lit?.01:v;glow[i*3+k]=v*(lit?1:.03)}
+    pbr[i*2]=lit?.12:rough
+  }
+  return g.setAttribute('color',new Float32BufferAttribute(color,3)).setAttribute('pbr',new Float32BufferAttribute(pbr,2)).setAttribute('glow',new Float32BufferAttribute(glow,3))
+}
+await loaded('surveying')

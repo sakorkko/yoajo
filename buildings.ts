@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {materialColor} from 'three/tsl'
 import town,{type Building} from './town.js'
 import {altitude} from './elevation.js'
+import {breathe} from './pace.js'
 import {drop} from './levels.js'
 import {night} from './daytime.js'
 import {buildingLights} from './lights.js'
@@ -348,7 +349,7 @@ function postsOf({edges,port}:Plan){
 
 type Vec=[number,number,number]
 // Each mesh covers one material in one city block so frustum and shadow passes can cull it.
-export function addBuildings(scene:T.Scene,models:typeof loaded){
+export async function addBuildings(scene:T.Scene,models:typeof loaded){
   chimneys.length=0
   const signs=[...new Set(buildings.map(([,name])=>name).filter(name=>name&&!modelAt.has(name)))]
   const maps=pictures(signs),chunks=new Map<string,typeof chunk>(),cells=new Map<string,typeof cell>()
@@ -382,6 +383,7 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
   const lampUV=Array<number[]>(4).fill([.006,.994])
   const solids=new Map<string,{material:T.Material,parts:Part[]}>(),place=new T.Object3D()
   for(const building of buildings){
+    await breathe()
     const [,name,raw]=building,model=modelAt.get(name)
     if(model){
       const [[x,z],[u,v]]=raw
@@ -614,9 +616,12 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
               if(w>3.4)pane(c>w/2?.55:w-1.2,1.15,.65,.6,.5,.5,roll(12),0,0,LAMPS[0],.012,cover==='logs'?.07:.09)
             }
           }
-        }else if(w>4&&!gap&&(roll(20+edgeIdx)<.65||hall)&&top(w/2)<height+.1){
-          const n=hall?Math.floor(w/4.2):1+ +(w>8),gw=hall?1.1:.7,gh=hall?.6:.55
-          for(let k=0;k<n;k++)window((k+.5)*w/n-gw/2,Math.max(1.1,height-gh-.55),gw,gh,.5,0,edgeIdx*97+k*7,.08,false)
+        }
+        // Windows in the walls without doors, and in what is left of the front past the bay of a carport.
+        const from=frontFace?port?.to??w:0,long=w-from
+        if(long>4&&(frontFace||!gap)&&(roll(20+edgeIdx)<.65||hall)&&top(w/2)<height+.1){
+          const n=hall?Math.floor(long/4.2):1+ +(long>8),gw=hall?1.1:.7,gh=hall?.6:.55
+          for(let k=0;k<n;k++)window(from+(k+.5)*long/n-gw/2,Math.max(1.1,height-gh-.55),gw,gh,.5,0,edgeIdx*97+k*7,.08,false)
         }
         continue
       }
@@ -939,6 +944,7 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
     group.add(mesh)
   }
   for(const [key,{flat,far,shell:s,panes:w}] of chunks){
+    await breathe()
     const walls=new T.BufferGeometry(),windows=new T.BufferGeometry()
     for(const [to,{p,n,index}] of [[walls,s],[windows,w]] as const){
       to.setAttribute('position',floats(p,3)).setAttribute('normal',new T.BufferAttribute(new Int8Array(n),4,true)).setIndex(index)

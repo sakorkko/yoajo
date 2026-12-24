@@ -4,10 +4,11 @@ import {nearest,type Vehicle} from './driving.js'
 import {GHOST_STEP,createGhostMesh,createRecorder,decodeGhost,encodeGhost,formatSplit,keysAt,motionAt,sampleGhost,type Pose,type SavedGhost} from './ghost.js'
 import {body as felt} from './pro.js'
 import {coast,type Input} from './rides.js'
+import {hold,type RunPanel} from './runPanel.js'
 import {roads} from './roads.js'
 import {paint} from './stage.js'
 import {groundHeight,cover} from './surfaces.js'
-import {put,t} from './i18n.js'
+import {put} from './i18n.js'
 
 // Closed clockwise village loop (~3.58 km, ~44% small streets and lanes) starting and finishing on Keskustie
 // north of Välikuja, passing Sale, Lapinniemen koulu, Kurkiareena, the roundabout, the churches, town hall and päiväkoti.
@@ -76,8 +77,23 @@ export function advance(gates:Gate[],next:number,p:T.Vector3){
 }
 const clock=(s:number)=>Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0')
 
+/** A beam that shows a place from afar: two sheets of light that cross. */
+export function lightBeam(){
+  const material=new T.MeshBasicMaterial({color:0x56fff0,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,side:T.DoubleSide,
+    map:paint(32,128,(c,w,h)=>{
+      const g=c.createLinearGradient(0,0,0,h)
+      g.addColorStop(0,'#fff0');g.addColorStop(.4,'#fff4');g.addColorStop(.82,'#fffb');g.addColorStop(1,'#fff0')
+      const x=c.createLinearGradient(0,0,w,0)
+      x.addColorStop(0,'#fff0');x.addColorStop(.5,'#ffff');x.addColorStop(1,'#fff0')
+      c.fillStyle=g;c.fillRect(0,0,w,h);c.globalCompositeOperation='destination-in';c.fillStyle=x;c.fillRect(0,0,w,h)
+    })})
+  const sheet=new T.PlaneGeometry(2.6,42).translate(0,21,0),sheets=[0,1].map(()=>new T.Mesh(sheet,material))
+  sheets[1].rotation.y=Math.PI/2
+  return {material,sheets}
+}
+
 // main.ts calls update every frame it renders, so the clock stops while the map is open. begin teleports the vehicle.
-export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>void){
+export function trials(scene:T.Scene,panel:RunPanel,begin:(x:number,z:number,reverse:boolean)=>void){
   const el=(id:string)=>document.getElementById(id)!
   const glow=new T.MeshBasicMaterial({color:0x56fff0,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false})
   const curtain=new T.MeshBasicMaterial({color:0x56fff0,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,side:T.DoubleSide,
@@ -94,34 +110,24 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     }
   })
   const headerMat=new T.MeshBasicMaterial({color:0x56fff0,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,side:T.DoubleSide,map:chevTex})
-  const beamMat=new T.MeshBasicMaterial({color:0x56fff0,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,side:T.DoubleSide,
-    map:paint(32,128,(c,w,h)=>{
-      const g=c.createLinearGradient(0,0,0,h)
-      g.addColorStop(0,'#fff0');g.addColorStop(.4,'#fff4');g.addColorStop(.82,'#fffb');g.addColorStop(1,'#fff0')
-      const x=c.createLinearGradient(0,0,w,0)
-      x.addColorStop(0,'#fff0');x.addColorStop(.5,'#ffff');x.addColorStop(1,'#fff0')
-      c.fillStyle=g;c.fillRect(0,0,w,h);c.globalCompositeOperation='destination-in';c.fillStyle=x;c.fillRect(0,0,w,h)
-    })})
-  const pillar=new T.BoxGeometry(.48,8.5,.48).translate(0,4.25,0),topBar=new T.BoxGeometry(1,.46,.46).translate(0,8.5,0),panel=new T.PlaneGeometry(1,1).translate(0,.5,0)
-  const headerGeo=new T.PlaneGeometry(1,1.15).translate(0,7.5,0),beamGeo=new T.PlaneGeometry(2.6,42).translate(0,21,0)
-  const makeGate=(frame:T.MeshBasicMaterial,sheet:T.MeshBasicMaterial,full:boolean)=>{
+  const pillar=new T.BoxGeometry(.48,8.5,.48).translate(0,4.25,0),topBar=new T.BoxGeometry(1,.46,.46).translate(0,8.5,0),sheet=new T.PlaneGeometry(1,1).translate(0,.5,0)
+  const headerGeo=new T.PlaneGeometry(1,1.15).translate(0,7.5,0),beam=lightBeam()
+  const makeGate=(frame:T.MeshBasicMaterial,curtain:T.MeshBasicMaterial,full:boolean)=>{
     const group=new T.Group(),left=new T.Mesh(pillar,frame),right=new T.Mesh(pillar,frame)
-    const bar=new T.Mesh(topBar,frame),wall=new T.Mesh(panel,sheet)
+    const bar=new T.Mesh(topBar,frame),wall=new T.Mesh(sheet,curtain)
     group.add(left,right,bar,wall)
-    let banner:T.Mesh|undefined,beamA:T.Mesh|undefined,beamB:T.Mesh|undefined
+    let banner:T.Mesh|undefined
     if(full){
       banner=new T.Mesh(headerGeo,headerMat)
-      beamA=new T.Mesh(beamGeo,beamMat);beamB=new T.Mesh(beamGeo,beamMat);beamB.rotation.y=Math.PI/2
-      group.add(banner,beamA,beamB)
+      group.add(banner,...beam.sheets)
     }
     group.visible=false;scene.add(group)
-    return {group,left,right,bar,wall,banner,beamA,beamB,frame,sheet}
+    return {group,left,right,bar,wall,banner,frame,curtain}
   }
   const activeGate=makeGate(glow,curtain,true)
   const nextGlow=glow.clone(),nextCurtain=curtain.clone()
   nextGlow.opacity=.24;nextCurtain.opacity=.14
   const previewGate=makeGate(nextGlow,nextCurtain,false)
-  const look=new T.Vector3()
   const gates=checkpoints(route.gates)
   const nUnique=gates.length-1
   const turnAngles=gates.map((_,i)=>{
@@ -173,7 +179,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   scene.add(turnChevrons)
   const ghost=createGhostMesh(scene),recorder=createRecorder(),ghostPose:Pose={x:0,y:0,z:0,angle:0}
   const card=createCard(),share=el('share')
-  const splitEl=el('trialSplit'),ghostBox=el('ghost').querySelector('input')!,navEl=el('trialNav')
+  const splitEl=el('trialSplit'),ghostBox=el('ghost').querySelector('input')!
   let ride='',label=()=>'',body:T.Object3D|undefined,active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
   let runSplits:number[]=[],saved:SavedGhost={}
   // A replay drives the player's vehicle along the best run, or the one before it. At the end it rolls to a stop before the player gets it back.
@@ -194,17 +200,17 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     m.group.position.set(g.x,g.y,g.z);m.group.rotation.y=-g.angle
     m.left.position.x=-g.half;m.right.position.x=g.half
     m.bar.scale.x=m.wall.scale.x=g.half*2;m.wall.scale.y=8.5
-    m.frame.color.set(finish?0xff438e:0x56fff0);m.sheet.color.copy(m.frame.color)
+    m.frame.color.set(finish?0xff438e:0x56fff0);m.curtain.color.copy(m.frame.color)
     if(m.banner){
       m.banner.scale.x=g.half*2
-      headerMat.color.copy(m.frame.color);beamMat.color.copy(m.frame.color)
+      headerMat.color.copy(m.frame.color);beam.material.color.copy(m.frame.color)
     }
     m.group.visible=true
   }
   function show(){
     placeGate(activeGate,next)
     placeGate(previewGate,next+1)
-    el('trial').classList.toggle('finish',next===gates.length-1)
+    panel.box.classList.toggle('finish',next===gates.length-1)
   }
   function menu(){
     put(el('trialStart'),best()?'trialMenu':'trialMenuEmpty',route.name,clock(best()))
@@ -213,6 +219,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     put(el('replayOld'),'replayOld',clock(best('.old')))
   }
   function start(again=false,run=''){
+    panel.take(runner)
     const [x,z]=route.start,g=gates[0]
     begin(x,z,Math.cos(nearest(x,z).street.angle-Math.atan2(g.x-x,z-g.z))<0)
     const old=best(run)
@@ -222,23 +229,19 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     if(!replay&&saved.samples)ghost.setRide(body)
     active=true;next=0;time=replay?0:-3;done=false;home=undefined;turnChevrons.visible=true
     show()
-    el('trial').hidden=false;el('trial').classList.remove('done')
-    el('countdown').hidden=true
-    if(replay)put(el('trialName'),'replaying')
-    else put(el('trialName'),'plain',route.name)
-    put(el('trialBest'),run?'previous':old?'best':'noBest',clock(old))
+    if(replay)put(panel.name,'replaying')
+    else put(panel.name,'plain',route.name)
+    put(panel.line,run?'previous':old?'best':'noBest',clock(old))
   }
   function quit(){
     active=rolling=false;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false
-    el('trial').hidden=el('countdown').hidden=splitEl.hidden=true
-    el('trial').classList.remove('finish')
-    navEl.classList.remove('turn','sharp','near')
+    splitEl.hidden=true
+    panel.free(runner)
   }
+  const runner={retry(){if(active)start(replay,watched)},quit}
   el('trialStart').onclick=()=>start()
   el('replay').onclick=()=>start(true)
   el('replayOld').onclick=()=>start(true,'.old')
-  el('retry').onclick=()=>{if(active)start(replay,watched)}
-  el('quit').onclick=quit
   share.onclick=async()=>{
     const text=(id:string)=>el(id).textContent!
     const outcome=await copyPicture(card.draw({route:route.name,time:text('trialTime'),result:text('trialBest'),ride:label()}))
@@ -248,7 +251,6 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   return {
     // Best times are kept per ride, so switching rides ends a run.
     ride(name:string,shown:()=>string,group?:T.Object3D){ride=name;label=shown;body=group;quit();menu()},
-    quit,
     target:()=>active&&!done?gates[next]:undefined,
     // What the driver holds in a replay, for main.ts to play instead of the keyboard; the drive it makes keeps the engine,
     // tyres and lamps going, and `update` then puts the vehicle where the recording has it.
@@ -260,13 +262,11 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
         rolling=Math.abs(v.speed)>.4
       }
       time+=dt
-      el('countdown').hidden=replay||time>.8
-      el('countdown').textContent=time<0?String(Math.ceil(-time)):t('go')
+      panel.counting(time,!replay&&time<=.8)
       if(done)return
-      // Hold the vehicle on the start line through the countdown, with a full bottle of nitrous; it may still rev.
       if(time<0){
         home??={pos:v.pos.clone(),angle:v.angle}
-        v.pos.copy(home.pos);v.angle=home.angle;v.speed=0;v.bottle=1;v.dry=false
+        hold(v,home)
         ghost.mesh.visible=false
       }else{
         const {samples,splits}=saved,duration=samples?(samples.length/4-1)*GHOST_STEP:-1
@@ -296,7 +296,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
         if(time>splitUntil)splitEl.hidden=true
       }
       curtain.opacity=.55+.25*Math.sin(time*5)
-      beamMat.opacity=.48+.2*Math.sin(time*4)
+      beam.material.opacity=.48+.2*Math.sin(time*4)
       headerMat.opacity=.78+.22*Math.sin(time*7)
       if(next===gates.length){
         done=true;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false;splitEl.hidden=true
@@ -310,37 +310,22 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
           try{localStorage.setItem(ghostKey(),encodeGhost(time,runSplits,recorder.samples(),recorder.keys()))}catch{}
           if(old&&beaten)try{localStorage.setItem(ghostKey('.old'),beaten);localStorage.setItem(key('.old'),String(old))}catch{}
         }
-        if(!replay)put(el('trialName'),'finish',route.name)
-        if(replay)put(el('trialBest'),'plain',route.name)
+        if(!replay)put(panel.name,'finish',route.name)
+        if(replay)put(panel.line,'plain',route.name)
         else if(old){
           const s=formatSplit(time-old),diff=`<span class="${s.ahead?'ahead':'behind'}">${s.text} s</span>`
-          put(el('trialBest'),record?'newBestDiff':'bestDiff',clock(old),diff)
-        }else put(el('trialBest'),'newBest')
-        el('trial').classList.remove('finish')
-        el('trial').classList.add('done');navEl.classList.remove('turn','sharp','near');menu()
+          put(panel.line,record?'newBestDiff':'bestDiff',clock(old),diff)
+        }else put(panel.line,'newBest')
+        panel.box.classList.remove('finish')
+        panel.box.classList.add('done');panel.nav.classList.remove('turn','sharp','near');menu()
       }else{
-        let fx=Math.sin(v.angle),fz=-Math.cos(v.angle)
-        if(cam){
-          cam.getWorldDirection(look)
-          const len=Math.hypot(look.x,look.z)
-          if(len>.05){fx=look.x/len;fz=look.z/len}
-        }
-        const bear=(g:Gate)=>Math.atan2(-fz*(g.x-v.pos.x)+fx*(g.z-v.pos.z),fx*(g.x-v.pos.x)+fz*(g.z-v.pos.z))*180/Math.PI
-        const g=gates[next],after=gates[next+1],dist=Math.hypot(g.x-v.pos.x,g.z-v.pos.z),deg=turnAngles[next]
-        el('trialArrow').setAttribute('transform',`rotate(${bear(g).toFixed(1)} 24 24)`)
-        el('trialDist').textContent=Math.round(dist)+' m'
-        navEl.classList.toggle('turn',deg>=30&&deg<70&&next!==gates.length-1)
-        navEl.classList.toggle('sharp',deg>=70&&next!==gates.length-1)
-        navEl.classList.toggle('near',deg>=30&&dist<95&&next!==gates.length-1)
-        const tick=el('trialAfter')
-        tick.style.display=after?'':'none'
-        if(after){
-          tick.setAttribute('transform',`rotate(${bear(after).toFixed(1)} 24 24)`)
-          tick.setAttribute('fill',next+1===gates.length-1?'#ff438e':'#56fff0')
-        }
+        const g=gates[next],after=gates[next+1],dist=panel.aim(v,cam,g,after&&{...after,last:next+1===gates.length-1}),deg=turnAngles[next]
+        panel.nav.classList.toggle('turn',deg>=30&&deg<70&&next!==gates.length-1)
+        panel.nav.classList.toggle('sharp',deg>=70&&next!==gates.length-1)
+        panel.nav.classList.toggle('near',deg>=30&&dist<95&&next!==gates.length-1)
       }
-      el('trialTime').textContent=clock(Math.max(0,time))
-      el('trialGates').textContent=`${Math.min(next+1,gates.length)}/${gates.length}`
+      panel.clock.textContent=clock(Math.max(0,time))
+      panel.count.textContent=`${Math.min(next+1,gates.length)}/${gates.length}`
     },
   }
 }

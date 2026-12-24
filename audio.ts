@@ -6,7 +6,7 @@ const finite = (value: number, fallback = 0) => Number.isFinite(value) ? value :
 const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, finite(value, lo)))
 const clamp01 = (value: number) => clamp(value, 0, 1)
 
-export type VehicleKind = 'coupe' | 'w124' | 'felicia' | 'trike' | 'bus' | 'heli' | 'skidoo' | 'lynx' | 'potkuri' | 'tractor' | 'suv' | 'van'
+export type VehicleKind = 'coupe' | 'w124' | 'felicia' | 'trike' | 'bus' | 'heli' | 'skidoo' | 'lynx' | 'potkuri' | 'tractor' | 'suv' | 'van' | 'worksled'
 export type SurfaceKind = 'road' | 'snow' | 'grass' | 'ice' | 'solid'
 export type WeatherSample = { wind: number }
 export type EngineState = {
@@ -76,7 +76,7 @@ export const recorded: Partial<Record<VehicleKind, RecordedEngine>> = {
   // The coach's diesel stands in. A four fires two thirds as often as a six, so its 850-2200 rpm are written as a six's.
   tractor: { file: 'bus-idle', idle: 570, top: 1470, pace: 30, recordedAt: 600, glide: 6, volume: .55, muffled: .15 },
 }
-const trims: Record<VehicleKind, number> = { coupe: .94, w124: .95, felicia: .95, trike: .98, bus: .92, skidoo: 1.06, lynx: 1.04, heli: 0, potkuri: 1, tractor: .95, suv: .95, van: .95 }
+const trims: Record<VehicleKind, number> = { coupe: .94, w124: .95, felicia: .95, trike: .98, bus: .92, skidoo: 1.06, lynx: 1.04, heli: 0, potkuri: 1, tractor: .95, suv: .95, van: .95, worksled: .95 }
 
 // The whistle's pitch from off boost to full (Hz) and its level, then how the boost escapes as the throttle shuts, and
 // how loud.
@@ -214,7 +214,7 @@ export function createAudio(audio: BaseAudioContext, out: AudioNode) {
     const now = audio.currentTime
     const to = (param: AudioParam, value: number, rate: number) => param.setTargetAtTime(finite(value), now, rate)
     const kind: VehicleKind = vehicle ?? (sled ? 'skidoo' : 'coupe')
-    const isSled = kind === 'skidoo' || kind === 'lynx'
+    const isSled = kind === 'skidoo' || kind === 'lynx' || kind === 'worksled'
     const name = isSled ? 'skidoo' : kind === 'trike' ? 'pedals' : kind
     const velocity = Math.abs(finite(speed))
     const safeRpm = clamp01(rpm)
@@ -259,7 +259,7 @@ export function createAudio(audio: BaseAudioContext, out: AudioNode) {
       if (key !== name) continue
       controls.get('rpm')!.setValueAtTime(safeRpm, now)
       controls.get('load')!.setValueAtTime(load, now)
-      controls.get('character')?.setValueAtTime(kind === 'lynx' ? 1 : 0, now)
+      controls.get('character')?.setValueAtTime(kind === 'skidoo' ? 0 : 1, now)
     }
 
     to(rollers.frequency, 130 + 235 * rolling, .12)

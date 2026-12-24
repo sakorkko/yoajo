@@ -10,6 +10,7 @@ import {frost,lying,turning,white} from './season.js'
 import {RUT,dim,soak} from './wetness.js'
 
 import town from './town.js'
+import {breathe} from './pace.js'
 import {fineness} from './phone.js'
 import {keskustie,keskustieNorth,kurjentie,roads} from './roads.js'
 
@@ -202,12 +203,14 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
       if(tx<cols)near.add(Math.floor((az+(bz-az)*k/steps+dz-z)/5/cells)*cols+tx)
     }
   }
+  await breathe()
   for(let i=0;i<cols*rows;i++)for(let k=0;k<144&&!near.has(i);k++)
     if(Math.abs(detail(x+(i%cols*12+k%12+.5)*20,z+(Math.floor(i/cols)*12+Math.floor(k/12)+.5)*20))>.5)near.add(i)
   const stepOf=(tx:number,ty:number)=>near.has(ty*cols+tx)?1:far
   const pos=new T.BufferAttribute(new Float32Array(stride*(sz+1)*3),3)
   const tiles:{idx:number[],box:T.Box3}[]=[],at=new T.Vector3()
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
+    await breathe()
     const step=stepOf(tx,ty),idx:number[]=[],box=new T.Box3(),x0=tx*cells,z0=ty*cells
     for(let iz=z0;iz<=z0+cells;iz+=step)for(let ix=x0;ix<=x0+cells;ix+=step){
       const i=iz*stride+ix
@@ -224,7 +227,9 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
       if(k%far)pos.setY(i,pos.getY(a)+(pos.getY(a+far*along)-pos.getY(a))*(k%far)/far)
     }
   const land=new T.BufferGeometry().setAttribute('position',pos).setIndex(tiles.flatMap(t=>t.idx))
+  await breathe()
   land.computeVertexNormals()
+  await breathe()
   const landMaterial=new T.MeshStandardNodeMaterial({roughness:1})
   // Placed by world position, so that the road verges can fade into the same ground.
   const within=(b:typeof bounds)=>{const p=positionWorld.xz.sub(vec2(b.x,b.z)).div(vec2(b.w,b.h));return vec2(p.x,p.y.oneMinus())}
@@ -266,9 +271,12 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   // The 5 m grid would cut the stream's waterline into saw teeth and miss the bigger roads' ditches, so cells near those get a 1.25 m
   // grid instead. Where that grid meets a coarse cell it follows the shared edge, so no seam opens.
   const n=4,fine=new Uint8Array(sx*sz)
-  for(let iz=0;iz<sz;iz++)for(let ix=0;ix<sx;ix++){
-    const cx=x+(ix+.5)*5,cz=z+(iz+.5)*5
-    fine[iz*sx+ix]=+(shore(cx,cz)>-6||nearDitch(cx,cz))
+  for(let iz=0;iz<sz;iz++){
+    await breathe()
+    for(let ix=0;ix<sx;ix++){
+      const cx=x+(ix+.5)*5,cz=z+(iz+.5)*5
+      fine[iz*sx+ix]=+(shore(cx,cz)>-6||nearDitch(cx,cz))
+    }
   }
   const isFine=(ix:number,iz:number)=>ix>=0&&iz>=0&&ix<sx&&iz<sz&&fine[iz*sx+ix]===1
   const coarseY=(ix:number,iz:number)=>pos.getY(iz*stride+ix)
@@ -286,10 +294,14 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
       ids.set(key,id=finePos.length/3);finePos.push(px,y,pz)
       return id
     }
-    for(let iz=0;iz<sz;iz++)for(let ix=0;ix<sx;ix++)if(fine[iz*sx+ix])for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-      const fx=ix*n+i,fz=iz*n+j,a=fineVertex(fx,fz),b=fineVertex(fx,fz+1),c=fineVertex(fx+1,fz+1),d=fineVertex(fx+1,fz)
-      fineIdx.push(a,b,d,b,c,d)
+    for(let iz=0;iz<sz;iz++){
+      await breathe()
+      for(let ix=0;ix<sx;ix++)if(fine[iz*sx+ix])for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+        const fx=ix*n+i,fz=iz*n+j,a=fineVertex(fx,fz),b=fineVertex(fx,fz+1),c=fineVertex(fx+1,fz+1),d=fineVertex(fx+1,fz)
+        fineIdx.push(a,b,d,b,c,d)
+      }
     }
+    await breathe()
     const fineGeo=new T.BufferGeometry()
     fineGeo.setAttribute('position',new T.Float32BufferAttribute(finePos,3))
     fineGeo.setIndex(fineIdx);fineGeo.computeVertexNormals()
@@ -298,6 +310,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     scene.add(shoreTile)
   }
   for(const {idx,box} of tiles){
+    await breathe()
     const tileGeo=new T.BufferGeometry()
     tileGeo.setAttribute('position',pos)
     tileGeo.setAttribute('normal',land.attributes.normal)

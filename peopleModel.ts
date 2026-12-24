@@ -4,6 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {carries,createPeople,type Passing,type Person} from './people.js'
 import {snow,winter} from './season.js'
 import {rain,wind} from './weather.js'
+import {driverPart} from './models.js'
 import type {Vehicle} from './driving.js'
 import {lampAt,lampDir} from './lights.js'
 
@@ -29,7 +30,8 @@ function builder(joints:Joint[],...other:Kit[]){
       const n=g.attributes.position.count,c=new T.Color(color)
       g.deleteAttribute('uv')
       const fill=(name:string,values:number[])=>g.setAttribute(name,new T.Float32BufferAttribute(Array.from({length:n*values.length},(_,i)=>values[i%values.length]),values.length))
-      fill('tone',[c.r,c.g,c.b,dye]);fill('joint',joints[limb]);fill('rig',[limb,2**kit])
+      if(!g.attributes.tone)fill('tone',[c.r,c.g,c.b,dye])
+      fill('joint',joints[limb]);fill('rig',[limb,2**kit])
       if(axis){
         const line=new T.Line3(...axis),at=new T.Vector3()
         for(let i=0;i<n;i++){
@@ -44,6 +46,16 @@ function builder(joints:Joint[],...other:Kit[]){
 }
 const ball=(r:number,x:number,y:number,z:number,sx=1,sy=1,sz=1,detail=10)=>new T.SphereGeometry(r,detail,Math.ceil(detail*.7)).scale(sx,sy,sz).translate(x,y,z)
 const box=(w:number,h:number,d:number,x:number,y:number,z:number)=>new T.BoxGeometry(w,h,d).translate(x,y,z)
+// A part of the player's figure, whose colours tint the skin, but not the whites of the eyes.
+function sculpted(name:'head'|'palm',left=false){
+  const g=driverPart(name,left),{color,pbr}=g.attributes,tan=new T.Color(0xdcab8b),tone=new Float32Array(color.count*4)
+  for(let i=0;i<color.count;i++){
+    const eye=pbr.getX(i)<.4
+    tone.set(eye?[color.getX(i),color.getY(i),color.getZ(i),Dye.plain]:[color.getX(i)/tan.r,color.getY(i)/tan.g,color.getZ(i)/tan.b,Dye.skin],i*4)
+  }
+  g.deleteAttribute('color').deleteAttribute('pbr').deleteAttribute('glow').setAttribute('tone',new T.BufferAttribute(tone,4))
+  return g
+}
 // A turned shape from [radius, height] pairs, bottom up.
 const turned=(profile:[number,number][],x=0,z=0,depth=1,sides=12)=>new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),sides).scale(1,1,depth).translate(x,0,z)
 
@@ -74,15 +86,7 @@ export function figure(other:Kit){
   add(new T.CylinderGeometry(.032,.032,.008,8).rotateZ(Math.PI/2).translate(.248,.8,-.02),{dye:Dye.reflector,kit:Kit.winter})
   // Head, with hair that shows below a beanie.
   const head=Limb.head
-  add(ball(.104,0,1.625,0,.9,1.16,1,12),{limb:head,dye:Dye.skin})
-  add(ball(.075,0,1.565,-.022,.86,.8,.95),{limb:head,dye:Dye.skin})
-  add(ball(.019,0,1.612,-.104,.75,1.2,1,6),{limb:head,dye:Dye.skin})
-  for(const s of [-1,1]){
-    add(ball(.0125,s*.036,1.643,-.092,1,1,.6,6),{limb:head,color:0x16171c})
-    add(box(.034,.007,.01,s*.037,1.668,-.0945),{limb:head,dye:Dye.hair})
-    add(ball(.021,s*.093,1.62,.005,.45,1.1,.8,6),{limb:head,dye:Dye.skin})
-  }
-  add(box(.042,.009,.01,0,1.572,-.092),{limb:head,color:0x8d5048})
+  add(sculpted('head').scale(1.15,1.08,1.1).translate(0,1.63,.004),{limb:head,dye:Dye.skin})
   add(ball(.075,0,1.556,-.03,.92,.72,.98),{limb:head,dye:Dye.hair,kit:Kit.beard})
   add(new T.SphereGeometry(.114,12,7,0,6.29,0,1.62).scale(.94,1.14,1.04).rotateX(.42).translate(0,1.64,.008),{limb:head,dye:Dye.hair,kit:Kit.summer})
   add(ball(.105,0,1.56,.045,1,1.35,.62),{limb:head,dye:Dye.hair,kit:Kit.longHair})
@@ -110,7 +114,7 @@ export function figure(other:Kit){
     add(ball(.021,ax-s*.02,.86,-.055,.9,1.7,.9,6),{limb:arm,kit:Kit.winter,color:0x26282c})
     add(turned([[.056,1.18],[.06,1.3],[.062,1.38],[.046,1.43],[.015,1.45]],ax-s*.028,0,1,9),{limb:arm,dye:Dye.coat,kit:Kit.summer})
     add(turned([[.026,.87],[.034,.98],[.038,1.08],[.037,1.13],[.041,1.2],[.044,1.3]],ax-s*.028,0,1,8),{limb:arm,dye:Dye.skin,kit:Kit.summer})
-    add(ball(.036,ax-s*.028,.825,-.01,.62,1.5,1.05,8),{limb:arm,dye:Dye.skin,kit:Kit.summer})
+    add(sculpted('palm',s<0).translate(ax-s*.028,1.355,-.002),{limb:arm,dye:Dye.skin,kit:Kit.summer})
   }
   add(box(.09,.3,.26,-.225,.62,-.01),{limb:Limb.armL,kit:Kit.bag,color:0xe8b414});add(box(.012,.12,.1,-.225,.8,-.01),{limb:Limb.armL,kit:Kit.bag,color:0xe8b414})
   // A hood over hair or hat. In summer it comes with a light raincoat that covers the arms.

@@ -69,6 +69,10 @@ function beaconMaterial(){
   return m
 }
 
+// Who is tailed: in every season nothing but plain cars drives ahead of it for the next four, and the slow plough right
+// behind. It starts so many metres short of the player, a countdown's way at the hurried pace.
+const TAILED=9,SHORT=45,HURRY=1.4
+
 const front=new T.Vector3(),behind=new T.Vector3()
 // Stands a body on its lane, held by its axles, which are half its half length from the middle.
 function stand(body:Body,lane:Lane,u:number){
@@ -272,6 +276,11 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   // A driver who is hit shouts, but not again until the last shout is well over.
   const shout=new Audio('./perkele.mp3')
   let remaining=0,on=true
+  // The car that the player tails, whether they have touched it, and how much faster the loop drives meanwhile.
+  let tailed:Car|undefined,touched=false,hurry=1
+  const mark=new T.Mesh(new T.ConeGeometry(.42,.8,4).rotateX(Math.PI),new T.MeshBasicMaterial({color:0xffa21f,fog:false}))
+  mark.visible=false
+  scene.add(mark)
   let kickX=0,kickZ=0,spin=0
   function reset(){
     remaining=0
@@ -343,6 +352,23 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
       on=value;reset()
       last=undefined
       for(const car of all)show(car,on)
+      mark.visible&&=on
+    },
+    /**
+     * Lays the town's loop out anew, evenly, so that one plain car comes to (x, z), a place beside the loop, in some three
+     * seconds with an open road ahead, and lets the whole loop hurry until `end`.
+     */
+    tail(x:number,z:number){
+      const {x:xs,z:zs}=loops.car,off=(i:number)=>(xs[i]-x)**2+(zs[i]-z)**2
+      const at=xs.reduce((best,_,i)=>off(i)<off(best)?i:best,0)/xs.length-SHORT/loops.car.length
+      const car=tailed=town[TAILED]
+      touched=false;hurry=HURRY
+      for(const [i,c] of town.entries()){
+        c.u=T.MathUtils.euclideanModulo(at+(i-TAILED)/town.length,1)*c.lane.length
+        c.speed=limitAt(c.lane,c.u)*c.pace*hurry;c.wait=c.brake=0
+        put(c)
+      }
+      return {car,touched:()=>touched,end(){tailed=undefined;hurry=1}}
     },
     step(dt:number,v:driving.Vehicle,nearest:typeof driving.nearest,foot?:{x:number,y:number,z:number},crossing:readonly {x:number,y?:number,z:number}[]=[],strays:readonly (Pick<driving.Vehicle,'pos'|'ride'>&{speed?:number,angle?:number})[]=[]){
       if(!on)return
@@ -376,7 +402,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
           if(above||inFront<=0||inFront>car.half+room.hold||across>car.width+room.side)car.wait=Math.max(0,car.wait-dt)
         }
         const far=car.speed*car.speed/5.6+1.1*car.speed+car.half+16
-        let target=limitAt(lane,u)*car.pace
+        let target=limitAt(lane,u)*car.pace*(car.trip?1:hurry)
         // Keep behind whoever is ahead in the lane: `gap` is the room to leave from the place at (x, z).
         const keep=(x:number,z:number,side:number,gap:number,lead=0)=>{
           if(Math.abs(x-at.x)+Math.abs(z-at.z)>1.5*far)return
@@ -409,6 +435,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         if(above)continue
         const hit=bodies(car).map(body=>contact(v,body)).find(Boolean)
         if(!hit)continue
+        touched||=car===tailed
         const {nx,nz,depth,body}=hit,met=struck(v,body)
         const impact=Math.abs(v.speed)+car.speed
         car.u=u;put(car)
@@ -448,6 +475,8 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
         show(car,near(car.mesh.position,focus,car.trip?460:240))
         for(const lamp of car.rear)lamp.material=car.brake>0?braking:lit
       }
+      mark.visible=!!tailed?.mesh.visible
+      if(tailed){mark.position.copy(tailed.mesh.position);mark.position.y+=tailed.height+.9;mark.rotation.y=-tailed.angle}
     },
   }
 }

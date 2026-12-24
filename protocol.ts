@@ -7,7 +7,7 @@ export const VERSION=1
 export const SEATS=8,RATE=10
 
 /** The rides by their number in a pose: add new ones to the end. online.ts holds the list to `RideName`. */
-export const RIDES=['coupe','w124','felicia','trike','bus','heli','skidoo','lynx','potkuri','tractor','parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup','parked-snowmobile'] as const
+export const RIDES=['coupe','w124','felicia','trike','bus','heli','skidoo','lynx','potkuri','tractor','parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup','parked-snowmobile','worksled'] as const
 export const TIMES=['night','evening','day'] as const
 export const WEATHERS=['clear','breeze','rain','storm','mist','snow','blizzard','fog'] as const
 /** The world that a room shares, as whoever made the room has it. `deep` is three times the snow. */

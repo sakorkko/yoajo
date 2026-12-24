@@ -25,7 +25,7 @@ const car=(name:keyof typeof lampsAt):Lamps=>{const {head,tail}=lampsAt[name];re
 const lamps:Record<RideName,Lamps>={
   coupe:car('r32'),w124:car('w124'),felicia:car('felicia'),'parked-car':car('parked-car'),'car-estate':car('car-estate'),'car-saloon':car('car-saloon'),'car-suv':car('car-suv'),'car-van':car('car-van'),'car-pickup':car('car-pickup'),
   bus:{half:6,head:[.88,.94],tail:[.88,.94]},tractor:{half:1.6,head:[.55,2.4],tail:[.6,1.3]},trike:{half:.7,head:[.01,1.05],tail:[.01,.84]},heli:{half:2,head:[.2,.8],tail:[.05,1.4]},
-  skidoo:{half:1.5,head:[.08,.8],tail:[.05,.7]},lynx:{half:1.5,head:[.08,.8],tail:[.05,.7]},'parked-snowmobile':{half:1.5,head:[.08,.8],tail:[.05,.7]},potkuri:{half:.5,head:[.01,1.3],tail:[.01,.5]},
+  skidoo:{half:1.5,head:[.08,.8],tail:[.05,.7]},lynx:{half:1.5,head:[.08,.8],tail:[.05,.7]},'parked-snowmobile':{half:1.5,head:[.08,.8],tail:[.05,.7]},worksled:{half:1.5,head:[.08,.8],tail:[.05,.7]},potkuri:{half:.5,head:[.01,1.3],tail:[.01,.5]},
 }
 
 /** What main.ts lends for it. */
@@ -35,12 +35,13 @@ export type Stage={scene:T.Scene,camera:T.Camera,coaches:T.Group[],guests:Guest[
 
 export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
   const copy=async(name:ModelName)=>(await loadCar(name)).clone() as T.Group
+  const workSled=async(brakes:T.Material)=>createSled(await copy('parked-snowmobile'),brakes,.5,0xffffff)
   const parked=(name:CarName)=>async(brakes:T.Material)=>createParkedCar(name,await copy(name),0xffffff,brakes)
   const build:Record<RideName,(brakes:T.Material)=>Promise<RideModel>>={
     coupe:async brakes=>createCar('r32',await copy('r32'),brakes),w124:async brakes=>createCar('w124',await copy('w124'),brakes),felicia:async brakes=>createCar('felicia',await copy('felicia'),brakes),
     trike:async()=>createTrike(),heli:async()=>createHeli(),potkuri:async()=>createPotkuri(models),
     bus:async brakes=>{const bus=playableBus(coaches,brakes);return {...bus,setPaint:color=>bus.livery(color===1)}},
-    skidoo:async brakes=>createSled(await copy('skidoo'),brakes,.42),lynx:async brakes=>createSled(await copy('lynx'),brakes,.381),'parked-snowmobile':async brakes=>createSled(await copy('parked-snowmobile'),brakes,.5,0xffffff),
+    skidoo:async brakes=>createSled(await copy('skidoo'),brakes,.42),lynx:async brakes=>createSled(await copy('lynx'),brakes,.381),'parked-snowmobile':workSled,worksled:workSled,
     tractor:async brakes=>createTractor(await copy('tractor'),brakes),
     'parked-car':parked('parked-car'),'car-estate':parked('car-estate'),'car-saloon':parked('car-saloon'),'car-suv':parked('car-suv'),'car-van':parked('car-van'),'car-pickup':parked('car-pickup'),
   }

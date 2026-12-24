@@ -34,6 +34,8 @@ const goals={
   air:{icon:'jump'},
   wreck:{icon:'crash'},
   photo:{icon:'camera'},
+  away:{icon:'siren'},
+  both:{icon:'sirens'},
   far:{icon:'road',at:()=>sums.km,of:100},
   walk:{icon:'run',at:()=>sums.walked,of:1000},
   rides:{icon:'garage',at:()=>sums.rides.length,of:garage.length},

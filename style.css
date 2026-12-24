@@ -93,8 +93,8 @@ body #pause.walking{padding-bottom:0}.walking :is(#pace,#revs){display:none}
 #legend kbd{justify-self:start;padding:.2rem .7rem}
 #hud:has(#legend:not([hidden])) #prompt{display:none}
 #moment{position:absolute;bottom:var(--b);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:var(--gap);white-space:nowrap}
-#hint,#moment button{display:flex;align-items:center;gap:.8rem;height:4.6rem;padding:0 2rem 0 1.2rem;border-radius:2.3rem;background:var(--glass);box-shadow:var(--shade);font-weight:700}
-.touch #free{padding-left:2rem}
+#hint,#fine,#moment button{display:flex;align-items:center;gap:.8rem;height:4.6rem;padding:0 2rem 0 1.2rem;border-radius:2.3rem;background:var(--glass);box-shadow:var(--shade);font-weight:700}
+.touch #free,#fine{padding-left:2rem}
 #prompt{display:flex;align-items:center;gap:.6rem;text-shadow:0 1px .4rem #000}#prompt kbd{margin-left:1.2rem;background:#1b1e2ac0}#prompt kbd+kbd{margin-left:-.2rem}
 body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gear,kbd){display:none}
 .touch #gps{top:var(--t);bottom:auto;width:9.2rem;height:9.2rem;border-radius:2.2rem}.touch #gps::before{border-radius:2.2rem}

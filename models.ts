@@ -238,7 +238,7 @@ async function pieces(name:string,surfaced:boolean){
 
 // Player vehicles keep their node trees so car.ts/skidoo.ts can pivot and steer their parts.
 // Only the starting vehicle is fetched at startup; the rest load lazily on first switch.
-export type CarName='r32'|'w124'|'felicia'|'skidoo'|'lynx'|'tractor'|'parked-snowmobile'|ParkedCar
+export type CarName='r32'|'w124'|'felicia'|'skidoo'|'lynx'|'tractor'|'parked-snowmobile'|'police-car'|ParkedCar
 const carCache=new Map<CarName,Promise<Object3D>>()
 let riderTemplate:Object3D|undefined
 export function loadCar(name:CarName):Promise<Object3D>{

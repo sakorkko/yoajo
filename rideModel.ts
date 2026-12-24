@@ -35,7 +35,7 @@ export const tyres=(wheels:T.Object3D[],width:number)=>()=>wheels.map(({position
 export const liftOf=(v:Vehicle)=>T.MathUtils.smoothstep(v.lift,0,1)
 
 // Wheels come as the steered front pair followed by the rear.
-export function turnWheels(wheels:T.Object3D[],v:Vehicle,{travelled,driven}:Frame,radius:number){
+export function turnWheels(wheels:T.Object3D[],v:Vehicle,{travelled,driven}:Pick<Frame,'travelled'|'driven'>,radius:number){
   wheels.forEach((wheel,i)=>wheel.rotation.x-=(i>1?driven:travelled)/radius)
   wheels[0].rotation.y=wheels[1].rotation.y=-v.steer*.38
 }

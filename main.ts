@@ -55,6 +55,8 @@ import {listAchievements} from './achievementList.js'
 import {twelvePack} from './mayrakoira.js'
 import {stepTrains} from './train.js'
 import {trainSound} from './trainSound.js'
+import {createPolice} from './police.js'
+import {policeModel,siren} from './policeModel.js'
 import {drifting} from './driftHud.js'
 import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
@@ -336,6 +338,8 @@ await loaded('adding')
 const coaches=[coach(logo,false),coach(logo,true)]
 const drivers=traffic(scene,coaches)
 const herd=addReindeer(scene,models.reindeer),townspeople=addPeople(scene,models['kick-sled'])
+// The police, who drive among the traffic.
+const police=createPolice(v),drawPolice=await policeModel(scene,police.all,drivers.addBeam),hearPolice=siren()
 const eggs=addEggs(scene,models,move)
 // The trials' gates and ghost and the speed cameras' flash come after this: they stay lit by day.
 fadeAll(scene,burning())
@@ -635,6 +639,26 @@ function setTraffic(on:boolean){
 const wantsTraffic=()=>localStorage.getItem('yoajo.traffic')!=='false',withTraffic=wantsTraffic()
 setting('traffic',withTraffic,setTraffic)
 setTraffic(withTraffic)
+const setPolice=(on:boolean)=>{police.on=on;localStorage.setItem('yoajo.police',String(on))},withPolice=localStorage.getItem('yoajo.police')!=='false'
+setting('police',withPolice,setPolice)
+setPolice(withPolice)
+let fineShown=0
+/** Moves the police by a frame, and says how a chase ended. */
+function stepPolice(dt:number,crossing:readonly {x:number,z:number}[]){
+  const off=walker.active||replaying||!!trial.target()||errand.busy||!!company?.on||onFell(v.pos.x,v.pos.z)
+  for(let t=dt;t>0;t-=1/120)police.step(Math.min(t,1/120),{cars:drivers.cars,crossing,hides:drivers.hides,off})
+  const {guests}=drivers
+  for(const car of police.all){
+    const i=guests.indexOf(car),there=car.doing!=='away'
+    if(there&&i<0)guests.push(car)
+    else if(!there&&i>=0)guests.splice(i,1)
+  }
+  if(police.chasing.length)lastMap=-1
+  const news=police.news()
+  if(news?.end==='away'){win('away');if(news.cars>1)win('both')}
+  else if(news?.fine){put(el('fine'),'fined',news.kmh,news.fine);fineShown=5}
+  fineShown=Math.max(0,fineShown-dt);el('fine').hidden=!fineShown
+}
 connect({plants})
 const graphicsScreen=createGraphicsScreen(renderer)
 el('toGraphics').onclick=()=>mode.show('graphics')
@@ -1099,6 +1123,10 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.lineWidth=5;c.strokeStyle='#171526';c.stroke();c.fillStyle=color;c.fill()
     c.restore()
   }
+  for(const {v:{pos}} of police.chasing){
+    c.beginPath();c.arc(pos.x,pos.z,11/scale,0,Math.PI*2)
+    c.lineWidth=5/scale;c.strokeStyle='white';c.stroke();c.fillStyle='#1f5bff';c.fill()
+  }
   c.translate(p.x,p.z);c.rotate(heading);c.scale(1/scale,1/scale)
   c.beginPath();c.moveTo(0,-24);c.lineTo(17,17);c.lineTo(0,11);c.lineTo(-17,17);c.closePath()
   c.lineWidth=6;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ff418b';c.fill()
@@ -1418,7 +1446,7 @@ function render(dt:number){
   // The town sleeps while one is on the fell.
   const asleep=onFell(v.pos.x,v.pos.z)
   if(!tuning){
-    const left=strays()
+    const left=strays(),halted=[...left,...police.cars.map(c=>c.v)]
     // A train could run into a vehicle left standing on the rails.
     for(const p of posing||asleep?[]:stepTrains(dt,v,walker,left,drivers.cars)){
       p.leave(p.pos,p.angle)
@@ -1430,7 +1458,7 @@ function render(dt:number){
       if(gliding)orbit+=dt*.06
       if(!asleep)for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
-        drivers.step(step,v,nearest,walker.active?walker.pos:undefined,out,left)
+        drivers.step(step,v,nearest,walker.active?walker.pos:undefined,out,halted)
         herd.step(step,v,nearest)
       }
     }else if(walker.active){
@@ -1440,7 +1468,7 @@ function render(dt:number){
         const step=Math.min(t,1/120)
         if(bath.on)bath.step(walker,step)
         else stepWalk(walker,step,{forward,right:steer,sprint:shift,jump:slide},v)
-        if(!asleep)drivers.step(step,v,nearest,walker.pos,out,left)
+        if(!asleep)drivers.step(step,v,nearest,walker.pos,out,halted)
       }
       const road=nearest(walker.pos.x,walker.pos.z)
       el('street').textContent=streetName(walker.pos,road)
@@ -1451,7 +1479,7 @@ function render(dt:number){
         const step=Math.min(t,1/120)
         travelled+=drive(step,input)
         if(asleep)continue
-        drivers.step(step,v,nearest,undefined,out,left)
+        drivers.step(step,v,nearest,undefined,out,halted)
         herd.step(step,v,nearest)
       }
       driven=v.pro?felt.wheel*dt:travelled
@@ -1459,7 +1487,8 @@ function render(dt:number){
       hud(engine,dt)
       if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
     }
-    if(!asleep)townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars)
+    if(!asleep)townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars,police.cars.map(c=>c.v))
+    if(!posing)stepPolice(dt,out)
   }else if(!dragging)orbit+=dt*.23
   // The garage pauses a replay.
   if(!posing)trial.update(tuning&&played?0:dt,v,input,camera)
@@ -1548,15 +1577,17 @@ function render(dt:number){
   const skidding=v.ride.smokes&&mounted&&!still&&(slide||Math.abs(v.slip)>.24)&&Math.abs(v.speed)>6
   lightning(dt,camera);const hour=time;sky.update(camera,dt);if(time!==hour)repicture();heave();carried(dt,camera,focus);light.update(v,braking,skidding?contacts[2]:undefined,dt,focus)
   if(asleep&&fellLand)for(const live of fellLife)live(dt,camera.position)
-  if(!asleep){drivers.draw(v,focus);mirror(camera,focus,drivers.cars,v,braking,graphics.weather==='light')}
+  const cars=[...drivers.cars,...police.cars]
+  drawPolice(still?0:dt);if(!still)hearPolice(dt,camera,police.chasing)
+  if(!asleep){drivers.draw(v,focus);mirror(camera,focus,cars,v,braking,graphics.weather==='light')}
   if(!still&&!asleep){secrets(dt);hearTrains(dt,camera)}
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!still)
-  spray(v,contacts,drivers.cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
+  spray(v,contacts,cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
   syncLamps();shine(pool.spots)
   // These two follow the camera, which falls from far above on arrival.
   arrival.draw(camera,focus,scene.fog as T.FogExp2,()=>{
-    moveMist(dt,camera.position,p.y,pool.spots,drivers.cars,graphics.weather==='light')
+    moveMist(dt,camera.position,p.y,pool.spots,cars,graphics.weather==='light')
     fallRain(camera,mounted&&!still&&view===2&&!arrival.on,dt,graphics.weather==='light')
     return draw()
   })

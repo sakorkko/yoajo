@@ -136,6 +136,7 @@ export function online(server:string,game:Game){
   nick.onchange=()=>{nick.value=cleanName(nick.value);localStorage.setItem('yoajo.nickname',nick.value);if(id)hello();refresh()}
   // The letters of a name are no shortcuts.
   nick.onkeydown=nick.onkeyup=e=>{e.stopPropagation();if(e.code==='Enter')nick.blur()}
+  addEventListener('offline',()=>{if(socket)lost()})
   addEventListener('online',()=>{if(status==='retrying'&&room)connect()})
 
   let due=0,sent=-Infinity,last=new Uint8Array(SIZE),before=0

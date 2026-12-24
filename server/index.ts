@@ -111,6 +111,7 @@ export class Room extends DurableObject<Env>{
     me.name=ask.name;this.save(me)
     this.tell({is:'join',id:me.id!,name:me.name},me)
   }
-  webSocketClose(socket:WebSocket){const me=this.members.get(socket);if(me)this.leave(me)}
+  // Without an answer the page would never hear that its connection has ended, and not try again.
+  webSocketClose(socket:WebSocket){const me=this.members.get(socket);if(me)this.leave(me);socket.close()}
   webSocketError(socket:WebSocket){this.webSocketClose(socket)}
 }

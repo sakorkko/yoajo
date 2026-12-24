@@ -23,6 +23,8 @@ export type RideModel={
   setPaint?(color:T.ColorRepresentation):void
   // Gives the driver a phone to hold to the ear for a speed camera's picture, and takes it away.
   phone?(held:boolean):void
+  // The eggs in the trike's basket, in the cat's place: `load` puts twelve there, at rest, `left` says how many still are, and `clear` brings the cat back.
+  eggs?:{load():Promise<void>,left():number,clear():void}
   // Undoes what crashes did to it.
   repair?():void
 }

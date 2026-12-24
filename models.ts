@@ -5,7 +5,8 @@ import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandar
 import {attribute,diffuseColor,mix,step} from 'three/tsl'
 import {landmarkModels} from './landmarks.js'
 import {done,download,preloadTextures} from './loading.js'
-import type {CarName as ParkedCar} from './rides.js'
+import {ownRide} from './garage.js'
+import type {CarName as ParkedCar,GarageName} from './rides.js'
 import {frost,lying,upturned,white} from './season.js'
 import {kindsOf,lay} from './skins.js'
 import {glowAt,metalAt,normalAt,roughAt,surfaced} from './walls.js'
@@ -226,8 +227,7 @@ export function loadCar(name:CarName):Promise<Object3D>{
   }
   return p
 }
-const savedRide=localStorage.getItem('yoajo.ride')||'coupe'
-const startCar:CarName|undefined=savedRide==='coupe'?'r32':savedRide==='w124'?'w124':savedRide==='felicia'?'felicia':savedRide==='skidoo'?'skidoo':savedRide==='lynx'?'lynx':savedRide==='tractor'?'tractor':undefined
+const startCar=({coupe:'r32',w124:'w124',felicia:'felicia',skidoo:'skidoo',lynx:'lynx',tractor:'tractor'} as Partial<Record<GarageName,CarName>>)[ownRide()]
 if(startCar)void loadCar(startCar)
 // These stay as they are: vehicles, and what is towed.
 const vehicles=[

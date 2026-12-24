@@ -30,20 +30,20 @@ type Look={
   /** A spray's length, and which squares of the picture hold its leaves and its bare twigs. */
   spray:number,leaves:number[],twigs:number[]
 }
-const birch:Look={stems:1,apart:0,from:.3,widest:.35,wide:.42,limbs:27,rise:.75,arch:.5,hang:.3,thick:.0105,spray:.088,leaves:[0,1,2],twigs:[9,10,11]}
+const birch:Look={stems:1,apart:0,from:.3,widest:.35,wide:.42,limbs:34,rise:.75,arch:.5,hang:.3,thick:.0105,spray:.094,leaves:[0,1,2],twigs:[9,10,11]}
 const looks:Partial<Record<TreeKind,Look[]>>={
   birch:[
     {...birch,from:.42,widest:.45,wide:.36,hang:.25},
-    {...birch,from:.17,widest:.3,wide:.54,limbs:28,rise:.8,arch:1.1,hang:.85,thick:.0135,spray:.1,leaves:[2,3,2,0],twigs:[11,12,11,9]},
-    {...birch,stems:3,apart:.16,from:.24,widest:.45,wide:.52,limbs:27,hang:.45,thick:.0085,leaves:[0,1,2,3],twigs:[9,10,11,12]},
-    {...birch,from:.2,widest:.25,wide:.27,limbs:26,rise:.95,arch:.3,thick:.0065,spray:.078},
-    {...birch,stems:2,apart:.07,lean:.2,from:.32,widest:.4,wide:.44,limbs:28,arch:.8,hang:.6,thick:.009,leaves:[0,2,3],twigs:[10,11,12]},
+    {...birch,from:.17,widest:.3,wide:.54,limbs:35,rise:.8,arch:1.1,hang:.85,thick:.0135,spray:.1,leaves:[2,3,2,0],twigs:[11,12,11,9]},
+    {...birch,stems:3,apart:.16,from:.24,widest:.45,wide:.52,limbs:33,hang:.45,thick:.0085,leaves:[0,1,2,3],twigs:[9,10,11,12]},
+    {...birch,from:.2,widest:.25,wide:.27,limbs:32,rise:.95,arch:.3,thick:.0065,spray:.078},
+    {...birch,stems:2,apart:.07,lean:.2,from:.32,widest:.4,wide:.44,limbs:34,arch:.8,hang:.6,thick:.009,leaves:[0,2,3],twigs:[10,11,12]},
   ],
   leafy:[
     {...birch,from:.27,widest:.4,wide:.42,rise:.6,arch:.1,hang:.05,thick:.013,spray:.095,leaves:[4],twigs:[13]},
-    {...birch,stems:4,apart:.24,from:.14,widest:.5,wide:.62,limbs:30,rise:.8,arch:.3,hang:.05,thick:.0085,spray:.1,leaves:[5],twigs:[13]},
-    {...birch,stems:2,apart:.12,from:.14,widest:.35,wide:.5,limbs:29,rise:.55,arch:.15,hang:0,thick:.011,spray:.095,leaves:[6],twigs:[13]},
-    {...birch,from:.16,widest:.45,wide:.66,limbs:28,rise:.7,arch:.35,hang:.1,thick:.016,spray:.11,leaves:[4],twigs:[13]},
+    {...birch,stems:4,apart:.24,from:.14,widest:.5,wide:.62,limbs:34,rise:.8,arch:.3,hang:.05,thick:.0085,spray:.1,leaves:[5],twigs:[13]},
+    {...birch,stems:2,apart:.12,from:.14,widest:.35,wide:.5,limbs:34,rise:.55,arch:.15,hang:0,thick:.011,spray:.095,leaves:[6],twigs:[13]},
+    {...birch,from:.16,widest:.45,wide:.66,limbs:35,rise:.7,arch:.35,hang:.1,thick:.016,spray:.11,leaves:[4],twigs:[13]},
   ],
   willow:[
     {...birch,stems:7,apart:.5,from:.1,widest:.55,wide:.98,limbs:34,rise:.8,arch:.3,hang:0,thick:.011,spray:.17,leaves:[7],twigs:[14,15]},
@@ -85,22 +85,22 @@ function grow(kind:TreeKind,variant:number):Tree{
     const long=tall*(k?.78+random()*.18:1),way:V=[cos(a)*apart+l,1,sin(a)*apart]
     // They lean out from the root and rise towards their tops.
     const at=reach(random,[cos(a)*off,0,sin(a)*off],way,long,look.stems>3?5:10,look.stems>1||l?.45:.1,look.stems>2?.17:.085)
-    boughs.push({rank:0,at,thick:look.thick*tall*(k?.7+random()*.3:1),thin:.004*tall**.5,own:random(),out:[0,0]})
+    boughs.push({rank:0,at,thick:look.thick*tall*(k?.7+random()*.3:1),thin:.0055*tall**.5,own:random(),out:[0,0]})
     return {at,a,long}
   })
   for(let i=0;i<look.limbs;i++){
     const stem=stems[i%look.stems],s=(floor(i/look.stems)+random()*.7)/(look.limbs/look.stems),t=mixed(look.from,.985,s**.9)
     // On a tree of many stems the limbs keep to their stem's own side.
     const a=look.stems>1?stem.a+((i*.618%1)-.5)*4.6:i*2.39996+random()*.7
-    const w=s<look.widest?mixed(.55,1,sin(s/look.widest*PI/2)):sqrt(max(0,1-((s-look.widest)/(1-look.widest))**2)),e=mixed(look.rise,1.3,s*s)+(random()-.5)*.35
-    const long=look.wide*tall*.5*mixed(.2,1,w)*(.72+random()*.5)*(look.stems>1?.8:1)/mixed(1,cos(e),.45),own=random()
+    const w=s<look.widest?mixed(.55,1,sin(s/look.widest*PI/2)):max(0,1-((s-look.widest)/(1-look.widest))**2)**.75,e=mixed(look.rise,1.3,s*s)+(random()-.5)*.35
+    const long=look.wide*tall*.5*mixed(.14,1,w)*(.72+random()*.5)*(look.stems>1?.8:1)/mixed(1,cos(e),.45*(1-s)),own=random()
     const from=point(stem.at,t),thick=look.thick*tall*mixed(.42,.2,s)*(look.stems>2?.8:1)
     const at=reach(random,from,[cos(a)*cos(e),sin(e),sin(a)*cos(e)],long,kind==='bush'?2:4,-look.arch*(1-s*.6),.22)
     boughs.push({rank:1,at,thick,thin:thick*.22,own,out:[0,.85]})
-    const n=kind==='bush'?2:look.stems>3?3:4
+    const n=kind==='bush'?2:3
     for(let k=0;k<n;k++){
       const f=.3+.55*(k+random()*.6)/n,d=heading(at,f),h=(k%2?1:-1)*(.65+random()*.5),level=unit(cross(d,[0,1,0]))
-      const way:V=[d[0]+level[0]*h,d[1]+(random()-.35)*.6,d[2]+level[2]*h]
+      const way:V=[d[0]+level[0]*h,d[1]+(random()-.42)*1.3,d[2]+level[2]*h]
       boughs.push({rank:2,at:reach(random,point(at,f),way,long*(.52-.24*f)*(.8+random()*.5),kind==='bush'?1:2,-look.arch*.8,.3),thick:thick*.42,thin:thick*.13,own,out:[f*.85,min(1,f*.85+.3)]})
     }
   }
@@ -147,7 +147,7 @@ function wood({boughs,look,tall}:Tree,detail:Detail,white:boolean){
   let limb=0
   for(const b of boughs){
     if(detail!=='fine'&&b.rank===2||detail==='rough'&&(b.rank===1&&limb++%3))continue
-    const n=b.rank?3:max(3,sides[detail]-(look.stems>3?3:look.stems>1?1:0)),steps=b.at.length-1,last=detail==='fine'?steps:min(steps,detail==='rough'?b.rank?1:2:b.rank||look.stems>3?2:5)
+    const n=b.rank?3:max(3,sides[detail]-(look.stems>3?3:look.stems>1?1:0)),steps=b.at.length-1,last=detail==='fine'?steps:min(steps,detail==='rough'?b.rank||look.stems>3?1:2:b.rank?look.limbs<20?1:2:look.stems>3?2:5)
     const at=Array.from({length:last+1},(_,i)=>b.at[Math.round(i/last*steps)])
     let v=0,before=-1
     at.forEach((p,i)=>{

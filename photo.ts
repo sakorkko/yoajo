@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {download, stamp} from './card.js'
+import {copyPicture, png} from './card.js'
 import {look} from './graphics.js'
 import {apply, decimal, put} from './i18n.js'
 
@@ -33,18 +33,17 @@ function framed(canvas: HTMLCanvasElement) {
 }
 
 export function createPhoto(deps: PhotoDeps) {
-  const touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
   const panel = document.createElement('section')
   panel.id = 'photo-panel'
   panel.hidden = true
   panel.dataset.i18nAria = 'photoMode'
-  panel.innerHTML = `<div class="photo-head"><span class="label" data-i18n="photo"></span><div class="photo-actions"><button id="photo-hide" type="button" data-i18n="hide" data-i18n-title="hideTitle"></button><button id="photo-reset" type="button" data-i18n="resetPhoto" data-i18n-title="resetTitle"></button><button id="photo-save" type="button" data-i18n="save" data-i18n-title="saveTitle"></button><button id="photo-close" type="button" data-i18n="done" data-i18n-title="doneTitle"></button></div></div><div class="photo-sliders"><label><span data-i18n="fov"></span><input id="photo-fov" type="range" min="${FOV_MIN}" max="${FOV_MAX}" step="1"><output id="photo-fov-val"></output></label><label><span data-i18n="roll"></span><input id="photo-roll" type="range" min="${-ROLL_MAX}" max="${ROLL_MAX}" step="1"><output id="photo-roll-val"></output></label><label><span data-i18n="light"></span><input id="photo-exp" type="range" min="${EXP_MIN}" max="${EXP_MAX}" step="0.05"><output id="photo-exp-val"></output></label></div>`
+  panel.innerHTML = `<div class="photo-head"><span class="label" data-i18n="photo"></span><div class="photo-actions"><button id="photo-hide" type="button" data-i18n="hide" data-i18n-title="hideTitle"></button><button id="photo-reset" type="button" data-i18n="resetPhoto" data-i18n-title="resetTitle"></button><button id="photo-copy" type="button" data-i18n="share"></button><button id="photo-close" type="button" data-i18n="done" data-i18n-title="doneTitle"></button></div></div><div class="photo-sliders"><label><span data-i18n="fov"></span><input id="photo-fov" type="range" min="${FOV_MIN}" max="${FOV_MAX}" step="1"><output id="photo-fov-val"></output></label><label><span data-i18n="roll"></span><input id="photo-roll" type="range" min="${-ROLL_MAX}" max="${ROLL_MAX}" step="1"><output id="photo-roll-val"></output></label><label><span data-i18n="light"></span><input id="photo-exp" type="range" min="${EXP_MIN}" max="${EXP_MAX}" step="0.05"><output id="photo-exp-val"></output></label></div>`
   document.body.append(panel)
   apply(document.body)
 
   const q = <E extends HTMLElement = HTMLElement>(id: string) => panel.querySelector<E>(`#${id}`)!
   const hideBtn = q<HTMLButtonElement>('photo-hide'), resetBtn = q<HTMLButtonElement>('photo-reset')
-  const saveBtn = q<HTMLButtonElement>('photo-save'), closeBtn = q<HTMLButtonElement>('photo-close')
+  const copyBtn = q<HTMLButtonElement>('photo-copy'), closeBtn = q<HTMLButtonElement>('photo-close')
   const fovIn = q<HTMLInputElement>('photo-fov'), fovVal = q('photo-fov-val')
   const rollIn = q<HTMLInputElement>('photo-roll'), rollVal = q('photo-roll-val')
   const expIn = q<HTMLInputElement>('photo-exp'), expVal = q('photo-exp-val')
@@ -61,7 +60,6 @@ export function createPhoto(deps: PhotoDeps) {
   const keys = new Set<string>(), pointers = new Map<number, {x: number, y: number}>()
   let tap: {id: number, x: number, y: number, moved: boolean} | null = null
   let prevMid: {x: number, y: number} | null = null, prevDist: number | null = null
-  let saveTimer: number | undefined
 
   function syncSliders() {
     fovIn.value = String(Math.round(fov)); fovVal.textContent = `${Math.round(fov)}°`
@@ -84,35 +82,11 @@ export function createPhoto(deps: PhotoDeps) {
     deps.renderer.toneMappingExposure = exposure
   }
 
-  function save() {
+  function copy() {
     applyCamera()
     // Render and read back in the same task so WebGPU's swapchain buffer still holds the frame.
     deps.render()
-    const name = stamp()
-    const done = (label: 'save' | 'saved' | 'error') => {
-      put(saveBtn, label)
-      clearTimeout(saveTimer)
-      saveTimer = window.setTimeout(() => put(saveBtn, 'save'), 1400)
-    }
-    framed(deps.canvas).toBlob(blob => {
-      if (!blob) { done('error'); return }
-      if (touch && typeof navigator.canShare === 'function') {
-        const file = new File([blob], name, {type: 'image/png'})
-        if (navigator.canShare({files: [file]})) {
-          navigator.share({files: [file], title: name}).then(
-            () => done('saved'),
-            err => {
-              const aborted = (err as DOMException)?.name === 'AbortError'
-              if (!aborted) download(blob, name)
-              done(aborted ? 'save' : 'saved')
-            },
-          )
-          return
-        }
-      }
-      download(blob, name)
-      done('saved')
-    }, 'image/png')
+    copyPicture(png(framed(deps.canvas)), copyBtn)
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -181,7 +155,7 @@ export function createPhoto(deps: PhotoDeps) {
   expIn.oninput = () => { exposure = Number(expIn.value); expVal.textContent = decimal(exposure, 2) }
   hideBtn.onclick = () => setHudHidden(true)
   resetBtn.onclick = () => { fov = baseFov; roll = 0; exposure = baseExp; syncSliders() }
-  saveBtn.onclick = save
+  copyBtn.onclick = copy
   closeBtn.onclick = deps.close
 
   let ac: AbortController | undefined
@@ -234,8 +208,7 @@ export function createPhoto(deps: PhotoDeps) {
     active = false
     listen(false)
     onBlur()
-    clearTimeout(saveTimer)
-    put(saveBtn, 'save')
+    put(copyBtn, 'share')
 
     deps.camera.position.copy(savedPos)
     deps.camera.quaternion.copy(savedQuat)

@@ -290,7 +290,7 @@ a{color:inherit}
 .photo-actions{flex-wrap:wrap;justify-content:flex-end}
 .photo-actions button{min-height:32px;padding:0 10px;border:1px solid #c9eeff38;border-radius:7px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;background:#1b2b42}
 #photo-close{background:var(--accent);color:#0a1422;border-color:transparent}
-#photo-save{border-color:#56fff088;color:var(--accent)}
+#photo-copy{border-color:#56fff088;color:var(--accent)}
 .photo-sliders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .photo-sliders label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:#bdcada}
 .photo-sliders input{width:100%;min-width:0;accent-color:var(--accent);touch-action:none}

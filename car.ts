@@ -6,6 +6,7 @@ import { createEggs } from './basketModel.js'
 import { createWreck, pieces, scratched } from './crash.js'
 import { damaged } from './damage.js'
 import { batchTree } from './models.js'
+import { ownPlate } from './plate.js'
 import { daylight, night } from './daytime.js'
 import { air, noiseAt } from './weather.js'
 import { bonnetOrChase, chase, followWheels, liftOf, turnWheels, tyres, wheelie, type RideModel } from './rideModel.js'
@@ -15,7 +16,8 @@ function paintTexture(width: number, height: number, paint: (c: CanvasRenderingC
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const context = canvas.getContext('2d')!
+  // A canvas on the graphics card comes out black as a texture in some browsers, and this keeps it off there.
+  const context = canvas.getContext('2d', { willReadFrequently: true })!
   paint(context, width, height)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
@@ -134,7 +136,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group): RideM
     for (let i = 0; i < 12; i++) c.fillRect(26 + 18 * Math.sin(i * Math.PI / 6), 36 + 18 * Math.cos(i * Math.PI / 6), 5, 5)
     c.fillStyle = '#091021'
     c.font = 'bold 98px sans-serif'
-    c.fillText('YÖN-247', 282, 96, 420)
+    c.fillText(ownPlate, 282, 96, 420)
   })
   const face = new THREE.MeshBasicMaterial({ map: plateMap, toneMapped: false })
   function plate(at: readonly number[], name: string) {

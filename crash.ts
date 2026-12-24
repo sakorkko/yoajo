@@ -306,7 +306,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
         for(const attribute of [position,normal,wear])if(attribute){attribute.clearUpdateRanges();attribute.needsUpdate=true}
       }
       loose?.clear()
-      worn.clear();shake=crushed=wreck=0;sunk.set(0,0,0);chips.visible=smoke.mesh.visible=false
+      worn.clear();shake=crushed=wreck=0;sunk.set(0,0,0);car.rotation.z=0;chips.visible=smoke.mesh.visible=false
       for(const {web} of panes)web.visible=false
       for(const {kind,name,group,home} of parts.values()){
         home.add(group);group.position.set(0,0,0);group.quaternion.identity();group.visible=true

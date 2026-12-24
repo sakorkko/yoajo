@@ -34,4 +34,11 @@ test('a crash breaks the car and a repair makes everything whole, also what lies
   wreck.repair()
   expect(state()).toEqual(whole)
   expect(wreck.update(v,1/60)).toBe(false)
+  // Without its right wheel it leans on that corner, and a repair sets it level again.
+  v.crash={x:1190.8,z:-355-v.ride.box.nose+.6,dx:-.7,dz:.7,lost:22,tall:6,pole:true};wreck.hit(v);wreck.hit(v)
+  for(let i=0;i<30;i++)wreck.update(v,1/60)
+  expect([parts.get('wheel_fl')!,parts.get('wheel_fr')!].map(({group})=>group.parent===scene)).toEqual([false,true])
+  expect(car.rotation.z).toBeLessThan(-.02)
+  wreck.repair();wreck.update(v,1/60)
+  expect(car.rotation.z).toBe(0)
 })

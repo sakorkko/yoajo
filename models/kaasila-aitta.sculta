@@ -1,23 +1,30 @@
 # uses parts/farm.sculta
 # Old low outbuilding by the lane at Kaasilantie, faded red with a corrugated roof. Origin at the footprint's corner by the lane; +Y along the ridge, the seen front at X 7.3.
-def faded(m) = m | mat("faded", color=(0.42,0.22,0.23), roughness=0.95)
-def fadeddark(m) = m | mat("faded_gaps", color=(0.30,0.15,0.16), roughness=0.95)
-def sheet_roof(m) = m | mat("roof", color=(0.47,0.44,0.42), roughness=0.85)
-def sheet_ribs(m) = m | mat("roof_ribs", color=(0.36,0.33,0.32), roughness=0.85)
-def plank(m) = m | mat("planks", color=(0.34,0.35,0.33), roughness=0.95)
+def faded(m) = m | mat("planks_faded", color=(0.42,0.22,0.23), roughness=0.95)
+def upright(m) = m | mat("boards_faded", color=(0.40,0.2,0.21), roughness=0.95)
+def sheet_roof(m) = m | mat("seam_worn", color=(0.47,0.44,0.42), roughness=0.85)
+def cap(m) = m | mat("steel_worn", color=(0.36,0.33,0.32), roughness=0.85)
+def plank(m) = m | mat("boards_grey", color=(0.34,0.35,0.33), roughness=0.95)
+def grey(m) = m | mat("timber_grey", color=(0.46,0.45,0.42), roughness=0.95)
+def stone(m) = m | mat("stone", color=(0.45,0.44,0.42), roughness=0.95)
 A = 0.5
 B = 7.3
 S = 0.4
 N = 15.2
 E = 2.65
 R = 3.95
-walls = faded(alongy(gable(A,B,E,R,-0.5),S,N))
-# Horizontal boards along the sides, upright ones in the gables.
-gaps = fadeddark(union([block(A-0.012,B+0.012,S+0.02,N-0.02,0.3+i*0.2,0.325+i*0.2) for i in range(12)] + [block(A+0.2+i*0.3,A+0.23+i*0.3,S-0.02,N+0.02,0,rise(A,B,E,R,A+0.2+i*0.3)-0.02) for i in range(22)]))
-roof = sheet_roof(alongy(sheeting(A,B,E,R,0.5,0.02,0.06),0,15.6))
-roof_ribs = sheet_ribs(union([alongy(sheeting(A,B,E,R,0.5,0.06,0.045),0.15+i*0.36,0.2+i*0.36) for i in range(43)] + [block((A+B)/2-0.15,(A+B)/2+0.15,0,15.6,R+0.05,R+0.12)]))
-_s = slope(A,B,E,R)
-trims = white(union([frame(1.15,0.95,2,0.1) | rot(0,0,90) | move(B+0.02,y,0.95) for y in [1.5,12.2]] + [block(B+0.44,B+0.52,0,15.6,E-0.5*_s-0.1,E-0.5*_s+0.03), block(A-0.52,A-0.44,0,15.6,E-0.5*_s-0.1,E-0.5*_s+0.03), block(B-0.1,B+0.03,S-0.03,S+0.1,0,E), block(B-0.1,B+0.03,N-0.1,N+0.03,0,E)]))
-panes = glass(union([pane(1.15,0.95) | rot(0,0,90) | move(B+0.02,y,0.95) for y in [1.5,12.2]]))
-doors = plank(union([block(B,B+0.06,10.7,11.7,0,2.05), block(A-0.06,A,3,5.6,0,2.2), block(A-0.06,A,8.5,11.1,0,2.2)]))
-door_bars = dark(union([block(B+0.05,B+0.09,10.7,11.7,z,z+0.12) for z in [0.35,1.6]] + [block(A-0.09,A-0.05,y,y+2.6,0.35,0.47) for y in [3,8.5]] + [block(A-0.09,A-0.05,y,y+2.6,1.7,1.82) for y in [3,8.5]] + [block(A-0.08,A-0.05,y,y+0.03,0,2.2) for y in [4.28,9.78]]))
+def house(m) = m | move(A,S,0)
+walls = faded(house(hall(B-A,N-S,E,R,0.2)))
+# Upright boards in the gables, over a drip board.
+gables = upright(union([alongy(gable(A,B,E,R,E-0.05),S-0.04,S+0.1), alongy(gable(A,B,E,R,E-0.05),N-0.1,N+0.04)]))
+# It stands on corner stones and a few between them, over a dark crawl space.
+under = dark(block(A+0.15,B-0.15,S+0.15,N-0.15,-0.6,0.2))
+stones = stone(union([union([box(0.6,0.7,0.95,at=(x,S+0.3+i*2.84,-0.28)) for i in range(6)]) for x in [A+0.25,B-0.25]]))
+roof = sheet_roof(house(hallroof(B-A,N-S,E,R,0.5)))
+caps = cap(house(hallridge(B-A,N-S,R,0.5)))
+rafters = grey(union([house(hallrafters(B-A,N-S,E,R,0.5)), block(A-0.03,B+0.03,S-0.09,S,E-0.12,E), block(A-0.03,B+0.03,N,N+0.09,E-0.12,E)]))
+trims = white(union([house(halltrims(B-A,N-S,E,R,0.5))]+[east(cased(1.15,0.95,2,0.1),B,y,0.95,1.15) for y in [2.08,12.78]]+[east(surround(1,2,0.1),B,11.2,0.05,1), south(cased(0.6,0.6,1,0.08),S-0.04,3.9,2.75,0.6), north(cased(0.6,0.6,1,0.08),N+0.04,3.9,2.75,0.6)]))
+panes = glass(union([east(pane(1.15,0.95),B,y,0.95,1.15) for y in [2.08,12.78]]+[south(pane(0.6,0.6),S-0.04,3.9,2.75,0.6), north(pane(0.6,0.6),N+0.04,3.9,2.75,0.6)]))
+doors = plank(union([east(doorboards(1,2),B,11.2,0.05,1)]+[west(doorboards(2.6,2.1),A,y,0.1,2.6) for y in [4.3,9.8]]))
+door_bars = grey(union([east(doorbars(1,2,1),B,11.2,0.05,1), block(B,B+0.9,10.5,11.9,-0.35,0)]+[west(doorbars(2.6,2.1,2),A,y,0.1,2.6) for y in [4.3,9.8]]+[block(A-0.9,A,y,y+2.8,-0.35,0.02) for y in [2.9,8.4]]))
+hinges = dark(union([west(union([block(x,x+0.5,-0.125,-0.05,z,z+0.05) for (x,z) in [(0.05,0.4),(2.05,0.4),(0.05,1.7),(2.05,1.7)]]),A,y,0.1,2.6) for y in [4.3,9.8]]))

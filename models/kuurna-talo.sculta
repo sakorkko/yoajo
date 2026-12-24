@@ -2,12 +2,11 @@
 # The pale house with a red tin roof at the end of Kuurnantie. Origin at the wing's west corner; +Y along its north-west wall
 # towards the gate, +X towards the river. The aerial photo shows the two crossing roofs, the white chimney, the pale walls on the
 # river sides and the path that ends at the north-west side. Windows, doors, porch and terrace are guesses at a farmhouse of the 1950s.
-def cream(m) = m | mat("boards", color=(0.87,0.84,0.74), roughness=0.9)
-def creamdark(m) = m | mat("board_gaps", color=(0.74,0.71,0.61), roughness=0.92)
-def roofing(m) = m | mat("roof", color=(0.70,0.15,0.12), roughness=0.55, metallic=0.1)
-def ribs(m) = m | mat("roof_ribs", color=(0.56,0.11,0.09), roughness=0.55, metallic=0.1)
+def cream(m) = m | mat("boards_cream", color=(0.87,0.84,0.74), roughness=0.9)
+def roofing(m) = m | mat("seam_red", color=(0.70,0.15,0.12), roughness=0.55, metallic=0.1)
+def ribs(m) = m | mat("steel_red", color=(0.56,0.11,0.09), roughness=0.55, metallic=0.1)
 def door(m) = m | mat("door", color=(0.34,0.17,0.10), roughness=0.7)
-def wood(m) = m | mat("decking", color=(0.45,0.37,0.28), roughness=0.95)
+def wood(m) = m | mat("timber_deck", color=(0.45,0.37,0.28), roughness=0.95)
 
 # The main part: X 0.45..11, Y 5.55..12.1, ridge along X. The wing: X 0..7.9, Y 0..5.8, ridge along Y at the same pitch.
 A = 0.45
@@ -23,36 +22,27 @@ _s = slope(S,N,E,R)
 _t = slope(0,W,E,H)
 walls = cream(union([alongx(gable(S,N,E,R,F),A,B), alongy(gable(0,W,E,H,F),0,8.8)]))
 plinth = concrete(union([block(A+0.05,B-0.05,S+0.05,N-0.05,-0.9,F), block(0.05,W-0.05,0.05,6,-0.9,F)]))
-def ridge(x,y,z1) = block(x-0.02,x+0.02,y-0.02,y+0.02,F,z1)
-def endrow(x) = union([ridge(x,S+0.2+i*0.3,rise(S,N,E,R,S+0.2+i*0.3)-0.02) for i in range(21)])
-def siderow(x) = union([ridge(x,0.2+i*0.3,E) for i in range(18)])
-battens = creamdark(union(
-  [ridge(A+0.2+i*0.3,N,E) for i in range(35)] + [ridge(8.1+i*0.3,S,E) for i in range(10)] +
-  [endrow(A),endrow(B)] +
-  [ridge(0.2+i*0.3,0,rise(0,W,E,H,0.2+i*0.3)-0.02) for i in range(26)] +
-  [siderow(0),siderow(W)]))
 
 # Each roof is cut away where it would show under the other.
 _over_main = alongx([(S-0.5,E-0.5*_s+0.02),((S+N)/2,R+0.02),(N+0.5,E-0.5*_s+0.02),(N+0.5,-1),(S-0.5,-1)],A-0.45,B+0.45)
-_over_wing = alongy([(-0.5,E-0.5*_t+0.02),(W/2,H+0.02),(W+0.5,E-0.5*_t+0.02),(W+0.5,-1),(-0.5,-1)],-0.45,8.8)
-roof = roofing(union([alongx(sheeting(S,N,E,R,0.5,0.02,0.07),A-0.45,B+0.45), alongy(sheeting(0,W,E,H,0.5,0.02,0.07),-0.45,8.8) | cut(_over_main)]))
-_main_rib = [alongx(sheeting(S,N,E,R,0.5,0.06,0.05),A-0.4+i*0.4,A-0.36+i*0.4) for i in range(29)]
-_wing_rib = [alongy(sheeting(0,W,E,H,0.5,0.06,0.05),-0.4+i*0.4,-0.36+i*0.4) for i in range(23)]
-roof_ribs = ribs(union([union(_main_rib) | cut(_over_wing), union(_wing_rib) | cut(_over_main),
-  block(A-0.45,B+0.45,(S+N)/2-0.13,(S+N)/2+0.13,R+0.05,R+0.13), block(W/2-0.13,W/2+0.13,-0.45,8.5,H+0.05,H+0.13)]))
+roof = roofing(union([alongx(sheeting(S,N,E,R,0.5,0.02,0.09),A-0.45,B+0.45), alongy(sheeting(0,W,E,H,0.5,0.02,0.09),-0.45,8.8) | cut(_over_main)]))
+_crossing = block(A-0.6,W+0.56,S-0.7,S+0.5,0,9)
+def main(m) = across(m,N-S,A,S)
+caps = ribs(union([main(hallridge(N-S,B-A,R,0.45)), hallridge(W,8.8,H,0.43) | cut(block(0,9,8.4,12,0,9))]))
+rafters = white(union([main(hallrafters(N-S,B-A,E,R,0.5)) | cut(_crossing), hallrafters(W,S,E,H,0.5)]))
+eave_gutters = white(union([main(hallgutters(N-S,B-A,E,R,0.5)) | cut(_crossing) | cut(block(A-0.6,W+0.56,S-0.7,S,0,9))]+[hallgutters(W,S-0.55,E,H,0.45)]))
 trims = white(union([
-  alongx(sheeting(S,N,E,R,0.52,-0.16,0.18),B+0.44,B+0.5), alongx(sheeting(S,N,E,R,0.52,-0.16,0.18),A-0.5,A-0.44) | cut(_over_wing), alongy(sheeting(0,W,E,H,0.52,-0.16,0.18),-0.5,-0.44),
-  block(A-0.45,B+0.5,N+0.48,N+0.56,E-0.5*_s-0.12,E-0.5*_s+0.05), block(W+0.5,B+0.5,S-0.56,S-0.48,E-0.5*_s-0.12,E-0.5*_s+0.05),
-  block(-0.56,-0.48,-0.5,6.1,E-0.5*_t-0.12,E-0.5*_t+0.05), block(W+0.48,W+0.56,-0.5,5.3,E-0.5*_t-0.12,E-0.5*_t+0.05)] +
+  alongx(sheeting(S,N,E,R,0.52,-0.21,0.25),B+0.44,B+0.5), alongx(sheeting(S,N,E,R,0.52,-0.21,0.25),A-0.5,A-0.44), alongy(sheeting(0,W,E,H,0.52,-0.21,0.25),-0.5,-0.44),
+  block(A-0.45,B+0.5,N+0.48,N+0.56,E-0.5*_s-0.17,E-0.5*_s+0.05), block(W+0.5,B+0.5,S-0.56,S-0.48,E-0.5*_s-0.17,E-0.5*_s+0.05),
+  block(-0.56,-0.48,-0.5,6.1,E-0.5*_t-0.17,E-0.5*_t+0.05), block(W+0.48,W+0.56,-0.5,5.3,E-0.5*_t-0.17,E-0.5*_t+0.05)] +
   [block(x-0.09,x+0.09,y-0.09,y+0.09,F,E-0.05) for (x,y) in [(A+0.06,N-0.06),(B-0.06,N-0.06),(B-0.06,S+0.06),(0.06,0.06),(W-0.06,0.06)]]))
-gutters = white(union([tube([(B+0.3,N+0.56,E-0.45),(B-0.15,N+0.08,E-0.8),(B-0.15,N+0.08,0.05)],r=0.045,segs=6), tube([(W+0.56,-0.3,E-0.45),(W+0.08,0.15,E-0.8),(W+0.08,0.15,0.05)],r=0.045,segs=6), tube([(-0.56,-0.3,E-0.45),(-0.08,0.15,E-0.8),(-0.08,0.15,0.05)],r=0.045,segs=6)]))
 
 # Windows as (from, sill, width, height), from the left as seen from outside.
-def south(m,x,y) = m | move(x,y-0.02,0)
-def east(m,x,y) = m | rot(0,0,90) | move(x+0.02,y,0)
-def north(m,x,y) = m | rot(0,0,180) | move(x,y+0.02,0)
-def west(m,x,y) = m | rot(0,0,-90) | move(x-0.02,y,0)
-def frames(o) = union([frame(w,h,2,0.1) | move(a,0,z) for (a,z,w,h) in o])
+def frontal(m,x,y) = m | move(x,y-0.02,0)
+def rightward(m,x,y) = m | rot(0,0,90) | move(x+0.02,y,0)
+def rearward(m,x,y) = m | rot(0,0,180) | move(x,y+0.02,0)
+def leftward(m,x,y) = m | rot(0,0,-90) | move(x-0.02,y,0)
+def frames(o) = union([cased(w,h,2,0.1) | move(a,0,z) for (a,z,w,h) in o])
 def panes(o) = union([pane(w,h) | move(a,0,z) for (a,z,w,h) in o])
 # Lit ones first, then dark ones.
 _nl = [(0.9,1.35,1.3,1.25),(6.2,1.35,1.3,1.25)]
@@ -64,9 +54,10 @@ _sd = [(5.1,1.35,1.4,1.25)]
 _wl = [(1.8,1.35,1.3,1.25)]
 _rd = [(1.6,1.35,1.3,1.25)]
 _gd = [(0.85,1.5,0.8,1.0)]
-window_frames = white(union([north(frames(_nl+_nd),B,N), east(frames(_el+_ed),B,S), south(frames(_sl+_sd),0,0), west(frames(_wl),0,5.8), east(frames(_rd),W,0), west(frames(_gd),A,N)]))
-panes_lit = lit(union([north(panes(_nl),B,N), east(panes(_el),B,S), south(panes(_sl),0,0), west(panes(_wl),0,5.8)]))
-panes_dark = glass(union([north(panes(_nd),B,N), east(panes(_ed),B,S), south(panes(_sd),0,0), east(panes(_rd),W,0), west(panes(_gd),A,N)]))
+window_frames = white(union([rearward(frames(_nl+_nd),B,N), rightward(frames(_el+_ed),B,S), frontal(frames(_sl+_sd),0,0), leftward(frames(_wl),0,5.8), rightward(frames(_rd),W,0), leftward(frames(_gd),A,N)]))
+panes_lit = lamplit(union([rearward(panes(_nl),B,N), rightward(panes(_el),B,S), frontal(panes(_sl),0,0), leftward(panes(_wl),0,5.8)]))
+panes_drawn = curtain(union([rearward(panes(_nd),B,N), frontal(panes(_sd),0,0)]))
+panes_dark = glass(union([rightward(panes(_ed),B,S), rightward(panes(_rd),W,0), leftward(panes(_gd),A,N)]))
 
 # The porch where the path from the drive ends, on the wall towards the drive: a gable on white posts over a deck, steps to -X.
 P = 7.35
@@ -80,9 +71,9 @@ porch = white(union([alongx(sheeting(P,Q,2.55,3.05,0.27,-0.12,0.14),-1.55,-1.5),
 decks = wood(union([block(-1.36,A,P,Q,F-0.14,F-0.02), block(-1.7,-1.36,P+0.45,Q-0.45,-0.4,F-0.17), block(-2.04,-1.7,P+0.45,Q-0.45,-0.4,F-0.33)] +
   [block(8.05+i*0.15,8.18+i*0.15,2.6,S,0.24,0.29) for i in range(19)] + [block(8.05,10.9,y,y+0.1,-0.5,0.24) for y in [2.65,4.0,5.35]]))
 front_door = door(block(A-0.05,A,P+0.65,P+1.6,F,F+2.05))
-door_light = lit(block(A-0.065,A-0.04,P+0.9,P+1.35,F+1.2,F+1.8))
+door_light = lamplit(block(A-0.065,A-0.04,P+0.9,P+1.35,F+1.2,F+1.8))
 door_trim = white(union([block(A-0.07,A,P+0.53,P+0.65,F,F+2.17), block(A-0.07,A,P+1.6,P+1.72,F,F+2.17), block(A-0.07,A,P+0.53,P+1.72,F+2.05,F+2.17), block(8.45,8.55,S-0.06,S,0.3,2.4), block(9.45,9.55,S-0.06,S,0.3,2.4), block(8.45,9.55,S-0.06,S,2.3,2.42)]))
-terrace_door = lit(block(8.55,9.45,S-0.03,S+0.01,0.32,2.3))
+terrace_door = lamplit(block(8.55,9.45,S-0.03,S+0.01,0.32,2.3))
 porch_lamp = lamp(box(0.12,0.16,0.22,at=(A-0.08,P+1.95,2.05)))
 
 chimney = white(block(6.3,7.15,8.0,8.6,4.8,7.0))

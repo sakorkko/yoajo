@@ -1,12 +1,14 @@
 import {put} from './i18n.js'
 import {chime} from './eggSounds.js'
+import type {ErrandId} from './errands.js'
 
 // Which of the town's secrets the player has found, kept for good. Each lives in a module of its own that eggs.ts runs.
 const all=['santa','bath','fisher','ufo','monster','duck','disco','sled','tractor','gnomes'] as const
 export const GNOMES=10
 /** One that counts, and has a hint in i18n.ts. */
 export type Hinted=typeof all[number]
-export type Secret=Hinted|`gnome${number}`
+/** Errands won and the Lynx found are kept here too, but not counted among the secrets. */
+export type Secret=Hinted|`gnome${number}`|ErrandId|'lynx'
 const found=new Set((localStorage.getItem('yoajo.secrets')??'').split(',').filter(Boolean))
 const waiting:[Secret,()=>void][]=[],always:(()=>void)[]=[]
 export const has=(secret:Secret)=>found.has(secret)

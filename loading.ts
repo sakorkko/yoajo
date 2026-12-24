@@ -30,8 +30,8 @@ const ticking=setInterval(()=>{
   const share=pace.share(performance.now()),shown=Math.min(99,Math.floor(share*100))+'%'
   bar.style.setProperty('--p',Math.min(99,pace.soon(AHEAD)*100)+'%')
   if(shown!==percent.textContent){percent.textContent=shown;reach(at+' '+shown)}
-  // Counted in ticks, since the clock also runs while the page sleeps or is busy.
-  if(document.visibilityState==='visible'&&(still+=100)>STUCK)fail('stuck')
+  // Counted in ticks, since the clock also runs while the page sleeps or is busy. A poor connection gets longer.
+  if(document.visibilityState==='visible'&&(still+=100)>(at==='downloading'?3:1)*STUCK)fail('stuck')
 },100)
 /** Says how far the step at hand is, 0 to 1. */
 export function reached(share:number){still=0;pace.reached(share)}

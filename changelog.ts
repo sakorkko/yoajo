@@ -3,11 +3,11 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-24.15'
+export const latest='2026-12-25.1'
 const updates:Update[]=[
   {
-    fi:['24.12. Lisää aika-ajoja','Kolme uutta aika-ajorataa: Hankikierros kelkalla joen yli ja metsien läpi, kolme kierrosta jääradalla ja 42 kilometrin lenkki Ossauskosken kautta. Valitse rata valikon Haasteista, niin reitti näkyy kartalla'],
-    en:['24 Dec: More time trials','Three new time trials: the Deep snow loop by snowmobile over the river and through the woods, three laps of the ice track, and a 42 km loop by Ossauskoski. Pick one under Challenges in the menu and the map shows its way'],
+    fi:['25.12. Ruska ja lisää aika-ajoja','Uusi vuodenaika, ruska: koivut kellastuvat, pihlajat punertuvat ja lehdet pöllyävät auton perässä','Kolme uutta aika-ajorataa: Hankikierros kelkalla joen yli ja metsien läpi, kolme kierrosta jääradalla ja 42 kilometrin lenkki Ossauskosken kautta. Valitse rata valikon Haasteista, niin reitti näkyy kartalla'],
+    en:['25 Dec: Autumn and more time trials','A new season, autumn: birches turn gold, rowans turn red, and fallen leaves whirl up behind your car','Three new time trials: the Deep snow loop by snowmobile over the river and through the woods, three laps of the ice track, and a 42 km loop by Ossauskoski. Pick one under Challenges in the menu and the map shows its way'],
   },
   {
     fi:['24.12. Pimeä yö ja voltit','Yö on pilkkopimeä: valoa antavat vain lamput, tähdet ja revontulet. Ilta on entistä hämärämpi','Moottorikelkalla voi tehdä voltteja: pidä ilmassa Ctrl pohjassa takavolttiin tai Shift etuvolttiin, ja päästä irti ajoissa'],

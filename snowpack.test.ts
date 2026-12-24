@@ -2,7 +2,7 @@ import {Scene} from 'three/webgpu'
 import {beforeEach,expect,test} from 'vitest'
 import {coast,mount,rides,vehicle as v} from './driving.js'
 import './placement.js'
-import {setWinter} from './season.js'
+import {setThick,setWinter} from './season.js'
 import {depthAt,fallen,press,smoothOver,snowTop,thaw,wading} from './snowpack.js'
 import {cover,groundHeight,onRiver} from './surfaces.js'
 import {SKI,TRACK,trails} from './trails.js'
@@ -68,6 +68,23 @@ test('a sled runs in the snow, and shallower and faster on a trail it has packed
   }
   expect(runs[9].sink).toBeLessThan(runs[0].sink/2)
   expect(runs[9].speed).toBeGreaterThan(runs[0].speed*1.05)
+})
+
+test('three times the snow still has a metre under a sled on its tenth pass',()=>{
+  setThick(true)
+  const tracks=trails(new Scene),walker=createWalker(),{x,z}=at
+  mount(rides.skidoo)
+  let least=9
+  for(let i=0;i<10;i++){
+    v.pos.set(x,snowTop(x,z),z);v.angle=Math.PI/2;v.speed=v.slip=0;v.airborne=false
+    while(v.pos.x<x+25){
+      v.ride.step(v,1/120,{...coast,gas:v.speed<5});v.angle=Math.PI/2
+      least=Math.min(least,v.pos.y-groundHeight(v.pos.x,v.pos.z)-fallen(v.pos.x,v.pos.z))
+      tracks.update(v,[[-.5,-1,.17,SKI],[.5,-1,.17,SKI],[0,.6,.5,TRACK]],walker,false)
+    }
+  }
+  setThick(false)
+  expect(least).toBeGreaterThan(-.75)
 })
 
 test('a strip pressed in uneven steps is as even as one pressed at once',()=>{

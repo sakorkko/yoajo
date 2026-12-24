@@ -39,6 +39,9 @@ function slopes({pos:p,angle}:Vehicle){
   const d=at(-1.4,-.5),e=at(-1.4,.5),on=2*at(0,0)-(d+e)/2-.2,a=Math.max(at(1.4,-.5),on),b=Math.max(at(1.4,.5),on)
   return [clamp((a+b-d-e)/5.6,-1.4,1.4),clamp((b+e-a-d)/2,-1.4,1.4)] as const
 }
+// It sinks as if no more than DEEP metres of loose snow lay there, and at the most HOLD metres below the untouched snow, however often it goes there.
+const DEEP=.9,HOLD=.6
+const firm=({full}:ReturnType<typeof snowAhead>)=>Math.max(.2*full,full-HOLD)
 const cosOf=(...rises:number[])=>1/Math.hypot(1,...rises)
 
 // In the air the throttle lifts the nose and the brake drops it. Else it follows the arc, and the ground as it comes near.
@@ -55,7 +58,7 @@ function soar(v:Vehicle,dt:number,{gas,brake,hand,steer}:Input){
   // The rider's weight turns it a little, on an unchanged course.
   const yaw=v.steer*.55*dt
   v.angle+=yaw;v.slip+=yaw
-  const snow=snowAhead(v),step=advance(v,dt,angle,{left:snow.left,sink:.3*snow.powder,rise:3})
+  const snow=snowAhead(v),step=advance(v,dt,angle,{left:snow.left,sink:.3*Math.min(DEEP,snow.powder),rise:3,firm:firm(snow)})
   if(v.airborne)return step
   // Down again: the speed goes on along the slope, and what went into it is the blow.
   const [rise]=slopes(v),level=cosOf(rise),way=Math.sign(v.speed)||1,blow=Math.max(0,(rise*v.speed-falling)*level),soft=Math.min(1,snow.powder/.5)
@@ -105,12 +108,13 @@ export function carve(v:Vehicle,dt:number,input:Input){
 
   // It settles by its weight, planes up with speed and goes down where the track digs.
   const heavy=weight**.7/sledTune.float,planing=1/(1+(speed/(6.2*heavy))**2)
-  const sink=Math.min(snow.left*.92,loose*(.5*heavy*(.13+.87*planing)+.3*felt.dig)+.03*Math.min(1,snow.left*4))
+  const sink=Math.min(snow.left*.92,Math.min(DEEP,loose)*(.5*heavy*(.13+.87*planing)+.3*felt.dig)+.03*Math.min(1,snow.left*4))
   const wading=(10*sink+Math.min(1.1,.25+.7*snow.powder)*(1.2+.15*speed)+3*slow*smoothstep(snow.powder,.8,1.4))*(1-.65*felt.firm)*(x<0?.5:1)*(1-.3*v.lift)*deep
   const braking=hand||brake&&x>.1
   const drag=ground.roll+speed*speed*ground.air+wading+(drive||x<0?0:.9)+Math.max(0,-x-6)*1.5+(braking?hold*(hand?.75:.9):0)
   x+=(push-G*felt.up*cosOf(felt.up))*dt
-  x-=Math.sign(x)*Math.min(Math.abs(x),drag*dt)
+  // The locked track of the handbrake slides whichever way the sled goes, and holds that back as a whole.
+  if(!hand)x-=Math.sign(x)*Math.min(Math.abs(x),drag*dt)
 
   // The rider leans into the turn, and with Shift lays the sled on its side. Uphill of a slope that holds its edge there.
   v.steer=damp(v.steer,steer,12,dt)
@@ -142,6 +146,8 @@ export function carve(v:Vehicle,dt:number,input:Input){
   y=y*Math.cos(turned)-x*Math.sin(turned);x=cx
   y+=(fall+clamp(-y*Math.min(ground.catches*(hand?.4:1),1/dt)-fall,-edge,edge))*dt
 
+  if(hand){const keep=Math.max(0,1-drag*dt/(Math.hypot(x,y)||1));x*=keep;y*=keep}
+
   const way=x<0?-1:1
   v.speed=way*Math.hypot(x,y)
   if(Math.abs(v.speed)<1e-4)v.speed=0
@@ -153,10 +159,10 @@ export function carve(v:Vehicle,dt:number,input:Input){
 
   // In the powder the nose rides high, the more so the deeper the tail digs.
   const squat=deep*(.05*planing+.16*felt.dig)*Math.min(1,drive>0?1:.3)
-  v.pitch=damp(v.pitch,Math.atan(felt.up)+squat,12,dt);v.roll=damp(v.roll,Math.atan(felt.side),12,dt)
+  v.pitch=damp(v.pitch,Math.atan(felt.up+v.ramp)+squat,12,dt);v.roll=damp(v.roll,Math.atan(felt.side),12,dt)
   felt.tumble=0
   const level=cosOf(felt.up*Math.cos(v.slip)-felt.side*Math.sin(v.slip))
-  const step=advance(v,dt,angle,{left:snow.left,sink,rise:1.6+.22*speed},level)
+  const step=advance(v,dt,angle,{left:snow.left,sink,rise:1.6+.22*speed,firm:firm(snow)},level)
   if(v.airborne)v.speed*=level
   return step
 }

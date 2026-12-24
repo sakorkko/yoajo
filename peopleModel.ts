@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,dot,float,instancedDynamicBufferAttribute,mix,normalGeometry,normalLocal,normalize,positionGeometry,sin,smoothstep,step,vec3} from 'three/tsl'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {carries,createPeople,type Passing,type Person} from './people.js'
-import {snow,winter} from './season.js'
+import {autumn,snow,winter} from './season.js'
 import {rain,wind} from './weather.js'
 import {driverPart} from './models.js'
 import type {Vehicle} from './driving.js'
@@ -243,7 +243,7 @@ export function addPeople(scene:T.Scene,sled:{geometry:T.BufferGeometry,material
   let now=0
   function draw(p:Person,dt:number){
     // They change their clothes one after another while the season turns.
-    const {seed,size,speed,does,t}=p,winter=snow.value>.2+.6*(seed*83%1),sledding=p.with==='sled'&&winter,upright=does!=='fall'&&does!=='rise'
+    const {seed,size,speed,does,t}=p,winter=snow.value>.2+.6*(seed*83%1),sledding=p.with==='sled'&&winter,warm=winter||seed*71%1<.5&&autumn.value>.2+.6*(seed*83%1),upright=does!=='fall'&&does!=='rise'
     // A step of the legs covers the ground it seems to.
     const stride=.46*Math.min(1,speed/1.1),idle=Math.sin(now*.9+seed*40)
     p.phase+=dt*speed*Math.PI/(1.7*size*Math.sin(.46))
@@ -272,7 +272,7 @@ export function addPeople(scene:T.Scene,sled:{geometry:T.BufferGeometry,material
     if(p.with==='dog'&&upright&&does!=='fist'){armR=.35;elbowR=.45}
     if(sledding&&(does==='walk'||does==='pause'||does==='look')){armL=armR=.6;elbowL=elbowR=.05;spread=0;tilt=-.12}
     // An umbrella opens in half a second and closes for a tumble or a storm, when it would turn inside out.
-    const umbrella=!winter&&carries(p),held=upright&&!p.astray&&(does==='walk'||does==='pause'||does==='look'||does==='chat')
+    const umbrella=!warm&&carries(p),held=upright&&!p.astray&&(does==='walk'||does==='pause'||does==='look'||does==='chat')
     p.cover=Math.max(0,Math.min(1,p.cover+(umbrella&&held&&rain.value>.06&&wind.value<.78?2:-3)*dt))
     if(p.cover>0&&held){armR=.5+.03*stride*s;elbowR=1.62;spread=.03}
     // Leaning into the wind, which blows towards +x.
@@ -281,17 +281,17 @@ export function addPeople(scene:T.Scene,sled:{geometry:T.BufferGeometry,material
     const foot=(a:number,k:number)=>.42*Math.cos(a)+.48*Math.cos(a+k)
     const y=p.y+p.air+(upright?(Math.max(foot(legL,kneeL),foot(legR,kneeR))-.9)*size:.13*Math.sin(Math.min(1.5,tilt)))
     const kids=size<.85,long=seed*7%1<.45
-    let kit=1+2**(winter?Kit.winter:Kit.summer)
+    let kit=1+2**(warm?Kit.winter:Kit.summer)
     const wear=(k:Kit,on:boolean)=>{if(on)kit+=2**k}
-    const shorts=!winter&&seed*17%1<.45
+    const shorts=!warm&&autumn.value<.5&&seed*17%1<.45
     wear(Kit.shorts,shorts);wear(Kit.longs,!shorts)
     wear(Kit.pompom,winter&&!p.hooded&&seed*11%1<.55);wear(Kit.longHair,long);wear(Kit.fur,winter&&!p.hooded&&seed*23%1<.4)
     wear(Kit.beard,!long&&!kids&&seed*29%1<.35)
     wear(Kit.backpack,kids&&seed*19%1<.7);wear(Kit.vest,seed*31%1<(winter?.16:.05));wear(Kit.bag,!kids&&!p.with&&does!=='chat'&&seed*37%1<.25)
     wear(Kit.hood,p.hooded)
     if(p.cover>0&&held)kit+=2**Kit.umbrella+Math.min(.98,p.cover)
-    ;(winter?inWinter:inSummer).push(p.x,y,p.z,p.yaw,legL,legR,kneeL,kneeR,armL,armR,elbowL,elbowR,tilt,head,(kids?1.06:.94)+seed*13%1*.16,spread,
-      some(winter?coats:p.hooded?raincoats:shirts,seed,41),some(trousers,seed,43),some(winter?hats:umbrellas,seed,47),some(skins,seed,53),some(hairs,seed,59),kit,p.lit,size)
+    ;(warm?inWinter:inSummer).push(p.x,y,p.z,p.yaw,legL,legR,kneeL,kneeR,armL,armR,elbowL,elbowR,tilt,head,(kids?1.06:.94)+seed*13%1*.16,spread,
+      some(warm?coats:p.hooded?raincoats:shirts,seed,41),some(trousers,seed,43),some(warm?hats:umbrellas,seed,47),some(skins,seed,53),some(hairs,seed,59),kit,p.lit,size)
     const dx=Math.sin(p.yaw),dz=-Math.cos(p.yaw)
     if(p.with==='dog'){
       const trot=p.phase*1.7,a=.55*Math.min(1,speed/1.1),x=p.x+dx*1.12+Math.cos(p.yaw)*.56,z=p.z+dz*1.12+Math.sin(p.yaw)*.56

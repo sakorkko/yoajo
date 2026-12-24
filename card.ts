@@ -1,6 +1,6 @@
 import {time as hour} from './daytime.js'
 import {put,t} from './i18n.js'
-import {winter} from './season.js'
+import {season} from './season.js'
 
 const [W,H]=[1280,720]
 const stamp=()=>{
@@ -40,7 +40,7 @@ export function createCard(){
       line(route,H-236,'800 32px Nunito','#ffc56e')
       line(time,H-112,'900 124px Nunito','#ffffff')
       line(result,H-68,'700 28px Nunito','#ffffff')
-      line([ride,t(winter?'winter':'summer'),t(hour)].join(' • '),H-30,'600 24px Nunito','#bdcada')
+      line([ride,t(season),t(hour)].join(' • '),H-30,'600 24px Nunito','#bdcada')
       c.textAlign='right'
       c.font='900 54px Nunito';c.fillStyle='#ffffff';c.fillText('Yöajo',W-x,H-68)
       c.font='600 24px Nunito';c.fillStyle='#bdcada';c.fillText(location.host+location.pathname.replace(/\/$/,''),W-x,H-30)

@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {time} from './daytime.js'
-import {winter} from './season.js'
+import {season,winter} from './season.js'
 import {region} from './surfaces.js'
 import {onFell,upland} from './fell.js'
 import {fineness,phone} from './phone.js'
@@ -112,20 +112,20 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   }
   // Gets the pictures of the season and the time of day ready. Until they are, there is no fall.
   function picture(high=false){
-    const look=`${winter?'winter':'summer'}-${time}`,set=sets[+high]
+    const look=`${season}-${time}`,set=sets[+high]
     if(look!==set.aimed)set.ready=paint(set,set.aimed=look)
     return set.ready
   }
   async function paint(set:typeof sets[number],look:string){
-    const season=winter?'winter':'summer',high=set.list===FELL
-    const images=await Promise.all(set.list.map((_,n)=>load(high?`fell-${n?'near':'far'}`:`${season}-${time==='night'?'night':'day'}-${n}`)))
+    const of=season,high=set.list===FELL
+    const images=await Promise.all(set.list.map((_,n)=>load(high?`fell-${n?'near':'far'}`:`${of}-${time==='night'?'night':'day'}-${n}`)))
     if(look!==set.aimed)return
     for(const [n,[px,x,z,w]] of set.list.entries()){
       const el=set.squares[n],c=el.getContext('2d')!
       if(el.width!==px)el.width=el.height=px
       c.clearRect(0,0,px,px);c.drawImage(images[n],0,0,px,px);images[n].close()
       if(high&&time==='night'){c.globalCompositeOperation='multiply';c.fillStyle=DARK;c.fillRect(0,0,px,px);c.globalCompositeOperation='source-over'}
-      if(time==='evening'){c.fillStyle=DUSK[season];c.fillRect(0,0,px,px)}
+      if(time==='evening'){c.fillStyle=DUSK[of];c.fillRect(0,0,px,px)}
       if(n&&!high)light(c,x,z,w/px)
       if(n||high)feather(c,px,px)
     }

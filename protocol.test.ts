@@ -2,7 +2,7 @@ import {expect,test} from 'vitest'
 import {LONGEST,SIZE,TALK,cleanName,isCode,randomCode,readAsk,readNews,readPose,writePose,type Pose,type World} from './server/protocol.js'
 
 const pose:Pose={t:123456,ride:'lynx',paint:0xcc0a0c,x:7480.25,y:612.5,z:21900.75,angle:-3.1,pitch:.25,roll:-.12,speed:-4.5,steer:-.5,lean:1,rpm:.75,lift:0,sink:.4,mounted:true,brake:false,gas:true,hand:false,shift:false,horn:true,aloft:false,broken:false}
-const world:World={winter:true,deep:false,time:'evening',weather:'blizzard'}
+const world:World={winter:true,autumn:false,deep:false,time:'evening',weather:'blizzard'}
 
 test('a pose comes through as it was sent',()=>{
   const bytes=writePose(pose)

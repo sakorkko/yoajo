@@ -7,7 +7,7 @@ import {inHedge} from './hedges.js'
 import {drop} from './levels.js'
 import {onRailway} from './railway.js'
 import {at,outlines} from './sideroads.js'
-import {snow,turning,white} from './season.js'
+import {autumn,dyed,frosted,snow,turning,white} from './season.js'
 import {cutout} from './stage.js'
 import {groundHeight,onGrass,onVerge} from './surfaces.js'
 import town from './town.js'
@@ -157,11 +157,17 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
     const own=snow.mul(1.6).sub(luck.mul(13).fract().mul(.6)).clamp(),frozen=own.greaterThan(.5)
     const cell=frozen.select(leafy.select(kind.add(5),flower.select(float(9),float(8))),kind)
     const left=low.select(float(0),leafy.select(float(1),luck.lessThan(.55).and(signed.greaterThan(0)).select(flower.select(float(.85),float(.65)),float(0))))
+    // In autumn what grows on a field is stubble, and a lawn has no flowers.
+    const mown=signed.lessThan(0).select(flower.select(float(0),float(.22)),float(1))
+    // Grass turns to straw, fireweed to crimson, and bushes to what the trees do. Of the dwarf shrubs bilberry is red, and lingonberry stays green.
+    const tint=(from:number[],to:number[],by:T.Node<'float'>)=>mix(vec3(from[0],from[1],from[2]),vec3(to[0],to[1],to[2]),by),hue=luck.mul(29).fract()
+    const dye=varying(low.select(tint([4.2,.6,.22],[3.4,1.3,.25],hue),leafy.select(tint([1.45,1.45,.12],[3.1,.95,.08],hue.mul(hue)),kind.equal(FIREWEED).select(tint([2.3,.6,.28],[1.8,1.1,.6],hue),tint([1.75,1.35,.62],[1.9,1.2,.42],hue)))))
+    const share=varying(turning.mul(low.select(hue.lessThan(.62).select(float(.92),float(.2)),flower.and(leafy.not()).select(float(1),luck.mul(17).fract().mul(.4).add(.6)))))
     // They dissolve with the distance, one by one, before their square leaves them out, while the rows take over. They keep
     // their height, or they would seem to grow out of the ground ahead of the car.
     const far=spot.xz.sub(cameraPosition.xz).length(),end=float(FULL).sub(luck).mul(size/FEWER).min(nearEnd)
     const there=rows?smoothstep(35,90,far).mul(smoothstep(FAR,FAR*.8,far)).mul(rowsThere):smoothstep(end,end.mul(.6),far)
-    const height=spot.w.mul(frozen.select(left,float(1))).mul(own.mul(2).sub(1).abs()).mul(there.greaterThan(0).select(float(1),float(0))).mul(rows?float(1):whole(spot.xz))
+    const height=spot.w.mul(frozen.select(left,float(1))).mul(own.mul(2).sub(1).abs()).mul(mix(float(1),mown,autumn)).mul(there.greaterThan(0).select(float(1),float(0))).mul(rows?float(1):whole(spot.xz))
     const natural=height.mul(leafy.select(float(1.1),flower.select(float(1.5),float(2.1)))),wide=rows?float(SPAN):natural
     const p=positionGeometry,x=p.x.mul(cos(turn)).sub(p.z.mul(sin(turn))),z=p.x.mul(sin(turn)).add(p.z.mul(cos(turn)))
     // Grass bows in waves, flowers nod and bushes only sway.
@@ -178,7 +184,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
     const height01=varying(p.y),tone=varying(shade)
     // Bowed over, grass turns its pale side up, so that one sees a gust run through a field. Wet, it is darker with glistening tips.
     const bowed=varying(gust(root).mul(wind).mul(wind).mul(leafy.select(float(.2),float(.55))).mul(p.y)),soaked=mix(float(1),height01.mul(height01).mul(.35).add(.72),wet)
-    material.colorNode=mix(drawn.rgb.mul(height01.mul(.75).add(.5)).mul(tone).mul(mix(vec3(1),vec3(1.6,1.15,.6),turning)).mul(mix(vec3(1),vec3(1.75,1.7,1.9),bowed)).mul(soaked),white,snow.mul(.22))
+    material.colorNode=mix(frosted(dyed(drawn.rgb,dye,share).mul(height01.mul(.75).add(.5)).mul(tone).mul(mix(vec3(1),vec3(1.75,1.7,1.9),bowed)).mul(soaked),height01.mul(.75)),white,snow.mul(.22))
     material.opacityNode=drawn.a.mul(varying(there).greaterThan(interleavedGradientNoise(screenCoordinate.xy).add(varying(luck).mul(7)).fract()).select(float(1),float(0)))
     // Lit like the ground they stand on, and a little from where one looks, so that headlights catch them.
     material.normalNode=transformNormalToView(vec3(0,1,0)).add(positionViewDirection.mul(.55)).normalize()

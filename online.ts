@@ -6,7 +6,7 @@ import {others,tint,type Stage} from './others.js'
 import {ownPlate} from './plate.js'
 import {CLOSED,NAME,RATE,SIZE,TALK,TIMES,VERSION,cleanName,cleanTalk,isCode,randomCode,readNews,readPose,writePose,type Ask,type News,type Pose,type RIDES,type World} from './server/protocol.js'
 import type {RideName} from './rides.js'
-import {setThick,thick,winter} from './season.js'
+import {SEASONS,season,setThick,thick,winter,type Season} from './season.js'
 import {showWeather} from './ui.js'
 
 // Playing online: everybody who is there drives in the same world. One is offline until one goes in under a name. This has the connection to the
@@ -21,7 +21,7 @@ type Game=Stage&{
   me():Omit<Pose,'t'>
   /** Whether nothing lies over the game. */
   playing():boolean
-  setSeason(winter:boolean):void
+  setSeason(to:Season):void
   /** Draws the maps anew for another time of day. */
   repicture():void
   film(seconds:number):void
@@ -106,7 +106,7 @@ export function online(server:string,game:Game){
     log.scrollTop=log.scrollHeight
   }
 
-  const world=():World=>({winter,deep:thick>1,time,weather:weatherNow()})
+  const world=():World=>({winter,autumn:season==='autumn',deep:thick>1,time,weather:weatherNow()})
   // What the player had before, with no weather or time if that changes by itself.
   type Own=Omit<World,'weather'|'time'>&{weather:World['weather']|null,time:World['time']|null}
   let own:Own|undefined
@@ -114,14 +114,15 @@ export function online(server:string,game:Game){
     // The others' world is not what the player chose for their own drives.
     const kept=['season','time','cycle','weather','snow'].map(name=>['yoajo.'+name,localStorage.getItem('yoajo.'+name)] as const)
     game.film(4)
-    if(to.winter!==winter)game.setSeason(to.winter)
+    const theirs=to.winter?'winter':to.autumn?'autumn':'summer'
+    if(theirs!==season)game.setSeason(theirs)
     if(to.deep!==thick>1)setThick(to.deep)
     if(!to.time)cycle()
     else if(to.time!==time){setTime(to.time);game.repicture()}
     if(to.weather!==pickedWeather())pickWeather(to.weather)
     for(const [name,value] of kept)if(value===null)localStorage.removeItem(name);else localStorage.setItem(name,value)
     const tick=(id:string,at:number)=>{document.querySelectorAll<HTMLInputElement>(`#${id} input`)[at].checked=true}
-    tick('season',+!to.winter);tick('daytime',cycling?TIMES.length:TIMES.indexOf(time))
+    tick('season',SEASONS.indexOf(theirs));tick('daytime',cycling?TIMES.length:TIMES.indexOf(time))
     document.querySelector<HTMLInputElement>('#moreSnow input')!.checked=to.deep
     document.querySelector<HTMLSelectElement>('#weather')!.value=to.weather??''
     showWeather()

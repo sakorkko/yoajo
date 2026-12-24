@@ -23,6 +23,8 @@ export type TreeMaker={
   size:Partial<Record<TreeKind,{tall:number,wide:number}>>
   /** How many different trees there are of a kind. */
   variants(kind:TreeKind):number
+  /** Which of the dyes in treeLook.ts a kind's leaves turn to in autumn. */
+  dye?(kind:TreeKind,variant:number):number
   /** The same tree in every detail, from the same random numbers. */
   shape(kind:TreeKind,variant:number,detail:Detail):TreeShape
   /** The pictures in public/: the sprays' colour with alpha, and the bark's. */

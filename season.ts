@@ -1,13 +1,17 @@
 import * as T from 'three/webgpu'
-import {diffuseColor,faceDirection,mix,normalWorldGeometry,positionWorld,renderGroup,smoothstep,uniform,vec3} from 'three/tsl'
+import {diffuseColor,faceDirection,float,luminance,mix,normalWorldGeometry,positionWorld,renderGroup,smoothstep,uniform,vec3} from 'three/tsl'
 import {filming,onward} from './timelapse.js'
 import {noiseAt} from './weather.js'
 
-// The map's season: summer unless the player picked winter in the pause menu. Handling and collision read `winter`, which
-// changes at once, and all that is seen follows `snow`, 1 in winter, which a time-lapse film takes there in a few seconds.
-// Neither ever recompiles a shader.
-export let winter=localStorage.getItem('yoajo.season')==='winter'
-export const snow=uniform(+winter).setGroup(renderGroup)
+// The map's season: summer unless the player picked another in the pause menu. Handling and collision read `winter`, which
+// changes at once, and all that is seen follows `snow`, 1 in winter, and `autumn`, which a time-lapse film takes there in a few seconds.
+// Autumn is a summer in other colours, and whatever asks only for `winter` takes it for one. None of them ever recompiles a shader.
+export const SEASONS=['winter','summer','autumn'] as const
+export type Season=typeof SEASONS[number]
+const saved=localStorage.getItem('yoajo.season')
+export let season:Season=SEASONS.find(s=>s===saved)??'summer'
+export let winter=season==='winter'
+export const snow=uniform(+winter).setGroup(renderGroup),autumn=uniform(+(season==='autumn')).setGroup(renderGroup)
 /** How many times the usual snow lies in the town in winter: once, or 3 times for who wants more. */
 export let thick=localStorage.getItem('yoajo.snow')==='more'?3:1
 let most=thick
@@ -22,14 +26,16 @@ function settle([object,cold,home,sinks]:typeof seasonal[number]){
   object.visible=here>(sinks===undefined?.5:0)
   if(sinks){object.position.y=home+(here-1)*sinks;object.updateMatrix()}
 }
-export function setWinter(on:boolean){
-  winter=on
-  localStorage.setItem('yoajo.season',on?'winter':'summer')
+export function setSeason(to:Season){
+  season=to;winter=to==='winter'
+  localStorage.setItem('yoajo.season',to)
   if(!filming())passSeason()
 }
+export const setWinter=(on:boolean)=>setSeason(on?'winter':'summer')
 /** Moves what is seen of the season along with the film. */
 export function passSeason(){
   thick=onward(thick,most)
+  autumn.value=onward(autumn.value,+(season==='autumn'))
   if(snow.value===+winter)return
   snow.value=onward(snow.value,+winter)
   seasonal.forEach(settle)
@@ -46,8 +52,14 @@ export const patchy=(p:T.Node<'vec2'>,size=7,soft=.3)=>snow.fract().greaterThan(
   snow.mul(1+soft).sub(smoothstep(.15,.85,noiseAt(p.div(size)).mul(.6).add(noiseAt(p.div(size*.23)).mul(.4)))).div(soft).clamp(),snow)
 /** How much of the winter's snow lies here. */
 export const lying=patchy(positionWorld.xz)
-/** 1 halfway between the seasons, when leaves are yellow and grass is straw, and 0 in either. */
-export const turning=snow.mul(snow.oneMinus()).mul(4)
+/** How far leaves and grass have turned: 1 in autumn and halfway between summer and winter, and 0 in either. */
+export const turning=autumn.max(snow.mul(snow.oneMinus()).mul(4))
+/** A leaf's colour turned to `dye` by `share`. A dye says only the hue and how bright: light and dark stay the leaf's own. */
+export const dyed=(leaf:T.Node<'vec3'>,dye:T.Node<'vec3'>,share:T.Node<'float'>)=>mix(leaf,dye.mul(luminance(leaf)),share)
+/** How thickly a clear autumn night's frost lies on the grass. atmosphere.ts sets it. */
+export const rime=uniform(0).setGroup(renderGroup)
+/** Grass under it, by how much of it is open to the sky. */
+export const frosted=(grass:T.Node<'vec3'>,open:T.Node<'float'>=float(1))=>mix(grass,vec3(.42,.47,.54),rime.mul(open))
 
 export const white=vec3(.8,.84,.9)
 /** Faces turned up, where snow settles. */

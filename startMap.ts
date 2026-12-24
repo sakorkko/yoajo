@@ -18,7 +18,7 @@ export type Chart={picture:HTMLElement,area:Area}
 export const lay=(el:HTMLElement,x:number,z:number,metres:number)=>{el.style.transform=`translate(${x}px,${z}px) scale(${metres})`}
 
 /** What is laid over the day's pictures to make them the evening's. */
-export const DUSK={summer:'#27181259',winter:'#17329170'}
+export const DUSK={summer:'#27181259',autumn:'#27181259',winter:'#17329170'}
 /** What the fell's pictures are multiplied by at night. */
 export const DARK='#26375c'
 
@@ -51,7 +51,7 @@ function mark({x,z,angle}:{x:number,z:number,angle:number}){
 }
 export async function openMap(){
   const saved=JSON.parse(kept('place')??'null') as {x:number,z:number,angle:number}|null
-  const season=localStorage.getItem('yoajo.season')==='winter'?'winter':'summer',time=localStorage.getItem('yoajo.time')??'night'
+  const picked=localStorage.getItem('yoajo.season'),season=picked==='winter'||picked==='autumn'?picked:'summer',time=localStorage.getItem('yoajo.time')??'night'
   const high=season==='winter'&&!!saved&&onFell(saved.x,saved.z)
   if(high){
     [west,north,size]=HEIGHTS[0]

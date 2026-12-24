@@ -3,7 +3,7 @@ import {attribute,cameraPosition,float,hash,mix,normalize,positionGeometry,posit
 import {boxAlong} from './collide.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
-import {snow,white} from './season.js'
+import {dyed,snow,turning,white} from './season.js'
 import {centreSpan,cutout,kerbOffset,outer,paint,point} from './stage.js'
 import {hedges} from './trees.js'
 import {gust,noiseAt,wet,wind} from './weather.js'
@@ -181,6 +181,9 @@ export function addHedges(parent:T.Group,sunward:T.Vector3){
     // Leaves let light through, so that those on the shady side get some too.
     const facing=(out:T.Node<'vec3'>)=>transformNormalToView(normalize(out.add(vec3(0,kind?.8:.35,0)))).add(positionViewDirection.mul(.4)).normalize()
 
+    // A leafy hedge turns yellow and orange, in parts.
+    const turned=(leaf:T.Node<'vec3'>,s:T.Node<'float'>)=>{const at=noiseAt(vec2(s.div(3),7));return kind?dyed(leaf,mix(vec3(1.7,1.3,.15),vec3(2.9,.85,.08),at),turning.mul(.95)):leaf}
+
     const core=material()
     {
       const f=positionGeometry.y,q=f.clamp(-1,1).mul(round).div(2),{at,out,y,flat,s}=surface(positionGeometry.x,q,SHELL),soil=f.abs().greaterThan(1.2)
@@ -189,7 +192,7 @@ export function addHedges(parent:T.Group,sunward:T.Vector3){
       const place=varying(vec2(s,q)),rim=varying(f.abs()),earth=rim.greaterThan(1.45),spread=place.div(1.15)
       const seen=walls.map(map=>texture(map,spread)),drawn=kind?mix(seen[0],seen[1],snow):seen[0]
       const low=varying(smoothstep(0,.7,y).mul(.5).add(.5)),top=varying(flat),ground=vec3(.072,.054,.034).mul(noiseAt(vec2(place.x.mul(31),rim.mul(23))).mul(.9).add(noiseAt(vec2(place.x.mul(7),rim.mul(5))).mul(.5)).add(.25)).mul(soaked(float(0)))
-      core.colorNode=earth.select(ground,mix(drawn.rgb.div(drawn.a.max(.05)).mul(low).mul(kind?.75:.85).mul(soaked(top)),white,lying(place.x,place.y,top)))
+      core.colorNode=earth.select(ground,mix(turned(drawn.rgb.div(drawn.a.max(.05)),place.x).mul(low).mul(kind?.75:.85).mul(soaked(top)),white,lying(place.x,place.y,top)))
       core.opacityNode=earth.select(noiseAt(vec2(place.x.mul(9),place.y.sign().mul(7))).mul(.5).add(noiseAt(vec2(place.x.mul(38),rim.mul(30))).mul(.35)).add(1.38).sub(rim).mul(2.5).add(.2),drawn.a)
       core.normalNode=facing(varying(soil.select(vec3(0,1,0),out)))
       lit(core,soil.select(height.add(.2),y))
@@ -209,7 +212,7 @@ export function addHedges(parent:T.Group,sunward:T.Vector3){
       const low=varying(smoothstep(0,.7,y).mul(.5).add(.5).mul(r(6).mul(.5).add(.75))),top=varying(flat),place=varying(vec2(s,q))
       // Some shoots are this summer's, light and yellowish.
       const young=varying(smoothstep(.62,.9,r(7)).mul(.6)).mul(v)
-      const lean=drawn.rgb.div(drawn.a.max(.05)).mul(mix(.45,1.25,v)).mul(low).mul(mix(vec3(1),vec3(1.7,1.55,1.1),young.mul(snow.oneMinus())))
+      const lean=turned(drawn.rgb.div(drawn.a.max(.05)),place.x).mul(mix(.45,1.25,v)).mul(low).mul(mix(vec3(1),vec3(1.7,1.55,1.1),young.mul(snow.oneMinus())))
       sprig.colorNode=mix(lean.mul(soaked(top)),white,lying(place.x,place.y,top).mul(smoothstep(.05,.3,v)))
       sprig.opacityNode=drawn.a
       sprig.normalNode=facing(varying(out.add(vec3(r(8),r(9),r(10)).sub(.5).mul(.7))))

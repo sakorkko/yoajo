@@ -10,8 +10,8 @@ export const SEATS=8,RATE=10
 export const RIDES=['coupe','w124','felicia','trike','bus','heli','skidoo','lynx','potkuri','tractor','parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup','parked-snowmobile','worksled'] as const
 export const TIMES=['night','evening','day'] as const
 export const WEATHERS=['clear','breeze','rain','storm','mist','snow','blizzard','fog'] as const
-/** The world that all share. `deep` is three times the snow. */
-export type World={winter:boolean,deep:boolean,time:typeof TIMES[number],weather:typeof WEATHERS[number]}
+/** The world that all share. With neither `winter` nor `autumn` it is summer. `deep` is three times the snow. */
+export type World={winter:boolean,autumn:boolean,deep:boolean,time:typeof TIMES[number],weather:typeof WEATHERS[number]}
 
 const FLAGS=['mounted','brake','gas','hand','shift','horn','aloft','broken'] as const
 // Each number of a pose: how it is stored, how many steps make one, and the largest that is let through, of either sign.
@@ -89,8 +89,8 @@ function parse(text:string){
 }
 function readWorld(value:unknown):World|undefined{
   if(!isObject(value))return
-  const {winter,deep}=value,time=TIMES.find(t=>t===value.time),weather=WEATHERS.find(w=>w===value.weather)
-  return typeof winter==='boolean'&&typeof deep==='boolean'&&time&&weather?{winter,deep,time,weather}:undefined
+  const {winter,autumn,deep}=value,time=TIMES.find(t=>t===value.time),weather=WEATHERS.find(w=>w===value.weather)
+  return typeof winter==='boolean'&&typeof autumn==='boolean'&&typeof deep==='boolean'&&time&&weather?{winter,autumn,deep,time,weather}:undefined
 }
 function readPlayer(value:unknown):Player|undefined{
   const name=isObject(value)&&typeof value.name==='string'&&cleanName(value.name)

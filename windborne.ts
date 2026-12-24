@@ -2,11 +2,12 @@ import * as T from 'three/webgpu'
 import {attribute,cameraPosition,cos,cross,dot,float,hash,instanceIndex,length,mix,mod,normalize,positionGeometry,positionWorld,sin,smoothstep,time,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {airlight} from './lights.js'
 import {puffs,ring} from './puffs.js'
-import {only,snow,winter} from './season.js'
+import {leafColor} from './ruska.js'
+import {autumn,only,snow,winter} from './season.js'
 import {cover,groundHeight,onGravel} from './surfaces.js'
 import {blown,gustAt,noiseAt,rain,wet,wind} from './weather.js'
 
-// What the wind carries. In summer leaves and pollen fly round the camera, and gusts lift dust off dry gravel. In winter
+// What the wind carries. In summer leaves, many more in autumn, and pollen fly round the camera, and gusts lift dust off dry gravel. In winter
 // snow snakes low across the roads and blows off the roofs and the snow beside them. It all goes towards +x, as the wind does.
 const LEAVES=170,POLLEN=700,PUFFS=260,SNAKES=110,SOURCES=9
 /** A snake is a strip of ground this long and wide that the snow streams over, with its height known at eight places. */
@@ -34,7 +35,7 @@ export function createWindborne(scene:T.Scene,roofs:[x:number,y:number,z:number]
     const a=normalize(vec3(cos(t),sin(t.mul(.7)).mul(.8),sin(t))),b=normalize(cross(a,vec3(sin(t.mul(1.3)),cos(t.mul(1.1)),.4)))
     const near=length(at.sub(cameraPosition)),size=seed(6).mul(.05).add(.055).mul(float(instanceIndex).lessThan(leafy.mul(LEAVES)).select(1,0))
     leaf.positionNode=at.add(a.mul(positionGeometry.x).add(b.mul(positionGeometry.y)).mul(size))
-    leaf.colorNode=varying(mix(vec3(.17,.27,.05),vec3(.62,.48,.09),smoothstep(.45,.75,seed(7))).mul(airlight(at)).mul(sin(t.mul(1.7)).mul(.25).add(.85)))
+    leaf.colorNode=varying(mix(mix(vec3(.17,.27,.05),vec3(.62,.48,.09),smoothstep(.45,.75,seed(7))),leafColor(seed(7)).mul(1.2),autumn).mul(airlight(at)).mul(sin(t.mul(1.7)).mul(.25).add(.85)))
     const q=uv().sub(.5).mul(2)
     leaf.opacityNode=smoothstep(0,.12,q.x.mul(q.x).oneMinus().mul(.55).sub(q.y.abs())).mul(varying(smoothstep(.8,2,near).mul(smoothstep(23,18,near))))
   }
@@ -109,8 +110,8 @@ export function createWindborne(scene:T.Scene,roofs:[x:number,y:number,z:number]
     camera.getWorldDirection(ahead).setY(0).normalize()
     near.copy(focus).addScaledVector(ahead,22)
     const calm=snow.value===1||!low
-    leafy.value=calm?0:(1-snow.value)*(step(blow,.3,.95)*.9+.02)
-    dusty.value=calm?0:(1-snow.value)*(1-step(rain.value,0,.15))
+    leafy.value=calm?0:(1-snow.value)*Math.min(1,step(blow,.3,.95)*.9+.02+autumn.value*(.1+.5*step(blow,.12,.6)))
+    dusty.value=calm?0:(1-snow.value)*(1-autumn.value)*(1-step(rain.value,0,.15))
     leaves.visible=!calm;pollen.visible=!calm&&dusty.value>.01
     const power=low?winter?step(blow,.28,.95):step(blow,.3,.55)*(1-step(wet.value,0,.25)):0
     snaking.value=winter?step(blow,.28,.6)*.6+.4*power:0

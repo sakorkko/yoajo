@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <title>Yöajo • Tervola</title>
 <script>if(localStorage.getItem('yoajo.lang')==='en')document.documentElement.classList.add('relabel')
-document.write(`<link rel=preload as=image fetchpriority=high href=./space/${localStorage.getItem('yoajo.season')==='winter'?'winter':'summer'}-${(localStorage.getItem('yoajo.time')??'night')==='night'?'night':'day'}-start.avif>`)</script>
+document.write(`<link rel=preload as=image fetchpriority=high href=./space/${{winter:'winter',autumn:'autumn'}[localStorage.getItem('yoajo.season')]??'summer'}-${(localStorage.getItem('yoajo.time')??'night')==='night'?'night':'day'}-start.avif>`)</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="arriving">
@@ -36,6 +36,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 <symbol id="i-winter" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></symbol>
+<symbol id="i-autumn" viewBox="0 0 24 24"><path d="M9 14C4 10 6 4 11 6c2-5 9-2 7 3 4 4-2 9-6 6M15 8 5 20M12 11.500V8M11.500 12.300h3.800M12 21h8"/></symbol>
 <symbol id="i-summer" viewBox="0 0 24 24"><path d="M5 19C5 9 11 5 20 4c0 9-4 15-13 14M5 20c1-5 4-8 9-10"/></symbol>
 <symbol id="i-night" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
 <symbol id="i-evening" viewBox="0 0 24 24"><path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 5v3.5M4.5 9.5l2 2M19.5 9.5l-2 2M8 21.5h8"/></symbol>
@@ -125,7 +126,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
       <button id="reset"><svg><use href="#i-road"/></svg></button>
     </div>
     <div id="sky">
-      <fieldset id="season" class="next" aria-label="Vuodenaika" data-i18n-aria="season"><label><input type="radio" name="season"><svg><use href="#i-winter"/></svg><b data-i18n="winter">Talvi</b></label><label><input type="radio" name="season"><svg><use href="#i-summer"/></svg><b data-i18n="summer">Kesä</b></label></fieldset>
+      <fieldset id="season" class="next" aria-label="Vuodenaika" data-i18n-aria="season"><label><input type="radio" name="season"><svg><use href="#i-winter"/></svg><b data-i18n="winter">Talvi</b></label><label><input type="radio" name="season"><svg><use href="#i-summer"/></svg><b data-i18n="summer">Kesä</b></label><label><input type="radio" name="season"><svg><use href="#i-autumn"/></svg><b data-i18n="autumn">Ruska</b></label></fieldset>
       <fieldset id="daytime" class="next" aria-label="Vuorokaudenaika" data-i18n-aria="daytime"><label><input type="radio" name="daytime"><svg><use href="#i-night"/></svg><b data-i18n="night">Yö</b></label><label><input type="radio" name="daytime"><svg><use href="#i-evening"/></svg><b data-i18n="evening">Ilta</b></label><label><input type="radio" name="daytime"><svg><use href="#i-day"/></svg><b data-i18n="day">Päivä</b></label><label><input type="radio" name="daytime"><svg><use href="#i-changing"/></svg><b data-i18n="dayCycle">Vuorokausi</b></label></fieldset>
       <label><svg><use href="#i-clear"/></svg><b></b><select id="weather" aria-label="Sää" data-i18n-aria="weather"></select></label>
     </div>

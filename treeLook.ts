@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {attribute,cameraPosition,cameraViewMatrix,cos,dFdx,dFdy,diffuseColor,distance,float,instanceIndex,int,interleavedGradientNoise,luminance,mix,normalGeometry,normalView,outputStruct,positionGeometry,positionViewDirection,positionWorld,renderGroup,screenCoordinate,sin,smoothstep,texture,time,uniform,uniformArray,uv,varying,vec2,vec3,vec4} from 'three/tsl'
-import {frost,snow,turning,white} from './season.js'
+import {autumn,dyed,frost,snow,turning,white} from './season.js'
 import {cutout} from './stage.js'
 import {breathe} from './pace.js'
 import {fineness} from './phone.js'
@@ -46,7 +46,7 @@ class Crown extends T.PhongLightingModel{
   constructor(readonly through:Float){super(false)}
   direct({lightDirection,lightColor,reflectedLight}:T.LightingModelDirectInput){
     const to=lightDirection as Vec3,facing=normalView.dot(to).add(.3).div(1.3).clamp(),against=positionViewDirection.negate().dot(to).clamp()
-    const glow=against.pow(4).mul(1.3).add(.3).mul(this.through),sun=lightColor as Vec3,tint=mix(vec3(.85,1.1,.45),vec3(.8,.95,1.2),snow)
+    const glow=against.pow(4).mul(1.3).add(.3).mul(this.through),sun=lightColor as Vec3,tint=mix(mix(vec3(.85,1.1,.45),vec3(1.02,1,.35),turning),vec3(.8,.95,1.2),snow)
     ;(reflectedLight.directDiffuse as Vec3).addAssign(diffuseColor.rgb.mul(facing.add(tint.mul(glow))).mul(mix(vec3(luminance(sun)),sun,mix(.7,.3,snow))).mul(1/Math.PI))
   }
 }
@@ -64,9 +64,18 @@ const lumps=()=>{const p=positionWorld,at=(k:number)=>noiseAt(vec2(p.x.add(p.y.m
 const laden=(holds:Float,sky:Float,rgb:Vec3)=>smoothstep(.25,.75,holds.mul(sky.mul(.5).add(.5)).add(lumps().sub(.5).mul(.7)).add(luminance(rgb).sub(.05).mul(2.5)).add(.12))
 const holding=(level:Float,normal:Vec3)=>level.mul(.85).add(normal.y.mul(.2))
 const hoar=(sky:Float)=>lumps().mul(.7).add(sky.mul(.35)).clamp(0,.85)
-/** How bare a tree is: each loses its leaves in its own time. */
-const bare=snow.mul(1.5).sub(size.w.mul(.5)).clamp()
-const yellow=mix(vec3(1),vec3(2.1,1.25,.5),turning.mul(size.w.mul(.5).add(.5)))
+/** A tree's own number, and what its kind turns to. */
+const luck=size.w.fract(),kind=int(size.w.floor())
+/** How bare a tree is: each loses its leaves in its own time, and in autumn some are ahead of the others. */
+const bare=snow.mul(1.5).sub(luck.mul(.5)).max(autumn.mul(smoothstep(.45,1,luck.mul(7).fract())).mul(.5)).clamp()
+// The dyes of birch, aspen, rowan, alder, willow and bush, from the first tree of a kind to turn to the last.
+const DYES=[[[1.6,1.65,.1],[2.6,1.6,.05]],[[2,1.65,.06],[3.3,1.15,.04]],[[3.1,.75,.1],[3.3,.3,.1]],[[.85,1.05,.38],[1.15,1.12,.22]],[[1.15,1.3,.25],[1.75,1.35,.14]],[[1.6,1.4,.1],[3,.55,.1]]]
+const dyes=uniformArray<'vec3'>(DYES.flat().map(c=>new T.Vector3(...c)),'vec3')
+/** What a tree's leaves turn to. Neighbours are alike, since they stand on the same ground. */
+const dye=varying(mix(dyes.element(kind.mul(2)),dyes.element(kind.mul(2).add(1)),luck.mul(.65).add(smoothstep(.25,.75,noiseAt(root.xz.div(60))).mul(.35))))
+/** How far they have: the leaves inside a crown are the last. A few trees are still half green. */
+const ahead=varying(turning.mul(smoothstep(0,.35,luck.mul(3).fract()).mul(.6).add(1)))
+const turnedBy=(sky:Float)=>ahead.sub(sky.oneMinus().mul(.65)).clamp()
 /** Sprays are darker inside the crown, down to `least`. Their alpha rises by `filled` with each mip level, which keeps crowns as full far off as near by, and is cut at `cut`. */
 const deep=(sky:Float,least:number)=>mix(float(least),float(1.15),sky)
 const NEEDLES={least:.5,filled:.14,cut:.5},LEAVES={least:.45,filled:.2,cut:.4},TWIGS={least:.45,filled:.2,cut:.22},GREEN=vec3(1.2,1.42,1.2)
@@ -88,7 +97,7 @@ export function near({needles,leaves,bark}:Pictures){
   const p=positionWorld,tuft=noiseAt(vec2(p.x.add(p.y),p.z.sub(p.y)).mul(1.1)),lost=varying(bare)
   const fir=spray(needles,NEEDLES,.4,[.1,.07,.008],rgb=>rgb.mul(GREEN),float(1))
   // A gust turns up the pale undersides of leaves. They go in tufts.
-  const leafy=spray(leaves,LEAVES,1,[.42,.17,.045],rgb=>rgb.mul(mix(vec3(1),vec3(1.3,1.32,1.5),varying(blow.mul(flutter.mul(.5).add(.5)).mul(give.x)))).mul(varying(yellow)),smoothstep(0,.15,tuft.add(.2).sub(lost.mul(1.25))))
+  const leafy=spray(leaves,LEAVES,1,[.42,.17,.045],rgb=>dyed(rgb.mul(mix(vec3(1),vec3(1.3,1.32,1.5),varying(blow.mul(flutter.mul(.5).add(.5)).mul(give.x)))),dye,turnedBy(light.x)),smoothstep(0,.15,tuft.add(.2).sub(lost.mul(1.25))))
   const twigs=spray(leaves,TWIGS,.2,[.2,.1,.01],rgb=>rgb,smoothstep(.1,.6,lost))
   const shaded=white.mul(light.x.mul(.45).add(.65))
   frost(fir.m,laden(holding(light.y,normal),light.x,texture(needles,uv()).rgb),shaded)
@@ -108,7 +117,7 @@ function stem(bark:T.DataArrayTexture){
 
 /** Views round a tree and how high they are taken from, a cell of the picture in pixels, and how many shapes lie beside each other. */
 const ROUND=8,HIGH=[.05,.7],W=64*fineness,H=128*fineness,ACROSS=8,FINER=4
-export type Shape={wood:T.BufferGeometry,sprays:T.BufferGeometry,needles:boolean,tall:number,wide:number}
+export type Shape={wood:T.BufferGeometry,sprays:T.BufferGeometry,needles:boolean,dye?:number,tall:number,wide:number}
 /** Takes the pictures of all shapes and returns the material that draws them, on the quad `card`. Those with needles come first; any other tree, of shape `s`, loses its leaves for shape `s+toBare`. */
 export async function taken(renderer:T.WebGPURenderer,shapes:Shape[],{needles,leaves,bark}:Pictures,toBare:number){
   // A frame is twice as high as wide and holds the tree from any side.
@@ -177,7 +186,7 @@ export async function taken(renderer:T.WebGPURenderer,shapes:Shape[],{needles,le
   const leafy=conifer.oneMinus().mul(lost.oneMinus())
   m.normalNode=lifted(n)
   const own=colour.rgb.div(colour.a.max(.004)).pow(2)
-  m.colorNode=vec4(own.mul(mix(vec3(1),varying(yellow),leafy)).mul(mix(float(1),sky.mul(.3).add(.62),wet)).mul(varying(more.y)),colour.a.mul(coarse(inCell.mul(vec2(W,H)),1).mul(.22).add(1)))
+  m.colorNode=vec4(dyed(own,dye,turnedBy(sky).mul(leafy)).mul(mix(float(1),sky.mul(.3).add(.62),wet)).mul(varying(more.y)),colour.a.mul(coarse(inCell.mul(vec2(W,H)),1).mul(.22).add(1)))
   frost(m,mix(hoar(sky).mul(smoothstep(.1,.6,lost)),laden(holds,sky,own),conifer),white.mul(sky.mul(.45).add(.65)))
   return m as T.Material
 }

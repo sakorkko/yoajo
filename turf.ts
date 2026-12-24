@@ -5,7 +5,8 @@ import {altitude,shore} from './elevation.js'
 import {nearDitch} from './ditches.js'
 import {drop} from './levels.js'
 import {outlines} from './sideroads.js'
-import {patchy,snow} from './season.js'
+import {leafColor} from './ruska.js'
+import {autumn,frosted,patchy,snow,turning} from './season.js'
 import {EDGE,TOP,across,legAt,photoAt} from './strips.js'
 import {groundHeight} from './surfaces.js'
 import {bounds,ring,type ground} from './stage.js'
@@ -104,11 +105,14 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
     return new Float32Array(out)
   }
 
-  // A blade is two joints and a tip. Behind them comes the head of a flower, which few patches have.
-  const joint:number[]=[],index:number[]=[]
-  for(let k=0;k<6;k++)joint.push(Math.cos(k*Math.PI/3),Math.sin(k*Math.PI/3),-1)
-  index.push(0,1,2,0,2,3,0,3,4,0,4,5)
-  const FLOWER=index.length
+  // A blade is two joints and a tip. Before them come the fallen leaves, which are left out but in autumn, and the head of a flower, which few patches have.
+  const joint:number[]=[],index:number[]=[],LEAVES=9
+  for(let n=-LEAVES-1;n<0;n++){
+    const v=joint.length/3
+    for(let k=0;k<6;k++)joint.push(Math.cos(k*Math.PI/3),Math.sin(k*Math.PI/3),n)
+    for(let k=1;k<5;k++)index.push(v,v+k,v+k+1)
+  }
+  const FLOWER=index.length,LITTER=FLOWER-12
   for(let n=0;n<BLADES;n++){
     const v=joint.length/3
     joint.push(-1,0,n,1,0,n,-.8,.5,n,.8,.5,n,0,1,n)
@@ -117,7 +121,7 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
   const joints=new T.Float32BufferAttribute(joint,3),order=new T.Uint16BufferAttribute(index,1)
 
   const spot=attribute<'vec4'>('spot','vec4'),look=attribute<'vec4'>('look','vec4'),land=attribute<'vec4'>('land','vec4'),{x:edge,y:up,z:n}=attribute<'vec3'>('position','vec3')
-  const {z:dry,w:luck}=look,r=(m:number)=>hash(luck.mul(90000).add(n.mul(7)).add(m*1013)),bloom=n.lessThan(0)
+  const {w:luck}=look,dry=look.z.add(turning.mul(.3)),r=(m:number)=>hash(luck.mul(90000).add(n.mul(7)).add(m*1013)),bloom=n.lessThan(0),leaf=n.lessThan(-1.5)
   const at=vec2(r(1),r(2)).sub(.5).mul(luck.greaterThan(1).select(float(PATCH*.68),float(PATCH*1.1))),root=vec3(spot.x.add(at.x),spot.y.add(at.x.mul(look.x)).add(at.y.mul(look.y)),spot.z.add(at.y))
   const off=root.sub(cameraPosition),far=off.xz.length()
   const end=float(LAST).div(n.max(0).add(LAST)).pow(FALL).mul(reach).mul(r(3).mul(.25).add(.75))
@@ -130,14 +134,17 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
   const facing=off.z.atan(off.x).add(Math.PI/2).add(r(7).sub(.5).mul(1.9)),bow=r(8).mul(6.283),bend=height.mul(r(9).mul(.5).add(.12)).mul(up.mul(up))
   const sway=lean(root,up.mul(height),up.mul(up).mul(height).mul(.6),2.6)
   const blade=root.add(vec3(cos(facing).mul(edge).mul(wide).add(cos(bow).mul(bend)),up.mul(height),sin(facing).mul(edge).mul(wide).add(sin(bow).mul(bend)))).add(sway)
-  const aside=normalize(vec3(off.z.negate(),0,off.x)),size=land.w.greaterThan(0).select(far.mul(.0004).add(.011),float(0)).mul(smoothstep(45,25,far))
+  const aside=normalize(vec3(off.z.negate(),0,off.x)),size=land.w.greaterThan(0).select(far.mul(.0004).add(.011),float(0)).mul(smoothstep(45,25,far)).mul(turning.oneMinus())
   const head=root.add(vec3(0,height,0)).add(aside.mul(edge.mul(size))).add(vec3(0,up.mul(size).mul(.8),0))
+  // A leaf lies on the blades, somewhat askew.
+  const c=cos(bow),s=sin(bow),long=r(11).mul(.014).add(.026).mul(autumn).mul(smoothstep(40,22,far)).mul(r(12).lessThan(luck.fract().mul(1.1)).select(float(1),float(0)))
+  const fallen=root.add(vec3(c.mul(edge).sub(s.mul(up).mul(.62)).mul(long),height.mul(.6).add(.012).add(edge.mul(r(9).sub(.5)).add(up.mul(r(6).sub(.5))).mul(long)),s.mul(edge).add(c.mul(up).mul(.62)).mul(long)))
   const material=new T.MeshStandardNodeMaterial({side:T.DoubleSide,roughness:1})
-  material.positionNode=bloom.select(head,blade)
+  material.positionNode=leaf.select(fallen,bloom.select(head,blade))
   const bright=ground.dot(vec3(.3,.6,.1))
   const hay=vec3(1.75,1.5,.72).mul(bright),fresh=mix(mix(ground,vec3(.6,1.02,.2).mul(bright).mul(1.35),.65),hay,dry.mul(.5)).mul(mix(.75,1.25,r(10))).mul(spot.w.mul(-1.1).add(1.13))
   const close=smoothstep(reach.mul(.75),8,far),tip=straw.or(stalk).select(hay,fresh)
-  material.colorNode=varying(bloom.select(land.w.greaterThan(1.5).select(vec3(.75,.5,.02),vec3(.62,.58,.55)),ground.mul(mix(1,mix(.5,1.6,up),close)).mul(mix(vec3(1),tip.div(ground.max(.002)),up.mul(close)))))
+  material.colorNode=varying(leaf.select(leafColor(r(13)).mul(r(14).mul(.5).add(.75)),bloom.select(land.w.greaterThan(1.5).select(vec3(.75,.5,.02),vec3(.62,.58,.55)),frosted(ground.mul(mix(1,mix(.5,1.6,up),close)).mul(mix(vec3(1),tip.div(ground.max(.002)),up.mul(close))),up.mul(.7).add(.3)))))
   material.normalNode=transformNormalToView(vec3(0,1,0)).add(positionViewDirection.mul(.55)).normalize()
 
   const steps=Array.from({length:2*Math.ceil(REACH/side)+3},(_,k)=>k-Math.ceil(REACH/side)-1)
@@ -173,7 +180,7 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
     for(const [k,m] of squares){
       const i=Math.round(k/65536),j=k-i*65536,d=Math.hypot(Math.max(0,Math.abs(eye.x-(i+.5)*side)-side/2),Math.max(0,Math.abs(eye.z-(j+.5)*side)-side/2))
       if(d>REACH+2.5*side){if(m){m.visible=false;spare.push(m)};squares.delete(k);continue}
-      if(m){m.visible=snow.value<1&&d<reach.value;m.geometry.setDrawRange(0,FLOWER+9*left(Math.max(1,d),reach.value))}
+      if(m){m.visible=snow.value<1&&d<reach.value;const from=autumn.value?0:LITTER;m.geometry.setDrawRange(from,FLOWER-from+9*left(Math.max(1,d),reach.value))}
     }
     for(const t=performance.now();performance.now()-t<(work&&work.gap<20?3*ms:ms);){
       if(!work){

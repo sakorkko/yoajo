@@ -6,7 +6,9 @@ import * as T from 'three/webgpu'
 import {abs,attribute,float,int,ivec2,min,mix,positionWorld,smoothstep,normalMap,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
 import {EDGE,HALF,TOP,across,legAt,legs,photoAt,spot,waters,type Leg} from './strips.js'
 import {drop as spend,later} from './nearby.js'
-import {frost,lying,turning,white} from './season.js'
+import {strewn} from './ruska.js'
+import {frost,frosted,lying,turning,white} from './season.js'
+import {noiseAt} from './weather.js'
 import {RUT,dim,soak} from './wetness.js'
 
 import town from './town.js'
@@ -244,15 +246,22 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   const loose=texture(maps.gravel,place.mul(vec2(500,666))).rgb
   // What is pale and neither green nor yellow is a yard. The photo is blurred there, so it only says how light the gravel is.
   const paleOf=(aerial:T.Node<'vec3'>)=>smoothstep(.17,.34,aerial.g).mul(smoothstep(1.22,1.1,aerial.g.div(aerial.r.max(.001)))).mul(smoothstep(.8,.93,aerial.b.div(aerial.r.max(.001))))
-  function summery(aerial:T.Node<'vec3'>,turf:T.Node<'vec3'>,loose:T.Node<'vec3'>){
+  // What turns the summer's green into the autumn's at `p`: fields are straw where they are cut and still green where the grass has
+  // grown again, and what is dark in the photo is the floor of a wood, where the dwarf shrubs are red and rust.
+  const fallen=(p:T.Node<'vec2'>,aerial:T.Node<'vec3'>)=>{
+    const field=mix(vec3(.86,.8,.4),vec3(1.5,1.08,.62),smoothstep(.4,.62,noiseAt(p.div(110)).mul(.8).add(noiseAt(p.div(23)).mul(.2))))
+    const floor=mix(vec3(1.02,.8,.36),vec3(1.5,.62,.32),smoothstep(.45,.7,noiseAt(p.div(9)).mul(.6).add(noiseAt(p.div(2.3)).mul(.4))))
+    return mix(field,floor,smoothstep(.17,.1,aerial.g))
+  }
+  function summery(aerial:T.Node<'vec3'>,turf:T.Node<'vec3'>,loose:T.Node<'vec3'>,p=positionWorld.xz){
     const pale=paleOf(aerial).toVar()
     const green=smoothstep(-.05,.05,aerial.g.sub(aerial.b)).max(smoothstep(.2,.08,aerial.g)).mul(pale.oneMinus())
     // As dark and warm as the plants that plants.ts sows on it, so that it does not shine through between them.
-    return mix(mix(aerial.rgb,loose.mul(aerial.g.mul(.35).add(.3)),pale.max(smoothstep(0,.04,aerial.b.sub(aerial.g)))),turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77)).mul(mix(vec3(1,1,1),mix(vec3(.74,.76,.42),vec3(1.15,.8,.42),turning),green)).mul(dim)
+    return mix(mix(aerial.rgb,loose.mul(aerial.g.mul(.35).add(.3)),pale.max(smoothstep(0,.04,aerial.b.sub(aerial.g)))),turf.mul(aerial.g.mul(2).add(.44)),green.mul(.77)).mul(mix(vec3(1,1,1),mix(vec3(.74,.76,.42),fallen(p,aerial),turning),green)).mul(dim)
   }
   function covered(aerial:typeof ofTown){
     // Snow shades a little with the photo, so woods and clearings still read from afar.
-    return mix(summery(aerial.rgb,turf,loose),white.mul(aerial.g.mul(.4).add(.78)),lying)
+    return mix(frosted(strewn(summery(aerial.rgb,turf,loose),smoothstep(.2,.09,aerial.g).mul(.6).add(.25)),paleOf(aerial.rgb).oneMinus().mul(.8)),white.mul(aerial.g.mul(.4).add(.78)),lying)
   }
   // The photo at `p`, where `photo` is its place on the strips' picture.
   const aerialAt=({x,z}:T.Node<'vec3'>,photo:T.Node<'vec2'>)=>{
@@ -265,7 +274,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   /** The ground in summer at `p`, for what grows out of it: its colour, which is the land's (`photo` is its place on the strips' picture) or `verge` of a road's, 1, or the main street's, 2, and how green the photo is there. */
   const under=(p:T.Node<'vec3'>,photo:T.Node<'vec2'>,verge:T.Node<'float'>)=>{
     const aerial=aerialAt(p,photo).toVar(),mean=vec3(.179,.227,.051)
-    return {color:mix(summery(aerial,mean,vec3(.4,.38,.33)),mean.mul(verge.greaterThan(1.5).select(vec3(1),vec3(.7,.82,.69))),verge.clamp()),green:smoothstep(.95,1.08,aerial.g.div(aerial.r.max(.001))).mul(paleOf(aerial).oneMinus())}
+    return {color:mix(summery(aerial,mean,vec3(.4,.38,.33),p.xz),mean.mul(verge.greaterThan(1.5).select(vec3(1),vec3(.7,.82,.69))),verge.clamp()),green:smoothstep(.95,1.08,aerial.g.div(aerial.r.max(.001))).mul(paleOf(aerial).oneMinus())}
   }
   const cover=covered(beyond),stripMaterial=new T.MeshStandardNodeMaterial({roughness:1})
   landMaterial.colorNode=covered(ofTown);stripMaterial.colorNode=cover
@@ -375,13 +384,13 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   })))
   const asphalt=new T.MeshStandardNodeMaterial({side:T.DoubleSide,vertexColors:true})
   const lawn=new T.MeshStandardNodeMaterial({roughness:1,side:T.DoubleSide,vertexColors:true})
-  lawn.colorNode=texture(maps.grass_ground,uv()).rgb.mul(blades).mul(dim)
+  lawn.colorNode=frosted(strewn(texture(maps.grass_ground,uv()).rgb.mul(blades).mul(mix(vec3(1),vec3(1.12,.95,.75),turning)).mul(dim),float(.5)))
   // Ploughed packed snow, darker in the wheel tracks, which lie about 1 and 2.5 m out from the centreline (u is offset/7.4+.6).
   const out=abs(uv().x.sub(.6).mul(7.4)),grain=texture(maps.grass_ground,positionWorld.xz.mul(.37)).g
   const rut=smoothstep(.5,.1,min(abs(out.sub(1)),abs(out.sub(2.5))))
   // Rain gathers in the tracks and against the kerbs.
   const gutter=smoothstep(3.05,3.6,out).mul(smoothstep(3.75,3.9,out).oneMinus())
-  soak(asphalt,texture(maps.asphalt).rgb,float(.48),normalMap(texture(maps['asphalt-n']),float(.42)),rut.mul(RUT).max(gutter.mul(.3)))
+  soak(asphalt,strewn(texture(maps.asphalt).rgb,gutter.mul(.75).add(.035)),float(.48),normalMap(texture(maps['asphalt-n']),float(.42)),rut.mul(RUT).max(gutter.mul(.3)))
   frost(asphalt,float(.85),mix(vec3(.5,.52,.56),vec3(.3,.31,.33),rut).mul(grain.add(.7)))
   frost(lawn,float(.95))
   return {asphalt,lawn,land:landMaterial,strip:stripMaterial,cover,under,brightness,blades,maps}

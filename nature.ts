@@ -5,7 +5,7 @@ import {graphics,sight,toward} from './graphics.js'
 import {addHedges} from './hedges.js'
 import {drop} from './levels.js'
 import {merged} from './merge.js'
-import {snow} from './season.js'
+import {autumn,snow} from './season.js'
 import {bounds} from './stage.js'
 import {edges,eye,FADE,near,sunny,taken,type Shape} from './treeLook.js'
 import {inTreeData,type Tree,type TreeKind} from './trees.js'
@@ -80,7 +80,7 @@ async function layers(names:string[]){
 }
 
 /** Every tree as `WIDE` numbers, the ones of each square together: those of the Forest Centre's data and of the strips where they stand, and beyond them invented ones where the aerial shows a wood. */
-export function plan(trees:Tree[],wooded:(p:{x:number,z:number})=>boolean,shapeOf:(tree:Tree,u:number)=>number,shapes:Pick<Shape,'tall'|'wide'>[]){
+export function plan(trees:Tree[],wooded:(p:{x:number,z:number})=>boolean,shapeOf:(tree:Tree,u:number)=>number,shapes:Pick<Shape,'tall'|'wide'|'dye'>[]){
   const all=[...trees],random=randomSource(167278505),step=140
   for(let gx=bounds.x;gx<bounds.x+bounds.w;gx+=step)for(let gz=bounds.z;gz<bounds.z+bounds.h;gz+=step){
     if(inTreeData(gx,gz)&&inTreeData(gx+step,gz)&&inTreeData(gx,gz+step)&&inTreeData(gx+step,gz+step))continue
@@ -102,8 +102,8 @@ export function plan(trees:Tree[],wooded:(p:{x:number,z:number})=>boolean,shapeO
   const cells=[...squares.values()].map(list=>{
     const from=n,[{x,z}]=list
     for(const tree of list){
-      const {x,z,h,r,kind}=tree,u=own(x,z),shape=shapeOf(tree,own(x,z,1)),{tall,wide}=shapes[shape],up=h/tall,lean=own(x,z,2)**3*(kind==='birch'||kind==='willow'?.12:.05),way=own(x,z,3)*2*PI
-      data.set([x,0,z,u*2*PI, clamp(2*r/wide,up*.65,up*1.65),up,shape,own(x,z,4), sway[kind]*lerp(.8,1.2,own(z,x))/h,lerp(.76,1.1,own(x,z,5)),Math.cos(way)*lean,Math.sin(way)*lean],n++*WIDE)
+      const {x,z,h,r,kind}=tree,u=own(x,z),shape=shapeOf(tree,own(x,z,1)),{tall,wide,dye=0}=shapes[shape],up=h/tall,lean=own(x,z,2)**3*(kind==='birch'||kind==='willow'?.12:.05),way=own(x,z,3)*2*PI
+      data.set([x,0,z,u*2*PI, clamp(2*r/wide,up*.65,up*1.65),up,shape,dye+.99*own(x,z,4), sway[kind]*lerp(.8,1.2,own(z,x))/h,lerp(.76,1.1,own(x,z,5)),Math.cos(way)*lean,Math.sin(way)*lean],n++*WIDE)
     }
     return {x:(floor(x/CELL)+.5)*CELL,z:(floor(z/CELL)+.5)*CELL,from,n:list.length,ready:false,ball:new THREE.Sphere()}
   })
@@ -124,7 +124,7 @@ export async function addNature(renderer:THREE.WebGPURenderer,scene:THREE.Scene,
         shape.wood.setAttribute('tone',new THREE.Float32BufferAttribute(Array.from({length:tone.count*2},(_,i)=>i%2?layer:tone.getX(i>>1)),2))
         return shape
       }),[{wood,sprays,bare}]=all,size=maker.size[kind]!
-      made.push(all);shapes.push({wood,sprays,needles:maker===conifers,...size})
+      made.push(all);shapes.push({wood,sprays,needles:maker===conifers,dye:maker.dye?.(kind,v),...size})
       if(bare)bareShapes.push({wood,sprays:bare,needles:false,...size})
       await breathe()
     }
@@ -184,8 +184,8 @@ export async function addNature(renderer:THREE.WebGPURenderer,scene:THREE.Scene,
         }
         buffer.clearUpdateRanges();buffer.addUpdateRange(0,n*WIDE)
         if(n)buffer.needsUpdate=true
-        const cold=snow.value
-        drawn.forEach(({mesh,list},i)=>mesh.visible=list.length>0&&(i<2||(i===2?cold<1:cold>0)))
+        const cold=Math.max(snow.value,autumn.value)
+        drawn.forEach(({mesh,list},i)=>mesh.visible=list.length>0&&(i<2||(i===2?snow.value<1:cold>0)))
         n=0
       },
     }

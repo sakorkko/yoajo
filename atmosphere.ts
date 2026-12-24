@@ -3,7 +3,7 @@ import { acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, c
 import { clock, daylight, passTime, share, skylight } from './daytime.js'
 import { onFell } from './fell.js'
 import { graphics, toward } from './graphics.js'
-import { passSeason, snow, winter } from './season.js'
+import { autumn, passSeason, rime, season as picked, snow, winter } from './season.js'
 import { filming, onward, wind as windOn } from './timelapse.js'
 import { airlight } from './lights.js'
 import { fineness } from './phone.js'
@@ -80,6 +80,17 @@ const DAYS: Record<Warm, WeatherPreset> = {
   mist:   { ...summerDay, fog: .008, horizon: 0xd3dade, moon: 0xfff0d6, sky: 0x9db4c6, sunI: 2.2, stars: .5, wind: .15, mist: 1 },
 }
 const SUMMER = [states(NIGHTS), evening(DAYS, { horizon: 0xe8c9ae, moon: 0xffb066, sky: 0x86aed4, ground: 0x6b6048, dull: 0xd8cfd2, sunI: 1.4 }), states(DAYS)] as const, CLEAR_NIGHT = toState(summerNight)
+// Autumn has the summer's kinds of weather under a low sun: golden days, and clear nights that are darker, with northern lights and mist on the river.
+const fall = (presets: Record<Warm, WeatherPreset>, river: number, change: Partial<WeatherPreset>) => Object.fromEntries(Object.entries(presets).map(([kind, p]) => {
+  const open = kind === 'clear' || kind === 'breeze'
+  return [kind, { ...p, ...open ? change : {}, sunI: p.sunI * (open ? .9 : .8), mist: kind === 'clear' ? river : p.mist }]
+})) as Record<Warm, WeatherPreset>
+const FALLDAYS = fall(DAYS, 0, { horizon: 0xdfe2df, moon: 0xffdfae, sky: 0x4a86cb, ground: 0x7a6a45 })
+const AUTUMN = [
+  states(fall(NIGHTS, .3, { fog: .0036, horizon: 0x24395a, moon: 0xa4c4ff, sky: 0x7fa3ee, ground: 0x4c4358, aurora: .8, cloudFloor: .62, cloudAlpha: .6 })),
+  evening(FALLDAYS, { horizon: 0xe9b890, moon: 0xff9c50, sky: 0x6c93c4, ground: 0x6e5a40, dull: 0xd0c6cc, sunI: 1.2 }), states(FALLDAYS),
+] as const
+const YEAR = { winter: WINTER, summer: SUMMER, autumn: AUTUMN }
 const MAX_FLAKES = 16000
 const TRANSITION = 30
 const isWeather = (s: string | null): s is Weather => s !== null && ([...COLD, ...WARM] as string[]).includes(s)
@@ -87,8 +98,8 @@ const isWeather = (s: string | null): s is Weather => s !== null && ([...COLD, .
 const params = new URLSearchParams(location.search)
 const seedParam = params.has('seed') ? Number(params.get('seed')) : Math.floor(Math.random() * 1e9)
 const weatherSeed = Number.isFinite(seedParam) ? seedParam | 0 : 1
-const picked = params.get('weather') ?? localStorage.getItem('yoajo.weather') ?? 'rain'
-let weatherPick = isWeather(picked) ? picked : null, weatherOverride: Weather | null = null
+const asked = params.get('weather') ?? localStorage.getItem('yoajo.weather') ?? 'rain'
+let weatherPick = isWeather(asked) ? asked : null, weatherOverride: Weather | null = null
 let weatherClock = 0, snapNext = false
 // The haze that covers the edge of a short view.
 let drawnIn = 0
@@ -177,10 +188,10 @@ export const windSpeed = uniform(.4)
 // The same sky supplies the distant background and the car's reflection probe.
 export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   // Towards the moon at night, and towards the sun by day: low in the south-west in winter, high in the south-east in summer.
-  // In the evening it is down in the north-west in summer, and just above the horizon in winter.
+  // In the evening it is down in the north-west in summer, and just above the horizon in winter. In autumn it goes in between.
   // On film they rise, cross the sky and set on their way from one place to the next.
   const moonPath = path([-.5, 130], [0, new T.Vector3(-82, 29, 50)], [.25, 285])
-  const sunPath = { winter: path([.3, 150], [1, new T.Vector3(-58, 29, 77)], [2, new T.Vector3(-103, 13, 137)], [2.35, 228]), summer: path([.3, 40], [1, new T.Vector3(45, 70, 56)], [2, new T.Vector3(-124, 26, -114)], [2.35, 335]) }
+  const sunPath = { winter: path([.3, 150], [1, new T.Vector3(-58, 29, 77)], [2, new T.Vector3(-103, 13, 137)], [2.35, 228]), summer: path([.3, 40], [1, new T.Vector3(45, 70, 56)], [2, new T.Vector3(-124, 26, -114)], [2.35, 335]), autumn: path([.3, 92], [1, new T.Vector3(-38, 40, 78)], [2, new T.Vector3(-150, 24, 22)], [2.35, 280]) }
   const moonAt = moonPath(0), sunny = new T.Vector3(), offset = moonAt.clone(), sunWay = uniform(new T.Vector3()), moonWay = uniform(moonAt.clone().normalize())
   const auroraTint = { sky: new T.Color(0x6ad6a6), ground: new T.Color(0x679e8d) }
   const fog = new T.FogExp2(CLEAR_NIGHT.horizon.clone(), .0045)
@@ -238,7 +249,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const auroraRaw = curtain(.125, .17, 2.3, .052, .4, .78)
     .add(curtain(.168, .21, 3.1, -.044, 2.9, .6))
     .add(curtain(.215, .19, 1.9, .038, 5.4, .44))
-  const aurora = auroraRaw.mul(north).mul(smoothstep(.045, .12, h)).mul(snow).mul(auroraLevel).mul(.56)
+  const aurora = auroraRaw.mul(north).mul(smoothstep(.045, .12, h)).mul(snow.max(autumn)).mul(auroraLevel).mul(.56)
 
   const dist = length(d.sub(moonWay))
   const shine = vec3(.48, .70, 1)
@@ -357,14 +368,14 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
 
   // The weather as it is now, at each time of day.
   const cur = [toState(PRESETS.snow), toState(PRESETS.snow), toState(PRESETS.snow)]
-  let season = winter, filmed = false
+  let season = picked, filmed = false
   snapNext = true
   const target = toState(PRESETS.snow), now = toState(PRESETS.snow), bright = toState(PRESETS.snow)
   let mirrored = 0
   // Redraws what the world reflects when the light has changed enough to notice, into the same texture so no shader
   // changes. At night it is always the summer sky the game started with.
   function mirror(k: number) {
-    const look = k && k * (1 + snow.value + now.sky.r + now.sky.b + now.sunI + now.cloudAlpha - now.gloom)
+    const look = k && k * (1 + snow.value + .5 * autumn.value + now.sky.r + now.sky.b + now.sunI + now.cloudAlpha - now.gloom)
     if (Math.abs(look - mirrored) < (share.evening % 1 || k % 1 ? .4 : .05) && (k || !mirrored)) return
     mirrored = look
     const drifted = drift.value, flashed = flash.value
@@ -395,11 +406,11 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     weatherClock += dt
     drift.value += dt * (film ? 12 : 1) * (.009 + Math.max(0, now.wind - .4) * .0035)
     // A film that was cut short leaves the weather on its way.
-    snapNext = !film && (snapNext || filmed || season !== winter)
-    season = winter; filmed = film
+    snapNext = !film && (snapNext || filmed || season !== picked)
+    season = picked; filmed = film
     const forced = inSeason(weatherOverride) ?? pickedWeather()
     const { from, to, k: along } = forced ? { from: forced, to: forced, k: 0 } : sampleSchedule(weatherClock)
-    ;(winter ? WINTER : SUMMER).forEach((states, i) => {
+    YEAR[picked].forEach((states, i) => {
       mixState(states.get(from)!, states.get(to)!, along, target)
       mixState(cur[i], target, snapNext ? 1 : film ? onward(0, 1) : 1 - Math.exp(-dt * (3 / TRANSITION)), cur[i])
     })
@@ -408,7 +419,8 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     const dark = cur[0]
     // How low the sun of the evening or the day is. At night it stays where it was.
     if (k) dusk.value = share.evening / k
-    sunny.lerpVectors(sunPath.summer(clock), sunPath.winter(clock), snow.value)
+    sunny.lerpVectors(sunPath.summer(clock), sunPath.winter(clock), snow.value).lerp(sunPath.autumn(clock), autumn.value)
+    rime.value = .5 * autumn.value * share.night * T.MathUtils.smoothstep(now.stars, .7, 1) * (1 - T.MathUtils.smoothstep(wet.value, 0, .2))
     moonAt.copy(moonPath(clock > 2.4 ? clock - 3 : clock)); moonWay.value.copy(moonAt).normalize()
     round.value = clock * Math.PI * 2 / 3
     mixState(cur[2], cur[1], dusk.value, bright)

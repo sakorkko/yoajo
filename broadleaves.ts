@@ -207,6 +207,8 @@ const grown=new Map<string,Tree>()
 export const broadleaves:TreeMaker={
   kinds:['birch','leafy','willow','bush'],size,
   variants:kind=>looks[kind]?.length??0,
+  // Birch, aspen, rowan, alder, willow and bush, by the picture of its leaves.
+  dye:(kind,variant)=>kind==='bush'?5:{4:1,5:2,6:3,7:4,8:4}[looks[kind]![variant].leaves[0]]??0,
   shape(kind,variant,detail):TreeShape{
     const key=kind+variant,tree=grown.get(key)??grow(kind,variant)
     grown.set(key,tree)

@@ -28,14 +28,13 @@ relief.magFilter=T.LinearFilter;relief.minFilter=T.LinearMipmapLinearFilter
 relief.generateMipmaps=true;relief.anisotropy=8;relief.needsUpdate=true
 const WIDE=43,FINE=11,SHARE=.68
 const lowness=(p:T.Node<'vec2'>)=>texture(relief,p.div(WIDE)).r.mul(SHARE).add(texture(relief,vec2(p.y,p.x.negate()).div(FINE)).r.mul(1-SHARE))
-function lownessAt(x:number,z:number){
-  const read=(u:number,v:number)=>{
-    const a=(u-Math.floor(u))*SIZE-.5,b=(v-Math.floor(v))*SIZE-.5,i=Math.floor(a),j=Math.floor(b),s=a-i,t=b-j
-    const at=(i:number,j:number)=>low[(j&SIZE-1)*SIZE+(i&SIZE-1)]/255
-    return (at(i,j)*(1-s)+at(i+1,j)*s)*(1-t)+(at(i,j+1)*(1-s)+at(i+1,j+1)*s)*t
-  }
-  return read(x/WIDE,z/WIDE)*SHARE+read(z/FINE,-x/FINE)*(1-SHARE)
+/** `relief` at (u, v), for scripts. */
+export function blotch(u:number,v:number){
+  const a=(u-Math.floor(u))*SIZE-.5,b=(v-Math.floor(v))*SIZE-.5,i=Math.floor(a),j=Math.floor(b),s=a-i,t=b-j
+  const at=(i:number,j:number)=>low[(j&SIZE-1)*SIZE+(i&SIZE-1)]/255
+  return (at(i,j)*(1-s)+at(i+1,j)*s)*(1-t)+(at(i,j+1)*(1-s)+at(i+1,j+1)*s)*t
 }
+const lownessAt=(x:number,z:number)=>blotch(x/WIDE,z/WIDE)*SHARE+blotch(z/FINE,-x/FINE)*(1-SHARE)
 // How low ground must lie to stand under water, and how much lower a wheel rut is than the road around it.
 const BRIM=.84,DRAIN=.45
 export const RUT=.14

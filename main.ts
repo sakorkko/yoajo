@@ -6,7 +6,7 @@ import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 import {loadCar,models} from './models.js'
 import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,footing,onDeck,onVerge} from './surfaces.js'
 import {onIceTrack} from './iceTrack.js'
-import {setThick,setWinter,snow,thick,winter} from './season.js'
+import {SEASONS,season,setSeason as turnTo,setThick,snow,thick,winter,type Season} from './season.js'
 import {burning,cycle,cycling,daylight,fadeAll,night,setTime,time,times} from './daytime.js'
 import {cut,filming,roll} from './timelapse.js'
 import * as T from 'three/webgpu'
@@ -82,6 +82,7 @@ import {buildingLights,lighting,shine} from './lights.js'
 import {Lamplight} from './lamplight.js'
 import {atmosphere,pickWeather,pickedWeather,weatherKinds,windSpeed} from './atmosphere.js'
 import {createLightning} from './lightning.js'
+import {createWhirl} from './whirl.js'
 import {createWindborne} from './windborne.js'
 import {rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
@@ -358,7 +359,7 @@ function setPaint(color:string){
 }
 car.add(bus.group)
 scene.add(car)
-const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene),spray=createSpray(scene),lightning=createLightning(scene,renderer),carried=createWindborne(scene,chimneys)
+const walker=createWalker(),person=createPerson(),tracks=trails(scene),snowfx=createSnowFx(scene),spray=createSpray(scene),lightning=createLightning(scene,renderer),carried=createWindborne(scene,chimneys),whirl=createWhirl(scene)
 scene.add(person.group)
 const light=lighting(scene,car,lamps,[floor.asphalt,floor.lawn,floor.land,...paving])
 const mirror=mirrors([floor.asphalt,...paving.slice(0,2)],lamps,buildingLights)
@@ -989,7 +990,7 @@ function redrawAtlas(){if(mode.open==='map')due||=requestAnimationFrame(()=>{due
 // The town's squares stay as long as its season and time of day do, however often one goes to the fell in between.
 let pictured=''
 const repicture=()=>void arrival.picture(high).then(()=>{
-  const look=winter+time
+  const look=season+time
   if(!high&&look!==pictured){pictured=look;land.renew()}
   redraw()
 })
@@ -1213,7 +1214,8 @@ atlas.onpointermove=mapDrag
 atlas.onpointerleave=()=>{unhelp();drawMap(atlas,true)}
 // The world stands still under the menu, so what is picked there plays as one time-lapse film once it closes.
 const film=(seconds:number)=>{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)roll(seconds)}
-function setSeason(on:boolean){
+function setSeason(to:Season){
+  const on=to==='winter'
   film(5)
   // The fell is winter's only.
   if(!on){
@@ -1226,13 +1228,13 @@ function setSeason(on:boolean){
   const icy=({x,y,z}:T.Vector3)=>!on&&cover(x,z,y)==='ice',stranded=icy(walker.active?walker.pos:v.pos)
   // The yards' snowmobiles are put away for the summer, and so is all that was left on the ice.
   for(const p of strays())if(!on&&p.spot?.winter||icy(p.pos)){p.putBack();carry(p,false)}
-  setWinter(on)
+  turnTo(to)
   listWeathers()
   repicture()
   // Nor may anyone stand in a pile of snow that has just come.
   if(stranded||!walker.active&&blocked(v.pos.x,v.pos.z,v.angle,v,v.pos.y))move(v.pos.x,v.pos.z)
 }
-function toWinter(){el('season').querySelector('input')!.checked=true;setSeason(true)}
+function toWinter(){el('season').querySelector('input')!.checked=true;setSeason('winter')}
 const weather=el<HTMLSelectElement>('weather')
 function listWeathers(){
   weather.replaceChildren(...[null,...weatherKinds()].map(kind=>{
@@ -1244,7 +1246,7 @@ function listWeathers(){
 }
 listWeathers()
 weather.onchange=()=>{film(3.5);pickWeather([null,...weatherKinds()][weather.selectedIndex])}
-setting('season',winter,setSeason)
+el('season').querySelectorAll('input').forEach((input,i)=>{input.checked=SEASONS[i]===season;input.onchange=()=>setSeason(SEASONS[i])})
 setting('moreSnow',thick>1,on=>{film(3.5);setThick(on)})
 function leaveFell(){turnMap(false);showRound(bounds.x+bounds.w/2,bounds.z+bounds.h/2,bounds.w)}
 setting('place',!high,tervola=>{
@@ -1552,6 +1554,7 @@ function render(dt:number){
   if(!still&&!asleep){secrets(dt);hearTrains(dt,camera)}
   tracks.update(v,contacts,walker,mounted&&slide)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!still)
+  whirl(tuning?0:dt,v)
   spray(v,contacts,drivers.cars,camera,(scene.fog as T.FogExp2).color,braking,tuning?0:dt)
   syncLamps();shine(pool.spots)
   // These two follow the camera, which falls from far above on arrival.

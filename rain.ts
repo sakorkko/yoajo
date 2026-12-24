@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {cameraPosition,cross,float,floor,fract,hash,instanceIndex,int,ivec2,length,max,min,mix,mod,normalize,positionGeometry,sin,smoothstep,step,texture,textureLoad,uint,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {plan} from './buildings.js'
 import {night} from './daytime.js'
 import {altitude} from './elevation.js'
 import {landmarks,roofs} from './landmarks.js'
@@ -25,8 +26,9 @@ const RIVER=27.05
 /** How much of the light that falls on a drop reaches the eye. */
 const SCATTER=.05
 
-// What one can stand or drive under: the roofs on posts of the map, and the canopy over the pumps of SEO, which only its model has.
+// What one can stand or drive under: the roofs on posts of the map, the bays of the carports, and the canopy over the pumps of SEO, which only its model has.
 const covers=town.buildings.filter(([,name])=>roofs.has(name)).map(([,,outline])=>outline)
+for(const building of town.buildings){const {port}=plan(building);if(port)covers.push(port.corners as Point[])}
 for(const [,name,[[x,z],[u,v]]] of town.buildings)if(name===landmarks.seo.at[0]){
   const yaw=Math.atan2(x-u,z-v),sin=Math.sin(yaw),cos=Math.cos(yaw)
   covers.push([[22.6,-5.4],[42.4,-5.4],[42.4,2.2],[22.6,2.2]].map(([a,b]):Point=>[x+a*cos-b*sin,z-a*sin-b*cos]))

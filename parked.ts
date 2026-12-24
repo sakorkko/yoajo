@@ -43,8 +43,9 @@ export function parked(name:RideName,spot?:Spot){
     model:undefined as RideModel|undefined,
     take(){stand(false,false)},
     leave(at:Vector3,angle:number){pos.copy(at);p.angle=angle;stand(true,false)},
-    /** Back to its spot, or the garage if it has none. */
+    /** Back to its spot, or the garage if it has none. A ride of the player's own has none from then on. */
     putBack(){
+      const {spot}=p
       if(!spot){p.take();return}
       pos.set(spot.x,altitude(spot.x,spot.z)-drop.paving,spot.z);p.angle=spot.angle
       stand(true,true)

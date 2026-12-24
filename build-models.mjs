@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { Logger, NodeIO } from '@gltf-transform/core'
+import { Document, Logger, NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, flatten, join, meshopt, quantize, weld } from '@gltf-transform/functions'
 import { MeshoptEncoder } from 'meshoptimizer'
@@ -69,3 +69,17 @@ const workers = Math.min(files.length, Math.max(2, os.availableParallelism()))
 await Promise.all(Array.from({ length: workers }, async () => {
   while (queue.length) await build(queue.shift())
 }))
+
+// The driver, whose parts keep their names.
+const driver = path.join(outDir, 'driver.glb')
+if (!fs.existsSync(driver) || fs.statSync(driver).mtimeMs < Math.max(fs.statSync('models/driver.mjs').mtimeMs, scriptMtime)) {
+  const { parts } = await import('./models/driver.mjs'), doc = new Document().setLogger(new Logger(Logger.Verbosity.SILENT)), buffer = doc.createBuffer(), scene = doc.createScene()
+  const accessor = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer)
+  for (const [name, make] of Object.entries(parts)) {
+    const { index, position, normal, color } = make(), primitive = doc.createPrimitive().setIndices(accessor('SCALAR', new Uint16Array(index)))
+    for (const [as, type, values] of [['POSITION', 'VEC3', position], ['NORMAL', 'VEC3', normal], ['COLOR_0', 'VEC4', color]]) primitive.setAttribute(as, accessor(type, new Float32Array(values)))
+    scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(primitive)))
+  }
+  await doc.transform(quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeColor: 12 }), meshopt({ encoder: MeshoptEncoder, level: 'high' }))
+  await io.write(driver, doc)
+}

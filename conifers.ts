@@ -146,8 +146,8 @@ function pine(variant:number,detail:Detail){
   /** A cloud of needles whose limb comes in from below, towards `out`. */
   const cloud=(at:P,out:P,size:number,own:number,sky:number,give:number)=>{
     count++
-    if(rough&&count%2)return
-    const big=size*(rough?1.45:detail==='plain'?1.12:1),heart=along(at,[0,1,0],big*.3),n=([x,y,z]:P):P=>[(x-heart[0])/big*1.1+out[0]*.5,(y-heart[1])/big*1.2+.6,(z-heart[2])/big*1.1+out[2]*.5]
+    if(rough&&count%5>1)return
+    const big=size*(rough?1.6:detail==='plain'?1.12:1),heart=along(at,[0,1,0],big*.3),n=([x,y,z]:P):P=>[(x-heart[0])/big*1.1+out[0]*.5,(y-heart[1])/big*1.2+.6,(z-heart[2])/big*1.1+out[2]*.5]
     const cards=fine?3:2
     for(let k=0;k<cards;k++){
       const a=own*tau+k*PI/cards,lean=(own*7+k*.37)%1*.5-.25

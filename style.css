@@ -488,3 +488,14 @@ dialog#shot[open]{display:block}
 #errands[open]{max-height:38vh;overflow-y:auto;touch-action:pan-y}
 @media(pointer:coarse),(max-width:760px),(max-height:460px){#trial.errand #trialTime{font-size:42px}}
 @media(max-height:460px){#runNote{font-size:13px;margin:3px 4px 2px 0}#hud:has(#runNote:not([hidden])) #countdown{top:58%}}
+
+/* The two ways to play: the pick on a first visit, over the loading's bar, and the switch in the menu. */
+#pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(480px,calc(100vw - 72px));margin-top:18px}
+#pick button{padding:14px 16px;text-align:left;background:#1b2b42;border:1px solid #6b94aa70;border-radius:10px}
+#pick button:hover{border-color:var(--accent)}
+#pick b{display:block;font:italic 800 27px/1 'Barlow Condensed'}
+#pick small{display:block;margin-top:7px;font-size:14px;line-height:1.35;color:#bdcada}
+#loading .asking :is(#bar,#status){display:none}
+.go #mode{grid-column:1/-1;width:auto;margin:0;border:0}
+@media(max-width:480px){#pick{grid-template-columns:1fr}}
+@media(max-height:460px){.go :is(#place,#mode){grid-column:auto}.go :is(#place,#mode) span{font-size:12px}}

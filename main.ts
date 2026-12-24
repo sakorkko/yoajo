@@ -1,5 +1,5 @@
 import {latest} from './changelog.js'
-import {fail,finish,loaded,reached,trouble,within} from './loading.js'
+import {fail,finish,loaded,picked,reached,trouble,within} from './loading.js'
 import {breathe} from './pace.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
@@ -69,7 +69,8 @@ import {drop} from './santa.js'
 import {createPotkuri} from './potkuri.js'
 import {createTractor,parkTractor} from './tractor.js'
 import {find,GNOMES,gnomesFound,has,onFind,whenFound,type Opener} from './secrets.js'
-import {lock,ownRide,startOver} from './garage.js'
+import {lock,ownRide,shut,startOver} from './garage.js'
+import {change,keep,kept,mode as playing,whenPicked} from './saves.js'
 import {abduction} from './ufo.js'
 import {chimneys} from './buildings.js'
 import {addReindeer,addSmoke} from './nightlife.js'
@@ -462,6 +463,7 @@ const yard=new T.Group()
 yard.visible=false
 scene.add(yard)
 whenFound('lynx',()=>{lynx.spot=undefined})
+whenPicked(()=>{if(playing==='free'){lynx.spot=undefined;lynx.putBack()}})
 let coming:Promise<void>|undefined
 function awaitLynx(from:T.Vector3){
   const near=lynx.home&&from.distanceTo(lynx.pos)<300
@@ -531,7 +533,7 @@ function applyRide(next:Parked,lent=false){
   el('livery').hidden=!options.includes('livery')
   drivers.reset()
   setHandling()
-  if(own)localStorage.setItem('yoajo.ride',name)
+  if(own)keep('ride',name)
   if(v.road&&(landing||v.airborne||wide&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v))||!suits(next.ride,v.pos.x,v.pos.z))){
     lastMap=-1
     recover()
@@ -601,20 +603,18 @@ function hint(secret?:Opener){
     default:put(e,`find:${secret}`)
   }
 }
-for(const name of garageNames){
-  const secret=lock(name)
-  if(secret){el(name).classList.add('locked');whenFound(secret,()=>el(name).classList.remove('locked'))}
-  el(name).onclick=()=>{const secret=lock(name);if(secret)hint(secret);else selectRide(name)}
-}
+for(const name of garageNames)el(name).onclick=()=>{const secret=lock(name);if(secret)hint(secret);else selectRide(name)}
+const showLocks=()=>{for(const name of garageNames)el(name).classList.toggle('locked',!!lock(name))}
+onFind(showLocks);whenPicked(showLocks)
 // A dot on the garage's button says that there is something new in it.
-onFind(()=>document.body.classList.add('found'))
+onFind(()=>document.body.classList.toggle('found',playing==='story'))
 function selectLivery(green:boolean){
   bus.livery(green)
   put(el('livery'),green?'green':'cream')
-  localStorage.setItem('yoajo.green',String(green))
+  keep('green',String(green))
 }
-el('livery').onclick=()=>selectLivery(localStorage.getItem('yoajo.green')!=='true')
-selectLivery(localStorage.getItem('yoajo.green')==='true')
+el('livery').onclick=()=>selectLivery(kept('green')!=='true')
+selectLivery(kept('green')==='true')
 function setTraffic(on:boolean){
   drivers.toggle(on)
   localStorage.setItem('yoajo.traffic',String(on))
@@ -690,7 +690,7 @@ let posed={speed:0,slip:0,orbit:0,yaw:0,pitch:0},gliding=false
 const mode=createMode({
   screens:{
     garage:{
-      enter(){board(true);model.repair?.();garage.hidden=false;document.body.classList.remove('found');hint();el('finding').hidden=!garageNames.some(lock)&&Object.values(paintSecrets).every(has);el('hud').hidden=true;v.lift=0;orbit=.93},
+      enter(){board(true);model.repair?.();garage.hidden=false;document.body.classList.remove('found');hint();el('finding').hidden=!garageNames.some(lock)&&!Object.values(paintSecrets).some(shut);el('hud').hidden=true;v.lift=0;orbit=.93},
       exit(){garage.hidden=true;el('hud').hidden=false;v.lift=orbit=0},
     },
     map:{
@@ -826,14 +826,14 @@ el('free').onclick=()=>{
   const puff=()=>snowfx.burst(v.pos.x,v.pos.y,v.pos.z,0,1.4,0,30,.8)
   puff();free(v);puff();el('free').hidden=true
 }
-// Whoever has never played lands at the first errand.
-const fresh=!localStorage.getItem('yoajo.ride')&&!localStorage.getItem('yoajo.place')&&!has('errand1')
+// Whoever has never played in this mode begins where the first errand does.
+const fresh=!kept('ride')&&!kept('place')
 const startName=ownRide()
 pendingRide=startName
 await ensureRide(garageRides[startName],false)
 fromGarage(startName)
 // Later ones start where the vehicle was left, or on the nearest road if it can't stand there now.
-const left=JSON.parse(localStorage.getItem('yoajo.place')??'null') as {x:number,y:number,z:number,angle:number}|null
+const left=JSON.parse(kept('place')??'null') as {x:number,y:number,z:number,angle:number}|null
 if(left&&winter&&onFell(left.x,left.z))await openFell(false).catch(console.error)
 if(left&&(fellReady()||!onFell(left.x,left.z))){
   const {x,y,z,angle}=left
@@ -842,7 +842,7 @@ if(left&&(fellReady()||!onFell(left.x,left.z))){
   if(suits(v.ride,x,z)&&!blocked(x,z,angle,v,ground)){v.pos.set(x,ground,z);v.angle=angle;v.road=nearest(x,z)}
 }
 if(fresh)place(errands[0].start[0],errands[0].start[1])
-const keepPlace=()=>localStorage.setItem('yoajo.place',JSON.stringify({...v.pos,angle:v.angle}))
+const keepPlace=()=>keep('place',JSON.stringify({...v.pos,angle:v.angle}))
 addEventListener('pagehide',keepPlace)
 
 // Vite can swap handling code live. Preserve the parked location on a full scene rebuild.
@@ -904,7 +904,7 @@ el('camera').onclick=()=>{
 }
 
 // Fills a row of swatches and picks the one kept under `key`, or else `first`. Returns what picks it again when the key changes.
-function palette(id:string,colors:[Key,string][],pick:(color:string)=>void,key=()=>'yoajo.'+id,first=():string|null=>null){
+function palette(id:string,colors:[Key,string][],pick:(color:string)=>void,key:()=>Parameters<typeof keep>[0],first=():string|null=>null){
   for(const [name,value] of colors){
     const swatch=document.createElement('button')
     swatch.style.backgroundColor=value
@@ -914,27 +914,27 @@ function palette(id:string,colors:[Key,string][],pick:(color:string)=>void,key=(
       if(secret){hint(secret);return}
       pick(value)
       for(const b of el(id).children)b.setAttribute('aria-pressed',String(b===swatch))
-      localStorage.setItem(key(),name)
+      keep(key(),name)
     }
     el(id).append(swatch)
   }
   apply(el(id))
   const swatches=[...el(id).children] as HTMLElement[]
   // A ride's own colour, and the one it had when it was picked, are open to it, found or not.
-  let kept:Key|undefined
-  const locked=(name:Key)=>{const secret=id==='paint'&&name!==kept&&name!==first()?paintSecrets[name]:undefined;return secret&&!has(secret)?secret:undefined}
+  let came:Key|undefined
+  const locked=(name:Key)=>{const secret=id==='paint'&&name!==came&&name!==first()?paintSecrets[name]:undefined;return shut(secret)}
   const lock=()=>swatches.forEach((s,i)=>s.classList.toggle('locked',!!locked(colors[i][0])))
-  if(id==='paint')onFind(lock)
+  onFind(lock);whenPicked(lock)
   const restore=()=>{
-    const saved=localStorage.getItem(key())??first()
-    kept=colors.find(([name])=>name===saved)?.[0]
-    lock();(swatches.find((s,i)=>colors[i][0]===kept)??swatches[0]).click()
+    const saved=kept(key())??first()
+    came=colors.find(([name])=>name===saved)?.[0]
+    lock();(swatches.find((s,i)=>colors[i][0]===came)??swatches[0]).click()
   }
   restore()
   return restore
 }
 // Each ride keeps its own colour. The Felicia starts out red, the others in the colour they once shared.
-repaint=palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#cc0a0c'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD],['Lager','#a34a08']],setPaint,()=>'yoajo.paint.'+current.name,()=>current.name==='felicia'?'Cherry':localStorage.getItem('yoajo.paint'))
+repaint=palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#cc0a0c'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD],['Lager','#a34a08']],setPaint,()=>`paint.${current.name}`,()=>current.name==='felicia'?'Cherry':kept('paint'))
 el('tune').onclick=el('done').onclick=()=>mode.toggle('garage')
 
 const area={...region}
@@ -1240,6 +1240,7 @@ setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,tr
 const readyMap=setInterval(()=>{if(arrival.on||mode.open||high)return;clearInterval(readyMap);land.gather(bounds).catch(console.error)},1000)
 el('reset').onclick=()=>{arrival.stop();board(true);model.repair?.();drivers.reset();recover();orbit=0;mode.show()}
 el('startOver').onclick=startOver
+whenPicked(()=>setting('mode',playing==='free',free=>change(free?'free':'story')))
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
 el('resume').onclick=el('pause').onclick=el('gps').onclick=()=>mode.toggle('map')
 // Escape closes the dialog natively, and not always with a cancel event first.
@@ -1603,7 +1604,7 @@ pipelines.run()
 let company:ReturnType<typeof import('./online.js').online>|undefined
 const server:string|undefined=import.meta.env.VITE_SERVER
 function me(){
-  const {ride,speed,steer,lean,rpm,lift,sink,broken}=v,{x,y,z}=car.position,color=bus===model?+(localStorage.getItem('yoajo.green')==='true'):current.name==='worksled'?paljuSled.paint:current.spot&&!ride.options.includes('paint')?current.spot.paint:parseInt(paintColor.slice(1),16)
+  const {ride,speed,steer,lean,rpm,lift,sink,broken}=v,{x,y,z}=car.position,color=bus===model?+(kept('green')==='true'):current.name==='worksled'?paljuSled.paint:current.spot&&!ride.options.includes('paint')?current.spot.paint:parseInt(paintColor.slice(1),16)
   return {ride:current.name,paint:color,x,y,z,angle:Math.atan2(Math.sin(v.angle),Math.cos(v.angle)),pitch:car.rotation.x,roll:car.rotation.z,speed,steer,lean,rpm,lift,sink,
     mounted:!walker.active,brake:doing.braking,gas:doing.input.gas,hand:doing.input.hand,shift:doing.input.shift,horn:doing.honking,aloft:v.airborne||v.height>0,broken:!!broken}
 }
@@ -1621,9 +1622,10 @@ function frame(now:number){
   if(mode.open!=='map'){render(dt);keepReady();graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on)}
   requestAnimationFrame(frame)
 }
-if(fresh)errand.start(errands[0],true)
 // A first visit may still be waiting for the fall's pictures. Without them the map only fades.
 await within(10000,'space',arrival.picture(onFell(v.pos.x,v.pos.z)).catch(error=>trouble(`space: ${error}`)))
+await picked()
+if(fresh&&playing==='story'&&!has('errand1'))errand.start(errands[0],true)
 arrival.start(v.pos,v.angle,takeOff(),()=>{finish(`${pipelines.made} pipelines`);if(phone)setTimeout(()=>warmRest().catch(console.error),6000)})
 last=performance.now()
 frame(last)

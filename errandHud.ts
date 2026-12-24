@@ -6,6 +6,7 @@ import {lang,put,type Key} from './i18n.js'
 import type {RideModel} from './rideModel.js'
 import type {GarageName,Input,RideName} from './rides.js'
 import {hold,type RunPanel} from './runPanel.js'
+import {mode,whenPicked} from './saves.js'
 import {winter} from './season.js'
 import {find,has} from './secrets.js'
 import {at as byTub,tub} from './palju.js'
@@ -70,11 +71,12 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
   let time=0,patient=false,won=false,shot=0,turn=0
   // The ring works once the player has been outside it, and after a moment's stand in it.
   let armed=false,stood=0,pulse=0
-  const open=()=>errands.find(({id})=>!has(id))
+  // Free play has none.
+  const open=()=>mode==='free'?undefined:errands.find(({id})=>!has(id))
 
   function menu(){
     const next=open(),button=el('errandStart')
-    button.hidden=!next
+    button.hidden=!next;el('errands').hidden=mode==='free'
     if(next){
       button.querySelector('b')!.textContent=`${errands.indexOf(next)+1}/${errands.length}`
       put(button.querySelector('small')!,next.id)
@@ -122,7 +124,7 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
   }
   const runner={retry(){if(run)start(run.errand)},quit}
   el('errandStart').onclick=()=>{const next=open();if(next)start(next)}
-  menu()
+  whenPicked(menu)
 
   function finish({errand}:Run,end:'won'|Lost){
     state='over';time=0;won=end==='won'

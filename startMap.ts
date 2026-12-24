@@ -3,6 +3,7 @@
 // takeOff() hands it to arrival.ts, which dives from the very view it has come to.
 
 import {fell,onFell} from './fell.js'
+import {kept} from './saves.js'
 
 /** The satellite square in public/space that ends in -2: its west and north edge and its width in metres. */
 export const SQUARE=[-5300,-14300,25600] as const
@@ -48,7 +49,7 @@ function mark({x,z,angle}:{x:number,z:number,angle:number}){
   c.lineWidth=6;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ff418b';c.fill()
 }
 export async function openMap(){
-  const saved=JSON.parse(localStorage.getItem('yoajo.place')??'null') as {x:number,z:number,angle:number}|null
+  const saved=JSON.parse(kept('place')??'null') as {x:number,z:number,angle:number}|null
   const season=localStorage.getItem('yoajo.season')==='winter'?'winter':'summer',time=localStorage.getItem('yoajo.time')??'night'
   const high=season==='winter'&&!!saved&&onFell(saved.x,saved.z)
   if(high){

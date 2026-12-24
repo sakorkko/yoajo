@@ -7,6 +7,7 @@ import {diedAt,mayLoad,reach,retry,watch} from './guard.js'
 import {put,type Key} from './i18n.js'
 import {createPace,trySpeed,type Times} from './pace.js'
 import {large,phone} from './phone.js'
+import {mode,pick,whenPicked} from './saves.js'
 import {openMap} from './startMap.js'
 
 const COMPUTER={downloading:6000,surveying:5500,planting:1800,paving:100,placing:2500,adding:600,warming:5500,drawing:3000}
@@ -17,7 +18,7 @@ const USUAL=phone?PHONE:COMPUTER
 type Step=keyof typeof COMPUTER&Key
 const TIMES='yoajo.times',last=JSON.parse(localStorage.getItem(TIMES)??'{}') as Times
 const pace=createPace(Object.fromEntries(Object.entries(USUAL).map(([name,ms])=>[name,last[name]??ms])),'warming' in last?1:Math.max(1,Math.min(trySpeed(),5)))
-let at:Step='downloading',still=0,ended=false
+let at:Step='downloading',still=0,ended=false,asking=false,waited=0
 const troubles:string[]=[]
 /** Notes down what went wrong without ending the game, for the small print of the stop screen and the graphics screen. */
 export function trouble(what:string){if(troubles.length<6){troubles.push(what);console.warn(what)}}
@@ -31,7 +32,7 @@ const ticking=setInterval(()=>{
   bar.style.setProperty('--p',Math.min(99,pace.soon(AHEAD)*100)+'%')
   if(shown!==percent.textContent){percent.textContent=shown;reach(at+' '+shown)}
   // Counted in ticks, since the clock also runs while the page sleeps or is busy. A poor connection gets longer.
-  if(document.visibilityState==='visible'&&(still+=100)>(at==='downloading'?3:1)*STUCK)fail('stuck')
+  if(!asking&&document.visibilityState==='visible'&&(still+=100)>(at==='downloading'?3:1)*STUCK)fail('stuck')
 },100)
 /** Says how far the step at hand is, 0 to 1. */
 export function reached(share:number){still=0;pace.reached(share)}
@@ -90,13 +91,37 @@ export async function within<R>(ms:number,name:string,promise:Promise<R>){
   try{return await Promise.race([promise,late])}finally{clearTimeout(timer)}
 }
 
+/** Has a new player pick between the two ways to play, while the loading goes on under it. */
+function ask(){
+  const choice=document.createElement('div')
+  choice.id='pick'
+  for(const [to,name] of [['free','freePlay'],['story','story']] as const){
+    const button=document.createElement('button'),title=document.createElement('b'),note=document.createElement('small')
+    put(title,name);put(note,`${name}Note`)
+    button.append(title,note);button.onclick=()=>pick(to)
+    choice.append(button)
+  }
+  bar.before(choice)
+  whenPicked(()=>choice.remove())
+}
+/** Waits for that pick once all is loaded, and leaves the wait out of the loading's time. */
+export async function picked(){
+  if(mode)return
+  const since=performance.now()
+  asking=true;box.classList.add('asking')
+  await new Promise<void>(whenPicked)
+  asking=false;box.classList.remove('asking')
+  waited=performance.now()-since
+}
+
 // Fills the bar and fades it out, off the map behind it.
 export function finish(note:string){
   performance.mark('yoajo:ready')
   clearInterval(ticking);ended=true
-  pace.enter('',performance.now())
+  const now=performance.now()-waited
+  pace.enter('',now)
   localStorage.setItem(TIMES,JSON.stringify(pace.took))
-  summary=`${Math.round(performance.now()/1000)} s: ${Object.values(pace.took).map(ms=>(ms/1000).toFixed(1)).join(' + ')} · ${note}`
+  summary=`${Math.round(now/1000)} s: ${Object.values(pace.took).map(ms=>(ms/1000).toFixed(1)).join(' + ')} · ${note}`
   percent.textContent='100%';bar.style.setProperty('--p','100%')
   screen.classList.add('done')
   // The bar's own transition bubbles up here too; wait for the screen's fade.
@@ -126,6 +151,7 @@ addEventListener('pagehide',()=>watch(false));addEventListener('pageshow',()=>wa
 void openMap()
 if(!mayLoad())stop('gaveUp',diedAt??'',true)
 else{
+  if(!mode)ask()
   put(step,'downloading');reach('downloading')
   import('./main.js').catch(fail)
 }

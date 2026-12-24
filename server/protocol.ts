@@ -2,7 +2,7 @@
 // Poses are bytes and all else is JSON. Whoever reads a message checks it here first: nothing that comes from another player is trusted.
 
 /** Goes up with every change that an older page or server would read wrong. A page of another version is told to reload. */
-export const VERSION=3
+export const VERSION=6
 /** Players at once, and poses that each sends in a second. */
 export const SEATS=8,RATE=10
 
@@ -10,8 +10,11 @@ export const SEATS=8,RATE=10
 export const RIDES=['coupe','w124','felicia','trike','bus','heli','skidoo','lynx','potkuri','tractor','parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup','parked-snowmobile','worksled'] as const
 export const TIMES=['night','evening','day'] as const
 export const WEATHERS=['clear','breeze','rain','storm','mist','snow','blizzard','fog'] as const
-/** The world that all share. With neither `winter` nor `autumn` it is summer. `deep` is three times the snow. */
-export type World={winter:boolean,autumn:boolean,deep:boolean,time:typeof TIMES[number],weather:typeof WEATHERS[number]}
+export const SEASONS=['winter','summer','autumn'] as const
+/** How many numbers the panel on J has, and the largest of them, in per cent. */
+export const TUNES=20,MOST=300
+/** The world that all share, with how everybody's rides handle. `deep` is three times the snow, and `tune` the numbers of the panel on J in its order. */
+export type World={season:typeof SEASONS[number],deep:boolean,time:typeof TIMES[number],weather:typeof WEATHERS[number],tune:readonly number[]}
 
 const FLAGS=['mounted','brake','gas','hand','shift','horn','aloft','broken'] as const
 // Each number of a pose: how it is stored, how many steps make one, and the largest that is let through, of either sign.
@@ -55,10 +58,10 @@ export function readPose(bytes:Uint8Array):Pose|undefined{
 
 /** Another player, as the server tells of them: their nickname, and the number plate of their cars. */
 export type Player={id:number,name:string,plate:string}
-/** What a page asks: to come in, to change the world for all, and to say something. `key` is the page's own secret, by which it gets its place back. */
-export type Ask={is:'hello',name:string,plate:string,key:string,world:World}|{is:'world',world:World}|{is:'chat',text:string}
+/** What a page asks: to come in, to change some of the world for all, and to say something. `key` is the page's own secret, by which it gets its place back. */
+export type Ask={is:'hello',name:string,plate:string,key:string,world:World}|{is:'world',world:Partial<World>}|{is:'chat',text:string}
 /** What the server tells: who is there and which world it is to the one who came in, and to all what changes and what is said. */
-export type News={is:'welcome',id:number,world:World,players:Player[]}|({is:'join'}&Player)|{is:'leave',id:number}|{is:'world',world:World}|{is:'chat',id:number,text:string}
+export type News={is:'welcome',id:number,world:World,players:Player[]}|({is:'join'}&Player)|{is:'leave',id:number}|{is:'world',world:Partial<World>}|{is:'chat',id:number,text:string}
 /** No message in JSON is longer. */
 export const LONGEST=1000
 
@@ -87,20 +90,27 @@ function parse(text:string){
   if(text.length>LONGEST)return
   try{const value:unknown=JSON.parse(text);return isObject(value)?value:undefined}catch{return}
 }
+const isTune=(value:unknown):value is number[]=>Array.isArray(value)&&value.length===TUNES&&value.every(n=>Number.isInteger(n)&&n>=0&&n<=MOST)
+/** Those parts of a world that are in order. */
+function readParts(value:unknown):Partial<World>{
+  if(!isObject(value))return {}
+  const {deep,tune}=value,season=SEASONS.find(s=>s===value.season),time=TIMES.find(t=>t===value.time),weather=WEATHERS.find(w=>w===value.weather)
+  return {...season&&{season},...typeof deep==='boolean'&&{deep},...time&&{time},...weather&&{weather},...isTune(tune)&&{tune}}
+}
 function readWorld(value:unknown):World|undefined{
-  if(!isObject(value))return
-  const {winter,autumn,deep}=value,time=TIMES.find(t=>t===value.time),weather=WEATHERS.find(w=>w===value.weather)
-  return typeof winter==='boolean'&&typeof autumn==='boolean'&&typeof deep==='boolean'&&time&&weather?{winter,autumn,deep,time,weather}:undefined
+  const {season,deep,time,weather,tune}=readParts(value)
+  return season&&deep!==undefined&&time&&weather&&tune?{season,deep,time,weather,tune}:undefined
 }
 function readPlayer(value:unknown):Player|undefined{
   const name=isObject(value)&&typeof value.name==='string'&&cleanName(value.name)
   return isObject(value)&&isId(value.id)&&name&&isPlate(value.plate)?{id:value.id,name,plate:value.plate}:undefined
 }
 export function readAsk(text:string):Ask|undefined{
-  const ask=parse(text),world=readWorld(ask?.world)
+  const ask=parse(text)
   if(ask?.is==='chat'&&typeof ask.text==='string'){const text=cleanTalk(ask.text);return text?{is:'chat',text}:undefined}
+  if(ask?.is==='world'){const world=readParts(ask.world);return Object.keys(world).length?{is:'world',world}:undefined}
+  const world=readWorld(ask?.world)
   if(!ask||!world)return
-  if(ask.is==='world')return {is:'world',world}
   const name=typeof ask.name==='string'&&cleanName(ask.name)
   if(ask.is==='hello'&&name&&isPlate(ask.plate)&&isCode(ask.key))return {is:'hello',name,plate:ask.plate,key:ask.key,world}
 }
@@ -108,7 +118,7 @@ export function readNews(text:string):News|undefined{
   const news=parse(text)
   if(!news)return
   const world=readWorld(news.world),player=readPlayer(news)
-  if(news.is==='world'&&world)return {is:'world',world}
+  if(news.is==='world')return {is:'world',world:readParts(news.world)}
   if(news.is==='leave'&&isId(news.id))return {is:'leave',id:news.id}
   if(news.is==='chat'&&isId(news.id)&&typeof news.text==='string')return {is:'chat',id:news.id,text:cleanTalk(news.text)}
   if(news.is==='join'&&player)return {is:'join',...player}

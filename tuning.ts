@@ -1,8 +1,10 @@
+import {put} from './i18n.js'
 import {tune} from './pro.js'
 import {sledTune} from './sledding.js'
 
 // Sliders for trying out the pro handling and the snowmobiles while driving, behind the J key. The values are kept in this browser; Copy
-// gives them as text, to be made the defaults in pro.ts and sledding.ts.
+// gives them as text, to be made the defaults in pro.ts and sledding.ts. Online all players share them (`tuned`, `retune`), by their order here:
+// a new one goes to the end, and TUNES in server/protocol.ts counts them.
 const sliders:Record<keyof typeof tune|keyof typeof sledTune,readonly [label:string,from:number,to:number]>={
   turning:['Turning inertia',30,300],
   snap:['Snapback',20,300],
@@ -33,7 +35,7 @@ Object.assign(all,saved);spread()
 
 const panel=document.createElement('form'),head=document.createElement('p'),copy=document.createElement('button'),reset=document.createElement('button')
 panel.id='tuner';panel.hidden=true
-head.textContent='Pro handling and snowmobiles. J hides this.'
+put(head,'tuningNote')
 copy.type=reset.type='button';copy.textContent='Copy values';reset.textContent='Reset'
 const rows=names.map(name=>{
   const [label,min,max]=sliders[name],row=document.createElement('label'),range=document.createElement('input'),out=document.createElement('output')
@@ -47,6 +49,13 @@ const rows=names.map(name=>{
 })
 copy.onclick=()=>navigator.clipboard.writeText(JSON.stringify(all)).then(()=>{copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy values',1500)})
 reset.onclick=()=>{Object.assign(all,factory);spread();localStorage.removeItem(key);for(const {show} of rows)show()}
-panel.append(head,...rows.map(r=>r.row),copy,reset)
+const close=document.createElement('button')
+close.type='button';put(close,'close');close.onclick=()=>{panel.hidden=true}
+/** The numbers of the panel, in per cent. */
+export const tuned=()=>names.map(name=>Math.round(all[name]*100))
+/** Sets them all, for now only: what the player chose stays kept. */
+export function retune(values:readonly number[]){names.forEach((name,i)=>{all[name]=values[i]/100});spread();for(const {show} of rows)show()}
+panel.append(head,...rows.map(r=>r.row),copy,reset,close)
 document.getElementById('hud')!.append(panel)
-document.getElementById('tuning')!.onclick=()=>{panel.hidden=!panel.hidden}
+/** Shows the panel or puts it away. */
+export function turnTuner(on=panel.hidden){panel.hidden=!on}

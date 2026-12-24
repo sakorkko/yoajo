@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {diffuseColor,materialEmissive,materialOpacity,positionWorld,renderGroup,smoothstep,uniform,vec3} from 'three/tsl'
+import {diffuseColor,materialEmissive,materialOpacity,mix,positionWorld,renderGroup,smoothstep,uniform,vec3} from 'three/tsl'
 import {filming,onward} from './timelapse.js'
 import {noiseAt} from './weather.js'
 
@@ -20,8 +20,10 @@ export let clock=HOURS[time]
 export const daylight=uniform(1-share.night).setGroup(renderGroup)
 /** 1 at night, less in the evening and 0 by day: how much of a lamp or a glow is left to see. */
 export const night=uniform(1).setGroup(renderGroup)
-/** The other half of `daylight`: multiply by it what a shader gives off to look moonlit. */
-export const moonlight=daylight.oneMinus()
+/** The night is pitch black but for lamps, stars and northern lights: how much is left of a moonlit night's light. */
+export const DIM=.015
+/** That much at night and 0 by day: multiply by it what a shader gives off to look moonlit. */
+export const moonlight=daylight.oneMinus().mul(DIM)
 /** The daylight that reaches Lambert materials, the trees, from the whole sky; three.js gives them none from the environment. */
 export const skylight=uniform(new T.Color(0)).setGroup(renderGroup)
 export function setTime(to:Time){
@@ -59,7 +61,8 @@ export const burning=(order:T.Node<'float'>=noiseAt(positionWorld.xz.div(23)))=>
 export function fade(material:T.Material,level:T.Node<'float'>=night){
   const m=material as T.MeshStandardNodeMaterial
   if(m.userData.fades)return
-  if(m.blending===T.AdditiveBlending)m.opacityNode=level.mul(m.opacityNode as T.Node<'float'>|null??materialOpacity)
+  // On the black of the night the faint rim of a glow would show as an edge, so it thins out sooner.
+  if(m.blending===T.AdditiveBlending)m.opacityNode=level.mul(m.opacityNode as T.Node<'float'>|null??materialOpacity).mul(mix(diffuseColor.a,1,daylight))
   else if(m.type.startsWith('MeshLambert'))m.emissiveNode=diffuseColor.rgb.mul(skylight)
   else if(m.emissiveNode||m.emissive?.getHex())m.emissiveNode=vec3(m.emissiveNode as T.Node<'vec3'>|null??materialEmissive).mul(level)
   else return

@@ -1,4 +1,4 @@
-# An old tipping farm trailer with weathered orange sides, 5 m long, on one axle and its drawbar's leg. Z-up metres, origin on the ground in the middle, the drawbar towards +Y.
+# An old tipping farm trailer with weathered orange sides, 5 m long, without its wheels and leg. Z-up metres, origin on the ground in the middle, the drawbar towards +Y.
 def orange(m) = m | mat("orange", color=(0.50,0.155,0.05), roughness=0.75) | smooth(30)
 def faded(m) = m | mat("orange_faded", color=(0.55,0.24,0.11), roughness=0.85) | smooth(30)
 def rust(m) = m | mat("rust", color=(0.20,0.085,0.05), roughness=0.92) | smooth(30)
@@ -13,9 +13,7 @@ floor = mat(box(2.24,4.6,0.06,at=(0,0,0.965)),"planks_floor",color=(0.25,0.19,0.
 stakes = rust(union([both(ends(box(0.08,0.08,0.95,at=(1.15,2.33,1.38)))), both(ends(box(0.055,0.09,0.90,at=(1.165,0.78,1.36)))), ends(box(0.09,0.055,0.90,at=[(-0.4,2.36,1.36),(0.4,2.36,1.36)]))]))
 # The tailgate's hinges and latches.
 latches = rust(union([both(box(0.05,0.10,0.05,at=[(1.17,-2.20,1.32),(1.17,-2.20,1.70)])), both(cyl(0.018,0.16,segs=8,at=[(1.19,-2.26,1.32),(1.19,-2.26,1.70)])), cyl(0.028,0.22,axis=x,segs=8,at=[(-0.8,-2.36,1.78),(0,-2.36,1.78),(0.8,-2.36,1.78)])]))
-chassis = rust(union([box(0.10,5.0,0.16,at=[(-0.45,0.2,0.84),(0.45,0.2,0.84)]), box(2.2,0.07,0.09,at=[(0,-2.1,0.89),(0,-1.2,0.89),(0,0.5,0.89),(0,1.4,0.89),(0,2.2,0.89)]), tube([(-0.45,2.6,0.84),(0,3.62,0.62)],r=0.055,segs=8), tube([(0.45,2.6,0.84),(0,3.62,0.62)],r=0.055,segs=8), torus(0.065,0.026,segs=14,rings=6,at=(0,3.70,0.62)), box(0.07,0.07,0.62,at=(0,3.4,0.33)), box(0.24,0.20,0.03,at=(0,3.4,0.015)), box(2.0,0.11,0.11,at=(0,-0.35,0.5)), box(0.12,0.5,0.32,at=[(-0.45,-0.35,0.66),(0.45,-0.35,0.66)]), cyl(0.07,0.75,segs=12,at=(0,0.45,0.62),rot=(-32,0,0))]))
-_tyre = revolve([(0.25,-0.13),(0.28,-0.15),(0.40,-0.155),(0.455,-0.12),(0.47,0),(0.455,0.12),(0.40,0.155),(0.28,0.15),(0.25,0.13),(0.25,-0.13)],segs=26) | rot(0,90,0)
-_ribs = union([torus(0.462,0.014,segs=26,rings=4) | rot(0,90,0) | move(k*0.055,0,0) for k in [-1,0,1]])
-tyres = tyre(both(_tyre | add(_ribs) | move(1.02,-0.35,0.48)))
-hubs = orange(both(revolve([(0,0.10),(0.06,0.10),(0.07,0.05),(0.19,0.03),(0.235,0.13),(0.26,0.14),(0.26,-0.12),(0,-0.12)],segs=22) | rot(0,90,0) | move(1.02,-0.35,0.48)))
+chassis = rust(union([box(0.10,5.0,0.16,at=[(-0.45,0.2,0.84),(0.45,0.2,0.84)]), box(2.2,0.07,0.09,at=[(0,-2.1,0.89),(0,-1.2,0.89),(0,0.5,0.89),(0,1.4,0.89),(0,2.2,0.89)]), tube([(-0.45,2.6,0.84),(0,3.62,0.62)],r=0.055,segs=8), tube([(0.45,2.6,0.84),(0,3.62,0.62)],r=0.055,segs=8), torus(0.065,0.026,segs=14,rings=6,at=(0,3.70,0.62)), box(2.0,0.11,0.11,at=(0,-0.35,0.5)), box(0.12,0.5,0.32,at=[(-0.45,-0.35,0.66),(0.45,-0.35,0.66)]), cyl(0.07,0.75,segs=12,at=(0,0.45,0.62),rot=(-32,0,0))]))
 reflectors = mat(both(cyl(0.04,0.012,axis=y,segs=12,at=(0.98,-2.345,1.30))),"reflector",color=(0.5,0.02,0.02),roughness=0.25)
+lit = mat(both(box(0.16,0.03,0.09,at=(0.80,-2.36,1.10))),"tailglow",color=(0.7,0.03,0.04),roughness=0.2)
+lens = mat(both(box(0.22,0.03,0.13,at=(0.80,-2.35,1.10))),"lens",color=(0.4,0.02,0.02),roughness=0.3)

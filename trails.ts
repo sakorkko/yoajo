@@ -11,7 +11,7 @@ import {carOffset,type Walker} from './walking.js'
 
 // Tracks: where loose snow lies deep all that touches the ground presses it down (snowpack.ts), and on packed roads and the river
 // ice they are marks, like those of skidding tyres on any other ground. main.ts
-// calls `update` once a frame after moving the player, with the handbrake in `hand`. As the season turns they fade, and the other one starts clean. Every mark is a ground-hugging quad in one ring buffer, so the oldest go first;
+// calls `update` once a frame after moving the player, with the handbrake in `hand` and the wheels of what is `towed`. As the season turns they fade, and the other one starts clean. Every mark is a ground-hugging quad in one ring buffer, so the oldest go first;
 // they fade with age, unlit and multiplied over whatever lights the snow, so they add no light to the scene.
 const N=16384,STEP=.5,LIFT=.03
 // From how many metres of snow on it is pressed.
@@ -73,15 +73,58 @@ export function trails(scene:T.Scene){
     return Math.max(clamp((v.skid-.12)/.3)*clamp((speed-2)/4),hand?.8*clamp((speed-1)/3):0,clamp((wheelspin(v)-1.5)/5))
   }
 
-  // Where each contact last left a mark, and how far along its trail that was.
-  const last:({x:number,z:number,d:number,left:number}|undefined)[]=[]
-  let belly:{x:number,z:number,left:number}|undefined,ride:Ride|undefined,stride=0,side=1,cold=winter
+  let stride=0,side=1,cold=winter
+  function ways(){
+    // Where each contact last left a mark, and how far along its trail that was.
+    const last:({x:number,z:number,d:number,left:number}|undefined)[]=[]
+    let belly:{x:number,z:number,left:number}|undefined,ride:Ride|undefined
+    /** `deep` presses only loose snow and leaves out the marks. */
+    return (v:Vehicle,contacts:Contact[],hand=false,towed:Contact[]=[],deep=false)=>{
+      if(cold!==winter)return
+      if(ride!==v.ride){ride=v.ride;last.length=0}
+      const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos,sliding=skid(v,hand)
+      // How much snow is left under it, and under its belly, which lies `clear` metres higher.
+      const left=Math.max(.03,p.y-groundHeight(p.x,p.z,p.y)),clear=v.ride.skis?.16:.2
+      if(contacts.length&&!v.airborne&&fallen(p.x,p.z,p.y)>left+clear){
+        const wide=2*Math.max(...contacts.map(([x,,width])=>Math.abs(x)+width/2)),{nose,tail}=v.ride.box,fore=nose-wide/2,aft=tail-wide/2
+        if(belly&&Math.hypot(p.x-belly.x,p.z-belly.z)<8)press(belly.x,belly.z,p.x,p.z,wide,left+clear,SMOOTH,0,belly.left)
+        // Where it is set down or lands, all its length sinks in.
+        else press(p.x-s*aft,p.z+c*aft,p.x+s*fore,p.z-c*fore,wide,left+clear)
+        belly={x:p.x,z:p.z,left:left+clear}
+      }else belly=undefined
+      last.length=Math.min(last.length,contacts.length+towed.length)
+      ;[...contacts,...towed].forEach(([lx,lz,width,type],i)=>{
+        const x=p.x+lx*c-lz*s,z=p.z+lx*s+lz*c
+        // A wheelie lifts the front contacts off the ground.
+        const track=v.airborne||lz<0&&v.lift>.3?0:packed(x,z,p.y)
+        const strength=track||(lz>0&&i<contacts.length?sliding*(winter?.5:onGravel(x,z)?.45:cover(x,z,p.y)==='grass'?.55:.85):0)
+        const t=last[i],gap=t?Math.hypot(x-t.x,z-t.z):Infinity
+        if(track&&fallen(x,z,p.y)>DEEP){
+          if(gap>8)last[i]={x,z,d:0,left}
+          else{
+            press(t!.x,t!.z,x,z,Math.max(.17,width),left,type===TRACK?LUGS:type===TYRE?TREAD:SMOOTH,t!.d,t!.left)
+            if(gap>.05){t!.x=x;t!.z=z;t!.left=left;t!.d=(t!.d+gap)%(PITCH*1000)}
+          }
+          return
+        }
+        if(!strength||deep)last[i]=undefined
+        else if(gap>8)last[i]={x,z,d:0,left}
+        else if(gap>=STEP){
+          lay(t!.x,t!.z,x,z,p.y,width,track?type:SKID,strength,t!.d,t!.d+gap)
+          t!.x=x;t!.z=z;t!.d=(t!.d+gap)%(PITCH*1000)
+        }
+      })
+    }
+  }
+  const own=ways()
   return {
-    update(v:Vehicle,contacts:Contact[],w:Walker,hand:boolean){
+    /** The tracks of another vehicle, to be called with it whenever it has moved. */
+    ways,
+    update(v:Vehicle,contacts:Contact[],w:Walker,hand:boolean,towed:Contact[]=[]){
       if(cold!==winter){
         shown.value=cold?snow.value:1-snow.value
         if(shown.value)return
-        shown.value=1;cold=winter;next=mesh.count=last.length=0
+        shown.value=1;cold=winter;next=mesh.count=0
       }
       if(w.active){
         const strength=w.grounded?packed(w.pos.x,w.pos.z,w.pos.y):0
@@ -98,38 +141,7 @@ export function trails(scene:T.Scene){
         }
         return
       }
-      if(ride!==v.ride){ride=v.ride;last.length=0}
-      const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos,sliding=skid(v,hand)
-      // How much snow is left under it, and under its belly, which lies `clear` metres higher.
-      const left=Math.max(.03,p.y-groundHeight(p.x,p.z,p.y)),clear=v.ride.skis?.16:.2
-      if(contacts.length&&!v.airborne&&fallen(p.x,p.z,p.y)>left+clear){
-        const wide=2*Math.max(...contacts.map(([x,,width])=>Math.abs(x)+width/2)),{nose,tail}=v.ride.box,fore=nose-wide/2,aft=tail-wide/2
-        if(belly&&Math.hypot(p.x-belly.x,p.z-belly.z)<8)press(belly.x,belly.z,p.x,p.z,wide,left+clear,SMOOTH,0,belly.left)
-        // Where it is set down or lands, all its length sinks in.
-        else press(p.x-s*aft,p.z+c*aft,p.x+s*fore,p.z-c*fore,wide,left+clear)
-        belly={x:p.x,z:p.z,left:left+clear}
-      }else belly=undefined
-      contacts.forEach(([lx,lz,width,type],i)=>{
-        const x=p.x+lx*c-lz*s,z=p.z+lx*s+lz*c
-        // A wheelie lifts the front contacts off the ground.
-        const track=v.airborne||lz<0&&v.lift>.3?0:packed(x,z,p.y)
-        const strength=track||(lz>0?sliding*(winter?.5:onGravel(x,z)?.45:cover(x,z,p.y)==='grass'?.55:.85):0)
-        const t=last[i],gap=t?Math.hypot(x-t.x,z-t.z):Infinity
-        if(track&&fallen(x,z,p.y)>DEEP){
-          if(gap>8)last[i]={x,z,d:0,left}
-          else{
-            press(t!.x,t!.z,x,z,Math.max(.17,width),left,type===TRACK?LUGS:type===TYRE?TREAD:SMOOTH,t!.d,t!.left)
-            if(gap>.05){t!.x=x;t!.z=z;t!.left=left;t!.d=(t!.d+gap)%(PITCH*1000)}
-          }
-          return
-        }
-        if(!strength)last[i]=undefined
-        else if(gap>8)last[i]={x,z,d:0,left}
-        else if(gap>=STEP){
-          lay(t!.x,t!.z,x,z,p.y,width,track?type:SKID,strength,t!.d,t!.d+gap)
-          t!.x=x;t!.z=z;t!.d=(t!.d+gap)%(PITCH*1000)
-        }
-      })
+      own(v,contacts,hand,towed)
     }
   }
 }

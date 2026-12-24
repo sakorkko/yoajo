@@ -1,8 +1,8 @@
 import {expect,test} from 'vitest'
-import {LONGEST,SIZE,TALK,cleanName,isCode,randomCode,readAsk,readNews,readPose,writePose,type Pose,type World} from './server/protocol.js'
+import {LONGEST,SIZE,TALK,TUNES,cleanName,isCode,randomCode,readAsk,readNews,readPose,writePose,type Pose,type World} from './server/protocol.js'
 
 const pose:Pose={t:123456,ride:'lynx',paint:0xcc0a0c,x:7480.25,y:612.5,z:21900.75,angle:-3.1,pitch:.25,roll:-.12,speed:-4.5,steer:-.5,lean:1,rpm:.75,lift:0,sink:.4,mounted:true,brake:false,gas:true,hand:false,shift:false,horn:true,aloft:false,broken:false}
-const world:World={winter:true,autumn:false,deep:false,time:'evening',weather:'blizzard'}
+const world:World={season:'autumn',deep:false,time:'evening',weather:'blizzard',tune:Array(TUNES).fill(100)}
 
 test('a pose comes through as it was sent',()=>{
   const bytes=writePose(pose)
@@ -26,6 +26,12 @@ test('messages are read only in their own form',()=>{
   for(const bad of ['','null','[]','{"is":"hello"}',JSON.stringify({...hello,key:'x'}),JSON.stringify({...hello,name:5}),JSON.stringify({...hello,name:' \u202e'}),...['','hök-123','HÖK-1234','<b>-1',7].map(plate=>JSON.stringify({...hello,plate})),JSON.stringify({...hello,world:{...world,weather:'lava'}}),JSON.stringify({...hello,name:'x'.repeat(LONGEST)})])expect(readAsk(bad)).toBeUndefined()
   expect(readNews(JSON.stringify({is:'welcome',id:2,world,players:[{id:1,name:'A',plate:'AÖK-100'},{id:99,name:'B',plate:'AÖK-100'},{id:3,name:'C'},null]}))).toEqual({is:'welcome',id:2,world,players:[{id:1,name:'A',plate:'AÖK-100'}]})
   expect(readNews(JSON.stringify({is:'join',id:9,name:'A',plate:'AÖK-100'}))).toBeUndefined()
+})
+test('a change of the world names only what changes, and no number of the handling is out of bounds',()=>{
+  const read=(world:unknown)=>readAsk(JSON.stringify({is:'world',world})),tune=[...world.tune.slice(1),120]
+  expect(read({tune})).toEqual({is:'world',world:{tune}})
+  expect(read({deep:true,weather:'lava'})).toEqual({is:'world',world:{deep:true}})
+  for(const bad of [[],tune.slice(1),[...tune.slice(1),301],[...tune.slice(1),1.5],[...tune.slice(1),null]])expect(read({tune:bad})).toBeUndefined()
 })
 test('what is said is one line that is not too long, and nothing empty is said',()=>{
   expect(readAsk(JSON.stringify({is:'chat',text:' Moi\n\u202e kaikki '}))).toEqual({is:'chat',text:'Moi kaikki'})

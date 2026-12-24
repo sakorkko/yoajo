@@ -1,0 +1,18 @@
+# uses parts/car.sculta parts/trailer.sculta
+# A boat trailer for a rowing boat 4.6 m long, whose keel lies 470 mm up on rollers with the bow against a winch post.
+wheelY = -550
+frame = galv(both(tube([(80, 2560, 398), (520, 900, 398), (520, -1950, 398)], r=36, segs=8)) | add(box(1040, 60, 60, at=[(0, 900, 398), (0, -300, 398), (0, -1700, 398)])))
+keel = galv(box(80, 3000, 60, at=(0, 950, 398)))
+rollers = rubber(cyl(38, 150, axis=x, segs=12, at=[(0, 1500, 460), (0, 300, 460), (0, -1000, 460), (0, -1800, 460)]))
+# Carpeted bunks under the bilges.
+bunks = both(ply(box(90, 1300, 40) | rot(0, -14, 0) | move(330, -700, 545)) | add(galv(box(40, 60, 150, at=[(330, -300, 465), (330, -1100, 465)]))))
+post = galv(box(70, 70, 640, at=(0, 2470, 720)) | add(tube([(0, 2120, 420), (0, 2450, 900)], r=20, segs=8)))
+winch = trim(cyl(55, 110, axis=x, segs=14, at=(0, 2470, 960)) | add(rubber(box(120, 70, 90, at=(0, 2400, 1060)))))
+# The straps over the boat.
+def over(y, w, h) = tube([(-560, y, 420), (-w, y, h), (w, y, h), (560, y, 420)], r=9, segs=6)
+straps = mat(over(-1350, 745, 1010) | add(over(700, 700, 1010)), "strap", color=(.75, .2, .02), roughness=.8)
+beam = axle(wheelY)
+pole = coupling(3000)
+wheelGuards = guards(wheelY)
+rear = lamps(-1980)
+lit = glow(-1980)

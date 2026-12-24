@@ -4,6 +4,7 @@ import {nearest,type Vehicle} from './driving.js'
 import {GHOST_STEP,createGhostMesh,createRecorder,decodeGhost,encodeGhost,formatSplit,keysAt,motionAt,sampleGhost,type Pose,type SavedGhost} from './ghost.js'
 import {body as felt} from './pro.js'
 import {coast,type Input} from './rides.js'
+import {score} from './results.js'
 import {hold,type RunPanel} from './runPanel.js'
 import {roads} from './roads.js'
 import {paint} from './stage.js'
@@ -300,7 +301,7 @@ export function trials(scene:T.Scene,panel:RunPanel,begin:(x:number,z:number,rev
         done=true;activeGate.group.visible=previewGate.group.visible=ghost.mesh.visible=turnChevrons.visible=false;splitEl.hidden=true
         const old=best(watched),record=!replay&&(!old||time<old)
         if(replay){rolling=true;time=old}
-        else card.snap(el('world') as HTMLCanvasElement)
+        else{card.snap(el('world') as HTMLCanvasElement);score(route.slug,time)}
         share.hidden=replay
         if(record){
           const beaten=localStorage.getItem(ghostKey())

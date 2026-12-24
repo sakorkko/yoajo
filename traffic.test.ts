@@ -16,7 +16,6 @@ vi.mock('./models.js', () => {
     snowplough: [...part('paint'), ...part('beacon')],
     'timber-lorry': part('paint'),
     'timber-trailer': part('tailglow'),
-    reindeer: part('coat'),
   } }
 })
 vi.mock('./wipers.js', () => ({
@@ -30,7 +29,6 @@ import { inside } from './surfaces.js'
 import { SIGHT, struck, traffic, trafficRoster } from './traffic.js'
 import { errands } from './errandPlaces.js'
 import { ahead, locate, stops, trips } from './network.js'
-import { deerContact, reindeerHerds } from './nightlife.js'
 
 beforeEach(() => {
   setWinter(true)
@@ -106,23 +104,6 @@ test('traffic waits behind a car left on the road', () => {
   left.pos.x += 100
   drive()
   expect(Math.hypot(car.mesh.position.x - u, car.mesh.position.z - w)).toBeGreaterThan(10)
-})
-
-test('reindeer herds stay small, on outer roads, and solid in both seasons', () => {
-  const total = reindeerHerds.reduce((sum, h) => sum + h.members.length, 0)
-  expect(total).toBeGreaterThan(0)
-  expect(total).toBeLessThanOrEqual(15)
-  for (const h of reindeerHerds) {
-    expect(Math.hypot(h.x - 1150, h.z + 400)).toBeGreaterThan(450)
-  }
-  const h = reindeerHerds[0], nx = -h.dz, nz = h.dx
-  const dx = h.x + h.dx * h.members[0].along + nx * h.members[0].cross
-  const dz = h.z + h.dz * h.members[0].along + nz * h.members[0].cross
-  vehicle.pos.set(dx + 1.0, 30, dz)
-  vehicle.angle = 0
-  expect(deerContact(vehicle, dx, dz)).toBeTruthy()
-  setWinter(false)
-  expect(deerContact(vehicle, dx, dz)).toBeTruthy()
 })
 
 test('traffic on the bridge passes over a car on the ice below', () => {

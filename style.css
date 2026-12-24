@@ -64,7 +64,7 @@ kbd{display:inline-block;font:800 1.2rem Nunito;border-radius:.8rem;background:v
 .arriving #hud{opacity:.002}.arriving #thumbs{opacity:0}
 body:has(#map[open]) #hud{opacity:0}
 #hud.off,#hud.posing{background:none}
-#hud.posing>:not(#fps),#hud.off>*{visibility:hidden}
+#hud.posing>:not(#fps),#hud.off>:not(#tuner){visibility:hidden}
 #top{position:absolute;top:var(--t);left:0;right:0;width:fit-content;margin:auto;display:flex;align-items:center;justify-content:center;gap:var(--gap);max-width:calc(100% - var(--l) - var(--r));white-space:nowrap}
 #pause,#trial:not(.done){position:relative;height:5.4rem;border-radius:2.7rem;background:var(--glass);box-shadow:var(--shade)}
 #pause{display:flex;align-items:center;gap:1.2rem;padding:0 2.4rem .5rem}
@@ -93,8 +93,8 @@ body #pause.walking{padding-bottom:0}.walking :is(#pace,#revs){display:none}
 #legend kbd{justify-self:start;padding:.2rem .7rem}
 #hud:has(#legend:not([hidden])) #prompt{display:none}
 #moment{position:absolute;bottom:var(--b);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:var(--gap);white-space:nowrap}
-#hint,#moment button{display:flex;align-items:center;gap:.8rem;height:4.6rem;padding:0 2rem 0 1.2rem;border-radius:2.3rem;background:var(--glass);box-shadow:var(--shade);font-weight:700}
-.touch #free{padding-left:2rem}
+#hint,#fine,#moment button{display:flex;align-items:center;gap:.8rem;height:4.6rem;padding:0 2rem 0 1.2rem;border-radius:2.3rem;background:var(--glass);box-shadow:var(--shade);font-weight:700}
+.touch :is(#free,#tow),#fine{padding-left:2rem}
 #prompt{display:flex;align-items:center;gap:.6rem;text-shadow:0 1px .4rem #000}#prompt kbd{margin-left:1.2rem;background:#1b1e2ac0}#prompt kbd+kbd{margin-left:-.2rem}
 body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gear,kbd){display:none}
 .touch #gps{top:var(--t);bottom:auto;width:9.2rem;height:9.2rem;border-radius:2.2rem}.touch #gps::before{border-radius:2.2rem}
@@ -285,9 +285,9 @@ details>:not(summary){padding:0 .6rem 1rem;font-size:1.3rem;color:var(--dim)}
 #news h3{margin:1.2rem 0 .2rem;font-size:1.4rem;color:white}#news h3:first-child{margin-top:0}
 #news ul{margin:0;padding-left:1.8rem}
 footer{line-height:1.7}
-#shots .panel{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
-#shots .panel button{overflow:hidden;border-radius:.4rem;background:none}
-#shots .panel img,#shot img{display:block;width:100%;pointer-events:none}
+#shots div{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+#shots div button{overflow:hidden;border-radius:.4rem;background:none}
+#shots div img,#shot img{display:block;width:100%;pointer-events:none}
 #shot{inset:0;width:max-content;height:max-content;max-width:none;margin:auto;padding:0;border:0;background:none;color:white}
 #shot::backdrop{background:#080a14d9}
 #shot img{width:min(76.8rem,100vw - 2.8rem,(100dvh - 10rem)*1.38);border:.5rem solid #e9ebe6;border-radius:.4rem}
@@ -319,6 +319,8 @@ footer{line-height:1.7}
  #ride{display:grid;grid-template-columns:13.2rem minmax(0,1fr);align-items:center;padding:.6rem 1rem .6rem .6rem;background:var(--soft)}#tune{width:100%}.name h2{font-size:1.7rem}
  #dock{background:var(--soft)}
  #cards>.panel{overflow:visible}
+ /* An open list is longer than the screen, and snapping would pull a short swipe back to where it began. */
+ #sheet:has(#cards>.panel:not([hidden])){scroll-snap-type:none}
  #map:not([open]) #sheet{transform:translateY(100%)}
  @starting-style{#map[open] #sheet{transform:translateY(100%)}}
 }

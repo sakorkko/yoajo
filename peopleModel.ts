@@ -306,9 +306,9 @@ export function addPeople(scene:T.Scene,sled:{geometry:T.BufferGeometry,material
   }
   return {
     crossing:town.crossing,
-    update(dt:number,v:Vehicle,focus:T.Vector3,foot:T.Vector3|undefined,cars:readonly Passing[]){
+    update(dt:number,v:Vehicle,focus:T.Vector3,foot:T.Vector3|undefined,cars:readonly Passing[],police:readonly Vehicle[]=[]){
       now+=dt
-      town.step(dt,v,focus,foot,cars)
+      town.step(dt,v,focus,foot,cars,police)
       lampDir.value.set(Math.sin(v.angle),0,-Math.cos(v.angle))
       lampAt.value.copy(v.pos).addScaledVector(lampDir.value,1.5).setY(v.pos.y+.8)
       const crowds=[inWinter,inSummer,dogs]

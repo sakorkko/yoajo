@@ -4,6 +4,7 @@ import {errands} from './errandPlaces.js'
 import {begin,due,EGGS,step,suits,type Errand,type Lost,type Run,type Seen} from './errands.js'
 import {lang,put,type Key} from './i18n.js'
 import type {RideModel} from './rideModel.js'
+import {score} from './results.js'
 import type {GarageName,Input,RideName} from './rides.js'
 import {hold,type RunPanel} from './runPanel.js'
 import {mode,whenPicked} from './saves.js'
@@ -126,12 +127,12 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
   el('errandStart').onclick=()=>{const next=open();if(next)start(next)}
   whenPicked(menu)
 
-  function finish({errand}:Run,end:'won'|Lost){
+  function finish({errand,time:took}:Run,end:'won'|Lost){
     state='over';time=0;won=end==='won'
     release();panel.counting(1)
     panel.nav.hidden=panel.bar.hidden=true;panel.note.hidden=false;put(panel.line,'plain','')
     put(panel.note,end==='won'?`${errand.id}:won`:reason(errand,end))
-    if(won){find(errand.id);menu()}
+    if(won){if(errand.seconds)score(errand.id,took);find(errand.id);menu()}
   }
   /** Where the arrow points, which the radar shows too. */
   function target(from:{x:number,z:number}):{x:number,z:number}|undefined{

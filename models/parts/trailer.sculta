@@ -1,0 +1,15 @@
+# The frame that the light car trailers share, in millimetres, for models that use parts/car.sculta too. The coupling is at y = 2330 unless moved, 410 up.
+def galv(m) = m | mat("galv", color=(.5, .53, .55), metallic=.65, roughness=.42) | smooth(30)
+def ply(m) = m | mat("plywood", color=(.13, .085, .055), roughness=.85)
+# The V of the drawbar from a bed whose front edge is at y0, and the coupling at y1 with its handle, safety cable and plug lead.
+def vee(y0, y1) = galv(both(tube([(500, y0 - 640, 398), (60, y1 - 430, 398)], r=34)))
+def coupling(y1) = galv(box(130, 420, 70, at=(0, y1 - 350, 405))) \
+  | add(trim(box(84, 210, 70, at=(0, y1 - 100, 420)) | bevel(all, 22, 1) | add(sphere(48, segs=12, rings=8, at=(0, y1, 412))))) \
+  | add(chrome(tube([(0, y1 - 130, 455), (0, y1 - 180, 520), (0, y1 - 270, 530)], r=11))) \
+  | add(rubber(tube([(40, y1 - 210, 445), (80, y1 - 110, 385), (50, y1 - 30, 330), (-40, y1 - 150, 340), (-30, y1 - 430, 370)], r=8)))
+# The beam that carries the wheels, which trailerModel.ts turns by themselves, and the guards over them.
+def axle(y) = trim(box(1400, 80, 80, at=(0, y, 330)) | add(both(box(60, 300, 60, at=(560, y + 110, 350)))))
+def guards(y) = trim(both(pipe(322, 312, 190, segs=20) | rot(0, 90, 0) | intersect(box(400, 660, 320, at=(0, 0, 200))) | move(765, y, 292)))
+# The lamps on a bar across the tail; `glow` is what lights when a car pulls it.
+def lamps(y) = galv(box(1340, 30, 110, at=(0, y, 385))) | add(red(both(box(200, 36, 90, at=(550, y - 30, 385))))) | add(amber(both(box(60, 8, 80, at=(610, y - 51, 385))))) | add(white(box(430, 8, 100, at=(0, y - 19, 385))))
+def glow(y) = tailglow(both(box(118, 6, 72, at=(512, y - 50, 385))))

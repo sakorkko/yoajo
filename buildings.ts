@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {materialColor} from 'three/tsl'
 import town,{type Building} from './town.js'
 import {altitude} from './elevation.js'
+import {breathe} from './pace.js'
 import {drop} from './levels.js'
 import {night} from './daytime.js'
 import {buildingLights} from './lights.js'
@@ -348,7 +349,7 @@ function postsOf({edges,port}:Plan){
 
 type Vec=[number,number,number]
 // Each mesh covers one material in one city block so frustum and shadow passes can cull it.
-export function addBuildings(scene:T.Scene,models:typeof loaded){
+export async function addBuildings(scene:T.Scene,models:typeof loaded){
   chimneys.length=0
   const signs=[...new Set(buildings.map(([,name])=>name).filter(name=>name&&!modelAt.has(name)))]
   const maps=pictures(signs),chunks=new Map<string,typeof chunk>(),cells=new Map<string,typeof cell>()
@@ -382,6 +383,7 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
   const lampUV=Array<number[]>(4).fill([.006,.994])
   const solids=new Map<string,{material:T.Material,parts:Part[]}>(),place=new T.Object3D()
   for(const building of buildings){
+    await breathe()
     const [,name,raw]=building,model=modelAt.get(name)
     if(model){
       const [[x,z],[u,v]]=raw
@@ -939,6 +941,7 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
     group.add(mesh)
   }
   for(const [key,{flat,far,shell:s,panes:w}] of chunks){
+    await breathe()
     const walls=new T.BufferGeometry(),windows=new T.BufferGeometry()
     for(const [to,{p,n,index}] of [[walls,s],[windows,w]] as const){
       to.setAttribute('position',floats(p,3)).setAttribute('normal',new T.BufferAttribute(new Int8Array(n),4,true)).setIndex(index)

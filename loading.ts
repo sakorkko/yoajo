@@ -9,8 +9,8 @@ import {createPace,trySpeed,type Times} from './pace.js'
 import {large,phone} from './phone.js'
 import {openMap} from './startMap.js'
 
-const COMPUTER={downloading:6000,surveying:3000,planting:1500,paving:100,placing:2000,adding:600,warming:5000,drawing:2500}
-const PHONE:typeof COMPUTER={downloading:7000,surveying:4000,planting:2000,paving:100,placing:2500,adding:800,warming:9000,drawing:4000}
+const COMPUTER={downloading:6000,surveying:5500,planting:1800,paving:100,placing:2500,adding:600,warming:5500,drawing:3000}
+const PHONE:typeof COMPUTER={downloading:7000,surveying:8000,planting:2800,paving:100,placing:4000,adding:800,warming:9000,drawing:4500}
 const screen=document.getElementById('loading')!,box=screen.firstElementChild!,bar=document.getElementById('bar')!,[step,percent]=document.getElementById('status')!.children as HTMLCollectionOf<HTMLElement>
 /** The steps, with the ms each takes on a first visit. A later visit goes by what this machine took the last time. */
 const USUAL=phone?PHONE:COMPUTER

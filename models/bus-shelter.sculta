@@ -1,5 +1,5 @@
 # uses parts/bus-shelter.sculta
 # Traditional Finnish wooden bus shelter, olive-sage (Kirkkokuja & Hakalantie).
-walls = _walls | mat("siding", color=(0.51,0.53,0.44), roughness=0.88)
-seams = _seams | mat("seam", color=(0.35,0.36,0.30), roughness=0.92)
-roof = _roof | mat("roof", color=(0.38,0.22,0.20), metallic=0.25, roughness=0.62)
+low = _low | mat("boards", color=(0.51,0.53,0.44), roughness=0.88)
+high = _high | mat("planks", color=(0.51,0.53,0.44), roughness=0.88)
+roof = _roof | mat("seam", color=(0.38,0.22,0.20), metallic=0.25, roughness=0.62)

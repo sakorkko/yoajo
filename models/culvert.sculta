@@ -1,7 +1,14 @@
-# One end of a concrete culvert in a bank, opening towards -Y, with stones round it. Origin at the pipe's mouth, at the water's level.
-def concrete(m) = m | mat("concrete", color=(0.55,0.54,0.51), roughness=0.95)
-def stone(m) = m | mat("stones", color=(0.42,0.41,0.39), roughness=0.97)
+# One end of a concrete culvert in a bank, opening towards -Y, with a pitching of broken stone round it. Origin at the pipe's mouth, at the water's level.
+def concrete(m) = m | mat("concrete", color=(0.50,0.49,0.46), roughness=0.95)
 def dark(m) = m | mat("dark", color=(0.03,0.035,0.04), roughness=0.9)
-pipe_end = concrete(pipe(0.62,0.5,1.2) | rot(90,0,0) | move(0,0.6,0.12))
-inside = dark(cyl(0.5,0.04,segs=20,axis=y,at=(0,0.5,0.12)))
-stones = stone([icosphere(r,at=(x,y,z)) | scale(1,0.8,0.75) for (x,y,z,r) in [(-0.95,0.5,0.1,0.42),(-1.6,0.7,0.0,0.5),(0.98,0.45,0.05,0.45),(1.65,0.75,0.05,0.48),(-0.6,0.75,0.95,0.36),(0.15,0.85,1.12,0.4),(0.8,0.8,0.85,0.38),(-1.2,0.9,0.7,0.36),(1.4,1.05,0.75,0.4)]])
+def rnd(i) = abs(sin(i*12.9898)*437.585)%1
+# A stone broken off a rock face: a block with its corners knocked off, lying any way.
+def stone(i,x,y,z,r) = box(r*(1.5+rnd(i)*0.6),r*(1.3+rnd(i+31)*0.5),r*(1.0+rnd(i+57)*0.4)) | bevel(all,r*0.34,1) | rot(rnd(i+3)*50-25,rnd(i+5)*50-25,rnd(i+7)*180) | move(x+rnd(i+11)*0.12-0.06,y+rnd(i+13)*0.12-0.06,z)
+pipe_end = concrete(pipe(0.63,0.5,1.2,segs=36) | rot(90,0,0) | move(0,0.6,0.12) | smooth(35))
+inside = dark(cyl(0.5,0.04,segs=24,axis=y,at=(0,0.75,0.12)))
+def beside(i) = stone(i,(0.98+(i//2%4)*0.46)*(1-2*(i%2)),0.28+(i//8)*0.26+(i//2%4)*0.05,-0.10+(i//8)*0.27,0.25+rnd(i+90)*0.09)
+def above(i) = stone(i+40,-1.55+(i%8)*0.44,0.72+(i//8)*0.24+abs(i%8-3.5)*0.03,0.80+(i//8)*0.2-abs(i%8-3.5)*0.075,0.21+rnd(i+70)*0.08)
+def tone(k,name,c) = mat(union([beside(i) for i in range(k,24,3)] + [above(i) for i in range(k,16,3)]),name,color=c,roughness=0.97)
+grey = tone(0,"rock_grey",(0.33,0.32,0.30))
+brown = tone(1,"rock_brown",(0.27,0.24,0.20))
+light = tone(2,"rock_pale",(0.42,0.41,0.38))

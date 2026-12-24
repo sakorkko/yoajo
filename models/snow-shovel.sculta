@@ -1,29 +1,23 @@
 # Snow shovel (lumilapio) and wide push-scoop (lumikola) leaning back against a wall on -Y. Z-up metres, ground at Z=0.
-def orange(m) = m | mat("orange", color=(0.76, 0.24, 0.07), roughness=0.58)
-def blue(m) = m | mat("blue", color=(0.18, 0.34, 0.56), roughness=0.52)
-def wood(m) = m | mat("wood", color=(0.64, 0.50, 0.33), roughness=0.78)
-def steel(m) = m | mat("steel", color=(0.50, 0.53, 0.56), metallic=0.68, roughness=0.40)
-def dark(m) = m | mat("dark", color=(0.08, 0.09, 0.10), roughness=0.75)
+def orange(m) = m | mat("orange", color=(0.68, 0.17, 0.035), roughness=0.5) | smooth(40)
+def blue(m) = m | mat("blue", color=(0.09, 0.20, 0.42), roughness=0.5) | smooth(40)
+def wood(m) = m | mat("wood", color=(0.55, 0.40, 0.24), roughness=0.78) | smooth(50)
+def steel(m) = m | mat("steel", color=(0.50, 0.53, 0.56), metallic=0.68, roughness=0.40) | smooth(40)
+def dark(m) = m | mat("dark", color=(0.05, 0.055, 0.06), roughness=0.75) | smooth(50)
 def side(poly, x0, x1) = extrude2d(poly, x0, x1) | rot(90, 0, 90)
+def back(m) = m | rot(12, 0, 0) | move(-0.44, 0.17, 0)
 
-# Left: lumilapio leaning back towards -Y at ~12 deg.
-shovelBlade = blue(box(0.38, 0.032, 0.34, at=(-0.44, 0.14, 0.17), rot=(12, 0, 0)))
-shovelLip = steel(box(0.385, 0.022, 0.032, at=(-0.44, 0.175, 0.016), rot=(12, 0, 0)))
-shovelShaft = wood(cyl(0.018, 1.00, segs=8, at=(-0.44, 0.025, 0.76), rot=(12, 0, 0)))
-shovelGrip = dark(box(0.11, 0.032, 0.032, at=(-0.44, -0.09, 1.30))
-  | add(box(0.026, 0.026, 0.085, at=[(-0.485, -0.082, 1.255), (-0.395, -0.082, 1.255)])))
+# Left: a pressed blade, hollow towards the front and ribbed, with a steel edge, on a wooden shaft with a D-shaped grip.
+shovelBlade = blue(back(loft([(0.02, [(-0.19, 0.01), (0, -0.025), (0.19, 0.01), (0.19, 0.02), (0, -0.014), (-0.19, 0.02)]), (0.30, [(-0.19, 0.022), (0, -0.025), (0.19, 0.022), (0.19, 0.032), (0, -0.014), (-0.19, 0.032)]), (0.37, [(-0.15, 0.01), (0, -0.022), (0.15, 0.01), (0.15, 0.02), (0, -0.011), (-0.15, 0.02)])])
+  | add(box(0.012, 0.012, 0.27, at=[(-0.12, 0.004, 0.17), (-0.06, -0.006, 0.17), (0.06, -0.006, 0.17), (0.12, 0.004, 0.17)])) | add(cyl(0.026, 0.16, segs=10, at=(0, -0.026, 0.33)))))
+shovelLip = steel(back(box(0.385, 0.02, 0.03, at=(0, 0.002, 0.015))))
+shovelShaft = wood(back(cyl(0.017, 0.95, segs=10, at=(0, -0.026, 0.80))))
+shovelGrip = dark(back(tube([(-0.008, -0.026, 1.24), (-0.055, -0.026, 1.31), (-0.055, -0.026, 1.37)], r=0.013, segs=8) | add(tube([(0.008, -0.026, 1.24), (0.055, -0.026, 1.31), (0.055, -0.026, 1.37)], r=0.013, segs=8)) | add(cyl(0.016, 0.135, segs=10, axis=x, at=(0, -0.026, 1.365)))))
 
-# Right: iconic Finnish lumikola push-scoop with curved tub and tubular U-handle.
-tub = orange(side([
-  (-0.22, 0.02), (0.30, 0.00), (0.32, 0.022), (-0.18, 0.048),
-  (-0.26, 0.16), (-0.28, 0.32), (-0.31, 0.31), (-0.29, 0.14)
-], -0.16, 0.58))
-tubSides = orange(side([
-  (-0.26, 0.04), (0.28, 0.015), (0.14, 0.13), (-0.29, 0.31)
-], -0.16, -0.135) | add(side([
-  (-0.26, 0.04), (0.28, 0.015), (0.14, 0.13), (-0.29, 0.31)
-], 0.555, 0.58)))
-kolaLip = steel(box(0.75, 0.035, 0.018, at=(0.21, 0.305, 0.012)))
-kolaArmL = steel(cyl(0.016, 1.08, segs=8, at=(-0.13, -0.27, 0.74), rot=(14, 0, 0)))
-kolaArmR = steel(cyl(0.016, 1.08, segs=8, at=(0.55, -0.27, 0.74), rot=(14, 0, 0)))
-kolaBar = dark(cyl(0.020, 0.72, segs=8, axis=x, at=(0.21, -0.40, 1.26)))
+# Right: the scoop's floor curls up into its back; one bent tube is both arms and the handle.
+tub = orange(side([(0.32, 0.004), (0.10, 0.006), (-0.08, 0.018), (-0.18, 0.05), (-0.245, 0.11), (-0.28, 0.19), (-0.30, 0.33), (-0.288, 0.332), (-0.267, 0.195), (-0.234, 0.12), (-0.172, 0.062), (-0.078, 0.031), (0.10, 0.019), (0.32, 0.016)], -0.16, 0.58)
+  | add(side([(0.31, 0.008), (0.10, 0.01), (-0.08, 0.02), (-0.18, 0.052), (-0.245, 0.112), (-0.28, 0.19), (-0.30, 0.33), (-0.24, 0.325), (-0.12, 0.215), (0.05, 0.12), (0.26, 0.045)], -0.172, -0.158) | add(side([(0.31, 0.008), (0.10, 0.01), (-0.08, 0.02), (-0.18, 0.052), (-0.245, 0.112), (-0.28, 0.19), (-0.30, 0.33), (-0.24, 0.325), (-0.12, 0.215), (0.05, 0.12), (0.26, 0.045)], 0.578, 0.592))))
+ribs = orange(box(0.02, 0.36, 0.012, at=[(0.02, 0.08, 0.028), (0.21, 0.08, 0.028), (0.40, 0.08, 0.028)]))
+kolaLip = steel(box(0.76, 0.035, 0.016, at=(0.21, 0.31, 0.011)))
+kolaArms = steel(tube([(-0.185, -0.03, 0.08), (-0.185, -0.20, 0.44), (-0.185, -0.385, 1.16), (-0.15, -0.405, 1.225), (-0.08, -0.41, 1.25), (0.50, -0.41, 1.25), (0.57, -0.405, 1.225), (0.605, -0.385, 1.16), (0.605, -0.20, 0.44), (0.605, -0.03, 0.08)], r=0.014, segs=8))
+kolaBar = dark(cyl(0.019, 0.50, segs=10, axis=x, at=(0.21, -0.41, 1.25)))

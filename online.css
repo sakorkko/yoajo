@@ -1,0 +1,8 @@
+#company{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:8px;font-size:14px}
+#company>[hidden]{display:none}
+#together{font-size:14px}#company:not(.in) #together{grid-column:1/-1}
+#company :is(input,ul,p){grid-column:1/-1;margin:0}
+#company input{min-width:0;padding:9px 12px;border:1px solid #6b94aa70;border-radius:8px;background:#0b1124;color:white;font:inherit;user-select:text;-webkit-user-select:text}
+#company ul{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 2px;list-style:none}
+#company li.me{color:var(--accent)}
+#company p{font-size:13px;color:#b1bac1}

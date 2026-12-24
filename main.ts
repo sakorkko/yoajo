@@ -41,7 +41,7 @@ import {nearby} from './nearby.js'
 import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell.js'
 import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
-import type {RideModel} from './rideModel.js'
+import type {Frame,RideModel} from './rideModel.js'
 import {traffic} from './traffic.js'
 import {addPeople} from './peopleModel.js'
 import {trials} from './trials.js'
@@ -371,7 +371,7 @@ function registerLamps(group:T.Object3D){
 registerLamps(bus.group)
 fadeAll(bus.group)
 async function buildCar(name:'r32'|'w124'|'felicia'){
-  const built=createCar(name,await loadCar(name) as T.Group)
+  const built=createCar(name,(await loadCar(name)).clone() as T.Group)
   light.rig(name,built.group)
   return built
 }
@@ -394,7 +394,7 @@ const builders:Record<GarageName,()=>Promise<RideModel>>={
   skidoo:()=>buildSled('skidoo',.42),
   lynx:()=>buildSled('lynx',.381),
   potkuri:async()=>createPotkuri(models),
-  tractor:async()=>createTractor(await loadCar('tractor') as T.Group,brakes),
+  tractor:async()=>createTractor((await loadCar('tractor')).clone() as T.Group,brakes),
   worksled:()=>buildSled('parked-snowmobile',.5,paljuSled.paint),
 }
 const rideLoads=new Map<Parked,Promise<void>>(),compiled=new Set<RideName>()
@@ -1079,6 +1079,12 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.fillRect(-7,-13,14,26);c.strokeRect(-7,-13,14,26)
     c.restore()
   }
+  for(const {pos,angle} of company?.places??[]){
+    c.save();c.translate(pos.x,pos.z);c.rotate(angle);c.scale(1/scale,1/scale)
+    c.beginPath();c.moveTo(0,-19);c.lineTo(13,13);c.lineTo(0,8);c.lineTo(-13,13);c.closePath()
+    c.lineWidth=5;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ffd166';c.fill()
+    c.restore()
+  }
   c.translate(p.x,p.z);c.rotate(heading);c.scale(1/scale,1/scale)
   c.beginPath();c.moveTo(0,-24);c.lineTo(17,17);c.lineTo(0,11);c.lineTo(-17,17);c.closePath()
   c.lineWidth=6;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ff418b';c.fill()
@@ -1372,6 +1378,8 @@ function heave(){
     if(p.model)p.model.group.position.y+=up*more
   }
 }
+// What the ride was told in the last frame, which the others online see too.
+let doing:Frame={dt:0,travelled:0,driven:0,input:coast,braking:false,honking:false,mounted:true,rider:true}
 let dead=false,flash=0
 function secrets(dt:number){
   eggs({dt,p:walker.active?walker.pos:v.pos,v,walker,camera,photo:mode.open==='photo',honking:!walker.active&&!muted&&mode.held('KeyH'),racing:!!trial.target()||errand.busy})
@@ -1478,7 +1486,8 @@ function render(dt:number){
   }
   const braking=!flies&&mounted&&(input.brake||input.hand)
   brakes.color.set(braking?'#ff6655':'#ff0625')
-  model.animate(v,{dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&(posing||view!==2)})
+  doing={dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&(posing||view!==2)}
+  model.animate(v,doing)
   // The model has read the hit.
   v.crash=undefined
   person.update(walker,dt)
@@ -1590,9 +1599,25 @@ if(phone||late){
   backend.createRenderPipeline=(o,made)=>makeNow(o,made??(o.scene===scene?[]:null))
 }
 pipelines.run()
+// The online game, if the page was built with a server's address, from when that answers.
+let company:ReturnType<typeof import('./online.js').online>|undefined
+const server:string|undefined=import.meta.env.VITE_SERVER
+function me(){
+  const {ride,speed,steer,lean,rpm,lift,sink,broken}=v,{x,y,z}=car.position,color=bus===model?+(localStorage.getItem('yoajo.green')==='true'):current.name==='worksled'?paljuSled.paint:current.spot&&!ride.options.includes('paint')?current.spot.paint:parseInt(paintColor.slice(1),16)
+  return {ride:current.name,paint:color,x,y,z,angle:Math.atan2(Math.sin(v.angle),Math.cos(v.angle)),pitch:car.rotation.x,roll:car.rotation.z,speed,steer,lean,rpm,lift,sink,
+    mounted:!walker.active,brake:doing.braking,gas:doing.input.gas,hand:doing.input.hand,shift:doing.input.shift,horn:doing.honking,aloft:v.airborne||v.height>0,broken:!!broken}
+}
+// A host that sleeps while nobody plays holds the first question until it is up, or turns it away.
+async function meet(server:string,tries:number){
+  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{scene,camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,setSeason,repicture,film})
+  else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)
+}
+if(server)meet(server,5).catch(console.error)
 let last=performance.now()
 function frame(now:number){
   const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now
+  // The radar shows the others move while the player stands.
+  if(company?.frame(dt,now))lastMap=-1
   if(mode.open!=='map'){render(dt);keepReady();graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on)}
   requestAnimationFrame(frame)
 }

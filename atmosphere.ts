@@ -129,6 +129,11 @@ const inSeason = (kind: Weather | null) => kind && (winter ? WINTER : SUMMER)[0]
 /** The menu's weather: the kinds this season has, the one the player holds (null while it changes by itself) and its setter. */
 export const weatherKinds = () => [...new Set<Weather>(winter ? COLD : WARM)]
 export const pickedWeather = () => inSeason(weatherPick)
+/** The kind that there is now, or that it is changing to, also while it changes by itself. */
+export function weatherNow() {
+  const { from, to, k } = sampleSchedule(weatherClock)
+  return inSeason(weatherOverride) ?? pickedWeather() ?? (k < .5 ? from : to)
+}
 export function pickWeather(kind: Weather | null) {
   weatherPick = kind
   snapNext = true

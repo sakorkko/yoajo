@@ -28,6 +28,9 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium-headless-shell
       - run: pnpm test
       - run: pnpm build
+        env:
+          # The address of the online game's server, a variable of the repository. Without it the game has no online part.
+          VITE_SERVER: ${{ vars.VITE_SERVER }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

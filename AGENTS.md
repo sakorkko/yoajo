@@ -156,6 +156,16 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - To see Joulupukki at once, open the page with `?joulupukki` on a winter night. Clear `yoajo.secrets` in localStorage to find them all anew, and `yoajo.rides` and `yoajo.ride` too to be a new player.
 - Secrets add no lights to the scene, since that recompiles every material: use emissive or additive materials, or `buildingLights`. Keep them away from the churchyard.
 
+## Online
+
+- `server/protocol.ts` is all that the pages and the server share: poses as bytes, the rest as JSON, and the checks of both. It imports nothing. Raise `VERSION` with any change that an older page would read wrong, and add new rides to the end of `RIDES`.
+- `online.ts` has the room, the connection and its few things in the menu, `others.ts` draws the other players, and `follow.ts` works out where they are between their poses, 200 ms late. `main.ts` loads them only if the page was built with `VITE_SERVER` and once `GET /health` there answers: a host that sleeps may take a minute, and the loading never waits for it.
+- Others add no lights and no wipers' water: their lamps are `guests` in `traffic.ts`. A new ride needs its line in `build` and `lamps` in `others.ts`, and its model must not keep anything that it shares with the player's own, such as the paint (`lamps` of `createCar`).
+- A player's number plate comes with their name. `setPlate` of a `RideModel` puts it on the car, since a body goes from one player to the next.
+- A guest's own season, time and weather wait in `own` in `online.ts` and come back when they leave.
+- The server (`server/index.ts`) is one program for plain Node, which runs the TypeScript as it is: write only types that can be stripped, and import with `.ts`. The folder stands alone, so that a host can be given nothing else. It checks and passes on, keeps the rooms in memory and sends nothing of its own accord, so that a host may put it to sleep. On SIGTERM it closes the connections, and the pages come back by themselves.
+- Locally: `pnpm install --ignore-workspace` and `pnpm dev` in `server/` (port 8784), then `VITE_SERVER=http://127.0.0.1:8784 pnpm exec vite --host 127.0.0.1 --port 5284`. The server takes `PORT` and `ORIGINS`, and lets in only the pages from those addresses.
+
 ## Errands
 
 - `errands.ts` holds the rules of the errands without the page: `begin` a run, then `step` it with what is `Seen` in a frame. `errandPlaces.ts` says where and by what clock.

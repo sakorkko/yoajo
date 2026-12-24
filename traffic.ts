@@ -25,6 +25,8 @@ type Spec={parts:typeof models['parked-car'],half:number,width:number,height:num
   // The right-hand lamps: how far out and how high.
   head?:readonly number[],tail:readonly number[]}
 type Body=Spec&{mesh:T.Object3D,angle:number}
+/** What else has lamps that glow like the traffic's: where they are from the middle of `mesh`, and `brake` over 0 while it brakes. */
+export type Guest=Pick<Body,'mesh'|'angle'|'half'|'head'|'tail'>&{brake:number}
 interface Car extends Body{
   bus:boolean,plough:boolean
   // What it pulls, and how far behind the car's middle that one's is.
@@ -131,7 +133,7 @@ const near=(a:{x:number,z:number},b:{x:number,z:number},d:number)=>(a.x-b.x)**2+
 
 // Every lamp of the traffic as a glow, one draw for all. One far off keeps the size of a point of light, long after the
 // car itself has gone in the dark, and is drawn as far away as the camera sees, behind all that stands nearer.
-function glows(scene:T.Scene,shown:()=>readonly Car[],seen:(camera:T.Camera)=>void){
+function glows(scene:T.Scene,shown:()=>readonly (Guest&{trailer?:Guest|Body})[],seen:(camera:T.Camera)=>void){
   const most=80,at=new T.InstancedBufferAttribute(new Float32Array(most*4),4),tint=new T.InstancedBufferAttribute(new Float32Array(most*3),3)
   const material=new T.SpriteNodeMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false})
   const place=instancedDynamicBufferAttribute<'vec4'>(at,'vec4'),out=length(uv().sub(.5)),rim=out.mul(-2).add(1).max(0)
@@ -146,7 +148,7 @@ function glows(scene:T.Scene,shown:()=>readonly Car[],seen:(camera:T.Camera)=>vo
     const thick=(scene.fog as T.FogExp2|null)?.density??0,edge=(camera as T.PerspectiveCamera).far*.93
     camera.getWorldPosition(eye);camera.getWorldDirection(way)
     let n=0
-    for(const car of shown())for(const {mesh,angle,half,head,tail} of bodies(car)){
+    for(const car of shown())for(const {mesh,angle,half,head,tail} of car.trailer?[car,car.trailer]:[car]){
       const {x,y,z}=mesh.position,d=mesh.position.distanceTo(eye)
       if(d>SIGHT)continue
       const facing=((eye.x-x)*Math.sin(angle)-(eye.z-z)*Math.cos(angle))/d,lamp=facing>0?head:tail
@@ -209,6 +211,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     const glow=new T.Mesh(beam,pool)
     glow.scale.set(1+.3*(reach-1),1,reach);glow.rotation.x=.004*(reach-1)
     glow.position.set(0,.075+.02*(reach-1),-half-4.54*reach);target.add(glow)
+    return glow
   }
   function coach(){
     const group=coaches[0].clone()
@@ -229,6 +232,8 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
     }
     return car
   }
+  // The vehicles of others who play online, whose lamps glow like the traffic's.
+  const guests:Guest[]=[]
   let made=0
   const nextCar=():[Spec,number]=>{
     const spec=fleet[made%fleet.length],color=spec.parts===models['car-van']?vanPaints[Math.floor(made/fleet.length)%vanPaints.length]:paints[made%paints.length]
@@ -287,7 +292,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   let last:{x:number,z:number}|undefined,due=0
   let eye:T.Vector3|undefined
   const look=new T.Vector3()
-  glows(scene,()=>on?all:[],camera=>{camera.getWorldPosition(eye??=new T.Vector3());camera.getWorldDirection(look)})
+  glows(scene,()=>on?[...all,...guests]:guests,camera=>{camera.getWorldPosition(eye??=new T.Vector3());camera.getWorldDirection(look)})
   const hides=(p:{x:number,z:number},focus:{x:number,z:number})=>!near(p,focus,SIGHT)||
     !!eye&&!near(p,eye,180)&&(p.x-eye.x)*look.x+(p.z-eye.z)*look.z<-60
   const spot=new T.Vector3()
@@ -336,7 +341,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
   }
 
   return {
-    shout,
+    shout,addBeam,guests,
     reset,
     roster():VehicleKind[]{syncSeason();return town.map(c=>c.bus?'bus':c.plough?'plough':'car')},
     plough(){syncSeason();const {mesh:{position:{x,y,z}},angle,half,width}=plough;return {x,y,z,angle,half,width,active:on&&winter&&plough.plough}},

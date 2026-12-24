@@ -21,6 +21,8 @@ export type RideModel={
   // Where it touches the ground now: the front pair first, then whatever drives it and throws snow.
   contacts():Contact[]
   setPaint?(color:T.ColorRepresentation):void
+  // Puts another player's number on its plates.
+  setPlate?(text:string):void
   // Gives the driver a phone to hold to the ear for a speed camera's picture, and takes it away.
   phone?(held:boolean):void
   // The eggs in the trike's basket, in the cat's place: `load` puts twelve there, at rest, `left` says how many still are, and `clear` brings the cat back.

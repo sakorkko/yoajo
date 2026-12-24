@@ -1,22 +1,23 @@
-import {paint} from './stage.js'
 import * as T from 'three/webgpu'
-import {abs,attribute,cameraPosition,clamp,dot,exp,float,fract,length,materialColor,max,mix,normalWorldGeometry,normalize,positionWorld,pow,reflect,sin,smoothstep,texture,time,uv,vec2,vec3} from 'three/tsl'
+import {materialColor} from 'three/tsl'
 import town,{type Building} from './town.js'
 import {altitude} from './elevation.js'
 import {drop} from './levels.js'
-import {burning,moonlight,night} from './daytime.js'
+import {night} from './daytime.js'
 import {buildingLights} from './lights.js'
-import {frost,snow} from './season.js'
 import {houses,type Look} from './houses.js'
+import {pictures,shellMaterial,surfaces,trimMaterial,windowMaterial,type Surface} from './houseSurfaces.js'
 import {landmarks,modelAt} from './landmarks.js'
 import {merged,type Part} from './merge.js'
 import type {models as loaded} from './models.js'
 
 const {buildings,route}=town
 const housing=[
-  [0x9b4332,0x44484c,0xf2e5d0], [0xc6aa73,0x693e35,0xf4ead8],
-  [0xbfc6bf,0x414951,0xf2efe2], [0xd6c6b3,0x555351,0xe6e1d4],
-  [0x8c9a88,0x4a4b41,0xe1e0cf], [0xc28568,0x60443d,0xf2e7d8],
+  [0x9b4332,0x44484c,0xf2e5d0], [0xd2b87e,0x693e35,0xf4ead8],
+  [0xbfc6bf,0x414951,0xf2efe2], [0xe4dfd0,0x555351,0xf0ece2],
+  [0x8c9a88,0x4a4b41,0xe8e7d8], [0x8a342c,0x6b6f72,0xf0ece4],
+  [0xdcc98f,0x8a4a40,0xf4f0e4], [0xe8e6df,0x3c4046,0xf2f0ea],
+  [0xa9b4ba,0x3a3e44,0xf1f2f0], [0x8a5b40,0x3f3b39,0xe9e0d0],
 ]
 const area=(p:number[][])=>p.reduce((sum,[x,z],i)=>{
   const [u,v]=p[(i+1)%p.length]
@@ -41,138 +42,6 @@ function nearest(x:number,z:number){
   return {distance:Math.sqrt(distance),position}
 }
 
-function textures(){
-  let seed=68
-  const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-  function speckle(c:CanvasRenderingContext2D,w:number,h:number,n:number){
-    for(let i=0;i<n;i++){
-      c.fillStyle=rng()>.5?'#bca78b18':'#4c373121'
-      const d=.5+rng()*2.5
-      c.fillRect(rng()*w,rng()*h,d,d*rng())
-    }
-  }
-  const plaster=paint(256,256,(c,w,h)=>{
-    c.fillStyle='#eee9e4';c.fillRect(0,0,w,h);speckle(c,w,h,8700)
-  })
-  const siding=paint(256,256,(c,w,h)=>{
-    for(let x=0;x<w;x+=16){
-      const g=c.createLinearGradient(x,0,x+16,0)
-      g.addColorStop(0,'#968f84');g.addColorStop(.15,'#e6e1d7')
-      g.addColorStop(.7,'#f3ede1');g.addColorStop(.94,'#d7cfc2');g.addColorStop(1,'#a59b8f')
-      c.fillStyle=g;c.fillRect(x,0,16,h)
-      for(let i=0;i<38;i++){
-        c.fillStyle=rng()<.5?'#50403415':'#ffffff21'
-        c.fillRect(x+2+rng()*12,rng()*h,.6,3+rng()*26)
-      }
-    }
-    speckle(c,w,h,1200)
-  })
-  const brick=paint(512,256,(c,w,h)=>{
-    c.fillStyle='#bbad95';c.fillRect(0,0,w,h)
-    for(let y=0;y<h;y+=16)for(let x=-32-(y/16%2)*32;x<w;x+=64){
-      const a=184+Math.floor(rng()*42)
-      c.fillStyle=`rgb(${a+12},${a},${a-10})`;c.fillRect(x+.6,y+.8,62.4,14)
-      c.fillStyle='#ffffff25';c.fillRect(x+1,y+1,61,1.3)
-      c.fillStyle='#412d2629';c.fillRect(x+1,y+13,61,1.2)
-    }
-    speckle(c,w,h,4300)
-  })
-  const metal=paint(256,256,(c,w,h)=>{
-    c.fillStyle='#dbdce0';c.fillRect(0,0,w,h)
-    for(let x=0;x<w;x+=32){
-      c.fillStyle='#7d8184';c.fillRect(x,0,3,h)
-      c.fillStyle='#f8fafc';c.fillRect(x+3,0,2,h)
-      c.fillStyle='#9ca0a6';c.fillRect(x+5,0,1,h)
-    }
-    speckle(c,w,h,1400)
-  })
-  const glass=paint(256,256,(c,w,h)=>{
-    const g=c.createLinearGradient(0,0,w*.19,h)
-    g.addColorStop(0,'#9bafbe');g.addColorStop(.43,'#657c8b')
-    g.addColorStop(.54,'#465961');g.addColorStop(1,'#26383a')
-    c.fillStyle=g;c.fillRect(0,0,w,h)
-    c.fillStyle='#e7edf11f'
-    c.beginPath();c.moveTo(0,9);c.lineTo(w,95);c.lineTo(w,124);c.lineTo(0,70);c.fill()
-    c.fillStyle='#d3e2e920';c.fillRect(0,3,w,10)
-    c.fillStyle='#23292325'
-    for(let i=0;i<18;i++){
-      const x=rng()*w,y=h*(.55+rng()*.27)
-      c.beginPath();c.moveTo(x,y);c.lineTo(x-25,h);c.lineTo(x+31,h);c.fill()
-    }
-  })
-  const glow=paint(128,128,c=>{
-    const g=c.createRadialGradient(64,64,0,64,64,64)
-    for(const [r,a] of [[0,1],[.28,.62],[.6,.16],[1,0]])g.addColorStop(r,`rgba(255,255,255,${a})`)
-    c.fillStyle=g;c.fillRect(0,0,128,128)
-  })
-  // Four rows of interiors share a single draw per block. Tint the light at each window.
-  const interiors=paint(1024,1024,c=>{
-    for(let i=0;i<16;i++){
-      c.save();c.translate(i%4*256,Math.floor(i/4)*256)
-      c.beginPath();c.rect(0,0,256,256);c.clip()
-      const store=i>=12, lamp=50+rng()*150
-      const g=c.createRadialGradient(lamp,78,12,lamp,78,210)
-      g.addColorStop(0,'#fff');g.addColorStop(.55,store?'#d9e2ec':'#d7c6bb');g.addColorStop(1,'#65575a')
-      c.fillStyle=g;c.fillRect(0,0,256,256)
-      if(store){
-        for(let x=-i%3*35;x<256;x+=112){
-          c.fillStyle='#414556';c.fillRect(x,0,108,33)
-          c.fillStyle='#fff';c.fillRect(x+6,21,96,10)
-          c.fillStyle='#666374';c.fillRect(x,55,5,183)
-          for(let y=119;y<256;y+=39){
-            for(let u=7;u<100;u+=10){
-              const h=12+rng()*21
-              c.fillStyle=['#a23324','#b79a54','#f4e3bf','#285058','#46589b'][Math.floor(rng()*5)]
-              c.fillRect(x+u,y-h,9,h)
-              c.fillStyle='#ffffff88';c.fillRect(x+u,y-h*.74,9,5)
-            }
-            c.fillStyle='#343849';c.fillRect(x,y,112,6)
-          }
-        }
-        c.fillStyle='#ffffff36';c.fillRect(0,0,256,256)
-      }else{
-        if(i%2){
-          c.fillStyle='#423b42';c.fillRect(lamp,0,3,68)
-          c.beginPath();c.ellipse(lamp,71,29,17,0,Math.PI,2*Math.PI);c.fill()
-          c.fillStyle='#fff';c.fillRect(lamp-24,71,48,6)
-        }
-        c.fillStyle='#352b35';c.fillRect(0,225,256,31)
-        const pot=50+rng()*156
-        c.fillRect(pot-13,200,26,29)
-        for(let j=-2;j<=2;j++){
-          c.beginPath();c.ellipse(pot+j*9,188+Math.abs(j)*5,6,23,-j*.57,0,2*Math.PI);c.fill()
-        }
-        for(const edge of [0,256]){
-          const folds=3+Math.floor(rng()*6)
-          for(let j=0;j<folds;j++){
-            c.fillStyle=`rgba(54,36,49,${.28+rng()*.52})`
-            c.fillRect(edge?244-j*12:j*12,0,12,256)
-          }
-        }
-        c.fillStyle='#392d3e80'
-        for(let y=0;y<(i%4)*69;y+=9)c.fillRect(0,y,256,6)
-      }
-      c.fillStyle='#bddaff21';c.transform(1,0,-.48,1,0,0);c.fillRect(156,0,34,256);c.fillRect(197,0,7,256)
-      c.restore()
-    }
-    // Reserve a white texel cluster for the light strips and porch fixtures.
-    c.fillStyle='#fff';c.fillRect(0,0,12,12)
-  })
-  const signs=[...new Set(buildings.map(([,name])=>name).filter(name=>name&&!modelAt.has(name)))]
-  const signMap=paint(1024,128*signs.length,(c,w)=>{
-    for(let i=0;i<signs.length;i++){
-      const name=signs[i],y=i*128
-      c.fillStyle='#efe7dc';c.fillRect(0,y,w,128)
-      c.fillStyle='#cbc5b7';c.fillRect(0,y+115,w,9)
-      c.fillStyle='#233447'
-      c.textBaseline='middle';c.textAlign='center'
-      c.font='800 72px Arial, sans-serif'
-      c.fillText(name,w/2,y+61,w-52)
-    }
-  })
-  return {plaster,siding,brick,metal,glass,signMap,signs,interiors,glow}
-}
-
 function style(kind:string,name:string,size:number,variant:number):Look{
   if(kind==='retail'||kind==='commercial'){
     return ['shop','brick',0xbca28a,0x525654,0xe6e2d9,3.45,.085]
@@ -189,7 +58,52 @@ function style(kind:string,name:string,size:number,variant:number):Look{
   return ['home',variant%6===5?'plaster':'siding',wall,roof,trim,large?5.05:2.79,variant%4===0?.37:.55]
 }
 
-/** A building without a model as it is drawn: outline, look, walls, and a ridge along the longest wall, `peak` above the eaves and `top` above the ground. */
+/** An upright block of a building: its middle, which way its ridge runs, its length along that, half its width, how high the ridge is above the eaves, which of its ends show a gable, and how far its other end reaches in under the roof of the house. */
+export type Block={x:number,z:number,dx:number,dz:number,len:number,half:number,rise:number,ends:[boolean,boolean],inner:number}
+
+// Cuts an outline with square corners into blocks, the largest first, each under a roof of its own. Gives none for any other outline.
+function blocks(points:number[][],cx:number,cz:number,main:{dx:number,dz:number},pitch:number,most:number):Block[]{
+  const {dx,dz}=main,local=points.map(([x,z])=>[(x-cx)*dx+(z-cz)*dz,(x-cx)*-dz+(z-cz)*dx])
+  if(local.some((p,i)=>{const q=local[(i+1)%local.length],u=Math.abs(q[0]-p[0]),v=Math.abs(q[1]-p[1]);return Math.min(u,v)>.4&&Math.min(u,v)>.17*Math.max(u,v)}))return []
+  const lines=[0,1].map(k=>{
+    const groups:number[][]=[]
+    for(const v of local.map(p=>p[k]).sort((a,b)=>a-b)){const last=groups.at(-1);if(last&&v-last[0]<.55)last.push(v);else groups.push([v])}
+    return groups.map(g=>g.reduce((a,b)=>a+b)/g.length)
+  })
+  const [us,vs]=lines,inside=(u:number,v:number)=>local.reduce((odd,[a,b],i)=>{
+    const [c,d]=local[(i+1)%local.length]
+    return b>v!==d>v&&u<(c-a)*(v-b)/(d-b)+a?!odd:odd
+  },false)
+  const free=us.slice(1).map((u,i)=>vs.slice(1).map((v,j)=>inside((u+us[i])/2,(v+vs[j])/2)))
+  const cut:number[][]=[]
+  while(cut.length<7){
+    let best=[0,0,0,0],size=0
+    for(let i=0;i<free.length;i++)for(let j=0;j<free[i].length;j++)for(let k=i;k<free.length;k++)for(let l=j;l<free[i].length;l++){
+      const room=(us[k+1]-us[i])*(vs[l+1]-vs[j])
+      if(room>size&&free.slice(i,k+1).every(row=>row.slice(j,l+1).every(Boolean))){size=room;best=[i,j,k,l]}
+    }
+    if(!size)break
+    const [i,j,k,l]=best
+    for(let a=i;a<=k;a++)for(let b=j;b<=l;b++)free[a][b]=false
+    cut.push([us[i],us[k+1],vs[j],vs[l+1]])
+  }
+  if(!cut.length)return []
+  const [U0,U1,V0,V1]=cut[0],lying=U1-U0>=(V1-V0)*.98,body=Math.min(U1-U0,V1-V0)/2,top=Math.min(most,body*pitch)
+  return cut.map(([u0,u1,v0,v1],n)=>{
+    // A wing beside the house has its gable to the outside, and one at its end goes on with the ridge, unless it is broader than long.
+    const beside=lying?v0>V1-.1||v1<V0+.1:u0>U1-.1||u1<U0+.1,[l,w]=lying?[u1-u0,v1-v0]:[v1-v0,u1-u0]
+    const along=!n||!beside&&w<l*1.25?lying:!lying,half=(along?v1-v0:u1-u0)/2
+    const rise=n?Math.min(half*pitch,top*(half>body-.3?1:.94)):top
+    let [a0,a1]=along?[u0,u1]:[v0,v1]
+    const ends:Block['ends']=[true,true],[A0,A1]=along?[U0,U1]:[V0,V1]
+    const inner=n&&(a0>A1-.1||a1<A0+.1)?beside?body:.3:0
+    if(inner)if(a0>A1-.1){a0-=inner;ends[0]=false}else{a1+=inner;ends[1]=false}
+    const u=along?(a0+a1)/2:(u0+u1)/2,v=along?(v0+v1)/2:(a0+a1)/2
+    return {x:cx+u*dx-v*dz,z:cz+u*dz+v*dx,dx:along?dx:-dz,dz:along?dz:dx,len:a1-a0,half,rise,ends,inner}
+  })
+}
+
+/** A building without a model as it is drawn: outline, look, walls, its `blocks`, and `top` above the ground. With no blocks it has one flat roof. */
 export function plan([kind,name,raw,id]:Building){
   const points=raw.filter(([x,z],i)=>i===0||x!==raw[i-1][0]||z!==raw[i-1][1])
   if(area(points)<0)points.reverse()
@@ -204,11 +118,8 @@ export function plan([kind,name,raw,id]:Building){
     return {a,b,w,dx:dx/w,dz:dz/w}
   }).filter(e=>e.w>.05)
   const main=edges.reduce((a,b)=>a.w>b.w?a:b)
-  const side=([x,z]:number[])=>(x-cx)*main.dz-(z-cz)*main.dx
-  const cross=points.map(side)
-  const ridge=(Math.min(...cross)+Math.max(...cross))/2
-  const peak=Math.min(use==='shop'?1.0:3.72,(Math.max(...cross)-ridge)*pitch)
-  return {points,size,cx,cz,variation,look,edges,main,side,cross,ridge,peak,top:height+peak}
+  const parts=pitch<.08?[]:blocks(points,cx,cz,main,pitch,use==='shop'?1:3.72)
+  return {points,size,cx,cz,variation,look,edges,main,blocks:parts,top:height+(parts.length?parts[0].rise:.3)}
 }
 
 // Deterministic integer hash so window states stay identical every load and independent of array order.
@@ -219,150 +130,64 @@ function winHash(a:number,b:number){
   return ((h^(h>>>16))>>>0)/4294967296
 }
 
-// Per-window TSL shader: dark sky-reflecting glass, varied lit interiors with procedural curtains/blinds,
-// slow irregular TV flicker driven by `time`, and winter-only candle arches (kynttelikkö) / fairy light rows.
-// `win` attribute: (localU, localV, seed 0..1, mode 0..7).
-// Modes: 0=dark, 1=lit, 2=TV, 3=dark+arch, 4=dark+fairy, 5=lit+arch, 6=lit+fairy, 7=storefront.
-function windowMaterial(interiors:T.Texture){
-  const m=new T.MeshStandardNodeMaterial({vertexColors:true})
-  const w=attribute<'vec4'>('win','vec4')
-  const lu=w.x,lv=w.y,s=w.z,mode=w.w
-  const h1=fract(s.mul(13.73).add(.17))
-  const h2=fract(s.mul(29.41).add(.53))
-  const h3=fract(s.mul(47.19).add(.31))
-  const h4=fract(s.mul(71.83).add(.11))
-
-  const isDark=mode.lessThan(.5).or(mode.greaterThan(2.5).and(mode.lessThan(4.5)))
-  const isTv=mode.greaterThan(1.5).and(mode.lessThan(2.5))
-  const isShop=mode.greaterThan(6.5)
-  const hasArch=mode.greaterThan(2.5).and(mode.lessThan(3.5)).or(mode.greaterThan(4.5).and(mode.lessThan(5.5)))
-  const hasFairy=mode.greaterThan(3.5).and(mode.lessThan(4.5)).or(mode.greaterThan(5.5).and(mode.lessThan(6.5)))
-
-  // Dark glass reflects the night sky gradient with Fresnel; winter snow slightly brightens and cools the sky.
-  const V=normalize(cameraPosition.sub(positionWorld))
-  const N=normalize(normalWorldGeometry)
-  const fres=pow(clamp(float(1).sub(max(0,dot(N,V))),0,1),float(3))
-  const R=reflect(V.negate(),N)
-  const skyHoriz=mix(vec3(.024,.048,.102),vec3(.038,.072,.148),snow)
-  const skyTop=mix(vec3(.006,.014,.040),vec3(.010,.024,.064),snow)
-  const skyRefl=mix(skyHoriz,skyTop,clamp(R.y.mul(1.8).add(.18),0,1))
-  const glint=smoothstep(float(.16),float(0),abs(lu.mul(.7).add(lv.mul(.6)).sub(.72))).mul(.038)
-  const topSheen=smoothstep(float(0),float(.95),lv).mul(.028)
-  const darkBlind=smoothstep(float(.62),float(.65),h2).mul(smoothstep(lv.sub(.02),lv,mix(.44,.80,h1)))
-  const darkEm=vec3(.008,.012,.022).add(skyRefl.mul(mix(.42,1.25,fres))).add(vec3(.055,.082,.130).mul(glint.add(topSheen))).mul(darkBlind.mul(-.32).add(1)).mul(moonlight)
-
-  // Lit interiors tinted by vertex colour with brightness variance and procedural curtains/blinds.
-  const tex=texture(interiors,uv()).rgb
-  const col=attribute<'vec3'>('color','vec3')
-  const blindOn=h1.greaterThan(.64).and(isShop.not())
-  const blindEdge=mix(.46,.78,h2)
-  const slats=sin(lv.mul(82)).mul(.07).add(.93)
-  const blindMask=blindOn.select(mix(float(1),float(.26).mul(slats),smoothstep(blindEdge.sub(.03),blindEdge.add(.02),lv)),float(1))
-  const drapeOn=h2.lessThan(.44).and(blindOn.not()).and(isShop.not())
-  const drapeW=mix(.13,.26,h3)
-  const folds=sin(lu.mul(64).add(h1.mul(6.28))).mul(.09).add(.91)
-  const drapeEdge=smoothstep(drapeW.add(.02),drapeW.sub(.02),lu).max(smoothstep(float(1).sub(drapeW).sub(.02),float(1).sub(drapeW).add(.02),lu))
-  const drapeMask=drapeOn.select(mix(float(1),float(.32).mul(folds),drapeEdge),float(1))
-  const mask=blindMask.mul(drapeMask)
-  const vign=mix(float(.72),float(1),smoothstep(float(0),float(.08),lu).mul(smoothstep(float(1),float(.92),lu)).mul(smoothstep(float(0),float(.09),lv)).mul(smoothstep(float(1),float(.90),lv)))
-  const bright=isShop.select(mix(.82,1.06,h1),mix(.50,1.18,h1))
-  // Slightly dim lit rooms behind winter Christmas lights so candle arches stand out clearly.
-  const xmasDim=hasArch.or(hasFairy).select(mix(float(1),float(.42),snow),float(1))
-  const litEm=tex.mul(col).mul(bright).mul(mask).mul(vign).mul(xmasDim).mul(.94)
-
-  // Slow irregular bluish TV flicker driven solely by the `time` uniform.
-  const t=time.add(h4.mul(62.83))
-  const raw=sin(t.mul(1.91)).mul(.36).add(sin(t.mul(3.17).add(1.3)).mul(.30)).add(sin(t.mul(4.73).add(2.7)).mul(.20)).add(sin(t.mul(1.07).add(4.1)).mul(.14))
-  const tvPulse=smoothstep(float(-.32),float(.38),raw)
-  const tvCol=mix(vec3(.18,.46,1),vec3(.56,.82,1),sin(t.mul(1.37).add(.9)).mul(.5).add(.5))
-  const tvEm=tex.mul(vec3(.09,.10,.15).add(tvCol.mul(mix(.12,1.32,tvPulse)))).mul(mask).mul(vign).mul(.98)
-
-  // Winter-only Finnish 7-arm candle arch (kynttelikkö), placed in one half-pane clear of the centre mullion.
-  const ax=h3.lessThan(.5).select(float(.26),float(.74))
-  let archGlow:T.Node<'float'>=float(0),archBody:T.Node<'float'>=float(0)
-  for(let k=-3;k<=3;k++){
-    const bx=ax.add(k*.052),by=float(.365-Math.abs(k)*.056)
-    const d=length(vec2(lu.sub(bx).mul(1.19),lv.sub(by)))
-    archGlow=archGlow.add(smoothstep(float(.021),float(.005),d).mul(1.35)).add(exp(d.mul(-17)).mul(.26))
-    const stalk=smoothstep(float(.009),float(.003),abs(lu.sub(bx))).mul(smoothstep(float(.05),float(.065),lv)).mul(smoothstep(by.sub(.008),by.sub(.02),lv))
-    archBody=archBody.max(stalk)
-  }
-  const archBase=smoothstep(float(.185),float(.172),abs(lu.sub(ax))).mul(smoothstep(float(.035),float(.048),lv)).mul(smoothstep(float(.085),float(.072),lv))
-  archBody=archBody.max(archBase)
-  const archEm=vec3(1,.78,.42).mul(archGlow).add(vec3(.36,.28,.18).mul(archBody))
-
-  // Winter-only row of 8 warm fairy points avoiding the centre mullion at u=0.5.
-  const fy=h3.lessThan(.5).select(float(.62),float(.16))
-  let fairyGlow:T.Node<'float'>=float(0)
-  for(const u of [.10,.21,.32,.42,.58,.68,.79,.90]){
-    const sag=0.03*(1-((u-.5)*2)**2)
-    const d=length(vec2(lu.sub(u).mul(1.19),lv.sub(fy.sub(sag))))
-    fairyGlow=fairyGlow.add(smoothstep(float(.016),float(.003),d).mul(1.25)).add(exp(d.mul(-25)).mul(.20))
-  }
-  const fairyEm=vec3(1,.82,.48).mul(fairyGlow)
-
-  // A small share of residential rooms slowly switch on or off independently over 60-120 s cycles.
-  const swFreq=mix(float(.052),float(.105),h1)
-  const swWave=sin(time.mul(swFreq).add(h2.mul(6.2831853)).add(h3.mul(3.1415926)))
-  const swOn=smoothstep(float(-.05),float(.05),swWave)
-  const canSwitchLit=isDark.not().and(isTv.not()).and(isShop.not()).and(h4.lessThan(.26))
-  const canSwitchDark=isDark.and(h4.lessThan(.14))
-  const litFactor=isDark.select(canSwitchDark.select(swOn,float(0)),canSwitchLit.select(swOn,float(1)))
-
-  const xmasEm=hasArch.select(archEm,hasFairy.select(fairyEm,vec3(0))).mul(snow)
-  const baseEm=mix(darkEm,isTv.select(tvEm,litEm),litFactor)
-
-  // By day the room behind stays dark and the pane mirrors the sky.
-  const shining=litFactor.mul(burning(h4))
-  m.colorNode=mix(vec3(.014,.022,.038),vec3(.015),shining)
-  m.roughnessNode=mix(float(.16),float(.78),shining)
-  m.metalnessNode=mix(float(.16),float(0),shining)
-  m.emissiveNode=baseEm.add(xmasEm)
-  return m
-}
-
 // World positions of chimney caps selected to emit winter smoke, populated by addBuildings.
 export const chimneys:[number,number,number][]=[]
 
+// How far off the small parts of houses are drawn, from the middle of their square of 120 m.
+const NEAR=190,CELL=120
+const WHITE=0xf0efe9,GREY=0x8d8d87,IRON=0x3a3c3e
+const DOORS=[0x5a3b28,0xe9e7e0,0x3d4a3f,0x6b2f29,0x38424c,0x8a6238]
+const LAMPS=[0xffba6b,0xffae52,0xffd99c,0xffe5bc,0xf0a860,0xe39e5c,0xffcc88,0xffdfa8,0xf2b574,0xbad8ff]
+const light=(c:number)=>((c>>16)*.3+(c>>8&255)*.59+(c&255)*.11)/255
+const vivid=(c:number)=>Math.max(c>>16,c>>8&255,c&255)-Math.min(c>>16,c>>8&255,c&255)
+const red=(c:number)=>(c>>16)>(c>>8&255)*1.5
+
+/** What a wall and a roof are made of, unless the look says so. */
+function cladding([use,wall,colour,roof,,height,pitch,own]:Look,size:number,variant:number):{wall:Surface,roof:Surface}{
+  const dull=vivid(colour)<45,roofing=own?.roof??(use==='shed'
+    ?size>220?'sheet':light(roof)<.33&&variant%3?'felt':variant%2?'sheet':'seam'
+    :pitch<.2?light(roof)<.4&&variant%3?'felt':'seam'
+    :use==='home'?pitch>=.45?variant%2?'seam':'tiles':variant%5?'tiles':'felt':'seam')
+  if(own?.wall)return {wall:own.wall,roof:roofing}
+  if(wall!=='siding')return {wall,roof:roofing}
+  if(use==='shed')return {wall:size>240&&(dull||!red(colour))?'sheet':size<42&&light(colour)<.56&&!red(colour)?'logs':variant%5<3?'boards':'planks',roof:roofing}
+  return {wall:(pitch>=.45?variant%2:variant%5>2)?'planks':'boards',roof:roofing}
+}
+
+type Vec=[number,number,number]
 // Each mesh covers one material in one city block so frustum and shadow passes can cull it.
 export function addBuildings(scene:T.Scene,models:typeof loaded){
   chimneys.length=0
-  const maps=textures(),chunks=new Map<string,typeof chunk>(),colors=new Map<number,number[]>()
+  const signs=[...new Set(buildings.map(([,name])=>name).filter(name=>name&&!modelAt.has(name)))]
+  const maps=pictures(signs),chunks=new Map<string,typeof chunk>(),cells=new Map<string,typeof cell>()
   const materials={
-    siding:new T.MeshStandardMaterial({map:maps.siding,vertexColors:true,roughness:.93}),
-    brick:new T.MeshStandardMaterial({map:maps.brick,vertexColors:true,roughness:.94}),
-    plaster:new T.MeshStandardMaterial({map:maps.plaster,vertexColors:true,roughness:1}),
-    metal:new T.MeshStandardMaterial({map:maps.metal,vertexColors:true,roughness:.66,metalness:.20,side:T.DoubleSide}),
-    glass:windowMaterial(maps.interiors),
-    signs:new T.MeshBasicMaterial({map:maps.signMap,vertexColors:true}),
+    signs:new T.MeshBasicMaterial({map:maps.signs,vertexColors:true}),
     rooms:new T.MeshBasicNodeMaterial({map:maps.interiors,vertexColors:true,colorNode:materialColor.mul(night.mul(.65).add(.35))}),
     glow:new T.MeshBasicMaterial({map:maps.glow,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.22}),
-    solid:new T.MeshStandardMaterial({vertexColors:true,roughness:.85}),
   }
-  for(const m of [materials.metal,materials.solid])frost(m)
+  const shell=shellMaterial(),glass=windowMaterial(maps.interiors),trimmed=trimMaterial(),cube=new T.BoxGeometry()
   type Material=keyof typeof materials
-  const batchColor=new T.Color()
-  const trimGeometry=new T.BoxGeometry()
-  const trimMaterial=new T.MeshStandardMaterial({roughness:.84})
-  const dummy=new T.Object3D()
-  let chunk:{surfaces:Map<Material,{p:number[],uv:number[],rgb:number[],win?:number[]}>,trim:[T.Matrix4,number][]}
-  function polygon(material:Material,vertices:number[][],uv:number[][],color:number,win?:number[][]){
-    if(!chunk.surfaces.has(material))chunk.surfaces.set(material,{p:[],uv:[],rgb:[],...(material==='glass'?{win:[]}:{})})
-    const dest=chunk.surfaces.get(material)!
+  const colors=new Map<number,number[]>(),roots=new Map<number,number[]>(),tone=new T.Color()
+  const root=(color:number)=>{
+    let c=roots.get(color)
+    if(!c)roots.set(color,c=tone.setHex(color).toArray().map(v=>Math.round(Math.sqrt(v)*255)))
+    return c
+  }
+  let chunk:{
+    flat:Map<Material,{p:number[],uv:number[],rgb:number[]}>,far:[T.Matrix4,number][],
+    shell:{p:number[],n:number[],tint:number[],uv:number[],index:number[]},
+    panes:{p:number[],n:number[],win:number[],pane:number[],lamp:number[],frame:number[],index:number[]},
+  }
+  let cell:{x:number,y:number,z:number,boxes:[T.Matrix4,number][]}
+  function polygon(material:Material,vertices:number[][],uv:number[][],color:number){
+    if(!chunk.flat.has(material))chunk.flat.set(material,{p:[],uv:[],rgb:[]})
+    const dest=chunk.flat.get(material)!
     if(!colors.has(color))colors.set(color,new T.Color(color).toArray())
     const tint=colors.get(color)!
-    for(let i=1;i<vertices.length-1;i++)for(const j of [0,i,i+1]){
-      dest.p.push(...vertices[j]);dest.uv.push(...uv[j]);dest.rgb.push(...tint)
-      if(dest.win)dest.win.push(...(win?win[j]:[0,0,0,0]))
-    }
+    for(let i=1;i<vertices.length-1;i++)for(const j of [0,i,i+1]){dest.p.push(...vertices[j]);dest.uv.push(...uv[j]);dest.rgb.push(...tint)}
   }
   const fullUV=[[0,0],[0,1],[1,1],[1,0]]
   const lampUV=Array<number[]>(4).fill([.006,.994])
-  function trimBox(position:number[],yaw:number,w:number,h:number,d:number,color:number){
-    dummy.position.fromArray(position);dummy.rotation.set(0,yaw,0)
-    dummy.scale.set(w,h,d);dummy.updateMatrix()
-    chunk.trim.push([dummy.matrix.clone(),color])
-  }
   const solids=new Map<string,{material:T.Material,parts:Part[]}>(),place=new T.Object3D()
   for(const building of buildings){
     const [,name,raw]=building,model=modelAt.get(name)
@@ -389,153 +214,371 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
       }
     }
     if(modelAt.has(name))continue // drawn by the model above, or by the one that covers it
-    const {points,size,cx,cz,variation,look:[use,wallMat,wall,roof,trim,height],edges,main,side,cross,ridge,peak}=plan(building)
+    const {points,size,cx,cz,variation,look,edges,main,blocks:parts}=plan(building),[use,,wall,roof,trim,height,pitch,own]=look
     if(size<1)continue
     const road=nearest(cx,cz)
     const [rx,rz]=road.position!
-    const close=road.distance<150
+    const close=road.distance<260
     const key=`${Math.floor(cx/600)}:${Math.floor(cz/600)}`
-    if(!chunks.has(key))chunks.set(key,{surfaces:new Map(),trim:[]})
+    if(!chunks.has(key))chunks.set(key,{flat:new Map(),far:[],shell:{p:[],n:[],tint:[],uv:[],index:[]},panes:{p:[],n:[],win:[],pane:[],lamp:[],frame:[],index:[]}})
     chunk=chunks.get(key)!
     const groundMin=Math.min(...points.map(([x,z])=>altitude(x,z)-drop.land))
-    const slope=peak/Math.max(.35,Math.max(...cross)-ridge)
-    const roofY=(p:number[])=>base+height+Math.max(0,peak-Math.abs(side(p)-ridge)*slope)
-    const overhang=1+(use==='shed'?.21:.35)/Math.max(3,Math.sqrt(size)*.5)
-    const eave=([x,z]:number[])=>[cx+(x-cx)*overhang,roofY([x,z])+.045,cz+(z-cz)*overhang]
     const roadScore=(e:typeof main)=>{
       const x=rx-(e.a[0]+e.b[0])/2,z=rz-(e.a[1]+e.b[1])/2
       return (x*e.dz-z*e.dx)/Math.max(1,Math.hypot(x,z))*.91+Math.min(e.w/23,1)*.52
     }
     const front=edges.filter(e=>e.w>2.9).sort((a,b)=>roadScore(b)-roadScore(a))[0]??main
+    // The ground at the front is at 0 above this.
     const base=altitude((front.a[0]+front.b[0])/2,(front.a[1]+front.b[1])/2)-.76
+    const small=`${Math.floor(cx/CELL)}:${Math.floor(cz/CELL)}`
+    if(!cells.has(small))cells.set(small,{x:(Math.floor(cx/CELL)+.5)*CELL,y:base+2,z:(Math.floor(cz/CELL)+.5)*CELL,boxes:[]})
+    cell=cells.get(small)!
+    const {wall:cover,roof:roofing}=cladding(look,size,variation)
+    const home=use==='home',shed=use==='shed',civic=use==='civic',masonry=cover==='brick'||cover==='plaster'
+    const old=home&&pitch>=.45,row=home&&main.w>23&&height<4.7,low=home&&pitch<=.3&&!row
+    const bSeed=Math.imul(Math.round(cx*10),73856093)^Math.imul(Math.round(cz*10),19349663)
+    const roll=(n:number)=>winHash(bSeed,n)
+    const plinth=home?old?.55:.32:shed?.16:.27,plain=vivid(trim)<60&&light(trim)>.5?trim:WHITE
+    const bottom=Math.min(-.2,groundMin-base-.33)
+
+    /** A flat piece whose corners go round it, seen from the side that `out` points to. */
+    function piece(surface:Surface,color:number,corners:Vec[],out:Vec){
+      const [a,b,c]=corners,{p,n,tint,uv,index}=chunk.shell
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2]
+      let x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx
+      const turn=x*out[0]+y*out[1]+z*out[2]<0?-1:1,l=turn/(Math.hypot(x,y,z)||1)
+      x*=l;y*=l;z*=l
+      // Along is level and up is across it, as the material works them out from the normal.
+      const flat=Math.hypot(x,z),tx=flat>1e-3?-z/flat:1,tz=flat>1e-3?x/flat:0,bx=-tz*y,by=tz*x-tx*z,bz=tx*y
+      const s=root(color),kind=surfaces.indexOf(surface),first=p.length/3
+      for(const [u,v,w] of corners){
+        p.push(u,v,w);n.push(x*127,y*127,z*127,0);tint.push(s[0],s[1],s[2],kind)
+        uv.push(((u-cx)*tx+(w-cz)*tz)/2,((u-cx)*bx+(v-base)*by+(w-cz)*bz)/2)
+      }
+      for(let i=1;i<corners.length-1;i++)turn>0?index.push(first,first+i,first+i+1):index.push(first,first+i+1,first+i)
+    }
+    /** A box that casts a shadow and shows from any distance, `yaw` as `along` gives it, standing on `at`. */
+    function block(surface:Surface,color:number,[x,y,z]:Vec,[dx,dz]:number[],w:number,h:number,d:number,lid:[Surface,number]=[surface,color]){
+      const at=(a:number,b:number,c:number):Vec=>[x+dx*a*w/2-dz*c*d/2,y+b*h,z+dz*a*w/2+dx*c*d/2]
+      piece(lid[0],lid[1],[at(-1,1,-1),at(1,1,-1),at(1,1,1),at(-1,1,1)],[0,1,0])
+      if(y>base+1)piece(surface,color,[at(-1,0,-1),at(1,0,-1),at(1,0,1),at(-1,0,1)],[0,-1,0])
+      for(const s of [-1,1]){
+        piece(surface,color,[at(-1,0,s),at(1,0,s),at(1,1,s),at(-1,1,s)],[-dz*s,0,dx*s])
+        piece(surface,color,[at(s,0,-1),at(s,0,1),at(s,1,1),at(s,1,-1)],[dx*s,0,dz*s])
+      }
+    }
+    /** A bar from `p` to `q`, `w` wide on the level, for an upright one towards `level`, and `h` high. It only shows near; `far` ones always do. */
+    function bar(p:Vec,q:Vec,w:number,h:number,color:number,far=false,level:number[]=[main.dx,main.dz]){
+      const x=q[0]-p[0],y=q[1]-p[1],z=q[2]-p[2],l=Math.hypot(x,y,z),f=Math.hypot(x,z)
+      const ax=x/l,ay=y/l,az=z/l,sx=f>1e-4?-z/f:level[0],sz=f>1e-4?x/f:level[1]
+      const m=new T.Matrix4(),o=far?{x:0,y:0,z:0}:cell
+      m.set(x,(-sz*ay)*h,sx*w,(p[0]+q[0])/2-o.x, y,(sz*ax-sx*az)*h,0,(p[1]+q[1])/2-o.y, z,(sx*ay)*h,sz*w,(p[2]+q[2])/2-o.z, 0,0,0,1)
+      ;(far?chunk.far:cell.boxes).push([m,color])
+    }
+    type Roof={x:number,z:number,dx:number,dz:number,len:number,half:number,rise:number,y:number,side:number,over:number[],thick:number,surface:Surface,color:number,edge:number,under:number,gable:[Surface,number],ends:boolean[]}
+    /** A roof with two slopes, its underside, boarded edges and gables. `y` is the top of the walls; it starts at the middle of one end. */
+    function gabled({x,z,dx,dz,len,half,rise,y,side,over,thick,surface,color,edge,under,gable,ends}:Roof){
+      const slope=rise/half,P=(a:number,b:number,h:number):Vec=>[x+dx*a-dz*b,h,z+dz*a+dx*b]
+      const top=(b:number)=>y+thick+rise-Math.abs(b)*slope,a0=-over[0],a1=len+over[1],e=half+side
+      for(const s of [-1,1]){
+        const b=s*e,out:Vec=[-dz*s,0,dx*s]
+        piece(surface,color,[P(a0,b,top(b)),P(a1,b,top(b)),P(a1,0,top(0)),P(a0,0,top(0))],[0,1,0])
+        piece('planks',under,[P(a0,b,top(b)-thick),P(a1,b,top(b)-thick),P(a1,0,top(0)-thick),P(a0,0,top(0)-thick)],[0,-1,0])
+        piece('plain',edge,[P(a0,b,top(b)-thick-.05),P(a1,b,top(b)-thick-.05),P(a1,b,top(b)-.015),P(a0,b,top(b)-.015)],out)
+        for(const [i,a] of [a0,a1].entries())if(ends[i]){
+          const way:Vec=i?[dx,0,dz]:[-dx,0,-dz],deep=thick+.06
+          piece('plain',edge,[P(a,b,top(b)-deep),P(a,0,top(0)-deep),P(a,0,top(0)-.012),P(a,b,top(b)-.012)],way)
+        }
+      }
+      for(const i of [0,1])if(ends[i])piece(gable[0],gable[1],[P(i*len,-half,y),P(i*len,half,y),P(i*len,0,y+rise)],i?[dx,0,dz]:[-dx,0,-dz])
+      return {P,top,a0,a1,e}
+    }
+
     const cool=!name&&variation%2===0
     const shopLight=cool?0xc0f4ff:0xffcf94
-    const bSeed=Math.imul(Math.round(cx*10),73856093)^Math.imul(Math.round(cz*10),19349663)
-    const homeRate=.34+winHash(bSeed,1)*.18
-    const tvHome=use==='home'&&winHash(bSeed,2)<1/12
-    const xmasHome=use==='home'&&winHash(bSeed,3)<.25
+    const homeRate=.34+roll(1)*.18
+    const tvHome=home&&roll(2)<1/12
+    const xmasHome=home&&roll(3)<.25
     let tvPlaced=false,xmasPlaced=false
-    const warmPalette=[0xffba6b,0xffae52,0xffd99c,0xffe5bc,0xf0a860,0xe39e5c,0xffcc88,0xffdfa8,0xf2b574,0xbad8ff]
+    const wood=own?.frame??(low&&!red(wall)&&roll(5)<.45?0x55392a:plain),casing=masonry?wood:plain
+    const doorColor=own?.door??DOORS[Math.floor(roll(6)*DOORS.length)]
+    const gutter=light(roof)<.3&&roll(7)<.35?IRON:plain
+    const lean=!own?.flat&&shed&&size<26&&parts.length===1&&(own?.lean??roll(8)<.3)
+    const flat=!parts.length||own?.flat
+    const thick=shed?size<40?.1:.15:.2,eaves=shed?size<40?.24:.34:old?.42:home?.58:.4,verge=shed?.22:old?.36:.42
+    // How high the wall goes at a place on it, up to the roof.
+    const wallTop=(x:number,z:number)=>{
+      let y=height
+      if(!flat)for(const {x:u,z:w,dx,dz,len,half,rise,ends} of parts){
+        const a=(x-u)*dx+(z-w)*dz,b=(z-w)*dx-(x-u)*dz
+        if(Math.abs(b)<half&&(ends[0]&&Math.abs(a+len/2)<.35||ends[1]&&Math.abs(a-len/2)<.35))y=Math.max(y,height+(lean?rise*(1-b/half)/2:rise*(1-Math.abs(b)/half)))
+      }
+      return y
+    }
+
     for(const [edgeIdx,e] of edges.entries()){
-      const {a,b,w,dx,dz}=e
-      const frame=(u:number,y:number,depth:number)=>[a[0]+dx*u+dz*depth,base+y,a[1]+dz*u-dx*depth]
-      function face(x:number,y:number,width:number,tall:number,depth:number,material:Material,color:number,uv=fullUV,win?:number[][]){
-        polygon(material,[frame(x,y,depth),frame(x,y+tall,depth),frame(x+width,y+tall,depth),frame(x+width,y,depth)],uv,color,win)
+      const {a,w,dx,dz}=e,out:Vec=[dz,0,-dx],yaw=[dx,dz]
+      const frame=(u:number,y:number,depth:number):Vec=>[a[0]+dx*u+dz*depth,base+y,a[1]+dz*u-dx*depth]
+      const top=(u:number)=>wallTop(a[0]+dx*u,a[1]+dz*u)
+      const rect=(surface:Surface,color:number,u:number,y:number,width:number,tall:number,depth:number)=>
+        piece(surface,color,[frame(u,y,depth),frame(u+width,y,depth),frame(u+width,y+tall,depth),frame(u,y+tall,depth)],out)
+      const rail=(u:number,y:number,v:number,z:number,depth:number,wide:number,deep:number,color:number,far=false)=>{
+        // Boards on a wall are `wide` across it, whichever way they run.
+        const upright=u===v
+        bar(frame(u,y,depth),frame(v,z,depth),upright?wide:deep,upright?deep:wide,color,far,yaw)
       }
-      function pane(x:number,y:number,width:number,tall:number,depth:number,tile:number,color:number,seed:number,mode:number){
-        const u=(tile%4)/4+.003,v=.75-Math.floor(tile/4)/4+.003
-        const win=[[0,0,seed,mode],[0,1,seed,mode],[1,1,seed,mode],[1,0,seed,mode]]
-        face(x,y,width,tall,depth,'glass',color,[[u,v],[u,v+.244],[u+.244,v+.244],[u+.244,v]],win)
+      const face=(x:number,y:number,width:number,tall:number,depth:number,material:Material,color:number,uv=fullUV)=>
+        polygon(material,[frame(x,y,depth),frame(x,y+tall,depth),frame(x+width,y+tall,depth),frame(x+width,y,depth)],uv,color)
+      const halo=(x:number,y:number,width:number,tall:number,color:number)=>face(x-width*.56,y-tall*.55,width*2.12,tall*2.1,.007,'glow',color)
+      rect(cover,wall,0,plinth,w,height-plinth+.02,0)
+      rect('concrete',shed?0x85847f:0x8f8f8a,0,bottom,w,plinth-bottom,.025)
+      piece('concrete',0x8f8f8a,[frame(0,plinth,0),frame(w,plinth,0),frame(w,plinth,.025),frame(0,plinth,.025)],[0,1,0])
+
+      /** Glass of `gw` by `gh` with its lower left corner at (x,y), and `up` and `across` for its bars. */
+      function pane(x:number,y:number,gw:number,gh:number,across:number,up:number,seed:number,mode:number,tile:number,lamp:number,at=.012,border=masonry?.045:.1){
+        const {p,n,win,pane,lamp:lamps,frame:frames,index}=chunk.panes,first=p.length/3,l=root(lamp),f=root(wood)
+        for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]]){
+          const u=i?gw+border:-border,v=j?gh+border:-border
+          p.push(...frame(x+u,y+v,at));n.push(dz*127,0,-dx*127,0)
+          win.push(u,v,seed,mode);pane.push(gw,gh,across,up);lamps.push(...l,tile);frames.push(...f,masonry?90:255)
+        }
+        index.push(first,first+2,first+1,first,first+3,first+2)
+        const c=border-.01,s=c/2+.005
+        if(!masonry){
+          rail(x-s,y-c,x-s,y+gh+.005,.025,c,.05,casing);rail(x+gw+s,y-c,x+gw+s,y+gh+.005,.025,c,.05,casing)
+          rail(x-c-.03,y+gh+s,x+gw+c+.03,y+gh+s,.03,c+.02,.06,casing)
+          if(old)rail(x-c-.06,y+gh+c+.03,x+gw+c+.06,y+gh+c+.03,.05,.035,.1,casing)
+        }
+        rail(x-border-.03,y-border-.005,x+gw+border+.03,y-border-.005,.045,.03,.09,masonry?GREY:casing)
       }
-      function box(x:number,y:number,w:number,h:number,depth:number,t:number,color:number){
-        trimBox(frame(x,y,depth),-Math.atan2(dz,dx),w,h,t,color)
+      /** A window of a home or an office, lit by chance. */
+      function window(x:number,y:number,gw:number,gh:number,across:number,up:number,wid:number,rate:number,frontal:boolean){
+        const wantTv=tvHome&&!tvPlaced&&frontal,lit=wantTv||roll(wid+101)<rate,xmasRoll=roll(wid+503),arch=roll(wid+607)<.65&&gw>.8
+        const wantXmas=xmasHome&&!wantTv&&gw>.7&&gh>.8&&(frontal&&(!xmasPlaced||xmasRoll<.55)||!frontal&&xmasRoll<.24)
+        const mode=wantTv?2:wantXmas?(lit?(arch?5:6):(arch?3:4)):lit?1:0
+        if(wantTv)tvPlaced=true
+        if(wantXmas&&frontal)xmasPlaced=true
+        const lamp=LAMPS[Math.floor(roll(wid+211)*LAMPS.length)]
+        pane(x,y,gw,gh,across,up,roll(wid+19),mode,Math.floor(roll(wid+307)*12),lamp)
+        if(lit)halo(x,y,gw,gh,wantTv?0x6d9cff:lamp)
       }
-      const split=(ridge-side(a))/(side(b)-side(a))
-      const top=(u:number)=>roofY([a[0]+dx*u,a[1]+dz*u])-base
-      const limits=split>0&&split<1?[0,w*split,w]:[0,w]
-      for(let i=1;i<limits.length;i++){
-        const l=limits[i-1],r=limits[i],h1=top(l),h2=top(r)
-        const bottom=Math.min(-.20,groundMin-base-.33)
-        const period=wallMat==='brick'?1.56:wallMat==='siding'?1.92:2.1
-        polygon(wallMat,[frame(l,bottom,0),frame(l,h1+.025,0),frame(r,h2+.025,0),frame(r,bottom,0)],
-          [[l/period,bottom/period],[l/period,h1/period],[r/period,h2/period],[r/period,bottom/period]],wall)
-        face(l,bottom,r-l,.27-bottom,.007,'plaster',0x757675)
-        const left=eave([a[0]+dx*l,a[1]+dz*l]),right=eave([a[0]+dx*r,a[1]+dz*r])
-        polygon('solid',[[left[0],left[1]-.17,left[2]],left,right,[right[0],right[1]-.17,right[2]]],fullUV,use==='home'?trim:roof)
+      /** A door leaf in its frame from `foot` up. */
+      function door(centre:number,foot:number,dw:number,dh:number,surface:Surface,color:number,trims=plain){
+        rect('plain',trims,centre-dw/2-.09,foot-.02,dw+.18,dh+.11,.02)
+        rect(surface,color,centre-dw/2,foot,dw,dh,.045)
+        for(const s of [-1,1])rail(centre+s*(dw/2+.045),foot-.02,centre+s*(dw/2+.045),foot+dh+.09,.04,.09,.08,trims)
+        rail(centre-dw/2-.1,foot+dh+.05,centre+dw/2+.1,foot+dh+.05,.045,.1,.09,trims)
       }
-      if(!close||w<2.1)continue
-      const frontFace=e===front
+      const frontFace=e===front,facing=frontFace||roadScore(e)>-.25
       const storefront=use==='shop'&&frontFace
-      const civic=use==='civic'
-      function interior(x:number,y:number,width:number,tall:number,tile:number,color:number,seed=.5,mode=1,glowColor=color){
-        pane(x,y,width,tall,.046,tile,color,seed,mode)
-        face(x-width*.56,y-tall*.55,width*2.12,tall*2.1,.105,'glow',glowColor)
+      if(!close||w<1.6)continue
+
+      // Boards over the corners, and a pipe from the gutter down at one of them.
+      if(!masonry&&cover!=='logs')for(const x of [.05,w-.05])rail(x,plinth-.03,x,top(x)-.02,.014,.12,.034,cover==='sheet'?roof:plain,true)
+      if(!flat&&!lean&&top(w/2)>height+.5){
+        // A gable: a board where its own cladding begins, and a hatch or an opening for air.
+        if(!masonry&&!shed&&cover!=='logs')rail(.05,height+.02,w-.05,height+.02,.012,.13,.03,plain)
+        const free=top(w/2)-height
+        if(free>.95&&(shed||free<1.75)){
+          const y=height+free*.42
+          rail(w/2,y-.2,w/2,y+.2,.02,.5,.04,plain);rail(w/2,y-.14,w/2,y+.14,.03,.38,.035,shed?0x4a4845:0x77756f)
+        }
       }
-      if(use==='home'&&road.distance<90){
-        for(const x of [.07,w-.07])box(x,(top(x)+.1)/2,.135,top(x)-.3,.018,.065,trim)
-      }
-      const bayWidth=storefront?2.45:civic?2.9:3.6
-      const bays=use==='shed'?1:Math.max(1,Math.round((w-.65)/bayWidth))
-      const spacing=(w-.5)/bays
-      const floors=height>4.7?2:1
-      const doorBay=Math.floor(bays/2)
-      if(frontFace&&road.distance<80&&w>4){
-        const x=variation%2===0?.21:w-.21
-        const pipe=top(x)-.19
-        box(x,pipe*.50+.13,.070,pipe,.052,.059,0x706f68)
-        box(x,pipe+.12,.077,.106,.114,.092,0x706f68)
-      }
-      for(let k=0;k<bays;k++){
-        const centre=.25+(k+.5)*spacing
-        if(use==='shed'&&!frontFace)continue
-        const hasDoor=frontFace&&k===doorBay
-        if(hasDoor){
-          const dw=use==='shed'?Math.min(w-.35,2.65):storefront?Math.min(spacing-.11,1.63):1.03
-          face(centre-dw/2-.078,.12,dw+.156,2.16,.031,'solid',trim)
-          if(storefront){
-            interior(centre-dw/2,.12,dw,2.08,13,shopLight,winHash(bSeed,edgeIdx*97+k*17+7),7)
-            face(centre-.04,.15,.08,2.03,.070,'solid',trim)
-            face(centre-dw/2,.48,dw,.052,.072,'solid',trim)
-          }else{
-            face(centre-dw/2,.12,dw,2.08,.051,'siding',0x575955)
-            if(use==='home'){
-              pane(centre-.33,1.31,.66,.64,.065,0,0xa6c0cd,winHash(bSeed,edgeIdx*131+k*19),0)
-              box(centre,2.36,1.72,.12,.49,1.02,roof)
-              if(variation%3){
-                box(centre-.71,1.88,.18,.32,.1,.18,0x443d3c)
-                face(centre-.78,1.77,.14,.22,.2,'rooms',0xffca80,lampUV)
-                face(centre-1.94,.64,2.46,2.48,.21,'glow',0xffab50)
+
+      if(shed){
+        const garage=own?.doors??(size>17&&size<95&&cover!=='logs'&&roll(9)<.75),hall=size>=95
+        if(frontFace){
+          if(garage||hall&&own?.doors!==0){
+            const dw=hall?Math.min(4,w*.45):2.5,dh=Math.min(height-.42,hall?3.9:2.15)
+            const n=typeof garage==='number'?garage:Math.max(1,Math.min(hall?3:4,Math.floor((w-.5)/(hall?9:3.1))))
+            const wide=Math.min(dw,(w-.5)/n-.35),lift=!hall||cover==='sheet'||masonry,color=own?.door??(lift?roll(10)<.6?WHITE:0x6d6f6e:roll(10)<.5?wall:0x8b7a63)
+            for(let k=0;k<n;k++){
+              const c=(k+.5)*(w/n)+(n===1&&w>dw*2.2&&!hall?-(w/2-wide/2-.8)*.6:0)
+              if(lift){
+                door(c,.1,wide,dh,'panel',color)
+                if(hall)for(let i=0;i<3;i++)pane(c+(i-1)*wide*.3-.28,.1+dh*.56,.56,.3,0,0,.5,0,0,LAMPS[0],.05,.03)
+              }else{
+                door(c,.1,wide,dh,'boards',color)
+                for(const s of [-1,1]){
+                  const l=c+(s<0?-wide/2+.08:.05),r=c+(s<0?-.05:wide/2-.08)
+                  for(const y of [.24,.1+dh-.14])rail(l,y,r,y,.065,.14,.035,color)
+                  rail(s<0?l:r,.3,s<0?r:l,dh-.1,.065,.13,.03,color)
+                }
+                rail(c-wide,dh+.24,c+wide,dh+.24,.09,.07,.06,IRON)
               }
+              rail(c+(lift?0:-.12),1.05,c+(lift?.16:-.12),lift?1.05:1.3,.085,.035,.04,IRON)
+              block('concrete',0x96948d,[...frame(c,-.3,.45)],yaw,wide+.3,.36,.9)
             }
-          }
-          if(use!=='shed'){
-            box(centre,.085,.99,.17,.23,.49,0x99978c)
-            box(centre+dw*.34,1.08,.13,.031,.081,.043,0xcac1aa)
-          }
-        }
-        if(use==='shed')continue
-        for(let floor=0;floor<2;floor++){
-          if(hasDoor&&!floor)continue
-          const ww=Math.min(spacing-.31,storefront?2.21:civic?1.84:1.26)
-          if(ww<.43)continue
-          const y=(storefront?.66:1.04)+floor*2.59, tall=storefront?1.66:civic?1.27:1.06
-          const x=centre-ww/2
-          // A one-storey home gets an upper window only in a gable tall enough to fit it under the roof.
-          if(floor>=floors&&(use!=='home'||y+tall+.15>Math.min(top(x),top(x+ww))))continue
-          face(x-.092,y-.067,ww+.184,tall+.146,.018,'solid',0x72695f)
-          face(x-.064,y-.041,ww+.128,tall+.103,.032,'solid',trim)
-          const wid=edgeIdx*97+floor*31+k*7
-          const wSeed=winHash(bSeed,wid+19)
-          const litRoll=winHash(bSeed,wid+101)
-          const colRoll=winHash(bSeed,wid+211)
-          const tileRoll=winHash(bSeed,wid+307)
-          const xmasRoll=winHash(bSeed,wid+503)
-          const arch=winHash(bSeed,wid+607)<.65
-          if(storefront){
-            interior(x,y,ww,tall,12+Math.floor(tileRoll*4),shopLight,wSeed,7)
+            const rest=w/n-wide
+            if(rest>1.9&&!own?.doors)door(w/n-Math.min(rest/3,.9),.14,.88,Math.min(2,height-.4),'boards',color)
           }else{
-            const litRate=civic||use==='shop'?.58:use==='home'?homeRate:.10
-            const wantTv=tvHome&&!tvPlaced&&floor===0&&(frontFace||edgeIdx>=edges.length-1)
-            const lit=wantTv||litRoll<litRate
-            const wantXmas=xmasHome&&!wantTv&&(frontFace&&floor===0&&(!xmasPlaced||xmasRoll<.55)||!frontFace&&floor===0&&xmasRoll<.28||floor===1&&xmasRoll<.15)
-            const mode=wantTv?2:wantXmas?(lit?(arch?5:6):(arch?3:4)):lit?1:0
-            if(wantTv)tvPlaced=true
-            if(wantXmas&&frontFace&&floor===0)xmasPlaced=true
-            if(lit){
-              const light=warmPalette[Math.floor(colRoll*warmPalette.length)]
-              interior(x,y,ww,tall,Math.floor(tileRoll*12),light,wSeed,mode,wantTv?0x6d9cff:light)
-            }else pane(x,y,ww,tall,.042,0,variation%3===0?0xcad3cd:0xe6e7dc,wSeed,mode)
+            const c=w>3?w*(.3+roll(11)*.35):w/2,dh=Math.min(1.92,height-.3)
+            door(c,.14,Math.min(.95,w-.5),dh,'boards',own?.door??(cover==='logs'?0x7a6a56:wall),cover==='logs'?0x8a7a64:plain)
+            rail(c+.3,1,c+.3,1.18,.09,.035,.05,IRON)
+            for(const y of [.4,dh-.1])rail(c-.4,y,c+.2,y,.055,.05,.02,IRON)
+            block('concrete',0x96948d,frame(c,-.3,.35),yaw,1.2,.4,.7)
+            if(w>3.4)pane(c>w/2?.55:w-1.2,1.15,.65,.6,.5,.5,roll(12),0,0,LAMPS[0],.012,cover==='logs'?.07:.09)
           }
-          face(centre-.023,y,.046,tall,.063,'solid',trim)
-          if(!storefront)face(x,y+tall*.72,ww,.038,.057,'solid',trim)
-          if(road.distance<68)box(centre,y-.071,ww+.193,.066,.053,.088,trim)
-          if(storefront)face(x,.44,ww,.16,.026,'solid',0x707877)
+        }else if(w>4&&(roll(20+edgeIdx)<.65||hall)&&top(w/2)<height+.1){
+          const n=hall?Math.floor(w/4.2):1+ +(w>8),gw=hall?1.1:.7,gh=hall?.6:.55
+          for(let k=0;k<n;k++)window((k+.5)*w/n-gw/2,Math.max(1.1,height-gh-.55),gw,gh,.5,0,edgeIdx*97+k*7,.08,false)
+        }
+        continue
+      }
+
+      if(use==='shop'||civic){
+        const bays=Math.max(1,Math.round((w-.65)/(storefront?2.45:2.9))),spacing=(w-.5)/bays,doorBay=Math.floor(bays/2)
+        for(let k=0;k<bays;k++){
+          const centre=.25+(k+.5)*spacing,hasDoor=frontFace&&k===doorBay
+          if(hasDoor){
+            const dw=storefront?Math.min(spacing-.11,1.63):Math.min(1.7,spacing-.3)
+            pane(centre-dw/2,.16,dw,2.1,.5,.42,roll(edgeIdx*97+k*17+7),storefront?7:1,storefront?13:4,shopLight,.03,.07)
+            if(storefront)halo(centre-dw/2,.12,dw,2.08,shopLight)
+            block('concrete',0x99978c,frame(centre,-.3,.6),yaw,dw+.8,.42,1.2)
+            for(const s of [-.07,.07])rail(centre+s,.95,centre+s,1.35,.08,.03,.04,0xc8c8c4)
+          }
+          for(let floor=0;floor<(height>4.7?2:1);floor++){
+            if(hasDoor&&!floor)continue
+            const ww=Math.min(spacing-.4,storefront?2.2:1.84),wid=edgeIdx*97+floor*31+k*7
+            if(ww<.43)continue
+            const y=(storefront?.62:1.1)+floor*2.65,tall=Math.min(storefront?1.7:1.35,height-y-.25)
+            if(storefront){
+              pane(centre-ww/2,y,ww,tall,.5,0,roll(wid+19),7,12+Math.floor(roll(wid+307)*4),shopLight)
+              halo(centre-ww/2,y,ww,tall,shopLight)
+            }else window(centre-ww/2,y,ww,tall,ww>1.3?.3:0,0,wid,.58,false)
+          }
         }
       }
+
+      if(home){
+        // Windows stand in slots along the wall, their heads in one line with the door's. A long row house repeats a dwelling of three slots.
+        const floors=height>4.7?2:1,gable=top(w/2)>height+.6,n=Math.max(1,Math.round((w-(old?1.2:.6))/(row?2.6:old?2.9:3.3))),spacing=(w-.7)/n
+        const head=Math.min(plinth+2.14,height-(masonry?.3:.34)),doorSlot=n>2?1+Math.floor(roll(13)*(n-2)):n-1
+        const garage=frontFace&&!row&&!old&&!masonry===roll(14)<.5&&w>13&&size>135&&roll(15)<.5||own?.garage&&frontFace
+        for(let k=0;k<n;k++){
+          const centre=.35+(k+.5)*spacing,unit=row?k%3:-1,wid=edgeIdx*97+k*7
+          const hasDoor=frontFace&&(row?unit===1:k===doorSlot)
+          if(garage&&k===n-1&&!hasDoor&&spacing>2.7){
+            door(centre,.08,2.4,2.1,'panel',WHITE,wood)
+            block('concrete',0x96948d,frame(centre,-.3,.4),yaw,2.8,.36,.8)
+            continue
+          }
+          if(hasDoor)entrance(centre,spacing,k)
+          for(let floor=0;floor<floors;floor++){
+            if(hasDoor&&!floor)continue
+            const r=roll(wid+floor*31+401),living=row?unit===2:r<.34&&facing&&spacing>2.6
+            let [gw,gh,across,up]=old?[1.02,1.32,.5,.7]:floors>1?living?[1.75,1.35,.28,0]:[1.15,1.3,.5,0]
+              :low||row?living?[2.1,1.35,.27,0]:r>.8&&!row?[1.2,.5,.5,0]:[1.25,1.2,.33,0]
+              :living?[1.65,1.25,.3,0]:r>.84?[.55,.6,0,0]:[1.15,1.25,.5,0]
+            if(!facing&&r>.55){gw=.6;gh=.6;across=0}
+            gw=Math.min(gw,spacing-.45);gh=Math.min(gh,head-plinth-.35)
+            if(gw<.4)continue
+            // Two windows of a gable stand symmetrically about its middle.
+            const c=gable&&n===2?w/2+(k?1:-1)*Math.min(w*.24,2.3):centre
+            window(c-gw/2,head-gh+floor*2.7,gw,gh,across,up,wid+floor*31,homeRate,frontFace&&!floor)
+          }
+          if(old&&!hasDoor&&facing&&k===(edgeIdx%n)&&n>1)pane(centre-.32,.12,.64,.24,.5,0,.4,0,0,LAMPS[0],.04,.04)
+        }
+        const free=top(w/2)-height
+        if(gable&&free>1.75&&floors<2){
+          // Rooms in the attic, as high as the slopes allow.
+          const gh=Math.min(1.2,free-.95),gw=.98,y=height+.3,pair=top(w/2-1.45)>y+gh+.22&&w>8.4
+          for(const [i,c] of (pair?[w/2-.75,w/2+.75]:[w/2]).entries())window(c-gw/2,y,gw,gh,.5,old?.7:0,edgeIdx*97+61+i,homeRate*.8,false)
+          if(old&&free>2.7)rail(w/2,height+free-.72,w/2,height+free-.42,.03,.3,.04,plain)
+        }
+      }
+
+      /** The way in: steps, a door, a lamp, and what keeps the rain off them. */
+      function entrance(centre:number,room:number,k:number){
+        const gable=top(centre)>height+.5,style=own?.porch??(row?'canopy':old?roll(16)<.6?'veranda':'posts':roll(16)<.55?'posts':'canopy')
+        const y=base+plinth,dh=2.08,deck=(wide:number,deep:number)=>{
+          block('concrete',0x9a9891,frame(centre,bottom,deep/2),yaw,wide,plinth-bottom-.03,deep,[own?.wall==='logs'||style==='posts'?'planks':'concrete',style==='posts'?0x8a7862:0x9a9891])
+          const steps=Math.max(1,Math.round(plinth/.17)-1)
+          for(let i=0;i<steps;i++)block('concrete',0x94928b,frame(centre,bottom,deep+.14+i*.28),yaw,Math.min(wide,1.4),(plinth-.03)*(steps-i)/(steps+1)-bottom,.28)
+        }
+        const leaf=(at:number)=>{
+          const f=(u:number,v:number)=>frame(centre+u,v,at)
+          piece('plain',plain,[f(-.56,plinth),f(.56,plinth),f(.56,plinth+dh+.09),f(-.56,plinth+dh+.09)],out)
+          piece('boards',doorColor,[frame(centre-.47,plinth+.03,at+.02),frame(centre+.47,plinth+.03,at+.02),frame(centre+.47,plinth+dh,at+.02),frame(centre-.47,plinth+dh,at+.02)],out)
+          for(const s of [-1,1])rail(centre+s*.515,plinth,centre+s*.515,plinth+dh+.09,at+.03,.09,.08,plain)
+          rail(centre-.56,plinth+dh+.045,centre+.56,plinth+dh+.045,at+.03,.09,.08,plain)
+          rail(centre+.3,plinth+1,centre+.42,plinth+1,at+.07,.03,.05,0xc9c5b8)
+          const lit=roll(k+31)<.5
+          pane(centre-.2,plinth+1.25,.4,.55,0,2,.72,+lit,3,LAMPS[2],at+.03,.03)
+        }
+        const lamp=(u:number,at:number)=>{
+          rail(centre+u,plinth+1.72,centre+u,plinth+1.98,at+.09,.12,.12,0x39332f)
+          if(variation%3){
+            face(centre+u-.06,plinth+1.74,.12,.2,at+.16,'rooms',0xffca80,lampUV)
+            face(centre+u-1.23,plinth+.6,2.46,2.48,at+.17,'glow',0xffab50)
+          }
+        }
+        const posts=(half:number,at:number,to:number,foot=plinth)=>{for(const s of [-1,1])block('plain',plain,frame(centre+s*half,foot-.03,at),yaw,.11,to-foot+.03,.11)}
+        // A roof out from the wall, with a gable where the wall is high enough for one and else sloping away from it.
+        const shelter=(wide:number,deep:number,high:number)=>{
+          if(gable||height>3.15){
+            const [x,,z]=frame(centre,0,-.05)
+            gabled({x,z,dx:dz,dz:-dx,len:deep,half:wide/2,rise:wide*(old?.3:.2),y:base+high,side:.2,over:[0,.2],thick:.1,surface:roofing,color:roof,edge:plain,under:plain,gable:[cover==='brick'||cover==='plaster'?'boards':cover,masonry?plain:wall],ends:[false,true]})
+          }else{
+            const y1=Math.min(high+.28,height-.12-eaves*pitch),y0=y1-.24,h=wide/2+.15,d=deep+.2
+            const c=[frame(centre-h,y1,0),frame(centre+h,y1,0),frame(centre+h,y0,d),frame(centre-h,y0,d)],b=c.map(([x,y,z]):Vec=>[x,y-.12,z])
+            piece(roofing,roof,c,[0,1,0]);piece('planks',plain,b,[0,-1,0])
+            for(const [i,j,way] of [[3,2,out],[0,3,[-dx,0,-dz]],[1,2,[dx,0,dz]]] as [number,number,Vec][])piece('plain',plain,[b[i],b[j],c[j],c[i]],way)
+          }
+        }
+        if(style==='veranda'){
+          const deep=1.7,wide=Math.min(2.5,room+.3),high=plinth+2.3,wallAt=(s:number)=>[frame(centre+s*wide/2,plinth-.03,0),frame(centre+s*wide/2,plinth-.03,deep),frame(centre+s*wide/2,high,deep),frame(centre+s*wide/2,high,0)]
+          block('concrete',0x9a9891,frame(centre,bottom,deep/2),yaw,wide+.04,plinth-bottom-.02,deep+.04)
+          for(const s of [-1,1])piece(cover,wall,wallAt(s),[dx*s,0,dz*s])
+          piece(cover,wall,[frame(centre-wide/2,plinth-.03,deep),frame(centre+wide/2,plinth-.03,deep),frame(centre+wide/2,high,deep),frame(centre-wide/2,high,deep)],out)
+          for(const s of [-1,1])for(const at of [deep+.01])rail(centre+s*(wide/2-.04),plinth,centre+s*(wide/2-.04),high,at,.11,.05,plain)
+          leaf(deep+.012)
+          for(const s of [-1,1])if(wide>2.2)pane(centre+(s<0?-wide/2+.17:.66),plinth+.95,wide/2-.83,1.05,0,3,roll(k+40),0,2,LAMPS[1],deep+.014,.05)
+          for(const s of [-1,1])side(centre+s*wide/2,s,plinth+.95,deep)
+          const steps=2
+          for(let i=0;i<steps;i++)block('concrete',0x94928b,frame(centre,bottom,deep+.3+i*.3),yaw,1.4,plinth*(steps-i)/(steps+1)-bottom,i?.3:.6)
+          shelter(wide,deep,high);lamp(.72,deep+.02)
+          return
+        }
+        leaf(.012);lamp(.78,.02)
+        if(style==='posts'){
+          const wide=Math.min(2.7,room+.2),deep=1.6,high=plinth+2.22
+          deck(wide,deep);posts(wide/2-.1,deep-.1,gable||height>3.15?high:high+.02);shelter(wide,deep,high)
+          for(const s of [-1,1]){
+            const u=centre+s*(wide/2-.1)
+            for(const y of [plinth+.5,plinth+.9])bar(frame(u,y,.05),frame(u,y,deep-.12),.05,.09,plain)
+            for(let i=1;i<9;i++)bar(frame(u,plinth+.1,i*deep/9.3),frame(u,plinth+.9,i*deep/9.3),.025,.03,plain)
+            bar(frame(u,plinth+.9,deep-.1),frame(centre+s*.72,plinth+.9,deep-.1),.09,.05,plain)
+          }
+        }else if(style==='canopy'){
+          deck(1.7,1.15);shelter(1.7,1.1,plinth+2.22)
+          for(const s of [-1,1])bar(frame(centre+s*.8,plinth+1.75,.03),frame(centre+s*.8,plinth+2.2,.8),.06,.07,plain)
+          if(plinth>.3)for(const s of row?[]:[1]){
+            for(const at of [.1,1.1])bar(frame(centre+s*.8,plinth-.03,at),frame(centre+s*.8,plinth+.9,at),.035,.035,IRON)
+            bar(frame(centre+s*.8,plinth+.9,.06),frame(centre+s*.8,plinth+.9,1.12),.04,.04,IRON)
+          }
+          if(row){
+            // A screen between two neighbours' doorsteps.
+            const u=centre-Math.min(room*.62,1.7)
+            block('planks',light(wall)>.6?plain:wall,frame(u,.05,.95),yaw,.07,1.75,1.9)
+          }
+        }else deck(1.6,1.1)
+        // Glass in a side of a veranda.
+        function side(u:number,s:number,y:number,deep:number){
+          const {p,n,win,pane,lamp:lamps,frame:frames,index}=chunk.panes,first=p.length/3,gw=deep-.6,gh=1.05,at=u+s*.014
+          for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]]){
+            p.push(...frame(at,y+(j?gh+.06:-.06),(s>0)===!!i?.24:.36+gw))
+            n.push(dx*s*127,0,dz*s*127,0)
+            win.push(i?gw+.06:-.06,j?gh+.06:-.06,.33,0);pane.push(gw,gh,3,3);lamps.push(...root(LAMPS[1]),2);frames.push(...root(wood),200)
+          }
+          index.push(first,first+2,first+1,first,first+3,first+2)
+        }
+      }
+
       if(frontFace&&(storefront||civic)){
         const awning=Math.min(w-.28,storefront?14:4.2)
-        box(w/2,2.48,awning,.135,.54,1.08,storefront?trim:roof)
-        box(w/2,2.39,awning,.055,.56,.11,0x30363c)
+        block('plain',storefront?trim:roof,frame(w/2,2.42,.54),yaw,awning,.16,1.08,['seam',roof])
+        if(!storefront)for(const s of [-1,1])block('plain',GREY,frame(w/2+s*(awning/2-.15),0,.98),yaw,.09,2.42,.09)
         if(storefront){
           const accent=cool?0x84f3ef:0xffbb60
           face((w-awning)/2,2.435,awning,.07,1.09,'rooms',accent,lampUV)
@@ -553,71 +596,150 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
         }
       }
       if(name&&frontFace){
-        const id=maps.signs.indexOf(name)
+        const id=signs.indexOf(name)
         const sw=Math.min(w-.28,storefront?Math.max(5,name.length*.45):Math.max(2.2,name.length*.24))
         const sh=storefront?.78:.48, y=storefront?Math.min(height-sh-.13,2.65):Math.min(height-sh-.15,2.78)
-        const rows=maps.signs.length, v=1-(id+1)/rows, top=1-id/rows
-        box(w/2,y+sh*.5,sw+.068,sh+.056,.057,.092,0x66615a)
+        const v=1-(id+1)/signs.length, top=1-id/signs.length
+        rail(w/2-sw/2-.034,y+sh*.5,w/2+sw/2+.034,y+sh*.5,.057,sh+.056,.092,0x66615a,true)
         face((w-sw)/2,y,sw,sh,.111,'signs',storefront?0xffffff:0x928982,[[.999,v+.004],[.999,top-.004],[.001,top-.004],[.001,v+.004]])
         if(storefront)face(w/2-sw*.82,y-sh,sw*1.64,sh*3,.13,'glow',shopLight)
       }
     }
-    const shape=points.map(([x,z])=>new T.Vector2(x,z))
-    const roofTriangles=T.ShapeUtils.triangulateShape(shape,[])
-    if(close&&use==='home'&&points.length===4&&variation%3!==0){
-      const x=cx+main.dx*.7,z=cz+main.dz*.7,y=roofY([x,z])
-      const yaw=-Math.atan2(main.dz,main.dx)
-      trimBox([x,y+.29,z],yaw,.48,.86,.54,variation%2===0?0x8b6558:0x858580)
-      trimBox([x,y+.73,z],yaw,.62,.105,.69,0x4e4b46)
-      if(winHash(bSeed,17)<.42)chimneys.push([x,y+.78,z])
-    }
-    function addRoof(vertices:number[][]){
-      if(vertices.length<3)return
-      const expanded=vertices.map(eave)
-      if(area(vertices)>0)expanded.reverse()
-      const uv=expanded.map(([x,,z])=>[(x*main.dx+z*main.dz)/2.62,(x*main.dz-z*main.dx)/2.8])
-      polygon('metal',expanded,uv,roof)
-    }
-    // Intersect each roof triangle with the ridge so both roof pitches remain planar.
-    for(const ids of roofTriangles){
-      const triangle=ids.map(i=>points[i])
-      for(const sign of [-1,1]){
-        const face=[]
-        for(let i=0;i<3;i++){
-          const a=triangle[i],b=triangle[(i+1)%3]
-          const u=sign*(side(a)-ridge),v=sign*(side(b)-ridge)
-          if(u>=0)face.push(a)
-          if((u>=0)!==(v>=0)){
-            const t=u/(u-v)
-            face.push([T.MathUtils.lerp(a[0],b[0],t),T.MathUtils.lerp(a[1],b[1],t)])
-          }
+
+    const edge=own?.edge??(low&&light(trim)<.5||home&&light(trim)<.4?trim:shed&&cover==='logs'?0x7d6f5c:plain),under=light(edge)>.5?edge:0xb9aa92
+    if(flat){
+      // Every corner of the outline moves out by the eaves, square to both of its walls.
+      const o=shed?.25:.5,y=base+height,rim=own?.flat?.42:.34
+      const outer=edges.map((e,i)=>{
+        const f=edges[(i+edges.length-1)%edges.length],k=o/Math.max(.35,1+e.dx*f.dx+e.dz*f.dz)
+        return [e.a[0]+(e.dz+f.dz)*k,e.a[1]-(e.dx+f.dx)*k]
+      })
+      for(const t of T.ShapeUtils.triangulateShape(outer.map(([x,z])=>new T.Vector2(x,z)),[])){
+        piece('felt',roof,t.map((i):Vec=>[outer[i][0],y+rim,outer[i][1]]),[0,1,0])
+        piece('planks',under,t.map((i):Vec=>[outer[i][0],y,outer[i][1]]),[0,-1,0])
+      }
+      outer.forEach(([x,z],i)=>{
+        const [u,w]=outer[(i+1)%outer.length],{dx,dz}=edges[i]
+        piece('boards',edge,[[x,y-.03,z],[u,y-.03,w],[u,y+rim+.03,w],[x,y+rim+.03,z]],[dz,0,-dx])
+      })
+    }else if(lean){
+      const {x,z,dx,dz,len,half,rise:high}=parts[0],rise=high/2,P=(a:number,b:number,y:number):Vec=>[x+dx*a-dz*b,base+height+y,z+dz*a+dx*b]
+      const s=rise/half,h=len/2+.2,b=half+.26,up=(b:number)=>rise-b*s,corners=[[-h,-b],[h,-b],[h,b],[-h,b]]
+      piece(roofing,roof,corners.map(([a,c])=>P(a,c,up(c)+.11)),[0,1,0]);piece('planks',under,corners.map(([a,c])=>P(a,c,up(c))),[0,-1,0])
+      corners.forEach(([a,c],i)=>{
+        const [d,f]=corners[(i+1)%4],way=i%2?(i===1?1:-1):0,across=i%2?0:i?1:-1
+        piece('plain',edge,[P(a,c,up(c)-.04),P(d,f,up(f)-.04),P(d,f,up(f)+.1),P(a,c,up(c)+.1)],[dx*way-dz*across,0,dz*way+dx*across])
+      })
+      for(const s of [-1,1])piece(cover,wall,[P(s*len/2,-half,0),P(s*len/2,half,0),P(s*len/2,-half,rise*2)],[dx*s,0,dz*s])
+      piece(cover,wall,[P(-len/2,-half,0),P(len/2,-half,0),P(len/2,-half,rise*2),P(-len/2,-half,rise*2)],[dz,0,-dx])
+    }else for(const [i,b] of parts.entries()){
+      const {dx,dz,len,half,rise,ends,inner}=b
+      const gable:[Surface,number]=own?.gable?['boards',own.gable]:cover==='brick'&&home&&roll(17)<.6?['boards',light(edge)>.5?edge:trim]:[cover,wall]
+      // Only the part of a wing that stands outside the house has eaves.
+      const from=ends[0]?0:inner,to=ends[1]?len:len-inner
+      const part=(from:number,to:number,side:number,over:number[],shown:boolean[])=>gabled({x:b.x+dx*(from-len/2),z:b.z+dz*(from-len/2),dx,dz,len:to-from,half,rise,y:base+height-i*.012,side,over,thick,surface:roofing,color:roof,edge,under,gable,ends:shown})
+      const {P,top,a0,a1,e}=part(from,to,Math.min(eaves,(height-1.9)/Math.max(.1,rise/half)),ends.map(e=>e?verge:0),ends)
+      if(inner)part(ends[0]?to:0,ends[0]?len:from,-.03,[0,0],[false,false])
+      if(!close)continue
+      bar(P(a0,0,top(0)+.01),P(a1,0,top(0)+.01),.26,.05,roof)
+      if(shed&&cover!=='sheet'&&size<130&&roll(18)<.6)for(let a=a0+.3;a<a1-.1;a+=.95)for(const s of [-1,1])bar(P(a,s*(half-.05),top(half)-thick-.06),P(a,s*(e-.02),top(e)-thick-.06),.05,.11,edge)
+      if(home||civic||size>40)for(const s of [-1,1]){
+        // The gutter hangs under the edge of the roof, and its pipe bends back to the wall.
+        const g=s*(e+.06),y=top(e)-thick*.6
+        const start=a0+(ends[0]?.05:eaves),end=a1-(ends[1]?.05:eaves)
+        if(end-start<1)continue
+        const near=start+.25+(ends[0]?verge:.2),far=end-.2-(ends[1]?verge:.2),wallAt=s*(half+.07)
+        bar(P(start,g,y),P(end,g,y),.12,.09,gutter)
+        for(const a of len>16&&far-near>6?[near,far]:[s>0?far:near]){
+          bar(P(a,g,y-.03),P(a,g,y-.16),.08,.08,gutter)
+          bar(P(a,g,y-.14),P(a,wallAt,y-.42),.08,.08,gutter)
+          bar(P(a,wallAt,y-.4),P(a,wallAt,base+.25),.08,.08,gutter)
+          bar(P(a,wallAt,base+.27),P(a,wallAt+s*.18,base+.12),.08,.08,gutter)
         }
-        addRoof(face)
+      }
+      if(i||shed)continue
+      if(home&&len>5){
+        // The chimney stands by the ridge, with a hat, and a ladder leads to it from the eaves.
+        const n=row?Math.floor(len/15)+1:1
+        for(let k=0;k<n;k++){
+          const a=n>1?(k+.5)*len/n:len*(.36+roll(21)*.28),side=roll(22)<.5?1:-1,c=side*.25,tall=old?1.05:.8,stack=low||row?.95:.62
+          const [x,y,z]=P(a,c,top(.6)),bricks=own?.stack??(roll(23)<.55?0x8d5546:roll(23)<.8?0x55575a:0xc8c3b8),metal=bricks===0x55575a
+          block(metal?'seam':'brick',bricks,[x,y,z],[dx,dz],stack,tall,.56)
+          block('plain',0x4a4a49,[x,y+tall,z],[dx,dz],stack+.12,.07,.7)
+          for(const s of [-1,1])bar(P(a+s*stack*.36,c,y+tall+.06),P(a+s*stack*.36,c,y+tall+.24),.03,.5,IRON)
+          bar(P(a-stack/2-.08,c,y+tall+.26),P(a+stack/2+.08,c,y+tall+.26),.7,.03,IRON)
+          bar(P(a-stack/2-.04,c,y+.09),P(a+stack/2+.04,c,y+.09),.64,.16,IRON)
+          if(!k&&roll(17)<.42)chimneys.push([x,y+tall+.1,z])
+          if(k||roll(24)<.25)continue
+          const b0=side*(e-.1),b1=side*.75,l=a+stack/2+.35
+          for(const d of [-.17,.17])bar(P(l+d,b0,top(b0)+.09),P(l+d,b1,top(b1)+.09),.04,.05,IRON)
+          const rungs=Math.floor(Math.abs(b0-b1)/.36)
+          for(let i=0;i<=rungs;i++){const b=b0+(b1-b0)*i/rungs;bar(P(l-.17,b,top(b)+.1),P(l+.17,b,top(b)+.1),.035,.03,IRON)}
+          const w=side*(half+.34)
+          for(const d of [-.19,.19])bar(P(l+d,side*(e+.14),base+1),P(l+d,side*(e+.14),top(e)+.55),.04,.05,IRON)
+          for(let h=1.2;h<height+.2;h+=.31)bar(P(l-.19,side*(e+.14),base+h),P(l+.19,side*(e+.14),base+h),.035,.03,IRON)
+          for(const h of [1.4,height-.8])for(const d of [-.19,.19])bar(P(l+d,w-side*.34,base+h),P(l+d,side*(e+.14),base+h),.03,.03,IRON)
+        }
+        // Pipes that air the drains and the rooms, a guard against sliding snow over the door's side, and an old aerial.
+        for(const [k,at] of [.2,.72].entries())if(roll(25+k)<.75){
+          const a=len*at+roll(27)*1.2,b=(k?1:-1)*half*.3,y=top(b)
+          bar(P(a,b,y-.05),P(a,b,y+.42),.13,.13,light(roof)<.4?IRON:roof);bar(P(a,b,y+.42),P(a,b,y+.52),.22,.22,light(roof)<.4?IRON:roof)
+        }
+        if(roll(28)<.4)for(const s of [-1,1])for(const h of [.1,.22]){
+          const b=s*(half-.35)
+          bar(P(.4,b,top(b)+h),P(len-.4,b,top(b)+h),.035,.035,light(roof)<.4?IRON:roof)
+        }
+        if(roll(29)<.3){
+          const a=len*.12,y=top(0),h=2.3
+          bar(P(a,0,y),P(a,0,y+h),.04,.04,0x9a9c9c);bar(P(a-.8,0,y+h-.1),P(a+.7,0,y+h-.1),.025,.025,0x9a9c9c)
+          for(let i=0;i<7;i++){const l=.28+i*.04;bar(P(a-.75+i*.22,-l,y+h-.08),P(a-.75+i*.22,l,y+h-.08),.015,.015,0x9a9c9c)}
+        }
+      }else if(!home)for(let k=0;k<Math.min(5,Math.floor(len/9));k++){
+        const a=(k+.7)*9,b=(k%2?1:-1)*half*.35,y=top(b)
+        block('sheet',GREY,P(a,b,y-.15),[dx,dz],.7+roll(30+k)*.5,.65,.7)
       }
     }
   }
   const group=new T.Group()
   group.name='Tervola buildings'
   scene.add(group)
-  for(const [key,chunk] of chunks){
-    for(const [material,data] of chunk.surfaces){
-      const geometry=new T.BufferGeometry()
-      geometry.setAttribute('position',new T.Float32BufferAttribute(data.p,3))
-      geometry.setAttribute('uv',new T.Float32BufferAttribute(data.uv,2))
-      geometry.setAttribute('color',new T.Float32BufferAttribute(data.rgb,3))
-      if(data.win)geometry.setAttribute('win',new T.Float32BufferAttribute(data.win,4))
-      geometry.computeVertexNormals()
-      const mesh=new T.Mesh(geometry,materials[material])
-      mesh.name=`${key} ${material}`
-      mesh.castShadow=['siding','brick','plaster','metal'].includes(material);mesh.receiveShadow=true
-      group.add(mesh)
+  const boxes=(list:[T.Matrix4,number][])=>{
+    const mesh=new T.InstancedMesh(cube,trimmed,list.length)
+    list.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tone.setHex(color))})
+    mesh.computeBoundingSphere();mesh.receiveShadow=true
+    return mesh
+  }
+  const bytes=(list:number[],size=4)=>new T.BufferAttribute(new Uint8Array(list),size,true),floats=(list:number[],size:number)=>new T.Float32BufferAttribute(list,size)
+  function solid(name:string,geometry:T.BufferGeometry,material:T.Material,shadow=false){
+    const mesh=new T.Mesh(geometry,material)
+    mesh.name=name;mesh.castShadow=shadow;mesh.receiveShadow=true
+    group.add(mesh)
+  }
+  for(const [key,{flat,far,shell:s,panes:w}] of chunks){
+    const walls=new T.BufferGeometry(),windows=new T.BufferGeometry()
+    for(const [to,{p,n,index}] of [[walls,s],[windows,w]] as const){
+      to.setAttribute('position',floats(p,3)).setAttribute('normal',new T.BufferAttribute(new Int8Array(n),4,true)).setIndex(index)
     }
-    if(!chunk.trim.length)continue
-    const mesh=new T.InstancedMesh(trimGeometry,trimMaterial,chunk.trim.length)
-    chunk.trim.forEach(([matrix,color],i)=>{
-      mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,batchColor.setHex(color))
-    })
-    mesh.computeBoundingSphere();mesh.receiveShadow=true;group.add(mesh)
+    walls.setAttribute('tint',bytes(s.tint)).setAttribute('uv',floats(s.uv,2))
+    solid(`${key} shell`,walls,shell,true)
+    if(w.index.length){
+      windows.setAttribute('win',floats(w.win,4)).setAttribute('pane',floats(w.pane,4)).setAttribute('lamp',bytes(w.lamp)).setAttribute('frame',bytes(w.frame))
+      solid(`${key} glass`,windows,glass)
+    }
+    for(const [material,data] of flat){
+      const geometry=new T.BufferGeometry()
+      geometry.setAttribute('position',floats(data.p,3)).setAttribute('uv',floats(data.uv,2)).setAttribute('color',floats(data.rgb,3))
+      geometry.computeVertexNormals()
+      solid(`${key} ${material}`,geometry,materials[material])
+    }
+    if(far.length)group.add(boxes(far))
+  }
+  // The small parts are drawn near only: three.js picks the level of a `LOD` by itself, and the far one is empty.
+  for(const {x,y,z,boxes:list} of cells.values())if(list.length){
+    const lod=new T.LOD()
+    lod.position.set(x,y,z)
+    lod.addLevel(boxes(list),0).addLevel(new T.Object3D(),NEAR,.04)
+    group.add(lod)
   }
   // The modelled buildings of a block are one mesh.
   for(const {material,parts} of solids.values()){

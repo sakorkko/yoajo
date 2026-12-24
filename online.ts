@@ -1,11 +1,13 @@
 import './online.css'
 import {pickWeather,pickedWeather,weatherNow} from './atmosphere.js'
+import {contests,type Field} from './contest.js'
 import {cycle,cycling,setTime,time} from './daytime.js'
 import {apply,put,t,type Key} from './i18n.js'
 import {others,tint,type Stage} from './others.js'
 import {ownPlate} from './plate.js'
 import {CLOSED,NAME,RATE,SIZE,TALK,TIMES,VERSION,cleanName,cleanTalk,isCode,randomCode,readNews,readPose,writePose,type Ask,type News,type Pose,type RIDES,type World} from './server/protocol.js'
 import type {RideName} from './rides.js'
+import {makeRoom} from './spots.js'
 import {setThick,thick,winter} from './season.js'
 import {showWeather} from './ui.js'
 
@@ -16,7 +18,7 @@ type Same<A,B>=[A] extends [B]?[B] extends [A]?true:never:never
 const everyRide:Same<RideName,typeof RIDES[number]>=true
 void everyRide
 
-type Game=Stage&{
+type Game=Stage&Field&{
   /** The player's own ride as it is in the picture now. */
   me():Omit<Pose,'t'>
   /** Whether nothing lies over the game. */
@@ -29,6 +31,8 @@ type Game=Stage&{
 const words:Partial<Record<number,Key>>={[CLOSED.reload]:'oldPage',[CLOSED.full]:'gameFull',[CLOSED.misused]:'shutOut',[CLOSED.replaced]:'shutOut'}
 /** Milliseconds between the poses of a ride that stands, which only say that somebody is there. */
 const REST=5e3
+/** Milliseconds after coming in when one looks whether somebody stands in the same place. */
+const arrivals=[400,1400,2600]
 /** Lines of the chat that the menu keeps. */
 const KEPT=60
 function make<K extends 'div'|'button'|'input'|'ul'|'li'|'p'|'b'|'form'>(name:K,own:Partial<HTMLElementTagNameMap[K]>={}){
@@ -48,7 +52,7 @@ function field(name:Key,maxLength:number,done:(text:string)=>void){
 }
 
 export function online(server:string,game:Game){
-  const company=others(game)
+  const company=others(game),contest=contests({...game,company,say:ask=>say(ask),id:()=>id})
   // `key` is there while one is online, or trying to be.
   let key:string|undefined,socket:WebSocket|undefined,id=0,name='',tries=0,again=0,shared='',status:Key|undefined,asking=false
 
@@ -62,7 +66,7 @@ export function online(server:string,game:Game){
   login.input.value=localStorage.getItem('yoajo.nickname')??''
   login.form.append(join)
   put(start,'together');put(join,'goOnline');put(leaves,'leaveOnline')
-  box.append(start,login.form,note,list,log,talk.form,leaves)
+  box.append(start,login.form,note,list,contest.box,log,talk.form,leaves)
   tab.hidden=false
   start.onclick=()=>{asking=true;refresh();login.input.focus()}
   function refresh(){
@@ -77,6 +81,7 @@ export function online(server:string,game:Game){
       row.style.setProperty('--tint',tint(id))
       return row
     }))
+    contest.refresh()
     tab.querySelector('b')!.textContent=id?String(rows.length+1):''
   }
 
@@ -127,7 +132,7 @@ export function online(server:string,game:Game){
     showWeather()
   }
 
-  const say=(ask:Ask)=>socket?.send(JSON.stringify(ask))
+  const say=(ask:Ask)=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(ask))}
   const hello=()=>say({is:'hello',name,plate:ownPlate,key:key!,world:world()})
   function share(to:World){
     if(JSON.stringify(to)!==JSON.stringify(world()))setWorld(to)
@@ -135,6 +140,8 @@ export function online(server:string,game:Game){
   }
   function hear(news:News){
     if(news.is==='world'){share(news.world);return}
+    if(news.is==='clock'){contest.timed(news.t,news.now);return}
+    if(news.is==='contest'){contest.hear(news.contest,news.now);return}
     if(news.is==='chat'){
       const who=news.id===id?name:company.players.get(news.id)?.name
       if(who)line(news.id,who,news.text)
@@ -148,13 +155,18 @@ export function online(server:string,game:Game){
     else{
       id=news.id;tries=0;status=undefined
       own??={...world(),weather:pickedWeather(),time:cycling?null:time};share(news.world)
-      news.players.forEach(company.join)
+      news.players.forEach(company.join);contest.prepare()
+      for(const ms of arrivals)setTimeout(settle,ms,news.players.map(p=>p.id))
     }
     refresh()
   }
+  /** Whoever comes in where one stands who was there `before` gives way, unless they are already driving. Asked a few times, since that one may have just come too. */
+  function settle(before:number[]){const v=game.vehicle();if(id&&Math.abs(v.speed)<1&&!contest.racing)makeRoom(v,places().filter(p=>before.includes(p.id)))}
+  const places=()=>[...company.players.entries()].flatMap(([id,p])=>p.placed&&p.ride?[{id,pos:p.pos,angle:p.angle,ride:p.ride,name:p.name,color:contest.color(id)??p.color}]:[])
   // Lets go of the connection without waiting for the other end, which may be out of reach.
   function hangUp(){
     if(socket){socket.onopen=socket.onmessage=socket.onclose=null;socket.close()}
+    if(id)contest.gone()
     socket=undefined;id=0
     for(const id of [...company.players.keys()])company.leave(id)
   }
@@ -187,6 +199,7 @@ export function online(server:string,game:Game){
     connect();refresh()
   }
   leaves.onclick=()=>{
+    contest.quit()
     clearTimeout(again);hangUp();key=status=undefined;sessionStorage.removeItem('yoajo.online')
     log.replaceChildren();said.replaceChildren()
     if(own)setWorld(own)
@@ -234,7 +247,8 @@ export function online(server:string,game:Game){
   if(isCode(kept)&&login.input.value)enter(kept)
   return {
     /** Where the others are, for the maps. */
-    get places(){return [...company.players.values()].filter(p=>p.placed)},
+    get places(){return places()},
+    contest,
     /** To be called before each frame is made: what the player's ride did in the last one goes out, and the others are put where they are by now. Says ten times a second whether anybody is there. */
     frame(dt:number,now:number){
       const turn=now>=due

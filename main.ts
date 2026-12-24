@@ -1,3 +1,4 @@
+import {ARENA} from './server/protocol.js'
 import {latest} from './changelog.js'
 import {fail,finish,loaded,onLeave,picked,reached,trouble,within} from './loading.js'
 import {breathe} from './pace.js'
@@ -94,6 +95,7 @@ import {createMirror,flat} from './mirror.js'
 import {createSnowFx} from './snowfx.js'
 import {createRain} from './rain.js'
 import {createSpray} from './spray.js'
+import {makeRoom} from './spots.js'
 import * as driving from './driving.js'
 import {body as felt} from './pro.js'
 import './tuning.js'
@@ -580,6 +582,8 @@ function fromGarage(name:GarageName,lent=false){
 }
 // What the player came to an errand with, while it lends them another, and the view they had if it changes that.
 let own:Parked|undefined,before:number|undefined
+/** Puts the ride, repaired, exactly there, with the menu closed. */
+function pose([x,z,angle]:readonly [number,number,number]){move(x,z);v.pos.set(x,snowTop(x,z),z);v.angle=angle;v.road=nearest(x,z)}
 const errand=errandRuns(scene,panel,twelvePack(models),{
   riding:()=>current.name,
   fetch:name=>ensureRide(garageRides[name]),
@@ -587,7 +591,7 @@ const errand=errandRuns(scene,panel,twelvePack(models),{
   giveBack(){const back=own;own=undefined;if(back)hand(back);view=before??view;before=undefined},
   // The setting of the cars, since the one that is lent may not be there yet.
   pro:()=>localStorage.getItem('yoajo.handling')==='pro',
-  pose([x,z,angle]){move(x,z);v.pos.set(x,snowTop(x,z),z);v.angle=angle;v.road=nearest(x,z)},
+  pose,
   toWinter,
   eggs(){before??=view;view||=1;return model.eggs},
   tail(x,z){
@@ -737,7 +741,7 @@ const mode=createMode({
     photo:{enter:()=>photoMode?.enter(),exit:()=>photoMode?.exit()},
   },
   loadPhoto:ensurePhoto,
-  photoBlocked:()=>!!trial.target()||errand.busy||arrival.on,
+  photoBlocked:()=>!!trial.target()||errand.busy||!!company?.contest.racing||arrival.on,
   horn(down){
     if(walker.active||muted)return
     if(down)ensureAudio().then(a=>{if(!muted&&mode.held('KeyH'))a.horn(!!v.ride.bulbHorn,true)})
@@ -1075,6 +1079,9 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.beginPath();c.arc(target.x,target.z,6/scale,0,Math.PI*2)
     c.fillStyle='white';c.fill()
   }
+  // The edge of the arena of a chase.
+  const arena=company?.contest.arena
+  if(arena){c.beginPath();c.arc(arena.x,arena.z,ARENA,0,Math.PI*2);c.lineWidth=3/scale;c.strokeStyle='#6fa8ff';c.stroke()}
   // Where the next errand starts.
   if(errand.dot){
     c.beginPath();c.arc(errand.dot.x,errand.dot.z,8/scale,0,Math.PI*2)
@@ -1176,6 +1183,7 @@ async function pickFell(x:number,z:number,go:boolean){
     move(x,z)
     v.pos.set(x,snowTop(x,z),z);v.road=road
     if(cover(x,z)!=='road')v.angle=Math.atan2(fellHeight(x-4,z)-fellHeight(x+4,z),fellHeight(x,z+4)-fellHeight(x,z-4))
+    makeRoom(v,company?.places??[])
     dive(picture)
   }catch(error){console.error(error);put(help,'closed')}
   finally{going=false}
@@ -1202,6 +1210,7 @@ function mapPointer(e:MouseEvent){
     panel.quit();cut()
     move(spot.x,spot.z)
     if(dest.free)v.pos.set(spot.x,snowTop(spot.x,spot.z),spot.z)
+    makeRoom(v,company?.places??[])
     dive(picture)
     return
   }
@@ -1275,7 +1284,7 @@ function press(code:string){
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement!==world)lockReleasedAt=performance.now()
 })
-const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle',KeyK:'guide',KeyJ:'tuning',KeyZ:'free'}
+const shortcuts:Record<string,string>={KeyR:'reset',KeyM:'pause',KeyV:'sound',KeyC:'camera',KeyB:'radio',KeyG:'tune',Escape:'pause',KeyP:'pause',KeyO:'photo',KeyT:'retry',KeyX:'quit',KeyU:'hudToggle',KeyK:'guide',KeyJ:'tuning',KeyZ:'free',KeyY:'offer'}
 window.addEventListener('keydown',e=>{
   if(e.repeat)return
   if(mode.open==='map'){if(e.code==='KeyM')mode.show();return}
@@ -1373,7 +1382,7 @@ const onStreet=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
 function hud({rpm,label}:ReturnType<Ride['engine']>,dt:number){
   const scale=T.MathUtils.damp(radarScale,T.MathUtils.lerp(NEAR,FAR,T.MathUtils.smoothstep(Math.abs(v.speed),8,50)),2.5,dt),zooms=Math.abs(scale-radarScale)>.0005
   radarScale=scale
-  if(lastMap<0||zooms||Math.abs(lastMap-v.km)>.00025||v.ride.flies&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target()??errand.target(v.pos)??drop.at);lastMap=v.km}
+  if(lastMap<0||zooms||Math.abs(lastMap-v.km)>.00025||v.ride.flies&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target()??errand.target(v.pos)??company?.contest.target??drop.at);lastMap=v.km}
   el('street').textContent=v.height?t('airborne'):streetName(v.pos,v.road!)
   el('odo').textContent=decimal(v.km,2)+' km'
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
@@ -1399,7 +1408,7 @@ function heave(){
 let doing:Frame={dt:0,travelled:0,driven:0,input:coast,braking:false,honking:false,mounted:true,rider:true}
 let dead=false,flash=0
 function secrets(dt:number){
-  eggs({dt,p:walker.active?walker.pos:v.pos,v,walker,camera,photo:mode.open==='photo',honking:!walker.active&&!muted&&mode.held('KeyH'),racing:!!trial.target()||errand.busy})
+  eggs({dt,p:walker.active?walker.pos:v.pos,v,walker,camera,photo:mode.open==='photo',honking:!walker.active&&!muted&&mode.held('KeyH'),racing:!!trial.target()||errand.busy||!!company?.contest.racing})
   if(dead!==abduction.dead){dead=abduction.dead;radioState()}
 }
 function render(dt:number){
@@ -1462,10 +1471,10 @@ function render(dt:number){
     if(!asleep)townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active?walker.pos:undefined,drivers.cars)
   }else if(!dragging)orbit+=dt*.23
   // The garage pauses a replay.
-  if(!posing)trial.update(tuning&&played?0:dt,v,input,camera)
-  const locked=!!trial.target()||errand.busy
+  if(!posing){trial.update(tuning&&played?0:dt,v,input,camera);company?.contest.update(v,camera)}
+  const locked=!!trial.target()||errand.busy||!!company?.contest.racing
   if(locked!==trialLocked){trialLocked=locked;photoBtn.disabled=locked}
-  const score=still?undefined:scoreDrift(dt,v,!!trial.target()||replaying||abduction.dead)
+  const score=still?undefined:scoreDrift(dt,v,!!trial.target()||!!company?.contest.racing||replaying||abduction.dead)
   if(!posing){
     // Only what is drifted on the ice counts for an errand.
     const {x,y,z}=v.pos,{banked,pot}=score&&cover(x,z,y)==='ice'?score:{banked:0,pot:0}
@@ -1630,7 +1639,7 @@ function me(){
 }
 // A host that sleeps while nobody plays holds the first question until it is up, or turns it away.
 async function meet(server:string,tries:number){
-  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{scene,camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,playing:()=>!mode.open,setSeason,repicture,film})
+  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{car,scene,panel,vehicle:()=>v,pose,close:()=>{if(mode.open)mode.show()},camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,playing:()=>!mode.open,setSeason,repicture,film})
   else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)
 }
 if(server)meet(server,5).catch(console.error)

@@ -7,7 +7,7 @@ import {drop} from './levels.js'
 import {merged} from './merge.js'
 import {snow} from './season.js'
 import {bounds} from './stage.js'
-import {edges,eye,FADE,near,taken,type Shape} from './treeLook.js'
+import {edges,eye,FADE,near,sunny,taken,type Shape} from './treeLook.js'
 import {inTreeData,type Tree,type TreeKind} from './trees.js'
 import type {Detail,TreeMaker} from './treeShapes.js'
 import * as THREE from 'three/webgpu'
@@ -131,6 +131,7 @@ export async function addNature(renderer:THREE.WebGPURenderer,scene:THREE.Scene,
   const {data,cells}=plan(trees,wooded,(tree,u)=>first[tree.kind]+variant(tree,u),shapes)
 
   drawRuns(renderer)
+  sunny.value=sunward
   const group=new THREE.Group()
   group.name='Tervola woodland';group.matrixAutoUpdate=false
   scene.add(group)

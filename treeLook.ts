@@ -29,6 +29,10 @@ function standing(stream:number,heave:number,shiver:number){
   return turned(p,root.w).add(root.xyz).add(bent(p.y.max(0))).add(own)
 }
 const inView=(n:Vec3)=>cameraViewMatrix.mul(vec4(n,0)).xyz.normalize()
+/** Towards the sun or the moon, for `lit`. */
+export const sunny=uniform(new T.Vector3(0,1,0)).setGroup(renderGroup)
+/** Where a crown looks for shadows: out of itself, or it would be black inside. */
+const lit=positionWorld.add(sunny.mul(light.x.mul(1.6).add(.4)))
 const away=distance(root.xyz,eye),gone=(edge:Float)=>smoothstep(edge.mul(FADE),edge,away)
 /** A tree between two details is in both, each on the pixels that the other leaves out. */
 const shown=grain(0).lessThan(varying(size.z.equal(0).select(float(1),gone(size.z.equal(1).select(edges.x,edges.y)))))
@@ -39,10 +43,12 @@ class Crown extends T.PhongLightingModel{
   constructor(readonly through:Float){super(false)}
   direct({lightDirection,lightColor,reflectedLight}:T.LightingModelDirectInput){
     const to=lightDirection as Vec3,facing=normalView.dot(to).add(.3).div(1.3).clamp(),against=positionViewDirection.negate().dot(to).clamp()
-    const glow=against.pow(5).mul(1.1).add(.16).mul(this.through)
+    const glow=against.pow(4).mul(1.3).add(.3).mul(this.through)
     ;(reflectedLight.directDiffuse as Vec3).addAssign(diffuseColor.rgb.mul(facing.add(vec3(1.15,1.1,.5).mul(glow))).mul(lightColor as Vec3).mul(1/Math.PI))
   }
 }
+/** The sky lights a crown from above more than its normals say. */
+const lifted=(n:Vec3)=>inView(n.add(vec3(0,.45,0)))
 class Foliage extends T.MeshLambertNodeMaterial{
   static get type(){return 'Foliage'}
   constructor(readonly through:Float,options?:T.MeshLambertNodeMaterialParameters){super(options)}
@@ -51,12 +57,14 @@ class Foliage extends T.MeshLambertNodeMaterial{
 
 // How much of the snow lies: on what is level and open to the sky, in clumps.
 const lumps=()=>{const p=positionWorld,at=(k:number)=>noiseAt(vec2(p.x.add(p.y.mul(.6)),p.z.sub(p.y.mul(.7))).mul(k));return at(1.9).mul(.55).add(at(6.5).mul(.45))}
-const laden=(normal:Vec3,sky:Float,level:Float)=>smoothstep(.5,.78,level.mul(.42).add(normal.y.mul(.34)).add(sky.mul(.2)).add(lumps().sub(.5).mul(.95)))
+const laden=(normal:Vec3,sky:Float,level:Float)=>smoothstep(.3,.56,level.mul(.42).add(normal.y.mul(.34)).add(sky.mul(.2)).add(lumps().sub(.5).mul(.95)))
 const hoar=(sky:Float)=>lumps().mul(.7).add(sky.mul(.35)).clamp(0,.85)
 /** How bare a tree is: each loses its leaves in its own time. */
 const bare=snow.mul(1.5).sub(size.w.mul(.5)).clamp()
 const yellow=mix(vec3(1),vec3(2.1,1.25,.5),turning.mul(size.w.mul(.5).add(.5)))
-const deep=(sky:Float)=>mix(float(.3),float(1.15),sky)
+/** Darker inside the crown, down to `least`. */
+const deep=(sky:Float,least:number)=>mix(float(least),float(1.15),sky)
+const NEEDLES=.4,LEAVES=.45,GREEN=1.5
 /** The mip level that is read, for keeping crowns as full far off as near by. */
 const coarse=(at:Vec2,wide:number)=>{const step=at.mul(wide),x=dFdx(step),y=dFdy(step);return x.dot(x).max(y.dot(y)).max(1).log2().mul(.5)}
 
@@ -64,19 +72,19 @@ export type Pictures={needles:T.Texture,leaves:T.Texture,bark:T.DataArrayTexture
 /** The materials of trees near by, and of what casts their shadows, which are drawn from instances of their own. */
 export function near({needles,leaves,bark}:Pictures){
   const soaked=mix(float(1),light.x.mul(.3).add(.62),wet),normal=varying(turned(normalGeometry.div(size.xyx),root.w).normalize())
-  const spray=(map:T.Texture,through:number,move:[number,number,number],color:(rgb:Vec3)=>Vec3,left:Float)=>{
+  const spray=(map:T.Texture,least:number,through:number,move:[number,number,number],color:(rgb:Vec3)=>Vec3,left:Float)=>{
     const m=new Foliage(light.x.mul(through),{side:T.DoubleSide,alphaTest:.4,...cutout}),q=texture(map,uv())
-    m.maskNode=shown;m.positionNode=standing(...move);m.normalNode=inView(normal)
-    m.colorNode=vec4(color(q.rgb).mul(deep(light.x)).mul(soaked).mul(varying(more.y)),q.a.mul(coarse(uv(),2048).mul(.2).add(1)).mul(left))
+    m.maskNode=shown;m.receivedShadowPositionNode=lit;m.positionNode=standing(...move);m.normalNode=lifted(normal)
+    m.colorNode=vec4(color(q.rgb).mul(deep(light.x,least)).mul(soaked).mul(varying(more.y)),q.a.mul(coarse(uv(),2048).mul(.2).add(1)).mul(left))
     const shade=new T.MeshBasicNodeMaterial({side:T.DoubleSide,alphaTest:.4})
     shade.positionNode=m.positionNode;shade.colorNode=vec4(0,0,0,q.a.mul(left))
     return {m,shade}
   }
   const p=positionWorld,tuft=noiseAt(vec2(p.x.add(p.y),p.z.sub(p.y)).mul(1.1)),lost=varying(bare)
-  const fir=spray(needles,.4,[.1,.07,.008],rgb=>rgb,float(1))
+  const fir=spray(needles,NEEDLES,.4,[.1,.07,.008],rgb=>rgb.mul(GREEN),float(1))
   // A gust turns up the pale undersides of leaves. They go in tufts.
-  const leafy=spray(leaves,1,[.42,.17,.045],rgb=>rgb.mul(mix(vec3(1),vec3(1.3,1.32,1.5),varying(blow.mul(flutter.mul(.5).add(.5)).mul(give.x)))).mul(varying(yellow)),smoothstep(0,.15,tuft.add(.2).sub(lost.mul(1.25))))
-  const twigs=spray(leaves,.2,[.2,.1,.01],rgb=>rgb,smoothstep(.1,.6,lost))
+  const leafy=spray(leaves,LEAVES,1,[.42,.17,.045],rgb=>rgb.mul(mix(vec3(1),vec3(1.3,1.32,1.5),varying(blow.mul(flutter.mul(.5).add(.5)).mul(give.x)))).mul(varying(yellow)),smoothstep(0,.15,tuft.add(.2).sub(lost.mul(1.25))))
+  const twigs=spray(leaves,LEAVES,.2,[.2,.1,.01],rgb=>rgb,smoothstep(.1,.6,lost))
   const shaded=white.mul(light.x.mul(.5).add(.5))
   frost(fir.m,laden(normal,light.x,light.y),shaded)
   frost(twigs.m,hoar(light.x),shaded)
@@ -113,8 +121,8 @@ export function taken(renderer:T.WebGPURenderer,shapes:Shape[],{needles,leaves,b
     m.outputNode=outputStruct(vec4(color.max(0).sqrt().min(1),1),vec4(n.x.mul(.5).add(.5),n.z.mul(.5).add(.5),sky,level.mul(.42).add(n.y.mul(.34)).mul(.7).add(.3))) as T.Node
     return m
   }
-  const spray=(map:T.Texture)=>{const q=texture(map,uv());return print(q.rgb.mul(deep(light.x)),q.a.mul(coarse(uv(),2048).mul(.2).add(1)),light.x,light.y)}
-  const fir=spray(needles),leaf=spray(leaves),wood=print(stem(bark),float(1),float(.6),float(0))
+  const spray=(map:T.Texture,least:number)=>{const q=texture(map,uv());return print(q.rgb.mul(map===needles?GREEN:1).mul(deep(light.x,least)),q.a.mul(coarse(uv(),2048).mul(.2).add(1)),light.x,light.y)}
+  const fir=spray(needles,NEEDLES),leaf=spray(leaves,LEAVES),wood=print(stem(bark),float(1),float(.6),float(0))
   const target=(w:number,h:number,depthBuffer:boolean)=>new T.RenderTarget(w,h,{count:2,depthBuffer,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter})
   const sheet=target(W*FINER*ROUND,H*FINER*HIGH.length,true),all=target(W*ROUND*ACROSS,H*HIGH.length*Math.ceil(shapes.length/ACROSS),false)
   const copy=new T.NodeMaterial(),level=float(Math.log2(FINER))
@@ -158,9 +166,9 @@ export function taken(renderer:T.WebGPURenderer,shapes:Shape[],{needles,leaves,b
   const colour=read(0).toVar(),shape2=read(1).div(colour.a.max(.004)).toVar(),nx=shape2.x.mul(2).sub(1),nz=shape2.y.mul(2).sub(1),sky=shape2.z
   const n=turned(vec3(nx,nx.mul(nx).add(nz.mul(nz)).oneMinus().max(0).sqrt(),nz),varying(root.w)),holds=read(1).a.sub(colour.a.oneMinus()).div(colour.a.max(.004)).sub(.3).div(.7)
   const leafy=conifer.oneMinus().mul(lost.oneMinus())
-  m.normalNode=inView(n)
+  m.normalNode=lifted(n)
   m.colorNode=vec4(colour.rgb.div(colour.a.max(.004)).pow(2).mul(mix(vec3(1),varying(yellow),leafy)).mul(mix(float(1),sky.mul(.3).add(.62),wet)).mul(varying(more.y)),colour.a.mul(coarse(inCell.mul(vec2(W,H)),1).mul(.22).add(1)))
-  const load=smoothstep(.5,.78,holds.add(sky.mul(.2)).add(lumps().sub(.5).mul(.95)))
+  const load=smoothstep(.3,.56,holds.add(sky.mul(.2)).add(lumps().sub(.5).mul(.95)))
   frost(m,mix(hoar(sky).mul(smoothstep(.1,.6,lost)),load,conifer),white.mul(sky.mul(.5).add(.5)))
   return m as T.Material
 }

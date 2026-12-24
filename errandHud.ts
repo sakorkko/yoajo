@@ -30,7 +30,7 @@ type Page={
   /** Puts the ride, repaired, exactly there, with the menu closed. */
   pose(at:Errand['start']):void
   toWinter():void
-  /** The eggs in the basket of the ride one has. */
+  /** The eggs in the basket of the ride one has, seen from above the rim until `giveBack`. */
   eggs():RideModel['eggs']
   /** Switches traffic on, whatever the player has chosen, with a car to follow that passes a place as the countdown ends. */
   tail(x:number,z:number):Tail
@@ -105,9 +105,10 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,page:Page){
     // The film plays from here, and the new season may have moved the ride.
     if(errand.season&&!winter){page.toWinter();pose()}
     if(errand.eggs){
-      basket=page.eggs()
-      try{await basket?.load()}catch(error){console.error(error);if(mine===turn)quit();return}
-      if(mine!==turn)return
+      const eggs=page.eggs()
+      try{await eggs?.load()}catch(error){console.error(error);if(mine===turn)quit();return}
+      if(mine!==turn){eggs?.clear();return}
+      basket=eggs
     }
     if(errand.tail)tail=page.tail(errand.start[0],errand.start[1])
     state='counting'

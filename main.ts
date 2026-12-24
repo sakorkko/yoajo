@@ -515,17 +515,17 @@ function fromGarage(name:GarageName,lent=false){
   if(!lent)errand.quit()
   hand(garageRides[name],lent)
 }
-// What the player came to an errand with, while it lends them another.
-let own:Parked|undefined
+// What the player came to an errand with, while it lends them another, and the view they had if it changes that.
+let own:Parked|undefined,before:number|undefined
 const errand=errandRuns(scene,panel,twelvePack(models),{
   riding:()=>current.name,
   fetch:name=>ensureRide(garageRides[name]),
   lend(name){own??=current;fromGarage(name,true)},
-  giveBack(){const back=own;own=undefined;if(back)hand(back)},
+  giveBack(){const back=own;own=undefined;if(back)hand(back);view=before??view;before=undefined},
   pro:()=>pro,
   pose([x,z,angle]){move(x,z);v.pos.set(x,snowTop(x,z),z);v.angle=angle;v.road=nearest(x,z)},
   toWinter,
-  eggs:()=>model.eggs,
+  eggs(){before??=view;view||=1;return model.eggs},
   tail(x,z){
     drivers.toggle(true)
     const {end,...tail}=drivers.tail(x,z)

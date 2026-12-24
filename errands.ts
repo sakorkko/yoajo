@@ -44,7 +44,7 @@ const SPELL=90,BAR=6,NEAR=8,FAR=40
 // The car passes at speed, so falling behind counts only once one has had time to catch up, also on snow in Pro.
 const CATCH=25
 // How near a stop counts as reached, and how near one that only guides.
-const REACH=10,GUIDE=25
+const REACH=10,GUIDE=12
 // How long one has to stand at a halt.
 const HALT=1
 

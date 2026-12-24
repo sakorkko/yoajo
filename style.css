@@ -130,6 +130,8 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #trial.done :is(#trialName,#trialTime,#trialBest,#share){grid-column:1/-1}
 #trial.done #trialName{color:var(--dim)}#trial.done #trialTime{font-size:5.2rem}#trial.done #trialBest{font-size:1.5rem}
 #trial.done button{width:100%;padding:0 1.8rem}#trial.done #retry{background:var(--accent);color:var(--ink)}
+/* A timetable takes the distance's room on a narrow screen. */
+@media(max-width:480px){#trial.timed #trialDist{display:none}}
 /* An errand's words lie under its clock. */
 #trial.errand:not(.done){display:grid;grid-template-columns:repeat(4,auto) 1fr auto;height:auto;padding-block:.5rem}
 #trial.errand #quit{justify-self:end}
@@ -339,7 +341,7 @@ footer{line-height:1.7}
 .swatches button::after{content:'';width:2.4rem;height:2.4rem;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 .15rem #ffffff4d}
 .swatches [aria-pressed=true]::after{box-shadow:0 0 0 .3rem #20232f,0 0 0 .55rem white}
 .swatches .locked::after{width:1.3rem;height:1.3rem;opacity:.6}
-#livery{height:4.4rem;border-radius:2.2rem;font-weight:700}
+#livery,#roof{height:4.4rem;border-radius:2.2rem;font-weight:700}
 #done{position:absolute;left:calc(100% + var(--gap));top:0;background:var(--glass);box-shadow:var(--shade)}
 @media(max-height:620px){#garage{gap:.7rem;padding:.9rem;border-radius:2.6rem}.swatches button{height:3.2rem}}
 @media(max-width:760px) and (orientation:portrait){

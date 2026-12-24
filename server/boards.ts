@@ -6,7 +6,7 @@ export const SEASONS=['summer','winter'] as const
 /** The least metres that a course or an errand can be got through in. boards.test.ts holds them to the game's own and says what is missing. */
 export const WAYS:Record<string,number>={
   'kylan-kierros':3023,
-  errand1:1250,errand2:1318,errand3:1644,errand6:167,errand7:7623,
+  errand1:1250,errand2:1318,errand3:1644,errand6:167,errand7:7623,errand9:230,errand10:390,errand11:2873,errand12:1548,
 }
 // Metres a second that no ride keeps up, the longest run in seconds, and more points than any drift is worth.
 const FASTEST=90,LONGEST=3600,DRIFT=1e6

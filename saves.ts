@@ -4,9 +4,9 @@
 
 export type Mode='free'|'story'
 const MODE='yoajo.mode',STORY='yoajo.story.'
-/** What each mode has its own of: the secrets found with the errands won, the ride and where it was left, the bus's livery and the paints. */
-type Own='secrets'|'ride'|'place'|'green'|'paint'|`paint.${string}`
-const OWN=/^yoajo\.(secrets|ride|place|green|paint(\..+)?)$/
+/** What each mode has its own of: the secrets found with the errands won, the ride and where it was left, the bus's livery, what is on the roof and the paints. */
+type Own='secrets'|'ride'|'place'|'green'|'roof'|'paint'|`paint.${string}`
+const OWN=/^yoajo\.(secrets|ride|place|green|roof|paint(\..+)?)$/
 
 /** Which one is played: undefined until a new player has picked, while all is as at the start of the story. */
 export let mode:Mode|undefined

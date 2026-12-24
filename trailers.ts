@@ -92,6 +92,12 @@ export function hook(t:Trailer,v:Vehicle){
   hooked=t;t.by=tower.name;t.ball=ball;t.slack={x:at.x-ball.x,z:at.z-ball.z}
   t.wag=t.wagging=t.turning=t.vy=0;t.stand(false)
 }
+/** Puts one back where the town has it. */
+export function sendHome(t:Trailer){
+  const {x,z,angle}=t.home
+  if(t===hooked)unhook()
+  t.by=undefined;t.leave({x,y:groundHeight(x,z),z},angle)
+}
 /** Lets go of it where it is. */
 export function unhook(){
   const t=hooked

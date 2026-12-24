@@ -45,7 +45,7 @@ function dressed(season:'winter'|'summer'){
 const down=new T.Vector3(0,-1,0)
 // Bends a limb of two bones, `upper` and `lower` long, from `from` to `to` with the joint between them towards `pole`.
 // One too short for it stretches.
-function reach(from:T.Vector3,to:T.Vector3,pole:T.Vector3,upper:number,lower:number){
+export function reach(from:T.Vector3,to:T.Vector3,pole:T.Vector3,upper:number,lower:number){
   const along=to.clone().sub(from),far=along.length(),stretch=Math.max(1,far/(upper+lower)),u=upper*stretch,l=lower*stretch
   along.divideScalar(far)
   const a=(u*u-l*l+far*far)/2/far,out=pole.clone().addScaledVector(along,-pole.dot(along)).normalize()

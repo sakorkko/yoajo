@@ -87,7 +87,7 @@ export function createRain(scene:T.Scene,streetLamps:T.Vector3[],rear:T.PointLig
   const random=(n:number)=>hash(instanceIndex.add(uint(n*65537)))
 
   // Light. Each lamp is a position and a colour with its intensity in; `reach` is where it ends.
-  const points=[0,1,2,3,4,5].map(i=>({light:rear[i-4],at:uniform(new T.Vector3()),color:uniform(new T.Vector3()),reach:uniform(1)}))
+  const points=[0,1,2,3,4].map(i=>({light:rear[i-4],at:uniform(new T.Vector3()),color:uniform(new T.Vector3()),reach:uniform(1)}))
   const lamps=[...streetLamps.map(at=>({at,color:new T.Color(0xffc285),intensity:155,reach:27})),...buildingLights.map(l=>({at:l.position,color:l.color,intensity:l.intensity,reach:l.distance}))]
   const falloff=(d:Float,reach:Float)=>d.div(reach).pow(4).oneMinus().max(0).pow(2)
   function lit(p:Vec3){

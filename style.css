@@ -318,7 +318,6 @@ footer{line-height:1.7}
 .swatches button::after{content:'';width:24px;height:24px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1.5px #ffffff4d}
 .swatches [aria-pressed=true]::after{box-shadow:0 0 0 3px #20232f,0 0 0 5.5px white}
 .swatches .locked::after{width:13px;height:13px;opacity:.6}
-#neon button::after{height:12px;border-radius:7px}
 #livery{height:44px;border-radius:22px;font-weight:700}
 #finding{font-size:12px;line-height:1.35;color:var(--dim);text-align:center}
 #done{position:fixed;left:calc(100% + var(--gap));top:0;background:var(--glass);box-shadow:var(--shade)}

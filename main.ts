@@ -331,7 +331,7 @@ const mirror=mirrors([floor.asphalt,...paving.slice(0,2)],lamps,buildingLights)
 // three.js keys every shader on the exact set of lights, so letting each ride's own lamps appear and
 // disappear recompiled every material in town on a ride switch (seconds). The ride lamps stay hidden as
 // templates; this fixed pool copies the active ride's lamps every frame.
-const pool={spots:[new T.SpotLight(),new T.SpotLight()],points:[new T.PointLight(),new T.PointLight()]}
+const pool={spots:[new T.SpotLight(),new T.SpotLight()],points:[new T.PointLight()]}
 for(const l of pool.spots)scene.add(l,l.target)
 scene.add(...pool.points)
 const fallRain=createRain(scene,lamps,pool.points)
@@ -359,7 +359,7 @@ async function buildSled(name:'skidoo'|'lynx'|'parked-snowmobile',trackWidth:num
 }
 async function buildParked(name:CarName,paint:number){
   const built=createParkedCar(name,(await loadCar(name)).clone() as T.Group,paint,brakes)
-  light.rig(name,built.group,false)
+  light.rig(name,built.group)
   return built
 }
 const builders:Record<GarageName,()=>Promise<RideModel>>={
@@ -481,7 +481,7 @@ function applyRide(next:Parked){
   const {options,wide,nos}=v.ride
   if(options.includes('paint'))repaint?.()
   el('nos').toggleAttribute('hidden',!nos)
-  for(const id of ['paint','neon'] as const)el(id).hidden=!options.includes(id)
+  el('paint').hidden=!options.includes('paint')
   el('livery').hidden=!options.includes('livery')
   drivers.reset()
   setHandling(pro)
@@ -836,7 +836,6 @@ function palette(id:string,colors:[Key,string][],pick:(color:string)=>void,key=(
 }
 // Each ride keeps its own colour. The Felicia starts out red, the others in the colour they once shared.
 repaint=palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#cc0a0c'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD]],setPaint,()=>'yoajo.paint.'+current.name,()=>current.name==='felicia'?'Cherry':localStorage.getItem('yoajo.paint'))
-palette('neon',[['Ice','#00f5ff'],['Pink','#ff128d'],['Violet','#8722ff'],['Lime','#78ff1f'],['Ember','#ff4016'],['White','#edf4ff'],['Off','#000000']],light.tint)
 el('tune').onclick=el('done').onclick=()=>mode.toggle('garage')
 
 const shownArea={...region},area=shownArea

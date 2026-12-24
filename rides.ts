@@ -48,7 +48,7 @@ export type Ride={
   nos?:boolean
   // How far a landing squashes the body.
   squash:number
-  options:readonly ('paint'|'neon'|'livery')[]
+  options:readonly ('paint'|'livery')[]
   bulbHorn?:boolean
   // For rides with a clutch: km/h to each gear, and how many.
   gears?:readonly [span:number,count:number]
@@ -250,7 +250,7 @@ const car:Ride={
   voice:'w124',
   discs:body(2.15,.9,5),height:1.9,box:{w:.97,nose:2.22,tail:2.22,tall:1.4},door:.1,
   pivot:1.9,room:{gap:3.4,hold:4,side:1.1},knock:{max:3,spin:0},
-  spray,shadow:[1,1],smokes:true,squash:.6,options:['paint','neon'],
+  spray,shadow:[1,1],smokes:true,squash:.6,options:['paint'],
   words:{resume:'resumeDrive',prompt:'promptBus',controls:'controlsBus',shift:'lift',hand:'hb',on:'getIn',off:'getOut'},
   step:motorised(saloon,.76),gears:[33,6],engine:geared,
 }

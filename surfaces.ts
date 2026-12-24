@@ -241,7 +241,11 @@ for(const island of [...arms.slice(1).map(([bearing,nose])=>splitterOutline(bear
 for(const area of sportsPaving){mark(area,pavement);plough(area)}
 for(const area of sportsGravel){mark(area,loose);plough(area)}
 for(const area of sportsGrass){mark(area,grass);plough(area,false)}
-for(const building of town.buildings)if(!roofs.has(building[1]))raise(building[2],roofHeights.get(building[1])??plan(building).top)
+for(const building of town.buildings)if(!roofs.has(building[1])){
+  const {solid:walls,top,port}=plan(building)
+  raise(port?walls:building[2],roofHeights.get(building[1])??top)
+  if(port){mark(port.corners,loose);plough(port.corners)}
+}
 for(const footprint of town.churches)raise(footprint,churchHeight)
 
 for(const {line,width,height} of streamRails)fence(line,height,width)

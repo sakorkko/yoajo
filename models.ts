@@ -2,11 +2,13 @@ import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,type MeshPhysicalMaterial,type MeshStandardMaterial,type Object3D} from 'three/webgpu'
-import {attribute,mix,step,vec3} from 'three/tsl'
+import {attribute,diffuseColor,mix,step} from 'three/tsl'
 import {landmarkModels} from './landmarks.js'
 import {done,download,preloadTextures} from './loading.js'
 import type {CarName as ParkedCar} from './rides.js'
-import {frost,upturned} from './season.js'
+import {frost,lying,upturned,white} from './season.js'
+import {kindsOf,lay} from './skins.js'
+import {glowAt,metalAt,normalAt,roughAt,surfaced} from './walls.js'
 import {damp,dim} from './wetness.js'
 
 preloadTextures()
@@ -29,13 +31,16 @@ const pbrAttr=attribute<'vec2'>('pbr','vec2')
 scultaMaterial.roughnessNode=pbrAttr.x
 scultaMaterial.metalnessNode=pbrAttr.y
 scultaMaterial.emissiveNode=attribute<'vec3'>('glow','vec3')
-// Snow settles on everything but the player's rides, which take a copy made before it does.
+// The player's rides take a copy made before the rest get surfaces and snow.
 export const rideMaterial=scultaMaterial.clone()
-// Nor on the vehicles' windows, the only parts this smooth.
-frost(scultaMaterial,upturned.mul(step(.1,pbrAttr.x)))
-// Rain darkens roofs and other flat tops and makes them shine.
-scultaMaterial.colorNode=vec3(mix(1,dim,upturned))
-scultaMaterial.roughnessNode=mix(pbrAttr.x,pbrAttr.x.min(.4),damp.mul(upturned))
+scultaMaterial.roughnessNode=mix(roughAt,roughAt.min(.4),damp.mul(upturned))
+scultaMaterial.metalnessNode=metalAt
+scultaMaterial.emissiveNode=glowAt
+scultaMaterial.normalNode=normalAt
+// Snow settles on all but the vehicles' windows, the only parts this smooth. The surface goes under it here and not into `colorNode`,
+// which the shadows would work out too. Rain darkens roofs and other flat tops and makes them shine.
+frost(scultaMaterial)
+Object.assign(scultaMaterial,{frostNode:mix(surfaced(diffuseColor.rgb).mul(mix(1,dim,upturned)),white,upturned.mul(step(.1,pbrAttr.x)).mul(lying))})
 
 const keepNames=new Set(['paint','crane','onion','beacon','inox','bathwater','slabs','flames','headglow','tailglow','dry_hay','wiper'])
 const noKeep=new Set<string>()
@@ -80,7 +85,8 @@ function copyVec3(a:BufferAttribute|InterleavedBufferAttribute){
   return f
 }
 
-function unpack(src:BufferGeometry,matrix:Matrix4,pbr?:MeshStandardMaterial){
+// With a `size` of 4, `pbr` and `glow` have room for what `lay` adds.
+function unpack(src:BufferGeometry,matrix:Matrix4,pbr?:MeshStandardMaterial,size:3|4=3){
   const g=new BufferGeometry()
   for(const key of ['position','normal'] as const){
     const a=src.getAttribute(key)
@@ -106,17 +112,17 @@ function unpack(src:BufferGeometry,matrix:Matrix4,pbr?:MeshStandardMaterial){
   if(!g.attributes.normal)g.computeVertexNormals()
   if(pbr){
     const n=g.attributes.position.count
-    const col=new Float32Array(n*3),rm=new Float32Array(n*2),em=new Float32Array(n*3)
+    const col=new Float32Array(n*3),wide=size===4?4:2,rm=new Float32Array(n*wide),em=new Float32Array(n*size)
     const {r,g:gg,b}=pbr.color,{roughness,metalness,emissiveIntensity:ei}=pbr
     const er=pbr.emissive.r*ei,eg=pbr.emissive.g*ei,eb=pbr.emissive.b*ei
-    for(let i=0,j=0,k=0;i<n;i++,j+=3,k+=2){
+    for(let i=0,j=0,k=0,l=0;i<n;i++,j+=3,k+=wide,l+=size){
       col[j]=r;col[j+1]=gg;col[j+2]=b
       rm[k]=roughness;rm[k+1]=metalness
-      em[j]=er;em[j+1]=eg;em[j+2]=eb
+      em[l]=er;em[l+1]=eg;em[l+2]=eb
     }
     g.setAttribute('color',new Float32BufferAttribute(col,3))
-    g.setAttribute('pbr',new Float32BufferAttribute(rm,2))
-    g.setAttribute('glow',new Float32BufferAttribute(em,3))
+    g.setAttribute('pbr',new Float32BufferAttribute(rm,wide))
+    g.setAttribute('glow',new Float32BufferAttribute(em,size))
   }
   return g
 }
@@ -168,10 +174,17 @@ export function tinted(root:Object3D,color:number){
 
 // Sculta props built by `pnpm models` from models/*.sculta. Opaque solid-colour parts bake into the
 // shared vertex-attribute material; special named or transparent materials keep their own entry.
-export async function load(name:string){
-  const {scene}=await glb(name)
+// With `surfaced` its materials' names say what they are made of (skins.ts).
+export async function load(name:string,surfaced=false){
+  const {scene}=await glb(name),seed=[...name].reduce((sum,c)=>sum*31+c.charCodeAt(0)&0xffff,7)&31
   const parts=new Map<Material,BufferGeometry[]>()
   scene.updateMatrixWorld()
+  const baked=new Map<string,MeshStandardMaterial>()
+  scene.traverse(object=>{
+    const {isMesh,material}=object as Mesh<BufferGeometry,Material>
+    if(surfaced&&isMesh&&canBake(material,keepNames))baked.set(material.name,material)
+  })
+  const kinds=kindsOf([...baked.keys()],name=>baked.get(name)!.metalness>0,name=>{const {emissive:{r},emissiveIntensity}=baked.get(name)!;return r*emissiveIntensity>.12})
   scene.traverse(object=>{
     const mesh=object as Mesh<BufferGeometry,Material>
     if(!mesh.isMesh)return
@@ -179,7 +192,10 @@ export async function load(name:string){
     const target=bake?scultaMaterial:mesh.material
     let list=parts.get(target)
     if(!list)parts.set(target,list=[])
-    list.push(unpack(mesh.geometry,mesh.matrixWorld,bake?mesh.material as MeshStandardMaterial:undefined))
+    const geometry=unpack(mesh.geometry,mesh.matrixWorld,bake?mesh.material as MeshStandardMaterial:undefined,4)
+    const kind=kinds.get(mesh.material.name)??'plain'
+    if(bake&&kind!=='plain')lay(geometry,kind,seed)
+    list.push(geometry)
   })
   return [...parts].map(([material,geometries])=>({material,geometry:mergeList(geometries)}))
 }
@@ -210,7 +226,8 @@ export function loadCar(name:CarName):Promise<Object3D>{
 const savedRide=localStorage.getItem('yoajo.ride')||'coupe'
 const startCar:CarName|undefined=savedRide==='coupe'?'r32':savedRide==='w124'?'w124':savedRide==='felicia'?'felicia':savedRide==='skidoo'?'skidoo':savedRide==='lynx'?'lynx':savedRide==='tractor'?'tractor':undefined
 if(startCar)void loadCar(startCar)
-const props=[
+// These stay as they are: vehicles, and what is towed.
+const vehicles=[
   'parked-car',
   'car-estate',
   'car-saloon',
@@ -220,31 +237,34 @@ const props=[
   'snowplough',
   'timber-lorry',
   'timber-trailer',
+  'parked-snowmobile',
+  'trailer',
+  'kick-sled',
+  'tractor',
+  'slurry-tanker',
+  'farm-trailer',
+  'police-van',
+  'rowing-boat',
+  'venesatama-boats',
+] as const
+const props=[
   'bench',
   'litter-bin',
   'ornament',
   'kmarket-lot',
   'radiomasto',
   'venesatama',
-  'venesatama-boats',
-  'parked-snowmobile',
-  'trailer',
-  'kick-sled',
   'snow-shovel',
   'firewood-rack',
   'wheelie-bin',
   'reindeer',
   'palju',
-  'tractor',
   'bale-stack',
   'bale',
   'silage-clamp',
-  'slurry-tanker',
-  'farm-trailer',
   'woodpile',
   'maitolaituri',
   'picnic-table',
-  'rowing-boat',
   'culvert',
   'bus-shelter-red',
   'joulupukki',
@@ -255,9 +275,8 @@ const props=[
   'kemijoen-hirvio',
   'tonttu',
   'speed-camera',
-  'police-van',
 ] as const
-const names=[...props,...landmarkModels]
+const names=[...vehicles,...props,...landmarkModels],plain=new Set<string>(vehicles)
 /** Every model but the player's rides, by the name of its models/*.sculta. */
-export const models=Object.fromEntries(await Promise.all(names.map(async name=>[name,await load(name)]))) as Record<typeof names[number],Awaited<ReturnType<typeof load>>>
+export const models=Object.fromEntries(await Promise.all(names.map(async name=>[name,await load(name,!plain.has(name))]))) as Record<typeof names[number],Awaited<ReturnType<typeof load>>>
 if(startCar)await loadCar(startCar)

@@ -2,10 +2,10 @@
 // Importing this completes the collision world, without a scene, a texture or a model; main.ts hands the lists to the
 // drawing code. Import it in every test that drives or walks through town.
 //
-// The order counts: the lamps keep clear of the trees, the rails of the lamps and the yard clutter of all the rest.
+// The order counts: all keep clear of the houses' porches, the lamps keep clear of the trees, the rails of the lamps and the yard clutter of all the rest.
 // Each batch of obstacles makes surfaces.ts read its raster back on the next query, so queries and batches alternate
 // as rarely as they can.
-import {walks} from './buildings.js'
+import {outworks,walks} from './buildings.js'
 import {churchSolids} from './churches.js'
 import {crossingSolids} from './crossings.js'
 import {nearest} from './driving.js'
@@ -33,6 +33,7 @@ import {policeVan,vanSolid} from './policeVan.js'
 import {stripTrees} from './strips.js'
 import {placeYardProps} from './yards.js'
 
+for(const building of town.buildings)for(const solid of outworks(building))obstacle(...solid)
 // A tree by the railway keeps its branches off the trains.
 const overTrack=({x,z,r}:{x:number,z:number,r:number})=>[[0,0],[.7,.7],[.7,-.7],[-.7,.7],[-.7,-.7]].some(([a,b])=>onRailway(x+a*r,z+b*r))
 // The strips begin inside the town's ground, whose trees know nothing of their roads, and their own know nothing of the yards.
@@ -66,7 +67,9 @@ function found(spot:Spot){
 export const graves=placeGraves()
 for(const solid of graveSolids(graves))obstacle(...solid)
 
-export const yardProps=placeYardProps()
+// From the doors to the streets, for the snow and against clutter.
+const ways=town.buildings.flatMap(building=>[...walks(building)])
+export const yardProps=placeYardProps(ways)
 for(const {solid,winter} of yardProps)if(solid)winter?winterObstacle(...solid):obstacle(...solid)
 vehicles.push(tractor,...yardProps.flatMap(({sled})=>sled?found(sled):[]))
 
@@ -79,8 +82,8 @@ for(const {matrix:{elements:e}} of yardProps)shovelled.push([e[12],e[14],1.3])
 for(const {foot} of mailboxes)shovelled.push([foot.x,foot.z,1.8])
 for(const [x,z,w,d] of [...paljuSolids,...churchSolids,...shelterSolids,...speedCameraSolids,vanSolid(policeVan)])shovelled.push([x,z,Math.max(w,d)/2+1])
 for(const line of graveWalks)line.slice(1).forEach(([u,w],i)=>shovelled.push([line[i][0],line[i][1],1,u,w]))
+shovelled.push(...ways)
 for(const building of town.buildings){
-  shovelled.push(...walks(building))
   const [,name,[[x,z],[u,v]]]=building,model=modelAt.get(name),l=Math.hypot(u-x,v-z),sin=(x-u)/l,cos=(z-v)/l
   if(!model)continue
   const {lights=[],solids=[]}=landmarks[model],near=(a:number,b:number,r:number)=>shovelled.push([x+a*cos-b*sin,z-a*sin-b*cos,r])

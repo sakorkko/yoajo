@@ -2,8 +2,8 @@ import roofs from './roofs.json'
 
 import type {Surface} from './houseSurfaces.js'
 
-/** What a photograph shows that the generator would not guess: the wall's and the roof's surface, the colour of the window frames, of the roof's edge, of a boarded gable, of the chimney and of the doors, a flat or a lean-to roof, how many garage doors, a garage in the house, and what is over the front door. */
-export type Own={wall?:Surface,roof?:Surface,frame?:number,edge?:number,gable?:number,stack?:number,door?:number,flat?:boolean,lean?:boolean,doors?:number,garage?:boolean,porch?:'canopy'|'posts'|'veranda'|'none'}
+/** What a photograph shows that the generator would not guess: the wall's and the roof's surface, the colour of the window frames, of the roof's edge, of a boarded gable, of the chimney and of the doors, a flat or a lean-to roof, how many garage doors, a garage in the house, what is over the front door, a roof that slopes at its ends too, and a carport: the wall of the outline it opens to, from where to where along that, and how deep it is. */
+export type Own={wall?:Surface,roof?:Surface,frame?:number,edge?:number,gable?:number,stack?:number,door?:number,flat?:boolean,lean?:boolean,doors?:number,garage?:boolean,porch?:'canopy'|'posts'|'veranda'|'none',hip?:boolean,carport?:[wall:number,from:number,to:number,deep:number]}
 /** What to build: use, wall material, wall colour, roof colour, trim colour, eaves height in metres (over 4.7 gives two storeys), roof rise per metre, and what else is known. */
 export type Look=[string,'brick'|'siding'|'plaster',number,number,number,number,number,Own?]
 
@@ -19,7 +19,7 @@ export const houses:Record<number,Look>={
   142:['home','plaster',0xe2ddd0,0x35383e,0xf0eee8,2.8,.32], // walls guessed
   // Vuolukantie
   351:['home','siding',0xb07a38,0x7a3d38,0xf1ece2,3.4,.85,{wall:'planks',roof:'tiles',porch:'posts'}],
-  372:['shed','siding',0xcf945c,0x9c443b,0xf1e6d6,2.9,.42,{wall:'planks',roof:'tiles',doors:3,door:0xf1efe8}],
+  372:['shed','siding',0xcf945c,0x9c443b,0xf1e6d6,2.9,.42,{wall:'planks',roof:'tiles',doors:2,door:0xf1efe8,carport:[5,7.9,11.21,5.4]}],
   370:['shed','siding',0xa9473d,0x6b4a43,0xece8e0,4.3,.68,{wall:'planks',roof:'felt',doors:3,door:0xb99a6c}],
   217:['home','siding',0xebe9e0,0x8f5347,0xf2f0ea,5.2,.6,{wall:'planks',roof:'seam'}],
   358:['home','plaster',0xe9e7e0,0xc2473a,0xf2f0ea,3,.36],
@@ -183,11 +183,11 @@ export const houses:Record<number,Look>={
   262:['shed','siding',0xa9adb0,0xc8cacb,0xf2f2f0,2.2,.25],
   97:['home','siding',0x8a302e,0xa8aaa8,0xf0eee8,2.8,.3,{wall:'planks',roof:'sheet'}],
   // Välikuja and the Ahontie end by the river
-  31:['home','brick',0xd6c8ad,0x56585a,0xf0eee8,2.8,.25,{roof:'tiles'}],
+  31:['home','brick',0xd6c8ad,0x56585a,0xf0eee8,2.8,.25,{roof:'tiles',hip:true}],
   173:['home','siding',0xd9dad6,0x56595d,0xf0f0ee,3.6,.6,{wall:'planks',roof:'seam'}],
   174:['shed','siding',0xc9cbc8,0x3c3e42,0xf0f0ee,3,.25],
   175:['home','siding',0xa7b5c0,0x8a3236,0xf2f2f0,3.6,.7,{wall:'planks',roof:'tiles',porch:'veranda'}],
-  177:['shed','siding',0xa7b5c0,0x8a3236,0xf2f2f0,2.9,.55,{wall:'planks',roof:'tiles',doors:2}],
+  177:['shed','siding',0xa7b5c0,0x8a3236,0xf2f2f0,2.9,.55,{wall:'planks',roof:'tiles',doors:1,door:0xf1efe8,carport:[2,3.4,7.3,5]}],
   178:['shed','siding',0xa7b5c0,0x8a3236,0xf2f2f0,2.2,.5,{wall:'planks',roof:'tiles'}],
   248:['shed','siding',0x9ea4a6,0x8a3236,0xf2f2f0,2.3,.3],
   273:['shed','siding',0xb9b9b4,0x9c9c98,0xb9b9b4,2.4,.15,{wall:'boards',roof:'sheet'}],
@@ -211,12 +211,12 @@ export const houses:Record<number,Look>={
   247:['shed','brick',0xd8cbb4,0x4a4040,0x8a3a2c,2.6,.2,{gable:0x8a3a2c,edge:0xb9a994}],
   // Hevosmiehentie
   331:['home','siding',0xe9dcae,0x6b4a40,0xf2f0ea,2.8,.35,{wall:'boards',roof:'tiles',porch:'posts',door:0xeeeae0}],
-  327:['home','siding',0xe8d9a4,0x6b4038,0xf2f0ea,2.8,.35,{wall:'boards',roof:'tiles',door:0xeeeae0}],
+  327:['home','siding',0xe6c884,0x6b4038,0xf2f0ea,2.8,.35,{wall:'boards',roof:'tiles',door:0xeeeae0}],
   322:['home','siding',0xeceae4,0x6b3a30,0x7a3a2e,2.7,.05,{flat:true,wall:'planks',edge:0x7a3a2e,frame:0x7a3a2e}],
   321:['home','siding',0xeceae4,0x6b3a30,0x7a3a2e,2.7,.05,{flat:true,wall:'planks',edge:0x7a3a2e,frame:0x7a3a2e,garage:true}],
   283:['home','siding',0xe6e6e2,0x8e8e8c,0xf2f2f0,2.5,.2],
   313:['shed','siding',0x9a3a32,0x5c5e60,0xf0ece4,2.6,.3,{doors:2,roof:'tiles'}],
-  317:['shed','siding',0xe8d9a4,0x6b4038,0xf2f0ea,2.6,.3,{doors:1}],
+  317:['shed','siding',0xe6c884,0x6b4038,0xf2f0ea,2.6,.3,{wall:'planks',roof:'felt',doors:0,door:0xe6e8e6,carport:[2,.15,11.75,4.6]}],
   // Asevelitie and the white blocks at the east end of Hakalantie
   184:['home','siding',0x8e3430,0xa8aaa8,0xf0ece4,3.4,.75,{wall:'planks',roof:'seam'}],
   182:['home','siding',0x8e3430,0xa8aaa8,0xf0ece4,3.4,.75,{wall:'planks',roof:'seam'}],
@@ -225,7 +225,7 @@ export const houses:Record<number,Look>={
   340:['shed','siding',0x9a8f80,0xb0b0ac,0xb0a898,2.6,.35,{wall:'logs',roof:'sheet'}],
   191:['shed','siding',0xe6e6e2,0x9a9a98,0xf0f0ee,2.5,.3],
   // Saareksentie and the west end of Vuolukantie
-  222:['home','siding',0x8e3230,0x9a4a3c,0xf2f0ea,2.8,.65,{wall:'boards',roof:'tiles',garage:true,porch:'canopy'}],
+  222:['shed','siding',0x8e3230,0x9a4a3c,0xf2f0ea,2.8,.55,{wall:'planks',roof:'tiles',doors:1,door:0xf1efe8,carport:[2,4.1,7.5,4]}],
   278:['shed','siding',0xd8dccc,0xb4b6b4,0xf0f0ea,2.4,.3],
   371:['shed','siding',0x8e3430,0x3c3e42,0xf0ece4,2.6,.3,{doors:1}],
   362:['home','siding',0xeeeeea,0x3a3c40,0xf2f2f0,2.7,.2],
@@ -370,7 +370,7 @@ export const houses:Record<number,Look>={
   798:['shed','siding',0xa8aaa8,0xbcbdbc,0xd8d8d4,3.4,.2], // walls guessed
   849:['shed','siding',0x8f3a30,0xd2d6d8,0xefeae0,3.4,.25], // walls guessed
   851:['shop','plaster',0xe8e6e0,0x7a5b4e,0xf0ede6,3.4,.2],
-  854:['civic','plaster',0xb9b6ac,0x6a7074,0xd8d6cf,3.2,.05], // walls guessed
+  854:['civic','plaster',0xb9b6ac,0x6a7074,0xd8d6cf,3.2,.12], // walls guessed
   855:['shed','siding',0xc9ccc9,0xb4b7b8,0xe4e4e0,4,.15], // walls guessed
   871:['shed','siding',0x9aa79f,0x8d9a96,0xdfe2de,3.4,.35], // walls guessed
   872:['home','siding',0xe0d6bb,0x9a9ea0,0xf2efe6,2.8,.3], // walls guessed

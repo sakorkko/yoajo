@@ -15,16 +15,11 @@ const area=(p:Pt[])=>p.reduce((sum,[x,z],i)=>{const [u,v]=p[(i+1)%p.length];retu
 
 // Non-pedestrian road centrelines, used to keep parking-corner piles and trailers clear of carriageways.
 const carWays:Pt[][]=[town.route as Pt[],...town.roads.filter(([k])=>!['cycleway','footway','path','track'].includes(k)).map(([,,c])=>c)]
-function roadDist(x:number,z:number){
-  let best=Infinity
-  for(const line of carWays)for(let i=1;i<line.length;i++){
-    const [a,b]=line[i-1],[u,v]=line[i],dx=u-a,dz=v-b
-    const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
-    const d=(x-a-t*dx)**2+(z-b-t*dz)**2
-    if(d<best)best=d
-  }
-  return Math.sqrt(best)
+function lineDist(x:number,z:number,a:number,b:number,u:number,v:number){
+  const dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
+  return Math.hypot(x-a-t*dx,z-b-t*dz)
 }
+const roadDist=(x:number,z:number)=>Math.min(...carWays.map(line=>line.slice(1).reduce((best,p,i)=>Math.min(best,lineDist(x,z,...line[i],...p)),Infinity)))
 
 function insidePoly(x:number,z:number,poly:Pt[]){
   let hit=false
@@ -35,12 +30,14 @@ function insidePoly(x:number,z:number,poly:Pt[]){
   return hit
 }
 
+function boxOf(poly:Pt[]){
+  const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1])
+  return {minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)}
+}
 // Precompute building bboxes for fast exact footprint checks (finer than the 0.5 m collision raster).
 const bldBoxes=[...town.buildings.map(b=>b[2]),...town.churches].map(raw=>{
   const poly=raw.map(([x,z])=>[x,z] as Pt)
-  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity
-  for(const [x,z] of poly){if(x<minX)minX=x;if(x>maxX)maxX=x;if(z<minZ)minZ=z;if(z>maxZ)maxZ=z}
-  return {poly,minX,maxX,minZ,maxZ}
+  return {poly,...boxOf(poly)}
 })
 const inBuilding=(x:number,z:number)=>bldBoxes.some(b=>x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ&&insidePoly(x,z,b.poly))
 
@@ -49,15 +46,17 @@ const sledPaints=[0x8d2424,0x1f3654,0x274734,0x2c3035,0xb88b1e,0xd6dbe0,0x4f2c38
 // The clutter by model, and whether it is out only in winter.
 const clutter={'parked-snowmobile':true,trailer:false,'kick-sled':true,'snow-shovel':true,'firewood-rack':false,'wheelie-bin':false}
 type Clutter=keyof typeof clutter
+type Way=[x:number,z:number,r:number,u:number,w:number]
 export type YardProp={model:Clutter,winter:boolean,matrix:T.Matrix4,solid?:Solid,sled?:Spot}
 
-/** Place small-town clutter in residential yards and car park corners. It keeps clear of everything solid, so it goes last. */
-export function placeYardProps(){
+/** Place small-town clutter in residential yards and car park corners. It keeps clear of everything solid, so it goes last, and of the `ways` from doors, as `walks` gives them. */
+export function placeYardProps(ways:Way[]){
   let seed=4091
   const rng=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
   const dummy=new T.Object3D(),props:YardProp[]=[]
   const taken:[x:number,z:number,r:number][]=[]
-  const free=(x:number,z:number,r:number)=>taken.every(([tx,tz,tr])=>(tx-x)**2+(tz-z)**2>(tr+r)**2)
+  let near:Way[]=[]
+  const free=(x:number,z:number,r:number)=>near.every(([a,b,half,u,v])=>lineDist(x,z,a,b,u,v)>r+half-.25)&&taken.every(([tx,tz,tr])=>(tx-x)**2+(tz-z)**2>(tr+r)**2)
 
   // Check an oriented footprint against unpaved ground (off roads/footways/lots/buildings/trees/lamps) and other props.
   // Wall-hugging props sample outward from the wall so the 0.5 m raster quantization along a facade doesn't reject them.
@@ -115,6 +114,8 @@ export function placeYardProps(){
       return {p,len,dx:dx/len,dz:dz/len,nx:dz/len,nz:-dx/len}
     }).filter(e=>e.len>=4.5)
     if(!edges.length)continue
+    const {minX,maxX,minZ,maxZ}=boxOf(pts)
+    near=ways.filter(([x,z,,u,w])=>Math.min(x,u)<maxX+8&&Math.max(x,u)>minX-8&&Math.min(z,w)<maxZ+8&&Math.max(z,w)>minZ-8)
 
     const ordered=edges.slice().sort((u,v)=>v.len-u.len)
     const walls=ordered.slice(0,Math.min(ordered.length,3))
@@ -172,6 +173,7 @@ export function placeYardProps(){
   }
 
   // Car park corners: occasional parked trailers.
+  near=ways
   for(const raw of town.parking){
     const poly=raw.filter(([x,z],k)=>k===0||x!==raw[k-1][0]||z!==raw[k-1][1]).map(([x,z])=>[x,z] as Pt)
     if(poly.length<3)continue

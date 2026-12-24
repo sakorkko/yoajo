@@ -45,9 +45,30 @@ def rails(u, y0, y1, z, t=7) = both(box(t, y1 - y0, 400, at=(u, (y0 + y1) / 2, z
 def wells(r, axles, d=520, segs=28) = both(cyl(r, d, segs=segs, axis=x, at=[(960 - d / 2, a, r * .9) for a in axles]))
 def under(w, y0, y1, z0, z1, r, axles) = dark(box(2 * w, y1 - y0, z1 - z0, at=(0, (y0 + y1) / 2, (z0 + z1) / 2)) | cut(wells(r - 4, axles, 500, 16)))
 
+# What gives the soft skin its edges, all standing proud of it: the bumpers (below a line across the nose or tail, up to the arch at y),
+# a lip round the wheel arches of radius r, the black sills under the doors, and the black gutter at the foot of the windscreen.
+def bumper(m, wells, y0, y1, z, mm=11) = paint(decal(m, box(2400, abs(y1 - y0), 700, at=(0, (y0 + y1) / 2, z - 350)), mm) | cut(wells))
+def arches(m, wells, r, axles, mm=13) = decal(m, both(cyl(r + 34, 420, axis=x, segs=28, at=[(980, a, r * .9) for a in axles])), mm) | cut(wells) | cut(box(1360, 9000, 3000))
+def valance(m, wells, y0, y1, z, mm=16) = trim(decal(m, box(1500, abs(y1 - y0), 400, at=(0, (y0 + y1) / 2, z - 200)) | bevel(vertical, 60, 1), mm) | cut(wells))
+def skirts(m, wells, y0, y1, z, mm=9) = trim(decal(m, both(box(420, y1 - y0, 300, at=(860, (y0 + y1) / 2, z - 150))), mm) | cut(wells))
+def cowl(m, w, y0, y1) = trim(decal(m, box(2 * w, y1 - y0, 500, at=(0, (y0 + y1) / 2, 1000)) | bevel(vertical, 40, 1), 4))
+# An outline drawn in towards its middle by about d on every side, and the frame that leaves: black round a window, chrome round a grille.
+def far(v) = sqrt(sqrt(sqrt(sum([a * a * a * a * a * a * a * a for a in v]) / len(v))))
+def about(p, u, v, d) = [(u + (a - u) * (1 - d / far([c - u for (c, e) in p])), v + (b - v) * (1 - d / far([e - v for (c, e) in p]))) for (a, b) in p]
+def inner(p, d) = about(p, sum([a for (a, b) in p]) / len(p), sum([b for (a, b) in p]) / len(p), d)
+def sideFrame(m, p, d=26, mm=4) = trim(proud(m, mm) | intersect(sideView(inner(p, -d), -1200, 1200) | cut(sideView(p, -1300, 1300))) | cut(box(900, 9000, 5000)))
+# The black print along the edges of a screen, on its glass.
+def frit(m, p, y0, y1, d=34) = trim(pane(proud(m, 2)) | intersect(frontView(inner(p, -20), y0, y1) | cut(frontView(inner(p, d), y0 - 50, y1 + 50))))
+# The gap round a lamp, and the red reflectors of the rear bumper.
+def seat(m, p, y0, y1, d=9) = dark(decal(m, both(frontView(inner(p, -d), y0, y1)), 4))
+def bounce(m, u, y, z, mm=18) = red(decal(m, both(box(150, 500, 34, at=(u, y, z))), mm))
+def surround(m, p, y0, y1, d, mm) = decal(m, frontView(p, y0, y1) | cut(frontView(inner(p, d), y0 - 50, y1 + 50)), mm)
+
 # A wheel facing +x at the origin: tyre radius r, rim radius rr, width w; the rim is the car's own.
 # The tyre's open profile is filled to the axis, which closes the wheel behind the spokes.
 def tyre(r, rr, w) = rubber(revolve([(rr - 4, w / 2 - 50), (rr + 6, w / 2 - 2), (r - 30, w / 2), (r, w / 2 - 22), (r - 6, -w / 2)], segs=24) | rot(0, 90, 0))
+# The brake behind the spokes.
+def brake(rr, w) = mat(cyl(rr * .66, 12, axis=x, segs=18, at=(w / 2 - 44, 0, 0)), "brake", color=(.2, .2, .21), metallic=.6, roughness=.45)
 def lip(rr, w) = revolve([(rr - 20, w / 2 - 34), (rr - 16, w / 2 - 4), (rr + 4, w / 2 + 1), (rr - 20, w / 2 - 34)], segs=20) | rot(0, 90, 0)
 # n spokes, half as wide as a at the hub and b at the rim, set back in the wheel. Four corners each: tip(k) is 1 at the rim, edge(k) the side.
 def tip(k) = k * (3 - k) / 2
@@ -57,10 +78,11 @@ def star(n, rr, w, a, b, hub=46, back=26) = extrude2d([corner(2 * pi * (i // 4) 
 def corners(m, u, axles, r) = both(union([m | move(u, a, r) for a in axles]))
 # That wheel on side s of the car (1 right, -1 left) as a group about its hub, for parkedCar.ts to spin and steer.
 def hub(name, m, s, u, a, r) = m | rot(0, 0, 90 - 90 * s) | move(s * u, a, r) | group(name, pivot=(s * u, a, r))
-def plate(y, z) = white(box(520, 14, 110, at=(0, y, z)))
-# A door mirror whose inner end is at half width u, a handle pressed out of the skin, and flaps behind the wheels.
-def mirrors(u, y, z, w=190, h=140) = paint(both(box(w, 120, h) | bevel(all, 36, 1) | rot(0, 0, -8) | move(u + w / 2 + 15, y, z))) | smooth(75)
-def stalks(u, y, z) = trim(both(box(110, 60, 36, at=(u + 25, y + 10, z - 45))))
+def plate(y, z) = white(box(520, 14, 110, at=(0, y, z))) | add(trim(box(540, 12, 130, at=(0, y - y / abs(y) * 5, z))))
+# A door mirror whose inner end is at half width u: its shell narrows forwards and outwards round a glass that looks back.
+def cup(w, h) = loft([(0, [(-w * .5, -h * .42), (w * .4, -h * .36), (w * .5, 0), (w * .42, h * .4), (-w * .42, h * .5), (-w * .5, 0)]), (78, [(-w * .5, -h * .4), (w * .36, -h * .34), (w * .46, 0), (w * .38, h * .36), (-w * .4, h * .46), (-w * .5, 0)]), (124, [(-w * .4, -h * .2), (w * .16, -h * .18), (w * .24, 0), (w * .18, h * .2), (-w * .3, h * .26), (-w * .4, 0)])]) | rot(-90, 0, 0) | mirror("z")
+def mirrors(u, y, z, w=190, h=140) = paint(both(cup(w, h) | rot(0, 0, -8) | move(u + w / 2 + 15, y - 60, z))) | smooth(60)
+def stalks(u, y, z) = trim(both(box(130, 56, 34, at=(u + 25, y, z - 50))))
 def handles(m, spots) = proud(m, 26) | intersect(union([box(4000, 200, 34, at=(0, y, z)) for (y, z) in spots])) | cut(box(1300, 9000, 3000))
 def flaps(u, axles, r, w=210) = rubber(both(box(w, 12, 250, at=[(u, a - r - 52, 255) for a in axles])))
 # A wiper lying on the screen: a slab through the glass at height z, leaning by a degrees.

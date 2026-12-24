@@ -70,11 +70,11 @@ function drawing(){
 /** Metres. `from` is where the live boughs begin, `full` how far down the crown it is widest, `sag` how far the lower boughs hang, `ragged` how uneven they are, `scale` how large a bough's picture is. */
 type Spruce={wide:number,from:number,whorls:number,each:number,taper:number,sag:number,ragged:number,dead:number,scale:number,stem:number}
 const spruces:Spruce[]=[
-  {wide:1.75,from:.9,whorls:23,each:5.2,taper:.85,sag:.62,ragged:.28,dead:9,scale:2.1,stem:.125},
-  {wide:1.4,from:.35,whorls:26,each:4.8,taper:.6,sag:.8,ragged:.22,dead:3,scale:1.9,stem:.11},
-  {wide:1.35,from:3.4,whorls:18,each:4,taper:.6,sag:.75,ragged:.62,dead:22,scale:1.8,stem:.1},
-  {wide:2.6,from:.3,whorls:21,each:6,taper:.88,sag:.5,ragged:.2,dead:0,scale:2.7,stem:.17},
-  {wide:2.9,from:.15,whorls:14,each:5.6,taper:1,sag:.12,ragged:.25,dead:0,scale:3.1,stem:.13},
+  {wide:1.75,from:.9,whorls:31,each:5,taper:.8,sag:.62,ragged:.28,dead:9,scale:2.1,stem:.125},
+  {wide:1.4,from:.35,whorls:33,each:4.6,taper:.55,sag:.8,ragged:.22,dead:3,scale:1.9,stem:.11},
+  {wide:1.35,from:3.4,whorls:25,each:4.4,taper:.6,sag:.75,ragged:.62,dead:22,scale:1.8,stem:.1},
+  {wide:2.6,from:.3,whorls:28,each:5.8,taper:.85,sag:.5,ragged:.2,dead:0,scale:2.7,stem:.17},
+  {wide:2.9,from:.15,whorls:20,each:5.6,taper:.95,sag:.2,ragged:.25,dead:0,scale:3.1,stem:.13},
 ]
 const SPRUCE=13
 function spruce(variant:number,detail:Detail){
@@ -91,26 +91,26 @@ function spruce(variant:number,detail:Detail){
       if(lost||long<.12)continue
       count++
       const turned=rough?1.5:detail==='plain'?1.18:1,out:P=[cos(a),0,sin(a)],side:P=[-out[2],0,out[0]],base=stem(y)
-      const slope=mixed(-s.sag,.75,ramp(.25,1,t)),lift=mixed(.42,.12,t)*(.7+own*.6),path=(u:number):P=>along([base[0],max(.06,base[1]+long*(slope*u+lift*u**2.4)),base[2]],out,long*u*(1-.12*Math.abs(slope)))
+      const slope=mixed(-s.sag,.5,ramp(.3,1,t))+(random()-.5)*.28,lift=mixed(.3,.1,t)*(.4+own*1.1),path=(u:number):P=>along([base[0],max(.06,base[1]+long*(slope*u+lift*u**2.4)),base[2]],out,long*u*(1-.12*Math.abs(slope)))
       // A short bough shows the outer end of the picture, so that its twigs are as large as the others'.
       const [l,b,r,top]=BOUGHS[pick],cut=max(0,1-long/s.scale)*.62,half=max(long,s.scale*.42)*.27*turned,sky=(u:number)=>mixed(.22,1,u**.75)*mixed(.8,1,t)
-      const low=t<.72,sheets=rough?count%2===0:true
-      if(sheets)d.sheet([l,mixed(b,top,cut),r,top],fine?2:rough?1:t<.35?2:1,fine?low?4:2:rough?1:2,own,(u,v)=>{
+      const low=t<.72
+      if(!rough||count%4===0)d.sheet([l,mixed(b,top,cut),r,top],fine?2:rough?1:t<.35?2:1,fine?low?3:2:rough?1:2,own,(u,v)=>{
         const x=u*2-1,wing=Math.abs(x),p=along(path(v*(rough?1.08:1)),side,x*half)
         p[1]-=(fine||!rough&&t<.35?wing:0)*half*mixed(.75,.25,t)*(1-v*.4)
         return {p,n:[out[0]*.75+side[0]*x*.45,.62,out[2]*.75+side[2]*x*.45],sky:sky(v)*(1-.12*wing),level:mixed(.95,.6,wing),give:v}
       })
       // What hangs from it, seen from the side, and seen from its end.
       const deep=min(.95,max(.35,long*.46))*mixed(1,.6,t)*(rough?1.6:1)
-      if(rough?count%2===1||t>.8:t<.86)d.sheet([mixed(COMB[0],COMB[2],cut),COMB[1],COMB[2],COMB[3]],fine&&low?3:rough?1:1,1,own,(u,v)=>{
+      if(rough?count%2===1:t<.86)d.sheet([mixed(COMB[0],COMB[2],cut),COMB[1],COMB[2],COMB[3]],fine&&low?2:1,1,own,(u,v)=>{
         const p=along(path(u),side,(own-.5)*.5*(1-v)*deep);p[1]+=deep*(v-.76)
         return {p,n:[out[0]+side[0]*(own-.5),.12+v*.3,out[2]+side[2]*(own-.5)],sky:sky(u)*mixed(.62,1,v),level:v*.45,give:u}
       })
-      if(fine&&low)d.sheet(FAN,2,1,own,(u,v)=>{
+      if(fine&&low)d.sheet(FAN,t<.4?2:1,1,own,(u,v)=>{
         const x=u*2-1,p=along(along(path(.66),side,x*half*1.15),out,-.35*half*x*x);p[1]+=deep*1.05*(v-.82)
         return {p,n:[out[0]+side[0]*x*.5,.1+v*.35,out[2]+side[2]*x*.5],sky:sky(.7)*mixed(.6,1,v),level:v*.5,give:.7}
       })
-      if(fine&&t<.62)d.tube([path(0),path(.35),path(.8)],u=>mixed(.1,.05,t)*.2*(1.3-u),3,own,.8,()=>0)
+      if(fine&&t<.62)d.tube([path(0),path(.7)],u=>mixed(.1,.05,t)*.2*(1.3-u),3,own,.8,()=>0)
     }
   }
   if(!rough)for(let i=0;i<s.dead;i++){

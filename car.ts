@@ -161,7 +161,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?
   })
   const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], coat, seats[model].hips[0]), film = bonnetOrChase()
   return {
-    group, phone, setPaint: own ? color => dye(own, color) : setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair,
+    group, phone, setPaint: own ? color => dye(own, color) : setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair, broken: wreck?.broken,
     setPlate(text) {
       face.map!.dispose()
       face.map = numberPlate(text)

@@ -3,11 +3,11 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.3'
+export const latest='2026-12-25.4'
 const updates:Update[]=[
   {
-    fi:['25.12. Viisi uutta tehtävää','Tarinassa on viisi uutta tehtävää: koulukyyti, heinäkuorma, naapuri ojassa, yövuoron kahvit ja yllätysjuhlat. Palkintoina on uusia värejä ja jotain katolle','Poliisiauto ei enää aja takaa-ajossa päin mustaa pakettiautoa','Pelaa verkossa on nyt valikon suuri vihreä nappi'],
-    en:['25 Dec: Five new errands','The story has five new errands: a school run, a load of hay, a neighbour in the ditch, coffee for the night shift and a surprise party. They win you new paints and something for the roof','A police car in a chase no longer drives into the black van','Play online is now the large green button in the menu'],
+    fi:['25.12. Viisi uutta tehtävää','Tarinassa on viisi uutta tehtävää: koulukyyti, heinäkuorma, naapuri ojassa, yövuoron kahvit ja yllätysjuhlat. Palkintoina on uusia värejä ja jotain katolle','Poliisiauto ei enää aja takaa-ajossa päin mustaa pakettiautoa','Pelaa verkossa on nyt valikon suuri vihreä nappi','Kolaroidun auton voi korjata heti paikan päällä: paina Z tai ruudun nappia Korjaa'],
+    en:['25 Dec: Five new errands','The story has five new errands: a school run, a load of hay, a neighbour in the ditch, coffee for the night shift and a surprise party. They win you new paints and something for the roof','A police car in a chase no longer drives into the black van','Play online is now the large green button in the menu','Mend a crashed car on the spot: press Z or the Repair button on the screen'],
   },
   {
     fi:['25.12. Kilpa-ajoja verkossa ja peliohjain','Verkossa voi ajaa kilpaa aika-ajojen radoilla ja leikkiä rosvoa ja poliisia: haasta muut valikon kohdasta Verkossa','Kukaan ei enää aloita toisen auton sisältä','Peliä voi pelata Xbox- ja PlayStation-ohjaimella, myös valikoissa. Kytke ohjain ja paina jotain nappia'],

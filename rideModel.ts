@@ -31,6 +31,8 @@ export type RideModel={
   eggs?:{load():Promise<void>,left():number,clear():void}
   // Undoes what crashes did to it.
   repair?():void
+  // Whether they left it something to mend.
+  broken?():boolean
 }
 
 export const tyres=(wheels:T.Object3D[],width:number)=>()=>wheels.map(({position:{x,z}}):Contact=>[x,z,width,TYRE])

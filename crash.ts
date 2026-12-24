@@ -122,7 +122,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
   // A flank is thin: it caves in as far as the seats, less on the driver's side.
   const flank=(x:number,y:number)=>(x*driver>0?.55:1)*(y>1?.6:1)
   const out=new T.Vector3(),spin=new T.Vector3(),hinge=new T.Vector3()
-  let next=0,shake=0,shaking=0,crushed=0,wreck=0,puffed=0
+  let next=0,shake=0,shaking=0,crushed=0,wreck=0,puffed=0,broken=false
   const smoke=fumes(car),steam=new T.Vector3(),sunk=new T.Vector3()
 
   /** Whether something is still on the car. */
@@ -261,12 +261,13 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
       const blow:Blow={at:[clamp(dx*cos+dz*sin,-w,w),Math.min(1.1,tall)*.5,clamp(dz*cos-dx*sin,-nose,tail)],push:[crash.dx*cos+crash.dz*sin,crash.dz*cos-crash.dx*sin],lost,tall,pole}
       dent(blow)
       if(scrape)return
-      if(lost>=WRECK)wreck||=1e-6
+      if(lost>=WRECK){wreck||=1e-6;broken=true}
       loose?.fit(v.ride.box)
       way.set(crash.dx,0,crash.dz);shake=Math.min(1,shake+lost/22)
       if(lost>3)burst(blow.at,Math.min(40,lost*2),[paint.color,black],v,way)
       for(const {name,off} of suffer(worn,table,blow,!loose)){
         const part=parts.get(name)!,{kind,at,group}=part
+        broken=true
         if(kind==='lamp'){group.visible=false;lamp(name,0);burst(at,14,name.includes('_f')?[glass,glass,amber]:[red],v,way)}
         else if(kind==='glass'){
           const {web}=panes.find(pane=>pane.name===name)!
@@ -293,6 +294,8 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
       sink(dt);fume(dt);fly(dt);shake=Math.max(0,shake-dt*2.2);shaking+=dt
       return !!wreck||wheeled.some(gone)
     },
+    /** Whether anything hangs, is gone or has cracked, or the car is a wreck. Dents do not count. */
+    broken:()=>broken,
     /** Shakes the camera for a moment after a hit. */
     jolt(camera:T.Camera){
       if(!shake)return
@@ -306,7 +309,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
         for(const attribute of [position,normal,wear])if(attribute){attribute.clearUpdateRanges();attribute.needsUpdate=true}
       }
       loose?.clear()
-      worn.clear();shake=crushed=wreck=0;sunk.set(0,0,0);car.rotation.z=0;chips.visible=smoke.mesh.visible=false
+      worn.clear();shake=crushed=wreck=0;broken=false;sunk.set(0,0,0);car.rotation.z=0;chips.visible=smoke.mesh.visible=false
       for(const {web} of panes)web.visible=false
       for(const {kind,name,group,home} of parts.values()){
         home.add(group);group.position.set(0,0,0);group.quaternion.identity();group.visible=true

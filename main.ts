@@ -928,10 +928,13 @@ el('tow').onclick=()=>{
   if(towing())unhook();else if(next)hook(next,v)
 }
 el('foot').onclick=toggleFoot
+// One button for both: out of the snow, and else whole again after a crash.
+let needs:'unstick'|'mend'|undefined
 el('free').onclick=()=>{
-  if(el('free').hidden)return
+  if(!needs)return
+  if(needs==='mend'){model.repair?.();return}
   const puff=()=>snowfx.burst(v.pos.x,v.pos.y,v.pos.z,0,1.4,0,30,.8)
-  puff();free(v);puff();el('free').hidden=true
+  puff();free(v);puff()
 }
 // Whoever has never played in this mode begins where the first errand does.
 const fresh=!kept('ride')&&!kept('place')
@@ -1611,7 +1614,8 @@ function render(dt:number){
     if(next)ensureRide(next).catch(()=>{})
   }
   updateActionHint()
-  el('free').hidden=!stuck(v,dt,input,mounted&&!still&&!replaying)
+  const riding=mounted&&!still&&!replaying,now=stuck(v,dt,input,riding)?'unstick':riding&&model.broken?.()?'mend':undefined
+  if(now!==needs){needs=now;el('free').hidden=!needs;if(needs)put(el('free'),needs)}
   updateTow(mounted&&!still&&!trial.target()&&!company?.contest.racing&&!replaying)
   const p=v.pos,angle=v.angle
   const dx=Math.sin(angle),dz=-Math.cos(angle)

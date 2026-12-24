@@ -40,7 +40,7 @@ export function tendPipelines(renderer:T.WebGPURenderer){
       const settled=()=>{if(making.delete(byHand)){made++;quiet=0;next()}}
       const byHand=()=>{try{resolve(device.createRenderPipeline(pipeline))}catch(error){reject(error)}settled()}
       making.add(byHand)
-      if(given)byHand();else make(pipeline).then(resolve,reject).finally(settled)
+      if(given)byHand();else make(pipeline).then(resolve,error=>{trouble(`pipeline ${asked}: ${error}`.slice(0,150));reject(error)}).finally(settled)
     })
     next()
   })

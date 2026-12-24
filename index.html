@@ -166,7 +166,8 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${{wi
     </section>
     <section id="race" class="panel" hidden>
       <button id="errandStart"><span><span data-i18n="errand">Tehtävä</span> <b></b></span><small></small></button>
-      <button id="trialStart"></button>
+      <div id="courses" role="radiogroup" aria-label="Aika-ajot" data-i18n-aria="courses"></div>
+      <button id="trialStart" data-i18n="toStart">Lähtöviivalle</button>
       <label id="ghost" class="row"><span data-i18n="ghost">Haamu</span><input type="checkbox" role="switch"></label>
       <button id="replay" hidden data-i18n="replay">Katso ennätysajo</button>
       <button id="replayOld" hidden></button>

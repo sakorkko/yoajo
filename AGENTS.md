@@ -210,6 +210,13 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - The secrets, the ride, its place, the livery and the paints are kept for each mode apart, the story's under `yoajo.story.`: read and write them with `kept` and `keep`. All else is shared. `change` goes to the other mode on a new page.
 - `mode` is undefined until a new player has picked on the loading screen, which may be after everything is built. Until then all is as at the story's start and `keep` does nothing, so what depends on the mode while loading goes through `whenPicked`.
 
+## Time trials
+
+- `courses.ts` lists the courses as plain data, which `trials.ts` runs, the leaderboards and online races take, and `courses.test.ts` drives with the real physics: run that after a change to handling, the ice track, the woods or a road on the way. A slug keys the saved times and ghosts, so it never changes.
+- A gate is on the road nearest to it, or, with a third number, right there and that wide, as on snow and ice. `courses.json` has each course's `way`, one lap of it, which the maps draw and the test follows.
+- A new course needs its line in both, `course:<slug>` in `i18n.ts` and its metres in `WAYS`. `courses` in `achievements.ts` counts them. Gates and chevrons are laid out as a run starts, in meshes that are there from the loading on.
+- Whoever comes with a ride that `suits` turns down is lent `lends` until the run is quit (`lend` and `giveBack` in `main.ts`, as for errands), and their times are kept under that ride. A course over 10 km records its ghost every .3 s instead of .1, or it would not fit in the storage.
+
 ## Errands
 
 - `errands.ts` holds the rules of the errands without the page: `begin` a run, then `step` it with what is `Seen` in a frame. `errandPlaces.ts` says where and by what clock.

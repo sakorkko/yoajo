@@ -8,7 +8,7 @@ import {winter} from './season.js'
 import {has} from './secrets.js'
 import {rises,type Row} from './server/boards.js'
 import {NAME,RIDES,cleanName,randomCode} from './server/protocol.js'
-import {route} from './trials.js'
+import {courses,nameOf} from './courses.js'
 
 // The leaderboards in the panel of challenges, each season's apart. Nothing is sent before the player has a nickname, the same as online, and what
 // the server did not get goes with the next result, the next look at a board or the next visit.
@@ -40,10 +40,10 @@ export function leaderboards(named:(ride:RideName)=>string){
   const pick=body.querySelector('select')!,seasons=[...body.querySelectorAll<HTMLInputElement>('[type=radio]')],list=body.querySelector('ol')!,note=body.querySelector('p')!,form=body.querySelector('form')!,input=form.querySelector('input')!
   apply(body);input.maxLength=NAME
   function choices(){
-    const last=pick.value,all:[string,Key,...string[]][]=[[route.slug,'plain',route.name],['drift','bestDrift'],...errands.filter(({id,seconds})=>seconds&&has(id)).map(({id}):[string,Key]=>[id,id])]
-    pick.replaceChildren(...all.map(([what,key,...name])=>{
+    const last=pick.value,all:[string,Key][]=[...courses.map((c):[string,Key]=>[c.slug,nameOf(c)]),['drift','bestDrift'],...errands.filter(({id,seconds})=>seconds&&has(id)).map(({id}):[string,Key]=>[id,id])]
+    pick.replaceChildren(...all.map(([what,key])=>{
       const option=document.createElement('option')
-      option.value=what;put(option,key,...name)
+      option.value=what;put(option,key)
       return option
     }))
     if(all.some(([what])=>what===last))pick.value=last

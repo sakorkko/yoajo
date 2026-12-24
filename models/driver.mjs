@@ -140,7 +140,15 @@ function face({ nose, brow, mouth, beard, stubble, whites }, caught, tris = 1300
   const parts = [skin(bare({ nose }), [-.1, -.225, -.12], [.1, .13, .13], .0036, tris, plain(tan))]
   const lift = caught ? .011 : 0, eye = [.0295, .002]
   if (beard) parts.push(skin(jaw(.009), [-.1, -.14, -.03], [.1, .04, .12], .0036, 420, plain(brown, .8)))
-  if (stubble) parts.push(skin(jaw(.0025), [-.1, -.14, -.03], [.1, .04, .12], .003, 420, plain(blend(tan, brown, .4), .8)))
+  if (stubble) {
+    const shade = skin(jaw(.0025), [-.1, -.14, -.03], [.1, .04, .12], .003, 420, plain(blend(tan, brown, .4), .8)), e = .002
+    // Lit as the skin under it, so that no edge shows.
+    for (let i = 0; i < shade.position.length; i += 3) {
+      const [x, y, z] = shade.position.slice(i, i + 3), n = [skull(x + e, y, -z) - skull(x - e, y, -z), skull(x, y + e, -z) - skull(x, y - e, -z), skull(x, y, -z - e) - skull(x, y, -z + e)], l = hypot(...n)
+      n.forEach((v, k) => { shade.normal[i + k] = v / l })
+    }
+    parts.push(shade)
+  }
   if (whites) parts.push(small(both(oval(on(...eye, -.001), [.0135, .0135, .005])), .0016, 200, rgb(0xf4f0e8), .4))
   parts.push(small(both(oval(on(...eye, whites ? .002 : 0), whites ? [.006, .0065, .0045] : [.0075, .0095, .0045])), .0013, 160, black, .35))
   parts.push(small(both(chain([on(.0175, .025 + lift), on(.03, .0265 + lift), on(.0425, .0235 + lift)], [brow, brow, brow * .8])), .0014, 200, brown))
@@ -231,7 +239,7 @@ const standing = color => merged(
   skin(cut(.004, join(.03, oval([0, -.795, .045], [.048, .046, .125]), rod([0, -.79, -.02], [0, -.72, -.01], .042, .04)), (x, y) => y + .825), [-.08, -.84, -.12], [.08, -.67, .2], .006, 160, () => leather))
 const box = [[-.28, -.1, -.15], [.28, .6, .16]]
 const jacket = join(.02, trunk(.012), join(.012, ring(.55, .064, .017), ring(.575, .064, .015)))
-const zip = () => skin((x, y, z) => max(jacket(x, y, z) - .003, abs(x) - .006, .03 - z, -.05 - y, y - .58), [-.02, -.07, .02], [.02, .6, .16], .003, 90, plain(dark, .5))
+const zip = () => skin((x, y, z) => max(jacket(x, y, z) - .005, abs(x) - .006, .03 - z, -.05 - y, y - .58), [-.02, -.07, .02], [.02, .6, .16], .003, 90, plain(dark, .5))
 
 /** What makes each part: its index, position, normal and colour. */
 export const parts = {

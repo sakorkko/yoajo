@@ -3,12 +3,20 @@
 
 /** The steps of the loading in their order, and what each usually takes in ms. Only what they are to each other matters much. */
 export type Times=Record<string,number>
-export function createPace(usual:Times){
+/** How many times slower this machine is just now than the one the usual times are from, by a sum that took that one 9 ms. */
+export function trySpeed(){
+  const start=performance.now()
+  let sum=0
+  for(let i=0;i<3e6;i++)sum+=Math.sqrt(i^sum)
+  return sum<0?1:(performance.now()-start)/9
+}
+/** `slowness` is a first guess of how many times slower this machine is than the one the times are from. */
+export function createPace(usual:Times,slowness=1){
   const steps=Object.keys(usual),took:Times={}
   let now=0,step=0,since=0,done=0,shown=0
   // The first step is the network's, which says nothing of how fast the machine is.
   function slower(){
-    let was=400,is=400
+    let was=1000,is=1000*slowness
     for(const name of steps.slice(1,step)){was+=usual[name];is+=took[name]??usual[name]}
     return is/was
   }

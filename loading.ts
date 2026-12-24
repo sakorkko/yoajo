@@ -5,7 +5,7 @@
 
 import {diedAt,mayLoad,reach,retry,watch} from './guard.js'
 import {put,type Key} from './i18n.js'
-import {createPace,type Times} from './pace.js'
+import {createPace,trySpeed,type Times} from './pace.js'
 import {large,phone} from './phone.js'
 import {openMap} from './startMap.js'
 
@@ -16,7 +16,7 @@ const screen=document.getElementById('loading')!,box=screen.firstElementChild!,b
 const USUAL=phone?PHONE:COMPUTER
 type Step=keyof typeof COMPUTER&Key
 const TIMES='yoajo.times',last=JSON.parse(localStorage.getItem(TIMES)??'{}') as Times
-const pace=createPace(Object.fromEntries(Object.entries(USUAL).map(([name,ms])=>[name,last[name]??ms])))
+const pace=createPace(Object.fromEntries(Object.entries(USUAL).map(([name,ms])=>[name,last[name]??ms])),'warming' in last?1:Math.max(1,Math.min(trySpeed(),5)))
 let at:Step='downloading',still=0,ended=false
 const troubles:string[]=[]
 /** Notes down what went wrong without ending the game, for the small print of the stop screen and the graphics screen. */

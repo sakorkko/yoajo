@@ -289,7 +289,7 @@ const names=[...vehicles,...props,...landmarkModels],plain=new Set<string>(vehic
 /** Every model but the player's rides, by the name of its models/*.sculta. */
 export const models=Object.fromEntries(await Promise.all(names.map(async name=>[name,await load(name,!plain.has(name))]))) as Record<typeof names[number],Awaited<ReturnType<typeof load>>>
 if(startCar)await loadCar(startCar)
-export type DriverPart='calm'|'caught'|'hair'|'tufts'|'beanie'|'grip'|'hold'|'shirtSleeve'|'coatSleeve'|'shirt'|'coat'|'jeans'|'trousers'|'rest'|'jeansLeg'|'trousersLeg'|'head'|'palm'
+export type DriverPart='calm'|'caught'|'hair'|'beanie'|'grip'|'hold'|'shirtSleeve'|'coatSleeve'|'shirt'|'coat'|'jeans'|'trousers'|'rest'|'jeansLeg'|'trousersLeg'|'head'|'crop'|'chin'|'tee'|'parka'|'palm'
 const {scene:seated}=await driver
 seated.updateMatrixWorld()
 /** A part of the driver for `rideMaterial`, mirrored for the left if need be. */

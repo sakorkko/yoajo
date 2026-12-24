@@ -23,7 +23,7 @@
 @media(orientation:portrait){.touch #chat{top:calc(var(--t) + 210px);width:62vw}}
 @media(min-width:1000px) and (min-height:700px){
  #toCompany{display:none!important}
- #map #company{display:flex!important;flex-direction:column;left:var(--l);right:auto;bottom:calc(var(--b) + 58px + var(--gap));max-height:calc(100dvh - var(--t) - var(--b) - 58px - 230px - 2*var(--gap));overflow:hidden}
+ #map #company{display:flex!important;flex-direction:column;left:var(--l);right:auto;bottom:calc(var(--b) + 58px + var(--gap));max-height:calc(100dvh - var(--t) - var(--b) - 58px - 280px - 2*var(--gap));overflow:hidden}
  #map #company:empty{display:none!important}
  #map #talk{flex:0 1 auto;min-height:60px;max-height:none}
  #map #company>:not(#talk){flex:none}

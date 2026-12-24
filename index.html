@@ -108,6 +108,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
       <label><svg><use href="#i-clear"/></svg><b></b><select id="weather" aria-label="Sää" data-i18n-aria="weather"></select></label>
     </div>
     <div id="ride">
+      <fieldset id="mode" class="choice" aria-label="Pelitapa" data-i18n-aria="mode"><label><input type="radio" name="mode"><span data-i18n="freePlay">Vapaa ajo</span></label><label><input type="radio" name="mode"><span data-i18n="story">Tarina</span></label></fieldset>
       <button id="tune" title="Talli (G)" aria-label="Talli" data-i18n-title="garageTitle" data-i18n-aria="garage"><img alt=""><i></i></button>
       <div class="name"><button data-turn="-1" aria-label="Edellinen kulkupeli" data-i18n-aria="previousRide"><svg><use href="#i-left"/></svg></button><h2></h2><button data-turn="1" aria-label="Seuraava kulkupeli" data-i18n-aria="nextRide"><svg><use href="#i-right"/></svg></button></div>
       <p class="finding"></p>

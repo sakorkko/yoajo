@@ -29,7 +29,7 @@ const en={
   controlsCar:keys('W: accelerate • S: brake, reverse • A D: steer • Space: handbrake • Shift: nitrous • Ctrl / E: clutch • W + S: tighten a drift (Pro) • J: handling sliders (Pro) • F: get out • H: horn • R: return to road'),
   controlsBus:keys('W: accelerate • S: brake, reverse • A D: steer • Space: handbrake • Shift: wheelie • Shift + Space: drift on a wheelie • J: handling sliders (Pro) • F: get out • H: horn • R: return to road'),
   help:keys('M: map, menu • G: garage • C: camera • B: radio • V: sound • O: photo mode • U: hide the gauges • T: restart the errand or time trial • Enter: chat online • K: this guide'),
-  mapHint:'Pick a spot to teleport there<span class="mouse"> • Scroll to zoom</span>',near:'Near {0} • {1} m',teleport:'Teleport to {0} • {1} m',closed:'You can’t drive here',place:'Place',height:'Go here • {0} m above sea level',fetching:'Fetching the fell…',free:'Free from the snow',map:'Tervola fast travel map',
+  near:'Near {0} • {1} m',teleport:'Teleport to {0} • {1} m',closed:'You can’t drive here',place:'Place',height:'Go here • {0} m above sea level',fetching:'Fetching the fell…',free:'Free from the snow',map:'Tervola fast travel map',
   townHall:'Town hall',
   resumeDrive:'Resume drive',resumeRide:'Resume ride',resumeWalk:'Resume walk',resumeFlight:'Resume flight',reset:'Return to road',reverse:'Turn around',
   driving:'Driving',handling:'Handling',easy:'Easy',pro:'Pro',shots:'Speed camera',shotsTitle:'Speed camera pictures',limit:'Limit {0} km/h',highway:'Nelostie, Highway 4',remove:'Delete',handlingNote:'One for cars, one for snowmobiles, which start on Pro',moreSnow:'Lots of snow',
@@ -57,7 +57,7 @@ const en={
   controlsKick:keys('W: kick • S: brake • A D: steer • Shift: kick faster • F: get off • H: horn • R: return to road'),
   driftBest:'Best drift<span>Winter <b>{0}</b></span><span>Summer <b>{1}</b></span>',
   findOut:'Errands and things hidden around Tervola open these. Tap a locked one for a hint.',
-  errandHint:'Errand {0}: {1}',startOverAsk:'Start the errands over? The rides you have won lock again. Secrets, paints and best times stay.',
+  errandHint:'Errand {0}: {1}',startOverAsk:'Start the story over? Its errands, rides, paints and finds all go, and you begin with the Felicia. Best times and free play stay.',
   'find:lynx':'At the end of a long road in the east, on the right.',
   'find:worksled':'A red work sled stands in the yard of the yellow house on Riiheläntie. Get on it.',
   'find:santa':'On winter nights someone in a hurry crosses the sky. Fly the heli alongside for a while.',
@@ -88,6 +88,7 @@ const en={
   'errand7:won':'Just in time, says the sauna crowd. You got the paint Lager.','errand7:late':'The sauna went cold.',
   'lost:late':'Time ran out.','lost:broken':'That’s an omelette now.','lost:away':'The car got away.','lost:close':'The driver noticed you.','lost:touched':'You bumped the car.','lost:short':'Not enough points.',
   gaveUp:'The game did not get through loading twice in a row. This device may not have enough memory for it.',broke:'The game ran into an error and had to stop.',tryAgain:'Try again',
+  mode:'Game mode',freePlay:'Free play',freePlayNote:'Every ride and paint is open from the start.',story:'Story',storyNote:'You start in a Felicia and win the rest by doing errands.',
   loading:'Loading',downloading:'Downloading',surveying:'Surveying the land',planting:'Planting trees',paving:'Paving roads',placing:'Placing buildings',adding:'Adding traffic',warming:'Warming up',drawing:'Almost there',
 }
 export type Key=keyof typeof en
@@ -114,7 +115,7 @@ const fi:Record<Key,string>={
   controlsCar:keys('W: kaasuta • S: jarruta, peruuta • A D: ohjaa • Välilyönti: käsijarru • Shift: nitro • Ctrl / E: kytkin • W + S: tiukenna luisua (Pro) • J: ajotuntuman säätimet (Pro) • F: nouse ulos • H: torvi • R: takaisin tielle'),
   controlsBus:keys('W: kaasuta • S: jarruta, peruuta • A D: ohjaa • Välilyönti: käsijarru • Shift: keuli • Shift + välilyönti: luisuta keulien • J: ajotuntuman säätimet (Pro) • F: nouse ulos • H: torvi • R: takaisin tielle'),
   help:keys('M: kartta, valikko • G: talli • C: kamera • B: radio • V: äänet • O: kuvaustila • U: piilota mittarit • T: aloita tehtävä tai aika-ajo alusta • Enter: juttele verkossa • K: tämä ohje'),
-  mapHint:'Valitse paikka, niin siirryt sinne<span class="mouse"> • Lähennä rullalla</span>',near:'Lähelle: {0} • {1} m',teleport:'Siirry: {0} • {1} m',closed:'Täällä ei voi ajaa',place:'Paikka',height:'Siirry tänne • {0} m merenpinnasta',fetching:'Haetaan tunturia…',free:'Irti hangesta',map:'Tervolan kartta pikasiirtoon',
+  near:'Lähelle: {0} • {1} m',teleport:'Siirry: {0} • {1} m',closed:'Täällä ei voi ajaa',place:'Paikka',height:'Siirry tänne • {0} m merenpinnasta',fetching:'Haetaan tunturia…',free:'Irti hangesta',map:'Tervolan kartta pikasiirtoon',
   townHall:'Kunnantalo',
   resumeDrive:'Jatka ajoa',resumeRide:'Jatka ajoa',resumeWalk:'Jatka kävelyä',resumeFlight:'Jatka lentoa',reset:'Takaisin tielle',reverse:'Käänny ympäri',
   driving:'Ajaminen',handling:'Ajotuntuma',easy:'Helppo',pro:'Pro',shots:'Nopeuskamera',shotsTitle:'Nopeuskameran kuvat',limit:'Rajoitus {0} km/h',highway:'Nelostie, valtatie 4',remove:'Poista',handlingNote:'Autoille ja kelkoille erikseen, kelkoissa oletuksena Pro',moreSnow:'Paljon lunta',
@@ -142,7 +143,7 @@ const fi:Record<Key,string>={
   controlsKick:keys('W: potki • S: jarruta • A D: ohjaa • Shift: potki nopeammin • F: nouse pois • H: torvi • R: takaisin tielle'),
   driftBest:'Paras luisu<span>Talvi <b>{0}</b></span><span>Kesä <b>{1}</b></span>',
   findOut:'Nämä avautuvat tehtävistä ja Tervolan kätköistä. Napauta lukittua, niin saat vihjeen.',
-  errandHint:'Tehtävä {0}: {1}',startOverAsk:'Aloitetaanko tehtävät alusta? Voitetut ajoneuvot menevät taas lukkoon. Salaisuudet, värit ja ennätykset säilyvät.',
+  errandHint:'Tehtävä {0}: {1}',startOverAsk:'Aloitetaanko tarina alusta? Sen tehtävät, ajoneuvot, värit ja löydöt nollautuvat, ja lähdet taas liikkeelle Felicialla. Ennätykset ja vapaa ajo säilyvät.',
   'find:lynx':'Pitkän tien päässä idässä, oikealla.',
   'find:worksled':'Riiheläntien keltaisen talon pihassa seisoo punainen työkelkka. Nouse kyytiin.',
   'find:santa':'Talviöinä taivaan poikki lentää joku kiireinen. Pysy hetki rinnalla kopterilla.',
@@ -173,6 +174,7 @@ const fi:Record<Key,string>={
   'errand7:won':'Saunaväki kiittää. Sait maalin Lager.','errand7:late':'Sauna ehti jäähtyä.',
   'lost:late':'Aika loppui.','lost:broken':'Munista tuli munakas.','lost:away':'Auto karkasi.','lost:close':'Kuljettaja huomasi sinut.','lost:touched':'Kolhit autoa.','lost:short':'Pisteet eivät riittäneet.',
   gaveUp:'Pelin lataus katkesi kahdesti peräkkäin. Laitteen muisti ei ehkä riitä siihen.',broke:'Peli pysähtyi virheeseen.',tryAgain:'Yritä uudelleen',
+  mode:'Pelitapa',freePlay:'Vapaa ajo',freePlayNote:'Kaikki ajoneuvot ja värit ovat heti auki.',story:'Tarina',storyNote:'Aloitat Felicialla ja ansaitset loput tehtävillä.',
   loading:'Ladataan',downloading:'Ladataan',surveying:'Mitataan maastoa',planting:'Istutetaan puita',paving:'Päällystetään teitä',placing:'Rakennetaan taloja',adding:'Lisätään liikennettä',warming:'Lämmitellään',drawing:'Ihan kohta valmista',
 }
 export type Lang='fi'|'en'

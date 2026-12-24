@@ -1,6 +1,7 @@
 import {expect,test,vi} from 'vitest'
 import {nearest} from './driving.js'
 import {gnomes} from './gnomes.js'
+import {pick} from './saves.js'
 import {setWinter} from './season.js'
 import {find,GNOMES,gnomesFound,whenFound} from './secrets.js'
 import './placement.js'
@@ -38,6 +39,7 @@ test('every gnome stands in the open where one can walk from a road, in both sea
 },60000)
 
 test('the gold paint waits for the last gnome',()=>{
+  pick('story')
   const unlock=vi.fn()
   whenFound('gnomes',unlock)
   for(let i=0;i<GNOMES;i++)find(`gnome${i}`)
@@ -45,5 +47,5 @@ test('the gold paint waits for the last gnome',()=>{
   expect(unlock).not.toHaveBeenCalled()
   find('gnomes')
   expect(unlock).toHaveBeenCalledOnce()
-  expect(localStorage.getItem('yoajo.secrets')).toContain('gnomes')
+  expect(localStorage.getItem('yoajo.story.secrets')).toContain('gnomes')
 })

@@ -94,7 +94,7 @@ body:has(#map[open]) #hud{opacity:0}
 #hint,#moment button{display:flex;align-items:center;gap:8px;height:46px;padding:0 20px 0 12px;border-radius:23px;background:var(--glass);box-shadow:var(--shade);font-weight:700}
 .touch #free{padding-left:20px}
 #prompt{display:flex;align-items:center;gap:6px;text-shadow:0 1px 4px #000}#prompt kbd{margin-left:12px;background:#1b1e2ac0}#prompt kbd+kbd{margin-left:-2px}
-body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gear,kbd,.mouse){display:none}
+body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gear,kbd){display:none}
 .touch #gps{top:var(--t);bottom:auto;width:92px;height:92px;border-radius:22px}.touch #gps::before{border-radius:22px}
 .touch #fps{top:calc(var(--t) + 100px)}
 #countdown{position:absolute;top:24%;left:50%;transform:translateX(-50%);font:900 clamp(96px,13vw,170px)/1 Nunito;color:var(--accent);text-shadow:0 4px 24px #0009}
@@ -218,7 +218,7 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #where{top:var(--t);left:50%;width:max-content;max-width:calc(100% - 40px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
 #place{background:var(--glass);box-shadow:var(--shade);border-radius:24px;padding:4px;pointer-events:auto}
 #place span{height:40px;padding:0 22px;border-radius:20px;font-size:14px}
-#description{padding:5px 14px;border-radius:16px;background:#1b1e2ab8;font-size:13px;text-align:center}
+#description:empty{display:none}#description{padding:5px 14px;border-radius:16px;background:#1b1e2ab8;font-size:13px;text-align:center}
 #description[data-i18n=closed]{color:#ffb0a3}
 #ride{top:var(--t);left:var(--l);width:var(--side);padding:6px 10px 10px;border-radius:var(--round);background:radial-gradient(70% 60% at 50% 40%,#ffffff24,transparent),var(--glass);box-shadow:var(--shade)}
 #tune{position:relative;display:block;width:min(100%,250px);aspect-ratio:2;margin:auto;background:none}
@@ -392,3 +392,13 @@ footer{line-height:1.7}
 #tuner output{text-align:right}
 #tuner button{height:32px;margin:6px 8px 0 0;padding:0 14px;border-radius:16px;font-weight:700}
 @media(prefers-reduced-motion:reduce){*,::before,::after{transition-duration:1ms!important}#print{animation-timing-function:step-end}}
+
+/* The two ways to play: the pick on a first visit, over the loading's bar, and the switch in the menu. */
+#pick{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);width:min(480px,calc(100vw - 72px));margin-top:16px}
+#pick button{padding:14px 18px;text-align:left;border-radius:20px}
+#pick button:hover{background:var(--accent);color:var(--ink)}
+#pick b{display:block;font-size:19px;font-weight:800}
+#pick small{display:block;margin-top:5px;font-size:13px;line-height:1.35;opacity:.8}
+#loading .asking :is(#bar,#status){display:none}
+#mode{grid-column:1/-1}#ride #mode{margin:4px 0 2px}
+@media(max-width:480px){#pick{grid-template-columns:1fr}}

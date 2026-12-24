@@ -4,14 +4,12 @@
 // through `loaded`. The bar never moves backwards, and while no real progress arrives it creeps
 // up to 8 points ahead, so a slow file never looks like a hang.
 
+import {diedAt,mayLoad,reach,retry,watch} from './guard.js'
 import {put,type Key} from './i18n.js'
 import {openMap} from './startMap.js'
 
-void openMap()
-
 const bar=document.getElementById('bar')!,[step,percent]=document.getElementById('status')!.children as HTMLCollectionOf<HTMLElement>
 let real=0,shown=0,since=performance.now()
-put(step,'downloading')
 function advance(to:number){
   if(to>real){real=to;since=performance.now()}
 }
@@ -65,6 +63,7 @@ export function done(url:string){
 // moves before main.ts starts the next blocking step.
 export function loaded(share:number,next:Key){
   performance.mark('yoajo:'+next)
+  reach(next)
   advance(share)
   put(step,next)
   return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve)))
@@ -82,4 +81,19 @@ export function finish(){
   screen.ontransitionend=e=>{if(e.target===screen)screen.remove()}
 }
 
-void import('./main.js')
+/** Puts `why` in the loading screen's place, with a button to try again. */
+function stop(why:Key,small=''){
+  clearInterval(creep)
+  const box=document.getElementById('loading')!.firstElementChild!,text=document.createElement('p'),again=document.createElement('button'),note=document.createElement('small')
+  box.classList.add('stopped');put(text,why);put(again,'tryAgain');note.textContent=small
+  again.onclick=()=>{retry();location.reload()}
+  box.replaceChildren(box.firstElementChild!,text,again,note)
+}
+document.addEventListener('visibilitychange',()=>watch(document.visibilityState==='visible'))
+addEventListener('pagehide',()=>watch(false));addEventListener('pageshow',()=>watch(true))
+void openMap()
+if(!mayLoad())stop('gaveUp',diedAt)
+else{
+  put(step,'downloading');reach('downloading')
+  void import('./main.js')
+}

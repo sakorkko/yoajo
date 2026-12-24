@@ -89,7 +89,7 @@ const full=uniform(new T.Vector3()).setGroup(renderGroup)
 const parted=uniform(0).setGroup(renderGroup)
 function stand(m:T.NodeMaterial,rough:boolean){
   // The grain is even noise by pixel.
-  if(!rough)m.maskNode=distance(positionWorld,cameraPosition).div(parted.max(.01)).sub(.75).mul(4).greaterThan(fract(fract(screenCoordinate.xy.dot(vec2(.06711056,.00583715))).mul(52.9829189)))
+  if(!rough)m.maskNode=distance(positionWorld,cameraPosition).div(parted.max(.01)).sub(.85).mul(6.7).greaterThan(fract(fract(screenCoordinate.xy.dot(vec2(.06711056,.00583715))).mul(52.9829189)))
   const here=turned(positionLocal.mul(size.xyx))
   m.positionNode=(rough?here.mul(distance(root.xz,full.xy).lessThan(full.z).select(float(0),float(1))):here).add(root.xyz)
   return varying(turned(normalLocal.div(size.xyx)).normalize())
@@ -441,7 +441,7 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
       const {x:px,z:pz}=camera.position,wanted=RANGE[graphics.plants]
       let fresh=false
       const behind=rider?hypot(rider.pos.x-px,rider.pos.y+1-camera.position.y,rider.pos.z-pz):0
-      parted.value=behind<14?max(0,behind-1.6):0
+      parted.value=behind<14?max(0,behind-.8):0
       powder.tick(dt)
       if(rider&&abs(rider.speed)>1.5){
         const {pos,speed,angle}=rider,vx=Math.sin(angle)*speed,vz=-Math.cos(angle)*speed

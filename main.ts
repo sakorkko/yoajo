@@ -328,6 +328,18 @@ const builders:Record<GarageName,()=>Promise<RideModel>>={
   tractor:async()=>createTractor(await loadCar('tractor') as T.Group,brakes),
 }
 const rideLoads=new Map<Parked,Promise<void>>(),compiled=new Set<RideName>()
+// Objects of the same kind share their pipelines.
+const kindOf=(o:T.Object3D,m:T.Material)=>[m.id,+('isInstancedMesh' in o),+o.receiveShadow,+o.castShadow,...Object.entries((o as T.Mesh).geometry.attributes).map(([name,{itemSize}])=>name+itemSize)].join(':')
+// The shadows' pipelines are only made by drawing them, one after the other. Told to collect promises, three.js makes them side by side
+// and leaves out what isn't ready.
+async function drawAhead(){
+  const backend=renderer.backend as typeof renderer.backend&{createRenderPipeline(object:unknown,made:Promise<void>[]|null):void},made:Promise<void>[]=[]
+  const make=backend.createRenderPipeline.bind(backend)
+  backend.createRenderPipeline=o=>make(o,made)
+  picture.draw()
+  backend.createRenderPipeline=make
+  await Promise.all(made)
+}
 async function buildRide(p:Parked,warm:boolean){
   const {name,spot}=p,created=await (owned(name)?builders[name]():name==='parked-snowmobile'?buildSled(name,.5,spot!.paint):buildParked(name,spot!.paint))
   registerLamps(created.group)
@@ -335,22 +347,27 @@ async function buildRide(p:Parked,warm:boolean){
   created.group.visible=false
   car.add(created.group)
   if(warm&&!compiled.has(name)){
-    // Precompile any new pipelines asynchronously while parked underground so the switch never stalls.
-    const prevY=created.group.position.y,culled:T.Object3D[]=[],shown:T.Object3D[]=[],seen=new Set<string>()
-    created.group.position.y=-1000;created.group.visible=true
-    created.group.traverse(o=>{
-      if(o instanceof T.Light)return
-      if(!o.visible){shown.push(o);o.visible=true}
-      const m=(o as T.Mesh).material as T.Material|undefined
-      if(!m||!o.frustumCulled)return
-      const key=`${m.id}:${+('isInstancedMesh' in o)}:${+o.receiveShadow}`
-      if(seen.has(key))return
-      seen.add(key);o.frustumCulled=false;culled.push(o)
-    })
-    await picture.compile()
-    for(const o of culled)o.frustumCulled=true
-    for(const o of shown)o.visible=false
-    created.group.visible=false;created.group.position.y=prevY
+    // Its pipelines are made while the game goes on. It is shown, far underground, only while the renderer looks for what to make:
+    // an ordinary frame that found it there would make them all at once.
+    const show=()=>{
+      const {position:{y}}=created.group,culled:T.Object3D[]=[],shown:T.Object3D[]=[],seen=new Set<string>()
+      created.group.position.y=-1000;created.group.visible=true
+      created.group.traverse(o=>{
+        if(o instanceof T.Light)return
+        if(!o.visible){shown.push(o);o.visible=true}
+        const m=(o as T.Mesh).material as T.Material|undefined
+        if(!m||!o.frustumCulled)return
+        const key=kindOf(o,m)
+        if(seen.has(key))return
+        seen.add(key);o.frustumCulled=false;culled.push(o)
+      })
+      return ()=>{
+        for(const o of culled)o.frustumCulled=true
+        for(const o of shown)o.visible=false
+        created.group.visible=false;created.group.position.y=y
+      }
+    }
+    for(const make of [()=>picture.compile(),drawAhead]){const hide=show(),made=make();hide();await made}
   }
   compiled.add(name)
   created.setPaint?.(paintColor)
@@ -774,8 +791,12 @@ const help=el('description')
 put(help,'mapHint')
 const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000],['Nelostie',4600,-5070],['Loue',7950,-6800],['Itäpuolentie',7000,-3560],['Nelostie',11300,-7800],['Ossauksentie',15800,-7960],['Löylyvaarantie',60,-3360],['Varejoki',-520,-4400]] as const
 const land=createLand(arrival.under,photo,stripPhoto,redraw)
-// Draws the maps anew with what has loaded since.
-function redraw(){radarAt.x=Infinity;lastMap=-1;if(mode.open==='map')drawMap(atlas,true)}
+// Draws the maps anew with what has loaded since, in the `part` of the land it lies in, once a frame at most.
+let due=0
+function redraw({x,z,w,h}:typeof area=everywhere){
+  if(radarAt.x>x-600&&radarAt.x<x+w+600&&radarAt.z>z-600&&radarAt.z<z+h+600){radarAt.x=Infinity;lastMap=-1}
+  if(mode.open==='map')due||=requestAnimationFrame(()=>{due=0;if(mode.open==='map')drawMap(atlas,true)})
+}
 const repicture=()=>void arrival.picture().then(()=>{land.renew();redraw()})
 repicture()
 // The radar's static layer, a metre per pixel and 1200 m across, drawn again when the marker nears its edge. So most
@@ -955,6 +976,8 @@ weather.onchange=()=>{film(3.5);pickWeather([null,...weatherKinds()][weather.sel
 setting('season',winter,setSeason)
 el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=times[i]===time;input.onchange=()=>{film(4);setTime(times[i]);repicture()}})
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
+// The menu's map shows the town first, so its pictures are made once the player has landed.
+const readyMap=setInterval(()=>{if(arrival.on||mode.open)return;clearInterval(readyMap);land.gather(bounds).catch(console.error)},1000)
 el('reset').onclick=()=>move(v.pos.x,v.pos.z,Math.cos(v.angle-v.road!.street.angle)<0)
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
 el('resume').onclick=el('pause').onclick=el('gps').onclick=()=>mode.toggle('map')
@@ -1236,8 +1259,8 @@ function showAll(){
   scene.traverse(o=>{if(!o.visible&&!(o instanceof T.Light)&&(o!==plants.group||graphics.plants!=='off')){hidden.push(o);o.visible=true}})
   scene.traverseVisible(o=>{
     const m=(o as T.Mesh).material as T.Material|undefined
-    if(!m||!o.frustumCulled)return
-    const key=[m.id,+('isInstancedMesh' in o),+o.receiveShadow,+o.castShadow,...Object.entries((o as T.Mesh).geometry.attributes).map(([name,{itemSize}])=>name+itemSize)].join(':')
+    if(!m||!o.frustumCulled||!o.layers.mask)return
+    const key=kindOf(o,m)
     if(seen.has(key))return
     seen.add(key);o.frustumCulled=false;culled.push(o)
   })
@@ -1252,14 +1275,9 @@ const putBack=showAll()
 Object.defineProperty(document,'hidden',{value:true,configurable:true})
 await picture.compile()
 Reflect.deleteProperty(document,'hidden')
-// The shadows' pipelines are only made by drawing them, one after the other. Told to collect promises, three.js makes them side by side
-// and leaves out what isn't ready, so draw twice.
-const backend=renderer.backend as typeof renderer.backend&{createRenderPipeline(object:unknown,made:Promise<void>[]|null):void},made:Promise<void>[]=[],speedPicture=createSpeedPicture(renderer,picture.beside,sky.sun),keepShot=createAlbum()
-const make=backend.createRenderPipeline.bind(backend)
-backend.createRenderPipeline=o=>make(o,made)
-picture.draw()
-backend.createRenderPipeline=make
-await Promise.all(made)
+const speedPicture=createSpeedPicture(renderer,picture.beside,sky.sun),keepShot=createAlbum()
+// The second drawing has the shadows' pipelines.
+await drawAhead()
 picture.draw()
 speedPicture.warm(speedCameras[0],softbox,v)
 putBack()

@@ -3,6 +3,7 @@ import { diffuseColor, texture, uv } from 'three/tsl'
 import { beachSand, wornGround } from './kuurna.js'
 import { altitude } from './elevation.js'
 import { drop } from './levels.js'
+import { merged, type Part } from './merge.js'
 import { frost } from './season.js'
 import { paint } from './stage.js'
 import { rinse } from './wetness.js'
@@ -527,49 +528,49 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   const wornMat = new THREE.MeshStandardNodeMaterial({ map: yardTexture('#93845f'), roughness: 0.95 })
   scene.add(polySurfaceMesh([beachSand], -0.7, beachMat), polySurfaceMesh(wornGround, -0.73, wornMat))
 
-  // 2. Instanced geometry helper for all posts, rails, masts, stands, dugouts and goals.
+  // 2. Merged shapes for all posts, rails, masts, stands, dugouts and goals.
   const boxGeo = new THREE.BoxGeometry()
   const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 10)
-  const metalMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35 })
-  const solidMat = new THREE.MeshStandardMaterial({ roughness: 0.85 })
-  const glowMat = new THREE.MeshBasicMaterial({ color: 0xfff4d8 })
+  const metalMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35, vertexColors: true })
+  const solidMat = new THREE.MeshStandardMaterial({ roughness: 0.85, vertexColors: true })
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xfff4d8, vertexColors: true })
   for (const material of [trackMat, pitchMat, yardMat, fieldMat, futsalMat, sandMat, beachMat, wornMat, metalMat, solidMat]) frost(material)
   for (const material of [trackMat, yardMat, futsalMat]) rinse(material)
   for (const material of [pitchMat, fieldMat, sandMat, beachMat, wornMat]) rinse(material, .8)
-  const batches = new Map<string, { geo: THREE.BufferGeometry, mat: THREE.Material, items: [THREE.Matrix4, number][], shadow: boolean }>()
+  const batches = new Map<string, { mat: THREE.Material, parts: Part[], shadow: boolean }>()
   const dummy = new THREE.Object3D()
   const color = new THREE.Color()
 
-  function push(key: string, geo: THREE.BufferGeometry, mat: THREE.Material, m: THREE.Matrix4, hex: number, shadow = true) {
-    let b = batches.get(key)
-    if (!b) batches.set(key, b = { geo, mat, items: [], shadow })
-    b.items.push([m.clone(), hex])
+  function push(geo: THREE.BufferGeometry, mat: THREE.Material, m: THREE.Matrix4, hex: number, shadow = true) {
+    const key = `${mat.id} ${shadow} ${Math.round(m.elements[12] / 400)}`
+    if (!batches.has(key)) batches.set(key, { mat, parts: [], shadow })
+    batches.get(key)!.parts.push({ geometry: geo, matrix: m.clone(), color: hex })
   }
 
-  function placeBox(x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw: number, hex: number, mat: THREE.Material = solidMat, key = 'solid', shadow = true) {
+  function placeBox(x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw: number, hex: number, mat: THREE.Material = solidMat, shadow = true) {
     dummy.position.set(x, y, z)
     dummy.rotation.set(0, yaw, 0)
     dummy.scale.set(sx, sy, sz)
     dummy.updateMatrix()
-    push(key, boxGeo, mat, dummy.matrix, hex, shadow)
+    push(boxGeo, mat, dummy.matrix, hex, shadow)
   }
 
-  function placeCyl(x: number, y: number, z: number, d: number, h: number, hex: number, key = 'cyl', mat = metalMat, shadow = true) {
+  function placeCyl(x: number, y: number, z: number, d: number, h: number, hex: number, mat = metalMat, shadow = true) {
     dummy.position.set(x, y, z)
     dummy.rotation.set(0, 0, 0)
     dummy.scale.set(d, h, d)
     dummy.updateMatrix()
-    push(key, cylGeo, mat, dummy.matrix, hex, shadow)
+    push(cylGeo, mat, dummy.matrix, hex, shadow)
   }
 
-  function placeSpan(ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, h: number, hex: number, key = 'span', mat = metalMat) {
+  function placeSpan(ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, h: number, hex: number, mat = metalMat) {
     const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dy, dz)
     if (len < 0.05) return
     dummy.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2)
     dummy.lookAt(bx, by, bz)
     dummy.scale.set(w, h, len)
     dummy.updateMatrix()
-    push(key, boxGeo, mat, dummy.matrix, hex, false)
+    push(boxGeo, mat, dummy.matrix, hex, false)
   }
 
   // 3. Chain-link fences & open gates (instanced posts/rails + 1 merged chain-link mesh tinted per fence by vertex
@@ -635,20 +636,20 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   // tilted down towards the unit direction (fx, fz).
   const floodMast = (x: number, z: number, h: number, fx: number, fz: number, d: number, hex: number) => {
     const gy = altitude(x, z) - drop.land, yaw = Math.atan2(fx, fz)
-    placeCyl(x, gy + 0.25, z, d + 0.26, 0.7, 0x8a8c88, 'plinth', solidMat)
+    placeCyl(x, gy + 0.25, z, d + 0.26, 0.7, 0x8a8c88, solidMat)
     placeCyl(x, gy + h / 2, z, d, h, hex)
     placeCyl(x, gy + h + 0.06, z, 1.05, 0.12, 0x5c6368)
-    placeBox(x + fx * 0.18, gy + h - 0.28, z + fz * 0.18, 1.15, 0.09, 0.09, yaw, 0x4b5156, metalMat, 'metalBox')
+    placeBox(x + fx * 0.18, gy + h - 0.28, z + fz * 0.18, 1.15, 0.09, 0.09, yaw, 0x4b5156, metalMat)
     for (const side of [-0.36, 0.36]) {
       dummy.position.set(x + fz * side + fx * 0.32, gy + h - 0.34, z - fx * side + fz * 0.32)
       dummy.rotation.set(0.55, yaw, 0, 'YXZ')
       dummy.scale.set(0.42, 0.34, 0.26)
       dummy.updateMatrix()
-      push('metalBox', boxGeo, metalMat, dummy.matrix.clone(), 0x262a2e, false)
+      push(boxGeo, metalMat, dummy.matrix.clone(), 0x262a2e, false)
       dummy.position.set(x + fz * side + fx * 0.44, gy + h - 0.42, z - fx * side + fz * 0.44)
       dummy.scale.set(0.36, 0.26, 0.04)
       dummy.updateMatrix()
-      push('glow', boxGeo, glowMat, dummy.matrix.clone(), 0xffffff, false)
+      push(boxGeo, glowMat, dummy.matrix.clone(), 0xffffff, false)
     }
     lamps.push(new THREE.Vector3(x + fx * 0.8, gy + h - 0.6, z + fz * 0.8))
   }
@@ -668,13 +669,13 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
       const u = u0 + (u1 - u0) * i / steps
       const [rx, rz] = trackWorld(u, 46.9)
       const gy = altitude(rx, rz) - 0.72
-      placeCyl(rx, gy + 0.48, rz, 0.055, 0.96, 0xe8eae6, 'whiteCyl', solidMat)
+      placeCyl(rx, gy + 0.48, rz, 0.055, 0.96, 0xe8eae6, solidMat)
       if (i < steps) {
         const uNext = u0 + (u1 - u0) * (i + 1) / steps
         const [nx2, nz2] = trackWorld(uNext, 46.9)
         const gy2 = altitude(nx2, nz2) - 0.72
-        placeSpan(rx, gy + 0.90, rz, nx2, gy2 + 0.90, nz2, 0.05, 0.05, 0xedece8, 'whiteSpan', solidMat)
-        placeSpan(rx, gy + 0.50, rz, nx2, gy2 + 0.50, nz2, 0.04, 0.04, 0xedece8, 'whiteSpan', solidMat)
+        placeSpan(rx, gy + 0.90, rz, nx2, gy2 + 0.90, nz2, 0.05, 0.05, 0xedece8, solidMat)
+        placeSpan(rx, gy + 0.50, rz, nx2, gy2 + 0.50, nz2, 0.04, 0.04, 0xedece8, solidMat)
       }
     }
   }
@@ -694,14 +695,14 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
       placeBox(ex, gy + 1.18, ez, 0.12, 2.20, dep, TRACK_YAW, 0x4a5056)
       // Front steel corner posts
       const [px, pz] = trackWorld(end, 47.2)
-      placeBox(px, gy + 1.25, pz, 0.10, 2.40, 0.10, TRACK_YAW, 0x9aa2a8, metalMat, 'metalBox')
+      placeBox(px, gy + 1.25, pz, 0.10, 2.40, 0.10, TRACK_YAW, 0x9aa2a8, metalMat)
     }
     // Sloped pale-grey metal roof (higher at front facing track, lower at back)
     dummy.position.set(cx, gy + 2.32, cz)
     dummy.rotation.set(-0.11, TRACK_YAW, 0, 'YXZ')
     dummy.scale.set(len + 0.5, 0.12, dep + 0.55)
     dummy.updateMatrix()
-    push('metalBox', boxGeo, metalMat, dummy.matrix.clone(), 0xc2c8cc)
+    push(boxGeo, metalMat, dummy.matrix.clone(), 0xc2c8cc)
     // Wooden bench inside each dugout
     const [benchX, benchZ] = trackWorld(uc, 49.25)
     placeBox(benchX, gy + 0.50, benchZ, len - 0.8, 0.07, 0.45, TRACK_YAW, 0x9a7d58)
@@ -722,23 +723,23 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
       const [sx, sz] = trackWorld(um, tn)
       const gy = altitude(sx, sz) - drop.land
       // Low concrete curb riser + weathered pale timber bench top
-      placeBox(sx, gy + 0.18, sz, segL + 0.04, 0.46, 0.56, TRACK_YAW, 0x9a9c96, solidMat, 'solid', false)
-      placeBox(sx, gy + 0.44, sz, segL + 0.04, 0.07, 0.44, TRACK_YAW, 0xb8a88c, solidMat, 'solid', false)
+      placeBox(sx, gy + 0.18, sz, segL + 0.04, 0.46, 0.56, TRACK_YAW, 0x9a9c96, solidMat, false)
+      placeBox(sx, gy + 0.44, sz, segL + 0.04, 0.07, 0.44, TRACK_YAW, 0xb8a88c, solidMat, false)
     }
   }
 
   // 8. White goal w x h with its goal line across frame f at (u, n), the net frame reaching back to u + back.
   const goal = (f: Frame, u: number, n: number, back: number, w: number, h: number) => {
     const [cx, cz] = f.at(u, n), gy = altitude(cx, cz) - 0.766
-    placeBox(cx, gy + h, cz, 0.11, 0.11, w + 0.04, f.yaw, 0xf2f4f0, solidMat, 'solid', false)
+    placeBox(cx, gy + h, cz, 0.11, 0.11, w + 0.04, f.yaw, 0xf2f4f0, solidMat, false)
     for (const s of [-w / 2, w / 2]) {
       const [px, pz] = f.at(u, n + s), [bx, bz] = f.at(u + back, n + s)
-      placeCyl(px, gy + h / 2, pz, 0.11, h, 0xf2f4f0, 'whiteCyl', solidMat, false)
-      placeSpan(px, gy + h, pz, bx, gy + 0.08, bz, 0.05, 0.05, 0xd8dcd8, 'whiteSpan', solidMat)
-      placeSpan(px, gy + 0.08, pz, bx, gy + 0.08, bz, 0.05, 0.05, 0xd8dcd8, 'whiteSpan', solidMat)
+      placeCyl(px, gy + h / 2, pz, 0.11, h, 0xf2f4f0, solidMat, false)
+      placeSpan(px, gy + h, pz, bx, gy + 0.08, bz, 0.05, 0.05, 0xd8dcd8, solidMat)
+      placeSpan(px, gy + 0.08, pz, bx, gy + 0.08, bz, 0.05, 0.05, 0xd8dcd8, solidMat)
     }
     const [blx, blz] = f.at(u + back, n - w / 2), [brx, brz] = f.at(u + back, n + w / 2)
-    placeSpan(blx, gy + 0.08, blz, brx, gy + 0.08, brz, 0.05, 0.05, 0xd8dcd8, 'whiteSpan', solidMat)
+    placeSpan(blx, gy + 0.08, blz, brx, gy + 0.08, brz, 0.05, 0.05, 0xd8dcd8, solidMat)
   }
   // Full-size goals (7.32 m x 2.44 m) on the track's grass pitch; 5 x 2 m ones on Lapinniemi's turf, a spare
   // standing mid-pitch; two full-size goals stored on the gravel facing the turf fence; 3 x 2 m futsal goals.
@@ -755,8 +756,8 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   for (const [lx, lz] of PARKING_LAMPS) {
     const gy = altitude(lx, lz) - 0.74
     placeCyl(lx, gy + 3.4, lz, 0.14, 6.8, 0x9aa3a8)
-    placeBox(lx + 0.45, gy + 6.72, lz, 0.95, 0.12, 0.24, 0, 0x5c6368, metalMat, 'metalBox', false)
-    placeBox(lx + 0.65, gy + 6.64, lz, 0.45, 0.04, 0.18, 0, 0xffffff, glowMat, 'glow', false)
+    placeBox(lx + 0.45, gy + 6.72, lz, 0.95, 0.12, 0.24, 0, 0x5c6368, metalMat, false)
+    placeBox(lx + 0.65, gy + 6.64, lz, 0.45, 0.04, 0.18, 0, 0xffffff, glowMat, false)
     lamps.push(new THREE.Vector3(lx + 0.65, gy + 6.5, lz))
   }
   // Yard light at Kurkiareena south entrance / service building forecourt.
@@ -765,7 +766,7 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   // 10. The futsal pitch's 1 m dark green boards.
   for (let i = 0; i < 4; i++) {
     const [ax, az] = FUTSAL_BOARDS[i], [bx, bz] = FUTSAL_BOARDS[i + 1]
-    placeSpan(ax, altitude(ax, az) - 0.28, az, bx, altitude(bx, bz) - 0.28, bz, 0.07, 1, 0x2f4d3b, 'board', solidMat)
+    placeSpan(ax, altitude(ax, az) - 0.28, az, bx, altitude(bx, bz) - 0.28, bz, 0.07, 1, 0x2f4d3b, solidMat)
   }
 
   // 11. Lapinniemi playground: two timber play towers with pale pyramid roofs, a bridge and a red slide, a gazebo
@@ -776,7 +777,7 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
     dummy.rotation.set(0, 0, 0)
     dummy.scale.set(w, h, w)
     dummy.updateMatrix()
-    push('roof', pyramid, solidMat, dummy.matrix, hex)
+    push(pyramid, solidMat, dummy.matrix, hex)
   }
   const corners = (x: number, z: number, r: number, gy: number, h: number, hex: number) => {
     for (const [dx, dz] of [[-r, -r], [r, -r], [r, r], [-r, r]]) placeBox(x + dx, gy + h / 2, z + dz, 0.12, h, 0.12, 0, hex)
@@ -788,30 +789,25 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
     roof(x, deck[i] + 1.6, z, 2.4, 1.1, 0xd9d5ca)
   })
   const [[ax, az], [bx, bz]] = TOWERS
-  placeSpan(ax, deck[0], az, bx, deck[1], bz, 0.9, 0.08, 0x8b6b48, 'solid', solidMat)
-  placeSpan(ax - 0.95, deck[0] - 0.1, az, ax - 3.4, deck[0] - 1.3, az, 0.55, 0.06, 0xb03a2e, 'solid', solidMat)
+  placeSpan(ax, deck[0], az, bx, deck[1], bz, 0.9, 0.08, 0x8b6b48, solidMat)
+  placeSpan(ax - 0.95, deck[0] - 0.1, az, ax - 3.4, deck[0] - 1.3, az, 0.55, 0.06, 0xb03a2e, solidMat)
   const gy = altitude(...GAZEBO) - 0.7
   corners(GAZEBO[0], GAZEBO[1], 1.35, gy, 2.3, 0x6b5038)
   roof(GAZEBO[0], gy + 2.3, GAZEBO[1], 3.4, 1.3, 0x4a4d50)
   for (const u of [-2, 2]) for (const n of [-0.8, 0.8]) {
     const [tx, tz] = swing.at(u, 0), [fx, fz] = swing.at(u, n), sy = altitude(tx, tz) - 0.7
-    placeSpan(tx, sy + 2.4, tz, fx, sy, fz, 0.09, 0.09, 0xd9a521, 'solid', solidMat)
+    placeSpan(tx, sy + 2.4, tz, fx, sy, fz, 0.09, 0.09, 0xd9a521, solidMat)
   }
   const [s0x, s0z] = swing.at(-2, 0), [s1x, s1z] = swing.at(2, 0), sy = altitude(s0x, s0z) - 0.7
-  placeSpan(s0x, sy + 2.4, s0z, s1x, sy + 2.4, s1z, 0.1, 0.1, 0xd9a521, 'solid', solidMat)
+  placeSpan(s0x, sy + 2.4, s0z, s1x, sy + 2.4, s1z, 0.1, 0.1, 0xd9a521, solidMat)
   for (const u of [-0.9, 0.9]) {
     const [x, z] = swing.at(u, 0)
-    placeSpan(x, sy + 2.4, z, x, sy + 0.45, z, 0.02, 0.02, 0x3a3c3e, 'span', metalMat)
+    placeSpan(x, sy + 2.4, z, x, sy + 0.45, z, 0.02, 0.02, 0x3a3c3e, metalMat)
     placeBox(x, sy + 0.42, z, 0.45, 0.05, 0.2, swing.yaw, 0x2b2b2b)
   }
 
-  // Emit all instanced batches.
-  for (const { geo, mat, items, shadow } of batches.values()) {
-    const mesh = new THREE.InstancedMesh(geo, mat, items.length)
-    items.forEach(([m, hex], i) => {
-      mesh.setMatrixAt(i, m)
-      mesh.setColorAt(i, color.setHex(hex))
-    })
+  for (const { mat, parts, shadow } of batches.values()) {
+    const mesh = new THREE.Mesh(merged(parts), mat)
     mesh.castShadow = shadow
     mesh.receiveShadow = true
     scene.add(mesh)

@@ -174,7 +174,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   const ghost=createGhostMesh(scene),recorder=createRecorder(),ghostPose:Pose={x:0,y:0,z:0,angle:0}
   const card=createCard(),share=el('share')
   const splitEl=el('trialSplit'),ghostBox=el('ghost').querySelector('input')!,navEl=el('trialNav')
-  let ride='',label=()=>'',active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
+  let ride='',label=()=>'',body:T.Object3D|undefined,active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
   let runSplits:number[]=[],saved:SavedGhost={}
   // A replay drives the player's vehicle along the best run, or the one before it. At the end it rolls to a stop before the player gets it back.
   let replay=false,watched='',rolling=false
@@ -218,6 +218,8 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
     const old=best(run)
     saved=load(run);replay=again;watched=run;rolling=false
     runSplits=[];recorder.reset();splitUntil=-1;splitEl.hidden=true;ghost.mesh.visible=false
+    // Its shape takes a tenth of a second to make, so only for a run that has one.
+    if(!replay&&saved.samples)ghost.setRide(body)
     active=true;next=0;time=replay?0:-3;done=false;home=undefined;turnChevrons.visible=true
     show()
     el('trial').hidden=false;el('trial').classList.remove('done')
@@ -245,7 +247,7 @@ export function trials(scene:T.Scene,begin:(x:number,z:number,reverse:boolean)=>
   }
   return {
     // Best times are kept per ride, so switching rides ends a run.
-    ride(name:string,shown:()=>string,group?:T.Object3D){ride=name;label=shown;ghost.setRide(group);quit();menu()},
+    ride(name:string,shown:()=>string,group?:T.Object3D){ride=name;label=shown;body=group;quit();menu()},
     quit,
     target:()=>active&&!done?gates[next]:undefined,
     // What the driver holds in a replay, for main.ts to play instead of the keyboard; the drive it makes keeps the engine,

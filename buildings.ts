@@ -9,6 +9,7 @@ import {buildingLights} from './lights.js'
 import {frost,snow} from './season.js'
 import {houses,type Look} from './houses.js'
 import {landmarks,modelAt} from './landmarks.js'
+import {merged,type Part} from './merge.js'
 import type {models as loaded} from './models.js'
 
 const {buildings,route}=town
@@ -362,15 +363,22 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
     dummy.scale.set(w,h,d);dummy.updateMatrix()
     chunk.trim.push([dummy.matrix.clone(),color])
   }
+  const solids=new Map<string,{material:T.Material,parts:Part[]}>(),place=new T.Object3D()
   for(const building of buildings){
     const [,name,raw]=building,model=modelAt.get(name)
     if(model){
       const [[x,z],[u,v]]=raw
       const yaw=Math.atan2(x-u,z-v),y0=altitude(x,z)-.66
+      place.position.set(x,y0,z);place.rotation.y=yaw;place.updateMatrix()
       for(const {geometry,material} of models[model]){
+        if(geometry.attributes.pbr){
+          const key=`${Math.round(x/150)}:${Math.round(z/150)}`
+          if(!solids.has(key))solids.set(key,{material,parts:[]})
+          solids.get(key)!.parts.push({geometry,matrix:place.matrix.clone()})
+          continue
+        }
         const mesh=new T.Mesh(geometry,material)
-        mesh.position.set(x,y0,z)
-        mesh.rotation.y=yaw
+        mesh.applyMatrix4(place.matrix)
         mesh.castShadow=mesh.receiveShadow=true
         scene.add(mesh)
       }
@@ -610,5 +618,11 @@ export function addBuildings(scene:T.Scene,models:typeof loaded){
       mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,batchColor.setHex(color))
     })
     mesh.computeBoundingSphere();mesh.receiveShadow=true;group.add(mesh)
+  }
+  // The modelled buildings of a block are one mesh.
+  for(const {material,parts} of solids.values()){
+    const mesh=new T.Mesh(merged(parts,['position','normal','color','pbr','glow']),material)
+    mesh.castShadow=mesh.receiveShadow=true
+    scene.add(mesh)
   }
 }

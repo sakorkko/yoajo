@@ -15,6 +15,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `lamplight.ts` lights with every point light and spotlight in one loop of the shader, and leaves out those that are off or reach nothing in the picture. At most 16 can reach it at once.
 - A uniform that many objects read belongs in `renderGroup` (`uniform(0).setGroup(renderGroup)`). Without it three.js keeps a copy for each object and sends all of them anew whenever it changes.
 - Loading draws the scene twice behind the bar (`main.ts`): the first time makes the shadows' pipelines side by side, and the second finds them ready.
+- Each draw costs the processor about as much as any other, however small. What stands still and shares a material goes through `merged` in `merge.ts`, one mesh for each part of the town.
 - Never change the size of the shadow map or `castShadow` while the game runs.
 
 ## Models
@@ -88,7 +89,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `arrival.ts` is the dive from a map to the vehicle: from the start's, or from the menu's when the player picks a place on it. Its pictures are layers in `#space` that Web Animations move, so they keep gliding while the game loads; the town itself takes over from 800 m. It draws in place of `draw` and hands the camera back as the game left it.
 - `public/space/` holds its pictures: three satellite squares per season for the day and for the night. The evening is the day's under a tint, `DUSK` in `startMap.ts`, matched to the game's ground where the dive hands over. They have the colours the game's own ground has from above, so a clear change to the ground's or the light's colours calls for new ones; and grey tiles (`<i>_<j>.avif`, 2048 m) of the aerial photo's brightness, which the satellite picture colours. New land needs its tiles, and `ROWS` in `arrival.ts` lists them.
 - `land.ts` draws the land under the menu's map and the radar from the same pictures. Where a leg has no grey tiles yet, its strip of `strips.avif` stands in for them. The red over closed land follows `open` in `surfaces.ts` and `openings` in `strips.ts`, and `land.test.ts` holds it to `inside`.
-- `nearby.ts` attaches what stands within 731 m. During the fall it sends 1.5 MB a frame, since a whole new place in one frame stops the screen for half a second; while the first fall is held back unseen (`arrival.held`), eight times that.
+- `nearby.ts` attaches what stands within 731 m (1.7 times `sight` in `graphics.ts`). It cuts meshes that span the map into squares, and works out no places under a hidden object. During the fall it sends 1.5 MB a frame, since a whole new place in one frame stops the screen for half a second; while the first fall is held back unseen (`arrival.held`), eight times that.
 - Land that repeats along the roads (strip ground, side roads, woods) goes to `later` in `nearby.ts` as plots, whose `build` generator yields every millisecond or so and makes the meshes when the camera comes near. Put first the plot that has every material of its kind: it is built at the start to compile the shaders.
 - Depth is reversed (`main.ts`), 1 at the camera and 0 far away. A `vertexNode` that pins something to the far plane must follow `renderer.reversedDepthBuffer`, as the sky does.
 

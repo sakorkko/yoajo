@@ -1,8 +1,12 @@
+import {Scene} from 'three/webgpu'
 import {beforeEach,expect,test} from 'vitest'
+import {coast,mount,rides,vehicle as v} from './driving.js'
 import './placement.js'
 import {setWinter} from './season.js'
-import {depthAt,fallen,press,smoothOver,thaw,wading} from './snowpack.js'
+import {depthAt,fallen,press,smoothOver,snowTop,thaw,wading} from './snowpack.js'
 import {cover,groundHeight,onRiver} from './surfaces.js'
+import {SKI,TRACK,trails} from './trails.js'
+import {createWalker} from './walking.js'
 
 beforeEach(()=>{setWinter(true);smoothOver()})
 // Open land some way from any road.
@@ -46,4 +50,22 @@ test('someone on foot sinks in without reaching the ground',()=>{
   expect(feet).toBeLessThan(ground+fallen(at.x,at.z)-.1)
   thaw()
   expect(wading(at.x,at.z)).toBeCloseTo(feet,5)
+})
+
+test('a sled runs in the snow, and shallower and faster on a trail it has packed',()=>{
+  const tracks=trails(new Scene),walker=createWalker(),{x,z}=at,runs:{speed:number,sink:number}[]=[]
+  mount(rides.skidoo)
+  for(let i=0;i<10;i++){
+    v.pos.set(x,snowTop(x,z),z);v.angle=Math.PI/2;v.speed=v.slip=0;v.airborne=false
+    // Past the place it is measured at, so that the trail goes on ahead of it there.
+    while(v.pos.x<x+45){
+      v.ride.step(v,1/120,{...coast,gas:true});v.angle=Math.PI/2
+      const p=v.pos,over=p.y-groundHeight(p.x,p.z,p.y,false)
+      if(!v.airborne){expect(over).toBeGreaterThan(-.01);expect(over).toBeLessThan(fallen(p.x,p.z)+.12)}
+      if(v.pos.x<x+30)runs[i]={speed:v.speed,sink:v.sink}
+      tracks.update(v,[[-.5,-1,.17,SKI],[.5,-1,.17,SKI],[0,.6,.5,TRACK]],walker,false)
+    }
+  }
+  expect(runs[9].sink).toBeLessThan(runs[0].sink/2)
+  expect(runs[9].speed).toBeGreaterThan(runs[0].speed*1.05)
 })

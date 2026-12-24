@@ -70,6 +70,7 @@ import {createWindborne} from './windborne.js'
 import {rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
 import {addSnow} from './snowfield.js'
+import {snowTop} from './snowpack.js'
 import {addMist} from './mist.js'
 import {mirrors} from './wetness.js'
 import {createMirror,flat} from './mirror.js'
@@ -516,7 +517,7 @@ const photoBtn=el<HTMLButtonElement>('photo')
 function ensurePhoto(){
   if(photoMode)return Promise.resolve(photoMode)
   return photoLoad??=import('./photo.js').then(m=>(photoMode=m.createPhoto({
-    canvas:world,camera,renderer,hud:el('hud'),groundHeight,
+    canvas:world,camera,renderer,hud:el('hud'),groundHeight:snowTop,
     anchor:()=>walker.active?walker.pos:v.pos,
     render:draw,
     close:()=>mode.show(),
@@ -917,7 +918,7 @@ function mapPointer(e:MouseEvent){
     drawMap(picture,true,dest);lay(picture,area.x,area.z,area.w/atlas.width)
     trial.quit();cut()
     move(dest.x,dest.z)
-    if(open)v.pos.set(x,groundHeight(x,z),z)
+    if(open)v.pos.set(x,snowTop(x,z),z)
     arrival.start(v.pos,v.angle,{picture,area:{...area}})
     return
   }

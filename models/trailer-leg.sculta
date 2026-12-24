@@ -1,0 +1,5 @@
+# uses parts/car.sculta
+# The jockey wheel a trailer stands on while nothing pulls it, on the ground under the drawbar.
+post = chrome(cyl(24, 520, segs=10, at=(0, 0, 420)) | add(tube([(0, 0, 690), (0, 70, 690)], r=8)))
+fork = trim(box(20, 40, 130, at=(-30, 0, 150)) | add(box(60, 60, 50, at=(-40, 0, 420))))
+wheel = rubber(cyl(90, 50, axis=x, segs=14, at=(0, 0, 90)))

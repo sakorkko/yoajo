@@ -1,7 +1,5 @@
-# uses parts/car.sculta
-# Muuli-type single-axle car trailer (peräkärry) in galvanised steel: bed 2500 x 1250 mm with 350 mm sides, 3.8 m over the drawbar, parked on its jockey wheel.
-def galv(m) = m | mat("galv", color=(.5, .53, .55), metallic=.65, roughness=.42) | smooth(30)
-def ply(m) = m | mat("plywood", color=(.13, .085, .055), roughness=.85)
+# uses parts/car.sculta parts/trailer.sculta
+# Muuli-type single-axle car trailer (peräkärry) in galvanised steel: bed 2500 x 1250 mm with 350 mm sides, 3.8 m over the drawbar, without its wheels and jockey wheel.
 wheelY = -330
 
 # Pressed sides: a folded top rail and two swages along the length.
@@ -13,22 +11,9 @@ latches = chrome(both(box(16, 40, 90, at=[(640, 1068, 700), (640, -1528, 700)]))
 hooks = trim(both(box(24, 36, 26, at=[(674, 720, 470), (674, 120, 470), (674, -760, 470), (674, -1300, 470)])))
 floor = ply(box(1258, 2500, 16, at=(0, -230, 448)))
 chassis = galv(both(box(50, 2480, 80, at=(520, -230, 400))) | add(box(1250, 60, 60, at=[(0, 960, 400), (0, -240, 390), (0, -1430, 400)])))
-axle = trim(box(1400, 80, 80, at=(0, wheelY, 330)) | add(both(box(60, 300, 60, at=(560, wheelY + 110, 350)))))
-
-# V drawbar, coupling with its handle, safety cable, plug lead and jockey wheel.
-drawbar = galv(both(tube([(500, 420, 398), (60, 1900, 398)], r=34)) | add(box(130, 420, 70, at=(0, 1980, 405))))
-coupling = trim(box(84, 210, 70, at=(0, 2230, 420)) | bevel(all, 22, 1) | add(sphere(48, segs=12, rings=8, at=(0, 2330, 412)))) | add(chrome(tube([(0, 2200, 455), (0, 2150, 520), (0, 2060, 530)], r=11)))
-cable = rubber(tube([(40, 2120, 445), (110, 2220, 380), (60, 2300, 260), (-40, 2180, 300), (-30, 1900, 370)], r=8))
-jockey = chrome(cyl(24, 520, segs=10, at=(110, 1890, 420)) | add(tube([(110, 1890, 690), (110, 1960, 690)], r=8))) | add(trim(box(20, 40, 130, at=(80, 1890, 150))))
-jockeyWheel = rubber(cyl(90, 50, axis=x, segs=14, at=(110, 1890, 90)))
-
-_guard = pipe(322, 312, 190, segs=20) | rot(0, 90, 0) | intersect(box(400, 660, 320, at=(0, 0, 200)))
-guards = trim(both(_guard | move(765, wheelY, 292)))
-wheels = corners(tyre(290, 170, 160), 765, [wheelY], 290)
-rims = alloy(corners(lip(170, 160), 765, [wheelY], 290))
-discs = alloy(corners(star(10, 170, 160, 13, 40, 72, 22), 765, [wheelY], 290))
-lampBar = galv(box(1340, 30, 110, at=(0, -1515, 385)))
-tailLamps = red(both(box(200, 36, 90, at=(550, -1545, 385))))
-tailTurn = amber(both(box(60, 8, 80, at=(610, -1566, 385))))
-plates = white(box(430, 8, 100, at=(0, -1534, 385)))
+beam = axle(wheelY)
+pole = vee(1060, 2330) | add(coupling(2330))
+wheelGuards = guards(wheelY)
+rear = lamps(-1515)
+lit = glow(-1515)
 markers = amber(both(box(10, 70, 32, at=[(664, -60, 485), (664, 640, 485)]))) | add(white(both(box(60, 12, 34, at=(560, 1062, 485)))))

@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,If,cameraPosition,cameraViewMatrix,cos,dFdx,dFdy,float,floor,fract,int,ivec2,mix,normalize,positionLocal,positionWorld,renderGroup,sin,smoothstep,texture,textureLoad,uniform,vec2,vec3,vec4} from 'three/tsl'
 import {CELL,DEEP,FLAT,GRAIN,PITCH,SIDE,changed,lay,pressedAt,scale,smoothOver,survey,thaw,tileKey,untouched} from './snowpack.js'
 import {upland} from './fell.js'
+import {moonlight,night} from './daytime.js'
 import {glint} from './glints.js'
 import {snow,white} from './season.js'
 import {EDGE,TOP,across,legAt,photoAt} from './strips.js'
@@ -138,9 +139,10 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
     glint(material,fresh.mul(smoothstep(.06,.01,relief.z.abs())))
     return material
   }
-  // Wind ripples and grain, which fade before they would flicker.
+  // Wind ripples and grain, which fade before they would flicker. The evening's sun lies so low that it would light one side of each and leave the other blue.
+  const gentle=night.sub(moonlight).oneMinus().mul(crisp)
   const ripple=noiseAt(vec2(p.x.mul(1.1).add(p.y.mul(.5)),p.y.mul(3.4))).sub(.5).mul(smoothstep(45,12,far)),grainy=noiseAt(p.mul(31)).sub(.5).mul(smoothstep(9,3,far))
-  const bumpy=corner.xy.add(crisp.mul(vec2(ripple.mul(.02).add(grainy.mul(.05)),ripple.mul(.04).add(noiseAt(p.mul(31).add(17)).sub(.5).mul(smoothstep(9,3,far)).mul(.05)))))
+  const bumpy=corner.xy.add(gentle.mul(vec2(ripple.mul(.02).add(grainy.mul(.05)),ripple.mul(.04).add(noiseAt(p.mul(31).add(17)).sub(.5).mul(smoothstep(9,3,far)).mul(.05)))))
   const photo=surveyed(place,int(level.sub(FINE).max(0))).zw,bright=brightness(vec3(place.x,0,place.y),photo).toVarying()
   const material=clad(white.mul(bright),bumpy)
 

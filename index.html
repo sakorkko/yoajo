@@ -77,7 +77,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
     <div id="trial" hidden><span id="trialName"></span><b id="trialGates"></b><div id="trialTime"></div><span id="trialBest"></span><button id="retry" title="Aloita alusta (T)" aria-label="Aloita alusta" data-i18n-title="retryTitle" data-i18n-aria="retry"><svg><use href="#i-again"/></svg><span data-i18n="retryLabel">Uusiksi <kbd>T</kbd></span></button><button id="quit" title="Lopeta (X)" aria-label="Lopeta" data-i18n-title="quitTitle" data-i18n-aria="quit"><svg><use href="#i-close"/></svg><span data-i18n="quitLabel">Sulje <kbd>X</kbd></span></button><button id="share"><svg><use href="#i-copy"/></svg><span data-i18n="share">Kopioi kuva</span></button><div id="trialNav"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" class="ring"/><path id="trialAfter" d="M24 3.5l5 8h-10z"/><path id="trialArrow" d="M24 7.5 36.5 36 24 28.5 11.5 36z"/></svg><span id="trialDist"></span></div><div id="trialSplit" hidden></div></div>
   </div>
   <button id="gps" aria-label="Avaa kartta" data-i18n-aria="openMap"><canvas id="radar" width="400" height="400"></canvas></button>
-  <div id="fps"><b></b> FPS <span></span><canvas hidden></canvas></div>
+  <div id="fps"><b></b> FPS <span id="ping" hidden><b></b> PING</span><canvas hidden></canvas></div>
   <button id="camera" aria-label="Kamera" data-i18n-aria="camera"><svg><use href="#i-camera"/></svg></button>
   <div id="countdown" hidden></div>
   <button id="tuning" hidden></button>

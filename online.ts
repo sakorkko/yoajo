@@ -151,6 +151,18 @@ export function online(server:string,game:Game){
   addEventListener('offline',()=>{if(socket)lost()})
   addEventListener('online',()=>{if(status==='retrying'&&room)connect()})
 
+  // How long the server takes to answer, beside the frame rate. The least of three, since an answer may have to wait for a frame.
+  const ping=document.querySelector<HTMLElement>('#ping')!,waits:number[]=[]
+  async function measure(){
+    if(id&&document.hidden)return
+    const asked=performance.now(),heard=!!id&&await fetch(server+'/health').then(({ok})=>ok,()=>false)
+    if(heard)waits.unshift(performance.now()-asked)
+    waits.length=heard?Math.min(3,waits.length):0
+    ping.hidden=!heard||!id
+    if(heard)ping.querySelector('b')!.textContent=String(Math.round(Math.min(...waits)))
+  }
+  setInterval(measure,2e3)
+
   let due=0,sent=-Infinity,last=new Uint8Array(SIZE),before=0
   function send(at:number,now:number){
     if(!id||socket?.readyState!==WebSocket.OPEN)return

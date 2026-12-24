@@ -83,7 +83,7 @@ body:has(#map[open]) #hud{opacity:0}
 #camera{position:absolute;top:var(--t);right:var(--r);width:54px;height:54px;display:grid;place-items:center;border-radius:50%;background:var(--glass);box-shadow:var(--shade)}
 #fps{position:absolute;top:var(--t);left:var(--l);font-size:12px;font-variant-numeric:tabular-nums;text-shadow:0 0 3px #000,0 1px 4px #000}
 #fps b{font:900 18px/1 Nunito}
-#fps span{margin-left:6px;color:var(--dim)}
+#ping{margin-left:8px}
 #fps canvas{display:block;width:210px;height:64px;margin-top:6px;border-radius:12px;background:#1b1e2ab0}
 #legend{position:absolute;right:var(--r);bottom:var(--b);padding:14px 18px;border-radius:var(--round);background:var(--glass);box-shadow:var(--shade);font-size:13px}
 #legend>div{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}

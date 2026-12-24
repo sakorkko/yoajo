@@ -62,7 +62,7 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
   }
 
   let corner=corners.find(c=>c===localStorage.getItem('yoajo.fps'))??'small'
-  const box=el('fps'),[rate,longest]=box.children as HTMLCollectionOf<HTMLElement>,curve=box.querySelector('canvas')!
+  const box=el('fps'),rate=box.querySelector('b')!,curve=box.querySelector('canvas')!
   const showCorner=row('counter',[['off','off'],['small','small'],['graph','curve']],value=>{
     corner=corners.find(c=>c===value)!
     localStorage.setItem('yoajo.fps',corner);place()
@@ -112,7 +112,7 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
       if(now-written>500){
         written=now
         if(open)write()
-        if(corner!=='off'){const half=summary(500);rate.textContent=String(Math.round(1000/half.mean));longest.textContent=Math.round(half.longest)+' ms'}
+        if(corner!=='off')rate.textContent=String(Math.round(1000/summary(500).mean))
       }
       if(now-drawn>100&&(open||corner==='graph')){
         drawn=now

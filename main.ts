@@ -12,9 +12,9 @@ import {cut,roll} from './timelapse.js'
 import * as T from 'three/webgpu'
 import {getVolume,setVolume} from './volume.js'
 import {brakes,createCar,createTrike,GOLD} from './car.js'
-import {createArrival} from './arrival.js'
+import {createArrival,reach} from './arrival.js'
 import {createLand,drawClosed} from './land.js'
-import {lay,takeOff} from './startMap.js'
+import {lay,takeOff,type Area} from './startMap.js'
 import {bays,graves,guardRails,mailboxes,power,lynx,streetLamps,tractor,trees,vehicles,yardProps} from './placement.js'
 import {parked,reachable,type Parked} from './parked.js'
 import {createParkedCar} from './parkedCar.js'
@@ -32,6 +32,8 @@ import type {createPhoto} from './photo.js'
 import {large,phone} from './phone.js'
 import {survived} from './guard.js'
 import {createMode} from './mode.js'
+import {createThumbs} from './thumbs.js'
+import * as ui from './ui.js'
 import {connect,graphics,look,sight} from './graphics.js'
 import {focusOn} from './focus.js'
 import {createPicture} from './picture.js'
@@ -123,7 +125,8 @@ function setting(id:string,on:boolean,set:(on:boolean)=>void){
 const block=(e:Event)=>e.preventDefault()
 for(const ev of ['gesturestart','gesturechange','dblclick'])document.addEventListener(ev,block,{passive:false})
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false})
-el('touch').oncontextmenu=block
+const coarse=matchMedia('(pointer:coarse)').matches
+if(coarse)document.addEventListener('contextmenu',block)
 let lastTap=0,tapX=0,tapY=0
 document.addEventListener('touchstart',e=>{
   const t=e.changedTouches[0]
@@ -134,7 +137,7 @@ document.addEventListener('touchend',e=>{
   if(!rapid||!e.cancelable)return
   e.preventDefault()
   const t=e.changedTouches[0]
-  const tappable='button:not([data-key]),label',btn=(e.target as Element|null)?.closest<HTMLElement>(tappable)
+  const tappable='button,label',btn=(e.target as Element|null)?.closest<HTMLElement>(tappable)
   if(btn&&t&&Math.hypot(t.clientX-tapX,t.clientY-tapY)<12&&document.elementFromPoint(t.clientX,t.clientY)?.closest(tappable)===btn)btn.click()
 },{passive:false})
 
@@ -177,7 +180,7 @@ stripPhoto.src=large('strips.avif')
 const renderer=new T.WebGPURenderer({canvas:world,antialias:true,alpha:false,reversedDepthBuffer:true})
 renderer.lighting=new Lamplight()
 const initRenderer=renderer.init()
-await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),signArt.decode(),plantArt.decode(),document.fonts.load('800 14px Barlow'),document.fonts.load('14px Liikenne'),initRenderer])
+await Promise.all([photo.decode(),landPhoto.decode(),stripPhoto.decode(),logo.decode(),signArt.decode(),plantArt.decode(),document.fonts.load('800 14px Barlow'),document.fonts.load('800 14px Nunito'),document.fonts.load('14px Liikenne'),initRenderer])
 // A graphics card that is lost takes the picture with it, while the game loads or later.
 const lose=renderer.onDeviceLost,complain=renderer.onError
 renderer.onDeviceLost=info=>{lose.call(renderer,info);fail(`${info.api} device lost: ${info.message}`,true)}
@@ -341,7 +344,7 @@ const strays=()=>everything.filter(p=>p.standing&&!p.home)
 let current=garageRides.bus,model:RideModel=current.model=bus
 let repaint:(()=>void)|undefined,paintColor='#4a4e53',pendingRide:GarageName='felicia'
 function setPaint(color:string){
-  paintColor=color
+  paintColor=color;ui.showPaint(color)
   for(const {model} of Object.values(garageRides))model?.setPaint?.(color)
 }
 car.add(bus.group)
@@ -510,8 +513,9 @@ function setHandling(){
   felt.yaw=felt.ax=felt.ay=0;felt.wheel=v.speed
   el<HTMLFieldSetElement>('handling').disabled=!v.ride.pro&&!v.ride.loose
   const {name}=current,hard=v.pro||v.loose
-  trial.ride(name+(hard?'.pro':''),()=>(owned(name)?el(name).textContent:t(name))+(hard?' '+t('pro'):''),model.group)
+  trial.ride(name+(hard?'.pro':''),()=>rideName(name)+(hard?' '+t('pro'):''),model.group)
 }
+const rideName=(name:RideName)=>owned(name)?el(name).textContent!:t(name)
 setting('handling',true,easy=>{localStorage.setItem(handlingKey(),easy?'easy':'pro');setHandling();updateHints()})
 // Gives the player a ride whose model is built, where the last one is.
 // One that is `lent`, or locked, does not become the player's own.
@@ -524,10 +528,11 @@ function applyRide(next:Parked,lent=false){
   current=next;model=next.model!
   carry(next,true)
   for(const id of garageNames)el(id).setAttribute('aria-pressed',String(own&&id===name))
+  ui.showRide(name,rideName(name))
   const {options,wide,nos}=v.ride
   if(options.includes('paint'))repaint?.()
-  el('nosBar').toggleAttribute('hidden',!nos)
-  el('paint').hidden=(el('paint').previousElementSibling as HTMLElement).hidden=!options.includes('paint')
+  el('nos').toggleAttribute('hidden',!nos)
+  el('paint').hidden=!options.includes('paint')
   el('livery').hidden=!options.includes('livery')
   drivers.reset()
   setHandling()
@@ -593,8 +598,7 @@ async function selectRide(name:GarageName){
 // Paints that open once a secret has been found or an errand won. garage.ts says what opens the rides.
 const paintSecrets:Partial<Record<Key,Opener>>={Iris:'disco',Pacific:'bath',Arctic:'fisher',Cherry:'santa',Citrus:'duck',Lagoon:'monster',Graphite:'ufo',Gold:'gnomes',Lager:'errand7'}
 function hint(secret?:Opener){
-  const e=el('finding')
-  switch(secret){
+  for(const e of document.querySelectorAll<HTMLElement>('.finding'))switch(secret){
     case undefined:put(e,'findOut');break
     case 'gnomes':put(e,'find:gnomes',gnomesFound(),GNOMES);break
     case 'errand1':case 'errand2':case 'errand3':case 'errand4':case 'errand5':case 'errand6':case 'errand7':put(e,'errandHint',secret.slice(-1),t(secret));break
@@ -690,25 +694,19 @@ let posed={speed:0,slip:0,orbit:0,yaw:0,pitch:0},gliding=false
 const mode=createMode({
   screens:{
     garage:{
-      enter(){board(true);model.repair?.();garage.hidden=false;document.body.classList.remove('found');hint();el('finding').hidden=!garageNames.some(lock)&&Object.values(paintSecrets).every(has);el('hud').hidden=true;v.lift=0;orbit=.93},
+      enter(){board(true);model.repair?.();ui.showRide(current.name,rideName(current.name));garage.hidden=false;document.body.classList.remove('found');hint();el('finding').hidden=!garageNames.some(lock)&&Object.values(paintSecrets).every(has);el('hud').hidden=true;v.lift=0;orbit=.93},
       exit(){garage.hidden=true;el('hud').hidden=false;v.lift=orbit=0},
     },
     map:{
       enter(){
         put(help,'mapHint')
-        dialog.showModal()
-        // The map opens around the player, as wide as the town's picture and within it, unless the player is out on a strip.
-        fitAtlas()
-        const p=walker.active?walker.pos:v.pos,scale=bounds.w/Math.max(atlas.width,atlas.height)
+        dialog.classList.remove('diving');dialog.showModal()
+        // The map opens with the player in the middle of what the cards leave free, as wide as the town's picture.
+        ui.showRide(current.name,rideName(current.name));fitAtlas();middle=ui.lay()
+        const p=walker.active?walker.pos:v.pos
         if(onFell(p.x,p.z)!==high)turnMap(!high)
-        put(el('reset').querySelector('span')!,onFell(v.pos.x,v.pos.z)&&(v.ride.skis||v.ride.flies)?'free':'reset')
-        area.w=atlas.width*scale;area.h=atlas.height*scale
-        if(high)showArea(p.x-area.w/2,p.z-area.h/2)
-        else{
-          const around=(at:number,size:number,from:number,all:number)=>at<from||at>from+all?at-size/2:T.MathUtils.clamp(at-size/2,from,from+all-size)
-          showArea(around(p.x,area.w,bounds.x,bounds.w),around(p.z,area.h,bounds.z,bounds.h))
-        }
-        drawMap(atlas,true)
+        ui.name(el('reset'),onFell(v.pos.x,v.pos.z)&&(v.ride.skis||v.ride.flies)?'free':'reset')
+        showRound(p.x,p.z,bounds.w/Math.max(1,atlas.height/atlas.width))
         radioState()
       },
       exit(){dialog.close();radioState()},
@@ -738,7 +736,7 @@ const mode=createMode({
   stopHorn:()=>audio?.stopHorn(),
   leave(){exitPointerLock();audio?.silence();weatherSound?.silence();abduction.stop();radioState();lastMap=-1},
 })
-photoBtn.onclick=mode.photo
+photoBtn.onclick=()=>{mode.show();mode.photo()}
 // Created on the player's first input: browsers allow no sound before one.
 type Sound=ReturnType<typeof createSamples>
 let audioLoad:Promise<Sound>|undefined
@@ -749,26 +747,19 @@ function exitPointerLock(){
   if(document.pointerLockElement===world)document.exitPointerLock()
 }
 function updateHints(){
-  const shiftBtn=document.querySelector<HTMLElement>('#touch [data-key="ShiftLeft"]')!
-  el('back').hidden=walker.active||!v.loose
+  const resume=el('resume').querySelector('span')!
+  el('pause').classList.toggle('walking',walker.active)
   if(walker.active){
-    el('dial').hidden=true
-    put(el('resume'),'resumeWalk')
+    put(resume,'resumeWalk')
     put(el('prompt'),'promptWalk')
     el('prompt').hidden=bath.on
     put(el('controls'),'controlsWalk')
-    el('horn').hidden=true
-    put(shiftBtn,'run')
-    put(el('handbrake'),'jump')
   }else{
     const {words,flies}=v.ride
-    el('dial').hidden=el('horn').hidden=false
     el('prompt').hidden=started&&!flies
-    put(el('resume'),words.resume)
+    put(resume,words.resume)
     put(el('prompt'),v.loose?'promptSledPro':words.prompt)
     put(el('controls'),v.loose?'controlsSledPro':words.controls)
-    put(shiftBtn,v.loose?'weightFore':words.shift)
-    put(el('handbrake'),words.hand)
   }
 }
 // Gets into a parked vehicle and leaves the last one standing where it is.
@@ -802,7 +793,8 @@ function updateActionHint(){
   }
   footBtn.hidden=!ready
   const foot=walker.active&&!bath.on?'in':'out'
-  if(footBtn.dataset.i18n!==foot)put(footBtn,foot)
+  const word=footBtn.querySelector('span')!
+  if(word.dataset.i18n!==foot){put(word,foot);ui.icon(footBtn,foot)}
 }
 function board(force=false){
   if(!enterCar(walker,v,force))return
@@ -871,9 +863,8 @@ if(import.meta.hot){
   })
 }
 function radioState(){
-  radio?.setPlaying(music&&!muted&&mode.open!=='map'&&mode.open!=='graphics'&&!abduction.dead)
+  radio?.setPlaying(music&&!muted&&!document.hidden&&!abduction.dead)
   el('radio').setAttribute('aria-pressed',String(music&&!muted))
-  el('air').hidden=!music||muted
 }
 function sound(){
   muted=!muted
@@ -881,7 +872,7 @@ function sound(){
   hush(muted)
   if(muted)audio?.stopHorn()
   el('sound').setAttribute('aria-pressed',String(!muted))
-  el('waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14')
+  el('waves').setAttribute('d',muted?'M16 9.5l5 5m0-5-5 5':'M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11')
   radioState()
 }
 el('radio').onclick=()=>{
@@ -907,7 +898,7 @@ el('camera').onclick=()=>{
 function palette(id:string,colors:[Key,string][],pick:(color:string)=>void,key=()=>'yoajo.'+id,first=():string|null=>null){
   for(const [name,value] of colors){
     const swatch=document.createElement('button')
-    swatch.style.backgroundColor=value
+    swatch.style.setProperty('--c',value)
     swatch.dataset.i18nTitle=swatch.dataset.i18nAria=name
     swatch.onclick=()=>{
       const secret=locked(name)
@@ -936,23 +927,29 @@ function palette(id:string,colors:[Key,string][],pick:(color:string)=>void,key=(
 // Each ride keeps its own colour. The Felicia starts out red, the others in the colour they once shared.
 repaint=palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#cc0a0c'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD],['Lager','#a34a08']],setPaint,()=>'yoajo.paint.'+current.name,()=>current.name==='felicia'?'Cherry':localStorage.getItem('yoajo.paint'))
 el('tune').onclick=el('done').onclick=()=>mode.toggle('garage')
+el('startOver').onclick=startOver
 
-const area={...region}
+const shownArea={...region},area=shownArea
 const atlas=el<HTMLCanvasElement>('atlas')
 // The atlas has the screen's own pixels, so its lettering is drawn this many times larger.
 const sharp=()=>Math.min(devicePixelRatio,2)
-// Moves the map's corner to (x, z), or as near as keeps it on the world. What is wider than the world is centred.
+// The middle of what the cards leave free of the map, in shares of its sides.
+let middle={x:.5,y:.5}
+// Moves the map's corner to (x, z), or as near as keeps the world under the free middle.
 function showArea(x:number,z:number){
-  const keep=(at:number,size:number,from:number,all:number)=>size>all?from+(all-size)/2:T.MathUtils.clamp(at,from,from+all-size)
-  const all=high?heights:everywhere
-  area.x=keep(x,area.w,all.x,all.w);area.z=keep(z,area.h,all.z,all.h)
+  const all=high?heights:everywhere,u=middle.x*area.w,w=middle.y*area.h
+  area.x=T.MathUtils.clamp(x+u,all.x,all.x+all.w)-u;area.z=T.MathUtils.clamp(z+w,all.z,all.z+all.h)-w
+}
+// Shows the ground round (x, z), `wide` metres of it from side to side.
+function showRound(x:number,z:number,wide:number){
+  area.w=wide;area.h=wide*atlas.height/atlas.width
+  showArea(x-middle.x*area.w,z-middle.y*area.h);drawMap(atlas,true)
 }
 // The fell's map: whether it is shown in place of the town's, the land on it and its contours, a line at every 20 m.
 let high=false
 const heights={x:fell.x-2000,z:fell.z-1200,w:fell.w+4000,h:fell.h+2400}
 function turnMap(to:boolean){
   high=to
-  el('town').lastChild!.textContent=high?'PALLAS':'TERVOLA'
   el('place').querySelectorAll('input')[+high].checked=true
   if(high)openFell().then(()=>redraw(),console.error)
   repicture()
@@ -973,11 +970,12 @@ put(help,'mapHint')
 const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000],['Nelostie',4600,-5070],['Loue',7950,-6800],['Itäpuolentie',7000,-3560],['Nelostie',11300,-7800],['Ossauksentie',15800,-7960],['Löylyvaarantie',60,-3360],['Varejoki',-520,-4400]] as const
 const land=createLand(arrival.under,photo,stripPhoto,redraw)
 // Draws the maps anew with what has loaded since, in the `part` of the land it lies in, once a frame at most.
-let due=0
+let due=0,aimed:{x:number,z:number}|undefined
 function redraw(part?:typeof area){
   if(!part||radarAt.x>part.x-600&&radarAt.x<part.x+part.w+600&&radarAt.z>part.z-600&&radarAt.z<part.z+part.h+600){radarAt.x=Infinity;lastMap=-1}
-  if(mode.open==='map')due||=requestAnimationFrame(()=>{due=0;if(mode.open==='map')drawMap(atlas,true)})
+  redrawAtlas()
 }
+function redrawAtlas(){if(mode.open==='map')due||=requestAnimationFrame(()=>{due=0;if(mode.open==='map')drawMap(atlas,true,aimed)})}
 // The town's squares stay as long as its season and time of day do, however often one goes to the fell in between.
 let pictured=''
 const repicture=()=>void arrival.picture(high).then(()=>{
@@ -1001,7 +999,7 @@ function getRadarBg({x,z}:{x:number,z:number}){
   rc.fillStyle='#080d1fb0';rc.fillRect(x-600,z-600,1200,1200)
   if(onFell(x,z))drawFell(rc,1,'#a8c6ff59')
   rc.lineJoin='round';rc.lineCap='round'
-  for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
+  for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#ffffff']] as const){
     rc.lineWidth=8.5;rc.strokeStyle='#071423';rc.stroke(path)
     rc.lineWidth=5;rc.strokeStyle=color;rc.stroke(path)
   }
@@ -1019,9 +1017,10 @@ function drawFell(c:CanvasRenderingContext2D,scale:number,faint:string){
   }
   c.restore()
 }
-function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}){
+function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number},area:Area=shownArea){
   const c=canvas.getContext('2d')!,{width:w,height:h}=canvas
   const p=walker.active?walker.pos:v.pos,heading=walker.active?walker.yaw:v.angle
+  if(canvas===atlas)aimed=target
   // Lettering and marks are sized by `scale`, in screen pixels.
   const px=full?sharp():1,scale=full?w/area.w/px:radarScale
   c.save()
@@ -1033,7 +1032,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     drawClosed(c,area,px)
     if(high)drawFell(c,scale,time==='night'?'#a8c6ff48':'#1d365f4d')
     c.lineJoin='round';c.lineCap='round'
-    for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#54e6ef']] as const){
+    for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#ffffff']] as const){
       c.lineWidth=6/scale;c.strokeStyle='#071423';c.stroke(path)
       c.lineWidth=3/scale;c.strokeStyle=color;c.stroke(path)
     }
@@ -1048,7 +1047,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     const written:number[][]=[]
     // Writes a name unless it would run into one already there.
     const write=(name:string,size:number,x:number,z:number)=>{
-      c.font='800 '+size/scale+'px Barlow'
+      c.font='800 '+size/scale+'px Nunito'
       const right=x+c.measureText(name).width,top=z-size/scale
       if(written.some(([l,t,r,b])=>x<r&&right>l&&top<b&&z>t))return
       written.push([x,top,right,z]);c.strokeText(name,x,z);c.fillText(name,x,z)
@@ -1062,7 +1061,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
   }
   if(target){
     c.beginPath();c.arc(target.x,target.z,17/scale,0,Math.PI*2)
-    c.lineWidth=5/scale;c.strokeStyle='#56fff0';c.stroke()
+    c.lineWidth=5/scale;c.strokeStyle='#ffc56e';c.stroke()
     c.beginPath();c.arc(target.x,target.z,6/scale,0,Math.PI*2)
     c.fillStyle='white';c.fill()
   }
@@ -1075,14 +1074,19 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
   for(const {pos,angle} of [...walker.active?[v]:[],...strays().filter(p=>owned(p.name))]){
     c.save()
     c.translate(pos.x,pos.z);c.rotate(angle);c.scale(1/scale,1/scale)
-    c.fillStyle='#56fff0';c.strokeStyle='#171526';c.lineWidth=4
+    c.fillStyle='#ffc56e';c.strokeStyle='#171526';c.lineWidth=4
     c.fillRect(-7,-13,14,26);c.strokeRect(-7,-13,14,26)
     c.restore()
   }
-  for(const {pos,angle} of company?.places??[]){
-    c.save();c.translate(pos.x,pos.z);c.rotate(angle);c.scale(1/scale,1/scale)
+  for(const {pos,angle,name,color} of company?.places??[]){
+    c.save();c.translate(pos.x,pos.z);c.scale(1/scale,1/scale)
+    if(full){
+      c.font='800 15px Nunito';c.lineWidth=5;c.strokeStyle='#171526';c.fillStyle=color
+      c.strokeText(name,20,5);c.fillText(name,20,5)
+    }
+    c.rotate(angle)
     c.beginPath();c.moveTo(0,-19);c.lineTo(13,13);c.lineTo(0,8);c.lineTo(-13,13);c.closePath()
-    c.lineWidth=5;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ffd166';c.fill()
+    c.lineWidth=5;c.strokeStyle='#171526';c.stroke();c.fillStyle=color;c.fill()
     c.restore()
   }
   c.translate(p.x,p.z);c.rotate(heading);c.scale(1/scale,1/scale)
@@ -1132,11 +1136,18 @@ function mapDrag(e:PointerEvent){
   mapPointer(e)
 }
 atlas.onlostpointercapture=e=>{fingers.delete(e.pointerId);atlas.classList.remove('dragging')}
+// The map as it is now, for the dive to `target`, with as much more round it as the dive shows while it still is a map. Its pixels lie where the map's do.
 function snapshot(target:{x:number,z:number}){
-  const picture=document.createElement('canvas')
-  picture.width=atlas.width;picture.height=atlas.height
-  drawMap(picture,true,target);lay(picture,area.x,area.z,area.w/atlas.width)
+  const picture=document.createElement('canvas'),m=area.w/atlas.width,all=reach(area,target)
+  const x=area.x-Math.ceil((area.x-all.x)/m)*m,z=area.z-Math.ceil((area.z-all.z)/m)*m
+  picture.width=Math.ceil((all.x+all.w-x)/m);picture.height=Math.ceil((all.z+all.h-z)/m)
+  drawMap(picture,true,target,{x,z,w:picture.width*m,h:picture.height*m});lay(picture,x,z,m)
   return picture
+}
+// The dive goes on from the very picture that the map was, so the map is gone at once and only the cards slide away.
+function dive(picture:HTMLElement){
+  arrival.start(v.pos,v.angle,{picture,area:{...area}})
+  dialog.classList.toggle('diving',arrival.on)
 }
 // Shows a spot on the fell's map, and with `go` lands there, facing down the slope or along the road. One comes on a snowmobile if the ride can't cope with the snow.
 let going=false
@@ -1155,7 +1166,7 @@ async function pickFell(x:number,z:number,go:boolean){
     move(x,z)
     v.pos.set(x,snowTop(x,z),z);v.road=road
     if(cover(x,z)!=='road')v.angle=Math.atan2(fellHeight(x-4,z)-fellHeight(x+4,z),fellHeight(x,z+4)-fellHeight(x,z-4))
-    arrival.start(v.pos,v.angle,{picture,area:{...area}})
+    dive(picture)
   }catch(error){console.error(error);put(help,'closed')}
   finally{going=false}
 }
@@ -1177,12 +1188,11 @@ function mapPointer(e:MouseEvent){
     atlas.classList.add('closed');put(help,'find:lynx');drawMap(atlas,true);return
   }
   if(e.type==='click'){
-    // The camera dives into the map as it is now.
     const picture=snapshot(dest)
     panel.quit();cut()
     move(spot.x,spot.z)
     if(dest.free)v.pos.set(spot.x,snowTop(spot.x,spot.z),spot.z)
-    arrival.start(v.pos,v.angle,{picture,area:{...area}})
+    dive(picture)
     return
   }
   put(help,dest.free?'near':'teleport',street.name,Math.round(Math.hypot(dest.x-(walker.active?walker.pos.x:v.pos.x),dest.z-(walker.active?walker.pos.z:v.pos.z))))
@@ -1220,26 +1230,24 @@ function listWeathers(){
     put(option,kind??'changing')
     return option
   }))
+  ui.showWeather()
 }
 listWeathers()
 weather.onchange=()=>{film(3.5);pickWeather([null,...weatherKinds()][weather.selectedIndex])}
 setting('season',winter,setSeason)
 setting('moreSnow',thick>1,on=>{film(3.5);setThick(on)})
-function leaveFell(){turnMap(false);area.w=bounds.w;area.h=area.w*atlas.height/atlas.width;showArea(bounds.x,bounds.z);drawMap(atlas,true)}
+function leaveFell(){turnMap(false);showRound(bounds.x+bounds.w/2,bounds.z+bounds.h/2,bounds.w)}
 setting('place',!high,tervola=>{
   if(tervola){leaveFell();return}
   if(!winter)toWinter()
   turnMap(true)
-  area.h=fell.h*1.12;area.w=area.h*atlas.width/atlas.height
-  if(area.w<fell.w){area.w=fell.w*1.06;area.h=area.w*atlas.height/atlas.width}
-  showArea(fell.x+(fell.w-area.w)/2,fell.z+(fell.h-area.h)/2);drawMap(atlas,true)
+  showRound(fell.x+fell.w/2,fell.z+fell.h/2,Math.max(fell.w*1.06,fell.h*1.12*atlas.width/atlas.height))
 })
 el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=times[i]===time;input.onchange=()=>{film(4);setTime(times[i]);repicture()}})
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
 // The menu's map shows the town first, so its pictures are made once the player has landed.
 const readyMap=setInterval(()=>{if(arrival.on||mode.open||high)return;clearInterval(readyMap);land.gather(bounds).catch(console.error)},1000)
 el('reset').onclick=()=>{arrival.stop();board(true);model.repair?.();drivers.reset();recover();orbit=0;mode.show()}
-el('startOver').onclick=startOver
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
 el('resume').onclick=el('pause').onclick=el('gps').onclick=()=>mode.toggle('map')
 // Escape closes the dialog natively, and not always with a cancel event first.
@@ -1284,16 +1292,13 @@ window.addEventListener('keyup',e=>mode.release(e.code))
 window.addEventListener('beforeunload',e=>{if(mode.held('ControlLeft','ControlRight')&&!walker.active)e.preventDefault()})
 // A clicked button would keep focus, and Space (the handbrake) would press it again.
 document.addEventListener('mousedown',e=>{if(e.target instanceof Element&&e.target.closest('button'))e.preventDefault()})
-for(const b of document.querySelectorAll<HTMLElement>('[data-key]')){
-  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(b.dataset.key!)}
-  b.onlostpointercapture=()=>mode.release(b.dataset.key!)
-}
 function turnCamera(dx:number,dy:number,sens:number){
   if(walker.active){
     walker.yaw+=dx*sens
     walker.pitch=T.MathUtils.clamp(walker.pitch-dy*sens,walker.view?-1.2:-.85,walker.view?1.2:.55)
   }else orbit+=dx*.008
 }
+const thumbs=coarse?createThumbs({mode,press,vehicle:()=>v,walker,turnCamera}):undefined
 world.onpointerdown=e=>{
   if(mode.open==='photo')return
   world.setPointerCapture(e.pointerId);dragging=true;gliding=false
@@ -1314,6 +1319,7 @@ document.addEventListener('visibilitychange',()=>{
     audio?.silence();weatherSound?.silence()
     if(!mode.open&&(started||music))mode.show('map')
   }
+  radioState()
 })
 
 // A ride that is got into, not onto, has a roof.
@@ -1358,12 +1364,12 @@ function hud({rpm,label}:ReturnType<Ride['engine']>,dt:number){
   radarScale=scale
   if(lastMap<0||zooms||Math.abs(lastMap-v.km)>.00025||v.ride.flies&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target()??errand.target(v.pos)??drop.at);lastMap=v.km}
   el('street').textContent=v.height?t('airborne'):streetName(v.pos,v.road!)
-  el('odo').textContent=decimal(v.km,2)+' KM'
+  el('odo').textContent=decimal(v.km,2)+' km'
   el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
   el('gear').textContent=label
   el('nos').setAttribute('stroke-dasharray',v.bottle*100+' 100')
   el('nos').classList.toggle('on',v.boost)
-  el('speed').textContent=String(Math.round(Math.abs(v.speed)*3.6)).padStart(3,'0')
+  el('speed').textContent=String(Math.round(Math.abs(v.speed)*3.6))
 }
 // What was left standing in the snow comes up and sinks with it when the player has more or less of it.
 let piled=thick
@@ -1391,7 +1397,7 @@ function render(dt:number){
   const tuning=mode.open==='garage',posing=mode.open==='graphics',still=tuning||posing
   const {gas,brake,hand:slide,clutch,steer,shift}:Input=played??{
     gas:held('KeyW','ArrowUp'),brake:held('KeyS','ArrowDown'),hand:held('Space'),clutch:held('ControlLeft','ControlRight','KeyE'),
-    steer:Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),shift:held('ShiftLeft','ShiftRight'),
+    steer:thumbs?.steer??Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft')),shift:held('ShiftLeft','ShiftRight'),
   }
   const input:Input=walker.active||posing||abduction.dead?coast:{gas,brake,hand:slide,clutch,steer,shift}
   // A replay has the roads to itself.
@@ -1506,7 +1512,9 @@ function render(dt:number){
     camera.fov=lens+T.MathUtils.smoothstep(rush,0,1)*24
     const ahead=camera.getWorldDirection(new T.Vector3).setY(0).normalize(),tail=Math.max(0,p.clone().sub(camera.position).dot(ahead)-2.2)
     camera.position.addScaledVector(ahead,tail*(1-half(lens)/half(camera.fov)))
-    if(tuning)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:-innerWidth*.15,innerWidth<551?innerHeight*.15:0,innerWidth,innerHeight)
+    // Upright, the whole vehicle needs a wider picture than the screen, above the card.
+    if(tuning&&innerWidth<innerHeight)camera.setViewOffset(innerWidth,innerHeight,-.25*innerWidth,-.04*innerHeight,1.5*innerWidth,1.5*innerHeight)
+    else if(tuning)camera.setViewOffset(innerWidth,innerHeight,-innerWidth*.17,0,innerWidth,innerHeight)
     else camera.clearViewOffset()
   }
   // The picture moves over into what the panel leaves free.
@@ -1609,15 +1617,16 @@ function me(){
 }
 // A host that sleeps while nobody plays holds the first question until it is up, or turns it away.
 async function meet(server:string,tries:number){
-  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{scene,camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,setSeason,repicture,film})
+  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online.js')).online(server,{scene,camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,playing:()=>!mode.open,setSeason,repicture,film})
   else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)
 }
 if(server)meet(server,5).catch(console.error)
 let last=performance.now()
 function frame(now:number){
   const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now
-  // The radar shows the others move while the player stands.
-  if(company?.frame(dt,now))lastMap=-1
+  thumbs?.update()
+  // The maps show the others move while the player stands.
+  if(company?.frame(dt,now)){lastMap=-1;redrawAtlas()}
   if(mode.open!=='map'){render(dt);keepReady();graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on)}
   requestAnimationFrame(frame)
 }
@@ -1631,5 +1640,5 @@ frame(last)
 setTimeout(()=>survived(phone),15e3)
 if(location.hash==='#uutta'){
   history.replaceState(null,'',location.pathname+location.search)
-  mode.show('map');(el('news') as HTMLDetailsElement).open=true;el('news').scrollIntoView()
+  mode.show('map');ui.openPanel('info');(el('news') as HTMLDetailsElement).open=true
 }

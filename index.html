@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Yöajo">
-<meta name="theme-color" content="#070c1b">
+<meta name="theme-color" content="#0a0f1c">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -17,108 +17,175 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${loc
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="arriving">
+<svg hidden>
+<symbol id="i-changing" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-3.5L4 9m0-4.5V9h4.5M4 13a8 8 0 0 0 14.5 3.5L20 15m0 4.5V15h-4.5"/></symbol>
+<symbol id="i-breeze" viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3M3 13h15.5a2.8 2.8 0 1 1-2.8 2.8M3 17h7.5a2.2 2.2 0 1 1-2.2 2.2"/></symbol>
+<symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 14.5a4 4 0 0 1-.5-8A6 6 0 0 1 18 6.3a4.2 4.2 0 0 1-.5 8.2zM8 18l-1 2.5M12.5 18l-1 2.5M17 18l-1 2.5"/></symbol>
+<symbol id="i-storm" viewBox="0 0 24 24"><path d="M7 14.5a4 4 0 0 1-.5-8A6 6 0 0 1 18 6.3a4.2 4.2 0 0 1-.5 8.2M13 11l-3 5h4l-3 5"/></symbol>
+<symbol id="i-mist" viewBox="0 0 24 24"><path d="M4 8h16M6.5 12h13M4 16h13M8 20h9M8 4h8"/></symbol>
+<symbol id="i-snow" viewBox="0 0 24 24"><path d="M7 14a4 4 0 0 1-.5-8A6 6 0 0 1 18 5.8a4.2 4.2 0 0 1-.5 8.2zM8 18v.1M12 20.5v.1M16 18v.1"/></symbol>
+<symbol id="i-hand" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.6"/><path d="M12 8.4v4.4M12 15.6v.1M3.8 5.4a10.6 10.6 0 0 0 0 13.2M20.2 5.4a10.6 10.6 0 0 1 0 13.2"/></symbol>
+<symbol id="i-nitro" viewBox="0 0 24 24"><path d="M12.6 2.8c.6 3.6 5.6 5.6 5.6 11a6.2 6.2 0 0 1-12.4 0c0-2.6 1.3-4.2 2.5-5.5.3 1.6 1 2.4 1.9 2.8-.3-3.2.6-6.3 2.4-8.3z"/></symbol>
+<symbol id="i-wheelie" viewBox="0 0 24 24"><circle cx="7" cy="17" r="3.5"/><circle cx="17.5" cy="8" r="2.7"/><path d="M9.3 14.3l5.9-4.6M3 21.5h18"/></symbol>
+<symbol id="i-run" viewBox="0 0 24 24"><circle cx="14.5" cy="4.5" r="1.9"/><path d="M6.5 10.5l4-2.5 3.5 1.5-2.5 5 3.5 2.5v4.5M11.2 14.8 9 18H4.5M14 10l2 2.5h3.5"/></symbol>
+<symbol id="i-jump" viewBox="0 0 24 24"><path d="M12 15V4m-4.5 4.5L12 4l4.5 4.5M5 20h14"/></symbol>
+<symbol id="i-horn" viewBox="0 0 24 24"><path d="M3 10v4l4 .5L16 19V5L7 9.5zM19.5 9a4.5 4.5 0 0 1 0 6"/></symbol>
+<symbol id="i-in" viewBox="0 0 24 24"><path d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3.5 12H15m-4-4 4 4-4 4"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M10 12h10.5m-4-4 4 4-4 4"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M6 14.5l6-6 6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-winter" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></symbol>
+<symbol id="i-summer" viewBox="0 0 24 24"><path d="M5 19C5 9 11 5 20 4c0 9-4 15-13 14M5 20c1-5 4-8 9-10"/></symbol>
+<symbol id="i-night" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+<symbol id="i-evening" viewBox="0 0 24 24"><path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 5v3.5M4.5 9.5l2 2M19.5 9.5l-2 2M8 21.5h8"/></symbol>
+<symbol id="i-day" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></symbol>
+<symbol id="i-clear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
+<symbol id="i-traffic" viewBox="0 0 24 24"><path d="M4 16.5v-4l2-5.5h12l2 5.5v4zM4 12.5h16M6 16.5V19M18 16.5V19M7.5 14.5v.1M16.5 14.5v.1"/></symbol>
+<symbol id="i-deep" viewBox="0 0 24 24"><path d="M3 17c3-3 5-3 9 0s6 3 9 0M3 21h18M12 3v8M8.5 5l7 4M15.5 5l-7 4"/></symbol>
+<symbol id="i-radio" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 9a2 2 0 0 1 2-2h3l1.5-2.5h5L16 7h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></symbol>
+<symbol id="i-gauges" viewBox="0 0 24 24"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+<symbol id="i-keys" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10v.1M12 10v.1M17 10v.1M8 14h8"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/></symbol>
+<symbol id="i-fore" viewBox="0 0 24 24"><circle cx="15" cy="5" r="2"/><path d="M13 9l-4 5 5 2v4M4 20h16M17 11l3.5 0m-2-2 2 2-2 2"/></symbol>
+<symbol id="i-aft" viewBox="0 0 24 24"><circle cx="9" cy="5" r="2"/><path d="M11 9l4 5-5 2v4M4 20h16M7 11l-3.5 0m2-2-2 2 2 2"/></symbol>
+<symbol id="i-clutch" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 4v5.500M5.1 16l4.7-2.700M18.9 16l-4.7-2.7"/></symbol>
+<symbol id="i-bucket" viewBox="0 0 24 24"><path d="M4 10h11l5 7H7zM9.5 7V3m-2.5 2.500L9.5 3 12 5.5"/></symbol>
+<symbol id="i-brake" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 8.500v7M15.5 8.500v7"/></symbol>
+<symbol id="i-gas" viewBox="0 0 24 24"><path d="M7 13.500l5-5 5 5M7 18.500l5-5 5 5"/></symbol>
+<symbol id="i-steer" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol>
+<symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a5.5 5.5 0 0 1 5.5-5.5h2a5.5 5.5 0 0 1 5.5 5.5v1M15.5 4.800a3.5 3.5 0 0 1 0 6.400M18 14a5.5 5.5 0 0 1 3.5 5v1"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-graphics" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 20.500h7M7 13l3-3.5 2.5 2.5 1.5-1.5 3 2.5"/></symbol>
+<symbol id="i-race" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.500v4l2.5 1.500M9.5 3h5M12 3v3"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.500v4.500M12 8v.1"/></symbol>
+<symbol id="i-again" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.700M20 4v5h-5"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+<symbol id="i-turn" viewBox="0 0 24 24"><path d="M6 20V9a5 5 0 0 1 11 0v10m-4-4 4 4 4-4"/></symbol>
+<symbol id="i-road" viewBox="0 0 24 24"><path d="M5 21 9 3m10 18L15 3m-3 1v3m0 4v3m0 4v3"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></symbol>
+</svg>
 <canvas id="world"></canvas>
 <div id="space"></div>
 <main id="hud">
-  <div id="fps"><b></b> FPS <span id="ping" hidden><b></b> PING</span><canvas hidden></canvas></div>
-  <button id="update" hidden data-i18n="update">Päivitys saatavilla</button>
-  <nav>
-    <button id="radio" title="Yöradio (B)" aria-label="Yöradio" data-i18n-title="radioTitle" data-i18n-aria="radio" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></button>
-    <button id="sound" title="Äänet (V)" aria-label="Äänet" data-i18n-title="soundTitle" data-i18n-aria="sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
-    <button id="camera" title="Kamera (C)" aria-label="Kamera" data-i18n-title="cameraTitle" data-i18n-aria="camera"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg></button>
-    <button id="photo" hidden title="Kuvaustila (O)" aria-label="Kuvaustila" data-i18n-title="photoTitle" data-i18n-aria="photoMode"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg></button>
-    <button id="tune" title="Talli (G)" aria-label="Talli" data-i18n-title="garageTitle" data-i18n-aria="garage"><svg viewBox="0 0 24 24"><path d="M3 20V8l9-5 9 5v12M6 20V10h12v10M6 14h12M6 18h12"/></svg><span data-i18n="garage">Talli</span></button>
-    <button id="pause" hidden title="Kartta ja tauko (M / Esc)" aria-label="Kartta ja tauko" data-i18n-title="pauseTitle" data-i18n-aria="pause"><svg viewBox="0 0 24 24"><path d="M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2zM9 3v15m6-12v15"/></svg></button>
-    <button id="fs" hidden title="Koko näyttö" aria-label="Koko näyttö" data-i18n-title="fullscreen" data-i18n-aria="fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
-  </nav>
-  <div id="fs-hint" hidden><span data-i18n="fsHint">Napauta <b>Jaa</b> → <b>Lisää Koti-valikkoon</b></span><button id="fs-close" aria-label="Sulje" data-i18n-aria="dismiss">×</button></div>
-  <div id="air" hidden data-i18n="air">● &nbsp; YÖRADIO &nbsp; / &nbsp; 98,0</div>
-  <button id="gps" aria-label="Avaa kartta" data-i18n-aria="openMap"><canvas id="radar" width="400" height="400"></canvas><span id="street"></span></button>
-  <div id="dial">
-    <svg viewBox="0 0 240 240">
-      <defs><linearGradient id="range"><stop stop-color="#55fff3"/><stop offset=".72" stop-color="#45caff"/><stop offset="1" stop-color="#ff478c"/></linearGradient></defs>
-      <path d="M41 195A109 109 0 1 1 199 195" stroke="#849bb744" stroke-width="8"/>
-      <path id="rpm" d="M41 195A109 109 0 1 1 199 195" stroke="url(#range)" pathLength="100" stroke-width="8"/>
-      <path d="M49 187A98 98 0 1 1 191 187" pathLength="100" stroke="#d4e5ffbd" stroke-dasharray=".32 1.68" stroke-width="5"/>
-      <path d="M51 185A95 95 0 1 1 189 185" pathLength="100" stroke="white" stroke-dasharray=".55 9.45" stroke-width="10"/>
-      <path d="M224 87A109 109 0 0 1 199 195" stroke="#ff397d" stroke-width="3"/>
-      <g id="nosBar"><path d="M58 210A109 109 0 0 0 182 210" stroke="#849bb744" stroke-width="8"/><path id="nos" d="M58 210A109 109 0 0 0 182 210" pathLength="100" stroke-width="8"/></g>
-    </svg>
-    <div id="gear">N</div><div id="speed">000</div><small>KM/H</small><div id="odo"></div>
+  <div id="top">
+    <button id="pause" aria-label="Valikko" title="Valikko (M / Esc)" data-i18n-aria="menu" data-i18n-title="menuTitle"><span id="pace"><i id="gear"></i><b id="speed">0</b><small>km/h</small></span><span id="street"></span><svg id="revs" viewBox="0 0 100 5" preserveAspectRatio="none"><path d="M0 1H100"/><path id="rpm" d="M0 1H100" pathLength="100"/><path id="nos" d="M0 4H100" pathLength="100"/></svg></button>
+    <div id="trial" hidden><span id="trialName"></span><b id="trialGates"></b><div id="trialTime"></div><span id="trialBest"></span><button id="retry" title="Aloita alusta (T)" aria-label="Aloita alusta" data-i18n-title="retryTitle" data-i18n-aria="retry"><svg><use href="#i-again"/></svg><span data-i18n="retryLabel">Uusiksi <kbd>T</kbd></span></button><button id="quit" title="Lopeta (X)" aria-label="Lopeta" data-i18n-title="quitTitle" data-i18n-aria="quit"><svg><use href="#i-close"/></svg><span data-i18n="quitLabel">Sulje <kbd>X</kbd></span></button><button id="share"><svg><use href="#i-copy"/></svg><span data-i18n="share">Kopioi kuva</span></button><div id="trialNav"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" class="ring"/><path id="trialAfter" d="M24 3.5l5 8h-10z"/><path id="trialArrow" d="M24 7.5 36.5 36 24 28.5 11.5 36z"/></svg><span id="trialDist"></span></div><div id="trialSplit" hidden></div></div>
   </div>
-  <div id="hint" hidden></div>
-  <button id="free" hidden data-i18n="unstick"><kbd>Z</kbd> Irrota</button>
-  <div id="trial" hidden><span id="trialName"></span><b id="trialGates"></b><div id="trialTime"></div><span id="trialBest"></span><button id="retry" title="Aloita alusta (T)" aria-label="Aloita alusta" data-i18n-title="retryTitle" data-i18n-aria="retry"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg><span data-i18n="retryLabel">Uusiksi <kbd>T</kbd></span></button><button id="quit" title="Lopeta (X)" aria-label="Lopeta" data-i18n-title="quitTitle" data-i18n-aria="quit"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg><span data-i18n="quitLabel">Sulje <kbd>X</kbd></span></button><button id="share"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg><span data-i18n="share">Kopioi kuva</span></button><div id="trialNav"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" class="ring"/><path id="trialAfter" d="M24 3.5l5 8h-10z"/><path id="trialArrow" d="M24 7.5 36.5 36 24 28.5 11.5 36z"/></svg><span id="trialDist"></span></div><div id="trialSplit" hidden></div></div>
+  <button id="gps" aria-label="Avaa kartta" data-i18n-aria="openMap"><canvas id="radar" width="400" height="400"></canvas></button>
+  <div id="fps"><b></b> FPS <span id="ping" hidden><b></b> PING</span><canvas hidden></canvas></div>
+  <button id="camera" aria-label="Kamera" data-i18n-aria="camera"><svg><use href="#i-camera"/></svg></button>
   <div id="countdown" hidden></div>
   <button id="tuning" hidden></button>
   <div id="legend" hidden><div id="controls"></div><div data-i18n="help"></div></div>
-  <div id="prompt"></div>
-  <div id="touch"><button id="horn" data-key="KeyH" aria-label="Torvi" data-i18n="horn" data-i18n-aria="horn">Torvi</button><button id="foot" hidden aria-label="Nouse kyytiin tai pois" data-i18n-aria="foot"></button><button data-key="KeyA">‹</button><button data-key="KeyD">›</button><button data-key="ShiftLeft"></button><button id="back" data-key="ControlLeft" data-i18n="weightBack" hidden>Taakse</button><button id="handbrake" data-key="Space"></button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button></div>
+  <div id="moment">
+    <div id="hint" hidden></div>
+    <button id="free" hidden data-i18n="unstick"><kbd>Z</kbd> Irrota</button>
+    <button id="foot" hidden><svg><use href="#i-out"/></svg><span></span></button>
+    <div id="prompt"></div>
+  </div>
 </main>
 <dialog id="map">
   <canvas id="atlas" aria-label="Tervolan kartta pikasiirtoon" data-i18n-aria="map"></canvas>
-  <div class="card go">
-    <h1 id="town"><i></i>TERVOLA</h1>
+  <div id="where">
     <fieldset id="place" class="choice" aria-label="Paikka" data-i18n-aria="place"><label><input type="radio" name="place"><span>Tervola</span></label><label><input type="radio" name="place"><span>Pallas</span></label></fieldset>
-    <button id="resume" autofocus></button>
-    <button id="reset"><svg viewBox="0 0 24 24"><path d="M5 21 9 3m10 18L15 3m-3 1v3m0 4v3m0 4v3"/></svg><span data-i18n="reset">Takaisin tielle</span></button>
-    <button id="reverse"><svg viewBox="0 0 24 24"><path d="M6 20V9a5 5 0 0 1 11 0v10m-4-4 4 4 4-4"/></svg><span data-i18n="reverse">Käänny ympäri</span></button>
+    <p id="description"></p>
   </div>
-  <div class="tools">
-    <fieldset id="season" class="row" aria-label="Vuodenaika" data-i18n-aria="season"><span><span data-i18n="season">Vuodenaika</span></span><span class="choice"><label><input type="radio" name="season"><span data-i18n="winter">Talvi</span></label><label><input type="radio" name="season"><span data-i18n="summer">Kesä</span></label></span></fieldset>
-    <fieldset id="daytime" class="row" aria-label="Vuorokaudenaika" data-i18n-aria="daytime"><span><span data-i18n="daytime">Vuorokaudenaika</span></span><span class="choice three"><label><input type="radio" name="daytime"><span data-i18n="night">Yö</span></label><label><input type="radio" name="daytime"><span data-i18n="evening">Ilta</span></label><label><input type="radio" name="daytime"><span data-i18n="day">Päivä</span></label></span></fieldset>
-    <select id="weather" aria-label="Sää" data-i18n-aria="weather"></select>
-    <details name="menu"><summary><svg viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M15 4.5v5M9 14.5v5"/></svg><span data-i18n="settings">Asetukset</span></summary><div class="panel">
+  <div id="sheet"><div id="cards">
+    <div id="go">
+      <button id="update" hidden data-i18n="update">Päivitys saatavilla</button>
+      <button id="reverse" aria-label="Käänny ympäri" title="Käänny ympäri" data-i18n-aria="reverse" data-i18n-title="reverse"><svg><use href="#i-turn"/></svg></button>
+      <button id="resume" autofocus><svg><use href="#i-play"/></svg><span></span></button>
+      <button id="reset"><svg><use href="#i-road"/></svg></button>
+    </div>
+    <div id="sky">
+      <fieldset id="season" class="next" aria-label="Vuodenaika" data-i18n-aria="season"><label><input type="radio" name="season"><svg><use href="#i-winter"/></svg><b data-i18n="winter">Talvi</b></label><label><input type="radio" name="season"><svg><use href="#i-summer"/></svg><b data-i18n="summer">Kesä</b></label></fieldset>
+      <fieldset id="daytime" class="next" aria-label="Vuorokaudenaika" data-i18n-aria="daytime"><label><input type="radio" name="daytime"><svg><use href="#i-night"/></svg><b data-i18n="night">Yö</b></label><label><input type="radio" name="daytime"><svg><use href="#i-evening"/></svg><b data-i18n="evening">Ilta</b></label><label><input type="radio" name="daytime"><svg><use href="#i-day"/></svg><b data-i18n="day">Päivä</b></label></fieldset>
+      <label><svg><use href="#i-clear"/></svg><b></b><select id="weather" aria-label="Sää" data-i18n-aria="weather"></select></label>
+    </div>
+    <div id="ride">
+      <button id="tune" title="Talli (G)" aria-label="Talli" data-i18n-title="garageTitle" data-i18n-aria="garage"><img alt=""><i></i></button>
+      <div class="name"><button data-turn="-1" aria-label="Edellinen kulkupeli" data-i18n-aria="previousRide"><svg><use href="#i-left"/></svg></button><h2></h2><button data-turn="1" aria-label="Seuraava kulkupeli" data-i18n-aria="nextRide"><svg><use href="#i-right"/></svg></button></div>
+      <p class="finding"></p>
+    </div>
+    <div id="dock">
+      <button id="toCompany" data-panel="company" aria-expanded="false" hidden><svg><use href="#i-people"/></svg><span data-i18n="company">Verkossa</span><b></b></button>
+      <button data-panel="settings" aria-expanded="false"><svg><use href="#i-settings"/></svg><span data-i18n="settings">Asetukset</span></button>
+      <button id="toGraphics"><svg><use href="#i-graphics"/></svg><span data-i18n="graphics">Grafiikka</span></button>
+      <button data-panel="race" aria-expanded="false"><svg><use href="#i-race"/></svg><span data-i18n="runs">Tehtävät</span></button>
+      <button data-panel="info" aria-expanded="false"><svg><use href="#i-info"/></svg><span data-i18n="info">Tietoja</span></button>
+    </div>
+    <section id="company" class="panel" hidden></section>
+    <section id="settings" class="panel" hidden>
       <fieldset id="handling" class="row" aria-label="Ajotuntuma" data-i18n-aria="handling"><span><span data-i18n="handling">Ajotuntuma</span><small data-i18n="handlingNote">Autoille ja kelkoille erikseen, kelkoissa oletuksena Pro</small></span><span class="choice"><label><input type="radio" name="handling"><span data-i18n="easy">Helppo</span></label><label><input type="radio" name="handling"><span data-i18n="pro">Pro</span></label></span></fieldset>
-      <label id="moreSnow" class="row"><span><span data-i18n="moreSnow">Paljon lunta</span><small data-i18n="moreSnowNote">Kolminkertainen määrä talvella</small></span><input type="checkbox" role="switch"></label>
-      <label id="traffic" class="row"><span data-i18n="traffic">Liikenne</span><input type="checkbox" role="switch"></label>
-      <label id="loudness" class="row"><span data-i18n="volume">Äänenvoimakkuus</span><input id="volume" type="range" min="0" max="1" step="0.05"></label>
-      <label id="hudToggle" class="row"><span data-i18n="gauges">Mittarit</span><input type="checkbox" role="switch"></label>
-      <label id="guide" class="row"><span data-i18n="guide">Näppäinohje (K)</span><input type="checkbox" role="switch"></label>
-      <fieldset id="lang" class="row" aria-label="Kieli" data-i18n-aria="language"><span><span data-i18n="language">Kieli</span></span><span class="choice"><label><input type="radio" name="lang"><span>Suomi</span></label><label><input type="radio" name="lang"><span>English</span></label></span></fieldset>
-      <button id="toGraphics" data-i18n="graphics">Grafiikka</button>
+      <div class="tiles">
+        <label id="traffic" class="tile"><input type="checkbox"><svg><use href="#i-traffic"/></svg><span data-i18n="traffic">Liikenne</span></label>
+        <label id="moreSnow" class="tile"><input type="checkbox"><svg><use href="#i-deep"/></svg><span data-i18n="moreSnow">Paljon lunta</span></label>
+        <button id="radio" class="tile" title="Yöradio (B)" data-i18n-title="radioTitle" aria-pressed="false"><svg><use href="#i-radio"/></svg><span data-i18n="radio">Yöradio</span></button>
+        <label id="hudToggle" class="tile"><input type="checkbox"><svg><use href="#i-gauges"/></svg><span data-i18n="gauges">Mittarit</span></label>
+        <button id="photo" class="tile" title="Kuvaustila (O)" data-i18n-title="photoTitle"><svg><use href="#i-photo"/></svg><span data-i18n="photoMode">Kuvaustila</span></button>
+        <label id="guide" class="tile"><input type="checkbox"><svg><use href="#i-keys"/></svg><span data-i18n="guide">Näppäinohje (K)</span></label>
+        <button id="fs" class="tile" hidden><svg><use href="#i-full"/></svg><span data-i18n="fullscreen">Koko näyttö</span></button>
+      </div>
+      <div id="fs-hint" hidden data-i18n="fsHint">Napauta <b>Jaa</b> → <b>Lisää Koti-valikkoon</b></div>
+      <div id="loudness"><button id="sound" title="Äänet (V)" aria-label="Äänet" data-i18n-title="soundTitle" data-i18n-aria="sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 5v14l-4.5-4.500H4z"/><path id="waves" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></button><input id="volume" type="range" min="0" max="1" step="0.05" aria-label="Äänenvoimakkuus" data-i18n-aria="volume"></div>
+      <fieldset id="lang" class="row" aria-label="Kieli" data-i18n-aria="language"><span data-i18n="language">Kieli</span><span class="choice"><label><input type="radio" name="lang"><span>Suomi</span></label><label><input type="radio" name="lang"><span>English</span></label></span></fieldset>
+    </section>
+    <section id="race" class="panel" hidden>
+      <button id="errandStart"><span><span data-i18n="errand">Tehtävä</span> <b></b></span><small></small></button>
+      <button id="trialStart"></button>
+      <label id="ghost" class="row"><span data-i18n="ghost">Haamu</span><input type="checkbox" role="switch"></label>
+      <button id="replay" hidden data-i18n="replay">Katso ennätysajo</button>
+      <button id="replayOld" hidden></button>
+      <p id="driftBest" hidden></p>
+      <details id="errands"><summary data-i18n="errandsDone">Ajetut tehtävät</summary><div id="errandList"></div><button id="startOver" data-i18n="startOver">Aloita alusta</button></details>
+    </section>
+    <section id="info" class="panel" hidden>
+      <details id="news" name="info"><summary data-i18n="news">Uutta</summary><div class="panel" data-i18n="newsList"></div></details>
+      <details id="shots" name="info" hidden><summary data-i18n="shotsTitle">Nopeuskameran kuvat</summary><div class="panel"></div></details>
+      <details id="credits" name="info"><summary data-i18n="credits">Tekijätiedot</summary><footer data-i18n="footer"></footer></details>
       <p id="secrets"></p>
-    </div></details>
-    <details id="shots" name="menu" hidden><summary aria-label="Nopeuskameran kuvat" data-i18n-aria="shotsTitle"><svg viewBox="0 0 24 24"><path d="M6 3h12v11H6zM12 14v7"/><circle cx="12" cy="8.5" r="2.8"/></svg><span data-i18n="shots">Nopeuskamera</span></summary><div class="panel"></div></details>
-    <details id="news" name="menu"><summary><svg viewBox="0 0 24 24"><path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z"/></svg><span data-i18n="news">Uutta</span></summary><div class="panel" data-i18n="newsList"></div></details>
-  </div>
-  <div class="card race">
-    <button id="trialStart"></button>
-    <button id="replay" hidden data-i18n="replay">Katso ennätysajo</button>
-    <button id="replayOld" hidden></button>
-    <label id="ghost" class="row"><span data-i18n="ghost">Haamu</span><input type="checkbox" role="switch"></label>
-    <p id="driftBest" hidden></p>
-    <button id="errandStart"><span data-i18n="errand">Tehtävä</span> <b></b><small></small></button>
-    <details id="errands"><summary data-i18n="errandsDone">Ajetut tehtävät</summary><div id="errandList"></div><button id="startOver" data-i18n="startOver">Aloita alusta</button></details>
-  </div>
-  <p id="description"></p>
-  <details id="credits" name="menu"><summary aria-label="Tekijätiedot" data-i18n-aria="credits">©</summary><footer data-i18n="footer"></footer></details>
+      <p id="odo"></p>
+    </section>
+  </div></div>
 </dialog>
-<section id="garage" hidden>
-  <div class="label">YÖAJO &nbsp; / &nbsp; TERVOLA</div>
-  <h1 data-i18n="garageHead">TALLI</h1><div id="rides" class="label">
-    <button id="coupe" title="Nissan Skyline GT-R (BNR32)">Skyline R32</button><button id="w124">W124</button><button id="felicia" title="Škoda Felicia LXi 1.3 • 1996">Felicia</button><button id="trike" data-i18n="trike">Kolmipyörä</button><button id="bus" data-i18n="bus">Bussi</button><button id="heli" data-i18n="heli">Kopteri</button><button id="skidoo" title="Summit Expert • Rotax 850 E-TEC Turbo R">Ski-Doo</button>
-    <button id="lynx" title="Lynx Shredder RE 3700 • Rotax 850 E-TEC Turbo R">Lynx Shredder</button><button id="potkuri" data-i18n="potkuri">Potkukelkka</button><button id="tractor" title="Valtra N101" data-i18n="tractor">Traktori</button><button id="worksled" data-i18n="parked-snowmobile">Työkelkka</button>
+<section id="garage" hidden aria-label="Talli" data-i18n-aria="garage">
+  <div class="name"><button data-turn="-1" aria-label="Edellinen kulkupeli" data-i18n-aria="previousRide"><svg><use href="#i-left"/></svg></button><h2></h2><button data-turn="1" aria-label="Seuraava kulkupeli" data-i18n-aria="nextRide"><svg><use href="#i-right"/></svg></button></div>
+  <div id="rides">
+    <button id="coupe" title="Nissan Skyline GT-R (BNR32)"><img src="./rides/coupe.webp" alt=""><span>Skyline R32</span></button>
+    <button id="w124"><img src="./rides/w124.webp" alt=""><span>W124</span></button>
+    <button id="felicia" title="Škoda Felicia LXi 1.3 • 1996"><img src="./rides/felicia.webp" alt=""><span>Felicia</span></button>
+    <button id="trike"><img src="./rides/trike.webp" alt=""><span data-i18n="trike">Kolmipyörä</span></button>
+    <button id="bus"><img src="./rides/bus.webp" alt=""><span data-i18n="bus">Bussi</span></button>
+    <button id="heli"><img src="./rides/heli.webp" alt=""><span data-i18n="heli">Kopteri</span></button>
+    <button id="skidoo" title="Summit Expert • Rotax 850 E-TEC Turbo R"><img src="./rides/skidoo.webp" alt=""><span>Ski-Doo</span></button>
+    <button id="lynx" title="Lynx Shredder RE 3700 • Rotax 850 E-TEC Turbo R"><img src="./rides/lynx.webp" alt=""><span>Lynx Shredder</span></button>
+    <button id="potkuri"><img src="./rides/potkuri.webp" alt=""><span data-i18n="potkuri">Potkukelkka</span></button>
+    <button id="tractor" title="Valtra N101"><img src="./rides/tractor.webp" alt=""><span data-i18n="tractor">Traktori</span></button>
+    <button id="worksled"><img src="./rides/worksled.webp" alt=""><span data-i18n="parked-snowmobile">Työkelkka</span></button>
   </div>
+  <div id="paint" class="swatches" aria-label="Väri" data-i18n-aria="paint"></div>
   <button id="livery" hidden></button>
-  <p data-i18n="paint">Väri</p><div id="paint"></div>
-  <p id="finding"></p>
-  <button id="done" data-i18n="back">Takaisin kadulle</button>
+  <p id="finding" class="finding"></p>
+  <button id="done" aria-label="Takaisin kadulle" data-i18n-aria="back"><svg><use href="#i-close"/></svg></button>
 </section>
 <section id="graphics" hidden aria-label="Grafiikka" data-i18n-aria="graphics">
-  <h1 data-i18n="graphics">Grafiikka</h1>
+  <header><h2 data-i18n="graphics">Grafiikka</h2><button id="fromGraphics" aria-label="Takaisin valikkoon" data-i18n-aria="toMenu"><svg><use href="#i-close"/></svg></button></header>
+  <fieldset id="preset" class="choice" aria-label="Laatu" data-i18n-aria="presets"></fieldset>
   <div class="now"><b id="rate"></b><span>FPS</span><span id="spare"></span></div>
   <canvas id="frames"></canvas>
-  <dl><div><dt data-i18n="average">Keskiarvo</dt><dd data-figure="average"></dd></div><div><dt data-i18n="slowest">Hitain 1 %</dt><dd data-figure="slowest"></dd></div><div><dt data-i18n="cpu">Suoritin</dt><dd data-figure="cpu"></dd></div><div><dt data-i18n="gpu">Näytönohjain</dt><dd data-figure="gpu"></dd></div><div><dt data-i18n="size">Kuva</dt><dd data-figure="size"></dd></div><div><dt data-i18n="calls">Piirtokutsut</dt><dd data-figure="calls"></dd></div><div><dt data-i18n="triangles">Kolmiot</dt><dd data-figure="triangles"></dd></div></dl>
   <div id="graphicsList">
-  <p data-i18n="pictureStyle">Kuvan tyyli</p>
+  <h3 data-i18n="pictureStyle">Kuvan tyyli</h3>
   <fieldset id="styles" aria-label="Kuvan tyyli" data-i18n-aria="pictureStyle"></fieldset>
-  <fieldset id="preset" class="choice" aria-label="Laatu" data-i18n-aria="presets"></fieldset>
   <div id="graphicsRows"></div>
-  </div>
-  <button id="fromGraphics" data-i18n="toMenu">Takaisin valikkoon</button>
+  <dl><div><dt data-i18n="average">Keskiarvo</dt><dd data-figure="average"></dd></div><div><dt data-i18n="slowest">Hitain 1 %</dt><dd data-figure="slowest"></dd></div><div><dt data-i18n="cpu">Suoritin</dt><dd data-figure="cpu"></dd></div><div><dt data-i18n="gpu">Näytönohjain</dt><dd data-figure="gpu"></dd></div><div><dt data-i18n="size">Kuva</dt><dd data-figure="size"></dd></div><div><dt data-i18n="calls">Piirtokutsut</dt><dd data-figure="calls"></dd></div><div><dt data-i18n="triangles">Kolmiot</dt><dd data-figure="triangles"></dd></div></dl>
   <small id="story"></small>
+  </div>
 </section>
-<div id="loading"><div><div class="logo"><i></i>TERVOLA</div><div class="town" data-i18n="latitude">SUOMI &nbsp; / &nbsp; 66°05′ P</div><div id="bar"><i></i></div><div id="status"><span data-i18n="loading">Ladataan</span><span></span></div></div></div>
+<div id="loading"><div><div class="logo">Tervola</div><div class="town" data-i18n="latitude">Suomi • 66°05′ P</div><div id="bar"><i></i></div><div id="status"><span data-i18n="loading">Ladataan</span><span></span></div></div></div>
 <script type="module" src="/loading.ts"></script>
 </body></html>

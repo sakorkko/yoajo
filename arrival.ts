@@ -3,7 +3,7 @@ import {time} from './daytime.js'
 import {winter} from './season.js'
 import {region} from './surfaces.js'
 import {onFell,upland} from './fell.js'
-import {DARK,DUSK,HEIGHTS,SQUARE,lay,type Chart} from './startMap.js'
+import {DARK,DUSK,HEIGHTS,SQUARE,lay,type Area,type Chart} from './startMap.js'
 
 // Squares of satellite photo from all of southern Lapland to the river valley, `public/space/<season>-<time>-<n>.avif`,
 // coloured like the game's own ground: pixels, west and north edge and width in metres, and the heights between which it fades in.
@@ -57,6 +57,26 @@ export function feather(c:CanvasRenderingContext2D,w:number,h:number){
 }
 
 type View={d:number,x:number,z:number,heading:number}
+/** The share of the dive by which the map has given way to the pictures. */
+const MAP=.34
+/** The way down from a map that shows `area` to `to`, facing `turned`: the camera's place after each ms. The map glides so that `to` comes to the middle while the fall gathers speed. */
+function flight({x,z,w,h}:Area,to:{x:number,z:number},turned:number){
+  const focal=innerHeight/2/Math.tan(FOV/2),from:View={d:focal*w/innerWidth,x:x+w/2,z:z+h/2,heading:0},length=900+460*Math.log(from.d/END)
+  return {focal,from,length,view(ms:number):View{
+    const t=ms/length,k=smoothstep(t,0,1),near=(END/from.d)**k,off=(1-smoothstep(t,0,.42))*near
+    return {d:from.d*near,x:to.x+(from.x-to.x)*off,z:to.z+(from.z-to.z)*off,heading:lerp(from.heading,turned,1-(1-k)**2)}
+  }}
+}
+/** All the ground that a dive from `area` to `to` shows before the map is gone, whichever way it turns. */
+export function reach(area:Area,to:{x:number,z:number}):Area{
+  const {from,length,view}=flight(area,to,Math.PI),{w,h}=area
+  let [left,top,right,bottom]=[area.x,area.z,area.x+w,area.z+h]
+  for(let n=0;n<=24;n++){
+    const {d,x,z,heading}=view(n/24*MAP*length),half=(a:number,b:number)=>{const turn=Math.min(heading,Math.atan2(b,a));return d/from.d*(a*Math.cos(turn)+b*Math.sin(turn))/2}
+    left=Math.min(left,x-half(w,h));right=Math.max(right,x+half(w,h));top=Math.min(top,z-half(h,w));bottom=Math.max(bottom,z+half(h,w))
+  }
+  return {x:left,z:top,w:right-left,h:bottom-top}
+}
 
 // The camera's dive to the vehicle from a map: the one the game loads behind, or the menu's. start() begins it,
 // and draw() then shows each frame in place of the game's own draw, given the camera where the game wants it. hurry() is
@@ -171,17 +191,12 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
         return
       }
       stop()
-      const w=innerWidth,h=innerHeight,focal=h/2/Math.tan(FOV/2),turned=Math.atan2(Math.sin(angle),Math.cos(angle))
-      const from:View={d:focal*area.w/w,x:area.x+area.w/2,z:area.z+area.h/2,heading:0}
+      const w=innerWidth,h=innerHeight,way=flight(area,to,Math.atan2(Math.sin(angle),Math.cos(angle))),{focal}=way
       ;[top,low]=high?HIGH:Math.max(Math.abs(to.x-region.x-region.w/2)-region.w/2,Math.abs(to.z-region.z-region.h/2)-region.h/2)<-500?TOWN:STRIP
       // From here on the dive moves it, and no longer the start's own drift.
       for(const drift of picture.getAnimations())drift.cancel()
       table.append(picture)
-      length=900+460*Math.log(from.d/END)
-      view=ms=>{
-        const k=smoothstep(ms/length,0,1),d=from.d*(END/from.d)**k,off=(1-smoothstep(k,0,.6))*d/from.d
-        return {d,x:to.x+(from.x-to.x)*off,z:to.z+(from.z-to.z)*off,heading:lerp(from.heading,turned,1-(1-k)**2)}
-      }
+      ;({length,view}=way)
       const times=Array.from({length:181},(_,n)=>n/180*length),views=times.map(view)
       const play=(el:Element,step:number,frame:(v:View,ms:number)=>Keyframe)=>{films.push(el.animate(views.filter((_,n)=>n%step===0).map((v,n)=>frame(v,times[n*step])),{duration:length,fill:'both'}))}
       const fade=(el:Element,opacity:(d:number,ms:number)=>number)=>play(el,4,(v,ms)=>({opacity:opacity(v.d,ms)}))
@@ -189,7 +204,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       world(ground);world(table)
       fade(photo,d=>smoothstep(d,low,top))
       fade(rim,d=>smoothstep(d,8000,60000))
-      fade(table,(_,ms)=>1-smoothstep(ms/length,.06,.34))
+      fade(table,(_,ms)=>1-smoothstep(ms/length,.06,MAP))
       for(const [n,{list,squares}] of sets.entries())for(const [i,el] of squares.entries()){
         el.hidden=n!==+high
         if(i&&!el.hidden)fade(el,d=>1-smoothstep(d,list[i][5],list[i][4]))

@@ -36,14 +36,14 @@ export function createCard(){
         shade.addColorStop(0,'#070c1bd9');shade.addColorStop(1,'#070c1b00')
         c.fillStyle=shade;c.fillRect(0,0,W,H)
       }
-      c.fillStyle='#56fff0';c.fillRect(0,H-8,W,8)
-      line(route.toUpperCase(),H-236,'800 30px Barlow','#56fff0')
-      line(time,H-112,"italic 800 136px 'Barlow Condensed'",'#ffffff')
-      line(result,H-68,'600 28px Barlow','#ffffff')
-      line([ride,t(winter?'winter':'summer'),t(hour)].join(' • '),H-30,'600 24px Barlow','#bdcada')
+      c.fillStyle='#ffc56e';c.fillRect(0,H-8,W,8)
+      line(route,H-236,'800 32px Nunito','#ffc56e')
+      line(time,H-112,'900 124px Nunito','#ffffff')
+      line(result,H-68,'700 28px Nunito','#ffffff')
+      line([ride,t(winter?'winter':'summer'),t(hour)].join(' • '),H-30,'600 24px Nunito','#bdcada')
       c.textAlign='right'
-      c.font="italic 800 58px 'Barlow Condensed'";c.fillStyle='#ffffff';c.fillText('YÖAJO',W-x,H-68)
-      c.font='600 24px Barlow';c.fillStyle='#bdcada';c.fillText(location.host+location.pathname.replace(/\/$/,''),W-x,H-30)
+      c.font='900 54px Nunito';c.fillStyle='#ffffff';c.fillText('Yöajo',W-x,H-68)
+      c.font='600 24px Nunito';c.fillStyle='#bdcada';c.fillText(location.host+location.pathname.replace(/\/$/,''),W-x,H-30)
       c.textAlign='left'
       return png(canvas)
     },

@@ -126,6 +126,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Camera
 
+- The dive from the menu's map is one movement from the click on: `snapshot` in `main.ts` draws the map again over all that the dive passes while it is still a map (`reach` in `arrival.ts`), pixel on pixel with the one on the screen, which is gone in the same frame. The cards slide out over it by themselves (`#map:not([open])` in `style.css`).
 - The loading bar goes by time (`pace.ts`): what is left is reckoned from the steps' usual times in `loading.ts`, from this machine's speed so far, from what a step says of itself through `reached`, and on a later visit from what each took the last time. A new step needs its name in `COMPUTER` and `PHONE` there and in `i18n.ts`. Code that keeps the page busy for more than about 100 ms while loading calls `await breathe()` in its loops.
 - `startMap.ts` is the map the page opens on while the game loads. `loading.ts` opens it before the main bundle is there, so it may import nothing heavy, and `index.html` preloads its first, small picture (`<season>-<time>-start.avif`, the last satellite square at 640 px). Its roads are `public/models/roads.json`, which `pnpm models` writes from `town.json`. `takeOff` hands the view it has come to over to the dive. The first dive waits under the loading bar until it has been drawn once unseen (`STEPS` in `arrival.ts`), since what is new to the GPU stops the screen.
 - `arrival.ts` is the dive from a map to the vehicle: from the start's, or from the menu's when the player picks a place on it. Its pictures are layers in `#space` that Web Animations move, so they keep gliding while the game loads; the town itself takes over from 800 m. It draws in place of `draw` and hands the camera back as the game left it.
@@ -140,6 +141,11 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - `daytime.ts` holds the three times of day, night, evening and day, and `clock`, which passes through them. Shaders and scripts ask for one of its uniforms: `daylight`, 1 while the sky is the sun's (day and evening), or `night`, how much of a lamp or a glow is left to see (1 at night, 0.75 in the evening, 0 by day). What gives off moonlit colour of its own multiplies it by `moonlight`, the other half of `daylight`. `share` says how much of each time there is during a switch.
 
 ## Player mode
+
+- `style.css` has one look: cards of `--glass`, amber for what is on or goes on, Nunito for all text of the page (`nunito.woff2` holds only the letters of Finnish and English) and one sprite of icons in `index.html`, drawn by `<use href="#i-name">`. No card blurs what is behind it, since that costs every frame.
+- The menu's map fills the screen and the cards lie in its corners, or upright in a sheet that scroll snapping stops at three heights. `ui.ts` opens its panels and tells `main.ts` with `lay` where the middle of the free part is: what the map is to show goes there. A new thing in the menu goes into one of the panels, and a new panel needs its button in `#dock`.
+- `thumbs.ts` is the touch control: the left thumb steers from wherever it lands, the right one drives, and each way it slides is a key. `jobs` in it says which, by ride. Marks show the ways until the player has used each (`yoajo.thumbs` in localStorage). Nothing else may lie in the lower two thirds of a phone's screen but `#moment`, between the thumbs, for what the moment offers.
+- `public/rides/` has a picture of each ride for the cards, and `<name>-paint.webp` is the mask of its paint.
 
 - `mode.ts` owns which overlay is open (garage, map or photo), the held keys and the horn. Ask `mode.open` and `mode.held()`, never the DOM, and open or close through it, so every transition cleans up alike.
 

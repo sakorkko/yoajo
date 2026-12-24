@@ -17,7 +17,7 @@ import {createSled} from './skidoo.js'
 import {createTractor} from './tractor.js'
 import type {Guest} from './traffic.js'
 
-// The other players in the room, each in the model of their ride, with their name over it. They are only seen: nothing collides with them and
+// The other players online, each in the model of their ride, with their name over it. They are only seen: nothing collides with them and
 // no light of theirs is in the scene, so their lamps glow and light the road as those of the traffic do.
 
 type Lamps=Pick<Guest,'half'|'head'|'tail'>
@@ -27,6 +27,11 @@ const lamps:Record<RideName,Lamps>={
   bus:{half:6,head:[.88,.94],tail:[.88,.94]},tractor:{half:1.6,head:[.55,2.4],tail:[.6,1.3]},trike:{half:.7,head:[.01,1.05],tail:[.01,.84]},heli:{half:2,head:[.2,.8],tail:[.05,1.4]},
   skidoo:{half:1.5,head:[.08,.8],tail:[.05,.7]},lynx:{half:1.5,head:[.08,.8],tail:[.05,.7]},'parked-snowmobile':{half:1.5,head:[.08,.8],tail:[.05,.7]},worksled:{half:1.5,head:[.08,.8],tail:[.05,.7]},potkuri:{half:.5,head:[.01,1.3],tail:[.01,.5]},
 }
+
+// One for each seat.
+const TINTS=['#ffd166','#7bdff2','#ff9bb3','#a5e887','#c9a7ff','#ffa36b','#f1ead2','#6fe0b6']
+/** The colour of a player on the maps, in the chat and over their ride. */
+export const tint=(id:number)=>TINTS[(id-1)%TINTS.length]
 
 /** What main.ts lends for it. */
 export type Stage={scene:T.Scene,camera:T.Camera,coaches:T.Group[],guests:Guest[],addBeam(to:T.Object3D,half:number):T.Object3D,
@@ -71,7 +76,7 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
   }
   type Body=Awaited<ReturnType<typeof makeBody>>
   const spare:Body[]=[],warm=new Set<RideName>()
-  // One at a time, so that a full room comes in without the game stopping.
+  // One at a time, so that many come in without the game stopping.
   let queue=Promise.resolve()
   async function getBody(ride:RideName){
     const found=spare.findIndex(b=>b.ride===ride)
@@ -86,15 +91,15 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
     const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace
     const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthWrite:false,fog:false,toneMapped:false,opacity:0}))
     sprite.visible=false
-    return {sprite,write(name:string){
+    return {sprite,write(name:string,color:string){
       const c=canvas.getContext('2d')!
       c.clearRect(0,0,512,80)
-      c.font='800 50px Barlow';c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
-      c.lineWidth=9;c.strokeStyle='#080d1fc0';c.strokeText(name,256,42,490);c.fillStyle='#fff';c.fillText(name,256,42,490)
+      c.font='800 50px Nunito';c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
+      c.lineWidth=9;c.strokeStyle='#080d1fc0';c.strokeText(name,256,42,490);c.fillStyle=color;c.fillText(name,256,42,490)
       texture.needsUpdate=true
     }}
   }
-  const newcomer=(name:string,plate:string)=>({name,plate,track:follow(),label:label(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
+  const newcomer=(name:string,plate:string,color:string)=>({name,plate,color,placed:false,track:follow(),label:label(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
   type Player=ReturnType<typeof newcomer>
   const players=new Map<number,Player>(),leaving=new Set<Player>()
 
@@ -119,7 +124,7 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
     p.seen=T.MathUtils.clamp(p.seen+(there&&p.body?dt:-dt)/.8,0,1)
     if(p.gone&&!p.seen){undress(p);leaving.delete(p);scene.remove(p.label.sprite);p.label.sprite.material.map!.dispose();p.label.sprite.material.dispose();return}
     if(!pose)return
-    p.pos.set(pose.x,pose.y,pose.z);p.angle=pose.angle
+    p.pos.set(pose.x,pose.y,pose.z);p.angle=pose.angle;p.placed=true
     if(p.body?.ride!==pose.ride&&!p.coming)dress(p,pose.ride)
     const {body,guest,label:{sprite}}=p
     if(!body||!guest)return
@@ -147,10 +152,8 @@ export function others({scene,camera,coaches,guests,addBeam,warmUp}:Stage){
   return {
     players,
     join({id,name,plate}:Joined){
-      const known=players.get(id)
-      if(known){known.name=name;known.label.write(name);return}
-      const p=newcomer(name,plate)
-      p.label.write(name);scene.add(p.label.sprite);players.set(id,p)
+      const p=newcomer(name,plate,tint(id))
+      p.label.write(name,p.color);scene.add(p.label.sprite);players.set(id,p)
     },
     leave(id:number){
       const p=players.get(id)

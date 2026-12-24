@@ -1,8 +1,31 @@
-#company{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:8px;font-size:14px}
-#company>[hidden]{display:none}
-#together{font-size:14px}#company:not(.in) #together{grid-column:1/-1}
-#company :is(input,ul,p){grid-column:1/-1;margin:0}
-#company input{min-width:0;padding:9px 12px;border:1px solid #6b94aa70;border-radius:8px;background:#0b1124;color:white;font:inherit;user-select:text;-webkit-user-select:text}
-#company ul{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 2px;list-style:none}
-#company li.me{color:var(--accent)}
-#company p{font-size:13px;color:#b1bac1}
+/* The players and the chat: a panel like the others on a small screen, and down the left side of the menu on a large one. */
+#company{align-content:start}
+#company button{min-height:46px;padding:0 18px;border-radius:23px;font-weight:700}
+#company :is(#together,form button){background:var(--accent);color:var(--ink);font-size:16px;font-weight:800}
+#company form,#chat form{display:flex;gap:8px}
+:is(#company,#chat) input{flex:1;min-width:0;height:46px;padding:0 16px;border:0;border-radius:23px;background:var(--soft);color:white;font:inherit;font-weight:700;pointer-events:auto;user-select:text;-webkit-user-select:text}
+:is(#company,#chat) input::placeholder{color:var(--dim);opacity:1}
+:is(#company,#chat) ul{margin:0;padding:0;list-style:none}
+#company p{padding:0 6px;font-size:13px;color:var(--dim)}
+#players{display:grid;gap:2px}
+#players li{display:flex;align-items:center;gap:10px;padding:5px 6px;font-size:15px;font-weight:700}
+#players li::before{content:'';width:11px;height:11px;border-radius:50%;background:var(--tint)}
+#talk{min-height:88px;max-height:200px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:8px 6px!important;border-top:1px solid #ffffff1f;font-size:13px;line-height:1.4;scrollbar-width:thin;user-select:text;-webkit-user-select:text}
+:is(#talk,#chat) li{overflow-wrap:anywhere}
+.notice{color:var(--dim)}
+#leave{background:none;color:var(--dim)}
+#chat{position:absolute;left:var(--l);bottom:calc(var(--b) + 176px + var(--gap));width:min(320px,42vw);display:grid;gap:8px}
+#chat ul{display:grid;gap:3px;font-size:15px;line-height:1.3;text-shadow:0 0 3px #000,0 1px 4px #000}
+#chat li{animation:spoken 12s forwards}
+#chat input{background:var(--glass);box-shadow:var(--shade)}
+@keyframes spoken{85%{opacity:1}to{opacity:0}}
+.touch #chat{top:calc(var(--t) + 150px);bottom:auto}
+@media(orientation:portrait){.touch #chat{top:calc(var(--t) + 210px);width:62vw}}
+@media(min-width:1000px) and (min-height:700px){
+ #toCompany{display:none!important}
+ #map #company{display:flex!important;flex-direction:column;left:var(--l);right:auto;bottom:calc(var(--b) + 58px + var(--gap));max-height:calc(100dvh - var(--t) - var(--b) - 58px - 230px - 2*var(--gap));overflow:hidden}
+ #map #company:empty{display:none!important}
+ #map #talk{flex:0 1 auto;min-height:60px;max-height:none}
+ #map #company>:not(#talk){flex:none}
+ #map:not([open]) #company{transform:translateX(calc(-100% - var(--l) - 20px))}
+}

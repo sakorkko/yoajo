@@ -1,15 +1,16 @@
 import './online.css'
 import {pickWeather,pickedWeather,weatherNow} from './atmosphere.js'
 import {setTime,time} from './daytime.js'
-import {put,t,type Key} from './i18n.js'
-import {others,type Stage} from './others.js'
+import {apply,put,t,type Key} from './i18n.js'
+import {others,tint,type Stage} from './others.js'
 import {ownPlate} from './plate.js'
-import {CLOSED,RATE,SIZE,TIMES,VERSION,cleanName,isCode,randomCode,readNews,readPose,writePose,type Ask,type News,type Pose,type RIDES,type World} from './server/protocol.js'
+import {CLOSED,NAME,RATE,SIZE,TALK,TIMES,VERSION,cleanName,cleanTalk,isCode,randomCode,readNews,readPose,writePose,type Ask,type News,type Pose,type RIDES,type World} from './server/protocol.js'
 import type {RideName} from './rides.js'
 import {setThick,thick,winter} from './season.js'
+import {showWeather} from './ui.js'
 
-// Driving together: a room that one comes into by its link, the connection to its server and the few things in the menu. main.ts loads it only if
-// there is a server and it answers. The game goes on whatever the net does.
+// Playing online: everybody who is there drives in the same world. One is offline until one goes in under a name. This has the connection to the
+// server, the list of players and the chat. main.ts loads it only if there is a server and it answers. The game goes on whatever the net does.
 
 type Same<A,B>=[A] extends [B]?[B] extends [A]?true:never:never
 const everyRide:Same<RideName,typeof RIDES[number]>=true
@@ -18,48 +19,99 @@ void everyRide
 type Game=Stage&{
   /** The player's own ride as it is in the picture now. */
   me():Omit<Pose,'t'>
+  /** Whether nothing lies over the game. */
+  playing():boolean
   setSeason(winter:boolean):void
   /** Draws the maps anew for another time of day. */
   repicture():void
   film(seconds:number):void
 }
-const words:Partial<Record<number,Key>>={[CLOSED.reload]:'oldPage',[CLOSED.full]:'roomFull',[CLOSED.crowded]:'crowded',[CLOSED.misused]:'shutOut',[CLOSED.replaced]:'shutOut'}
+const words:Partial<Record<number,Key>>={[CLOSED.reload]:'oldPage',[CLOSED.full]:'gameFull',[CLOSED.misused]:'shutOut',[CLOSED.replaced]:'shutOut'}
 /** Milliseconds between the poses of a ride that stands, which only say that somebody is there. */
 const REST=5e3
-function make<K extends 'div'|'button'|'input'|'ul'|'li'|'p'>(name:K,own:Partial<HTMLElementTagNameMap[K]>={}){
+/** Lines of the chat that the menu keeps. */
+const KEPT=60
+function make<K extends 'div'|'button'|'input'|'ul'|'li'|'p'|'b'|'form'>(name:K,own:Partial<HTMLElementTagNameMap[K]>={}){
   const element=document.createElement(name)
   Object.assign(element,own)
   return element
 }
+/** A field for one line of text, which `done` gets when it is sent. */
+function field(name:Key,maxLength:number,done:(text:string)=>void){
+  const form=make('form'),input=make('input',{maxLength,autocomplete:'off',spellcheck:false,enterKeyHint:'send'})
+  input.dataset.i18nAria=input.dataset.i18nPlaceholder=name
+  form.append(input);apply(form)
+  form.onsubmit=e=>{e.preventDefault();done(input.value)}
+  // Its letters are no shortcuts, nor is a key that was held down for the car. Letting go of that one goes through to the car.
+  input.onkeydown=e=>{e.stopPropagation();if(e.repeat&&e.key.length===1)e.preventDefault()}
+  return {form,input}
+}
 
 export function online(server:string,game:Game){
   const company=others(game)
-  let room:string|undefined,key='',socket:WebSocket|undefined,id=0,mine=false,tries=0,again=0,shared='',status:Key|undefined
+  // `key` is there while one is online, or trying to be.
+  let key:string|undefined,socket:WebSocket|undefined,id=0,name='',tries=0,again=0,shared='',status:Key|undefined,asking=false
 
-  const box=make('div',{id:'company'}),invite=make('button',{id:'together'}),leaves=make('button'),nick=make('input',{maxLength:16,autocomplete:'off',spellcheck:false,value:localStorage.getItem('yoajo.nickname')??''}),list=make('ul'),note=make('p')
-  put(leaves,'leaveRoom')
-  box.append(invite,leaves,nick,list,note)
-  document.querySelector('#map .go')!.append(box)
+  const box=document.querySelector('#company')!,tab=document.querySelector<HTMLElement>('#toCompany')!,start=make('button',{id:'together'}),leaves=make('button',{id:'leave'}),list=make('ul',{id:'players'}),log=make('ul',{id:'talk'}),note=make('p')
+  const login=field('nickname',NAME,text=>{
+    login.input.value=text=cleanName(text)
+    if(!text)return
+    localStorage.setItem('yoajo.nickname',text)
+    enter(randomCode())
+  }),join=make('button'),talk=field('sayIt',TALK,text=>{speak(text);talk.input.value=''})
+  login.input.value=localStorage.getItem('yoajo.nickname')??''
+  login.form.append(join)
+  put(start,'together');put(join,'goOnline');put(leaves,'leaveOnline')
+  box.append(start,login.form,note,list,log,talk.form,leaves)
+  tab.hidden=false
+  start.onclick=()=>{asking=true;refresh();login.input.focus()}
   function refresh(){
-    box.classList.toggle('in',!!room)
-    leaves.hidden=nick.hidden=!room
-    list.hidden=!id;note.hidden=!status
+    start.hidden=!!key||asking;login.form.hidden=!!key||!asking
+    leaves.hidden=!key
+    list.hidden=log.hidden=talk.form.hidden=!id
+    note.hidden=!status
     if(status)put(note,status)
-    put(invite,room?'copyLink':'together')
-    nick.placeholder=nick.ariaLabel=t('nickname')
-    const everyone=[...[...company.players].map(([id,{name}])=>({id,name,me:false})),{id,name:nick.value,me:true}].sort((a,b)=>a.id-b.id)
-    list.replaceChildren(...everyone.map(({id,name,me})=>make('li',{textContent:cleanName(name)||t('driver',id),className:me?'me':''})))
-    // The world is the maker's to change.
-    for(const name of ['season','daytime','moreSnow'])for(const input of document.querySelectorAll<HTMLInputElement>(`#${name} input`))input.disabled=!!id&&!mine
-    document.querySelector<HTMLSelectElement>('#weather')!.disabled=!!id&&!mine
+    const rows=[...company.players].map(([id,{name}])=>({id,name}))
+    list.replaceChildren(...[...id?[{id,name:t('you',name)}]:[],...rows].map(({id,name})=>{
+      const row=make('li',{textContent:name})
+      row.style.setProperty('--tint',tint(id))
+      return row
+    }))
+    tab.querySelector('b')!.textContent=id?String(rows.length+1):''
+  }
+
+  // The chat, in the menu with all that was said and over the game with the latest lines, which fade.
+  const said=make('ul'),reply=field('sayIt',TALK,text=>{speak(text);reply.input.blur()}),over=make('div',{id:'chat'})
+  reply.form.hidden=true
+  over.append(said,reply.form);document.querySelector('#hud')!.append(over)
+  reply.input.addEventListener('keydown',e=>{if(e.code==='Escape')reply.input.blur()})
+  reply.input.onblur=()=>{reply.input.value='';reply.form.hidden=true}
+  addEventListener('keydown',e=>{
+    if(e.code!=='Enter'||e.repeat||!id||!game.playing())return
+    e.preventDefault();reply.form.hidden=false;reply.input.focus()
+  })
+  function speak(text:string){text=cleanTalk(text);if(text)say({is:'chat',text})}
+  /** Adds what the player `by` said, or without `text` that they came or left. */
+  function line(by:number,who:string,text?:string,left=false){
+    const row=()=>{
+      const li=make('li')
+      if(text===undefined){li.className='notice';li.textContent=t(left?'leftGame':'joinedGame',who)}
+      else{const b=make('b',{textContent:who});b.style.color=tint(by);li.append(b,' '+text)}
+      return li
+    }
+    const fades=row()
+    fades.onanimationend=()=>fades.remove()
+    said.append(fades);while(said.children.length>6)said.firstChild!.remove()
+    log.append(row());while(log.children.length>KEPT)log.firstChild!.remove()
+    log.scrollTop=log.scrollHeight
   }
 
   const world=():World=>({winter,deep:thick>1,time,weather:weatherNow()})
-  // What a guest had before the room's, with no weather if it changes by itself.
+  // What the player had before, with no weather if it changes by itself.
   type Own=Omit<World,'weather'>&{weather:World['weather']|null}
   let own:Own|undefined
   function setWorld(to:Own){
-    // The room's is not what the player chose for their own drives.
+    // The others' world is not what the player chose for their own drives.
     const kept=['season','time','weather','snow'].map(name=>['yoajo.'+name,localStorage.getItem('yoajo.'+name)] as const)
     game.film(4)
     if(to.winter!==winter)game.setSeason(to.winter)
@@ -71,19 +123,31 @@ export function online(server:string,game:Game){
     tick('season',+!to.winter);tick('daytime',TIMES.indexOf(to.time))
     document.querySelector<HTMLInputElement>('#moreSnow input')!.checked=to.deep
     document.querySelector<HTMLSelectElement>('#weather')!.value=to.weather??''
+    showWeather()
   }
 
   const say=(ask:Ask)=>socket?.send(JSON.stringify(ask))
-  const hello=()=>say({is:'hello',name:nick.value,plate:ownPlate,key,world:world()})
+  const hello=()=>say({is:'hello',name,plate:ownPlate,key:key!,world:world()})
+  function share(to:World){
+    if(JSON.stringify(to)!==JSON.stringify(world()))setWorld(to)
+    shared=JSON.stringify(world())
+  }
   function hear(news:News){
-    if(news.is==='leave')company.leave(news.id)
-    else if(news.is==='join')company.join({...news,name:news.name||t('driver',news.id)})
-    else if(news.is==='world')setWorld(news.world)
+    if(news.is==='world'){share(news.world);return}
+    if(news.is==='chat'){
+      const who=news.id===id?name:company.players.get(news.id)?.name
+      if(who)line(news.id,who,news.text)
+      return
+    }
+    if(news.is==='leave'){
+      const who=company.players.get(news.id)?.name
+      company.leave(news.id)
+      if(who)line(news.id,who,undefined,true)
+    }else if(news.is==='join'){company.join(news);line(news.id,news.name)}
     else{
-      ({id,mine}=news);tries=0;status=undefined
-      if(!mine){own??={...world(),weather:pickedWeather()};setWorld(news.world)}
-      shared=JSON.stringify(news.world)
-      for(const player of news.players)company.join({...player,name:player.name||t('driver',player.id)})
+      id=news.id;tries=0;status=undefined
+      own??={...world(),weather:pickedWeather()};share(news.world)
+      news.players.forEach(company.join)
     }
     refresh()
   }
@@ -96,7 +160,7 @@ export function online(server:string,game:Game){
   function connect(){
     clearTimeout(again)
     hangUp()
-    const line=socket=new WebSocket(`${server.replace(/^http/,'ws')}/room/${room}?v=${VERSION}`)
+    const line=socket=new WebSocket(`${server.replace(/^http/,'ws')}/?v=${VERSION}`)
     line.binaryType='arraybuffer'
     line.onopen=hello
     line.onmessage=({data}:MessageEvent<string|ArrayBuffer>)=>{
@@ -109,44 +173,27 @@ export function online(server:string,game:Game){
   function lost(final?:Key){
     hangUp()
     status=final??'retrying'
+    if(final){key=undefined;sessionStorage.removeItem('yoajo.online')}
     // Waits longer each time, and not as long as the others, who may have lost it at the same moment.
     if(!final)again=window.setTimeout(connect,Math.min(30,2**tries++)*(750+500*Math.random()))
     refresh()
   }
-  function enter(code:string){
-    room=code
-    const kept=JSON.parse(sessionStorage.getItem('yoajo.room')??'null') as {room:string,key:string}|null
-    key=kept?.room===code?kept.key:randomCode()
-    sessionStorage.setItem('yoajo.room',JSON.stringify({room,key}))
-    address(code);status='connecting';tries=0
+  function enter(as:string){
+    key=as;name=login.input.value;asking=false
+    // Loading the page anew keeps one online, in the same seat.
+    sessionStorage.setItem('yoajo.online',key)
+    status='connecting';tries=0
     connect();refresh()
   }
-  function address(code?:string){
-    const url=new URL(location.href)
-    if(code)url.searchParams.set('room',code);else url.searchParams.delete('room')
-    history.replaceState(null,'',url)
-  }
-
-  invite.onclick=async()=>{
-    if(!room)enter(randomCode())
-    // A link closed for good is tried once more by whoever asks for it.
-    else if(!socket&&status!=='retrying')enter(room)
-    const url=`${location.origin}${location.pathname}?room=${room}`
-    if(matchMedia('(pointer:coarse)').matches&&navigator.share){navigator.share({url}).catch(()=>{});return}
-    // Without leave to copy it is still in the address bar.
-    await navigator.clipboard.writeText(url).then(()=>{put(invite,'linkCopied');setTimeout(refresh,2e3)},()=>{})
-  }
   leaves.onclick=()=>{
-    clearTimeout(again);hangUp();room=status=undefined;sessionStorage.removeItem('yoajo.room');address()
+    clearTimeout(again);hangUp();key=status=undefined;sessionStorage.removeItem('yoajo.online')
+    log.replaceChildren();said.replaceChildren()
     if(own)setWorld(own)
     own=undefined
     refresh()
   }
-  nick.onchange=()=>{nick.value=cleanName(nick.value);localStorage.setItem('yoajo.nickname',nick.value);if(id)hello();refresh()}
-  // The letters of a name are no shortcuts.
-  nick.onkeydown=nick.onkeyup=e=>{e.stopPropagation();if(e.code==='Enter')nick.blur()}
   addEventListener('offline',()=>{if(socket)lost()})
-  addEventListener('online',()=>{if(status==='retrying'&&room)connect()})
+  addEventListener('online',()=>{if(status==='retrying')connect()})
 
   // How long the server takes to answer, beside the frame rate. The least of three, since an answer may have to wait for a frame.
   const ping=document.querySelector<HTMLElement>('#ping')!,waits:number[]=[]
@@ -176,17 +223,17 @@ export function online(server:string,game:Game){
     // In a tab out of sight no frames are drawn.
     const now=performance.now()
     if(now-before>1e3)send(now,now)
-    if(!id||!mine)return
+    if(!id)return
     const is=world(),text=JSON.stringify(is)
     if(text!==shared){shared=text;own=undefined;say({is:'world',world:is})}
   },1e3)
 
   refresh()
-  const asked=new URLSearchParams(location.search).get('room')
-  if(isCode(asked))enter(asked)
+  const kept=sessionStorage.getItem('yoajo.online')
+  if(isCode(kept)&&login.input.value)enter(kept)
   return {
     /** Where the others are, for the maps. */
-    get places(){return company.players.values()},
+    get places(){return [...company.players.values()].filter(p=>p.placed)},
     /** To be called before each frame is made: what the player's ride did in the last one goes out, and the others are put where they are by now. Says ten times a second whether anybody is there. */
     frame(dt:number,now:number){
       const turn=now>=due

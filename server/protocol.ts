@@ -1,16 +1,16 @@
-// What the pages in one room and the server beside this file say to each other. Both import this file, so it knows neither the page nor three.js.
+// What the pages that play together and the server beside this file say to each other. Both import this file, so it knows neither the page nor three.js.
 // Poses are bytes and all else is JSON. Whoever reads a message checks it here first: nothing that comes from another player is trusted.
 
 /** Goes up with every change that an older page or server would read wrong. A page of another version is told to reload. */
-export const VERSION=2
-/** Players in a room, and poses that each sends in a second. */
+export const VERSION=3
+/** Players at once, and poses that each sends in a second. */
 export const SEATS=8,RATE=10
 
 /** The rides by their number in a pose: add new ones to the end. online.ts holds the list to `RideName`. */
 export const RIDES=['coupe','w124','felicia','trike','bus','heli','skidoo','lynx','potkuri','tractor','parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup','parked-snowmobile','worksled'] as const
 export const TIMES=['night','evening','day'] as const
 export const WEATHERS=['clear','breeze','rain','storm','mist','snow','blizzard','fog'] as const
-/** The world that a room shares, as whoever made the room has it. `deep` is three times the snow. */
+/** The world that all share. `deep` is three times the snow. */
 export type World={winter:boolean,deep:boolean,time:typeof TIMES[number],weather:typeof WEATHERS[number]}
 
 const FLAGS=['mounted','brake','gas','hand','shift','horn','aloft','broken'] as const
@@ -55,23 +55,27 @@ export function readPose(bytes:Uint8Array):Pose|undefined{
 
 /** Another player, as the server tells of them: their nickname, and the number plate of their cars. */
 export type Player={id:number,name:string,plate:string}
-/** What a page asks: to come in, or under a new name if it is in, and, if it made the room, to change the world. `key` is the page's own secret, by which it gets its place back. */
-export type Ask={is:'hello',name:string,plate:string,key:string,world:World}|{is:'world',world:World}
-/** What the server tells: who is there and which world it is to the one who came in, and to all what changes. `mine` is whether one may change the world. */
-export type News={is:'welcome',id:number,mine:boolean,world:World,players:Player[]}|({is:'join'}&Player)|{is:'leave',id:number}|{is:'world',world:World}
+/** What a page asks: to come in, to change the world for all, and to say something. `key` is the page's own secret, by which it gets its place back. */
+export type Ask={is:'hello',name:string,plate:string,key:string,world:World}|{is:'world',world:World}|{is:'chat',text:string}
+/** What the server tells: who is there and which world it is to the one who came in, and to all what changes and what is said. */
+export type News={is:'welcome',id:number,world:World,players:Player[]}|({is:'join'}&Player)|{is:'leave',id:number}|{is:'world',world:World}|{is:'chat',id:number,text:string}
 /** No message in JSON is longer. */
 export const LONGEST=1000
 
 /** Why the server closes a connection for good. After any other reason a page tries again. */
-export const CLOSED={reload:4001,full:4002,crowded:4003,misused:4004,replaced:4005} as const
+export const CLOSED={reload:4001,full:4002,misused:4004,replaced:4005} as const
 
 // 32 letters and digits that are hard to mix up; ten of them make 50 bits.
 const LETTERS='abcdefghijkmnpqrstuvwxyz23456789'
 export const randomCode=(length=10)=>Array.from(crypto.getRandomValues(new Uint8Array(length)),byte=>LETTERS[byte&31]).join('')
 export const isCode=(code:unknown):code is string=>typeof code==='string'&&/^[a-km-np-z2-9]{10}$/.test(code)
 
-/** A nickname as it may be shown: one line of at most 16 characters, with no control or combining ones. */
-export const cleanName=(name:string)=>[...name.normalize('NFC').replace(/[\p{Z}\s]+/gu,' ').replace(/[\p{C}\p{M}]/gu,'').trim()].slice(0,16).join('').trim()
+// What a player wrote as it may be shown: one line, with no control or combining characters.
+const clean=(text:string,most:number)=>[...text.normalize('NFC').replace(/[^\P{C}\s]|\p{M}/gu,'').replace(/[\p{Z}\s]+/gu,' ').trim()].slice(0,most).join('').trim()
+/** Characters in a name, and in what one says at once. */
+export const NAME=16,TALK=120
+export const cleanName=(name:string)=>clean(name,NAME)
+export const cleanTalk=(text:string)=>clean(text,TALK)
 
 /** A number plate, such as HÖK-123. */
 const isPlate=(plate:unknown):plate is string=>typeof plate==='string'&&/^[A-ZÅÄÖ]{2,3}-\d{1,3}$/.test(plate)
@@ -89,13 +93,16 @@ function readWorld(value:unknown):World|undefined{
   return typeof winter==='boolean'&&typeof deep==='boolean'&&time&&weather?{winter,deep,time,weather}:undefined
 }
 function readPlayer(value:unknown):Player|undefined{
-  return isObject(value)&&isId(value.id)&&typeof value.name==='string'&&isPlate(value.plate)?{id:value.id,name:cleanName(value.name),plate:value.plate}:undefined
+  const name=isObject(value)&&typeof value.name==='string'&&cleanName(value.name)
+  return isObject(value)&&isId(value.id)&&name&&isPlate(value.plate)?{id:value.id,name,plate:value.plate}:undefined
 }
 export function readAsk(text:string):Ask|undefined{
   const ask=parse(text),world=readWorld(ask?.world)
+  if(ask?.is==='chat'&&typeof ask.text==='string'){const text=cleanTalk(ask.text);return text?{is:'chat',text}:undefined}
   if(!ask||!world)return
   if(ask.is==='world')return {is:'world',world}
-  if(ask.is==='hello'&&typeof ask.name==='string'&&isPlate(ask.plate)&&isCode(ask.key))return {is:'hello',name:cleanName(ask.name),plate:ask.plate,key:ask.key,world}
+  const name=typeof ask.name==='string'&&cleanName(ask.name)
+  if(ask.is==='hello'&&name&&isPlate(ask.plate)&&isCode(ask.key))return {is:'hello',name,plate:ask.plate,key:ask.key,world}
 }
 export function readNews(text:string):News|undefined{
   const news=parse(text)
@@ -103,7 +110,8 @@ export function readNews(text:string):News|undefined{
   const world=readWorld(news.world),player=readPlayer(news)
   if(news.is==='world'&&world)return {is:'world',world}
   if(news.is==='leave'&&isId(news.id))return {is:'leave',id:news.id}
+  if(news.is==='chat'&&isId(news.id)&&typeof news.text==='string')return {is:'chat',id:news.id,text:cleanTalk(news.text)}
   if(news.is==='join'&&player)return {is:'join',...player}
   if(news.is==='welcome'&&world&&isId(news.id)&&Array.isArray(news.players))
-    return {is:'welcome',id:news.id,mine:news.mine===true,world,players:news.players.map(readPlayer).filter(p=>!!p)}
+    return {is:'welcome',id:news.id,world,players:news.players.map(readPlayer).filter(p=>!!p)}
 }

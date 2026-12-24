@@ -14,8 +14,6 @@ function handOver(mesh:T.Mesh,children:T.Mesh[]){
   }
   mesh.add(...children);mesh.layers.disableAll()
 }
-// The squares that `split` cut: the ground, roads and water of the whole town.
-const squares=new WeakSet<T.Mesh>()
 const cellOf=(x:number,z:number)=>Math.floor(x/300)*1024+Math.floor(z/300)
 // Replaces what a mesh draws with children of at most a 300 m square each, on the same vertices, so the camera can cull them.
 function split(mesh:T.Mesh){
@@ -32,9 +30,7 @@ function split(mesh:T.Mesh){
     part.attributes=geometry.attributes
     part.setIndex(idx)
     part.boundingBox=box;part.boundingSphere=box.getBoundingSphere(new T.Sphere())
-    const square=new T.Mesh(part,mesh.material)
-    squares.add(square)
-    return square
+    return new T.Mesh(part,mesh.material)
   }))
 }
 // The same for instances, which stay where they are for good.
@@ -108,7 +104,7 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
   // A mesh goes to the GPU the first time it is drawn. The frame it is attached in draws it even out of view, or a turn
   // of the camera would send a whole wood at once. The nearest go first.
   let x=Infinity,z=0,fresh:T.Mesh[]=[],waiting:{mesh:T.Mesh,parent:T.Object3D}[]=[]
-  // The squares share their vertices, which go to the GPU but once.
+  // The squares and the town's tiles share their vertices, which go to the GPU but once.
   const sent=new WeakSet<ArrayBufferView>()
   const weight=({geometry:g}:T.Mesh)=>{
     let sum=0
@@ -141,7 +137,8 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
     if(moved||built){
       const near=still.filter(s=>away(s)<reach+slack),wanted=new Set(near)
       for(const s of still)if(s.mesh.parent&&!wanted.has(s))s.parent.remove(s.mesh)
-      waiting=near.filter(s=>!s.mesh.parent).sort((a,b)=>+squares.has(b.mesh)-+squares.has(a.mesh)||away(a)-away(b))
+      // The ground is what casts no shadow.
+      waiting=near.filter(s=>!s.mesh.parent).sort((a,b)=>+a.mesh.castShadow-+b.mesh.castShadow||away(a)-away(b))
     }
     let n=0
     for(let load=0;n<waiting.length&&load<most;n++){

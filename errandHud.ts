@@ -33,7 +33,7 @@ type Page={
   toWinter():void
   /** The eggs in the basket of the ride one has. */
   eggs():RideModel['eggs']
-  /** Switches traffic on, whatever the player has chosen, with a car to follow just short of a place. */
+  /** Switches traffic on, whatever the player has chosen, with a car to follow that passes a place as the countdown ends. */
   tail(x:number,z:number):Tail
 }
 const RING=3.6,LATE:Partial<Record<Errand['id'],Key>>={errand1:'errand1:late',errand7:'errand7:late'}
@@ -179,8 +179,6 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:Models['lahja'],pag
     start,quit,target,
     /** Whether a run counts down or is on, when nothing may get in its way. */
     get busy(){return busy()},
-    /** The town's traffic waits at the start with a car to be followed. */
-    get frozen(){return !!tail&&state==='counting'},
     /** The open errand's start, for the maps. */
     get dot(){const next=busy()?undefined:open();return next&&{x:next.start[0],z:next.start[1]}},
     /** The open errand's name, for the street line, when one is near its ring. */
@@ -214,12 +212,10 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:Models['lahja'],pag
       if(end){finish(run,end);return}
       panel.aim(v,cam,at)
       panel.bar.hidden=!tail;panel.bar.style.setProperty('--left',run.bar.toFixed(3))
-      // Only what has to be reached is marked in the world: the next halt or the goal, or the car to follow.
+      // Only what has to be reached is marked in the world: the next halt or the goal. The traffic marks the car to follow.
       const stop=run.errand.points?undefined:run.errand.stops[due(run)]
-      goal.group.visible=!!tail||!!stop
-      for(const sheet of beam.sheets)sheet.visible=!tail
-      if(tail)goal.group.position.copy(tail.car.mesh.position)
-      else if(stop)stand(goal.group,stop[0],stop[1],Math.hypot(stop[0]-v.pos.x,stop[1]-v.pos.z)<150)
+      goal.group.visible=!!stop
+      if(stop)stand(goal.group,stop[0],stop[1],Math.hypot(stop[0]-v.pos.x,stop[1]-v.pos.z)<150)
       goal.material.opacity=.7+.3*Math.sin(pulse*5);beam.material.opacity=.48+.2*Math.sin(pulse*4)
     },
   }

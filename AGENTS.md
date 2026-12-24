@@ -98,6 +98,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 - `drift.ts` scores slides without the page. `driftHud.ts` shows the score beside the car, keeps each season's best and is off in trials.
 - `network.ts` holds the lanes traffic drives, its trips and their gaps, and `stops`, the points where it must wait. `traffic.ts` drives and draws every vehicle, in town and out.
+- `errandPlaces.ts` holds the errands' starts, ways, clocks and targets. `errandPlaces.test.ts` drives them with the real physics, so measure a clock again there after a change to handling or to a road on the way. `tail(x, z)` of `traffic.ts` lays the town's loop out anew for errand 5, and `end` lets it slow down again.
 - `train.ts` moves the trains without a scene. Its `crossings` says which level crossings are closed, and it tells the traffic through `stops`. `trainModel.ts` draws the trains and barriers, and `trainSound.ts` makes their sound.
 - Every vehicle standing in the town can be driven. The module that draws it states a `Spot` (`parked.ts`), and adds to its `drawn` what hides that copy; `placement.ts` lists it in `vehicles`. A `Parked` is that vehicle, or a garage ride, wherever it stands: `take`, `leave` and `putBack` move it, its obstacle and the town's copy together. `current` in `main.ts` is the one the player has.
 - Only a `GarageName` has a button in the garage and is remembered as the player's own ride. Vehicles from the town are back in their places after a reload, or once the garage gives another ride.
@@ -143,7 +144,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Errands
 
-- `errands.ts` holds the rules of the errands without the page: `begin` a run, then `step` it with what is `Seen` in a frame. `errandPlaces.ts` is only data: where each starts, its stops and its clock.
+- `errands.ts` holds the rules of the errands without the page: `begin` a run, then `step` it with what is `Seen` in a frame. `errandPlaces.ts` says where and by what clock.
 - `errandHud.ts` runs them in the game: the ring, the panel, the marks and the menu's button. What it needs done to the player's ride goes through the `Page` that `main.ts` gives it.
 - `runPanel.ts` alone owns the panel `#trial` and the countdown. A time trial or an errand calls `take`, which ends the other's run.
 - `v.crash` lasts one frame: `main.ts` clears it once the model has read it.

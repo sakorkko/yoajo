@@ -993,9 +993,9 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
       if(written.some(([l,t,r,b])=>x<r&&right>l&&top<b&&z>t))return
       written.push([x,top,right,z]);c.strokeText(name,x,z);c.fillText(name,x,z)
     }
-    if(!high)for(const [name,x,z] of [[t('keskustieBridge'),1078,-130],[t('kemijokiBridge'),475,158],[t('churches'),798,51],['K-Market',1151,-465],['Sale',1270,-774],['Kunnantalo',1150,-393],['Veljekset Vaara',1963,-337]] as const){
-      c.fillStyle='#ff5191';c.beginPath();c.arc(x,z,6/scale,0,Math.PI*2);c.stroke();c.fill()
-      c.fillStyle='#ffafcd';write(name,14,x+11/scale,z+5/scale)
+    if(!high){
+      c.fillStyle='#ff5191';c.beginPath();c.arc(1150,-393,6/scale,0,Math.PI*2);c.stroke();c.fill()
+      c.fillStyle='#ffafcd';write(t('townHall'),14,1150+11/scale,-393+5/scale)
     }
     c.fillStyle='white'
     for(const [name,x,z] of high?fellNames:labels)write(name,16,x,z)
@@ -1363,7 +1363,7 @@ function render(dt:number){
       for(let t=dt;t>0;t-=1/120){
         const step=Math.min(t,1/120)
         travelled+=drive(step,input)
-        if(asleep||errand.frozen)continue
+        if(asleep)continue
         drivers.step(step,v,nearest,undefined,out,left)
         herd.step(step,v,nearest)
       }

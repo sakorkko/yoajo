@@ -10,7 +10,6 @@ export type Look=[string,'brick'|'siding'|'plaster',number,number,number,number,
 /** Real looks of houses seen in Street View, by building id in town.json. Every other building gets an invented one. */
 export const houses:Record<number,Look>={
   // Jurvantie
-  137:['home','brick',0x8c4a3c,0x3c3e42,0xe6e4de,2.8,.35],
   155:['home','siding',0x84403a,0x4a4c50,0xe6e2da,2.8,.4],
   157:['home','siding',0x8a342c,0x33363a,0xf0ece2,2.8,.35],
   156:['home','brick',0xc4a67e,0x40444a,0xeeeae0,2.8,.2], // walls guessed
@@ -156,7 +155,6 @@ export const houses:Record<number,Look>={
   145:['home','siding',0xbfc8cc,0x3c4046,0xf1f2f0,2.8,.24], // walls guessed
   146:['home','brick',0xc6a87c,0x75797e,0xebe5d8,2.8,.14], // walls guessed
   // Seitasaarentie
-  202:['shed','siding',0x96683c,0x3b3e43,0xeeece4,2.6,.22],
   201:['shed','siding',0x8c5f3d,0x3b3f45,0xeeece4,2.6,.24], // walls guessed
   139:['home','siding',0x875440,0x4c5156,0xeae5d8,2.8,.28],
   200:['shed','siding',0x933b33,0x5b6065,0xf0ece2,2.5,.25], // walls guessed

@@ -287,7 +287,7 @@ const parked=(width:number,length:number,tall:number,height:number,own:Partial<R
 /** The rides in the garage, each with a button of its name in index.html. */
 export type GarageName='coupe'|'w124'|'felicia'|'trike'|'bus'|'heli'|'skidoo'|'lynx'|'potkuri'|'tractor'|'worksled'
 /** Vehicles found in the town, by their models. The tractor is one too. */
-export type CarName='parked-car'|'car-estate'|'car-saloon'|'car-suv'|'car-van'|'car-pickup'
+export type CarName='parked-car'|'car-estate'|'car-saloon'|'car-suv'|'car-van'|'car-pickup'|'car-model3'|'car-jimny'|'car-bora'
 export type RideName=GarageName|CarName|'parked-snowmobile'
 export const rides:Record<RideName,Ride>={
   // 250 km/h, on five gears.
@@ -349,6 +349,10 @@ export const rides:Record<RideName,Ride>={
   'car-suv':parked(1.9,4.58,1.67,2.1,{voice:'suv',step:offroad,gears:[28,5],pro:specs.heavy}),
   'car-van':parked(1.94,4.9,1.98,2.4,{voice:'van',step:motorised(heavy,.66),gears:[28,5],pro:specs.heavy}),
   'car-pickup':parked(1.9,5.44,1.85,2.2,{voice:'van',step:offroad,gears:[28,5],pro:specs.heavy}),
+  // Electric: one gear, and no revs while it stands.
+  'car-model3':parked(1.85,4.69,1.44,1.8,{voice:'electric',step:motorised({...saloon,push:11,fade:.07,air:.0017},.76),gears:[225,1],pro:specs.model3,engine:(v,{gas})=>({rpm:Math.min(1,kmh(v)/225),gear:1,label:v.speed<0?'R':'D',throttle:gas})}),
+  'car-jimny':parked(1.6,3.68,1.68,2.1,{voice:'felicia',step:motorised({...heavy,hw:.68,front:1.12,rough:.4},.66),gears:[28,5],pro:specs.jimny}),
+  'car-bora':parked(1.74,4.38,1.45,1.8),
   'parked-snowmobile':workSled,
   worksled:workSled,
 }

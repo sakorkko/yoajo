@@ -3,11 +3,15 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.12'
+export const latest='2026-12-25.13'
 const updates:Update[]=[
   {
     fi:['25.12. Kaikki tiet ja reitit','Avoimen alueen kaikki pikkutiet, metsäautotiet ja polut ovat nyt ajettavina Paakontiestä Louen kuntorataan','Talvella lumen halki kulkevat oikeat moottorikelkkareitit ja ladut. Kelkkareitin tuntee punaisista risteistä, ja reitit näkyvät myös kartalla'],
     en:['25 Dec: Every road and trail','Every small road, forest track and path in the open land is now there to drive, from Paakontie to the running track in Loue','In winter, real snowmobile and ski trails run through the snow. Red crosses mark the snowmobile trails, and the map shows them all'],
+  },
+  {
+    fi:['25.12. Kolme uutta autoa','Kylällä on pihassa Tesla Model 3, vanha Suzuki Jimny ja vuoden 1999 VW Bora, joihin pääsee kyytiin: kävele viereen ja paina F. Teslassa on sähkömoottori, joka vain ujeltaa','Seitasaarentien ja Jurvantien kulman piha on nyt kuin oikeasti: talo, autotalli, kota, pensasaidat ja iso paju'],
+    en:['25 Dec: Three more cars','A Tesla Model 3, an old Suzuki Jimny and a 1999 VW Bora stand in a yard in the village, and all can be driven: walk up and press F. The Tesla has an electric motor, which only whines','The yard on the corner of Seitasaarentie and Jurvantie is as it is in reality: the house, garage, grill hut, hedges and the big willow'],
   },
   {
     fi:['25.12. Taakse näkee','Pidä L pohjassa, niin katsot taakse. Peliohjaimessa paina oikeaa tikkua','Kuljettajan paikalta taustapeili näyttää, mitä takana oikeasti on'],

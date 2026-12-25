@@ -27,6 +27,7 @@ import {onRailway,railwaySolids} from './railway.js'
 import {groom,onPiste} from './pistes.js'
 import {breathe} from './pace.js'
 import {duckSolid,fishermanSolids} from './river.js'
+import {onPlot,plotCars,plotTrees,plotWalks} from './seitasaari.js'
 import {shovelled} from './snowpack.js'
 import {at,outlines} from './sideroads.js'
 import {cover,inside,obstacle,onWay,winterObstacle} from './surfaces.js'
@@ -52,7 +53,7 @@ const overTrack=({x,z,r}:{x:number,z:number,r:number})=>[[0,0],[.7,.7],[.7,-.7],
 export const trees:Tree[]=[]
 // No trunk stands on a road, nor so near a forest track that a car would graze it.
 const onRoad=(x:number,z:number)=>[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].some(([a,b])=>onWay(x+a,z+b))
-for(const tree of [...loadTrees(),...stripTrees().filter(({x,z})=>!inYard(x,z)&&!inBelts(x,z)),...farmTrees,...kuurnaTrees()]){
+for(const tree of [...loadTrees().filter(({x,z})=>!onPlot(x,z)),...plotTrees,...stripTrees().filter(({x,z})=>!inYard(x,z)&&!inBelts(x,z)),...farmTrees,...kuurnaTrees()]){
   const {x,z,h}=tree
   if((h<3||!underPowerLine(x,z))&&!onPiste(x,z)&&!(inside(x,z,-35)&&onRoad(x,z))&&(!inside(x,z)||cover(x,z)!=='solid')&&!overTrack(tree))trees.push(tree)
   await breathe()
@@ -83,7 +84,7 @@ export const power=placePower(),mailboxes=placeMailboxes()
 for(const {foot,yaw,kv} of power)for(const o of kv>100?[-4,4]:[0])obstacle(foot.x+Math.cos(yaw)*o,foot.z-Math.sin(yaw)*o,.4,.4,kv>100?21:9.6)
 for(const {solid} of mailboxes)obstacle(...solid)
 await breathe()
-export const bays=[...parkCars(nearest),islandCar]
+export const bays=[...parkCars(nearest),islandCar,...plotCars]
 
 await breathe()
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
@@ -131,7 +132,7 @@ for(const {matrix:{elements:e}} of yardProps)shovelled.push([e[12],e[14],1.3])
 for(const {foot} of mailboxes)shovelled.push([foot.x,foot.z,1.8])
 for(const [x,z,w,d] of [...paljuSolids,...churchSolids,...shelterSolids,...speedCameraSolids,vanSolid(policeVan)])shovelled.push([x,z,Math.max(w,d)/2+1])
 for(const line of graveWalks)line.slice(1).forEach(([u,w],i)=>shovelled.push([line[i][0],line[i][1],1,u,w]))
-shovelled.push(...ways)
+shovelled.push(...ways,...plotWalks)
 groom()
 // What no plough clears is driven, trodden or groomed: a track has two ruts in its snow.
 for(const {line:{profile:{half,snow,surface,rank}},rows} of outlines)if(snow!==undefined)for(let i=0;i+1<rows.length;i+=3){

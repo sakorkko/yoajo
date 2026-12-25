@@ -1,0 +1,73 @@
+# uses parts/car.sculta
+# A compact saloon of 1999: 4376 x 1735 x 1446 mm, wheelbase 2513, with a taut arched roof, a thick rear pillar and a short high boot.
+axles = [1310, -1203]
+_wells = wells(344, axles)
+_rows = [(2188, 60, -26), (1900, 18, -14), (1300, 0, 0), (300, 0, 4), (-1200, 0, 16), (-1800, 14, 22), (-2188, 56, 24)]
+_skin = sides(slab([(-2110, 330), (-1900, 215), (1980, 185), (2120, 215), (2172, 300), (2188, 420), (2188, 540), (2170, 600), (2140, 640), (2112, 720), (2060, 778), (1960, 822), (1650, 886), (1250, 942), (900, 972), (700, 984), (-1500, 1046), (-1700, 1068), (-2040, 1072), (-2086, 1058), (-2098, 1010), (-2122, 800), (-2140, 700), (-2182, 660), (-2188, 560), (-2178, 420)],
+  867, 260, 1450, 2188, 200, -1450, -2188, 640, 960, 18, 46), [(730, 150), (806, 195), (838, 250), (852, 400), (867, 560), (865, 690), (852, 800), (826, 890), (796, 940), (740, 1160)], 150, 1160, _rows)
+body = coat(_skin | cut(_wells) | cut(hole(710, -1440, 860, 260, 1200)))
+_canopy = sides(slab([(-1640, 960), (990, 880), (990, 930), (700, 1108), (470, 1245), (270, 1350), (150, 1394), (-20, 1428), (-260, 1446), (-560, 1440), (-820, 1412), (-1000, 1372), (-1140, 1316), (-1400, 1184), (-1600, 1080), (-1660, 1030)],
+  812, 260, -50, 990, 170, -800, -1660, 1120, 1446, 16, 40), [(812, 860), (806, 950), (774, 1050), (650, 1320), (606, 1384), (530, 1424), (390, 1452)], 860, 1452, [(1000, 14, 0), (300, 0, 0), (-500, 0, 0), (-1300, 26, 0), (-1660, 70, 0)])
+_door = [(790, 978), (500, 1160), (270, 1290), (90, 1346), (-250, 1364), (-620, 1350), (-860, 1304), (-1030, 1220), (-1140, 1110), (-1165, 1034), (-600, 1010)]
+_side = sideView(_door, -1200, 1200)
+_front = [(-715, 958), (715, 958), (560, 1374), (-560, 1374)]
+_screen = frontView(_front, 0, 1300)
+_rear = [(-600, 1100), (600, 1100), (490, 1366), (-490, 1366)]
+_back = frontView(_rear, -2100, -950)
+roof = coat(_canopy | cut(_side) | cut(_screen) | cut(_back) | cut(hole(710, -1440, 860, 260, 1000)) | cut(hole(620, -1400, 500, 900, 1112)))
+windows = windows(_canopy, 1388)
+tub = tub(710, -1440, 860, 260, 970)
+ceiling = ceiling(_canopy, 1384)
+dash = dash(700, [(870, 760), (870, 930), (580, 950), (470, 900), (440, 780), (560, 680)]) | intersect(extrude2d([(-700, 400), (700, 400), (690, 560), (560, 760), (380, 850), (0, 880), (-380, 850), (-560, 760), (-690, 560)], 600, 1000))
+chairs = chairs(360, -130, 540)
+bench = cloth(box(1300, 480, 160, at=(0, -830, 440)) | add(box(1300, 120, 560) | rot(-18, 0, 0) | move(0, -1120, 740)))
+shelf = trim(box(1280, 240, 20, at=(0, -1330, 1010)))
+steering = steering(-130, 540)
+driver = person(-130, 540)
+posts = posts(_canopy, _side, [-320, -960], 66)
+frames = sideFrame(_canopy, _door, _front, 20)
+frits = frit(_canopy, _front, 0, 1300, 28) | add(frit(_canopy, _rear, -2100, -950, 28))
+wipers = wiper(_canopy, -315, 1022, 610, 4, 0, 1400) | add(wiper(_canopy, 315, 1022, 480, 4, 0, 1400))
+cowl = cowl(_skin, 690, 880, 1000)
+handles = coat(handles(_skin, [(-210, 880), (-1000, 900)]))
+mirrors = coat(both(box(180, 100, 130) | bevel(all, 34, 1) | rot(0, 0, -10) | move(880, 660, 1030))) | add(trim(both(box(130, 56, 50, at=(800, 668, 988)))))
+gaps = dark(decal(_skin, slits([760, -310, -1080], 260, 1300, 8) | add(rails(690, 900, 2110, 940, 8)) | add(rails(650, -2120, -1560, 1100, 8)) | add(frontView([(-655, 716), (655, 716), (655, 708), (-655, 708)], -2400, -2000)), 3) | cut(_wells))
+# Dark strips on doors and bumpers, and all that is below the bumpers' painted band.
+strips = trim(decal(_skin, both(box(400, 9000, 44, at=(900, 0, 530))), 11) | add(decal(_skin, box(4000, 900, 44, at=[(0, 2150, 530), (0, -2150, 530)]), 11)) | cut(_wells))
+valances = trim(decal(_skin, box(1700, 700, 200, at=(0, -2150, 290)) | add(box(1500, 700, 50, at=(0, 2150, 205))), 8) | cut(_wells))
+skirts = skirts(_skin, _wells, -900, 1000, 232)
+underbody = under(790, -1580, 1720, 200, 740, 344, axles)
+
+# One lens on each side with a round lamp, a smaller one and the turn signal under it, and a slim grille between them.
+_lens = [(400, 716), (560, 730), (740, 752), (836, 760), (830, 690), (800, 612), (700, 588), (420, 590), (396, 640)]
+seats = seat(_skin, _lens, 1900, 2400)
+headlamps = lens(decal(_skin, both(frontView(_lens, 1870, 2400)), 7))
+bowls = reflector(decal(_skin, disc(62, 668, 672, 1700, 2400, 16) | add(disc(46, 510, 668, 1700, 2400, 14)), 11))
+headglow = headglow(decal(_skin, disc(50, 668, 672, 1700, 2400, 16), 15))
+corners = amber(decal(_skin, both(frontView([(770, 730), (826, 740), (820, 690), (800, 640), (770, 632)], 1860, 2400)), 10))
+_mouth = [(-376, 712), (376, 712), (372, 602), (340, 590), (-340, 590), (-372, 602)]
+grille = dark(decal(_skin, frontView(_mouth, 1900, 2400), 5))
+slats = trim(decal(_skin, box(730, 700, 13, at=[(0, 2150, 628), (0, 2150, 656), (0, 2150, 684)]), 11))
+grilleTrim = coat(surround(_skin, _mouth, 1900, 2400, 14, 9))
+intake = dark(decal(_skin, frontView([(-400, 420), (400, 420), (430, 270), (-430, 270)], 1900, 2400) | add(both(frontView([(470, 410), (720, 410), (720, 290), (490, 280)], 1700, 2400))), 6))
+fogLamps = lens(decal(_skin, disc(44, 610, 350, 1700, 2400, 12), 12))
+
+_tail = [(560, 950), (900, 966), (900, 700), (600, 700), (570, 760)]
+taillights = red(decal(_skin, both(frontView(_tail, -2400, -1930)), 8))
+tailglow = tailglow(decal(_skin, both(frontView([(610, 940), (790, 946), (790, 870), (600, 870)], -2400, -1950)), 13))
+turns = amber(decal(_skin, both(frontView([(590, 856), (900, 856), (900, 800), (586, 800)], -2400, -1930)), 12))
+reverse = reflector(decal(_skin, both(frontView([(590, 786), (700, 786), (700, 726), (606, 726)], -2400, -1950)), 12))
+recess = trim(decal(_skin, frontView([(-300, 880), (300, 880), (285, 726), (-285, 726)], -2400, -2000), 4))
+ledge = coat(decal(_skin, box(620, 700, 26, at=(0, -2100, 896)), 14))
+bootEdge = trim(decal(_skin, box(1080, 90, 14, at=(0, -2094, 1040)), 7))
+reflectors = bounce(_skin, 640, -2150, 440, 14)
+def small(y, z) = mat(box(500, 12, 106, at=(0, y, z)), "plate", color=(.5, .51, .52), roughness=.5) | add(trim(box(516, 10, 122, at=(0, y - y / abs(y) * 4, z))))
+plates = small(2200, 440) | add(small(-2134, 806))
+towball = trim(tube([(0, -1960, 290), (0, -2230, 290), (0, -2262, 330), (0, -2262, 380)], r=17, segs=6)) | add(chrome(sphere(27, segs=10, rings=6, at=(0, -2262, 400))))
+exhaust = chrome(cyl(23, 260, axis=y, segs=10, at=(-520, -1990, 246)))
+
+_wheel = tyre(317, 193, 195) | add(brake(193, 195)) | add(alloy(lip(193, 195))) | add(alloy(star(6, 193, 195, 26, 34, 56)))
+wheelFL = hub("wheel_fl", _wheel, -1, 757, 1310, 317)
+wheelFR = hub("wheel_fr", _wheel, 1, 757, 1310, 317)
+wheelRL = hub("wheel_rl", _wheel, -1, 747, -1203, 317)
+wheelRR = hub("wheel_rr", _wheel, 1, 747, -1203, 317)

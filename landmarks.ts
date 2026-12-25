@@ -397,6 +397,24 @@ const records={
       [7.25,29.15,2.7,3.5,2.6],[-2,-3,.12,.12,3.9],[-2.2,15.7,.9,3.1,1.11], // fuel shed, globe lamp and bike rack
     ],
   },
+  // Seitasaarentie 1: the brick house with its veranda, and the garage, whose model has all that stands in the yard. The rest is in seitasaari.ts.
+  'seitasaarentie-talo':{
+    at:['Seitasaarentie 1'],heights:[4.4],
+    lights:[{at:[10.6,5.6,2.1],color:0xffb45a,intensity:9,distance:9,decay:1.6},{at:[10.6,10.9,1.7],color:0xff9040,intensity:2.5,distance:6,decay:1.6}], // veranda, and the star in the window
+    solids:[[10.9,6.3,2.6,6.4,2.6]], // veranda
+  },
+  'seitasaarentie-piha':{
+    at:['Seitasaarentie 1, autotalli'],heights:[3.4],
+    lights:[{at:[1.8,6.2,2.1],color:0xfff0d0,intensity:7,distance:9,decay:1.7}], // behind the garage
+    solids:[
+      [9.4,-1,2.8,3.7,2.5],[4.6,6.2,3,.7,2.1], // shed, and the shelves behind the garage
+      [6.8,-19,3.9,3.9,3.5],[1.3,-21.7,2.1,1.9,2.2], // grill hut and small shed
+      [-11.3,6.3,1.4,1.4,.9],[-11.05,6.65,.16,.16,2],[-12.9,5.2,.6,.75,1.1],[-6.5,7.3,1.1,1.1,1.8], // well with its post, bin and windmill
+      [-.35,5.35,.5,.5,.6],[10.9,-6.6,.12,4.2,1.8], // crate and pole fence
+      [-15.6,-5.1,.4,.4,1.3],[-15.6,-8.3,.4,2.3,1.3], // mailboxes
+      [8.2,-4.6,.1,.1,1.1],[8.6,-10.5,.1,.1,1.4],[-14.9,-3.7,.1,.1,1.3], // lanterns and bird table
+    ],
+  },
   // The yard and the beach at the end of Kuurnantie; what stands loose there is in kuurna.ts.
   'kuurna-talo':{
     at:['Kuurnantie, talo'],heights:[5.9],

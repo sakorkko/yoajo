@@ -27,7 +27,7 @@ export const makes={
 export type TrailerName=keyof typeof makes
 export type Trailer=ReturnType<typeof trailer>
 /** How far behind their middle the vehicles that can tow have the ball. */
-export const balls:Partial<Record<RideName,number>>={w124:2.72,felicia:2,'car-estate':2.48,'car-suv':2.4,'car-van':2.56,'car-pickup':2.84,tractor:2.42}
+export const balls:Partial<Record<RideName,number>>={w124:2.72,felicia:2,'car-estate':2.48,'car-suv':2.4,'car-van':2.56,'car-pickup':2.84,'car-bora':2.26,tractor:2.42}
 const towers=new Map((Object.keys(balls) as (keyof typeof balls)[]).map(name=>[rides[name],{name,back:balls[name]!}]))
 /** Which vehicle this is, if it can tow, and where its ball is. */
 export const towerOf=({ride}:{ride:Ride})=>towers.get(ride)

@@ -9,6 +9,7 @@ import type {models as loaded} from './models.js'
 import {breathe} from './pace.js'
 import {instance,type Spot} from './parked.js'
 import {only} from './season.js'
+import {plotSleds} from './seitasaari.js'
 
 type Pt=[number,number]
 
@@ -100,8 +101,12 @@ export async function placeYardProps(ways:Way[]){
     add(model,r*scale,solid&&[solid[0]*scale,solid[1]*scale,solid[2]*scale],paint)
   }
 
+  plotSleds.forEach(({x,z,yaw},i)=>push('parked-snowmobile',x,z,yaw,1,1.5,sledPaints[i?1:3]))
+
   // Residential houses: roughly one in three gets one or two props along its walls or yard edge.
   for(const [kind,name,raw,id] of town.buildings){
+    // The modelled yard of Seitasaarentie 1 still takes its turn, so that all other yards keep their clutter.
+    if(name==='Seitasaarentie 1')rng()
     if(name)continue
     const look=houses[id]
     const pts=raw.filter(([x,z],k)=>k===0||x!==raw[k-1][0]||z!==raw[k-1][1])

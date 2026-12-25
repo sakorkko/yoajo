@@ -2,12 +2,12 @@
 // Poses are bytes and all else is JSON. Whoever reads a message checks it here first: nothing that comes from another player is trusted.
 
 /** Goes up with every change that an older page or server would read wrong. A page of another version is told to reload. */
-export const VERSION=7
+export const VERSION=8
 /** Players at once, and poses that each sends in a second. */
 export const SEATS=8,RATE=10
 
 /** The rides by their number in a pose: add new ones to the end. online.ts holds the list to `RideName`. */
-export const RIDES=['coupe','w124','felicia','trike','bus','heli','skidoo','lynx','potkuri','tractor','parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup','parked-snowmobile','worksled'] as const
+export const RIDES=['coupe','w124','felicia','trike','bus','heli','skidoo','lynx','potkuri','tractor','parked-car','car-estate','car-saloon','car-suv','car-van','car-pickup','parked-snowmobile','worksled','car-model3','car-jimny','car-bora'] as const
 export const TIMES=['night','evening','day'] as const
 export const WEATHERS=['clear','breeze','rain','storm','mist','snow','blizzard','fog'] as const
 export const SEASONS=['winter','summer','autumn'] as const

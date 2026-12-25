@@ -127,7 +127,7 @@ const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: 
   Romsintie: ['green', south, 40, 0.8],
   Löökintie: ['green', east, 40, 0.8],
   'M.A. Castrenintie': ['green', north, 40, 0.8],
-  Seitasaarentie: ['green', east, 40, 0.8],
+  Seitasaarentie: ['wood', east, 35, 0.8, [1052.3, 60]],
   Hakkauksentie: ['green', east, 40, 0.8],
   Lapinniementie: ['green', north, 40, 0.8],
   Jurvantie: ['green', south, 40, 0.8],

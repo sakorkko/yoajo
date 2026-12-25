@@ -38,6 +38,9 @@ export const screens={
   'car-suv':[pair([1.19,.72],[1.545,.61])],
   'car-van':[pair([1.195,.8],[1.735,.72])],
   'car-pickup':[pair([1.28,.715],[1.665,.605])],
+  'car-model3':[pair([.985,.71],[1.33,.57])],
+  'car-jimny':[pair([1.126,.577],[1.557,.538])],
+  'car-bora':[pair([.991,.675],[1.339,.545])],
   snowplough:[cab([1.87,1.12],[2.59,1.075])],
   'timber-lorry':[cab([1.93,1.14],[2.8,1.1])],
 } satisfies Record<string,readonly Screen[]>

@@ -108,7 +108,7 @@ import {indoors,rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
 import {free,stuck} from './stuck.js'
 import {addSnow} from './snowfield.js'
-import {fallen,lands,snowTop,thaw} from './snowpack.js'
+import {crust,fallen,firmAt,lands,snowTop,thaw} from './snowpack.js'
 import {addMist} from './mist.js'
 import {mirrors} from './wetness.js'
 import {createMirror,flat} from './mirror.js'
@@ -126,7 +126,7 @@ let {vehicle:v,coast,rides,network,mainRoad,lanes,paths,place,mount,drive,neares
 import {altitude} from './elevation.js'
 import {bridgeHeight,deckHeight} from './bridge.js'
 const grade=(x:number,z:number,y:number)=>{
-  if(cover(x,z,y)==='ice')return groundHeight(x,z,y)
+  if(cover(x,z,y)==='ice')return firmAt(x,z,y)
   const bridge=bridgeHeight(x,z,y)
   if(bridge!==undefined)return bridge
   return altitude(x,z)-.686
@@ -1547,7 +1547,7 @@ document.addEventListener('visibilitychange',()=>{
 const inCabin=(v:Vehicle)=>facing()>1&&v.ride.words.on==='getIn'
 // What samples.ts pans, triggers and skids by.
 const rolling=(side:number,v:Vehicle):Wheels=>{
-  const w=side*.8*v.ride.box.w,x=v.pos.x+w*Math.cos(v.angle),z=v.pos.z+w*Math.sin(v.angle),on=footing(x,z,v.pos.y)
+  const w=side*.8*v.ride.box.w,x=v.pos.x+w*Math.cos(v.angle),z=v.pos.z+w*Math.sin(v.angle),ground=footing(x,z,v.pos.y),on=ground==='ice'&&fallen(x,z,v.pos.y)>.1?'snow':ground
   // A verge is mown, but for its ditch.
   const mown=onVerge(x,z)||v.road!.distance<v.road!.street.edge&&!ditch(x,z)
   return {on,tall:on==='grass'&&!mown&&plants.tall(x,z)}
@@ -1605,6 +1605,12 @@ function heave(){
   piled=thick
   for(const p of [...strays(),...walker.active?[{pos:v.pos,model:undefined}]:[]]){
     const {x,y,z}=p.pos,up=y-groundHeight(x,z,y)
+    if(cover(x,z,y)==='ice'){
+      const top=firmAt(x,z,y)+.6*(fallen(x,z,y)-crust(x,z,y))
+      if(p.model)p.model.group.position.y+=top-y
+      p.pos.y=top
+      continue
+    }
     if(onFell(x,z)||up<=0||up>fallen(x,z,y)/(1+more)*1.1)continue
     p.pos.y+=up*more
     if(p.model)p.model.group.position.y+=up*more
@@ -1714,7 +1720,7 @@ function render(dt:number){
   const sled=v.ride.sled,[slope,rawBank]=sled?[v.pitch,v.roll]:attitude(p,dx,dz),tilt=sled?0:Math.atan(v.ramp)
   const path=v.airborne?T.MathUtils.clamp(v.vy*Math.sign(v.speed)/Math.max(12,Math.abs(v.speed)),-.24,.24):slope
   // Level the axles with the landing surface before the nose digs in.
-  const clearance=v.airborne&&v.vy<0?p.y-groundHeight(p.x,p.z,p.y):2
+  const clearance=v.airborne&&v.vy<0?p.y-firmAt(p.x,p.z,p.y):2
   const pitch=T.MathUtils.lerp(slope,T.MathUtils.damp(car.rotation.x-squat-tipped,path,13,dt),T.MathUtils.smoothstep(clearance,0,2))
   const bank=v.airborne?0:rawBank
   car.position.copy(p);car.position.y+=.028

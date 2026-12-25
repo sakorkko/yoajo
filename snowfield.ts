@@ -4,7 +4,7 @@ import {CELL,DEEP,FLAT,GRAIN,PITCH,SIDE,changed,lay,pressedAt,scale,smoothOver,s
 import {upland} from './fell.js'
 import {daylight,night} from './daytime.js'
 import {glint} from './glints.js'
-import {snow,white} from './season.js'
+import {heaped,heaping,snow,white} from './season.js'
 import {EDGE,TOP,across,legAt,photoAt} from './strips.js'
 import {noiseAt} from './weather.js'
 import type {ground} from './stage.js'
@@ -15,7 +15,7 @@ import type {ground} from './stage.js'
 // by every cell, and farther off, on the land too, a shade from a coarser map of them.
 //
 // LEVELS squares of QUADS quads a side, the first GRAIN metres each. `heights` has a layer for each of the coarser ones, from CELL metres a
-// post on: the ground, how deep it snowed and the place in the strips' photo. All maps wrap round: what comes in on one side of them takes the
+// post on: the ground, how deep it snowed and the place in the strips' photo, or in the town how much more lies on the river's ice when there is much. All maps wrap round: what comes in on one side of them takes the
 // place of what went out on the other.
 const QUADS=128,LEVELS=6,FINE=2,LAYERS=LEVELS-FINE,POSTS=QUADS+32
 // Layers a side of the two maps of tracks, cells a layer in the coarse one, and how many tiles of tracks go into one of its layers.
@@ -36,7 +36,7 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
   const fineCells=new Uint8Array(SIDE*SIDE*4*WIDE*WIDE).map((_,k)=>k%4?0:FLAT),fine=array(fineCells,SIDE,WIDE*WIDE,T.RGBAFormat)
   const coarseCells=new Uint8Array(COARSE*COARSE*WIDE*WIDE),coarse=array(coarseCells,COARSE,WIDE*WIDE,T.RedFormat,T.LinearFilter)
   // Where the squares are, for the shaders: their middle, and whether anything has been pressed at all, and how much more than the usual lies there.
-  const middle=uniform(new T.Vector2()).setGroup(renderGroup),tracked=uniform(0).setGroup(renderGroup),thick=uniform(1).setGroup(renderGroup)
+  const middle=uniform(new T.Vector2()).setGroup(renderGroup),tracked=uniform(0).setGroup(renderGroup),thick=uniform(1).setGroup(renderGroup),heap=uniform(0).setGroup(renderGroup)
   const level=uniform(0).onObjectUpdate(({object})=>object!.userData.level as number)
 
   // What the maps have at a place. The big numbers keep all of it above 0 before the remainders.
@@ -64,13 +64,17 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
     return sum.mul(255/DEEP)
   })
   const finely=smooth(GRAIN,at=>cellOf(at).r.sub(FLAT/255)),widely=smooth(CELL,coarseAt)
+  // What the drifts on the river add to `deep`, and whether a place has such a number at all.
+  const heapedAt=(p:Place,h:T.Node<'vec4'>)=>p.x.lessThan(EDGE-4).and(p.y.greaterThan(TOP+4)).select(h.z,float(0)).mul(heap)
   /** The top of the snow at a corner of a square, in w, and the slope of the snow without its tracks in xy. */
   const top=Fn(([p,n]:[Place,Node])=>{
     const layer=int(n.sub(FINE).max(0)).toVar(),wide=float(2).pow(float(layer)).mul(CELL).toVar()
     const here=surveyed(p,layer).toVar(),y=float(0).toVar(),cut=float(0).toVar()
-    const at=(dx:number,dz:number)=>{const h=surveyed(p.add(vec2(dx,dz).mul(wide)),layer).toVar();return h.x.add(risen(p,h.y))}
+    const at=(dx:number,dz:number)=>{const h=surveyed(p.add(vec2(dx,dz).mul(wide)),layer).toVar();return h.x.add(risen(p,h.y.add(heapedAt(p,h))))}
     const slope=vec2(at(1,0).sub(at(-1,0)),at(0,1).sub(at(0,-1))).div(wide.mul(2))
-    const deep=risen(p,here.y).mul(smoothstep(QUADS*spacing(LEVELS-1)*.46,QUADS*spacing(LEVELS-1)*.27,p.sub(middle).length())).toVar()
+    const sinks=(from:number,to:number)=>smoothstep(QUADS*spacing(LEVELS-1)*to,QUADS*spacing(LEVELS-1)*from,p.sub(middle).length())
+    // The river's sinks farther out, since one sees its drifts from afar.
+    const deep=risen(p,here.y.mul(sinks(.27,.46)).add(heapedAt(p,here).mul(sinks(.38,.47)))).toVar()
     If(tracked.greaterThan(0),()=>{
       If(n.lessThan(FINE-.5),()=>{cut.assign(finely(p).x)}).ElseIf(n.lessThan(FINE+.5),()=>{cut.assign(widely(p).x)})
     })
@@ -143,7 +147,7 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
   const gentle=night.add(daylight).sub(1).oneMinus().mul(crisp)
   const ripple=noiseAt(vec2(p.x.mul(1.1).add(p.y.mul(.5)),p.y.mul(3.4))).sub(.5).mul(smoothstep(45,12,far)),grainy=noiseAt(p.mul(31)).sub(.5).mul(smoothstep(9,3,far))
   const bumpy=corner.xy.add(gentle.mul(vec2(ripple.mul(.02).add(grainy.mul(.05)),ripple.mul(.04).add(noiseAt(p.mul(31).add(17)).sub(.5).mul(smoothstep(9,3,far)).mul(.05)))))
-  const photo=surveyed(place,int(level.sub(FINE).max(0))).zw,bright=brightness(vec3(place.x,0,place.y),photo).toVarying()
+  const photo=surveyed(place,int(level.sub(FINE).max(0))).zw,there=surveyed(place,int(level.sub(FINE).max(0))),bright=mix(brightness(vec3(place.x,0,place.y),photo),float(.9),smoothstep(0,.02,heapedAt(place,there))).toVarying()
   const material=clad(white.mul(bright),bumpy)
 
   // The land lies lower where it is deep under the snow, whose corners are elsewhere, and has the tracks farther off.
@@ -193,7 +197,7 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
     survey(i*s,j*s,layer>1?s:0,posts,k)
     const x=i*s,z=j*s
     // The fell has no photo.
-    if(x<EDGE&&z>TOP||upland(z))return
+    if(x<EDGE&&z>TOP||upland(z)){posts[k+3]=0;return}
     const leg=legAt(x,z),[u,v]=leg.turned?photoAt(leg,z,x-across(leg,z)):photoAt(leg,x,z-across(leg,x))
     posts[k+2]=u;posts[k+3]=v
   }
@@ -251,7 +255,7 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
   }
 
   const goal=new T.Vector3()
-  let ti=NaN,tj=NaN,cold=false
+  let ti=NaN,tj=NaN,cold=false,much=heaping()
   return {material,group,clad,sunk,marked,slope:corner.xy,
     /** Gives the squares the material of a land, that of the town or one from `clad`. */
     dress(worn:T.MeshStandardNodeMaterial){for(const mesh of squares)mesh.material=worn},
@@ -263,6 +267,7 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
         return true
       }
       if(!cold){cold=true;thaw();for(const r of filled)r.i1=r.i0}
+      if(much!==heaping()){much=!much;if(much)for(const r of filled)r.i1=r.i0}
       goal.copy(eye).addScaledVector(ahead,pace<Infinity?0:QUADS*GRAIN*.45)
       // The squares lie on corners of the next one, so each moves by two quads at a time.
       const home=(n:number,v:number)=>Math.round(v/spacing(n)/2)*2,most=performance.now()+(pace<Infinity?4*pace:2)
@@ -274,7 +279,7 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
         while(ready&&performance.now()<most&&extend(layer,ci,cj,POSTS/2));
       }
       if(!ready)return false
-      middle.value.set(goal.x,goal.z);thick.value=scale(goal.z)/snow.value
+      middle.value.set(goal.x,goal.z);thick.value=scale(goal.z)/snow.value;heap.value=upland(goal.z)?0:heaped.value
       for(const [n,mesh] of squares.entries()){
         const s=spacing(n),x=home(n,goal.x)*s,z=home(n,goal.z)*s
         mesh.visible=n>=first

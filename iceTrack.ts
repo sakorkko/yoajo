@@ -6,6 +6,7 @@ import {only} from './season.js'
 
 // The north straight runs west from the gap just north of the town hall.
 const west=605,east=925,radius=72,centre=-328
+export const track={west,east,radius,centre}
 const jumps=[
   {x:888,z:centre-radius,dir:-1,run:10,h:.8},
   {x:765,z:centre-radius,dir:-1,run:15,h:3.6},

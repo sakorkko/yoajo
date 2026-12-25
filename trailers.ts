@@ -3,7 +3,7 @@ import type {Vehicle} from './driving.js'
 import {body as felt} from './pro.js'
 import {rides,type Ride,type RideName} from './rides.js'
 import {winter} from './season.js'
-import {depthAt,fallen} from './snowpack.js'
+import {crust,depthAt,fallen,firmAt} from './snowpack.js'
 import {cover,groundHeight,movableObstacle,vehicleHit} from './surfaces.js'
 import {TYRE,type Contact} from './trails.js'
 
@@ -108,7 +108,7 @@ export function unhook(){
 
 const point=(t:Trailer,x:number,z:number,angle:number)=>({x:x-t.pole*Math.sin(angle),z:z+t.pole*Math.cos(angle)})
 // Its wheels sink into two thirds of loose snow, or stand on what is left in a track.
-const under=(x:number,z:number,y:number)=>groundHeight(x,z,y)+Math.min(depthAt(x,z,y),fallen(x,z,y)*.35)
+const under=(x:number,z:number,y:number)=>firmAt(x,z,y)+Math.min(Math.max(0,depthAt(x,z,y)-crust(x,z,y)),(fallen(x,z,y)-crust(x,z,y))*.35)
 function ground(t:Trailer){
   const {x,y,z}=t.pos,c=t.track*Math.cos(t.angle),s=t.track*Math.sin(t.angle),left=under(x-c,z-s,y),right=under(x+c,z+s,y)
   t.roll=Math.atan2(right-left,2*t.track)
@@ -180,7 +180,7 @@ export function towed(v:Vehicle,dt:number,drive:()=>number){
   const {x,y,z}=v.pos,{angle,speed}=v,travelled=drive(),change=v.speed-speed
   // Its weight takes its share of every push and every braking, but a wall stops both.
   if(Math.abs(change)<50*dt)v.speed=speed+change/(1+t.mass)
-  const deep=fallen(t.pos.x,t.pos.z,t.pos.y)
+  const deep=fallen(t.pos.x,t.pos.z,t.pos.y)-crust(t.pos.x,t.pos.z,t.pos.y)
   v.speed*=1-Math.min(.5,t.mass*(.03+.0022*Math.abs(v.speed)+1.1*deep)*dt)
   if(v.speed<-BACK)v.speed=damp(v.speed,-BACK,5,dt)
   if(follow(t,v,tower.back,dt))return travelled

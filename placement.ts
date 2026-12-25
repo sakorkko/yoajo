@@ -26,7 +26,7 @@ import {parkingLampSolids} from './sports.js'
 import {onRailway,railwaySolids} from './railway.js'
 import {groom,onPiste} from './pistes.js'
 import {breathe} from './pace.js'
-import {duckSolid,fishermanSolids} from './river.js'
+import {duckAt,duckSolid,fishermanSolids,seat} from './river.js'
 import {onPlot,plotCars,plotTrees,plotWalks} from './seitasaari.js'
 import {shovelled} from './snowpack.js'
 import {at,outlines} from './sideroads.js'
@@ -122,7 +122,7 @@ for(const [name,x,z,angle] of [['wood',1208.5,-601.5,0],['boat',1084.5,-216,1.18
 
 await breathe()
 // People keep the snow off what they use: vehicles, the graves with a candle, what stands by the houses, and the ways to doors.
-shovelled.push([barn.x,barn.z,4.6])
+shovelled.push([barn.x,barn.z,4.6],[seat.x,seat.z,3.5],[duckAt.x,duckAt.z,3.5])
 for(const {pos:{x,z}} of [...vehicles,...lynx.spot?[lynx]:[]])shovelled.push([x,z,2.4])
 for(const {pos:{x,z},angle,pole} of trailers)shovelled.push([x,z,2,x+pole*Math.sin(angle),z-pole*Math.cos(angle)])
 // The cars in the farms' yards can also get out of them.

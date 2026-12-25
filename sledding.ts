@@ -5,7 +5,8 @@ import {wrapAngle} from './ghost.js'
 import {advance,snowAhead} from './moving.js'
 import type {Input} from './rides.js'
 import {winter} from './season.js'
-import {cover,groundHeight} from './surfaces.js'
+import {firmAt} from './snowpack.js'
+import {cover} from './surfaces.js'
 
 // How a snowmobile rides: a long-track mountain sled of 600 to 850 cc, about 340 kg with its rider. It pushes only as
 // hard as the track holds in the snow, floats up with speed, digs itself in when the track spins at a standstill, feels
@@ -50,7 +51,7 @@ const grounds={
 // as at a jump's lip, the skis go on straight over the edge.
 function slopes({pos:p,angle}:Vehicle){
   const s=Math.sin(angle),c=Math.cos(angle)
-  const at=(ahead:number,right:number)=>groundHeight(p.x+ahead*s+right*c,p.z-ahead*c+right*s,p.y)
+  const at=(ahead:number,right:number)=>firmAt(p.x+ahead*s+right*c,p.z-ahead*c+right*s,p.y)
   const d=at(-1.4,-.5),e=at(-1.4,.5),on=2*at(0,0)-(d+e)/2-.2,a=Math.max(at(1.4,-.5),on),b=Math.max(at(1.4,.5),on)
   return [clamp((a+b-d-e)/5.6,-1.4,1.4),clamp((b+e-a-d)/2,-1.4,1.4)] as const
 }
@@ -80,7 +81,7 @@ function soar(v:Vehicle,dt:number,input:Input){
   const {gas,brake,hand,steer,shift,open=1,press=1}=input
   if(v.loose)v.heft=damp(v.heft,weightOf(input),7,dt)
   const {pos:p,angle}=v,[up,side]=slopes(v),falling=v.vy,going=Math.max(8,Math.abs(v.speed))
-  const near=falling<0?1-smoothstep(p.y-groundHeight(p.x,p.z,p.y),.5,5):0
+  const near=falling<0?1-smoothstep(p.y-firmAt(p.x,p.z,p.y),.5,5):0
   const aim=lerp(Math.atan(falling/going)*.6,Math.atan(up),near)
   const thrown=v.loose?v.heft:input.weight??(shift?Number(gas)-Number(brake):0)
   felt.flown=Math.abs(thrown)>.6?felt.flown+dt:0
@@ -114,7 +115,7 @@ function soar(v:Vehicle,dt:number,input:Input){
 export function carve(v:Vehicle,dt:number,input:Input){
   if(v.airborne)return soar(v,dt,input)
   const {gas,brake,hand,steer,shift,clutch,open=1,press=1}=input,angle=v.angle
-  const kind=cover(v.pos.x,v.pos.z,v.pos.y),build=v.ride.sled!,pro=v.loose,snap=pro?.snap??1,snow=snowAhead(v,pro&&brake&&v.speed<=.1?-1:undefined),ground=grounds[kind==='solid'||kind==='road'?winter?'road':'bare':kind]
+  const build=v.ride.sled!,pro=v.loose,snap=pro?.snap??1,snow=snowAhead(v,pro&&brake&&v.speed<=.1?-1:undefined),on=cover(v.pos.x,v.pos.z,v.pos.y),kind=on==='ice'&&snow.full>.1?'snow':on,ground=grounds[kind==='solid'||kind==='road'?winter?'road':'bare':kind]
   v.soft=kind==='snow'||kind==='grass'
   // On the pro way Shift throws the rider's weight forward and Ctrl back, and either also to the side steered to.
   if(pro)v.heft=damp(v.heft,weightOf(input),7,dt)

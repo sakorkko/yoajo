@@ -1,7 +1,7 @@
 import type {Vehicle} from './driving.js'
 import type {Input} from './rides.js'
 import {lift} from './sledding.js'
-import {depthAt,fallen,press,snowTop} from './snowpack.js'
+import {crust,depthAt,fallen,press,snowTop} from './snowpack.js'
 import {blocked} from './surfaces.js'
 
 // Whether what the player rides is stuck in deep snow, and the way out that always works, behind the button `free` in main.ts.
@@ -17,7 +17,7 @@ export function stuck(v:Vehicle,dt:number,{gas,brake,hand}:Input,riding:boolean)
 
 // The top of the snow carries once this share of what is loose is pressed, and so far ahead it is trodden for whoever is freed.
 const FIRM=.56,WAY=10
-const trodden=(x:number,z:number,y:number)=>{const full=fallen(x,z,y);return full?Math.min(1,(full-depthAt(x,z,y))/(FIRM*Math.min(.9,full))):1}
+const trodden=(x:number,z:number,y:number)=>{const full=fallen(x,z,y);return full?Math.min(1,(full-depthAt(x,z,y))/(FIRM*Math.min(.9,full-crust(x,z,y)))):1}
 /** Lifts it onto the snow beside its pit, facing where it goes on most easily: downhill, or along its own track. */
 export function free(v:Vehicle){
   const {x,y,z}=v.pos
@@ -38,7 +38,7 @@ export function free(v:Vehicle){
     if(most>-Infinity)break
   }
   const dx=Math.sin(to.angle),dz=-Math.cos(to.angle),{w,nose,tail}=v.ride.box,full=fallen(to.x,to.z,y)
-  press(to.x-dx*tail,to.z-dz*tail,to.x+dx*(nose+WAY),to.z+dz*(nose+WAY),2*w+.3,full-FIRM*Math.min(.9,full))
+  press(to.x-dx*tail,to.z-dz*tail,to.x+dx*(nose+WAY),to.z+dz*(nose+WAY),2*w+.3,full-FIRM*Math.min(.9,full-crust(to.x,to.z,y)))
   v.speed=v.slip=v.vy=v.steer=v.lean=v.spin=v.sink=v.ramp=0
   v.angle=to.angle;v.pos.set(to.x,snowTop(to.x,to.z,y),to.z)
   lift(1);held=0

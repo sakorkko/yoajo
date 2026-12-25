@@ -6,6 +6,10 @@ type Update=Record<Lang,readonly [title:string,...changes:string[]]>
 export const latest='2026-12-25.13'
 const updates:Update[]=[
   {
+    fi:['25.12. Lunta Kemijoella','Kun Paljon lunta on päällä, Kemijoen jäällä on tuulen pieksemiä kinoksia. Aja yli täyttä vauhtia, niin kelkka lentää','Jäärata pysyy aurattuna'],
+    en:['25 Dec: Snow on the Kemijoki','With lots of snow turned on, wind-blown drifts cover the ice of the Kemijoki. Ride across at full speed and they throw your sled into the air','The ice track stays ploughed'],
+  },
+  {
     fi:['25.12. Kaikki tiet ja reitit','Avoimen alueen kaikki pikkutiet, metsäautotiet ja polut ovat nyt ajettavina Paakontiestä Louen kuntorataan','Talvella lumen halki kulkevat oikeat moottorikelkkareitit ja ladut. Kelkkareitin tuntee punaisista risteistä, ja reitit näkyvät myös kartalla'],
     en:['25 Dec: Every road and trail','Every small road, forest track and path in the open land is now there to drive, from Paakontie to the running track in Loue','In winter, real snowmobile and ski trails run through the snow. Red crosses mark the snowmobile trails, and the map shows them all'],
   },

@@ -73,7 +73,8 @@ function skipHidden(scene:T.Scene){
 export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.BufferAttribute)=>boolean){
   let reach=distance()
   let still:{mesh:T.Mesh,parent:T.Object3D,x:number,z:number,r:number}[]=[]
-  const slack=25,ahead=350,large:T.Mesh[]=[],wide:T.InstancedMesh[]=[]
+  // What is built ahead waits on this side, 75 MB of it at 350 m.
+  const slack=25,ahead=phone?120:350,large:T.Mesh[]=[],wide:T.InstancedMesh[]=[]
   const sphereOf=(m:T.Mesh)=>{
     const owner=m instanceof T.InstancedMesh?m:m.geometry
     if(!owner.boundingSphere)owner.computeBoundingSphere()

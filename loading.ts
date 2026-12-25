@@ -156,6 +156,8 @@ function stop(why:Key,small:string,lighter:boolean){
   screen.ontransitionend=null;screen.classList.remove('done');document.body.append(screen)
 }
 const reason=(why:unknown)=>why instanceof Error?`${why.name}: ${why.message}`:String(why)
+// Safari tells first by an error of whatever was asked of the card next, such as that a buffer it could not make has no such range.
+const gone=(why:string)=>/device lost|GPUDevice|^RangeError: Range consisting|GPUCommandEncoder/.test(why)
 let leaving=false,unload=()=>{}
 /** Takes what gives the game's memory back before the page loads anew by itself. */
 export function onLeave(clear:()=>void){unload=clear}
@@ -163,13 +165,12 @@ export function onLeave(clear:()=>void){unload=clear}
 export function fail(why:unknown){
   console.error(why)
   if(leaving)return
-  // Safari tells first by an error of whatever was asked of the card next.
-  const lighter=/device lost|GPUDevice/.test(reason(why))
+  const lighter=gone(reason(why))
   if(lighter&&lost(reason(why).slice(0,120))){leaving=true;clearInterval(ticking);try{unload()}finally{location.reload()}return}
   if(!box.classList.contains('stopped'))stop('broke',[`${at} ${percent.textContent}`,reason(why),...troubles].join(' · ').slice(0,400),lighter)
 }
 // Whatever nobody catches would leave the bar where it is for good. The browser's own notices, and what other sites' scripts do, come without an error.
-addEventListener('error',e=>{if(!ended&&e.error)fail(e.error)})
+addEventListener('error',e=>{if(e.error&&(!ended||safari&&gone(reason(e.error))))fail(e.error)})
 addEventListener('unhandledrejection',e=>{if(!ended)trouble(reason(e.reason))})
 document.addEventListener('visibilitychange',()=>watch(document.visibilityState==='visible'))
 addEventListener('pagehide',()=>watch(false));addEventListener('pageshow',()=>watch(true))

@@ -17,8 +17,9 @@ const LESS=.9,FILL=.82,MISSED=1.08,SLOWEST=17
 const at=(sorted:number[],share:number)=>sorted[Math.min(sorted.length-1,Math.floor(sorted.length*share))]
 const sorted=(l:number[])=>[...l].sort((a,b)=>a-b)
 
-/** Watches the frames for a `target` in frames a second. `taken` has the names of the rungs that are given up, and changes when the function it returns says so. */
-export function createGovernor(ladder:readonly Rung[],taken:Set<string>,target:()=>number){
+/** Watches the frames for a `target` in frames a second. `taken` has the names of the rungs that are given up, and changes when the function it returns says so. With `gentle` it gives up less at once and only after longer, for a phone, whose browser stops for a moment now and then, and leaves it more room. */
+export function createGovernor(ladder:readonly Rung[],taken:Set<string>,target:()=>number,gentle=false){
+  const share=gentle?.9:1
   let calm=0,past=0,gaps:number[]=[],works:number[]=[],gpus:number[]=[],now=0,late=0,held=0,room=0,still=0,limit=0,goal=0
   // When each rung came back last, how long it stays away once it had to go again soon, and until when.
   const back=new Map<string,number>(),away=new Map<string,number>(),until=new Map<string,number>()
@@ -53,16 +54,16 @@ export function createGovernor(ladder:readonly Rung[],taken:Set<string>,target:(
       room=still=0
       // The processor also has work that passes, such as the woods that come into sight. So it gets more time, and gives up less at once.
       const side:Side=gpu>cpu?'gpu':'cpu',card=side==='gpu'
-      if(++late<(card?2:4))return false
+      if(++late<(card&&!gentle?2:4))return false
       late=0
-      const need=Math.min(card?.5:.12,1-LESS*due/(busy>LESS*due?busy:mean))
+      const need=Math.min(card?gentle?.2:.5:.12,1-LESS*due/(busy>LESS*due?busy:mean))
       // The other one has a part in it only if it is late as well, or nearly as busy while neither clock knows why. Nothing with `over` goes on such a guess.
       return down(side,need,mean)||(Math.min(cpu,gpu)>LESS*due||busy<=LESS*due&&Math.min(cpu,gpu)>.6*busy)&&down(card?'cpu':'gpu',need,0)
     }
     late=0;room+=WINDOW;still+=WINDOW
-    if(room>ROOM&&up(cpu,gpu,FILL*aim)){room=ROOM-1000;return true}
+    if(room>ROOM&&up(cpu,gpu,FILL*share*aim)){room=ROOM-1000;return true}
     // The clocks may show too much, as a card that has little to do runs slower.
-    if(still>TRY&&up(cpu,gpu,aim)){room=still=0;return true}
+    if(still>TRY&&up(cpu,gpu,share*aim)){room=still=0;return true}
     return false
   }
   /** Takes a frame and says whether `taken` has changed. */

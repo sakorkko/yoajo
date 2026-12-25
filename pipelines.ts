@@ -1,5 +1,5 @@
 import type * as T from 'three/webgpu'
-import {rest,trouble} from './loading.js'
+import {fail,rest,trouble} from './loading.js'
 import {phone,safari} from './phone.js'
 
 // The pipelines that three.js has made in the background, a few at a time, so that a phone's browser can still draw meanwhile. A browser
@@ -60,7 +60,12 @@ export function tendPipelines(renderer:T.WebGPURenderer){
       const settled=()=>{if(making.delete(byHand)){made++;quiet=0;next()}}
       const byHand=()=>{try{resolve(device.createRenderPipeline(pipeline))}catch(error){reject(error)}settled()}
       making.add(byHand)
-      if(given)byHand();else make(pipeline).then(resolve,error=>{trouble(`pipeline ${asked}: ${error}`.slice(0,150));reject(error)}).finally(settled)
+      if(given)byHand();else make(pipeline).then(resolve,error=>{
+        trouble(`pipeline ${asked}: ${error}`.slice(0,150))
+        // An iPhone does not say that iOS has ended its graphics process, but nothing can be made any more.
+        if(safari&&error.reason==='internal')fail(`GPUDevice gone: ${error}`)
+        reject(error)
+      }).finally(settled)
     })
     next()
   })

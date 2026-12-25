@@ -3,6 +3,7 @@ import {graph,note,summary} from './frames.js'
 import {automatic,choose,chooseBars,chooseFocus,chooseStyle,chooseAutomatic,choosePreset,chooseTarget,graphics,look,names,preset,presets,scale,settings,styles,target,targets,watched} from './graphics.js'
 import {apply,decimal,put,t,type Key} from './i18n.js'
 import {story} from './loading.js'
+import {safari} from './phone.js'
 
 // The graphics screen: a panel beside the running game, with a row for each entry of graphics.ts and how the frames are
 // doing, and the frame rate in the game's corner. main.ts opens it through mode.ts and calls `frame` after each frame.
@@ -74,7 +75,8 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
   apply(el('graphics'));show();place()
 
   // The GPU's own clock runs all the time while the screen is open, and else for a frame now and then, since each query takes a little time itself.
-  const clock=renderer.backend as unknown as Clock,timed=renderer.hasFeature('timestamp-query')
+  // An iPhone's passes overlap and wait for each other, so that their times add up to several frames.
+  const clock=renderer.backend as unknown as Clock,timed=renderer.hasFeature('timestamp-query')&&!safari
   // three.js hands every pass the same record of where to write its times, and a pass that a copy of the picture cuts in two
   // begins anew: the drawing of the scene came out as next to nothing.
   const {initTimestampQuery:begin,copyFramebufferToTexture:copy}=clock
@@ -85,6 +87,7 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
     copy.call(clock,texture,pass,part)
   }
   const figures=Object.fromEntries((['average','slowest','cpu','gpu','size','calls','triangles'] as const).map(name=>[name,el('graphics').querySelector<HTMLElement>(`[data-figure=${name}]`)!]))
+  const waits:number[]=[]
   let open=false,cpu=0,gpu=0,asked=false,written=0,drawn=0,timedAt=0,sampled=false
   const ms=(n:number)=>decimal(n,1)+' ms'
   function measure(){
@@ -92,7 +95,12 @@ export function createGraphicsScreen(renderer:T.WebGPURenderer){
     asked=true
     const sent=performance.now(),got=(spent?:number)=>{asked=false;if(spent)gpu=gpu?gpu+(spent-gpu)*(open?.1:.4):spent}
     // Without a clock of its own, the card is as slow as it takes to finish what it was sent.
-    if(timed)renderer.resolveTimestampsAsync('render').then(got);else clock.device.queue.onSubmittedWorkDone().then(()=>got(performance.now()-sent))
+    if(timed)renderer.resolveTimestampsAsync('render').then(got);else clock.device.queue.onSubmittedWorkDone().then(()=>{
+      if(!safari)return got(performance.now()-sent)
+      // There the word of it may also come late, but never early.
+      waits.push(performance.now()-sent);if(waits.length>8)waits.shift()
+      asked=false;gpu=Math.min(...waits)
+    })
   }
   function write(){
     const {mean,slowest}=summary(),now=1000/summary(500).mean,{width,height}=renderer.domElement,{drawCalls,triangles}=renderer.info.render

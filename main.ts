@@ -1910,13 +1910,16 @@ async function meet(server:string,tries:number){
   else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)
 }
 if(server){leaderboards(rideName);meet(server,5).catch(console.error)}
-let last=performance.now()
+let last=performance.now(),next=0
 function frame(now:number){
+  // An iPad's screen may ask for 120 pictures a second, which only make it hot.
+  if(phone&&now<next){requestAnimationFrame(frame);return}
+  next=Math.max(next,now-12)+1000/60
   const start=performance.now(),gap=now-last,dt=Math.max(0,Math.min(.1,gap/1000));last=now
   thumbs?.update();pad.update(dt)
   // The maps show the others move while the player stands.
   if(company?.frame(dt,now)){lastMap=-1;redrawAtlas()}
-  if(mode.open!=='map'){render(dt);keepReady();graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on&&!filming())}
+  if(mode.open!=='map'){render(dt);keepReady();graphicsScreen.frame(now,gap,performance.now()-start,!mode.open&&!arrival.on&&!filming()&&pipelines.made===pipelines.asked)}
   requestAnimationFrame(frame)
 }
 // A first visit may still be waiting for the fall's pictures. Without them the map only fades.

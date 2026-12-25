@@ -1,7 +1,7 @@
 import type {Key} from './i18n.js'
 import {createGovernor,type Frame,type Rung} from './governor.js'
 import {deaths,forgive} from './guard.js'
-import {phone} from './phone.js'
+import {phone,tablet} from './phone.js'
 
 // The graphics settings, without the page. A setting is one entry in `settings`: its choices with their names, what each
 // preset picks, and `apply` if something has to be told when it changes. All else reads `graphics.<setting>` when it needs
@@ -77,28 +77,31 @@ const LADDER=[
   pick('contacts','off',0,.2),...smaller(.92,.85,.77),pick('glow','off',.06,.02),pick('trees','normal',.02,.07),...smaller(.71,.65),
   pick('mirrors','off',0,.12),...smaller(.6,.55,.5),pick('view','short',.05,.02),pick('trees','simple',.03,.08),
   pick('shadows','off',.12,.04),pick('weather','light',.02,.07),...smaller(.42,.36),pick('view','near',.08,.02),pick('plants','near',.02,.05),pick('plants','off',.09,.05),
-  // Squares are for whoever misses even the lowest target without.
-  {...pick('fsr','potato',0,.3),over:18},
+  // Squares are for whoever misses even the lowest target without. A phone that gets hot misses it now and then.
+  {...pick('fsr','potato',0,.3),over:phone?25:18},
 ]
 /** Whether the game picks the settings. */
 export let automatic=false
 /** How many frames a second it aims at. */
-export const targets=[60,120] as const
+export const targets:readonly (60|120)[]=phone?[60]:[60,120]
 export let target:typeof targets[number]=60
-// A phone has no room for more than the low preset.
 const AUTO='auto',FIRST=phone?'low':'high'
+// The most that the game picks by itself. A phone has no room for shadows, reflections or land farther off, and starts from the low preset instead of the most.
+const MOST=phone?{...choicesOf('low'),fsr:'off',contacts:'on',trees:'normal',glow:'on',weather:'full',...tablet&&{plants:'near'}} as Choices:choicesOf(FIRST)
+const START=phone?LADDER.filter(step=>'size' in step?step.size>=SCALES[settings.fsr.low]-.03:!step.over).map(step=>step.name):[]
 // What the game starts from and never goes above, and what it has given up of that.
-let full:Preset=FIRST,taken=new Set<string>(),watch=(_:Frame)=>false,size=1
+let full=MOST,taken=new Set<string>(),watch=(_:Frame)=>false,size=1
 const rank=(name:SettingName,choice:string)=>Object.keys(settings[name].choices).indexOf(choice)
-function govern(from:Preset,known:Iterable<string>){
+function govern(from:Choices,known:Iterable<string>){
   full=from
-  const base=choicesOf(from),steps=LADDER.filter(step=>'size' in step?step.size<SCALES[base.fsr]&&step.size*Math.min(1.5,devicePixelRatio)>=.5:step.over||names.some(name=>step.put[name]&&rank(name,step.put[name])<rank(name,base[name])))
+  const steps=LADDER.filter(step=>'size' in step?step.size<SCALES[from.fsr]&&step.size*Math.min(1.5,devicePixelRatio)>=.5:step.over||names.some(name=>step.put[name]&&rank(name,step.put[name])<rank(name,from[name])))
   taken=new Set([...known].filter(name=>steps.some(step=>step.name===name)))
-  watch=createGovernor(steps,taken,()=>target)
+  // A phone that is kept busy all the time gets hot, and slow by that.
+  watch=createGovernor(steps,taken,()=>target,phone)
 }
 /** The choices with what is taken away from the full look. */
 function left(){
-  const all=choicesOf(full)
+  const all={...full}
   size=SCALES[all.fsr]
   for(const step of LADDER)if(taken.has(step.name)){if('size' in step)size=Math.min(size,step.size);else Object.assign(all,step.put)}
   // The nearest of the names, for the screen.
@@ -120,7 +123,7 @@ export function restore(){
   automatic=saved===AUTO
   // The last loading died, so this one is as light as the game still looks well with, and the one after that as light as it can be.
   const light=deaths&&(deaths>1?'potato':'low')
-  govern(light||FIRST,JSON.parse(localStorage.getItem(FOUND)??'[]') as string[])
+  govern(light?choicesOf(light):MOST,JSON.parse(localStorage.getItem(FOUND)??JSON.stringify(START)) as string[])
   Object.assign(graphics,light?choicesOf(light):automatic?left():choicesOf(known??FIRST))
   if(light||known||automatic)return
   const own:Record<string,unknown>=JSON.parse(saved)
@@ -150,7 +153,7 @@ export function chooseAutomatic(){
   localStorage.setItem(KEY,AUTO)
   automatic=true
   forgive()
-  govern(FIRST,taken);put(left())
+  govern(MOST,taken);put(left())
 }
 export function chooseTarget(to:number){localStorage.setItem(TARGET,String(target=targets.find(rate=>rate===to)??60))}
 /** Tells the game of a frame, for which it may change the settings if they are its own. Says whether it did. */

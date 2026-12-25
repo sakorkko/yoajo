@@ -38,6 +38,7 @@ import * as ui from './ui.js'
 import {automatic,connect,graphics,look,sight,toward} from './graphics.js'
 import {focusOn} from './focus.js'
 import {createPicture} from './picture.js'
+import {createRearMirror} from './rearMirror.js'
 import {tendPipelines} from './pipelines.js'
 import {quicken} from './draws.js'
 import {gather} from './queue.js'
@@ -47,7 +48,7 @@ import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSn
 import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
 import {poise} from './sledding.js'
-import {lensOf,viewOf,type Frame,type RideModel} from './rideModel.js'
+import {astern,lensOf,viewOf,type Frame,type RideModel} from './rideModel.js'
 import type {SledName} from './skidoo.js'
 import {traffic} from './traffic.js'
 import {addPeople} from './peopleModel.js'
@@ -1476,7 +1477,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.code==='KeyF'||shortcuts[e.code]){
     e.preventDefault();tap(e.code)
-  }else if(e.code.startsWith('Shift')||e.code.startsWith('Control')||['KeyW','KeyS','KeyA','KeyD','KeyE','Space','KeyH'].includes(e.code)||e.code.startsWith('Arrow')){
+  }else if(e.code.startsWith('Shift')||e.code.startsWith('Control')||['KeyW','KeyS','KeyA','KeyD','KeyE','Space','KeyH','KeyL'].includes(e.code)||e.code.startsWith('Arrow')){
     e.preventDefault();press(e.code)
   }
 })
@@ -1723,16 +1724,17 @@ function render(dt:number){
   // The model has read the hit.
   v.crash=undefined
   person.update(walker,dt)
-  const filmed=tuning||!seat?v:seat.v,shown=posing?0:facing()
+  const filmed=tuning||!seat?v:seat.v,back=!still&&(mounted||!!seat)&&held('KeyL'),shown=posing?0:back?Math.min(2,facing()):facing(),round=back?Math.PI:orbit
   indoors.value=+(shown===3&&!tuning&&(!walker.active||!!seat))
   if(walker.active&&!tuning&&!seat){
     updateFootCamera(walker,camera,dt)
     camera.clearViewOffset()
-  }else if(filmed!==v)seat!.model.camera(camera,filmed,{orbit,mode:shown,tuning,guest:true,pitch:filmed.pitch,dt})
+  }else if(back&&shown===2)astern(camera,ridden(),filmed)
+  else if(filmed!==v)seat!.model.camera(camera,filmed,{orbit:round,mode:shown,tuning,guest:true,pitch:back?-filmed.pitch:filmed.pitch,dt})
   else{
     // A sled's camera leans with the hill it is on, not with its nose, and through a jump it follows the arc.
     if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):v.pitch,3.5,dt)
-    model.camera(camera,v,{orbit,mode:shown,tuning,pitch:sled?climb:pitch,dt,back:towBack})
+    model.camera(camera,v,{orbit:round,mode:shown,tuning,pitch:(sled?climb:pitch)*(back?-1:1),dt,back:back?0:towBack})
   }
   if(!walker.active||tuning||seat){
     // A dolly zoom under nitrous: the view opens while the camera closes in, so the car's tail keeps its size and the road stretches away.
@@ -1783,6 +1785,7 @@ function render(dt:number){
     fallRain(camera,inside&&!still&&shown===2&&!arrival.on,dt,graphics.weather==='light')
     return draw()
   })
+  rearMirror(shown===3&&!tuning&&!arrival.on?{model:ridden(),v:filmed}:undefined)
   if(!still&&!replaying)watch(dt,v,current.name,walker.active,walker.distance,()=>cover(p.x,p.z,p.y)==='ice'&&onIceTrack(p.x,p.z))
   // A replay takes no second picture.
   if(speeding&&!replaying){win('photo');speedPicture.take(speeding,softbox,v,model.phone).then(keepShot,console.error)}
@@ -1814,7 +1817,14 @@ Object.defineProperty(document,'hidden',{value:true,configurable:true})
 // What takes longer than this goes on being made while the game runs.
 const late=!await within(45000,'warming',picture.compile(reached).then(()=>true))
 Reflect.deleteProperty(document,'hidden')
-const speedPicture=createSpeedPicture(renderer,(eye,w,h)=>{woods.see(eye);return picture.beside(eye,w,h)},sky.sun),keepShot=createAlbum()
+const beside=(eye:T.PerspectiveCamera,w:number,h:number)=>{woods.see(eye);return picture.beside(eye,w,h)}
+const rearMirror=createRearMirror((eye,w,h)=>{
+  // All stands where the frame before has just put it.
+  scene.matrixWorldAutoUpdate=false
+  const drawn=beside(eye,w,h)
+  scene.matrixWorldAutoUpdate=true
+  return drawn
+},sky.sun),speedPicture=createSpeedPicture(renderer,beside,sky.sun),keepShot=createAlbum()
 await loaded('drawing')
 // The second drawing has the shadows' pipelines. Each waits for the graphics card, which Safari gives up if it is kept busy for seconds.
 await within(5000,'uploads',pipelines.drawn())

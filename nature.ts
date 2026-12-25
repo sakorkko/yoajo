@@ -210,14 +210,14 @@ export async function addNature(renderer:THREE.WebGPURenderer,scene:THREE.Scene,
   }
   let range=RANGE[graphics.trees]
   // Chooses what `camera` sees of the trees around, and in which detail.
-  function see(camera:THREE.PerspectiveCamera){
+  function see(camera:THREE.PerspectiveCamera,shadows=graphics.shadows==='on'){
     range=range.map((d,i)=>toward(d,RANGE[graphics.trees][i],.5))
     const [fine,plain,rough]=range
     edges.value.set(max(fine,.01),max(plain,.02),rough)
     camera.updateMatrixWorld()
     eye.value.copy(at.setFromMatrixPosition(camera.matrixWorld))
     frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth)
-    const moved=shadeAt.distanceTo(at)>4&&graphics.shadows==='on'
+    const moved=shadows&&shadeAt.distanceTo(at)>4
     if(moved)shadeAt.copy(at)
     pictured.list.length=0
     for(const c of here){
@@ -258,7 +258,7 @@ export async function addNature(renderer:THREE.WebGPURenderer,scene:THREE.Scene,
       see(camera)
       return !queue.length||away(queue[0])>reach
     },
-    /** The same trees for another camera. */
-    see,
+    /** The same trees for another camera, with the shadows as they are. */
+    see:(camera:THREE.PerspectiveCamera)=>see(camera,false),
   }
 }

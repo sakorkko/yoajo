@@ -143,7 +143,7 @@ export function playableBus(coaches:T.Group[],brakes:T.Material,cab:T.Group):Rid
   }
   const driver=createDriver(cab,{hips:[-.7,1.82,-4.9],wheel:[-.7,2.13,-5.33]})
   batchTree(cab,{},new Set([driver.group]));body.add(cab)
-  const cabin=fitCabin(body,[-.7,2.43,-4.82],{at:[-.7,2.162,-5.432],tilt:.2,size:[.42,.128],ink:'#f2f2ee',glow:'#ffb45e',needle:'#ff5a2a',
+  const cabin=fitCabin(body,[-.7,2.43,-4.82],{at:[-.7,2.162,-5.432],tilt:.2,size:[.42,.128],mirror:[-.15,2.72,-5.769,.396,.128],ink:'#f2f2ee',glow:'#ffb45e',needle:'#ff5a2a',
     speed:{at:[.075,0],r:.058,to:120,step:20,text:'km/h'},revs:{at:[-.075,0],r:.058,to:30,step:5,full:.8,red:25,text:'x100'},small:[[-.175,.026,.024,'08',.7],[-.175,-.034,.024,'08',.65],[.175,.026,.024,'CH',.5],[.175,-.034,.024,'EF',.75]]},driver,[],[cab])
   function livery(green:boolean){
     const source=coaches[Number(green)]

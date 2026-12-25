@@ -29,9 +29,10 @@ export const trigger=(at:number)=>Math.min(1,Math.max(0,at-.05)/.9)**1.4
 
 /** Which keys the buttons are, by what the player is on. */
 export function buttonKeys(v:Vehicle,foot:boolean):Partial<Record<B,string>>{
-  if(foot)return {[B.a]:'Space',[B.rb]:'ShiftLeft'}
-  if(v.ride.flies)return {[B.a]:'Space',[B.rb]:'Space',[B.lb]:'ShiftLeft'}
-  return {[B.a]:'Space',[B.rb]:'ShiftLeft',[B.lb]:'ControlLeft',[B.x]:'KeyH'}
+  const back={[B.rs]:'KeyL'}
+  if(foot)return {...back,[B.a]:'Space',[B.rb]:'ShiftLeft'}
+  if(v.ride.flies)return {...back,[B.a]:'Space',[B.rb]:'Space',[B.lb]:'ShiftLeft'}
+  return {...back,[B.a]:'Space',[B.rb]:'ShiftLeft',[B.lb]:'ControlLeft',[B.x]:'KeyH'}
 }
 const taps:readonly (readonly [B,string])[]=[[B.y,'KeyF'],[B.b,'KeyC'],[B.view,'KeyR'],[B.menu,'KeyM'],[B.up,'KeyT'],[B.left,'KeyX'],[B.right,'KeyB']]
 
@@ -43,13 +44,13 @@ const drawn={
   a:'<path d="M6 6l12 12M18 6 6 18"/>',b:'<circle cx="12" cy="12" r="7.5"/>',x:'<rect x="5.500" y="5.500" width="13" height="13"/>',y:'<path d="M12 5l8 14H4z"/>',
 }
 const stick=(letter:string,way='')=>`<b>${letter}</b>${way}`
-const letters={xbox:{a:'A',b:'B',x:'X',y:'Y',lb:'LB',rb:'RB',lt:'LT',rt:'RT'},sony:{lb:'L1',rb:'R1',lt:'L2',rt:'R2'}}
+const letters={xbox:{a:'A',b:'B',x:'X',y:'Y',lb:'LB',rb:'RB',lt:'LT',rt:'RT',r3:'RS'},sony:{lb:'L1',rb:'R1',lt:'L2',rt:'R2',r3:'R3'}}
 const sticks:Record<string,string>={ls:stick('L'),rs:stick('R'),fore:stick('R','↑'),aft:stick('R','↓')}
 function glyph(name:string,sony:boolean){
   const text=(sony?letters.sony:letters.xbox)[name as keyof typeof letters.sony]??sticks[name]
   return `<i class="${sticks[name]?'stick':name}">${text??`<svg viewBox="0 0 24 24">${drawn[name as keyof typeof drawn]}</svg>`}</i>`
 }
-const common={Weight:'rs',Mouse:'rs',F:'y',H:'x',C:'b',M:'menu',R:'view',T:'up',X:'left',B:'right',Z:'down',Q:'down',Y:'down',W:'rt',S:'lt',A:'ls',D:'ls',Space:'a',Shift:'rb',Ctrl:'lb',E:'lb'}
+const common={L:'r3',Weight:'rs',Mouse:'rs',F:'y',H:'x',C:'b',M:'menu',R:'view',T:'up',X:'left',B:'right',Z:'down',Q:'down',Y:'down',W:'rt',S:'lt',A:'ls',D:'ls',Space:'a',Shift:'rb',Ctrl:'lb',E:'lb'}
 function names(v:Vehicle,foot:boolean):Record<string,string>{
   if(foot)return {...common,WASD:'ls',W:'ls',S:'ls'}
   if(v.ride.flies)return {...common,Space:'rb',Shift:'lb'}

@@ -3,6 +3,7 @@ import {float,fwidth,length,max,mix,smoothstep,texture,uniform,uv,vec2,vec3} fro
 import {daylight} from './daytime.js'
 import type {createDriver,Point} from './driver.js'
 import {phone} from './phone.js'
+import {mirrorGlass,type Glass} from './rearMirror.js'
 import {fromSeat,type Frame,type RideModel} from './rideModel.js'
 import type {Vehicle} from './driving.js'
 
@@ -11,8 +12,8 @@ import type {Vehicle} from './driving.js'
 
 /** A dial with its middle at `at` on the panel and radius `r`, whose needle reaches `to`, with a number at every `step`. `full` is the share of the scale that the engine's highest revs take. */
 type Dial={at:readonly [x:number,y:number],r:number,to:number,step:number,full?:number,red?:number,text:string}
-/** An instrument panel `size` metres wide and high round `at`, which leans back by `tilt`. Its small dials stand still. */
-export type Panel={at:Point,tilt:number,size:readonly [w:number,h:number],speed:Dial,revs:Dial,small?:readonly (readonly [x:number,y:number,r:number,ends:string,share:number])[],face?:string,ink:string,glow:string,needle:string}
+/** An instrument panel `size` metres wide and high round `at`, which leans back by `tilt`. Its small dials stand still. `mirror` is the one over the windscreen. */
+export type Panel={at:Point,tilt:number,size:readonly [w:number,h:number],speed:Dial,revs:Dial,small?:readonly (readonly [x:number,y:number,r:number,ends:string,share:number])[],face?:string,ink:string,glow:string,needle:string,mirror:Glass}
 
 // Needles go clockwise from lower left to lower right.
 const FROM=Math.PI*1.25,SWEEP=Math.PI*1.5
@@ -71,8 +72,8 @@ function instruments(panel:Panel){
 
 /** Readies the cabin of a car for the fourth view, whose `panes` are materials that no other car has. `trim` is what else shows from within only. */
 export function fitCabin(car:T.Group,eye:Point,panel:Panel,driver:Pick<ReturnType<typeof createDriver>,'headless'>,panes:readonly T.Material[],trim:readonly T.Object3D[]=[]){
-  const shown=[instruments(panel),...trim],outside=panes.map(pane=>({pane,opacity:pane.opacity,color:'color' in pane?(pane.color as T.Color).clone():undefined}))
-  car.add(shown[0])
+  const own=[instruments(panel),...phone?[]:[mirrorGlass(panel.mirror)]],shown=[...own,...trim],outside=panes.map(pane=>({pane,opacity:pane.opacity,color:'color' in pane?(pane.color as T.Color).clone():undefined}))
+  car.add(...own)
   const enter=(on:boolean,guest=false)=>{
     for(const o of shown)o.visible=on
     for(const {pane,opacity,color} of outside){

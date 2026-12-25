@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {abs,Break,cameraPosition,cameraViewMatrix,cross,dot,exp2,float,Fn,If,int,interleavedGradientNoise,ivec2,Loop,luminance,max,min,mix,normalize,normalView,normalViewGeometry,normalWorld,outputStruct,positionWorld,property,reflect,renderGroup,screenCoordinate,smoothstep,texture,uniform,uv,vec2,vec3,vec4} from 'three/tsl'
 import {graphics,toward} from './graphics.js'
 import {snow} from './season.js'
+import {Sorted} from './draws.js'
 import {wet} from './weather.js'
 
 // What stands around a wet road, mirrored in it and in the river.
@@ -132,7 +133,7 @@ export const sheen=(rough:Float)=>{
 const NEAR=110,FAR=600,SMALL=.018
 let within=NEAR
 const ball=new T.Sphere()
-class Drawing extends T.StandardDrawingPipeline{
+class Drawing extends Sorted{
   isCulled(o:T.Mesh,camera:T.Camera){
     if(super.isCulled(o,camera))return true
     if(camera!==below||!o.frustumCulled||!o.geometry||o instanceof T.InstancedMesh&&!o.boundingSphere)return false

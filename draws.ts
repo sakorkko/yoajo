@@ -30,6 +30,8 @@ type Inside={
   backend:{draw(of:Drawn,info:object):void,updateBinding(binding:Binding):void,updateBindings(group:{bindings:Binding[]},...rest:unknown[]):void}
   info:object
 }
+/** What is to be drawn in a picture, and how near the nearest of its material is. */
+type Item={material:T.Material,groupOrder:number,renderOrder:number,z:number,id:number,front?:number}
 /** All objects of one shader and one material in one kind of picture. `stamp` counts how often what they share has changed, and `render` is the last picture in which that was looked at. */
 type Kind={render:number,stamp:number}
 type Known={of:Drawn,matrices:[Binding,Uniform[]][],kind:Kind|undefined,stamp:number,material:T.Material,version:number,geometry:object,index:object|null,lights:object,clipping:string,attributes:Attribute[],versions:number,place:Float64Array}
@@ -53,6 +55,39 @@ function moved(place:Float64Array,{elements}:T.Matrix4){
   return false
 }
 
+// No mesh here has several materials.
+const single=(o:T.Object3D):o is T.Mesh<T.BufferGeometry,T.Material>=>o instanceof T.Mesh
+type List={opaque:Item[],pushLight(light:T.Light):void}
+/**
+ * What shares a material is drawn one after the other, since a change of shader is dear, and the material that comes nearest first, since it
+ * hides the rest. The sun's view of the scene, which is drawn in the midst of the player's, takes what casts shadows from that and looks for none itself.
+ */
+export class Sorted extends T.StandardDrawingPipeline{
+  fronts=new Map<T.Material,number>()
+  walked:T.Object3D|undefined
+  casters:(T.Mesh<T.BufferGeometry,T.Material>|T.Light)[]=[]
+  project(o:T.Object3D,camera:T.Camera,order:number,list:List,clipping:Parameters<T.StandardDrawingPipeline['pushRenderItem']>[7]){
+    if(o instanceof T.Scene){
+      if(o===this.walked&&camera instanceof T.OrthographicCamera){
+        for(const c of this.casters)if(c.layers.test(camera.layers)){
+          if(c instanceof T.Light)list.pushLight(c)
+          else if(!this.isCulled(c,camera))this.pushRenderItem(list,c,c.geometry,c.material,0,0,null,clipping)
+        }
+        return
+      }
+      this.walked=o;this.casters.length=0
+    }else if(o.visible&&(o instanceof T.Light||o.castShadow&&single(o)&&o.material.visible))this.casters.push(o)
+    super.project(o,camera,order,list,clipping)
+  }
+  finishRenderList(list:List){
+    super.finishRenderList(list)
+    const {fronts}=this,{opaque}=list
+    fronts.clear()
+    for(const {material,z} of opaque)fronts.set(material,Math.min(z,fronts.get(material)??z))
+    for(const item of opaque)item.front=fronts.get(item.material)
+  }
+}
+
 export function quicken(renderer:T.WebGPURenderer){
   const r=renderer as unknown as Inside,{backend}=r
   if(!('device' in backend))return
@@ -72,6 +107,7 @@ export function quicken(renderer:T.WebGPURenderer){
       binding.clearUpdateRanges()
     }
   }
+  renderer.setOpaqueSort(((a:Item,b:Item)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||a.front!-b.front!||a.material.id-b.material.id||a.z-b.z||a.id-b.id) as Parameters<typeof renderer.setOpaqueSort>[0])
   const pictures=new WeakMap<object,{known:WeakMap<T.Mesh,Known>,kinds:WeakMap<State,WeakMap<T.Material,Kind>>}>()
   const direct=r._renderObjectDirect
   r._renderObjectDirect=function(...draw){

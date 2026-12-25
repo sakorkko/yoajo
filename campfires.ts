@@ -74,7 +74,7 @@ function sprites(){
       out.assign(vec4(light.mul(.4).add(vec3(.5,.17,.045).mul(night).mul(life.mul(-9).exp())).mul(thick),thick))
     }).ElseIf(kind.lessThan(1.5),()=>{
       const near=d.oneMinus().max(0)
-      out.assign(vec4(vec3(1,.4,.09).mul(near.pow(4).mul(.2).add(near.pow(10).mul(.4))).mul(night).mul(flicker).mul(burn),0))
+      out.assign(vec4(vec3(1,.4,.09).mul(near.pow(4).mul(.2).add(near.pow(10).mul(.4))).mul(varying(smoothstep(40,260,far)).mul(1.6).add(1)).mul(night).mul(flicker).mul(burn),0))
     }).ElseIf(kind.lessThan(2.5),()=>{
       const h=p.y,slow=noiseAt(vec2(p.x.mul(2.4).add(seed.mul(83)),h.mul(2).sub(time.mul(2.1)))),quick=noiseAt(vec2(p.x.mul(6).add(seed.mul(37)),h.mul(4.6).sub(time.mul(4.2))))
       // A tongue is widest low down, and what the noise bites off its tip flies away.

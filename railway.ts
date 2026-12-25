@@ -85,19 +85,10 @@ export function railwayHeight(x:number,z:number){
   }
 }
 // The square metres under the ballast.
-const cell=(x:number,z:number)=>Math.round(x)*65536+Math.round(z),bed=new Int32Array(tracks.reduce((sum,track)=>sum+track.length*35,0))
-{
-  let n=0
-  for(const track of tracks)for(const {x,z,nx,nz} of track)for(let s=0;s<5;s++)for(let o=-3;o<=3;o++)bed[n++]=cell(x+o*nx+s*nz,z+o*nz-s*nx)
-  bed.sort()
-}
-function ballast(key:number){
-  let from=0,to=bed.length
-  while(from<to){const middle=from+to>>1;if(bed[middle]<key)from=middle+1;else to=middle}
-  return bed[from]===key
-}
+const cell=(x:number,z:number)=>Math.round(x)*65536+Math.round(z),bed=new Set(tracks.flat().flatMap(({x,z,nx,nz})=>
+  [0,1,2,3,4].flatMap(s=>[-3,-2,-1,0,1,2,3].map(o=>cell(x+o*nx+s*nz,z+o*nz-s*nx)))))
 /** Whether the tracks or a platform keep anything from growing there. */
-export const onRailway=(x:number,z:number)=>ballast(cell(x,z))||railwayHeight(x,z)!==undefined
+export const onRailway=(x:number,z:number)=>bed.has(cell(x,z))||railwayHeight(x,z)!==undefined
 
 // Masts of the overhead line every 55 m, on the east side but behind the platform and clear of the bridges. Where a road
 // crosses over the line its wires hang low from the bridge instead.

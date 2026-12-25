@@ -157,7 +157,6 @@ export function landCover(photo:HTMLImageElement){
   for(const {coords,profile:{half,shoulder}} of roads)clearing(coords,2*(half+shoulder)+6)
   for(const [,,footprint] of town.buildings){clearing(footprint,6);c.fill()}
   const {data}=c.getImageData(0,0,w,h)
-  canvas.width=canvas.height=0
   return ({x,z}:{x:number,z:number})=>{
     const u=Math.floor((x-bounds.x)/bounds.w*w),v=Math.floor((z-bounds.z)/bounds.h*h)
     if(u<0||v<0||u>=w||v>=h)return false
@@ -198,7 +197,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   const map=makeAerial(photo),landMap=makeAerial(landPhoto),stripMap=makeAerial(stripPhoto)
   const {w,h,x,z}=bounds
   // 5 m between vertices, fine enough to follow the banks beside the roads, and 20 m in the tiles away from roads and shores
-  // where the ground is no rougher than the 10 m survey. All tiles take their corners and normals from one list, so that normals stay seamless at their edges.
+  // where the ground is no rougher than the 10 m survey. The frustum-culled tiles share one vertex and normal buffer, so normals stay seamless at their edges.
   const sx=w/5,sz=h/5,cells=48,cols=sx/cells,rows=sz/cells,stride=sx+1,far=4
   const near=new Set<number>()
   for(const line of [town.river,town.stream,town.route,...roads.map(r=>r.coords)])for(let i=1;i<line.length;i++){
@@ -233,7 +232,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
       if(k%far)pos.setY(i,pos.getY(a)+(pos.getY(a+far*along)-pos.getY(a))*(k%far)/far)
     }
   const whole=new Uint32Array(tiles.reduce((sum,t)=>sum+t.idx.length,0))
-  tiles.reduce((n,{idx})=>{whole.set(idx,n);release(idx);return n+idx.length},0)
+  tiles.reduce((n,{idx})=>{whole.set(idx,n);return n+idx.length},0)
   const land=new T.BufferGeometry().setAttribute('position',pos).setIndex(new T.BufferAttribute(whole,1))
   await breathe()
   land.computeVertexNormals()
@@ -329,7 +328,6 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     const shoreTile=new T.Mesh(fineGeo,landMaterial)
     shoreTile.receiveShadow=true;shoreTile.matrixAutoUpdate=false
     scene.add(shoreTile)
-    release(finePos)
   }
   // Each tile has corners of its own, so that the GPU gets only those of the land near by. All that leave out no cell share one list of triangles.
   const normals=land.attributes.normal,lists=new Map<number,T.BufferAttribute>()

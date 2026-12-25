@@ -3,7 +3,6 @@ import {materialColor} from 'three/tsl'
 import town,{type Building} from './town.js'
 import {altitude} from './elevation.js'
 import {breathe} from './pace.js'
-import {column} from './cells.js'
 import {drop} from './levels.js'
 import {night} from './daytime.js'
 import {buildingLights} from './lights.js'
@@ -367,20 +366,17 @@ export async function addBuildings(scene:T.Scene,models:typeof loaded){
     if(!c)roots.set(color,c=tone.setHex(color).toArray().map(v=>Math.round(Math.sqrt(v)*255)))
     return c
   }
-  const floats=()=>column(Float32Array),bytes=()=>column(Uint8Array),faces=()=>({p:floats(),n:column(Int8Array),index:column(Uint32Array)})
-  // Boxes, each by its place and its colour.
-  const bars=()=>({at:floats(),rgb:floats()})
-  const empty=()=>({flat:new Map<Material,{p:ReturnType<typeof floats>,uv:ReturnType<typeof floats>,rgb:ReturnType<typeof floats>}>(),far:bars(),shell:{...faces(),tint:bytes(),uv:floats()},panes:{...faces(),win:floats(),pane:floats(),lamp:bytes(),frame:bytes()}})
-  let chunk:ReturnType<typeof empty>
-  let cell:{x:number,y:number,z:number,boxes:ReturnType<typeof bars>}
-  const tintOf=(color:number)=>{
-    if(!colors.has(color))colors.set(color,new T.Color(color).toArray())
-    return colors.get(color)!
+  let chunk:{
+    flat:Map<Material,{p:number[],uv:number[],rgb:number[]}>,far:[T.Matrix4,number][],
+    shell:{p:number[],n:number[],tint:number[],uv:number[],index:number[]},
+    panes:{p:number[],n:number[],win:number[],pane:number[],lamp:number[],frame:number[],index:number[]},
   }
+  let cell:{x:number,y:number,z:number,boxes:[T.Matrix4,number][]}
   function polygon(material:Material,vertices:number[][],uv:number[][],color:number){
-    if(!chunk.flat.has(material))chunk.flat.set(material,{p:floats(),uv:floats(),rgb:floats()})
+    if(!chunk.flat.has(material))chunk.flat.set(material,{p:[],uv:[],rgb:[]})
     const dest=chunk.flat.get(material)!
-    const tint=tintOf(color)
+    if(!colors.has(color))colors.set(color,new T.Color(color).toArray())
+    const tint=colors.get(color)!
     for(let i=1;i<vertices.length-1;i++)for(const j of [0,i,i+1]){dest.p.push(...vertices[j]);dest.uv.push(...uv[j]);dest.rgb.push(...tint)}
   }
   const fullUV=[[0,0],[0,1],[1,1],[1,0]]
@@ -413,13 +409,13 @@ export async function addBuildings(scene:T.Scene,models:typeof loaded){
     if(size<1)continue
     const {distance,score,front,wide:shown}=faced(p),close=distance<SEEN
     const key=`${Math.floor(cx/600)}:${Math.floor(cz/600)}`
-    if(!chunks.has(key))chunks.set(key,empty())
+    if(!chunks.has(key))chunks.set(key,{flat:new Map(),far:[],shell:{p:[],n:[],tint:[],uv:[],index:[]},panes:{p:[],n:[],win:[],pane:[],lamp:[],frame:[],index:[]}})
     chunk=chunks.get(key)!
     const groundMin=Math.min(...points.map(([x,z])=>altitude(x,z)-drop.land))
     // The ground at the front is at 0 above this.
     const base=levelOf(front)
     const small=`${Math.floor(cx/CELL)}:${Math.floor(cz/CELL)}`
-    if(!cells.has(small))cells.set(small,{x:(Math.floor(cx/CELL)+.5)*CELL,y:base+2,z:(Math.floor(cz/CELL)+.5)*CELL,boxes:bars()})
+    if(!cells.has(small))cells.set(small,{x:(Math.floor(cx/CELL)+.5)*CELL,y:base+2,z:(Math.floor(cz/CELL)+.5)*CELL,boxes:[]})
     cell=cells.get(small)!
     const kind=character(p),{cover,roofing,home,shed,old,row,low,masonry,plinth,roll}=kind,civic=use==='civic'
     const plain=vivid(trim)<60&&light(trim)>.5?trim:WHITE
@@ -455,9 +451,9 @@ export async function addBuildings(scene:T.Scene,models:typeof loaded){
     function bar(p:Vec,q:Vec,w:number,h:number,color:number,far=false,level:number[]=[main.dx,main.dz]){
       const x=q[0]-p[0],y=q[1]-p[1],z=q[2]-p[2],l=Math.hypot(x,y,z),f=Math.hypot(x,z)
       const ax=x/l,ay=y/l,az=z/l,sx=f>1e-4?-z/f:level[0],sz=f>1e-4?x/f:level[1]
-      const o=far?{x:0,y:0,z:0}:cell,{at,rgb}=far?chunk.far:cell.boxes
-      at.push(x,y,z,0, (-sz*ay)*h,(sz*ax-sx*az)*h,(sx*ay)*h,0, sx*w,0,sz*w,0, (p[0]+q[0])/2-o.x,(p[1]+q[1])/2-o.y,(p[2]+q[2])/2-o.z,1)
-      rgb.push(...tintOf(color))
+      const m=new T.Matrix4(),o=far?{x:0,y:0,z:0}:cell
+      m.set(x,(-sz*ay)*h,sx*w,(p[0]+q[0])/2-o.x, y,(sz*ax-sx*az)*h,0,(p[1]+q[1])/2-o.y, z,(sx*ay)*h,sz*w,(p[2]+q[2])/2-o.z, 0,0,0,1)
+      ;(far?chunk.far:cell.boxes).push([m,color])
     }
     type Roof={x:number,z:number,dx:number,dz:number,len:number,half:number,rise:number,y:number,side:number,over:number[],thick:number,surface:Surface,color:number,edge:number,under:number,gable:[Surface,number],ends:boolean[]}
     /** A roof with two slopes, its underside, boarded edges and gables, or slopes for them with `hip`. `y` is the top of the walls; it starts at the middle of one end. */
@@ -932,14 +928,13 @@ export async function addBuildings(scene:T.Scene,models:typeof loaded){
   const group=new T.Group()
   group.name='Tervola buildings'
   scene.add(group)
-  const boxes=({at,rgb}:typeof cell.boxes)=>{
-    const mesh=new T.InstancedMesh(cube,trimmed,0)
-    mesh.count=at.length/16
-    mesh.instanceMatrix=new T.InstancedBufferAttribute(at.take(),16);mesh.instanceColor=new T.InstancedBufferAttribute(rgb.take(),3)
+  const boxes=(list:[T.Matrix4,number][])=>{
+    const mesh=new T.InstancedMesh(cube,trimmed,list.length)
+    list.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tone.setHex(color))})
     mesh.computeBoundingSphere();mesh.receiveShadow=true
     return mesh
   }
-  const attribute=(list:ReturnType<typeof floats|typeof bytes>|ReturnType<typeof faces>['n'],size:number)=>{const array=list.take();return new T.BufferAttribute(array,size,!(array instanceof Float32Array))}
+  const bytes=(list:number[],size=4)=>new T.BufferAttribute(new Uint8Array(list),size,true),floats=(list:number[],size:number)=>new T.Float32BufferAttribute(list,size)
   function solid(name:string,geometry:T.BufferGeometry,material:T.Material,shadow=false){
     const mesh=new T.Mesh(geometry,material)
     mesh.name=name;mesh.castShadow=shadow;mesh.receiveShadow=true
@@ -949,25 +944,24 @@ export async function addBuildings(scene:T.Scene,models:typeof loaded){
     await breathe()
     const walls=new T.BufferGeometry(),windows=new T.BufferGeometry()
     for(const [to,{p,n,index}] of [[walls,s],[windows,w]] as const){
-      const few=p.length/3<65536,all=index.take()
-      to.setAttribute('position',attribute(p,3)).setAttribute('normal',attribute(n,4)).setIndex(new T.BufferAttribute(few?Uint16Array.from(all):all,1))
+      to.setAttribute('position',floats(p,3)).setAttribute('normal',new T.BufferAttribute(new Int8Array(n),4,true)).setIndex(index)
     }
-    walls.setAttribute('tint',attribute(s.tint,4)).setAttribute('uv',attribute(s.uv,2))
+    walls.setAttribute('tint',bytes(s.tint)).setAttribute('uv',floats(s.uv,2))
     solid(`${key} shell`,walls,shell,true)
-    if(w.win.length){
-      windows.setAttribute('win',attribute(w.win,4)).setAttribute('pane',attribute(w.pane,4)).setAttribute('lamp',attribute(w.lamp,4)).setAttribute('frame',attribute(w.frame,4))
+    if(w.index.length){
+      windows.setAttribute('win',floats(w.win,4)).setAttribute('pane',floats(w.pane,4)).setAttribute('lamp',bytes(w.lamp)).setAttribute('frame',bytes(w.frame))
       solid(`${key} glass`,windows,glass)
     }
     for(const [material,data] of flat){
       const geometry=new T.BufferGeometry()
-      geometry.setAttribute('position',attribute(data.p,3)).setAttribute('uv',attribute(data.uv,2)).setAttribute('color',attribute(data.rgb,3))
+      geometry.setAttribute('position',floats(data.p,3)).setAttribute('uv',floats(data.uv,2)).setAttribute('color',floats(data.rgb,3))
       geometry.computeVertexNormals()
       solid(`${key} ${material}`,geometry,materials[material])
     }
-    if(far.at.length)group.add(boxes(far))
+    if(far.length)group.add(boxes(far))
   }
   // The small parts are drawn near only: three.js picks the level of a `LOD` by itself, and the far one is empty.
-  for(const {x,y,z,boxes:list} of cells.values())if(list.at.length){
+  for(const {x,y,z,boxes:list} of cells.values())if(list.length){
     const lod=new T.LOD()
     lod.position.set(x,y,z)
     lod.addLevel(boxes(list),0).addLevel(new T.Object3D(),NEAR,.04)

@@ -1,11 +1,11 @@
 # Shared by both lean-tos (laavu-hirsi and laavu-lauta) and the snow on their roofs. They open to +Y; origin on the ground in the middle.
 # What the roof or the fire keeps dry has a roughness of 1, which laavut.ts leaves free of snow.
-def logs(m) = m | mat("timber_logs", color=(0.40,0.30,0.20), roughness=0.94) | smooth(50)
+def logs(m) = m | mat("timber_logs", color=(0.62,0.47,0.31), roughness=0.94) | smooth(50)
 def ends(m) = m | mat("log_ends", color=(0.60,0.46,0.29), roughness=0.94)
-def frame(m) = m | mat("timber_frame", color=(0.33,0.25,0.17), roughness=0.95)
-def dry(m) = m | mat("timber_dry", color=(0.52,0.40,0.26), roughness=1)
+def frame(m) = m | mat("timber_frame", color=(0.50,0.38,0.26), roughness=0.95)
+def dry(m) = m | mat("timber_dry", color=(0.72,0.56,0.37), roughness=1)
 def felt(m) = m | mat("felt_black", color=(0.055,0.058,0.062), roughness=0.92)
-def fascia(m) = m | mat("timber_fascia", color=(0.24,0.17,0.11), roughness=0.92)
+def fascia(m) = m | mat("timber_fascia", color=(0.38,0.27,0.18), roughness=0.92)
 def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
 def alongx(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,90)
 # The roof's underside at y, and the y where it is z high.

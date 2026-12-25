@@ -238,8 +238,18 @@ def cloth(m) = m | mat("cloth", color=(.06,.065,.07), roughness=.95)
 def soft(sx, sy, sz, r) = box(sx, sy, sz) | bevel(sharp, r, 3)
 seats = cloth(both(soft(480, 480, 140, 42) | rot(6, 0, 0) | move(335, 60, 460) | add(soft(460, 120, 570, 46) | rot(18, 0, 0) | move(335, -275, 760)) | add(soft(250, 86, 160, 38) | rot(14, 0, 0) | move(335, -388, 1128))))
 rearBench = cloth(soft(1240, 440, 160, 48) | move(0, -720, 480) | add(soft(1220, 130, 520, 50) | rot(20, 0, 0) | move(0, -1010, 770)) | add(both(soft(230, 76, 110, 32) | move(330, -1120, 1060))))
-trim = rubber(box(1120, 440, 16, at=(0, -1380, 950)) | add(soft(1380, 400, 200, 56) | rot(-4, 0, 0) | move(0, 690, 800)) | add(soft(400, 160, 90, 32) | move(-335, 570, 896)) | add(soft(220, 760, 130, 28) | move(0, 200, 430)) | add(soft(240, 60, 60, 18) | move(0, 420, 1250)) | add(cyl(10, 130, segs=10, at=(0, 300, 600))))
-steering = rubber(torus(185, 14, segs=40, rings=8) | add(soft(190, 120, 42, 16) | add(box(340, 36, 14)) | add(box(36, 170, 14, at=(0, -90, 0)))) | rot(66, 0, 0) | move(-335, 420, 850))
+def soften(m) = m | mat("dashtop", color=(.05,.053,.058), roughness=.85) | smooth(40)
+def slats(w, n, step) = union([box(w, 8, 3, at=(0, 0, step * (i - (n - 1) / 2))) for i in range(n)])
+def vent(w, h, x, y, z) = dark(box(w, 10, h) | bevel(vertical, 4, 1) | move(x, y, z)) | add(rubber(slats(w - 8, 4, h / 4.4) | move(x, y - 4, z)))
+def silvery(m) = m | mat("satin", color=(.42,.43,.44), metallic=.8, roughness=.34)
+trim = rubber(box(1120, 440, 16, at=(0, -1380, 950)) | add(soft(220, 760, 130, 28) | move(0, 200, 430)) | add(soft(240, 60, 60, 18) | move(0, 420, 1250)) | add(cyl(10, 130, segs=10, at=(0, 300, 600))))
+# The dials are drawn by cabin.ts in the pocket under the hood.
+dash = soften(soft(1380, 400, 200, 56) | rot(-4, 0, 0) | move(0, 690, 800) | add(soft(416, 200, 148, 30) | move(-335, 588, 922) | cut(box(336, 60, 118, at=(-335, 494, 920)))) | add(cyl(32, 220, segs=16) | rot(66, 0, 0) | move(-335, 530, 802)))
+console = mat(soft(270, 60, 230, 18) | move(0, 498, 775), "dashgrey", color=(.1,.105,.11), roughness=.8)
+vents = vent(100, 46, -56, 468, 852) | add(vent(100, 46, 56, 468, 852)) | add(vent(100, 46, 600, 490, 842)) | add(vent(90, 46, -622, 490, 842))
+radio = dark(box(186, 8, 52, at=(0, 466, 788))) | add(silvery(cyl(8, 10, axis=y, segs=16, at=[(-80, 460, 788), (80, 460, 788)]))) | add(dark(cyl(19, 16, axis=y, segs=20, at=[(-72, 464, 722), (0, 464, 722), (72, 464, 722)]))) | add(silvery(box(3, 4, 15, at=[(-72, 455, 730), (0, 455, 730), (72, 455, 730)])))
+glovebox = dark(box(440, 5, 4, at=(390, 489, 800)) | add(box(440, 5, 4, at=(390, 489, 742))))
+steering = rubber(torus(185, 14, segs=56, rings=12) | add(soft(190, 120, 42, 16) | add(box(340, 36, 14) | bevel(sharp, 5, 1)) | add(box(36, 170, 14, at=(0, -90, 0)) | bevel(sharp, 5, 1))) | smooth(45)) | rot(66, 0, 0) | move(-335, 420, 850)
 
 # A tube-shaped CD and cassette stereo on the rear bench. Lying flat it would hide behind the backrest and below the
 # windows, so it leans on the backrest with one end up between the headrests. Built around its own axis: x along
@@ -259,9 +269,16 @@ stereoCones = propped(paper(speakers(68, 60, 113) | add(both(cyl(90, 8, axis=x, 
 stereoDisplay = propped(box(72, 20, 20, at=(0, 109, 51))) | mat("stereodisplay", color=(.75,.4,.1), roughness=.4)
 
 # Behind what opens. The doors have a frame inside the skin and a lined card; the openings have painted jambs, a sill and a middle pillar.
+# The roof and pillars again, drawn inwards, in cloth, with the visors, the mirror's face and a shelf from the dash to the glass.
+def liner(m) = m | mat("headliner", color=(.3,.31,.315), roughness=.96) | smooth(40)
+headliner = liner(_canopy | cut(panes(8)) | intersect(box(1500, 2600, 460, at=(0, -250, 1185))) | scale(.975, .985, .985) | add(both(box(330, 120, 14) | bevel(sharp, 5, 2) | rot(-20, 0, 0) | move(290, 290, 1284))))
+corners = soften(both(box(90, 170, 60, at=(660, 725, 896))))
+rearView = box(222, 4, 46, at=(0, 388, 1250)) | mat("darkmirror", color=(.3,.31,.32), metallic=1, roughness=.06)
+shelf = soften(_skin | intersect(extrude2d([(0, 890), (260, 874), (510, 820), (694, 742), (694, 640), (-694, 640), (-694, 742), (-510, 820), (-260, 874)], 780, 1000)) | move(0, 0, 6))
+
 def within(zone, y, z, k) = zone | move(0, -y, -z) | scale(1, k, k) | move(0, y, z)
 _cores = both(frontView([(729, 290), (790, 290), (796, 350), (799, 500), (795, 680), (781, 780), (754, 866), (729, 866)], -1500, 1500))
-_cards = both(box(14, 3000, 600, at=(721, 0, 578)) | add(box(56, 3000, 66, at=(697, 0, 660)) | bevel(sharp, 18, 2)))
+_cards = both(box(14, 3000, 600, at=(721, 0, 578)) | add(box(46, 3000, 24, at=(715, 0, 892)) | bevel(sharp, 8, 1)) | add(box(56, 3000, 66, at=(697, 0, 660)) | bevel(sharp, 18, 2)))
 jambs = enamel(both(box(48, 2070, 660, at=(689, -220, 548))) | cut(within(_doorF, 340, 600, .9)) | cut(within(_doorR, -690, 600, .88)) | cut(_wells) | add(both(box(100, 1660, 22, at=(746, -20, 271)))))
 pillarPosts = rubber(both(sweep(rect(26, 60), [(688, -120, 870), (606, -150, 1110), (530, -180, 1296)])))
 def leaf(zone, y) = enamel(_panels | intersect(zone)) | add(enamel(_roof | intersect(zone))) | add(enamel(_cores | intersect(within(zone, y, 600, .965)) | cut(_wells)))

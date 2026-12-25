@@ -8,9 +8,9 @@ import {only} from './season.js'
 // and nowhere else, the hand towards the middle of the car holds a phone to the ear, clear of the windscreen's pillar,
 // and the face shows who has been caught.
 
-type Point=readonly [x:number,y:number,z:number]
-/** The hips and the middle of the steering wheel, in the ride's glb space. */
-export type Seat={hips:Point,wheel:Point}
+export type Point=readonly [x:number,y:number,z:number]
+/** The hips, the middle of the steering wheel and, where one can drive from within, the eyes, in the ride's glb space. */
+export type Seat={hips:Point,wheel:Point,eye?:Point}
 
 const RIM=.185
 export const HEAD=.93
@@ -29,6 +29,15 @@ export function sleevedArm(name:'grip'|'hold'|'rest',cold:boolean,left:boolean){
   // The coat hides all but the hand.
   if(cold)arm.setIndex([...arm.index!.array].filter((_,i,all)=>position.getY(all[i-i%3])<WRIST+.05))
   return mergeGeometries([arm,driverPart(cold?'coatSleeve':'shirtSleeve',left)])
+}
+
+/** Lets a figure be drawn only up to its neck, the first `count` of its indices, for a camera that is where its eyes are. Its shadow stays whole. */
+function headless(mesh:T.Mesh,count:number){
+  const {geometry}=mesh
+  let off=false
+  const draw=(part:boolean)=>geometry.setDrawRange(0,part?count:Infinity)
+  mesh.onBeforeShadow=()=>draw(false);mesh.onAfterShadow=()=>draw(off)
+  return (on:boolean)=>draw(off=on)
 }
 
 const down=new T.Vector3(0,-1,0)
@@ -125,7 +134,7 @@ export function createDriver(ride:T.Group,{hips,wheel}:Seat){
       const geometry=mergeGeometries([...arms,...[face,...hat].map(name=>driverPart(name).applyMatrix4(head))]),shown=mesh(geometry,clothes)
       // Its bounds are those of the first pose.
       shown.frustumCulled=false
-      return {shown,move(grasps:Grasp[]){
+      return {shown,headless:headless(shown,arms.reduce((sum,{index})=>sum+index!.count,0)),move(grasps:Grasp[]){
         let start=0
         arms.forEach((arm,i)=>{pose(geometry,arm,start,grasps[i]);start+=arm.attributes.position.count})
         for(const a of [geometry.attributes.position,geometry.attributes.normal] as T.BufferAttribute[]){a.clearUpdateRanges();a.addUpdateRange(0,start*3);a.needsUpdate=true}
@@ -147,6 +156,7 @@ export function createDriver(ride:T.Group,{hips,wheel}:Seat){
   }
   for(const {drive,call} of seasons){drive.move(both());call.move(both())}
   let guest:T.Group|undefined
+  const guests:ReturnType<typeof headless>[]=[]
   /** Somebody beside the driver, with the hands on their knees and in clothes of another colour. */
   function seatGuest(){
     const all=new T.Group(),there=seat.clone().setX(-seat.x),face=head.clone().setPosition(there.x,seat.y+.637,seat.z+.12)
@@ -159,7 +169,8 @@ export function createDriver(ride:T.Group,{hips,wheel}:Seat){
       const above=mergeGeometries([driverPart(cold?'coat':'shirt').rotateX(LEAN).translate(there.x,there.y,there.z),...arms]),{color}=above.attributes
       // What is blue on the driver is brown here, and skin stays skin.
       for(let i=0;i<color.count;i++)if(color.getZ(i)>color.getX(i))color.setXYZ(i,color.getZ(i),color.getY(i),color.getX(i))
-      only(mesh(mergeGeometries([above,driverPart(cold?'trousers':'jeans').translate(there.x,there.y,there.z),...(cold?['calm','beanie'] as const:['calm','hair'] as const).map(name=>driverPart(name).applyMatrix4(face))]),all),cold)
+      const legs=driverPart(cold?'trousers':'jeans').translate(there.x,there.y,there.z),shown=mesh(mergeGeometries([above,legs,...(cold?['calm','beanie'] as const:['calm','hair'] as const).map(name=>driverPart(name).applyMatrix4(face))]),all)
+      only(shown,cold);guests.push(headless(shown,above.index!.count+legs.index!.count))
     }
     group.add(all)
     return all
@@ -168,6 +179,11 @@ export function createDriver(ride:T.Group,{hips,wheel}:Seat){
   driver.visible=false
   return {
     group,phone:hold,
+    /** Takes the head off the driver, or off the passenger if the player is one. */
+    headless(on:boolean,beside=false){
+      for(const {drive} of seasons)drive.headless(on&&!beside)
+      for(const cut of guests)cut(on&&beside)
+    },
     passenger(on:boolean){if(on)guest??=seatGuest();if(guest)guest.visible=on},
     update(steer:number,seated:boolean){
       driver.visible=seated

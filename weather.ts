@@ -22,6 +22,8 @@ export const flashWay=uniform(new T.Vector3(0,1,0)).setGroup(renderGroup)
 export const gloom=uniform(0).setGroup(renderGroup)
 /** The colour that the light around gives to something white in the air, such as a snowflake. */
 export const air=uniform(new T.Color()).setGroup(renderGroup)
+/** 1 while the camera is in a cabin, where nothing flies nearer than the glass and the drops are seen from behind. */
+export const indoors=uniform(0).setGroup(renderGroup)
 /** Called with the distance in metres when lightning strikes, for the thunder. */
 export const strikes=new Set<(metres:number)=>void>()
 /** How hard it blows, 0 to 1, a storm. It blows towards +x, as the smoke and the snow go. */

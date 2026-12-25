@@ -7,7 +7,7 @@ import {landmarks,roofs} from './landmarks.js'
 import {buildingLights,headlight} from './lights.js'
 import {cover,groundHeight,inside} from './surfaces.js'
 import town from './town.js'
-import {blown,flash,gustAt,rain,wind} from './weather.js'
+import {blown,flash,gustAt,indoors,rain,wind} from './weather.js'
 
 // Falling rain around the camera: streaks, splashes on the ground, sheets of rain drifting by in a storm and drops on
 // the lens. All of it is worked out from uniforms in the shaders; only the heights below go to the GPU, now and then.
@@ -129,7 +129,7 @@ export function createRain(scene:T.Scene,streetLamps:T.Vector3[],rear:T.PointLig
     const edge=smoothstep(.5,.4,max(p.x.sub(middle.x).abs(),p.z.sub(middle.z).abs()).div(box.x))
     // The rain comes in waves, as the gusts do.
     const wave=sin(p.x.sub(blown).mul(.09).add(p.z.mul(.05))).mul(wind).mul(.3).add(.85)
-    const strength=varying(width.div(seen).mul(smoothstep(.7,2.4,far)).mul(edge).mul(wave))
+    const strength=varying(width.div(seen).mul(smoothstep(mix(.7,1.3,indoors),2.4,far)).mul(edge).mul(wave))
     const material=clear()
     material.positionNode=p.add(normalize(cross(past,eye)).mul(corner.x.mul(seen).mul(2))).add(past.mul(corner.y.mul(mix(EXPOSURE,EXPOSURE*1.5,wide)))).mul(dry.select(float(0),float(1)))
     const look=shine(p,.42)

@@ -2,7 +2,7 @@ import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {Box3,BufferGeometry,Float32BufferAttribute,FrontSide,Matrix4,Mesh,MeshStandardNodeMaterial,type BufferAttribute,type InterleavedBufferAttribute,type Material,MeshStandardMaterial,type MeshPhysicalMaterial,type Object3D} from 'three/webgpu'
-import {attribute,diffuseColor,mix,step} from 'three/tsl'
+import {attribute,diffuseColor,mix,step,vec3} from 'three/tsl'
 import {landmarkModels} from './landmarks.js'
 import {done,download,loaded,preloadTextures} from './loading.js'
 import {ownRide} from './garage.js'
@@ -12,6 +12,8 @@ import {phone,release} from './phone.js'
 import {frost,lying,upturned,white} from './season.js'
 import {kindsOf,lay} from './skins.js'
 import {glowAt,metalAt,normalAt,roughAt,surfaced} from './walls.js'
+import {night,skylight} from './daytime.js'
+import {indoors} from './weather.js'
 import {damp,dim} from './wetness.js'
 
 preloadTextures()
@@ -36,6 +38,9 @@ scultaMaterial.metalnessNode=pbrAttr.y
 scultaMaterial.emissiveNode=attribute<'vec3'>('glow','vec3')
 // The player's rides take a copy made before the rest get surfaces and snow.
 export const rideMaterial=scultaMaterial.clone()
+// Seen from within, a cabin also has the daylight that its seats and roof hand on to each other.
+rideMaterial.emissiveNode=attribute<'vec3'>('glow','vec3').mul(night).add(diffuseColor.rgb.mul(vec3(1.15,1,.82)).mul(skylight.g).mul(indoors).mul(.55))
+rideMaterial.userData.fades=true
 scultaMaterial.roughnessNode=mix(roughAt,roughAt.min(.4),damp.mul(upturned))
 scultaMaterial.metalnessNode=metalAt
 scultaMaterial.emissiveNode=glowAt
@@ -238,7 +243,7 @@ async function pieces(name:string,surfaced:boolean){
 
 // Player vehicles keep their node trees so car.ts/skidoo.ts can pivot and steer their parts.
 // Only the starting vehicle is fetched at startup; the rest load lazily on first switch.
-export type CarName='r32'|'w124'|'felicia'|'skidoo'|'lynx'|'tractor'|'parked-snowmobile'|'police-car'|ParkedCar
+export type CarName='r32'|'w124'|'felicia'|'skidoo'|'lynx'|'tractor'|'parked-snowmobile'|'police-car'|'cabin'|'bus-cab'|ParkedCar
 const carCache=new Map<CarName,Promise<Object3D>>()
 let riderTemplate:Object3D|undefined
 export function loadCar(name:CarName):Promise<Object3D>{
@@ -265,6 +270,7 @@ const driver=glb('driver')
 const animals=glb('animals')
 const startCar=({coupe:'r32',w124:'w124',felicia:'felicia',skidoo:'skidoo',lynx:'lynx',tractor:'tractor',worksled:'parked-snowmobile'} as Partial<Record<GarageName,CarName>>)[ownRide()]
 if(startCar)void loadCar(startCar)
+void loadCar('bus-cab')
 // These stay as they are: vehicles, and what is towed.
 const vehicles=[
   'parked-car',

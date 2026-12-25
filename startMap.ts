@@ -3,7 +3,7 @@
 // takeOff() hands it to arrival.ts, which dives from the very view it has come to.
 
 import {fell,onFell} from './fell.js'
-import {fineness,unit} from './phone.js'
+import {fineness,phone,unit} from './phone.js'
 import {kept} from './saves.js'
 
 /** The satellite square in public/space that ends in -2: its west and north edge and its width in metres. */
@@ -22,6 +22,9 @@ export const DUSK={summer:'#1a1216a6',autumn:'#1a1216a6',winter:'#0e1a40b4'}
 /** What the fell's pictures are multiplied by at night. */
 export const DARK='#26375c'
 
+// Each picture is a layer of its own, which has as many pixels as the screen has for its size on the page: nine times its own on a phone, 240 MB. So
+// there it lies on the page as small as makes them its own.
+const DENSE=phone?devicePixelRatio:1
 const WIDE=22000,PX=10/fineness,space=document.getElementById('space')!
 const picture=document.createElement('div')
 let film:Animation|undefined,marked=false,at={x:700,z:-400},[west,north,size]:readonly [number,number,number]=SQUARE
@@ -56,14 +59,14 @@ export async function openMap(){
   if(high){
     [west,north,size]=HEIGHTS[0]
     for(const [n,name] of ['far','near'].entries()){
-      const [x,z,w]=HEIGHTS[n],px=n?2560:2048,land=add(new Image(px,px),x,z,w/px)
+      const [x,z,w]=HEIGHTS[n],px=n?2560:2048,land=add(new Image(px/DENSE,px/DENSE),x,z,w/px*DENSE)
       land.onload=()=>land.classList.add('seen');land.src=`./space/fell-${name}.avif`
     }
     if(time==='night')Object.assign(add(document.createElement('i'),west,north,size).style,{width:'1px',height:'1px',background:DARK,mixBlendMode:'multiply'})
   }else
   // A small picture comes at once, and the sharp one over it.
   for(const [name,px] of [['start',640],['2',2560]] as const){
-    const land=add(new Image(px,px),west,north,size/px)
+    const land=add(new Image(px/DENSE,px/DENSE),west,north,size/px*DENSE)
     land.fetchPriority='high'
     land.onload=()=>land.classList.add('seen')
     land.src=`./space/${season}-${time==='night'?'night':'day'}-${name}.avif`

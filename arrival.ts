@@ -93,7 +93,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   // The town's pictures and the fell's, which have no size until they are painted.
   const sets=[SQUARES,FELL].map(list=>({list,squares:list.map(([px,x,z,w])=>{const el=layer(ground,'canvas');el.width=el.height=0;lay(el,x,z,w/px);return el}),aimed:'',shown:'',ready:Promise.resolve()})),[{squares}]=sets
   const near=NEAR.map(()=>layer(ground,'canvas'))
-  const clouds=CLOUDS.map(()=>{const world=layer(photo,'div'),bank=layer(world,'canvas');bank.width=bank.height=1024;return {world,bank}})
+  const clouds=(phone?[]:CLOUDS).map(()=>{const world=layer(photo,'div'),bank=layer(world,'canvas');bank.width=bank.height=1024;return {world,bank}})
   const rim=layer(photo,'div','rim'),table=layer(space,'div')
   // The game loads behind a map in the same place, which these would cover.
   photo.hidden=true
@@ -192,7 +192,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     start(to:{x:number,z:number},angle:number,{picture,area}:Chart,off?:()=>void){
       const high=onFell(to.x,to.z),{shown,aimed}=sets[+high]
       // From one place to the other there is no dive: the map fades.
-      if(!shown||shown!==aimed||high!==upland(area.z+area.h/2)||matchMedia('(prefers-reduced-motion:reduce)').matches){
+      if(!shown||shown!==aimed||high!==upland(area.z+area.h/2)||phone||matchMedia('(prefers-reduced-motion:reduce)').matches){
         space.animate({opacity:[1,0]},500).onfinish=()=>{stop();picture.remove()}
         off?.()
         return

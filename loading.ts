@@ -6,7 +6,7 @@
 import {deaths,diedAt,lost,mayLoad,reach,retry,watch} from './guard.js'
 import {put,type Key} from './i18n.js'
 import {createPace,trySpeed,type Times} from './pace.js'
-import {large,phone} from './phone.js'
+import {large,phone,safari} from './phone.js'
 import {mode,pick,whenPicked} from './saves.js'
 import {openMap} from './startMap.js'
 
@@ -76,13 +76,31 @@ export function done(url:string){
 }
 
 const paint=()=>new Promise<void>(resolve=>{requestAnimationFrame(()=>setTimeout(resolve));setTimeout(resolve,100)})
+const swept=new FinalizationRegistry<()=>void>(tell=>tell()),old:object[]=[{},{}]
+let resting:Promise<void>|undefined
+/** Has an iPhone's Safari clear away all that is thrown away, which it would leave until twice as much is in use. It starts a round when much memory
+ *  is asked for, even if nobody writes in it and it takes no room. Most rounds go through what is new only. A thorough one comes once something
+ *  large has outlived such a round, and shows by the end of an `old` object, which has outlived one itself. */
+export const rest=()=>resting??=(async()=>{
+  if(!safari)return
+  let done=false
+  swept.register(old.shift()!,()=>{done=true})
+  for(let n=0;n<8&&!done;n++){
+    const held:object[]=[]
+    try{const large=new WebAssembly.Memory({initial:45000});if(n%2)held.push(large)}catch{}
+    await new Promise<void>(resolve=>{swept.register({},resolve);setTimeout(resolve,150)})
+    held.length=0
+  }
+  old.push({})
+})().finally(()=>{resting=undefined})
 // Begins a step and waits for the next paint, or a moment on a page that nobody sees, so the bar moves before main.ts goes on.
 export function loaded(next:Step){
   performance.mark('yoajo:'+next)
   reach(at=next);still=0
   pace.enter(next,performance.now())
   put(step,next)
-  return paint()
+  // The first step has nothing to clear away yet.
+  return next!=='surveying'?paint().then(rest):paint()
 }
 /** Waits for `promise`, but for `ms` at most: then `name` is noted down and the game goes on without it. An error in it stays one. */
 export async function within<R>(ms:number,name:string,promise:Promise<R>){

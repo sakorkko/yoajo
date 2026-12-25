@@ -1,5 +1,5 @@
 import {latest} from './changelog.js'
-import {fail,finish,loaded,onLeave,picked,reached,trouble,within} from './loading.js'
+import {fail,finish,loaded,onLeave,picked,reached,rest,trouble,within} from './loading.js'
 import {breathe} from './pace.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
@@ -219,8 +219,8 @@ const pipelines=tendPipelines(renderer)
 gather(renderer)
 quicken(renderer)
 await loaded('planting')
-// Without shadows there is a quarter less to compile, for a phone on which the last loading died.
-renderer.shadowMap.enabled=!deaths
+// Without shadows there is a quarter less to compile. So a phone has them only if they are on as it loads, and nobody after a loading that died.
+renderer.shadowMap.enabled=phone?graphics.shadows==='on':!deaths
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.08,sight())
 onLeave(()=>{
@@ -350,20 +350,22 @@ async function buildFell(warm:boolean){
   fellLand=built
 }
 const openFell=(warm=true)=>fellOpens??=buildFell(warm).catch(error=>{fellOpens=undefined;throw error})
-let seen=sight()
+// Without a dive a phone gets the land of a new place little by little too: `settling` until it is there.
+let seen=sight(),settling=phone
 function draw(){
   const high=onFell(v.pos.x,v.pos.z)&&!!fellLand,far=high?HORIZON:seen=toward(seen,sight(),arrival.on?1000:1)
   uplands.visible=high;deepSnow.dress(high?fellLand!.snow:deepSnow.material)
   if(high)fellLand!.update(camera)
   if(!arrival.on&&camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
   // During the fall the surroundings of the vehicle load a little every frame, while the pictures cover them.
-  const eye=arrival.on?walker.active?walker.pos:v.pos:camera.position,pace=arrival.held?8:arrival.on?1:Infinity
+  const eye=arrival.on||settling?walker.active?walker.pos:v.pos:camera.position,pace=arrival.held||settling?8:arrival.on?1:Infinity
   camera.getWorldDirection(ahead).setY(0).normalize()
   // Low draws none of the finest square.
   const covered=deepSnow.update(eye,ahead,pace,graphics.plants==='off'?1:0),settled=[attachNear(eye,pace),covered,woods.update(eye,camera,pace)].every(Boolean)
   if(!high){plants.sowNear(eye,pace);drawTrains()}
   if(look.focus)focusOn(camera,walker.active&&mode.open!=='garage'?{pos:walker.pos,angle:walker.facing,box:shotgun.driver?.ride?.box??WALKER}:{pos:v.pos,angle:v.angle,box:v.ride.box},mode.open==='garage'||mode.open==='photo'?mode.open:'road',arrival.landed)
   picture.draw(arrival.landed)
+  if(settled)settling=false
   return settled
 }
 await loaded('adding')
@@ -1372,6 +1374,7 @@ function snapshot(target:{x:number,z:number}){
 }
 // The dive goes on from the very picture that the map was, so the map is gone at once and only the cards slide away.
 function dive(picture:HTMLElement,to:{x:number,z:number}=v.pos,angle=v.angle){
+  settling=phone
   arrival.start(to,angle,{picture,area:{...area}})
   dialog.classList.toggle('diving',arrival.on)
 }
@@ -1474,8 +1477,8 @@ setting('place',!high,tervola=>{
 })
 el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=i===(cycling?times.length:times.indexOf(time));input.onchange=()=>{if(!times[i]){cycle();return}film(4);setTime(times[i]);repicture()}})
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
-// The menu's map shows the town first, so its pictures are made once the player has landed.
-const readyMap=setInterval(()=>{if(arrival.on||mode.open||high)return;clearInterval(readyMap);land.gather(bounds).catch(console.error)},1000)
+// The menu's map shows the town first, so its pictures are made once the player has landed. A phone makes them when the map opens.
+function readyMap(){if(arrival.on||mode.open||high)setTimeout(readyMap,1000);else land.gather(bounds).catch(console.error)}
 el('reset').onclick=()=>{arrival.stop();board(true);model.repair?.();drivers.reset();recover();orbit=0;mode.show()}
 whenPicked(()=>setting('mode',playing==='free',free=>change(free?'free':'story')))
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
@@ -1871,6 +1874,7 @@ await loaded('drawing')
 await within(5000,'uploads',pipelines.drawn())
 await within(15000,'shadows',drawAhead(share=>reached(share*.5)))
 await within(5000,'first picture',pipelines.drawn())
+await rest()
 sky.sun.shadow.needsUpdate=true
 picture.draw()
 await within(5000,'second picture',pipelines.drawn())
@@ -1884,11 +1888,6 @@ function keepReady(){
   if(ready.has(picture.samples()))return
   ready.add(picture.samples())
   const putBack=showAll();picture.compile().catch(console.error);putBack()
-}
-/** Makes the pipelines that the loading left out, once the vehicle stands on the ground. */
-async function warmRest(){
-  const putBack=showAll(),made=picture.compile();putBack()
-  await made
 }
 if(phone||late){
   // What comes into sight before its pipeline is there, or casts its first shadow, is left out for a moment, since making it at once would stop the game.
@@ -1922,11 +1921,16 @@ function frame(now:number){
 }
 // A first visit may still be waiting for the fall's pictures. Without them the map only fades.
 await within(10000,'space',arrival.picture(onFell(v.pos.x,v.pos.z)).catch(error=>trouble(`space: ${error}`)))
+// A phone has no dive during which the land round the vehicle could come, so it comes here, a little at a time.
+await within(10000,'land',(async()=>{while(settling){render(0);await rest()}})())
+settling=false
 const asking=setInterval(()=>pad.update(.03),30)
 await picked()
 clearInterval(asking)
 if(fresh&&playing==='story'&&!has('errand1'))errand.start(errands[0],true)
-arrival.start(v.pos,v.angle,takeOff(),()=>{finish(`${pipelines.made} pipelines`);if(phone)setTimeout(()=>warmRest().catch(console.error),6000)})
+arrival.start(v.pos,v.angle,takeOff(),()=>{finish(`${pipelines.made} pipelines`);if(!phone)readyMap()})
+// What driving throws away adds up too.
+if(phone)setInterval(()=>void rest(),30000)
 last=performance.now()
 frame(last)
 // A phone that ran out of memory does so within seconds of the first pictures too.

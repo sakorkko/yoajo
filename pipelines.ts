@@ -1,6 +1,6 @@
 import type * as T from 'three/webgpu'
-import {trouble} from './loading.js'
-import {phone} from './phone.js'
+import {rest,trouble} from './loading.js'
+import {phone,safari} from './phone.js'
 
 // The pipelines that three.js has made in the background, a few at a time, so that a phone's browser can still draw meanwhile. A browser
 // that never says whether one is ready must not hold the game up: after `PATIENCE` ms without any of them ready the rest are made on the spot.
@@ -9,9 +9,22 @@ const PATIENCE=20000
 /** How many are made at the same time while the game loads and while it runs. A phone's browser may end its graphics process over more. */
 const LOADING=phone?4:16,RUNNING=2
 
-type Description={multisample?:object}
+type Stage={module:object}
+type Description={multisample?:object,vertex:Stage,fragment?:Stage}
 /** The part of a GPUDevice that this needs, which TypeScript doesn't know yet. */
-type Device={createRenderPipeline(of:Description):object,createRenderPipelineAsync(of:Description):Promise<object>,queue:{onSubmittedWorkDone():Promise<void>}}
+type Device={createShaderModule(of:{code:string}):object,createRenderPipeline(of:Description):object,createRenderPipelineAsync(of:Description):Promise<object>,queue:{onSubmittedWorkDone():Promise<void>}}
+
+// Safari's graphics process keeps every shader taken apart, a quarter of a GB in all, for as long as three.js has it, which is for good. So here
+// three.js gets a stand-in, and the shader goes once a pipeline is made of it. Another pipeline of the same one has it made anew.
+function lend(device:Device){
+  const shaders=new WeakMap<object,{code:string,made?:object}>(),shader=device.createShaderModule.bind(device)
+  device.createShaderModule=({code})=>{const standIn={getCompilationInfo:async()=>({messages:[]})};shaders.set(standIn,{code,made:shader({code})});return standIn}
+  const real=(stage:Stage)=>{const own=shaders.get(stage.module)!,module=own.made??shader(own);own.made=undefined;return {...stage,module}}
+  const whole=(of:Description)=>({...of,vertex:real(of.vertex),fragment:of.fragment&&real(of.fragment)})
+  const {createRenderPipeline:now,createRenderPipelineAsync:later}=device
+  device.createRenderPipeline=of=>now.call(device,whole(of))
+  device.createRenderPipelineAsync=of=>later.call(device,whole(of))
+}
 
 export function tendPipelines(renderer:T.WebGPURenderer){
   const {device}=renderer.backend as typeof renderer.backend&{device?:Device}
@@ -27,11 +40,17 @@ export function tendPipelines(renderer:T.WebGPURenderer){
   // While it builds shaders three.js waits for the next picture after every 8 ms, unless the browser has this, which Safari hasn't.
   if(!(globalThis as {scheduler?:{yield?:unknown}}).scheduler?.yield){
     const {port1,port2}=new MessageChannel(),waiting:(()=>void)[]=[]
+    let rested=performance.now()
     port1.onmessage=()=>waiting.shift()?.()
-    Object.defineProperty(globalThis,'scheduler',{configurable:true,value:{yield:()=>new Promise<void>(resolve=>{waiting.push(resolve);port2.postMessage(0)})}})
+    Object.defineProperty(globalThis,'scheduler',{configurable:true,value:{yield:()=>{
+      // The shaders' text is hundreds of MB in all, which an iPhone must get to throw away on the way.
+      if(safari&&performance.now()-rested>1000)return rest().then(()=>{rested=performance.now()})
+      return new Promise<void>(resolve=>{waiting.push(resolve);port2.postMessage(0)})
+    }}})
   }
   // Without WebGPU three.js draws with WebGL, and has its own way.
   if(!device)return tended
+  if(safari)lend(device)
   const make=device.createRenderPipelineAsync.bind(device),next=()=>{while(making.size<atOnce&&queue.length)queue.shift()!()}
   device.createRenderPipelineAsync=shared=>new Promise((resolve,reject)=>{
     asked++

@@ -85,7 +85,8 @@ export let automatic=false
 /** How many frames a second it aims at. */
 export const targets=[60,120] as const
 export let target:typeof targets[number]=60
-const AUTO='auto',FIRST=phone?'medium':'high'
+// A phone has no room for more than the low preset.
+const AUTO='auto',FIRST=phone?'low':'high'
 // What the game starts from and never goes above, and what it has given up of that.
 let full:Preset=FIRST,taken=new Set<string>(),watch=(_:Frame)=>false,size=1
 const rank=(name:SettingName,choice:string)=>Object.keys(settings[name].choices).indexOf(choice)

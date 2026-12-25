@@ -1,0 +1,24 @@
+# Shared by both lean-tos (laavu-hirsi and laavu-lauta) and the snow on their roofs. They open to +Y; origin on the ground in the middle.
+# What the roof or the fire keeps dry has a roughness of 1, which laavut.ts leaves free of snow.
+def logs(m) = m | mat("timber_logs", color=(0.62,0.47,0.31), roughness=0.94) | smooth(50)
+def ends(m) = m | mat("log_ends", color=(0.60,0.46,0.29), roughness=0.94)
+def frame(m) = m | mat("timber_frame", color=(0.50,0.38,0.26), roughness=0.95)
+def dry(m) = m | mat("timber_dry", color=(0.72,0.56,0.37), roughness=1)
+def felt(m) = m | mat("felt_black", color=(0.055,0.058,0.062), roughness=0.92)
+def fascia(m) = m | mat("timber_fascia", color=(0.38,0.27,0.18), roughness=0.92)
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+def alongx(p,x0,x1) = extrude2d(p,x0,x1) | rot(90,0,90)
+# The roof's underside at y, and the y where it is z high.
+def under(y) = 1.12+(y+1.35)*0.5
+def back(z) = max(-1.35,(z-1.12)/0.5-1.35)
+# A sheet of the roof between y0 and y1, h above its underside and t thick.
+def sheeting(x,y0,y1,h,t) = alongx([(y0,under(y0)+h),(y1,under(y1)+h),(y1,under(y1)+h+t),(y0,under(y0)+h+t)],-x,x)
+roof = felt(sheeting(2.42,-1.85,1.98,0.2,0.05))
+boards = dry(sheeting(2.36,-1.8,1.92,0.16,0.03))
+rafters = dry(union([alongx([(-1.75,under(-1.75)),(1.86,under(1.86)),(1.86,under(1.86)+0.15),(-1.75,under(-1.75)+0.15)],x-0.05,x+0.05) for x in [-1.75,-1.05,-0.35,0.35,1.05,1.75]]))
+edges = fascia(union([alongx([(-1.88,under(-1.88)+0.07),(2.0,under(2.0)+0.07),(2.0,under(2.0)+0.27),(-1.88,under(-1.88)+0.27)],x-0.02,x+0.02) for x in [-2.43,2.43]]+[block(-2.45,2.45,1.97,2.01,under(1.98)+0.06,under(1.98)+0.26)]))
+# The sleeping floor, whose front log is the seat.
+floor = dry(union([block(-1.84,1.84,-1.2+i*0.17,-1.04+i*0.17,0.36,0.41) for i in range(10)]))
+seat = dry(cyl(0.13,3.7,axis=x,segs=12,at=(0,0.62,0.29)) | smooth(50))
+joists = dry(block(-1.8,1.8,-1.2,0.5,-0.3,0.355))
+beam = logs(cyl(0.11,4.6,axis=x,segs=12,at=(0,1.3,under(1.3)-0.1)))

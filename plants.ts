@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {attribute,cameraPosition,cos,dFdx,dFdy,float,interleavedGradientNoise,mix,positionGeometry,positionViewDirection,renderGroup,screenCoordinate,sin,smoothstep,texture,transformNormalToView,uniform,varying,vec2,vec3} from 'three/tsl'
 import {barn} from './disco.js'
+import {worn} from './laavut.js'
 import {altitude} from './elevation.js'
 import {ditch} from './ditches.js'
 import {inHedge} from './hedges.js'
@@ -56,7 +57,7 @@ const tended=[...town.buildings.filter(([type])=>['school','public','hospital','
   const xs=c.map(p=>p[0]),zs=c.map(p=>p[1])
   return {x0:Math.min(...xs)-25,x1:Math.max(...xs)+25,z0:Math.min(...zs)-25,z1:Math.max(...zs)+25}
 })
-const grows=(x:number,z:number)=>onGrass(x,z)&&!onRailway(x,z)&&!inHedge(x,z)&&Math.hypot(x-barn.x,z-barn.z)>5
+const grows=(x:number,z:number)=>onGrass(x,z)&&!onRailway(x,z)&&!inHedge(x,z)&&!worn(x,z)&&Math.hypot(x-barn.x,z-barn.z)>5
 // Plants a square metre. Where nobody has outlined anything it is a `yard` near a house, the `floor` of a wood by trees, or else `rough`.
 const thick:Record<string,number>={kept:.01,lawn:.045,yard:.045,meadow:1.4,crop:1.5,wet:1.5,scrub:.9,rough:1.2,floor:.6,bare:0},STEP=.8
 // How much of a square's plants stand, by its least distance from the camera in squares.

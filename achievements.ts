@@ -1,7 +1,7 @@
 import type {Vehicle} from './driving.js'
 import {onFell} from './fell.js'
 import type {RideName} from './rides.js'
-import {GNOMES,gnomesFound,has,type Secret} from './secrets.js'
+import {CAMPERS,campersFound,GNOMES,gnomesFound,has,type Secret} from './secrets.js'
 
 // The achievements: what each is won by, and which the player has, without the page. They are the player's own, whatever
 // mode is played, and stay won even if what won them is taken back. achievementList.ts draws them.
@@ -57,6 +57,7 @@ const goals={
   duck:hidden('duck','duck'),
   disco:hidden('disco','disco'),
   gnomes:{icon:'gnome',hidden:true,at:gnomesFound,of:GNOMES},
+  campers:{icon:'fire',hidden:true,at:campersFound,of:CAMPERS},
   sled:hidden('kick','sled'),
   tractor:hidden('tractor','tractor'),
   lynx:hidden('sled','lynx'),

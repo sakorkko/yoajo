@@ -18,6 +18,7 @@ import {mastSolid} from './mast.js'
 import {barn,discoSolids} from './disco.js'
 import {graveSolids,placeGraves,walks as graveWalks} from './graves.js'
 import {hedgeSolids} from './hedges.js'
+import {campSolids,camps,crowds,middleOf} from './laavut.js'
 import {landmarks,modelAt} from './landmarks.js'
 import {paljuSled,paljuSolids} from './palju.js'
 import {parked,type Spot} from './parked.js'
@@ -55,7 +56,7 @@ export const trees:Tree[]=[]
 const onRoad=(x:number,z:number)=>[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].some(([a,b])=>onWay(x+a,z+b))
 for(const tree of [...loadTrees().filter(({x,z})=>!onPlot(x,z)),...plotTrees,...stripTrees().filter(({x,z})=>!inYard(x,z)&&!inBelts(x,z)),...farmTrees,...kuurnaTrees()]){
   const {x,z,h}=tree
-  if((h<3||!underPowerLine(x,z))&&!onPiste(x,z)&&!(inside(x,z,-35)&&onRoad(x,z))&&(!inside(x,z)||cover(x,z)!=='solid')&&!overTrack(tree))trees.push(tree)
+  if((h<3||!underPowerLine(x,z))&&!onPiste(x,z)&&!(inside(x,z,-35)&&onRoad(x,z))&&(!inside(x,z)||cover(x,z)!=='solid')&&!overTrack(tree)&&!crowds(x,z,tree.r))trees.push(tree)
   await breathe()
 }
 // Trunks block; bushes stay drivable.
@@ -88,7 +89,7 @@ export const bays=[...parkCars(nearest),islandCar,...plotCars]
 
 await breathe()
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
-for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...crossingPosts,...farmSolids,...kuurnaSolids])obstacle(...solid)
+for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...crossingPosts,...farmSolids,...kuurnaSolids,...campSolids])obstacle(...solid)
 for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,duckSolid,...discoSolids,...speedCameraSolids,vanSolid(policeVan),...shelterSolids])obstacle(...solid)
 
 await breathe()
@@ -127,6 +128,12 @@ for(const {pos:{x,z}} of [...vehicles,...lynx.spot?[lynx]:[]])shovelled.push([x,
 for(const {pos:{x,z},angle,pole} of trailers)shovelled.push([x,z,2,x+pole*Math.sin(angle),z-pole*Math.cos(angle)])
 // The cars in the farms' yards can also get out of them.
 for(const {x,z} of [...farmCars,tractorAt]){const road=nearest(x,z);shovelled.push([x,z,1.8,road.x,road.z])}
+// Round a campfire the snow is trodden down, and so is the way in.
+for(const camp of camps){
+  const [x,z]=middleOf(camp)
+  shovelled.push([x,z,4.4])
+  if(camp.way)shovelled.push([x,z,.9,...camp.way])
+}
 for(const {x,z,lantern} of graves)if(lantern)shovelled.push([x,z,.8])
 for(const {matrix:{elements:e}} of yardProps)shovelled.push([e[12],e[14],1.3])
 for(const {foot} of mailboxes)shovelled.push([foot.x,foot.z,1.8])

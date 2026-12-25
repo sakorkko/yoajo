@@ -1,0 +1,15 @@
+# uses parts/tonttu.sculta
+# Sleeps on its back with its hands on its belly, its boots off beside it and a toe through a sock. It lies along Y, head towards -Y, and laavut.ts puts it on the floor.
+def lay(m) = m | rot(90,0,0) | move(0,0.3,0.12)
+c = lay(cap(0.03,0.1))
+f = lay(face())
+e = lay(shut())
+b = lay(beard())
+t = lay(body())
+g = lay(belt())
+a = lay(arm(1,(0.15,0.05,0.2),(0.05,0.14,0.2)) | mirror(x))
+h = lay(hand((0.045,0.145,0.19)) | mirror(x))
+socks = lay(union([ball(0.036,0.06,0.036,0.055,0.03,0.02), cyl(0.04,0.09,segs=10,at=(0.055,0,0.06))]) | mirror(x) | mat("socks", color=(0.72,0.70,0.64), roughness=0.95))
+stripes = lay(cyl(0.042,0.02,segs=10,at=(0.055,0,0.075)) | mirror(x) | mat("stripes", color=(0.66,0.045,0.04), roughness=0.9))
+toe = lay(skin(ball(0.014,0.014,0.014,0.055,0.09,0.022)))
+boots = brown(union([ball(0.045,0.08,0.042,0.26,0.27,0.042), cyl(0.045,0.1,segs=10,at=(0.26,0.24,0.09)), ball(0.08,0.045,0.042,0.3,0.12,0.042), cyl(0.042,0.12,axis=x,segs=10,at=(0.2,0.12,0.045))]))

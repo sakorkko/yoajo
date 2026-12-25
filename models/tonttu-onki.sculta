@@ -1,0 +1,16 @@
+# uses parts/tonttu.sculta
+# Fishes with a birch rod. What hangs on the line is a boot.
+c = cap(-0.05,-0.05)
+f = face()
+e = eyes()
+b = beard()
+t = body()
+g = belt()
+l = legs()
+a1 = arm(1,(0.15,0.04,0.22),(0.07,0.14,0.21))
+a2 = arm(-1,(-0.15,0.03,0.2),(-0.03,0.13,0.17))
+h1 = hand((0.07,0.15,0.21))
+h2 = hand((-0.03,0.14,0.17))
+rod = wood(tube([(-0.09,0.1,0.14),(0.07,0.15,0.21),(0.42,0.75,0.62),(0.6,1.15,0.72)],r=0.008,segs=6))
+line = tube([(0.6,1.15,0.72),(0.6,1.15,0.27)],r=0.0025,segs=4) | mat("line", color=(0.75,0.77,0.78), roughness=0.6)
+boot = brown(union([cyl(0.04,0.13,segs=10,at=(0.6,1.15,0.2)), ball(0.04,0.08,0.035,0.6,1.19,0.13)]))

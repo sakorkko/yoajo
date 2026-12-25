@@ -23,7 +23,7 @@ export const islandCar:Bay={x:8649,z:-6456.6,angle:2.4,section:100,unmarked:true
 type Line=[x:number,z:number][]
 const hash=(n:number)=>{const s=Math.sin(n*127.1)*43758.5453;return s-Math.floor(s)}
 // Frays an outline, as grass eats into bare ground.
-const frayed=(line:Line)=>line.flatMap(([x,z],i):Line=>{
+export const frayed=(line:Line)=>line.flatMap(([x,z],i):Line=>{
   const [u,w]=line[(i+1)%line.length],n=Math.ceil(Math.hypot(u-x,w-z)/.7)
   return Array.from({length:n},(_,k)=>[x+(u-x)*k/n+.5*hash(x+k)-.25,z+(w-z)*k/n+.5*hash(z+k)-.25])
 })

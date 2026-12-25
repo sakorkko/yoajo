@@ -3,6 +3,7 @@ import {conifers} from './conifers.js'
 import {altitude} from './elevation.js'
 import {graphics,sight,toward} from './graphics.js'
 import {addHedges} from './hedges.js'
+import {crowds} from './laavut.js'
 import {drop} from './levels.js'
 import {merged} from './merge.js'
 import {autumn,snow} from './season.js'
@@ -89,6 +90,7 @@ export function plan(trees:Tree[],wooded:(p:{x:number,z:number})=>boolean,shapeO
       if(inTreeData(x,z)||!wooded({x,z}))continue
       const u=random(),kind=u<.43?'spruce':u<.86?'birch':'pine',h=(9+random()*10)*(kind==='pine'?1.08:1),slim=.82+random()*.38
       random();random()
+      if(crowds(x,z,h*.25))continue
       all.push({x,z,h,r:h*{spruce:.223,birch:.233,pine:.227}[kind]*slim,kind})
     }
   }

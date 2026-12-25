@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { diffuseColor, texture, uv } from 'three/tsl'
 import { beachSand, wornGround } from './kuurna.js'
+import { trodden } from './laavut.js'
 import { altitude } from './elevation.js'
 import { drop } from './levels.js'
 import { merged, type Part } from './merge.js'
@@ -526,7 +527,7 @@ export function addSports(scene: THREE.Scene, lamps: THREE.Vector3[]) {
   scene.add(polySurfaceMesh([PLAYGROUND], -0.7, sandMat))
   const beachMat = new THREE.MeshStandardNodeMaterial({ map: yardTexture('#d8c49c'), roughness: 0.95 })
   const wornMat = new THREE.MeshStandardNodeMaterial({ map: yardTexture('#93845f'), roughness: 0.95 })
-  scene.add(polySurfaceMesh([beachSand], -0.7, beachMat), polySurfaceMesh(wornGround, -0.73, wornMat))
+  scene.add(polySurfaceMesh([beachSand], -0.7, beachMat), polySurfaceMesh([...wornGround, ...trodden], -0.73, wornMat))
 
   // 2. Merged shapes for all posts, rails, masts, stands, dugouts and goals.
   const boxGeo = new THREE.BoxGeometry()

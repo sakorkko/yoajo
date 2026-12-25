@@ -17,12 +17,11 @@ export const png=(canvas:HTMLCanvasElement)=>new Promise<Blob>((resolve,reject)=
 /** The picture of a finished time trial that players post elsewhere: the view at the finish with the time on it. */
 export function createCard(){
   const canvas=document.createElement('canvas'),view=document.createElement('canvas')
+  canvas.width=view.width=W;canvas.height=view.height=H
   return {
     // Call it from the frame that draws the finish. A WebGPU canvas can only be read before that frame ends, so this waits just for the drawing.
     snap(world:HTMLCanvasElement){
       queueMicrotask(()=>{
-        // They have no size before the first finish, since few loadings lead to one.
-        view.width=canvas.width=W;view.height=canvas.height=H
         const k=Math.max(W/world.width,H/world.height),w=world.width*k,h=world.height*k
         view.getContext('2d')!.drawImage(world,(W-w)/2,(H-h)/2,w,h)
       })

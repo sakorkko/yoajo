@@ -48,17 +48,11 @@ const overTrack=({x,z,r}:{x:number,z:number,r:number})=>[[0,0],[.7,.7],[.7,-.7],
 // Past where one can go all counts as solid, and the trees there hide the edge of the land.
 /** main.ts empties it once all is drawn that comes from it. */
 export const trees:Tree[]=[]
-// By a function, since what a module makes at its top while it waits is never let go.
-async function plant(some:Tree[]){
-  for(const tree of some){
-    const {x,z,h}=tree
-    if((h<3||!underPowerLine(x,z))&&(!inside(x,z)||(x<2690&&z>-2690?cover(x,z)!=='solid':!['solid','road'].includes(cover(x,z))))&&!overTrack(tree))trees.push(tree)
-    await breathe()
-  }
+for(const tree of [...loadTrees(),...stripTrees().filter(({x,z})=>!inYard(x,z)&&!inBelts(x,z)),...farmTrees,...kuurnaTrees()]){
+  const {x,z,h}=tree
+  if((h<3||!underPowerLine(x,z))&&(!inside(x,z)||(x<2690&&z>-2690?cover(x,z)!=='solid':!['solid','road'].includes(cover(x,z))))&&!overTrack(tree))trees.push(tree)
+  await breathe()
 }
-await plant(loadTrees())
-await plant(stripTrees().filter(({x,z})=>!inYard(x,z)&&!inBelts(x,z)))
-await plant([...farmTrees,...kuurnaTrees()])
 // Trunks block; bushes stay drivable.
 {
   const woods=new Map<number,Tree[]>()

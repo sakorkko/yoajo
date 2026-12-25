@@ -19,7 +19,7 @@ dash = soft(block(2360, 560, 200, 50) | move(0, 5690, 2005) | add(block(560, 300
 switches = dark(box(26, 6, 34) | array(7, step=(33, 0, 0)) | rot(-20, 0, 0) | move(-99, 0, 0) | rot(0, 0, 28) | move(-240, 5262, 2105)) | add(silvery(cyl(15, 26, segs=14, at=[(-300, 5390, 2162), (-370, 5350, 2162)])))
 ticket = grey(block(210, 190, 240, 20) | move(150, 5450, 2210)) | add(box(150, 6, 90) | rot(-15, 0, 0) | move(150, 5352, 2245) | mat("display", color=(.02, .05, .04), roughness=.3, emissive=(.03, .16, .11)))
 visor = dark(box(1000, 24, 210) | rot(-14, 0, 0) | move(-680, 5820, 3100))
-mirror = soft(block(420, 50, 150, 30) | move(250, 5800, 3040)) | add(box(396, 4, 128, at=(250, 5772, 3040)) | mat("darkmirror", color=(.3, .31, .32), metallic=1, roughness=.06))
+mirror = soft(block(420, 50, 150, 30) | move(-150, 5800, 2720)) | add(cyl(14, 440, segs=10, at=(-150, 5806, 2990))) | add(box(396, 4, 128, at=(-150, 5772, 2720)) | mat("darkmirror", color=(.3, .31, .32), metallic=1, roughness=.06))
 def pew(x, y) = cloth(block(450, 440, 130, 40) | move(x, y + 60, 1650) | add(block(450, 120, 700, 45) | rot(-10, 0, 0) | move(x, y - 190, 1990)))
 seats = union([both(pew(480, 3300 - 830 * i) | add(pew(930, 3300 - 830 * i))) for i in range(10)])
 driverSeat = cloth(block(500, 480, 130, 40) | move(-700, 4960, 1690) | add(block(480, 110, 640, 45) | rot(-12, 0, 0) | move(-700, 4650, 2030)))

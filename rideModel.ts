@@ -91,6 +91,13 @@ export const bonnetOrChase=(tall=0,ahead=1.35):RideModel['camera']=>(camera,v,vi
 
 /** The four views: near and far behind, out over the bonnet or from a rider's eyes, and in a cabin. A ride without that keeps to the third. */
 export const viewOf=(picked:number,{cabin}:RideModel)=>Math.min(picked,cabin?3:2)
+const backwards=new T.Quaternion().setFromEuler(new T.Euler(-.05,Math.PI,0,'YXZ'))
+/** Puts a camera at the ride's rear end, looking back. */
+export function astern(camera:T.Camera,{group}:RideModel,{ride:{box}}:Vehicle){
+  group.updateWorldMatrix(true,false)
+  group.localToWorld(camera.position.set(0,Math.max(1.1,box.tall*.8),box.tail+.05))
+  group.getWorldQuaternion(camera.quaternion).multiply(backwards)
+}
 /** How wide the camera sees, in degrees from top to bottom. Upright screens see more of a cabin, or they would show little but the wheel. */
 export const lensOf=(mode:number,aspect:number)=>mode===3?Math.min(80,Math.max(56,T.MathUtils.radToDeg(2*Math.atan(.42/aspect)))):54
 

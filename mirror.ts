@@ -131,16 +131,18 @@ export const sheen=(rough:Float)=>{
 
 // In the view from below only what stands near or looks large is drawn. `NEAR` metres are enough on a road, and a river shows more.
 const NEAR=110,FAR=600,SMALL=.018
-let within=NEAR
+/** The cameras that see no more than that, and how many metres far. */
+export const sparse=new Map<T.Camera,number>([[below,NEAR]])
 const ball=new T.Sphere()
 class Drawing extends Sorted{
   isCulled(o:T.Mesh,camera:T.Camera){
     if(super.isCulled(o,camera))return true
-    if(camera!==below||!o.frustumCulled||!o.geometry||o instanceof T.InstancedMesh&&!o.boundingSphere)return false
+    const within=sparse.get(camera)
+    if(!within||!o.frustumCulled||!o.geometry||o instanceof T.InstancedMesh&&!o.boundingSphere)return false
     const sphere=o instanceof T.InstancedMesh?o.boundingSphere:o.geometry.boundingSphere
     if(!sphere||o instanceof T.SkinnedMesh)return false
     ball.copy(sphere).applyMatrix4(o.matrixWorld)
-    const d=ball.center.distanceTo(below.position)
+    const d=ball.center.distanceTo(camera.position)
     return d-ball.radius>within||ball.radius<SMALL*d
   }
 }
@@ -163,7 +165,7 @@ export function createMirror(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.Pe
     })
   }
   function drawBelow(){
-    within=level(at,up)?FAR:NEAR
+    sparse.set(below,level(at,up)?FAR:NEAR)
     plane.value.set(up.x,up.y,up.z,-up.dot(at))
     const over=up.dot(camera.position)+plane.value.w
     if(over<.05)return false
@@ -194,6 +196,11 @@ export function createMirror(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.Pe
     return true
   }
   return {
+    /** Has nothing mirror while `draw` draws for another camera, since what the search found is this one's. */
+    without(draw:()=>void){
+      const was=[searching.value,puddles.value]
+      searching.value=puddles.value=0;draw();[searching.value,puddles.value]=was
+    },
     /** Gets ready for a drawing as large as `renderer` says the screen is. Says whether anything mirrors now; if not, it is free. */
     before(){
       const mode=graphics.mirrors

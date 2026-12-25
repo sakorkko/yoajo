@@ -15,7 +15,9 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
   // The small picture, in the screen's colours, which FSR is made for.
   const small=new T.RenderTarget(1,1,{depthBuffer:false}),size=new T.Vector2(),passes=createPasses(scene,camera),full=renderer.getDrawingBufferSize.bind(renderer)
   const pipeline=(node:T.Node)=>Object.assign(new T.RenderPipeline(renderer,node),{outputColorTransform:false})
-  let built='',aside:T.RenderTarget|undefined,from:T.PassNode|undefined,first:T.RenderPipeline|undefined,last:T.RenderPipeline|undefined
+  // By width, so that the live mirror and the speed cameras keep their own.
+  const asides=new Map<number,T.RenderTarget>()
+  let built='',from:T.PassNode|undefined,first:T.RenderPipeline|undefined,last:T.RenderPipeline|undefined
   const look=()=>chosen.style==='own'?undefined:looks[chosen.style]
   // The camcorder's picture is smaller than any that FSR starts from.
   const part=()=>look()?.tape&&graphics.fsr!=='potato'?1:scale()
@@ -29,7 +31,7 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
     // The automatic quality changes the size as one drives, so there FSR stands ready though the picture is whole.
     const potato=graphics.fsr==='potato',style=look(),enlarge=part()<1||automatic&&!style?.tape,key=[chosen.style,enlarge,potato,chosen.focus,!style&&!enlarge&&mirrors].join()
     if(key===built)return
-    built=key;aside?.dispose();aside=undefined;first?.dispose();last?.dispose();first=last=undefined;discard()
+    built=key;for(const aside of asides.values())aside.dispose();asides.clear();first?.dispose();last?.dispose();first=last=undefined;discard()
     const drawn=style||enlarge||mirrors||chosen.focus?passes.from(style):undefined
     if(from!==drawn)from?.renderTarget.dispose()
     from=drawn
@@ -63,10 +65,13 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
     },
     /** Draws the scene for another camera, into a target like the one it was last drawn into so that nothing has to compile. */
     beside(camera:T.PerspectiveCamera,width:number,height:number){
-      aside??=from?.renderTarget.clone()??new T.RenderTarget(1,1,{type:T.HalfFloatType,samples:renderer.samples})
-      aside.setSize(width,height)
+      let aside=asides.get(width)
+      if(!aside){
+        aside=from?.renderTarget.clone()??new T.RenderTarget(1,1,{type:T.HalfFloatType,samples:renderer.samples})
+        aside.setSize(width,height);asides.set(width,aside)
+      }
       renderer.setRenderTarget(aside);renderer.setMRT(from?.getMRT()??null)
-      renderer.render(scene,camera)
+      mirror.without(()=>renderer.render(scene,camera))
       renderer.setRenderTarget(null);renderer.setMRT(null)
       return aside.texture
     },

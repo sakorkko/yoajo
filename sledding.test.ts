@@ -3,7 +3,8 @@ import {beforeEach,expect,test,vi} from 'vitest'
 const land=vi.hoisted(()=>({depth:0,slope:0,edge:Infinity,kind:'snow',trod:new Map<string,number>(),cell:(x:number,z:number)=>Math.round(x*5)+','+Math.round(z*5)}))
 vi.mock('./surfaces.js',async real=>({...await real<typeof import('./surfaces.js')>(),
   cover:()=>land.kind,groundHeight:(_x:number,z:number)=>50-Math.tan(land.slope)*z-(-z>land.edge?4:0),vehicleHit:()=>undefined,blocked:()=>false,perch:()=>undefined}))
-vi.mock('./snowpack.js',()=>({fallen:()=>land.depth,depthAt:(x:number,z:number)=>land.trod.get(land.cell(x,z))??land.depth}))
+vi.mock('./snowpack.js',()=>({fallen:()=>land.depth,depthAt:(x:number,z:number)=>land.trod.get(land.cell(x,z))??land.depth,
+  crust:()=>0,firmAt:(_x:number,z:number)=>50-Math.tan(land.slope)*z-(-z>land.edge?4:0)}))
 import {coast,mount,rides,vehicle as v} from './driving.js'
 import type {Input,RideName} from './rides.js'
 import {setWinter} from './season.js'

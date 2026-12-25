@@ -15,10 +15,14 @@ export const snow=uniform(+winter).setGroup(renderGroup),autumn=uniform(+(season
 /** How many times the usual snow lies in the town in winter: once, or 3 times for who wants more. */
 export let thick=localStorage.getItem('yoajo.snow')==='more'?3:1
 let most=thick
+/** How much of the snow that only lies when there is `thick` of it is there, 0 to 1: the drifts on the river's ice. */
+export const heaped=uniform((thick-1)/2).setGroup(renderGroup)
+/** Whether any of that is to be seen, now or by the end of the film. Until then nobody works it out. */
+export const heaping=()=>most>1||heaped.value>0
 export function setThick(on:boolean){
   most=on?3:1
   localStorage.setItem('yoajo.snow',on?'more':'usual')
-  if(!filming())thick=most
+  if(!filming()){thick=most;heaped.value=(thick-1)/2}
 }
 const seasonal:[object:T.Object3D,cold:boolean,home:number,sinks?:number][]=[]
 function settle([object,cold,home,sinks]:typeof seasonal[number]){
@@ -34,7 +38,7 @@ export function setSeason(to:Season){
 export const setWinter=(on:boolean)=>setSeason(on?'winter':'summer')
 /** Moves what is seen of the season along with the film. */
 export function passSeason(){
-  thick=onward(thick,most)
+  thick=onward(thick,most);heaped.value=(thick-1)/2
   autumn.value=onward(autumn.value,+(season==='autumn'))
   if(snow.value===+winter)return
   snow.value=onward(snow.value,+winter)

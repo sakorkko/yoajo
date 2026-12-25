@@ -5,7 +5,7 @@ import {batchTree,clear,loadCar} from './models.js'
 import type {Patrol} from './police.js'
 import {turnWheels} from './rideModel.js'
 import {paint} from './stage.js'
-import {groundHeight} from './surfaces.js'
+import {firmAt} from './snowpack.js'
 
 // The police's two patrol cars: one model made at loading and copied, with its blue lamps, their light on the road and the siren.
 // Nothing here is a light of the scene.
@@ -73,7 +73,7 @@ export async function policeModel(scene:T.Scene,cars:readonly Patrol[],addBeam:(
       mesh.visible=doing!=='away'
       if(!mesh.visible)continue
       const {x,y,z}=v.pos,s=Math.sin(v.angle),c=Math.cos(v.angle)
-      const slope=(a:number,b:number)=>groundHeight(x+a,z+b,y+.4)-groundHeight(x-a,z-b,y+.4)
+      const slope=(a:number,b:number)=>firmAt(x+a,z+b,y+.4)-firmAt(x-a,z-b,y+.4)
       mesh.rotation.set(Math.atan(slope(s*1.4,-c*1.4)/2.8),-v.angle,-Math.atan(slope(c*.8,s*.8)/1.6))
       mesh.position.y=y
       turnWheels(wheels,v,{travelled:way,driven:way},wheels[0].position.y)

@@ -1,8 +1,8 @@
 import {MathUtils} from 'three/webgpu'
 import {move,recover} from './collide.js'
 import type {Vehicle} from './driving.js'
-import {depthAt,fallen} from './snowpack.js'
-import {blocked,cover,groundHeight,perch,vehicleHit} from './surfaces.js'
+import {crust,depthAt,fallen,firmAt} from './snowpack.js'
+import {blocked,cover,perch,vehicleHit} from './surfaces.js'
 
 // Moves a vehicle over the ground, through loose snow and the air, and against the map. How fast it goes is for its
 // ride's `step` in rides.ts.
@@ -13,12 +13,12 @@ export type Crash={x:number,z:number,dx:number,dz:number,lost:number,tall:number
 export function crashed(v:Vehicle,crash:Crash){if(!v.crash||crash.lost>v.crash.lost)v.crash=crash}
 
 // The snow's edge reaches a little way onto a road, where it only tugs at the wheels.
-const lies=(x:number,z:number,y:number)=>cover(x,z,y)==='road'?0:fallen(x,z,y)
+const lies=(x:number,z:number,y:number)=>cover(x,z,y)==='road'?0:fallen(x,z,y)-crust(x,z,y)
 // Only so many metres of the snow's top are loose, and what lies deeper carries whoever has pressed down those.
 const LOOSE=.9
 /**
  * The snow a vehicle is about to run on: `left` metres of it, of which `powder` are still loose, out of the `full` that fell.
- * It is felt just ahead of the way it goes, since what lies under it is its own track. `ends` says that a road or ice comes there.
+ * On the river the drifts under it count as ground. It is felt just ahead of the way it goes, since what lies under it is its own track. `ends` says that a road or ice comes there.
  */
 export function snowAhead(v:Vehicle,way=v.speed<0?-1:1){
   const here=lies(v.pos.x,v.pos.z,v.pos.y)
@@ -28,7 +28,7 @@ export function snowAhead(v:Vehicle,way=v.speed<0?-1:1){
   let x=v.pos.x+Math.sin(dir)*reach,z=v.pos.z-Math.cos(dir)*reach,full=lies(x,z,v.pos.y)
   const ends=!full
   if(ends){x=v.pos.x;z=v.pos.z;full=here}
-  const left=depthAt(x,z,v.pos.y),top=Math.min(full,LOOSE)
+  const left=Math.max(0,depthAt(x,z,v.pos.y)-crust(x,z,v.pos.y)),top=Math.min(full,LOOSE)
   // With its loose top pressed to under half, it carries.
   return {left,powder:left*clamp(((left-full)/top+.55)/.5,0,1),full,ends}
 }
@@ -43,7 +43,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number,{left,sink,rise,fall
   const p=v.pos
   recover(p,(x,z)=>blocked(x,z,oldAngle,v,p.y))
   // What it rides on in the snow is this high above the bare ground.
-  const carried=left&&p.y-groundHeight(p.x,p.z,p.y)
+  const carried=left&&p.y-firmAt(p.x,p.z,p.y)
   const x=p.x,z=p.z,d=v.speed*level*dt,dir=v.angle-v.slip
   const hit=move(p,d*Math.sin(dir),-d*Math.cos(dir),(x,z)=>vehicleHit(x,z,v.angle,v,p.y),true)
   const step=Math.sign(d)*Math.hypot(p.x-x,p.z-z)
@@ -72,12 +72,12 @@ export function advance(v:Vehicle,dt:number,oldAngle:number,{left,sink,rise,fall
   v.km+=Math.abs(step)*.001
 
   const gravity=9.81
-  const y=p.y+(v.vy-gravity*dt/2)*dt,bare=left?groundHeight(p.x,p.z,p.y):0
-  let floor=groundHeight(p.x,p.z,p.y)
+  const y=p.y+(v.vy-gravity*dt/2)*dt,bare=firmAt(p.x,p.z,p.y)
+  let floor=bare
   if(left){
     // The faster it comes down, the deeper it goes in, and the snow slows it on the way.
     if(v.airborne&&p.y<bare+left)v.vy*=Math.exp(-4*dt)
-    const settled=Math.max(Math.min(firm,left),left-sink),here=depthAt(p.x,p.z,p.y)
+    const settled=Math.max(Math.min(firm,left),left-sink),here=depthAt(p.x,p.z,p.y)-crust(p.x,p.z,p.y)
     floor=Math.max(floor,bare+(v.airborne?Math.min(here,Math.max(firm,settled+Math.min(0,v.vy*.05))):Math.min(damp(carried,settled,settled>carried?rise:fall,dt),Math.max(left,here))))
   }
   const rest=p.y>floor&&perch(p,v.ride.discs,v.angle)
@@ -100,7 +100,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number,{left,sink,rise,fall
     p.y=floor
   }
   // Climbing in it or going down tips the vehicle.
-  v.ramp=damp(v.ramp,left&&!v.airborne&&Math.abs(step)>1e-4?clamp((p.y-groundHeight(p.x,p.z,p.y)-carried)/step,-.4,.4):0,8,dt)
+  v.ramp=damp(v.ramp,left&&!v.airborne&&Math.abs(step)>1e-4?clamp((p.y-firmAt(p.x,p.z,p.y)-carried)/step,-.4,.4):0,8,dt)
   v.sink=left&&Math.max(0,bare+left-p.y)
   return step
 }

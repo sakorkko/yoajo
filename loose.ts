@@ -3,7 +3,8 @@ import wasm from 'physx-js-webidl/physx-js-webidl.wasm?url'
 import {Box3,Matrix4,Quaternion,Vector3,type Object3D} from 'three/webgpu'
 import type {Hinge} from './damage.js'
 import type {Ride} from './rides.js'
-import {groundHeight,solidsNear} from './surfaces.js'
+import {firmAt} from './snowpack.js'
+import {solidsNear} from './surfaces.js'
 
 // The parts that a crash has let go of, in the physics engine: PhysX, which is large, so crash.ts loads this once the game runs.
 // Nothing else goes through it. A part's body has the car's own frame, so one still in its place is posed as the car is. It
@@ -69,7 +70,7 @@ function createLoose(px:Px,physics:InstanceType<Px['PxPhysics']>,scale:InstanceT
     const west=i*TILE,north=j*TILE,base=y+origin.y,actors:InstanceType<Px['PxRigidStatic']>[]=[]
     for(let r=0;r<n;r++)for(let c=0;c<n;c++){
       const k=(memory>>1)+2*(r*n+c)
-      px.HEAPU16[k]=Math.max(-32e3,Math.min(32e3,(groundHeight(west+r*TILE/STEPS,north+c*TILE/STEPS,base)-base)/FINE));px.HEAPU16[k+1]=0
+      px.HEAPU16[k]=Math.max(-32e3,Math.min(32e3,(firmAt(west+r*TILE/STEPS,north+c*TILE/STEPS,base)-base)/FINE));px.HEAPU16[k+1]=0
     }
     const sheet=new px.PxHeightFieldDesc()
     sheet.nbRows=sheet.nbColumns=n;sheet.format=px.PxHeightFieldFormatEnum.eS16_TM;sheet.samples.stride=4;sheet.samples.data=memory
@@ -147,7 +148,7 @@ function createLoose(px:Px,physics:InstanceType<Px['PxPhysics']>,scale:InstanceT
         at.copy(middle).applyQuaternion(turn.set(q.x,q.y,q.z,q.w)).add(speed.set(p.x,p.y,p.z))
         for(const i of [-1.2,1.2])for(const j of [-1.2,1.2])lay(at.x+i,at.y,at.z+j)
         // Whatever slipped through is put back on top.
-        const floor=groundHeight(at.x+origin.x,at.z+origin.z,at.y+origin.y+1)-origin.y
+        const floor=firmAt(at.x+origin.x,at.z+origin.z,at.y+origin.y+1)-origin.y
         if(at.y<floor-.12){speed.y+=floor-at.y+.05;body.setGlobalPose(posed(speed,turn));body.setLinearVelocity(vec({x:0,y:0,z:0}))}
       }
       const steps=Math.max(1,Math.ceil(dt/STEP-.01)),each=dt/steps

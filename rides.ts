@@ -91,7 +91,7 @@ const wheeled=(roll:Roll,limit:number,from:number,to:number,handSlides:boolean)=
   if(v.airborne){v.clip.left=v.clip.right=0;return advance(v,dt,v.angle,bedded(v,snow))}
   const speed=Math.abs(v.speed),oldAngle=v.angle
   v.steer=damp(v.steer,i.steer,10,dt)
-  const ground=cover(p.x,p.z,p.y),grass=ground==='grass'||ground==='snow',ice=ground==='ice'
+  const on=cover(p.x,p.z,p.y),ground=on==='ice'&&snow.full>.1?'snow':on,grass=ground==='grass'||ground==='snow',ice=ground==='ice'
   rear(v,dt,i)
   const combo=i.shift&&!v.ride.nos&&i.hand&&!i.brake
   const momentum=smoothstep(v.speed,from,to)
@@ -198,7 +198,7 @@ function pro(v:Vehicle,spec:Spec,dt:number,i:Input,m:Motor){
     v.angle+=felt.yaw*dt;v.slip+=felt.yaw*dt
     return advance(v,dt,angle,bedded(v,snow))
   }
-  const speed=Math.abs(v.speed),ground=cover(p.x,p.z,p.y)
+  const speed=Math.abs(v.speed),on=cover(p.x,p.z,p.y),ground=on==='ice'&&snow.full>.1?'snow':on
   rear(v,dt,i)
   const drag=clip(v,speed,snow,m)+wade(snow.powder,speed,4.2,i.brake&&v.speed<.4,m.rough,2),nudge=(v.clip.right-v.clip.left)*Math.min(1,speed/12)*1.4
   proStep(v,spec,grounds[ground==='road'||ground==='solid'?winter?'winter':'summer':ground],{...i,nos:v.boost,input:i.steer,lift:v.lift,drag,nudge},dt)

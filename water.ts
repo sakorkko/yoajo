@@ -1,7 +1,8 @@
 import * as T from 'three/webgpu'
-import {cameraPosition,clamp,color,cos,dot,exp,float,floor,fract,fwidth,length,max,mix,mx_noise_float,normalize,positionWorld,pow,roughness,sin,smoothstep,texture,time,transformNormalToView,vec2,vec3} from 'three/tsl'
+import {Fn,If,cameraPosition,clamp,color,cos,dot,exp,float,floor,fract,fwidth,length,max,mix,mx_noise_float,normalize,positionWorld,pow,roughness,sin,smoothstep,texture,time,transformNormalToView,vec2,vec3} from 'three/tsl'
 import {daylight,moonlight,night,skylight} from './daytime.js'
-import {patchy,snow,white} from './season.js'
+import {coverOf} from './riverSnow.js'
+import {heaped,patchy,snow,white} from './season.js'
 import {flat,mirrored,sheen} from './mirror.js'
 import {blown,gust,mist,rain,wind} from './weather.js'
 
@@ -69,15 +70,21 @@ export function waterMaterial(ox:number,oz:number,dirX:number,dirZ:number,length
   const lamps=vec3(.82,.43,.13).div(dot(delta,delta).mul(.014).add(1))
   const open=vec3(.11,.23,.38).mul(glint.add(.1)).mul(silver.add(.32)).add(color(calm?0x11283c:0x183853).mul(wave.mul(.25).add(1))).mul(moonlight).add(lamps.mul(glint.add(.08)))
   // Frozen, it is lit ice under blown snow, bared in darker swept patches that catch the bridge lamps.
-  const swept=smoothstep(.15,.4,mx_noise_float(p.mul(.04)).add(mx_noise_float(p.mul(.31)).mul(.3)))
+  const windswept=smoothstep(.15,.4,mx_noise_float(p.mul(.04)).add(mx_noise_float(p.mul(.31)).mul(.3)))
+  // The main river's drifts, when there is much snow: how much of the ice they cover and their slope.
+  const drifts=calm?vec3(0):Fn(()=>{
+    const out=vec3(0).toVar(),wide=length(fwidth(p)).toVar()
+    If(heaped.mul(snow).greaterThan(0),()=>{const {share,slope}=coverOf(p,wide);out.assign(vec3(share,slope.mul(share)).mul(heaped))})
+    return out
+  })().toVar(),swept=mix(windswept,float(0),drifts.x)
   // By day open water is dark and mirrors the sky. In a storm the crests break and leave streaks of foam.
   const foam=calm?float(0):smoothstep(.34,.6,height).mul(smoothstep(-.1,.45,small.height.add(sea.slope.x.mul(.4)))).mul(smoothstep(.6,1,chop))
   const daily=mix(vec3(.03,.075,.11).mul(wave.mul(.25).add(1)),vec3(.5,.55,.58),foam.mul(.75)).mul(daylight)
   const water=new T.MeshStandardNodeMaterial()
-  water.colorNode=mix(daily,mix(white.mul(mx_noise_float(p.mul(1.3)).mul(.08).add(.9)),vec3(.07,.1,.14),swept),ice)
-  water.roughnessNode=mix(daylight.mul(chop.mul(.22).add(rain.mul(.12)).add(foam.mul(.5)).sub(.9)).add(1),mix(.8,.15,swept),ice)
+  water.colorNode=mix(daily,mix(white.mul(mx_noise_float(p.mul(1.3)).mul(.08).mul(drifts.x.oneMinus()).add(.9)),vec3(.07,.1,.14),swept),ice)
+  water.roughnessNode=mix(daylight.mul(chop.mul(.22).add(rain.mul(.12)).add(foam.mul(.5)).sub(.9)).add(1),mix(mix(.8,.15,swept),1,drifts.x),ice)
   // The water's meshes lie on their backs: their own z points up and their y north.
-  water.normalNode=transformNormalToView(vec3(vec2(slopes.x.negate(),slopes.y).mul(ice.oneMinus()),1).normalize())
+  water.normalNode=transformNormalToView(vec3(vec2(slopes.x.negate(),slopes.y).mul(ice.oneMinus()).add(vec2(drifts.y.negate(),drifts.z).mul(ice)),1).normalize())
   const glow=mix(open.add(vec3(.1,.12,.15).mul(foam).mul(moonlight)),lamps.mul(swept).mul(.07),ice)
   const image=mirrored(float(1),float(1),true)
   water.aoNode=image.a.mul(.9).oneMinus()

@@ -1558,17 +1558,21 @@ const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>{const near=erra
 const onStreet=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
   road.distance>9&&onFell(p.x,p.z)?fellNames.find(([,x,z])=>Math.hypot(p.x-x,p.z-z)<350)?.[0]??t('offRoad'):
   cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name
+// Text that is set anew, even to what it was, has the browser style and lay out the page again.
+function say(id:string,text:string){const e=el(id);if(e.textContent!==text)e.textContent=text}
+/** Draws a gauge's arc up to `share` of it, in steps that are less than a pixel. */
+function fillTo(id:string,share:number){const e=el(id),dash=Math.round(share*200)/2+' 100';if(e.getAttribute('stroke-dasharray')!==dash)e.setAttribute('stroke-dasharray',dash)}
 function hud(v:Vehicle,{rpm,label}:ReturnType<Ride['engine']>,dt:number){
   const scale=T.MathUtils.damp(radarScale,T.MathUtils.lerp(NEAR,FAR,T.MathUtils.smoothstep(Math.abs(v.speed),8,50)),2.5,dt),zooms=Math.abs(scale-radarScale)>.0005
   radarScale=scale
-  if(lastMap<0||zooms||Math.abs(lastMap-v.km)>.00025||v.ride.flies&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target()??errand.target(v.pos)??company?.contest.target??drop.at);lastMap=v.km}
-  el('street').textContent=v.height?t('airborne'):streetName(v.pos,v.road!)
-  el('odo').textContent=decimal(v.km,2)+' km'
-  el('rpm').setAttribute('stroke-dasharray',rpm*100+' 100')
-  el('gear').textContent=label
-  el('nos').setAttribute('stroke-dasharray',v.bottle*100+' 100')
+  if(lastMap<0||zooms||Math.abs(lastMap-v.km)>.0005||v.ride.flies&&Math.abs(v.steer)>.01){drawMap(el<HTMLCanvasElement>('radar'),false,trial.target()??errand.target(v.pos)??company?.contest.target??drop.at);lastMap=v.km}
+  say('street',v.height?t('airborne'):streetName(v.pos,v.road!))
+  say('odo',decimal(v.km,2)+' km')
+  fillTo('rpm',rpm)
+  say('gear',label)
+  fillTo('nos',v.bottle)
   el('nos').classList.toggle('on',v.boost)
-  el('speed').textContent=String(Math.round(Math.abs(v.speed)*3.6))
+  say('speed',String(Math.round(Math.abs(v.speed)*3.6)))
 }
 // What was left standing in the snow comes up and sinks with it when the player has more or less of it.
 let piled=thick
@@ -1641,7 +1645,7 @@ function render(dt:number){
         if(!asleep)drivers.step(step,v,nearest,walker.pos,out,halted)
       }
       const road=nearest(walker.pos.x,walker.pos.z)
-      el('street').textContent=streetName(walker.pos,road)
+      say('street',streetName(walker.pos,road))
       const mapKey=walker.distance+walker.yaw*4
       if(lastMap<0||Math.abs(lastMap-mapKey)>.12){drawMap(el<HTMLCanvasElement>('radar'),false,drop.at);lastMap=mapKey}
     }else{

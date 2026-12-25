@@ -86,8 +86,8 @@ export let automatic=false
 export const targets:readonly (60|120)[]=phone?[60]:[60,120]
 export let target:typeof targets[number]=60
 const AUTO='auto',FIRST=phone?'low':'high'
-// The most that the game picks by itself. A phone has no room for shadows, reflections or land farther off, and starts from the low preset instead of the most.
-const MOST=phone?{...choicesOf('low'),fsr:'off',contacts:'on',trees:'normal',glow:'on',weather:'full',...tablet&&{plants:'near'}} as Choices:choicesOf(FIRST)
+// The most that the game picks by itself. A phone has no room for shadows, reflections or land farther off, a small one neither for a larger picture, and starts from the low preset instead of the most.
+const MOST=phone?{...choicesOf('low'),fsr:'ultra',trees:'normal',glow:'on',weather:'full',...tablet&&{fsr:'off',contacts:'on',plants:'near'}} as Choices:choicesOf(FIRST)
 const START=phone?LADDER.filter(step=>'size' in step?step.size>=SCALES[settings.fsr.low]-.03:!step.over).map(step=>step.name):[]
 // What the game starts from and never goes above, and what it has given up of that.
 let full=MOST,taken=new Set<string>(),watch=(_:Frame)=>false,size=1

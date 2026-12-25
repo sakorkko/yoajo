@@ -1858,8 +1858,8 @@ await within(15000,'trains',trains.then(drawn=>{drawTrains=drawn}).catch(error=>
 const putBack=showAll(!phone)
 // three.js waits for the next picture after every 8 ms of this, but not on a page that nobody sees. Here only the bar moves, which finds time anyway.
 Object.defineProperty(document,'hidden',{value:true,configurable:true})
-// What takes longer than this goes on being made while the game runs. Meanwhile an iPhone draws a picture every few seconds, so there it is worth the wait.
-const late=!await within(phone?150000:45000,'warming',picture.compile(reached).then(()=>true))
+// What takes longer than this goes on being made while the game runs. Meanwhile an iPhone draws a picture every few seconds, and that without a car or a road, so there it is worth the wait.
+const late=!await within(phone?300000:45000,'warming',picture.compile(reached).then(()=>true))
 Reflect.deleteProperty(document,'hidden')
 const beside=(eye:T.PerspectiveCamera,w:number,h:number)=>{woods.see(eye);return picture.beside(eye,w,h)}
 const rearMirror=createRearMirror((eye,w,h)=>{

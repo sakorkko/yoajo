@@ -174,6 +174,8 @@ addEventListener('error',e=>{if(e.error&&(!ended||safari&&gone(reason(e.error)))
 addEventListener('unhandledrejection',e=>{if(!ended)trouble(reason(e.reason))})
 document.addEventListener('visibilitychange',()=>watch(document.visibilityState==='visible'))
 addEventListener('pagehide',()=>watch(false));addEventListener('pageshow',()=>watch(true))
+// The first visit takes a phone minutes, and it would go to sleep before that. Safari lets one ask for this only from a touch, such as the pick below.
+if(phone)addEventListener('touchend',()=>navigator.wakeLock?.request('screen').catch(()=>{}),{once:true})
 void openMap()
 if(!mayLoad())stop('gaveUp',diedAt??'',true)
 else{

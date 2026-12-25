@@ -14,7 +14,7 @@
 <title>Yöajo • Tervola</title>
 <script>if(localStorage.getItem('yoajo.lang')==='en')document.documentElement.classList.add('relabel')
 document.write(`<link rel=preload as=image fetchpriority=high href=./space/${{winter:'winter',autumn:'autumn'}[localStorage.getItem('yoajo.season')]??'summer'}-${(localStorage.getItem('yoajo.time')??'night')==='night'?'night':'day'}-start.avif>`)</script>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/src/ui/style.css">
 </head>
 <body class="arriving">
 <svg hidden>
@@ -226,5 +226,5 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${{wi
   </div>
 </section>
 <div id="loading"><div><div class="logo">Tervola</div><div class="town" data-i18n="latitude">Suomi • 66°05′ P</div><div id="bar"><i></i></div><div id="status"><span data-i18n="loading">Ladataan</span><span></span></div></div></div>
-<script type="module" src="/loading.ts"></script>
+<script type="module" src="/src/loading.ts"></script>
 </body></html>

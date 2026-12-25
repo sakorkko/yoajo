@@ -2,12 +2,23 @@
 
 Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite, Three.js on the WebGPU renderer, props modelled in Sculta. Scripts live in `package.json`; `pnpm check` and `pnpm test` must pass before a commit.
 
+## Folders
+
+The game is in `src/`, tests beside what they test. File names are unique, so these notes name a file without its folder; `rg --files | rg <name>` finds it. Put a new file in the folder of its subject, none in the root.
+
+- `src/main.ts` runs the game, and `src/loading.ts` is what `index.html` loads first.
+- `page`: starting, saving, languages, the device. `ui`: menu, maps, panels, controls, styles and fonts. `render`: the renderer, materials, lights and graphics settings. `sound`: all sound.
+- `map`: the map's data, ground, roads, water and collision. `town`: buildings and props, and `placement.ts`. `nature`: trees and plants. `fell`: Pallastunturi. `weather`: weather, seasons and time of day. `snow`: deep snow.
+- `rides`: what the player drives, its physics and damage. `traffic`: other vehicles, police and trains. `people`: people, walking and animals.
+- `missions`: trials, errands, achievements and results. `secrets`: the hidden extras. `online`: the page's side of playing together, whose server is `server/`.
+- Outside `src/`: `models/` has the Sculta sources, `scripts/` the build of them, `public/` what is served as it is.
+
 ## Rendering
 
 - Import Three.js from `three/webgpu` and shader nodes from `three/tsl`. `vite.config.ts` aliases bare `three` to the WebGPU build so addons share the same classes; a second copy breaks the renderer's `instanceof` checks.
 - `patches/` takes the numbered getters out of three.js's nodes: write `m.element(0)`, never `m[0]`. On a prototype they have Safari store every array of the page in a slow and larger way, some 700 MB in all. With a new three.js make the patch anew.
 - Custom shading is TSL on node materials (`colorNode`, `emissiveNode`, `vertexNode`). `onBeforeCompile`, `ShaderMaterial` and GLSL strings do nothing under WebGPU.
-- The page has no test hooks into the scene. To check a visual change, run `pnpm dev`, then in the page `import('/driving.ts')` and call `place(x, z)` to teleport the car.
+- The page has no test hooks into the scene. To check a visual change, run `pnpm dev`, then in the page `import('/src/rides/driving.ts')` and call `place(x, z)` to teleport the car.
 - `graphics.ts` describes every graphics setting in one record, `settings`, and the screen (`graphicsScreen.ts`) lists them by itself. Read `graphics.<name>` where it is needed. The picture style and the bars are in `look`, and no preset changes them.
 - "Automatic" is `governor.ts`, which knows nothing of the page: `createGovernor` watches every frame and takes rungs of `LADDER` in `graphics.ts` one after the other while frames are late, by which of the processor and the graphics card is, and gives them back when both have room. A rung's shares are measured, so measure a new one, and place it by how much one misses it. The size of the picture is `scale()`, which goes in steps finer than the names of FSR.
 - On a phone or an iPad it starts from what the low preset shows and goes up to `MOST` in `graphics.ts` as there is room, and `gentle` keeps it from giving up much over a hitch. The passes' own times add up to nonsense in their Safari, so `graphicsScreen.ts` takes how long the card needs to finish instead. `frame` in `main.ts` draws 60 pictures a second there at most, against the heat.

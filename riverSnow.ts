@@ -19,17 +19,19 @@ function wave(x:number,z:number){
 // One drift at most to each square of FIELD metres, none of which reaches farther than that from the square's middle: its windward side
 // `long` metres long up to the lip, and a steep lee. The wind mostly blew down the valley, but not always.
 const FIELD=34,SHARE=.56,WIND=.5
-function drift(x:number,z:number){
+// Slow bends in the place asked for, so that no two outlines are alike.
+function drift(x0:number,z0:number){
+  const x=x0+13*wave(x0/29,z0/29+20)+5*wave(x0/11,z0/11+110),z=z0+13*wave(x0/29+60,z0/29)+5*wave(x0/11+150,z0/11)
   const i0=Math.floor(x/FIELD-.5),j0=Math.floor(z/FIELD-.5)
   let most=0
   for(let i=i0;i<i0+2;i++)for(let j=j0;j<j0+2;j++){
     const own=(n:number)=>number(i+n*37,j+n*91)
     if(own(0)>SHARE)continue
     const dx=x-(i+.25+own(1)*.5)*FIELD,dz=z-(j+.25+own(2)*.5)*FIELD,angle=WIND+(own(3)-.5)*1.8+(own(4)<.3?Math.PI:0),c=Math.cos(angle),s=Math.sin(angle)
-    const high=.6+1.05*own(5)**1.6,long=high*(7+4*own(6)),v=(dz*c-dx*s)/(2.5+high*(4.5+4*own(7))),w=1-v*v
+    const high=.6+1.05*own(5)**1.6,long=high*(7+4*own(6)),v=(dz*c-dx*s)/(3+high*(5.5+5*own(7))),w=1-v*v
     if(w<=0)continue
-    const e=dx*c+dz*s+.4*long*v*v
-    most=Math.max(most,high*w*(e<0?Math.max(0,1+e/long)**1.5:1-smoothstep(e,0,1.2+1.6*high)))
+    const e=dx*c+dz*s+(.6*own(8)-.15)*long*v*v
+    most=Math.max(most,high*w**1.5*(e<0?Math.max(0,1+e/long)**1.5:1-smoothstep(e,0,1.2+1.6*high)))
   }
   return most
 }
@@ -52,19 +54,20 @@ type Node=T.Node<'float'>
 type Place=T.Node<'vec2'>
 const waveAt=(p:Place)=>{const i=floor(p),f=fract(p);return texture(numbers,i.add(f.mul(f).mul(f.mul(-2).add(3))).add(.5).div(256)).level(float(0)).r}
 // `piled` without what is too small to see from afar.
-const farPiled=Fn(([p]:[Place])=>{
+const farPiled=Fn(([at]:[Place])=>{
+  const p=at.add(vec2(waveAt(at.div(29).add(vec2(0,20))),waveAt(at.div(29).add(vec2(60,0)))).mul(13)).add(vec2(waveAt(at.div(11).add(vec2(0,110))),waveAt(at.div(11).add(vec2(150,0)))).mul(5)).toVar()
   const from=floor(p.div(FIELD).sub(.5)).toVar(),most=float(0).toVar()
   for(const a of [0,1])for(const b of [0,1]){
     const cell=from.add(vec2(a,b)),own=(n:number)=>(textureLoad(numbers,ivec2(cell).add(ivec2(n*37,n*91)).add(25600).mod(256),int(0)) as unknown as T.Node<'vec4'>).r
     If(own(0).lessThanEqual(SHARE),()=>{
       const d=p.sub(cell.add(.25).add(vec2(own(1),own(2)).mul(.5)).mul(FIELD)).toVar(),angle=own(3).sub(.5).mul(1.8).add(WIND).add(own(4).lessThan(.3).select(Math.PI,0)).toVar(),c=cos(angle).toVar(),s=sin(angle).toVar()
-      const high=own(5).pow(1.6).mul(1.05).add(.6).toVar(),long=high.mul(own(6).mul(4).add(7)).toVar(),v=d.y.mul(c).sub(d.x.mul(s)).div(high.mul(own(7).mul(4).add(4.5)).add(2.5)).toVar()
-      const e=d.x.mul(c).add(d.y.mul(s)).add(long.mul(v).mul(v).mul(.4)).toVar()
-      most.assign(most.max(high.mul(v.mul(v).oneMinus().max(0)).mul(e.lessThan(0).select(e.div(long).add(1).max(0).pow(1.5),smooth(0,high.mul(1.6).add(1.2),e).oneMinus()))))
+      const high=own(5).pow(1.6).mul(1.05).add(.6).toVar(),long=high.mul(own(6).mul(4).add(7)).toVar(),v=d.y.mul(c).sub(d.x.mul(s)).div(high.mul(own(7).mul(5).add(5.5)).add(3)).toVar()
+      const e=d.x.mul(c).add(d.y.mul(s)).add(long.mul(v).mul(v).mul(own(8).mul(.6).sub(.15))).toVar()
+      most.assign(most.max(high.mul(v.mul(v).oneMinus().max(0).pow(1.5)).mul(e.lessThan(0).select(e.div(long).add(1).max(0).pow(1.5),smooth(0,high.mul(1.6).add(1.2),e).oneMinus()))))
     })
   }
-  const bed=smooth(.34,.6,waveAt(p.div(53)).mul(.65).add(waveAt(p.div(19).add(vec2(9,0))).mul(.35)))
-  return most.add(bed.mul(waveAt(p.div(31).add(vec2(50,0))).mul(.58).add(.42))).add(.05)
+  const bed=smooth(.34,.6,waveAt(at.div(53)).mul(.65).add(waveAt(at.div(19).add(vec2(9,0))).mul(.35)))
+  return most.add(bed.mul(waveAt(at.div(31).add(vec2(50,0))).mul(.58).add(.42))).add(.05)
 })
 /** The same for a shader, from afar: how much of the ice it covers at `p`, 0 to 1, and its slope east and south, where a pixel is `wide` metres. */
 export function coverOf(p:Place,wide:Node){

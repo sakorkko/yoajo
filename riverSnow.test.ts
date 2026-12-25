@@ -4,12 +4,13 @@ import {courses} from './courses.js'
 import {coast,mount,rides,vehicle as v} from './driving.js'
 import {onIceTrack} from './iceTrack.js'
 import {WATER_Y} from './pier.js'
+import {along,pistes} from './pistes.js'
 import './placement.js'
 import {fishermanSolids} from './river.js'
 import type {RideName} from './rides.js'
 import {setThick,setWinter} from './season.js'
 import {fallen,firmAt,shovelled,smoothOver,snowTop} from './snowpack.js'
-import {cover,groundHeight,vehicleHit} from './surfaces.js'
+import {cover,groundHeight,onStream,ploughed,vehicleHit} from './surfaces.js'
 import {SKI,TRACK,trails} from './trails.js'
 import {createWalker} from './walking.js'
 
@@ -103,6 +104,19 @@ test('the snow meets the shore without a step beyond that of the bank',()=>{
   steps.sort((a,b)=>a-b)
   expect(steps.length).toBeGreaterThan(100)
   expect(steps[Math.floor(steps.length*.95)]).toBeLessThan(.45)
+})
+
+test('the groomed trail over the river is calm to ride and has no wall beside it',()=>{
+  // By a road lie its plough's banks, which are as steep on land.
+  const icy=pistes.filter(p=>p.sled).flatMap(({line,half})=>[...along(line,1)].filter(({x,z,u,w})=>[0,1].every(d=>cover(x+u*d,z+w*d,ICE)==='ice'&&cover(x+u*d,z+w*d)==='ice'&&!onStream(x+u*d,z+w*d,ICE)&&ploughed(x,z)>3.9)).map(p=>({...p,half})))
+  expect(icy.length).toBeGreaterThan(50)
+  let steep=0,bumpy=0
+  for(const {x,z,u,w,half} of icy){
+    expect(fallen(x,z)).toBeLessThan(.6)
+    bumpy=Math.max(bumpy,Math.abs(snowTop(x+u,z+w)-snowTop(x,z)))
+    for(const side of [-1,1])for(let o=half-.4;o<half+4;o+=.4){const at=(o:number)=>snowTop(x-w*o*side,z+u*o*side);if([o,o+.4].every(o=>cover(x-w*o*side,z+u*o*side)==='ice'))steep=Math.max(steep,Math.abs(at(o+.4)-at(o))/.4)}
+  }
+  expect([steep<1.2,bumpy<.3,steep,bumpy]).toEqual([true,true,steep,bumpy])
 })
 
 test('tracks are pressed into the loose snow on the drifts, not through them',()=>{

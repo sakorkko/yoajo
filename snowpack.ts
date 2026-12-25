@@ -25,8 +25,8 @@ export const shovelled:[x:number,z:number,r:number,u?:number,w?:number,left?:num
 // They by squares of BED metres, up to where the last of their slopes ends.
 const BED=16,SLOPE=1.4,ROUGH=1.2,beds=new Map<number,typeof shovelled>()
 let bedded=0
-/** What share of the snow they leave at a place. From posts `coarse` metres apart they look so wide that they hit one. */
-function left(x:number,z:number,coarse=0){
+/** What share of the snow they leave at a place. From posts `coarse` metres apart they look so wide that they hit one, and `soft` metres more slope the edges of what is `even`. */
+function left(x:number,z:number,coarse=0,soft=0){
   for(;bedded<shovelled.length;bedded++){
     const spot=shovelled[bedded],[a,b,r,u=a,w=b]=spot,far=r+SLOPE+ROUGH+2
     for(let i=Math.floor((Math.min(a,u)-far)/BED);i<=(Math.max(a,u)+far)/BED;i++)for(let j=Math.floor((Math.min(b,w)-far)/BED);j<=(Math.max(b,w)+far)/BED;j++){
@@ -40,7 +40,7 @@ function left(x:number,z:number,coarse=0){
   const rough=.9*wave(x/1.7,z/1.7)+.3*wave(x*1.7,z*1.7)
   for(const [a,b,own,u=a,w=b,left=.12,even] of bed){
     const dx=u-a,dz=w-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1))),r=Math.max(own,coarse*.7),d=Math.hypot(x-a-t*dx,z-b-t*dz)
-    share=Math.min(share,left+(1-left)*(even?smoothstep(r-.2,r+.5,d):smoothstep(r*.7,r+SLOPE,d+rough*Math.min(1,own/1.6))))
+    share=Math.min(share,left+(1-left)*(even?smoothstep(r-.2,r+.5+soft,d):smoothstep(r*.7,r+SLOPE,d+rough*Math.min(1,own/1.6))))
   }
   return share
 }
@@ -78,7 +78,7 @@ function onIce(x:number,z:number,wet:number,coarse=0){
   const clear=smoothstep(.8,5,offTrack(x,z))*smoothstep(0,1.6,ploughed(x,z))*smoothstep(0,3,-stream(x,z)),wall=clear&&contact(x,z,1.3)
   if(!clear)return 0
   const open=piled(x,z)/3,near=smoothstep(7,.5,wet)
-  return (near?open+(drifted(x,z)-open)*near:open)*clear*left(x,z,coarse)*(wall?1-.45*Math.min(1,wall.depth/1.3)**2:1)
+  return (near?open+(drifted(x,z)-open)*near:open)*clear*left(x,z,coarse,3.5)*(wall?1-.45*Math.min(1,wall.depth/1.3)**2:1)
 }
 // For the drawing it reaches down to the ice, under which the ground lies there, and where next to none lies the ice shows.
 const drawn=(x:number,z:number,pile:number,ground:number)=>pile&&pile+Math.max(0,(iceAt(x,z)??ground)-ground)/3*Math.min(1,Math.max(0,pile)/.012)

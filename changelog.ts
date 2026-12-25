@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.11'
+export const latest='2026-12-25.12'
 const updates:Update[]=[
+  {
+    fi:['25.12. Kevyempi puhelimelle','Lataus vie selvästi vähemmän muistia, joten peli mahtuu paremmin puhelimeen'],
+    en:['25 Dec: Lighter on phones','Loading takes clearly less memory, so the game fits a phone better'],
+  },
   {
     fi:['25.12. Taakse näkee','Pidä L pohjassa, niin katsot taakse. Peliohjaimessa paina oikeaa tikkua','Kuljettajan paikalta taustapeili näyttää, mitä takana oikeasti on'],
     en:['25 Dec: Eyes in the back','Hold L to look back, or press the right stick of a gamepad','From the driver’s seat, the mirror now shows what is really behind you'],

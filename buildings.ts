@@ -940,8 +940,10 @@ export async function addBuildings(scene:T.Scene,models:typeof loaded){
     mesh.name=name;mesh.castShadow=shadow;mesh.receiveShadow=true
     group.add(mesh)
   }
+  // Safari keeps the lists as long as anything of this function lives, so each goes once it is drawn from.
   for(const [key,{flat,far,shell:s,panes:w}] of chunks){
     await breathe()
+    chunks.delete(key)
     const walls=new T.BufferGeometry(),windows=new T.BufferGeometry()
     for(const [to,{p,n,index}] of [[walls,s],[windows,w]] as const){
       to.setAttribute('position',floats(p,3)).setAttribute('normal',new T.BufferAttribute(new Int8Array(n),4,true)).setIndex(index)
@@ -967,6 +969,7 @@ export async function addBuildings(scene:T.Scene,models:typeof loaded){
     lod.addLevel(boxes(list),0).addLevel(new T.Object3D(),NEAR,.04)
     group.add(lod)
   }
+  cells.clear()
   // The modelled buildings of a block are one mesh.
   mergedLater(scene,solids.values(),mesh=>{mesh.castShadow=mesh.receiveShadow=true},SURFACED)
 }

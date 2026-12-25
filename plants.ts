@@ -41,10 +41,10 @@ function patch(x:number,z:number,n:number){
 type Area={kind:string,coords:number[]}
 const areas=new Map<number,Area[]>()
 for(const [kind,...coords] of vegetation as [string,...number[]][]){
-  const xs=coords.filter((_,i)=>i%2===0),zs=coords.filter((_,i)=>i%2)
+  const xs=coords.filter((_,i)=>i%2===0),zs=coords.filter((_,i)=>i%2),area={kind,coords}
   for(let i=Math.floor(Math.min(...xs)/size);i<=Math.max(...xs)/size;i++)for(let j=Math.floor(Math.min(...zs)/size);j<=Math.max(...zs)/size;j++){
     const list=areas.get(key(i,j))
-    if(list)list.unshift({kind,coords});else areas.set(key(i,j),[{kind,coords}])
+    if(list)list.unshift(area);else areas.set(key(i,j),[area])
   }
 }
 function within({coords:c}:Area,x:number,z:number){

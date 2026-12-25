@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.11'
+export const latest='2026-12-25.12'
 const updates:Update[]=[
+  {
+    fi:['25.12. Kaikki tiet ja reitit','Avoimen alueen kaikki pikkutiet, metsäautotiet ja polut ovat nyt ajettavina Paakontiestä Louen kuntorataan','Talvella lumen halki kulkevat oikeat moottorikelkkareitit ja ladut. Kelkkareitin tuntee punaisista risteistä, ja reitit näkyvät myös kartalla'],
+    en:['25 Dec: Every road and trail','Every small road, forest track and path in the open land is now there to drive, from Paakontie to the running track in Loue','In winter, real snowmobile and ski trails run through the snow. Red crosses mark the snowmobile trails, and the map shows them all'],
+  },
   {
     fi:['25.12. Taakse näkee','Pidä L pohjassa, niin katsot taakse. Peliohjaimessa paina oikeaa tikkua','Kuljettajan paikalta taustapeili näyttää, mitä takana oikeasti on'],
     en:['25 Dec: Eyes in the back','Hold L to look back, or press the right stick of a gamepad','From the driver’s seat, the mirror now shows what is really behind you'],

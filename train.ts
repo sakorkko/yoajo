@@ -75,6 +75,7 @@ type Stop=Parameters<typeof stops.add>[0]
 // The level crossings on roads one can drive, from OpenStreetMap: the road's way over, and half its width.
 /** Which crossings are closed right now, for whoever drives there. */
 export const crossings:Crossing[]=([
+  ['Aholantie',-49,-1046.5,.927,.375,0],
   ['Petivaarantie',1546.7,-2863.4,.65,.76,0],
   ['Tapalisentie',1803.3,-3107.3,.66,.75,0],
   ['Raanionperäntie',6053.9,-5532.7,.26,.966,1.9],

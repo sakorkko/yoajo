@@ -180,7 +180,7 @@ for(const outline of outlines){
 
 const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],lane:[] as number[],marks:[] as number[],indices:[] as number[],beyond:[] as number[]})
 type Buffer=ReturnType<typeof buffer>
-const none=[0,0,99,0]
+const none=[0,0,99,0],wild=[1,0,99,0]
 
 // Roads below this level run hidden under the car parks and yards they cross.
 export const lotLevel=2.99
@@ -210,7 +210,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   type Layer=keyof typeof materials
   // Lays the part of a stretch that is of one layer.
   function lay(layer:Layer,to:Buffer,{outline,from,to:end}:Stretch){
-    const {line,rows}=outline,{id,profile,level}=line,{shoulder,verge,tint,edge,ragged,dashes=[0,1],lines:edges,paint,walk=0,rank}=profile
+    const {line,rows}=outline,{id,profile,level}=line,{shoulder,verge,tint,edge,ragged,dashes=[0,1],lines:edges,paint,walk=0,rank,snow}=profile
     // One pitch to a road, which its dashes are counted by.
     const codes=painted.get(outline),pitch=codes?strokes[[...codes.values()].join('').match(/[dwtl]/)?.[0]??'d'][1]:dashes[1]
     const started=[...codes?.keys()??[]].sort((a,b)=>b-a)
@@ -237,7 +237,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
       const {w,along,quiet}=row,halves=halvesAt(i)
       return [-1,-.5,0,.5,1].map((f):Column=>{
         const open=f&&joined(...at(row,Math.sign(f)*w),id),o=edges?.[f>0?0:1]
-        return [f*w,lift,tint,[f*w,w,along/pitch,open?0:ragged],[halves[0],halves[1],f&&!open&&o?o:99,profile.surface==='asphalt'?codes?paint:paint*quiet:rank>2?1:0]]
+        return [f*w,lift,tint,[f*w,w,along/pitch,open?0:ragged],[snow===undefined?halves[0]:1,halves[1],f&&!open&&o?o:99,profile.surface==='asphalt'?codes?paint:paint*quiet:rank>2?profile.surface==='gravel'&&snow!==undefined?2:1:0]]
       })
     })
     // Causeway: a pale concrete kerb and the raised path behind it, on the left of the way, level across mouths.
@@ -250,7 +250,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
     if(verge)for(const side of [-1,1]){
       const rim=(w:number)=>w+(side>0&&walk?.2+walk:0)
       if(layer==='gravel')strip(-.1,.6,row=>[-.5,shoulder+.16].map((o):Column=>
-        [side*(rim(row.w)+o),-.715,edge,[rim(row.w)+o,rim(row.w)+shoulder+.16,row.along,.22],none]))
+        [side*(rim(row.w)+o),-.715,edge,[rim(row.w)+o,rim(row.w)+shoulder+.16,row.along,.22],snow===undefined?none:wild]))
       if(layer==='verge')strip(-.2,.6,row=>[-.4,shoulder+.35,shoulder+.3+verge*.55,shoulder+.3+verge].map((o,j):Column=>{
         return [side*(rim(row.w)+o),[-.73,-.73,-.75,-.83][j],[1,1,1],[[0,0,.4,1][j],0,row.along,0],none]
       }))
@@ -305,12 +305,13 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   const wear=smoothstep(-.9,.5,noise.add(fine).add(marks.w.mul(1.6)).sub(.9))
   // In winter the ways are ploughed to packed snow, darker in the wheel tracks.
   // In autumn leaves gather along their edges.
-  const littered=smoothstep(1.5,.1,margin).mul(.75).add(.05),ploughed=(summer:T.Node<'vec3'>)=>mix(strewn(summer,littered),mix(vec3(.52,.54,.58),vec3(.3,.31,.33),track).mul(noise.mul(.15).add(fine.mul(.08)).add(1)),lying.mul(.85))
+  const littered=smoothstep(1.5,.1,margin).mul(.75).add(.05),ploughed=(summer:T.Node<'vec3'>,buried:T.Node<'float'>=float(0))=>mix(strewn(summer,littered),mix(mix(vec3(.52,.54,.58),vec3(.3,.31,.33),track).mul(noise.mul(.15).add(fine.mul(.08)).add(1)),white,buried),lying.mul(buried.mul(.13).add(.85)))
+  // Nor is what is loose always ploughed: the first of its marks says that the snow stays on it.
   const asphalt=material(ploughed(mix(mix(surface,vec3(.2,.17,.125),dust),vec3(.6,.585,.53),dash.max(line).mul(wear).clamp())),track.mul(-.06).add(.77),relief,1,.4)
   const stones=texture(loose,uv().mul(4.3)).rgb.div(vec3(.402,.381,.328)).mul(.1),bed=texture(packed,uv().mul(3.1)).rgb.div(vec3(.423,.366,.305)).mul(.118)
   const crown=smoothstep(.1,.5,across.add(noise.mul(.3))).oneMinus().mul(marks.w).mul(.45)
   const lanes=mix(stones,bed,track.mul(marks.w).mul(.8).add(noise.mul(.25)).clamp()).mul(tint).mul(broad.mul(.15).add(1))
-  const gravel=material(ploughed(mix(lanes,vec3(.085,.085,.035),crown)),float(.95),grit,4.3,.8,1)
+  const gravel=material(ploughed(mix(lanes,vec3(.085,.085,.035),crown),marks.x),float(.95),grit,4.3,.8,1)
   const wood=material(mix(texture(chips,uv().mul(5)).rgb.mul(2.6).mul(tint).mul(dim),white,lying.mul(.9)),float(1))
   const grass=texture(turf,uv().mul(1.35)).rgb.mul(blades).mul(broad.mul(.2).add(noise.mul(.12)).add(.86)).mul(vec3(.82,.95,.8)).mul(mix(vec3(1),vec3(1.2,.95,.75),turning)).mul(dim)
   const verges=new T.MeshStandardNodeMaterial({roughness:1,side:T.DoubleSide})

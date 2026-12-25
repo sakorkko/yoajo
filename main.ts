@@ -73,6 +73,7 @@ import {policeModel,siren} from './policeModel.js'
 import {drifting} from './driftHud.js'
 import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
+import {addPistes,skiPath,sledPath} from './pistes.js'
 import {addSigns} from './signs.js'
 import {addGraves} from './graves.js'
 import {addKuksa} from './kuksa.js'
@@ -121,7 +122,7 @@ import {body as felt} from './pro.js'
 import {turnTuner} from './tuning.js'
 import {createPerson} from './personModel.js'
 import {canExitCar,carOffset,createWalker,enterCar,exitCar,stepWalk,updateFootCamera} from './walking.js'
-let {vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest,pull,clearing}=driving
+let {vehicle:v,coast,rides,network,mainRoad,lanes,paths,place,mount,drive,nearest,pull,clearing}=driving
 import {altitude} from './elevation.js'
 import {bridgeHeight,deckHeight} from './bridge.js'
 const grade=(x:number,z:number,y:number)=>{
@@ -244,6 +245,7 @@ await breathe()
 scenery(scene,models,bays)
 await breathe()
 addYards(scene,models,yardProps)
+const groomed=addPistes(scene)
 await breathe()
 addSigns(scene,signArt)
 await breathe()
@@ -1033,7 +1035,7 @@ if(import.meta.hot){
   import.meta.hot.accept('./driving.js',next=>{
     if(!next)return
     Object.assign(next.vehicle,v)
-    ;({vehicle:v,coast,rides,network,mainRoad,place,mount,drive,nearest}=next)
+    ;({vehicle:v,coast,rides,network,mainRoad,lanes,paths,place,mount,drive,nearest}=next)
     v.ride=rides[current.name]
     v.road=nearest(v.pos.x,v.pos.z)
     lastMap=-1
@@ -1178,11 +1180,23 @@ function getRadarBg({x,z}:{x:number,z:number}){
   rc.fillStyle='#080d1fb0';rc.fillRect(x-600,z-600,1200,1200)
   if(onFell(x,z))drawFell(rc,1,'#a8c6ff59')
   rc.lineJoin='round';rc.lineCap='round'
+  drawWays(rc,1)
   for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#ffffff']] as const){
     rc.lineWidth=8.5;rc.strokeStyle='#071423';rc.stroke(path)
     rc.lineWidth=5;rc.strokeStyle=color;rc.stroke(path)
   }
   return radarBg
+}
+// The small ways under the roads, thinner, and the footpaths in dashes, or in winter the snowmobile and ski trails. From far off they would only blur the map.
+function drawWays(c:CanvasRenderingContext2D,scale:number){
+  if(scale<.09)return
+  c.save()
+  for(const [path,color,wide,dashed] of [[lanes,'#9babc9',2,false],...winter?[[sledPath,'#ff9a86',1.7,true],[skiPath,'#8fd0ff',1.5,true]] as const:[[paths,'#f0d9a8',1.5,true]] as const] as const){
+    c.setLineDash([]);c.lineWidth=(wide+2)/scale;c.strokeStyle='#071423a0';c.stroke(path)
+    if(dashed)c.setLineDash([5/scale,4/scale])
+    c.lineWidth=wide/scale;c.strokeStyle=color;c.stroke(path)
+  }
+  c.restore()
 }
 // The fell's contours, its ski trails in dashes and its lifts.
 function drawFell(c:CanvasRenderingContext2D,scale:number,faint:string){
@@ -1211,6 +1225,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     drawClosed(c,area,px)
     if(high)drawFell(c,scale,time==='night'?'#a8c6ff48':'#1d365f4d')
     c.lineJoin='round';c.lineCap='round'
+    if(!high)drawWays(c,scale)
     for(const [path,color] of [[network,'#9babc9'],[mainRoad,'#ffffff']] as const){
       c.lineWidth=6/scale;c.strokeStyle='#071423';c.stroke(path)
       c.lineWidth=3/scale;c.strokeStyle=color;c.stroke(path)
@@ -1391,7 +1406,7 @@ function mapPointer(e:MouseEvent){
     dive(picture)
     return
   }
-  put(help,dest.free?'near':'teleport',street.name,Math.round(Math.hypot(dest.x-(walker.active?walker.pos.x:v.pos.x),dest.z-(walker.active?walker.pos.z:v.pos.z))))
+  put(help,dest.free?'near':'teleport',street.name||t('serviceRoad'),Math.round(Math.hypot(dest.x-(walker.active?walker.pos.x:v.pos.x),dest.z-(walker.active?walker.pos.z:v.pos.z))))
   drawMap(atlas,true,dest)
 }
 atlas.onclick=atlas.onwheel=mapPointer
@@ -1565,7 +1580,7 @@ function soundWeather(v?:Vehicle){
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>{const near=errand.near(p);return near?t(near):onStreet(p,road)}
 const onStreet=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
   road.distance>9&&onFell(p.x,p.z)?fellNames.find(([,x,z])=>Math.hypot(p.x-x,p.z-z)<350)?.[0]??t('offRoad'):
-  cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name
+  cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name||t('serviceRoad')
 // Text that is set anew, even to what it was, has the browser style and lay out the page again.
 function say(id:string,text:string){const e=el(id);if(e.textContent!==text)e.textContent=text}
 /** Draws a gauge's arc up to `share` of it, in steps that are less than a pixel. */
@@ -1776,6 +1791,7 @@ function render(dt:number){
   if(!asleep){drivers.draw(v,focus);mirror(camera,focus,cars,v,braking,graphics.weather==='light')}
   if(!still&&!asleep){secrets(dt);hearTrains(dt,camera)}
   const wheels=pulled?wheelsOf(pulled,v):[]
+  if(!asleep)groomed.update(focus)
   tracks.update(v,contacts,walker,mounted&&slide,wheels)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!still)
   whirl(tuning?0:dt,v)

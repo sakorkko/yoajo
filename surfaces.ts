@@ -38,8 +38,8 @@ const grass=0,ice=32,streamIce=33,pavement=64,street=128,kerb=192,solid=255,buil
 const frozen=(type:number)=>type===ice||type===streamIce
 // Water is solid all the way up, unlike what is `built`, which one can be above. The town's own has some green in it.
 const wet='#ff0040'
-// What is loose, or grass behind a kerb, has some green in it.
-const loose='rgb('+pavement+',64,0)',paving=({surface}:Profile)=>surface==='asphalt'?pavement:loose
+// What is loose, or grass behind a kerb, has some green in it, and what no plough clears some blue as well.
+const loose='rgb('+pavement+',64,0)',wild='rgb('+pavement+',64,64)',paving=({surface,snow}:Profile)=>snow!==undefined?wild:surface==='asphalt'?pavement:loose
 // The map is a half-metre raster in tiles. A tile keeps the marks that may touch it, in order, and is drawn on the one
 // canvas and read back on the first query after its last mark, so land nobody visits costs next to nothing.
 // A read back takes a millisecond or so: stamp obstacles in batches.
@@ -132,7 +132,7 @@ function read(tile:Tile<Squares>){
     // Neighbours are mostly alike.
     if(rgba!==last){
       const red=rgba&255,green=rgba>>8&255,blue=rgba>>16&255
-      last=rgba;kind=red+32>>6|(red>224?8:0)|(green>127?16:green===64?128:0)|(blue%128?32:0)|(blue>96?64:0)
+      last=rgba;kind=red+32>>6|(red>224?8:0)|(green>127?16:green===64||blue>24&&Math.abs(green-blue)<3?128:0)|(blue%128?32:0)|(blue>96?64:0)
     }
     pixels[to]=kind
   }
@@ -216,9 +216,10 @@ await breathe()
 for(const under of [true,false]){
   for(const {line:{level,profile},rows} of stacked)if(level<lotLevel===under){
     await breathe()
-    const {half,shoulder,ragged,rank}=profile
+    const {half,shoulder,ragged,rank,snow}=profile
     mark(rows.map(r=>[r.x,r.z]),paving(profile),2*half)
     mark([...rows.map(r=>at(r,r.w+shoulder)),...rows.map(r=>at(r,-r.w-shoulder)).reverse()],paving(profile))
+    if(snow!==undefined)continue
     // The snow lies on the shoulders, up to where the paving crumbles.
     plough(rows.slice(1,-1).map(r=>[r.x,r.z]),true,2*(half-ragged))
     plough([...rows.map(r=>at(r,r.w-ragged)),...rows.map(r=>at(r,ragged-r.w)).reverse()])
@@ -362,6 +363,10 @@ function pixelAt(x:number,z:number){
 }
 // Gravel, wood chips or the main street's verge, under the snow in winter.
 export const onGravel=(x:number,z:number)=>pixelAt(x,z)>127
+/** On a track, a path or a trail that no plough clears: a road in summer, and snow with the rest of the land in winter. */
+export const onTrack=(x:number,z:number)=>(pixelAt(x,z)&183)===161
+/** Paved or worn, whatever the season, and also where the roads run on past the open land. */
+export const onWay=(x:number,z:number)=>{const type=(pixelAt(x,z)&7)*64;return type===pavement||type===street}
 
 // What a wheel rolls on, for its sound. In winter every road is packed snow.
 export function footing(x:number,z:number,y?:number){
@@ -389,17 +394,18 @@ function surface(x:number,z:number,y?:number){
       return ice
     }
   }
+  if(winter&&(pixel&183)===161)return grass
   const type=(pixel&7)*64
   return type>kerb?pixel&48?solid:built:type
 }
 /** How far below altitude() the ground lies under the snow at a place, or, on what is ploughed, somewhat lower than that is drawn. */
 export function bed(x:number,z:number,clear:boolean){
   const type=(pixelAt(x,z)&7)*64,raised=type===street||type===kerb
-  return clear?type===street?.67:type===kerb?.56:type?.72:drop.land:raised?drop.kerb:drop.land
+  return clear?type===street?.67:type===kerb?.56:type?.72:drop.land:raised?drop.kerb:onTrack(x,z)?drop.paving:drop.land
 }
 export function onStream(x:number,z:number,y?:number){return surface(x,z,y)===streamIce}
 export const onRiver=(x:number,z:number)=>!!(pixelAt(x,z)&16)
-export function onGrass(x:number,z:number){return surface(x,z)===grass&&!contact(x,z,0)}
+export function onGrass(x:number,z:number){return surface(x,z)===grass&&!onTrack(x,z)&&!contact(x,z,0)}
 /** The height of the winter's ice on the town's waters, wherever the map has those. */
 export function iceAt(x:number,z:number){const pixel=pixelAt(x,z);return pixel&16?pixel&64?streamY:iceHeight(x,z):undefined}
 /** The grass between the main street's kerb and its path. */
@@ -417,7 +423,7 @@ export function groundHeight(x:number,z:number,y?:number){
   if(r<12.1)return altitude(x,z)-drop.street+(r>7.8?.07:r>7.6?.15:.15+.35*(1-(r/7.6)**2))
   // The bank of grass behind its outer kerb.
   if(type===grass&&r<23)return altitude(x,z)-drop.street+.13-.26*(r-19.3)/3.7
-  return bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?iceHeight(x,z):altitude(x,z)-(type===street?drop.street:type===kerb?drop.kerb:type===pavement?drop.paving:drop.land))
+  return bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?iceHeight(x,z):altitude(x,z)-(type===street?drop.street:type===kerb?drop.kerb:type===pavement||type===grass&&onTrack(x,z)?drop.paving:drop.land))
 }
 
 export function pointBlocked(x:number,z:number,y?:number){

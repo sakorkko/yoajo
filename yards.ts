@@ -15,7 +15,7 @@ type Pt=[number,number]
 const area=(p:Pt[])=>p.reduce((sum,[x,z],i)=>{const [u,v]=p[(i+1)%p.length];return sum+x*v-u*z},0)/2
 
 // Non-pedestrian road centrelines, used to keep parking-corner piles and trailers clear of carriageways.
-const carWays:Pt[][]=[town.route as Pt[],...town.roads.filter(([k])=>!['cycleway','footway','path','track'].includes(k)).map(([,,c])=>c)]
+const carWays:Pt[][]=[town.route as Pt[],...town.roads.filter(([k])=>!['cycleway','footway','path','track','bridleway'].includes(k)).map(([,,c])=>c)]
 function lineDist(x:number,z:number,a:number,b:number,u:number,v:number){
   const dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
   return Math.hypot(x-a-t*dx,z-b-t*dz)

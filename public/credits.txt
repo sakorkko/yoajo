@@ -22,6 +22,9 @@ https://www.brplynx.com/fi/fi/mallit/aiemmat-mallit/2024/shredder.html
 
 Roads and buildings derived from OpenStreetMap contributors (ODbL 1.0).
 https://www.openstreetmap.org/copyright
+The small roads, tracks and paths of the open land were added from OpenStreetMap as of 25 December 2026.
+Snowmobile and ski trails from LIPAS, the Finnish database of sports facilities, University of Jyväskylä (Jyväskylän yliopisto), CC BY 4.0, and from OpenStreetMap, both as of 25 December 2026, led round the sawmill and beside the stream by hand.
+https://lipas.fi
 Kaasilantie and Riiheläntie follow Digiroad, Finnish Transport Infrastructure Agency (Väylävirasto), CC BY 4.0.
 Derived map data: https://github.com/sakorkko/yoajo/blob/main/town.json
 K-Market Tervola model and footprint estimated from Google Street View, August 2023.

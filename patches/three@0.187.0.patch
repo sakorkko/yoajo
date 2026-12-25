@@ -1,0 +1,165 @@
+diff --git a/build/three.tsl.js b/build/three.tsl.js
+index 7c8d2322834904c1247c79cda31beff8e2bfc497..bced8f23d490f678004d52b966e93fff99ab49d0 100644
+--- a/build/three.tsl.js
++++ b/build/three.tsl.js
+@@ -3518,41 +3518,7 @@ for ( let a = 0; a < 4; a ++ ) {
+ 
+ }
+ 
+-// Set/get static properties for array elements (0-31).
+-
+-for ( let i = 0; i < 32; i ++ ) {
+-
+-	proto[ i ] = {
+-
+-		get() {
+-
+-			const cache = getSwizzleCache( this );
+-
+-			//
+-
+-			let element = cache[ i ];
+-
+-			if ( element === undefined ) {
+-
+-				element = new ArrayElementNode( this, new ConstNode( i, 'uint' ) );
+-
+-				cache[ i ] = element;
+-
+-			}
+-
+-			return element;
+-
+-		},
+-
+-		set( value ) {
+-
+-			this[ i ].assign( nodeObject( value ) );
+-
+-		}
+-
+-	};
+-
+-}
++// No getters for array elements (0-31): on a prototype they have Safari turn every array of the page into a slow and larger one. Use element().
+ 
+ /*
+ // Set properties for width, height, and depth.
+@@ -18407,28 +18373,28 @@ const billboarding = /*@__PURE__*/ Fn( ( { position = null, horizontal = true, v
+ 	}
+ 
+ 	const worldMatrix = modelWorldMatrix.toVar();
+-	worldMatrix[ 3 ][ 0 ] = center.x;
+-	worldMatrix[ 3 ][ 1 ] = center.y;
+-	worldMatrix[ 3 ][ 2 ] = center.z;
++	worldMatrix.element( 3 ).element( 0 ).assign( center.x );
++	worldMatrix.element( 3 ).element( 1 ).assign( center.y );
++	worldMatrix.element( 3 ).element( 2 ).assign( center.z );
+ 
+ 	const modelViewMatrix = cameraViewMatrix.mul( worldMatrix );
+ 
+-	const scaleX = modelWorldMatrix[ 0 ].length();
+-	const scaleY = modelWorldMatrix[ 1 ].length();
+-	const scaleZ = modelWorldMatrix[ 2 ].length();
++	const scaleX = modelWorldMatrix.element( 0 ).length();
++	const scaleY = modelWorldMatrix.element( 1 ).length();
++	const scaleZ = modelWorldMatrix.element( 2 ).length();
+ 
+ 	let right, up, forward;
+ 
+ 	if ( defined( horizontalRotation ) ) {
+ 
+-		const worldPosition = worldMatrix[ 3 ].xyz;
++		const worldPosition = worldMatrix.element( 3 ).xyz;
+ 		const look = cameraPosition.sub( worldPosition );
+ 		const lookXZ = vec3( look.x, 0, look.z ).normalize();
+ 
+ 		const right_w = vec3( lookXZ.z, 0, lookXZ.x.negate() );
+ 
+ 		right = cameraViewMatrix.mul( vec4( right_w, 0 ) ).xyz.mul( scaleX );
+-		up = cameraViewMatrix[ 1 ].xyz.mul( scaleY );
++		up = cameraViewMatrix.element( 1 ).xyz.mul( scaleY );
+ 		forward = cameraViewMatrix.mul( vec4( lookXZ, 0 ) ).xyz.mul( scaleZ );
+ 
+ 	} else {
+@@ -18442,25 +18408,25 @@ const billboarding = /*@__PURE__*/ Fn( ( { position = null, horizontal = true, v
+ 
+ 	if ( right ) {
+ 
+-		modelViewMatrix[ 0 ][ 0 ] = right.x;
+-		modelViewMatrix[ 0 ][ 1 ] = right.y;
+-		modelViewMatrix[ 0 ][ 2 ] = right.z;
++		modelViewMatrix.element( 0 ).element( 0 ).assign( right.x );
++		modelViewMatrix.element( 0 ).element( 1 ).assign( right.y );
++		modelViewMatrix.element( 0 ).element( 2 ).assign( right.z );
+ 
+ 	}
+ 
+ 	if ( up ) {
+ 
+-		modelViewMatrix[ 1 ][ 0 ] = up.x;
+-		modelViewMatrix[ 1 ][ 1 ] = up.y;
+-		modelViewMatrix[ 1 ][ 2 ] = up.z;
++		modelViewMatrix.element( 1 ).element( 0 ).assign( up.x );
++		modelViewMatrix.element( 1 ).element( 1 ).assign( up.y );
++		modelViewMatrix.element( 1 ).element( 2 ).assign( up.z );
+ 
+ 	}
+ 
+ 	if ( forward ) {
+ 
+-		modelViewMatrix[ 2 ][ 0 ] = forward.x;
+-		modelViewMatrix[ 2 ][ 1 ] = forward.y;
+-		modelViewMatrix[ 2 ][ 2 ] = forward.z;
++		modelViewMatrix.element( 2 ).element( 0 ).assign( forward.x );
++		modelViewMatrix.element( 2 ).element( 1 ).assign( forward.y );
++		modelViewMatrix.element( 2 ).element( 2 ).assign( forward.z );
+ 
+ 	}
+ 
+@@ -24656,7 +24622,7 @@ const batch = /*@__PURE__*/ Fn( ( [ batchMesh ], builder ) => {
+ 
+ 	}
+ 
+-	const transformedNormal = normalLocal.div( vec3( bm[ 0 ].dot( bm[ 0 ] ), bm[ 1 ].dot( bm[ 1 ] ), bm[ 2 ].dot( bm[ 2 ] ) ) );
++	const transformedNormal = normalLocal.div( vec3( bm.element( 0 ).dot( bm.element( 0 ) ), bm.element( 1 ).dot( bm.element( 1 ) ), bm.element( 2 ).dot( bm.element( 2 ) ) ) );
+ 
+ 	const batchingNormal = bm.mul( transformedNormal ).xyz;
+ 
+diff --git a/build/three.webgpu.js b/build/three.webgpu.js
+index f8fc49fe7df98cbac4609603a1f2a2c6aea79675..6f81eb7dcf6ff058547a1a8650a9156849ed03cc 100644
+--- a/build/three.webgpu.js
++++ b/build/three.webgpu.js
+@@ -1988,9 +1988,9 @@ const getVolumeTransmissionRay = /*@__PURE__*/ Fn( ( [ n, v, thickness, ior, mod
+ 
+ 	// Compute rotation-independent scaling of the model matrix.
+ 	const modelScale = vec3(
+-		length( modelMatrix[ 0 ].xyz ),
+-		length( modelMatrix[ 1 ].xyz ),
+-		length( modelMatrix[ 2 ].xyz )
++		length( modelMatrix.element( 0 ).xyz ),
++		length( modelMatrix.element( 1 ).xyz ),
++		length( modelMatrix.element( 2 ).xyz )
+ 	);
+ 
+ 	// The thickness is specified in local space.
+@@ -3834,8 +3834,8 @@ class MeshPhysicalNodeMaterial extends MeshStandardNodeMaterial {
+ 			// Roughness along the anisotropy bitangent is the material roughness, while the tangent roughness increases with anisotropy.
+ 			alphaT.assign( anisotropy.pow2().mix( roughness.pow2(), 1.0 ) );
+ 
+-			anisotropyT.assign( TBNViewMatrix[ 0 ].mul( anisotropyV.x ).add( TBNViewMatrix[ 1 ].mul( anisotropyV.y ) ) );
+-			anisotropyB.assign( TBNViewMatrix[ 1 ].mul( anisotropyV.x ).sub( TBNViewMatrix[ 0 ].mul( anisotropyV.y ) ) );
++			anisotropyT.assign( TBNViewMatrix.element( 0 ).mul( anisotropyV.x ).add( TBNViewMatrix.element( 1 ).mul( anisotropyV.y ) ) );
++			anisotropyB.assign( TBNViewMatrix.element( 1 ).mul( anisotropyV.x ).sub( TBNViewMatrix.element( 0 ).mul( anisotropyV.y ) ) );
+ 
+ 		}
+ 
+@@ -4347,7 +4347,7 @@ class SpriteNodeMaterial extends NodeMaterial {
+ 
+ 		const mvPosition = modelViewMatrix.mul( vec3( positionNode || 0 ) );
+ 
+-		let scale = vec2( modelWorldMatrix[ 0 ].xyz.length(), modelWorldMatrix[ 1 ].xyz.length() );
++		let scale = vec2( modelWorldMatrix.element( 0 ).xyz.length(), modelWorldMatrix.element( 1 ).xyz.length() );
+ 
+ 		if ( scaleNode !== null ) {
+ 

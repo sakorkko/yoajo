@@ -46,6 +46,7 @@ import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
 import {poise} from './sledding.js'
 import type {Frame,RideModel} from './rideModel.js'
+import type {SledName} from './skidoo.js'
 import {traffic} from './traffic.js'
 import {addPeople} from './peopleModel.js'
 import {trials} from './trials.js'
@@ -421,9 +422,9 @@ async function buildCar(name:'r32'|'w124'|'felicia'){
   light.rig(name,built.group)
   return built
 }
-async function buildSled(name:'skidoo'|'lynx'|'parked-snowmobile',trackWidth:number,paint?:number){
+async function buildSled(name:SledName,paint?:number){
   const [{createSled},group]=await Promise.all([import('./skidoo.js'),loadCar(name)])
-  return createSled(group.clone() as T.Group,brakes,trackWidth,paint)
+  return createSled(name,group.clone() as T.Group,brakes,paint)
 }
 async function buildParked(name:CarName,paint:number){
   const built=createParkedCar(name,(await loadCar(name)).clone() as T.Group,paint,brakes)
@@ -437,11 +438,11 @@ const builders:Record<GarageName,()=>Promise<RideModel>>={
   trike:async()=>createTrike(),
   bus:async()=>bus,
   heli:async()=>(await import('./heli.js')).createHeli(),
-  skidoo:()=>buildSled('skidoo',.42),
-  lynx:()=>buildSled('lynx',.381),
+  skidoo:()=>buildSled('skidoo'),
+  lynx:()=>buildSled('lynx'),
   potkuri:async()=>createPotkuri(models),
   tractor:async()=>createTractor((await loadCar('tractor')).clone() as T.Group,brakes),
-  worksled:()=>buildSled('parked-snowmobile',.5,paljuSled.paint),
+  worksled:()=>buildSled('parked-snowmobile',paljuSled.paint),
 }
 const rideLoads=new Map<Parked,Promise<void>>(),compiled=new Set<RideName>()
 // Objects of the same kind share their pipelines.
@@ -482,7 +483,7 @@ async function warmUp(group:T.Object3D){
   for(const make of [()=>picture.compile(),drawAhead]){const hide=show(),made=make();hide();await made}
 }
 async function buildRide(p:Parked,warm:boolean){
-  const {name,spot}=p,created=await (owned(name)?builders[name]():name==='parked-snowmobile'?buildSled(name,.5,spot!.paint):buildParked(name,spot!.paint))
+  const {name,spot}=p,created=await (owned(name)?builders[name]():name==='parked-snowmobile'?buildSled(name,spot!.paint):buildParked(name,spot!.paint))
   registerLamps(created.group)
   fadeAll(created.group)
   created.group.visible=false

@@ -285,3 +285,13 @@ test('pro: in the air Shift drops the nose and Ctrl lifts it, and on a sidehill 
   expect(across({})).toBeLessThan(-.8);expect(across({steer:-1,shift:true})).toBeGreaterThan(across({steer:-1}))
   expect(across({steer:-1,clutch:true})).toBeGreaterThan(0)
 })
+test('a wrecked sled only limps, on a road and in deep snow, and no jump is a crash',()=>{
+  for(const [depth,way] of [[0,'skidoo'],[1.2,'skidoo'],[1.2,'worksled']] as const){
+    stand(depth,0,way);v.broken=true;v.speed=20
+    run(8,{gas:true})
+    expect(v.speed).toBeGreaterThan(3);expect(v.speed).toBeLessThan(7)
+  }
+  stand(.3);v.speed=20;v.pos.y+=6;v.airborne=true
+  run(3,{gas:true})
+  expect([v.airborne,v.crash]).toEqual([false,undefined])
+})

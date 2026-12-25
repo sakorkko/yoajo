@@ -12,16 +12,39 @@ export type Hinge={axis:'x'|'y'|'z',from:number,to:number,far?:true}
 /**
  * A part by the name of its group in the model. It sits within `reach` of `at`. The speeds are what it stands in all: from `loose`
  * it hangs on its hinge, or shows cracks if it is glass, and from `off` it is gone. One that is on another part goes with it.
- * Light hits do not wear a wheel.
+ * A wheel, or a ski, is moved by the ride itself. Light hits do not wear it, and the ride only limps without it.
  */
 export type Part={at:Place,reach:number,loose?:number,off?:number,hinge?:Hinge,mass?:number,kind?:'glass'|'lamp'|'wheel',on?:string}
-/** A hit that takes this much, in m/s, wrecks the car: about 95 km/h into a tree. */
-export const WRECK=27
+/** A hit that takes this much, in m/s, wrecks a car: about 95 km/h into a tree. A sled, which has less to crumple, is wrecked at 70. */
+export const WRECK=27,SLED_WRECK=19.5
 
 const both=(name:string,[x,y,z]:Place,part:(side:1|-1,letter:string)=>Omit<Part,'at'>)=>Object.fromEntries(([[-1,'l'],[1,'r']] as const).map(([side,letter])=>[name+letter,{at:[side*x,y,z],...part(side,letter)}] as const))
 const door=(side:1|-1):Omit<Part,'at'>=>({reach:.62,loose:8.5,off:19,mass:24,hinge:{axis:'y',from:side>0?.06:-1.15,to:side>0?1.15:-.06}})
-/** The parts of each car that breaks, by the names of the groups in its model. crash.ts takes the size of the car from them: the bonnet, both screens and the wheels it must have. */
+/** What the sleds have in common, by where the skis are and how far forward the bodywork reaches. A ski takes along the leg that it is bolted to. */
+const sled=(ski:number,own:Record<string,Part>):Record<string,Part>=>({
+  bonnet:{at:[0,.8,-1],reach:.45,loose:7,off:14,mass:5,hinge:{axis:'x',from:-1.1,to:-.22}},
+  screen_f:{at:[0,.95,-.85],reach:.4,loose:5,off:9.5,kind:'glass',on:'bonnet'},
+  ...both('panel_',[.33,.62,-.6],side=>({...door(side),reach:.45,loose:7.5,off:13,mass:4})),
+  bumper_f:{at:[0,.57,-1.2],reach:.4,loose:6,off:11,mass:2,hinge:{axis:'z',from:-.3,to:.3,far:true}},
+  bumper_r:{at:[0,.68,1.35],reach:.4,off:12,mass:3},
+  snowflap:{at:[0,.62,1.5],reach:.35,loose:5,off:10,mass:1.5,hinge:{axis:'x',from:.05,to:.8}},
+  ...both('lamp_f',[.11,.87,-1.03],()=>({reach:.3,off:5.5,kind:'lamp'})),
+  ...both('lamp_r',[.13,.68,1.39],()=>({reach:.25,off:5.5,kind:'lamp'})),
+  ski_L:{at:[-ski,.1,-.95],reach:.5,off:15.5,mass:9,kind:'wheel'},
+  ski_R:{at:[ski,.1,-.95],reach:.5,off:15.5,mass:9,kind:'wheel'},
+  ...own,
+})
+const legs=(x:number):Record<string,Part>=>({leg_L:{at:[-x,.23,-.87],reach:.3,kind:'wheel',on:'ski_L'},leg_R:{at:[x,.23,-.87],reach:.3,kind:'wheel',on:'ski_R'}})
+/** The parts of each ride that breaks, by the names of the groups in its model. It must have a bonnet, where the smoke of a wreck comes from, and four lamps, and a car both screens and four wheels too. */
 export const damaged:Record<string,Record<string,Part>>={
+  skidoo:sled(.41,legs(.41)),
+  lynx:sled(.46,legs(.46)),
+  'parked-snowmobile':sled(.45,{
+    // Its screen stands on the dash, and a box in place of the rear bumper.
+    screen_f:{at:[0,1.15,-.65],reach:.45,loose:5.5,off:10.5,kind:'glass'},
+    bumper_r:{at:[0,.75,1.25],reach:.45,off:13,mass:9},
+    snowflap:{at:[0,.35,1.57],reach:.35,loose:5,off:10,mass:2.5,hinge:{axis:'x',from:-.9,to:.25}},
+  }),
   w124:{
     bonnet:{at:[0,.86,-1.35],reach:.75,loose:10,off:19,mass:18,hinge:{axis:'x',from:.08,to:1.05}},
     boot:{at:[0,.88,2.15],reach:.6,loose:9.5,off:21,mass:16,hinge:{axis:'x',from:-1.25,to:-.07}},
@@ -85,18 +108,18 @@ export const damaged:Record<string,Record<string,Part>>={
   },
 }
 
-/** How hard a hit is on a part, in m/s. It fades to nothing 2.4 m off, sooner on the far side of the car, but one that wrecks the car goes through all of it. */
-const felt=({at,reach}:Part,{at:p,lost}:Blow)=>lost*Math.max(0,1-Math.max(0,Math.hypot(at[0]-p[0],at[1]-p[1],at[2]-p[2])-reach+ +(at[0]*p[0]<-.1))/(lost<WRECK?2.4:5+(lost-WRECK)*.4))
+/** How hard a hit is on a part, in m/s. It fades to nothing 2.4 m off, sooner on the far side of the car, but one of `wreck` or more, which wrecks it, goes through all of it. */
+const felt=({at,reach}:Part,{at:p,lost}:Blow,wreck:number)=>lost*Math.max(0,1-Math.max(0,Math.hypot(at[0]-p[0],at[1]-p[1],at[2]-p[2])-reach+ +(at[0]*p[0]<-.1))/(lost<wreck?2.4:5+(lost-wreck)*.4))
 export type Loss={name:string,off:boolean}
 /**
  * Adds a hit to what each part has stood, `worn`, and returns the parts that give way to it, those that others are on first.
- * Until the physics engine is there, `hold` keeps what needs it in place.
+ * Until the physics engine is there, `hold` keeps what needs it in place. `wreck` is the speed that wrecks the whole.
  */
-export function suffer(worn:Map<string,number>,parts:Record<string,Part>,blow:Blow,hold=false){
+export function suffer(worn:Map<string,number>,parts:Record<string,Part>,blow:Blow,hold=false,wreck=WRECK){
   const losses:Loss[]=[]
   for(const [name,part] of Object.entries(parts)){
-    const {loose=Infinity,off=Infinity,kind,on}=part,before=worn.get(name)??0,force=felt(part,blow),now=before+force
-    if(force<(kind==='wheel'?14:1)||hold&&kind!=='glass'&&kind!=='lamp'||on&&(worn.get(on)??0)>=(parts[on].off??Infinity))continue
+    const {loose=Infinity,off=Infinity,kind,on}=part,before=worn.get(name)??0,force=felt(part,blow,wreck),now=before+force
+    if(force<(kind==='wheel'?wreck/2:1)||hold&&kind!=='glass'&&kind!=='lamp'||on&&(worn.get(on)??0)>=(parts[on].off??Infinity))continue
     worn.set(name,now)
     if(before<off&&now>=off)losses.push({name,off:true})
     else if(before<loose&&now>=loose)losses.push({name,off:false})

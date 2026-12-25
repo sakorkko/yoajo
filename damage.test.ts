@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest'
-import {damaged,suffer,type Blow} from './damage.js'
+import {damaged,SLED_WRECK,suffer,type Blow} from './damage.js'
 
-const models=import.meta.glob<string>('./models/*.sculta',{query:'?raw',import:'default',eager:true})
+const models=import.meta.glob<string>(['./models/*.sculta','./models/parts/sled.sculta'],{query:'?raw',import:'default',eager:true})
 
 const parts=damaged.w124
 const pole=(lost:number):Blow=>({at:[0,.55,-2.1],push:[0,1],lost,tall:6,pole:true})
@@ -49,7 +49,9 @@ test('what sits on a part that has come off is not lost again',()=>{
   expect(suffer(worn,parts,{at:[-.9,.6,-.3],push:[1,0],lost:30,tall:6,pole:true}).some(({name})=>['door_fl','mirror_l','pane_fl'].includes(name))).toBe(false)
 })
 test.each(Object.keys(damaged))('every part of the %s but its plates is a group in the model',name=>{
-  const groups=new Set([...models[`./models/${name}.sculta`].matchAll(/group\("(\w+)"/g)].map(([,group])=>group))
+  const own=models[`./models/${name}.sculta`],groups=new Set([...((own.startsWith('# uses parts/sled')?models['./models/parts/sled.sculta']:'')+own).matchAll(/group\("(\w+)"/g)].map(([,group])=>group))
+  // skidoo.ts mirrors the left ones of these.
+  for(const group of groups)if(group.endsWith('_R'))groups.add(group.replace('_R','_L'))
   expect(Object.keys(damaged[name]).filter(part=>!groups.has(part)&&!part.startsWith('plate_'))).toEqual([])
 })
 test('a tree takes the Felicia apart at 110 km/h, and one from behind opens its tailgate at 40',()=>{
@@ -59,4 +61,20 @@ test('a tree takes the Felicia apart at 110 km/h, and one from behind opens its 
   const rear=hit({at:[0,.55,1.86],push:[0,-1],lost:11,tall:6,pole:true})
   expect(rear).toContain('tailgate');expect(rear).toContain('bumper_r')
   expect(rear.some(name=>/^(bonnet|door|bumper_f)/.test(name))).toBe(false)
+})
+test.each(['skidoo','lynx','parked-snowmobile'])('the %s shrugs off a bump, loses its lamps and panels first, then a ski, and is a wreck at 70 km/h',name=>{
+  const hit=(lost:number,at:Blow['at']=[0,.55,-1.3],push:Blow['push']=[0,1])=>suffer(new Map(),damaged[name],{at,push,lost,tall:6,pole:true},false,SLED_WRECK).map(({name,off})=>name+(off?' off':''))
+  expect(hit(3)).toEqual([])
+  const knock=hit(8)
+  for(const part of ['lamp_fl off','lamp_fr off','bumper_f'])expect(knock).toContain(part)
+  expect(knock.some(part=>/^(ski|panel.*off|bonnet off|bumper_r|lamp_r|snowflap)/.test(part))).toBe(false)
+  const crash=hit(16)
+  expect(crash).toContain('bonnet off');expect(crash).toContain('bumper_f off')
+  expect(crash.some(part=>/^(ski|bumper_r|lamp_r|snowflap)/.test(part))).toBe(false)
+  const wreck=hit(22)
+  for(const part of ['ski_L','ski_R','bonnet','panel_l','panel_r'])expect(wreck).toContain(part+' off')
+  // From the side only what is there.
+  const side=hit(13,[-.5,.55,-.6],[1,0])
+  expect(side).toContain('panel_l off')
+  expect(side.some(part=>/^(panel_r|ski_R|bumper_r|lamp_r)/.test(part))).toBe(false)
 })

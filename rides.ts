@@ -171,14 +171,16 @@ function inject(v:Vehicle,dt:number,i:Input){
 const freed=(v:Vehicle,i:Input)=>i.clutch||!!v.pro&&i.hand
 // How fast a wreck goes, in m/s.
 const LIMP=6
+// What is left of the gas in a wreck, which slows down to that speed.
+function limp(v:Vehicle,dt:number,i:Input):Input{
+  if(!v.airborne)v.speed=damp(v.speed,clamp(v.speed,-3,LIMP),1.6,dt)
+  return {...i,gas:i.gas&&v.speed<LIMP}
+}
 // The easy handling, or pro.ts's while the vehicle carries a spec.
 function motorised(m:Motor,limit:number):Ride['step']{
   const easy=wheeled(motor(m),limit,3,12,true)
   return (v,dt,i)=>{
-    if(v.broken){
-      i={...i,shift:false,gas:i.gas&&v.speed<LIMP}
-      v.speed=damp(v.speed,clamp(v.speed,-3,LIMP),1.6,dt)
-    }
+    if(v.broken)i={...limp(v,dt,i),shift:false}
     if(v.ride.nos)inject(v,dt,i)
     // With the clutch in, the engine revs by itself and the wheels roll.
     if(freed(v,i)){const {gear,span}=inGear(v,true);felt.crank=damp(felt.crank,i.gas?(gear*span+5)/3.6*(i.open??1):0,i.gas?6:3,dt)}
@@ -266,7 +268,7 @@ const sled:Ride={
   // A mountain sled, on a track 3.91 x .406 m with lugs of 76 mm.
   loose:{still:.95,planes:4.4,digs:.13,slow:1.74,fast:1.22,power:1.3,snap:1.8},
   words:{resume:'resumeRide',prompt:'promptSled',controls:'controlsSled',shift:'lift',hand:'brake',on:'getOn',off:'getOff'},
-  step:carve,
+  step:(v,dt,i)=>carve(v,dt,v.broken?limp(v,dt,i):i),
   engine:(v,{gas,brake,hand})=>({rpm:v.rpm,gear:1,label:v.speed<0?'R':'D',throttle:!hand&&(brake?v.speed<0:gas)}),
 }
 // The work sled: heavy, on a track half a metre wide with low lugs, and with a small engine that never revs high.

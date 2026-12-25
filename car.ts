@@ -3,7 +3,7 @@ import { abs, materialEmissive, mix, normalView, positionGeometry, positionViewD
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createDriver, type Seat } from './driver.js'
 import { createEggs } from './basketModel.js'
-import { createWreck, pieces, scratched } from './crash.js'
+import { cabin, createWreck, pieces, scratched } from './crash.js'
 import { damaged } from './damage.js'
 import { batchTree } from './models.js'
 import { ownPlate } from './plate.js'
@@ -159,7 +159,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?
     group.add(mesh)
     return mesh
   })
-  const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], skin, seats[model].hips[0]), film = bonnetOrChase()
+  const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], skin, cabin(breakable, seats[model].hips[0])), film = bonnetOrChase()
   return {
     group, phone, passenger, setPaint: own ? color => dye(own, color) : setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair, broken: wreck?.broken, blows: wreck?.blows, take: wreck?.take, lit: wreck?.lit,
     setPlate(text) {
@@ -173,6 +173,7 @@ export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?
       turnWheels(wheels, v, frame, wheels[0].position.y)
       update(v.steer, frame.mounted)
       wheelie(group, wheels[2].position, liftOf(v) * .215)
+      group.rotation.z = 0
       v.broken = !!wreck?.update(v, frame.dt)
       wipe?.(frame.dt, frame.mounted)
     },

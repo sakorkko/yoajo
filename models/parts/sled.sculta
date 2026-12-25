@@ -11,6 +11,11 @@ def red(m) = m | mat("anodised",color=(.75,.03,.03),roughness=.35)
 def side(poly,u,w) = extrude2d(poly,u,w) | rot(90,0,0) | rot(0,0,90)
 def front(poly,a,b) = extrude2d(poly,-b,-a) | rot(90,0,0)
 def both(m) = m | mirror(x)
+# One half of what is made with `both`, since each side comes off by itself in a crash.
+_right = side([(-2000,-500),(2000,-500),(2000,2000),(-2000,2000)],0,900)
+_left = side([(-2000,-500),(2000,-500),(2000,2000),(-2000,2000)],-900,0)
+def rt(m) = m | intersect(_right)
+def lf(m) = m | intersect(_left)
 
 # Lofts along Y through (x,z) sections, front first. Bodywork lists half sections from the centreline and is mirrored.
 def skin(rows) = loft([(-y,half) for (y,half) in rows]) | rot(90,0,0)
@@ -21,7 +26,7 @@ def mark(m,h,v,w,t) = m | scale(h/6,h/6,1) | rot(0,0,t) | rot(90,0,0) | rot(0,0,
 
 # Hood. Panels are cut from the same skin a few millimetres proud, which leaves the seams between them.
 def hood(d) = skin([(1246+d,[(0,604),(58,606),(88+d,620),(82+d,642),(46,654+d),(0,657+d)]),(1200+d,[(0,590),(140,592),(180+d,620),(168+d,660),(90,694+d),(0,702+d)]),(1120,[(0,590),(205,592),(234+d,640),(206+d,722),(104,768+d),(0,777+d)]),(1000,[(0,590),(232,592),(256+d,652),(216+d,798),(112,876+d),(0,889+d)]),(900,[(0,590),(222,592),(250+d,670),(207+d,890),(118,978+d),(0,990+d)]),(800,[(0,590),(215,592),(238+d,706),(190+d,962),(158,1022+d),(0,1032+d)]),(600,[(0,600),(210,610),(228+d,750),(196+d,944),(166,998+d),(0,1006+d)]),(440,[(0,600),(200,610),(222+d,750),(190+d,926),(150,980+d),(0,988+d)]),(185,[(0,600),(150,610),(176+d,750),(148+d,846),(108,892+d),(0,900+d)])]) | mirror(x)
-shell = black(hood(-6) | intersect(side([(1238,650),(1150,620),(930,655),(820,860),(600,900),(300,800),(170,700),(170,1100),(1300,1100)],-300,300)))
+shell = black(hood(-6) | intersect(side([(1238,650),(1150,620),(930,655),(820,860),(600,900),(300,800),(170,700),(170,1100),(1300,1100)],-300,300)) | cut(side([(760,690),(760,1100),(1000,1100),(1150,790),(1150,690)],-168,168)))
 emblem = black(cyl(26,10,segs=24) | rot(-52,0,0) | move(0,1206,700))
 ring = alloy(torus(21,3,segs=24,rings=6) | rot(-52,0,0) | move(0,1212,706))
 
@@ -39,11 +44,17 @@ bulkhead = alloy(side([(640,400),(700,330),(880,330),(930,420),(900,560),(790,64
 # Knee panels around the engine; the front edge flares into the wheel arch.
 def wall(y,a,b,c,e,f,g,h) = (y,[(140,264),(a,268),(b,330),(c,450),(e,650),(f,745),(g,860),(h,972),(140,972)])
 def pod(d) = skin([wall(880,262+d,274+d,288+d,300+d,292+d,246+d,184+d),wall(740,300+d,322+d,338+d,346+d,332+d,272+d,196+d),wall(600,304+d,336+d,362+d,368+d,348+d,288+d,205+d),wall(450,305+d,345+d,374+d,378+d,356+d,296+d,214+d),wall(300,302+d,342+d,368+d,374+d,350+d,290+d,214+d),wall(150,262+d,292+d,306+d,310+d,296+d,250+d,190+d)])
-sides = both(black(pod(0) | intersect(side([(310,302),(500,293),(590,275),(640,400),(700,570),(760,715),(830,765),(806,800),(744,968),(570,958),(450,918),(300,888),(215,832),(190,700),(165,565),(322,440)],140,500))))
-arch = both(coal(pod(5) | intersect(side([(312,302),(500,294),(588,278),(637,400),(697,570),(757,715),(828,764),(808,786),(690,684),(600,436),(530,350),(318,342)],140,500))))
-door = both(coal(pod(5) | intersect(side([(324,350),(526,358),(592,436),(677,682),(498,734),(420,530),(330,440)],140,500))))
-latches = both(black(box(26,76,30) | bevel(sharp,5) | rot(-22,0,0) | move(364,622,600))) | add(both(black(box(26,76,30) | bevel(sharp,5) | rot(-22,0,0) | move(358,560,432))))
-well = both(black(side([(620,540),(700,560),(960,570),(930,690),(836,850),(640,900)],90,212)))
+_sides = both(black(pod(0) | cut(pod(-9)) | intersect(side([(310,302),(500,293),(590,275),(640,400),(700,570),(760,715),(830,765),(806,800),(744,968),(570,958),(450,918),(300,888),(215,832),(190,700),(165,565),(322,440)],140,500))))
+_arch = both(coal(pod(5) | cut(pod(-9)) | intersect(side([(312,302),(500,294),(588,278),(637,400),(697,570),(757,715),(828,764),(808,786),(690,684),(600,436),(530,350),(318,342)],140,500))))
+_door = both(coal(pod(5) | cut(pod(-9)) | intersect(side([(324,350),(526,358),(592,436),(677,682),(498,734),(420,530),(330,440)],140,500))))
+_latches = both(black(box(26,76,30) | bevel(sharp,5) | rot(-22,0,0) | move(364,622,600))) | add(both(black(box(26,76,30) | bevel(sharp,5) | rot(-22,0,0) | move(358,560,432))))
+# Under the panels: the twin with its pipe and airbox, the clutches on the left, the silencer on the right, and the tubes that hold it all.
+well = both(black(side([(860,560),(960,570),(930,690),(836,850),(800,850)],90,212)))
+engine = alloy(box(330,190,170) | bevel(sharp,14) | move(0,680,500)) | add(alloy(box(130,150,34) | array(5,step=(0,0,40)) | move(-78,690,602))) | add(alloy(box(130,150,34) | array(5,step=(0,0,40)) | move(78,690,602))) | add(alloy(cyl(150,16,segs=24,axis=x,at=(-226,690,540)))) | add(alloy(cyl(118,14,segs=24,axis=x,at=(-228,440,560))))
+heads = grey(box(318,170,44) | bevel(sharp,12) | move(0,690,812)) | add(grey(cyl(92,60,segs=20,axis=x,at=[(-262,690,540),(-262,440,560)])))
+airbox = coal(box(300,130,150) | bevel(sharp,22) | move(0,850,770)) | add(coal(tube([(-120,560,850),(0,520,820),(120,560,850)],r=34)))
+muffler = both(alloy(tube([(120,760,470),(200,740,520),(222,640,600)],r=26))) | add(alloy(cyl(82,270,segs=20,axis=y,at=(214,520,480)) | bevel(outer_rim,18)))
+cage = both(black(tube([(196,890,560),(212,720,850),(196,480,930)],r=13))) | add(both(black(tube([(212,720,850),(222,560,640),(214,330,440)],r=13))))
 exhaust = pipe(34,27,90) | rot(0,12,0) | move(-244,520,276) | mat("steel",color=(.3,.29,.28),roughness=.5,metallic=.7)
 
 # Fuel tank and console between the knees, with gauge, switches and filler cap.
@@ -84,7 +95,9 @@ stitch = both(alloy(tube([(56,57,771),(88,0,767),(108,-100,771),(112,-280,794),(
 
 # Rear housing, tail lamp and snow flap.
 housing = coal(skin([(-1222,[(0,650),(205,652),(214,660),(200,668),(0,672)]),(-1310,[(0,640),(212,642),(222,672),(196,706),(0,712)]),(-1370,[(0,640),(212,640),(220,668),(190,704),(0,708)]),(-1410,[(0,650),(200,650),(206,664),(180,682),(0,684)])]) | mirror(x))
-lampR = both(side([(-1416,664),(-1366,696),(-1366,704),(-1420,672)],60,196)) | mat("taillight",color=(1,.03,.08),emissive=(1,0,0))
+_taillights = both(side([(-1416,664),(-1366,696),(-1366,704),(-1420,672)],60,196)) | mat("taillight",color=(1,.03,.08),emissive=(1,0,0))
+lampL = lf(_taillights)
+lampR = rt(_taillights)
 flap = black(sheet([[(-200,-1390,640),(-205,-1480,628),(-150,-1575,606)],[(0,-1390,652),(0,-1480,644),(0,-1590,618)],[(200,-1390,640),(205,-1480,628),(150,-1575,606)]],t=8))
 
 # Belt outlines are arcs around their corners (y,z) between two angles; lugs stand on it.
@@ -135,3 +148,22 @@ def powder(m) = m | mat("powder",color=(.8,.84,.9),roughness=.95) | smooth(80) |
 def heap(rows) = loft([(-y,p) for (y,p) in rows]) | rot(90,0,0)
 powder_boards = powder(both(heap([drift(-110,384,20,8),drift(-190,396,46,34),drift(-290,412,54,30),drift(-390,424,50,52),drift(-500,438,48,38),drift(-600,452,42,54),drift(-660,460,16,10)]) | move(296,0,0)))
 powder_tail = powder(heap([drift(-790,628,60,8),drift(-860,634,160,34),drift(-960,642,186,26),drift(-1060,650,178,48),drift(-1150,657,150,30),drift(-1210,662,60,8)]))
+
+# The groups that crash.ts takes for parts, each pivoted at its hinge. A model adds what only it has.
+sidesL = lf(_sides)
+sidesR = rt(_sides)
+archL = lf(_arch)
+archR = rt(_arch)
+doorL = lf(_door)
+doorR = rt(_door)
+latchL = lf(_latches)
+latchR = rt(_latches)
+def panel_l(m) = lf(m) | group("panel_l",pivot=(-262,880,600))
+def panel_r(m) = rt(m) | group("panel_r",pivot=(262,880,600))
+group("panel_l",["sidesL","archL","doorL","latchL"],pivot=(-262,880,600))
+group("panel_r",["sidesR","archR","doorR","latchR"],pivot=(262,880,600))
+group("bumper_f",["bumper"],pivot=(-200,1100,580))
+group("bumper_r",["housing"],pivot=(0,-1230,660))
+group("lamp_rl",["lampL"],pivot=(-128,-1390,680))
+group("lamp_rr",["lampR"],pivot=(128,-1390,680))
+group("snowflap",["flap"],pivot=(0,-1390,646))

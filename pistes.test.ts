@@ -34,7 +34,8 @@ test('a sled goes faster on a trail than in the loose snow beside it',()=>{
     mount(rides.skidoo);place(from[0],from[1])
     const x=from[0]+u*15-w*o,z=from[1]+w*15+u*o
     v.pos.set(x,groundHeight(x,z)+fallen(x,z),z);v.angle=Math.atan2(u,-w);v.speed=0
-    for(let t=0;t<7;t+=1/120)drive(1/120,{...coast,gas:true})
+    // Any longer and it would leave the straight for the trees.
+    for(let t=0;t<4;t+=1/120){drive(1/120,{...coast,gas:true});expect(v.crash).toBeUndefined()}
     return v.speed
   })
   expect(on).toBeGreaterThan(beside*1.08)

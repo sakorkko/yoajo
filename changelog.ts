@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.9'
+export const latest='2026-12-25.10'
 const updates:Update[]=[
+  {
+    fi:['25.12. Kaikki tehtävät auki','Tarinan kaikki tehtävät voi ajaa heti ja missä järjestyksessä vain. Valitse tehtävä valikon Tehtävistä tai pysähdy sen renkaaseen, joka näkyy myös kartalla','Valikon alarivillä on nyt omat painikkeet tehtäville ja saavutuksille'],
+    en:['25 Dec: All missions open','Every mission of the story can be driven at once and in any order. Pick one under Missions in the menu, or stop in its ring, which the map shows too','Missions and achievements have buttons of their own at the bottom of the menu'],
+  },
   {
     fi:['25.12. Sulavampaa ajoa','Peli pyörii tietokoneella selvästi nopeammin kylällä, lumessa ja Nelostiellä, ja kuva on sama kuin ennenkin'],
     en:['25 Dec: Smoother driving','The game runs clearly faster on a computer in town, in snow and on Nelostie, and the picture is the same as before'],

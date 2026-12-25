@@ -11,6 +11,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - "Automatic" is `governor.ts`, which knows nothing of the page: `createGovernor` watches every frame and takes rungs of `LADDER` in `graphics.ts` one after the other while frames are late, by which of the processor and the graphics card is, and gives them back when both have room. A rung's shares are measured, so measure a new one, and place it by how much one misses it. The size of the picture is `scale()`, which goes in steps finer than the names of FSR.
 - The potato is the lightest quality one can play with: `square` in `graphics.ts` says how many whole pixels each of its squares takes, so that some 280 rows show the road on any screen. It is the ladder's last rung too, for whoever misses even 60 without it.
 - The game may change a setting at any time on the road, so no setting may need new shaders or stop a frame: what it takes away fades with `toward`, and what it draws with stands ready from the loading on, even if it is off.
+- For a device on which the game fails: `?plain` in the address leaves out all that `picture.ts` adds, and the loading card says in small print where the last loading died.
 - `picture.ts` turns the scene into the screen's picture: scene, style (`look.ts`), FSR (`fsr.ts`), grain. With the game's own style, FSR off and nothing to mirror, only the renderer draws. Draw a picture on the side with `beside`, so that nothing compiles.
 - `focus.ts` is the depth of field: `soften` blurs the scene for `look.ts`, and `main.ts` tells `focusOn` before each drawing what the player looks at. `FAR`, `NEAR` and `POSED` set how strong it is.
 - The style "All effects" draws into another kind of target than the rest, so every shader is built twice; `keepReady` in `main.ts` does that in the background.
@@ -197,7 +198,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 ## Achievements
 
 - `achievements.ts` has them all in `goals`, without the page: one with `at` is won once that reaches `of`, and the rest by `watch`, which looks once a second, or by `win`. They belong to the player in every mode: `yoajo.achievements` keeps what is won for good, also what followed from a secret or an errand.
-- `achievementList.ts` draws them in the panel `race`. A new one needs `won:<name>` and `how:<name>` in `i18n.ts` and a symbol in `index.html`. A `hidden` one shows only a question mark until it is won, and winning shows nothing over the game but the dot of `.prized`.
+- `achievementList.ts` draws them in the panel `prizes`. A new one needs `won:<name>` and `how:<name>` in `i18n.ts` and a symbol in `index.html`. A `hidden` one shows only a question mark until it is won, and winning shows nothing over the game but the dot of `.prized`.
 
 ## Online
 

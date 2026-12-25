@@ -10,7 +10,7 @@ import {rises,type Row} from './server/boards.js'
 import {NAME,RIDES,cleanName,randomCode} from './server/protocol.js'
 import {courses,nameOf} from './courses.js'
 
-// The leaderboards in the panel of challenges, each season's apart. Nothing is sent before the player has a nickname, the same as online, and what
+// The leaderboards in the panel of missions, each season's apart. Nothing is sent before the player has a nickname, the same as online, and what
 // the server did not get goes with the next result, the next look at a board or the next visit.
 const NICK='yoajo.nickname',KEY='yoajo.player'
 const nickname=()=>cleanName(localStorage.getItem(NICK)??'')

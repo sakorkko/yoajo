@@ -1,18 +1,18 @@
 import {achievements,anyFresh,fresh,onWin,seen,won} from './achievements.js'
 import {put} from './i18n.js'
 
-// Draws the achievements in the menu's panel of errands, the new ones first. Until the list is opened, a dot on the
+// Draws the achievements in a panel of the menu, the new ones first. Until it is opened, a dot on the
 // menu's button and the panel's says that there are new ones. main.ts calls it once.
 export function listAchievements(){
-  const box=document.getElementById('prizes') as HTMLDetailsElement,list=box.querySelector('ul')!
+  const box=document.getElementById('prizes')!,list=box.querySelector('ul')!
   const count=()=>{
     put(box.querySelector('b')!,'plain',`${achievements.filter(([id])=>won(id)).length}/${achievements.length}`)
     document.body.classList.toggle('prized',anyFresh())
   }
-  onWin(()=>{box.open=false;count()})
+  onWin(count)
   count()
-  box.ontoggle=()=>{
-    if(!box.open)return
+  document.querySelector('#dock [data-panel=prizes]')!.addEventListener('click',()=>{
+    if(box.hidden)return
     list.replaceChildren(...[...achievements].sort(([a],[b])=>+fresh(b)-+fresh(a)).map(([id,{icon,hidden,at,of=1}])=>{
       const row=document.createElement('li'),mine=won(id),secret=hidden&&!mine,far=!mine&&of>1?Math.floor(at!()):0
       row.classList.toggle('won',mine)
@@ -24,5 +24,5 @@ export function listAchievements(){
       return row
     }))
     seen();count()
-  }
+  })
 }

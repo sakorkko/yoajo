@@ -5,6 +5,9 @@ import {automatic,graphics,look as chosen,scale,square,toward} from './graphics.
 import {bare,contacts,createPasses,develop,developed,discard,film,glow,keep,looks,shutter} from './look.js'
 import type {createMirror} from './mirror.js'
 
+// `?plain` in the address leaves only the renderer's own drawing, to tell whether a device fails over the rest.
+const plain=/[?&]plain\b/.test(location.search)
+
 // How the scene becomes the picture on the screen: drawn, as large as FSR wants it; developed into the picture style; enlarged and
 // sharpened by FSR; and last the film's grain, at the screen's own size. Between two drawings mirror.ts searches the last one for what
 // wet ground mirrors. A step that is off isn't there, and in the game's own style without FSR, on dry ground, nothing is but the
@@ -26,6 +29,7 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
     return vec4(floor(texture(small.texture,cell.add(.5).div(many)).rgb.mul(STEPS).add(interleavedGradientNoise(cell))).div(STEPS),1)
   }
   function build(mirrors:boolean){
+    if(plain)return
     // The automatic quality changes the size as one drives, so there FSR stands ready though the picture is whole.
     const potato=graphics.fsr==='potato',style=look(),enlarge=part()<1||automatic&&!style?.tape,key=[chosen.style,enlarge,potato,chosen.focus,!style&&!enlarge&&mirrors].join()
     if(key===built)return
@@ -50,7 +54,7 @@ export function createPicture(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.P
       // `compile` leaves these set while it works.
       const target=renderer.getRenderTarget(),mrt=renderer.getMRT()
       renderer.setRenderTarget(null);renderer.setMRT(null)
-      const mirrors=shrunk(()=>mirror.before())
+      const mirrors=!plain&&shrunk(()=>mirror.before())
       build(mirrors);shutter.value=renderer.toneMappingExposure;sharpen(part());developed.value=landed;contacts.value=toward(contacts.value,+(graphics.contacts==='on'),.02);glow.value=toward(glow.value,+(graphics.glow==='on'),.02)
       if(last&&from){
         passes.follow()

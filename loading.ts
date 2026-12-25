@@ -159,6 +159,8 @@ void openMap()
 if(!mayLoad())stop('gaveUp',diedAt??'',true)
 else{
   if(!mode)ask()
+  // Whoever looks for the reason reads here how the last loading ended.
+  if(diedAt){const note=document.createElement('small');note.textContent=`${deaths}× ${diedAt}`;box.append(note)}
   put(step,'downloading');reach('downloading')
   // After a death Safari still has the old page for a moment, and no room for both.
   setTimeout(()=>import('./main.js').catch(fail),deaths?2000:0)

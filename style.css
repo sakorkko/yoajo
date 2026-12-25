@@ -43,7 +43,7 @@ kbd{display:inline-block;font:800 1.2rem Nunito;border-radius:.8rem;background:v
 @keyframes appear{from{opacity:0}}
 #loading{display:grid;place-content:end center;padding-bottom:calc(6vh + env(safe-area-inset-bottom));transition:opacity .5s}
 #loading>div{min-width:22rem;padding:1.6rem 2.2rem;background:var(--glass);border-radius:var(--round);box-shadow:var(--shade)}
-#loading .stopped{max-width:min(32rem,80vw)}#loading .stopped p{margin:1.2rem 0;line-height:1.45}#loading .stopped button{height:4.4rem;padding:0 2rem;border-radius:2.2rem;background:var(--accent);color:var(--ink);font-weight:800}#loading .stopped small{display:block;margin-top:1.2rem;color:var(--dim)}
+#loading .stopped{max-width:min(32rem,80vw)}#loading .stopped p{margin:1.2rem 0;line-height:1.45}#loading .stopped button{height:4.4rem;padding:0 2rem;border-radius:2.2rem;background:var(--accent);color:var(--ink);font-weight:800}#loading small{display:block;width:0;min-width:100%;margin-top:1.2rem;color:var(--dim);overflow-wrap:anywhere}
 #loading.done{opacity:0;pointer-events:none}
 .logo{font:900 3.4rem/1 Nunito;letter-spacing:-.02em}
 .town{margin-top:.4rem;font-size:1.3rem;color:var(--dim)}
@@ -78,7 +78,7 @@ body:not(.touch) #pause{position:fixed;right:var(--r);bottom:var(--b);height:7.6
 #rpm{stroke:white}#nos{stroke:var(--accent);stroke-width:1.2}#nos.on{stroke:white}
 body #pause.walking{padding-bottom:0}.walking :is(#pace,#revs){display:none}
 #pause.walking:has(#street:empty)::before{content:attr(aria-label);font-size:1.5rem;font-weight:700}
-.unread #pause::after,.found #tune::after,.unread [data-panel=info]::after,.prized #pause::after,.prized [data-panel=race]::after{content:'';position:absolute;top:.8rem;right:1rem;width:.9rem;height:.9rem;border-radius:50%;background:var(--accent)}
+.unread #pause::after,.found #tune::after,.unread [data-panel=info]::after,.prized #pause::after,.prized [data-panel=prizes]::after{content:'';position:absolute;top:.8rem;right:1rem;width:.9rem;height:.9rem;border-radius:50%;background:var(--accent)}
 #gps{position:absolute;left:var(--l);bottom:var(--b);width:17.6rem;height:17.6rem;overflow:hidden;border-radius:var(--round);background:#141a22;box-shadow:0 .8rem 2.8rem #0005}
 #gps::before{content:'';position:absolute;inset:0;border-radius:var(--round);box-shadow:inset 0 0 0 .15rem #ffffff30}
 #radar{display:block;width:100%;height:100%;opacity:.9}
@@ -181,6 +181,7 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 .name{display:grid;gap:1rem;text-align:center}
 .name h2{overflow:hidden;font-size:2rem;font-weight:800;line-height:1.1;text-overflow:ellipsis;white-space:nowrap}
 #swap{height:4.4rem;border-radius:2.2rem;font-weight:700}#done,#fromGraphics{width:4.4rem;height:4.4rem;display:grid;place-items:center;border-radius:50%}
+.panel h3{display:flex;align-items:center;justify-content:space-between;min-height:3.4rem;margin:0;padding:0 .6rem;font-size:inherit;font-weight:700}
 .panel{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:none}
 .row{display:flex;align-items:center;justify-content:space-between;gap:1.2rem;min-height:4.4rem;font-weight:700}
 .row small{display:block;margin-top:.2rem;font-size:1.2rem;font-weight:600;color:var(--dim)}
@@ -244,8 +245,8 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #sky>:has(:disabled){opacity:.6}#sky :disabled{cursor:default}
 .next input{position:absolute;opacity:0}:is(.next,#sky label):has(:focus-visible){outline:.2rem solid white;outline-offset:.2rem}
 #weather{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}#weather option{background:#1b1e2a}
-#dock{right:var(--r);bottom:var(--b);width:var(--side);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:.5rem;border-radius:2.9rem;background:var(--glass);box-shadow:var(--shade)}
-#dock button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;height:5.2rem;border-radius:2.4rem;background:none;font-size:var(--fine);font-weight:700;color:var(--dim)}
+#dock{right:var(--r);bottom:var(--b);min-width:var(--side);display:grid;grid-auto-flow:column;grid-auto-columns:auto;padding:.5rem;border-radius:2.9rem;background:var(--glass);box-shadow:var(--shade)}
+#dock button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;height:5.2rem;padding:0 .7rem;border-radius:2.4rem;background:none;font-size:var(--fine);font-weight:700;color:var(--dim)}
 #dock button svg{color:white}
 #dock button:hover{background:var(--soft)}
 /* How many drive together. */
@@ -274,7 +275,7 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 :is(#errands,#errandsDone) div{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}:is(#errands,#errandsDone) button{padding:.4rem 1.2rem;font-size:1.3rem;line-height:1.15;color:white}#errandsDone div:empty{display:none}#race #startOver{width:100%;margin-top:.6rem;color:var(--dim)}
 #race .row,#info p{padding:0 .6rem}
 #driftBest{display:flex;flex-wrap:wrap;gap:.2rem 1.2rem;padding:.4rem .6rem;font-size:1.2rem;color:var(--dim)}#driftBest b{color:white;font-variant-numeric:tabular-nums}
-:is(#errands,#prizes) summary b{margin:0 1.2rem 0 auto;font-size:1.3rem;color:var(--dim);font-variant-numeric:tabular-nums}.prized #prizes summary span{color:var(--accent)}
+:is(#errands summary,#prizes h3) b{margin:0 .6rem 0 auto;font-size:1.3rem;color:var(--dim);font-variant-numeric:tabular-nums}
 #prizes ul{display:grid;gap:1rem;margin:0;padding:.4rem .6rem .8rem;list-style:none}
 #prizes li{display:flex;align-items:center;gap:1rem;min-height:3.8rem;line-height:1.25}
 #prizes li svg{box-sizing:content-box;width:2rem;height:2rem;padding:.9rem;border-radius:50%;background:var(--soft)}
@@ -305,7 +306,7 @@ footer{line-height:1.7}
  #swap{height:3.6rem}.name{gap:.5rem}#go button{width:4.8rem;height:4.8rem}#go #resume{font-size:1.5rem;gap:.6rem;padding:0 .4rem}
  #sky>*,#sky>label:has(select){height:7rem;border-radius:2rem}#sky label{padding:.9rem 1rem}#sky b{font-size:1.3rem}#sky svg{width:2.4rem;height:2.4rem}
  #cards>.panel{z-index:2;padding:1rem;background:#1b1e2a;max-height:calc(100dvh - var(--t) - var(--b) - 6.2rem - var(--gap))}
- #dock,#cards>.panel{width:max(var(--side),27.2rem)}#dock button{font-size:1rem}
+ #dock{min-width:max(var(--side),27.2rem)}#cards>.panel{width:max(var(--side),27.2rem)}#dock button{padding:0 .4rem;font-size:1rem}
  #place span{height:3.4rem;padding:0 1.6rem}
  .tiles{grid-template-columns:repeat(3,1fr)}#settings .row{gap:.6rem}#settings .choice span{padding:0 .9rem;font-size:1.2rem}
 }
@@ -323,7 +324,7 @@ footer{line-height:1.7}
  #sky>*,#sky>label:has(select){height:6.6rem;background:var(--soft);box-shadow:none;border-radius:2rem}#sky label{flex-direction:row;align-items:center;justify-content:flex-start;gap:.8rem}
  #sky svg{width:2.4rem;height:2.4rem}
  #ride{display:grid;grid-template-columns:13.2rem minmax(0,1fr);align-items:center;padding:.6rem 1rem .6rem .6rem;background:var(--soft)}#tune{width:100%}.name h2{font-size:1.7rem}
- #dock{background:var(--soft)}
+ #dock{background:var(--soft)}#dock button{padding:0 .2rem}
  #cards>.panel{overflow:visible}
  /* An open list is longer than the screen, and snapping would pull a short swipe back to where it began. */
  #sheet:has(#cards>.panel:not([hidden])){scroll-snap-type:none}

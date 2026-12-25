@@ -145,7 +145,8 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${{wi
       <button id="toCompany" data-panel="company" aria-expanded="false" hidden><svg><use href="#i-people"/></svg><span data-i18n="company">Verkossa</span><b></b></button>
       <button data-panel="settings" aria-expanded="false"><svg><use href="#i-settings"/></svg><span data-i18n="settings">Asetukset</span></button>
       <button id="toGraphics"><svg><use href="#i-graphics"/></svg><span data-i18n="graphics">Grafiikka</span></button>
-      <button data-panel="race" aria-expanded="false"><svg><use href="#i-race"/></svg><span data-i18n="runs">Haasteet</span></button>
+      <button data-panel="race" aria-expanded="false"><svg><use href="#i-flag"/></svg><span data-i18n="errands">Tehtävät</span></button>
+      <button data-panel="prizes" aria-expanded="false"><svg><use href="#i-trophy"/></svg><span data-i18n="prizes">Saavutukset</span></button>
       <button data-panel="info" aria-expanded="false"><svg><use href="#i-info"/></svg><span data-i18n="info">Tietoja</span></button>
     </div>
     <section id="company" class="panel" hidden></section>
@@ -168,17 +169,18 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${{wi
       <fieldset id="lang" class="row" aria-label="Kieli" data-i18n-aria="language"><span data-i18n="language">Kieli</span><span class="choice"><label><input type="radio" name="lang"><span>Suomi</span></label><label><input type="radio" name="lang"><span>English</span></label></span></fieldset>
     </section>
     <section id="race" class="panel" hidden>
-      <details id="errands" open><summary><span data-i18n="errands">Tehtävät</span><b></b></summary><div></div></details>
+      <details id="errands" open><summary><span data-i18n="story">Tarina</span><b></b></summary><div></div></details>
+      <h3 data-i18n="courses">Aika-ajot</h3>
       <div id="courses" role="radiogroup" aria-label="Aika-ajot" data-i18n-aria="courses"></div>
       <button id="trialStart" data-i18n="toStart">Lähtöviivalle</button>
       <label id="ghost" class="row"><span data-i18n="ghost">Haamu</span><input type="checkbox" role="switch"></label>
       <button id="replay" hidden data-i18n="replay">Katso ennätysajo</button>
       <button id="replayOld" hidden></button>
       <p id="driftBest" hidden></p>
-      <details id="prizes"><summary><span data-i18n="prizes">Saavutukset</span><b></b></summary><ul></ul></details>
       <details id="boards" hidden><summary data-i18n="boards">Tulostaulut</summary><div></div></details>
       <details id="errandsDone"><summary data-i18n="errandsDone">Ajetut tehtävät</summary><div></div><button id="startOver" data-i18n="startOver">Aloita alusta</button></details>
     </section>
+    <section id="prizes" class="panel" hidden><h3><span data-i18n="prizes">Saavutukset</span><b></b></h3><ul></ul></section>
     <section id="info" class="panel" hidden>
       <details id="news" name="info"><summary data-i18n="news">Uutta</summary><div data-i18n="newsList"></div></details>
       <details id="shots" name="info" hidden><summary data-i18n="shotsTitle">Nopeuskameran kuvat</summary><div></div></details>

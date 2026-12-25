@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.8'
+export const latest='2026-12-25.9'
 const updates:Update[]=[
+  {
+    fi:['25.12. Sulavampaa ajoa','Peli pyörii tietokoneella selvästi nopeammin kylällä, lumessa ja Nelostiellä, ja kuva on sama kuin ennenkin'],
+    en:['25 Dec: Smoother driving','The game runs clearly faster on a computer in town, in snow and on Nelostie, and the picture is the same as before'],
+  },
   {
     fi:['25.12. Kuskin paikalta','Uusi kuvakulma kuskin silmin: ratti kääntyy käsissä, mittarit elävät ja kojelauta hohtaa yöllä. Vaihda kuvakulmaa C:llä tai kameranapista','Toimii autoissa ja bussissa, myös toisen kyydissä istuessa'],
     en:['25 Dec: From the driver’s seat','A new view through the driver’s eyes: hands turn the wheel, the gauges move and the dash glows at night. Change the view with C or the camera button','It works in the cars and the bus, also when you ride along with somebody'],

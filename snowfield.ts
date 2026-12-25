@@ -164,19 +164,20 @@ export function addSnow(scene:T.Scene,{land,strip,brightness}:Awaited<ReturnType
   }
 
   // One set of corners for all squares. A square leaves out the middle, where the next finer one is, which may lie a quad off either way.
-  const row=QUADS+1,at=new Float32Array(row*row*3),index:number[]=[],holes=new Map<string,number>()
+  const row=QUADS+1,at=new Float32Array(row*row*3),holes=new Map<string,number>()
+  const whole=QUADS*QUADS*6,ring=whole*3/4,index=new Uint16Array(whole+9*ring)
+  let ends=0
   for(let i=0;i<row;i++)for(let j=0;j<row;j++)at.set([i-QUADS/2,0,j-QUADS/2],(i*row+j)*3)
   const quads=(hole:(i:number,j:number)=>boolean)=>{
-    for(let i=0;i<QUADS;i++)for(let j=0;j<QUADS;j++)if(!hole(i,j)){const a=i*row+j;index.push(a,a+1,a+row+1,a,a+row+1,a+row)}
+    for(let i=0;i<QUADS;i++)for(let j=0;j<QUADS;j++)if(!hole(i,j)){const a=i*row+j;index.set([a,a+1,a+row+1,a,a+row+1,a+row],ends);ends+=6}
   }
   quads(()=>false)
-  const whole=index.length
   for(const u of [-1,0,1])for(const v of [-1,0,1]){
-    holes.set(u+','+v,index.length)
+    holes.set(u+','+v,ends)
     const inside=(i:number,u:number)=>i>=QUADS/4+u&&i<QUADS*3/4+u
     quads((i,j)=>inside(i,u)&&inside(j,v))
   }
-  const ring=(index.length-whole)/9,corners=new T.BufferAttribute(at,3),order=new T.BufferAttribute(new Uint16Array(index),1),group=new T.Group()
+  const corners=new T.BufferAttribute(at,3),order=new T.BufferAttribute(index,1),group=new T.Group()
   const squares=Array.from({length:LEVELS},(_,n)=>{
     const geometry=new T.BufferGeometry().setAttribute('position',corners).setIndex(order),mesh=new T.Mesh(geometry,material),s=spacing(n)
     geometry.setDrawRange(0,whole)

@@ -13,7 +13,8 @@ import {RUT,dim,soak} from './wetness.js'
 
 import town from './town.js'
 import {breathe} from './pace.js'
-import {fineness,phone} from './phone.js'
+import {fineness,phone,release} from './phone.js'
+import {grown} from './cells.js'
 import {keskustie,keskustieNorth,kurjentie,roads} from './roads.js'
 
 
@@ -211,15 +212,16 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     if(Math.abs(detail(x+(i%cols*12+k%12+.5)*20,z+(Math.floor(i/cols)*12+Math.floor(k/12)+.5)*20))>.5)near.add(i)
   const stepOf=(tx:number,ty:number)=>near.has(ty*cols+tx)?1:far
   const pos=new T.BufferAttribute(new Float32Array(stride*(sz+1)*3),3)
-  const tiles:{idx:number[],box:T.Box3}[]=[],at=new T.Vector3()
+  const tiles:{idx:Uint32Array,box:T.Box3}[]=[],at=new T.Vector3()
   for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
     await breathe()
-    const step=stepOf(tx,ty),idx:number[]=[],box=new T.Box3(),x0=tx*cells,z0=ty*cells
+    const step=stepOf(tx,ty),idx=new Uint32Array((cells/step)**2*6),box=new T.Box3(),x0=tx*cells,z0=ty*cells
+    let n=0
     for(let iz=z0;iz<=z0+cells;iz+=step)for(let ix=x0;ix<=x0+cells;ix+=step){
       const i=iz*stride+ix
       if(!pos.getX(i))pos.setXYZ(i,x+ix*5,altitude(x+ix*5,z+iz*5)-drop.land,z+iz*5)
       box.expandByPoint(at.fromBufferAttribute(pos,i))
-      if(ix<x0+cells&&iz<z0+cells)idx.push(i,i+step*stride,i+step,i+step*stride,i+step*stride+step,i+step)
+      if(ix<x0+cells&&iz<z0+cells){idx.set([i,i+step*stride,i+step,i+step*stride,i+step*stride+step,i+step],n);n+=6}
     }
     tiles.push({idx,box})
   }
@@ -229,9 +231,12 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
       const i=(ty*stride+tx)*cells+from+k*along,a=i-k%far*along
       if(k%far)pos.setY(i,pos.getY(a)+(pos.getY(a+far*along)-pos.getY(a))*(k%far)/far)
     }
-  const land=new T.BufferGeometry().setAttribute('position',pos).setIndex(tiles.flatMap(t=>t.idx))
+  const whole=new Uint32Array(tiles.reduce((sum,t)=>sum+t.idx.length,0))
+  tiles.reduce((n,{idx})=>{whole.set(idx,n);return n+idx.length},0)
+  const land=new T.BufferGeometry().setAttribute('position',pos).setIndex(new T.BufferAttribute(whole,1))
   await breathe()
   land.computeVertexNormals()
+  release(whole)
   await breathe()
   const landMaterial=new T.MeshStandardNodeMaterial({roughness:1})
   // Placed by world position, so that the road verges can fade into the same ground.
@@ -292,40 +297,60 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   const coarseY=(ix:number,iz:number)=>pos.getY(iz*stride+ix)
   // In a block of its own, or what is returned below would keep all of these alive.
   {
-    const finePos:number[]=[],fineIdx:number[]=[],ids=new Map<number,number>()
+    // The corners made so far of the row of cells at hand, by one more than their number: `n` rows and the first of the next.
+    const wide=sx*n+1,ids=new Int32Array(wide*(n+1)),fineIdx=new Uint32Array(fine.reduce((sum,is)=>sum+is,0)*n*n*6)
+    let finePos=new Float32Array(1<<18),corners=0,ends=0
     function fineVertex(fx:number,fz:number){
-      const key=fz*(sx*n+1)+fx
-      let id=ids.get(key)
-      if(id!==undefined)return id
+      const key=(fz-top)*wide+fx
+      if(ids[key])return ids[key]-1
       const ix=Math.floor(fx/n),iz=Math.floor(fz/n),u=fx%n/n,v=fz%n/n,px=x+fx*5/n,pz=z+fz*5/n
       const y=!u&&v&&!(isFine(ix-1,iz)&&isFine(ix,iz))?coarseY(ix,iz)+(coarseY(ix,iz+1)-coarseY(ix,iz))*v
         :!v&&u&&!(isFine(ix,iz-1)&&isFine(ix,iz))?coarseY(ix,iz)+(coarseY(ix+1,iz)-coarseY(ix,iz))*u
         :altitude(px,pz)-drop.land
-      ids.set(key,id=finePos.length/3);finePos.push(px,y,pz)
-      return id
+      if(3*corners+3>finePos.length)finePos=grown(finePos)
+      finePos.set([px,y,pz],3*corners)
+      ids[key]=++corners
+      return corners-1
     }
+    let top=0
     for(let iz=0;iz<sz;iz++){
       await breathe()
+      if(iz){top=iz*n;ids.copyWithin(0,wide*n).fill(0,wide)}
       for(let ix=0;ix<sx;ix++)if(fine[iz*sx+ix])for(let j=0;j<n;j++)for(let i=0;i<n;i++){
         const fx=ix*n+i,fz=iz*n+j,a=fineVertex(fx,fz),b=fineVertex(fx,fz+1),c=fineVertex(fx+1,fz+1),d=fineVertex(fx+1,fz)
-        fineIdx.push(a,b,d,b,c,d)
+        fineIdx.set([a,b,d,b,c,d],ends);ends+=6
       }
     }
     await breathe()
     const fineGeo=new T.BufferGeometry()
-    fineGeo.setAttribute('position',new T.Float32BufferAttribute(finePos,3))
-    fineGeo.setIndex(fineIdx);fineGeo.computeVertexNormals()
+    fineGeo.setAttribute('position',new T.BufferAttribute(finePos.slice(0,3*corners),3))
+    fineGeo.setIndex(new T.BufferAttribute(fineIdx,1));fineGeo.computeVertexNormals()
     const shoreTile=new T.Mesh(fineGeo,landMaterial)
     shoreTile.receiveShadow=true;shoreTile.matrixAutoUpdate=false
     scene.add(shoreTile)
   }
-  for(const {idx,box} of tiles){
+  // Each tile has corners of its own, so that the GPU gets only those of the land near by. All that leave out no cell share one list of triangles.
+  const normals=land.attributes.normal,lists=new Map<number,T.BufferAttribute>()
+  for(const [n,{box}] of tiles.entries()){
     await breathe()
-    const tileGeo=new T.BufferGeometry()
-    tileGeo.setAttribute('position',pos)
-    tileGeo.setAttribute('normal',land.attributes.normal)
-    // The first corner of a cell's pair of triangles names the cell.
-    tileGeo.setIndex(idx.filter((_,k)=>{const i=idx[k-k%6];return !fine[Math.floor(i/stride)*sx+i%stride]}))
+    const tx=n%cols,ty=Math.floor(n/cols),step=stepOf(tx,ty),side=cells/step+1,corners=[pos,normals].map(({array})=>{
+      const own=new Float32Array(side*side*3)
+      for(let j=0;j<side;j++)for(let i=0;i<side;i++){
+        const from=3*((ty*cells+j*step)*stride+tx*cells+i*step)
+        for(let k=0;k<3;k++)own[3*(j*side+i)+k]=array[from+k]
+      }
+      return new T.BufferAttribute(own,3)
+    })
+    const index=new Uint16Array((side-1)**2*6)
+    let ends=0
+    for(let j=0;j<side-1;j++)for(let i=0;i<side-1;i++)if(!fine[(ty*cells+j*step)*sx+tx*cells+i*step]){
+      const a=j*side+i
+      index.set([a,a+side,a+1,a+side,a+side+1,a+1],ends);ends+=6
+    }
+    if(!ends)continue
+    const whole=ends===index.length,list=whole&&lists.get(step)||new T.BufferAttribute(index.slice(0,ends),1)
+    if(whole)lists.set(step,list)
+    const tileGeo=new T.BufferGeometry().setAttribute('position',corners[0]).setAttribute('normal',corners[1]).setIndex(list)
     tileGeo.boundingBox=box
     tileGeo.boundingSphere=box.getBoundingSphere(new T.Sphere())
     const tile=new T.Mesh(tileGeo,landMaterial)
@@ -333,6 +358,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     tile.matrixAutoUpdate=false
     scene.add(tile);spend(tile)
   }
+  release(pos.array as Float32Array);release(normals.array as Float32Array)
   // The strips: rows across the road every 5 m with a post every 10 m, closer beside it for its slopes and ditches and all over by water.
   const spread=(gap:number)=>[...new Set([...[4.5,5.5,6.5,7.5,8.5,9.5,11,12.5,14,16,18,22,25,35].flatMap(v=>[-v,v]),...Array.from({length:2*HALF/gap+1},(_,i)=>gap*i-HALF)])].sort((a,b)=>a-b)
   const posts=spread(10),dense=spread(5)

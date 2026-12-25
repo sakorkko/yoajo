@@ -6,9 +6,11 @@ import {ditch} from './ditches.js'
 import {inHedge} from './hedges.js'
 import {drop} from './levels.js'
 import {onRailway} from './railway.js'
+import {grid} from './cells.js'
 import {at,outlines} from './sideroads.js'
 import {autumn,dyed,frosted,snow,turning,white} from './season.js'
 import {cutout} from './stage.js'
+import {onPiste} from './pistes.js'
 import {groundHeight,onGrass,onVerge} from './surfaces.js'
 import town from './town.js'
 import type {Tree} from './trees.js'
@@ -63,12 +65,9 @@ const FULL=1.21,FEWER=.21,share=(d:number)=>Math.min(1,FULL-FEWER*d)
 export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,under:Awaited<ReturnType<typeof ground>>['under'],whole:(p:T.Node<'vec2'>)=>T.Node<'float'>){
   const map=new T.Texture(picture)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.needsUpdate=true
-  const rows=new Map<number,[line:number,row:number][]>()
+  const rows=grid(size),ROWS=32768
   outlines.forEach(({line:{profile:{ditch,surface,rank}},rows:stations},l)=>{
-    if(ditch||surface==='gravel'&&rank>=3)stations.forEach(({x,z,double},r)=>{
-      const k=key(Math.floor(x/size),Math.floor(z/size))
-      if(!double)rows.set(k,[...rows.get(k)??[],[l,r]])
-    })
+    if(ditch||surface==='gravel'&&rank>=3)stations.forEach(({x,z,double},r)=>{if(!double)rows.add(l*ROWS+r,x,z)})
   })
   const wood=new Set(trees.filter(t=>t.kind!=='bush').map(t=>key(Math.floor(t.x/size),Math.floor(t.z/size))))
   const homes=new Set(town.buildings.flatMap(([,,[[x,z]]])=>[-1,0,1].flatMap(a=>[-1,0,1].map(b=>key(Math.floor(x/size)+a,Math.floor(z/size)+b)))))
@@ -96,8 +95,8 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
   function sow(i:number,j:number){
     const plants:number[][]=[]
     const plant=(x:number,z:number,seed:number,[kind,height,sign=1]:ReturnType<typeof pick>)=>plants.push([x,groundHeight(x,z)-.04,z,height,seed*40,kind,sign*(.8+.4*hash(seed,3)),hash(seed,4)])
-    for(const [l,r] of rows.get(key(i,j))??[]){
-      const {line:{profile:{shoulder,half,ditch:deep,walk=0}},rows:stations}=outlines[l],row=stations[r]
+    for(let end=rows.at(i*size,j*size),k=rows.next(0,end);k;k=rows.next(k,end)){
+      const l=Math.floor(rows.id(k)/ROWS),r=rows.id(k)%ROWS,{line:{profile:{shoulder,half,ditch:deep,walk=0}},rows:stations}=outlines[l],row=stations[r]
       for(const side of [-1,1])for(let n=0;n<(deep?64:18);n++){
         const seed=l*31.7+r*2.39+n*.0713+side*.31,h=(m:number)=>hash(seed,m)
         // Thicker towards the road, where the camera is.
@@ -113,7 +112,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
     for(let a=0;a<size;a+=STEP)for(let b=0;b<size;b+=STEP){
       const seed=i*17.3+j*5.77+a*3.19+b*.0837,h=(m:number)=>hash(seed,m),x=i*size+a+STEP*h(1),z=j*size+b+STEP*h(2)
       const land=grows(x,z)?kindAt(x,z):onVerge(x,z)?'lawn':'bare'
-      if(h(5)<thick[land]*STEP*STEP)plant(x,z,seed,pick(land,x,z,h))
+      if(h(5)<thick[land]*STEP*STEP)plant(x,z,seed,onPiste(x,z)?[GRASS,.3+.2*h(6),-1]:pick(land,x,z,h))
     }
     // The ones that also stand from afar come first. Luck becomes the rank, so that the shader has shrunk just those that a square leaves out.
     plants.sort((a,b)=>a[7]-b[7]).forEach((p,n)=>p[7]=n/plants.length)
@@ -124,7 +123,7 @@ export function addPlants(scene:T.Scene,trees:Tree[],picture:HTMLImageElement,un
     for(let a=0;a<side;a+=gap)for(let b=0;b<side;b+=gap){
       const seed=i*17.3+j*5.77+a*3.19+b*.0837,h=(m:number)=>hash(seed,m),x=i*side+a+gap*h(1),z=j*side+b+gap*h(2),turn=seed*40,c=Math.cos(turn)*SPAN/2,s=Math.sin(turn)*SPAN/2
       // Neither row of the cross may reach out over a road.
-      if(![[0,0],[c,s],[-c,-s],[-s,c],[s,-c]].every(([u,w])=>grows(x+u,z+w)))continue
+      if(![[0,0],[c,s],[-c,-s],[-s,c],[s,-c]].every(([u,w])=>grows(x+u,z+w))||onPiste(x,z))continue
       const land=kindAt(x,z),[kind,height,sign=1]=pick(land,x,z,h)
       if(thick[land]>.1)plants.push(x,altitude(x,z)-drop.land-.04,z,height,turn,kind,sign*(.8+.4*hash(seed,3)),hash(seed,4))
     }

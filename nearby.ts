@@ -84,6 +84,9 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
     else if(o.geometry.index&&sphereOf(o).radius>600)large.push(o)
   })
   large.forEach(split);wide.forEach(deal)
+  // The squares have it all now.
+  for(const {geometry} of large)release(geometry.index!.array)
+  for(const {instanceMatrix,instanceColor} of wide)for(const a of [instanceMatrix,instanceColor])if(a)release(a.array)
   scene.updateMatrixWorld(true)
   const keep=(mesh:T.Mesh,parent:T.Object3D)=>{
     const {center,radius}=sphereOf(mesh)

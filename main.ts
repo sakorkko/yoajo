@@ -83,6 +83,8 @@ import {addPalju,paljuFlue,paljuSled} from './palju.js'
 import {bath} from './bath.js'
 import {shotgun,type Driver} from './shotgun.js'
 import {addEggs} from './eggs.js'
+import {addLaavut} from './campfires.js'
+import {camps} from './laavut.js'
 import {ear,hush} from './eggSounds.js'
 import {createWeatherSound} from './weatherSound.js'
 import {drop} from './santa.js'
@@ -90,7 +92,7 @@ import {createPotkuri} from './potkuri.js'
 import {createTractor,parkTractor} from './tractor.js'
 import {astray,hook,offered,sendHome,towed,towing,unhook,wheelsOf} from './trailers.js'
 import {createTrailers} from './trailerModel.js'
-import {find,GNOMES,gnomesFound,has,onFind,whenFound,type Opener} from './secrets.js'
+import {CAMPERS,campersFound,find,GNOMES,gnomesFound,has,onFind,whenFound,type Opener} from './secrets.js'
 import {lock,ownRide,shut,startOver} from './garage.js'
 import {change,keep,kept,mode as playing,whenPicked} from './saves.js'
 import {abduction} from './ufo.js'
@@ -254,6 +256,8 @@ await breathe()
 addKuksa(scene,floor.maps.grass_ground)
 await breathe()
 addPalju(scene,models)
+await breathe()
+addLaavut(scene,models)
 await breathe()
 addGraves(scene,graves)
 await breathe()
@@ -666,13 +670,14 @@ async function selectRide(name:GarageName){
   el(name).removeAttribute('aria-busy')
 }
 // Paints that open once a secret has been found or an errand won. garage.ts says what opens the rides.
-const paintSecrets:Partial<Record<Key,Opener>>={Iris:'disco',Pacific:'bath',Arctic:'fisher',Cherry:'santa',Citrus:'duck',Lagoon:'monster',Graphite:'ufo',Gold:'gnomes',Lager:'errand7',Canary:'errand8',Tractor:'errand9',Roast:'errand11'}
+const paintSecrets:Partial<Record<Key,Opener>>={Iris:'disco',Pacific:'bath',Arctic:'fisher',Cherry:'santa',Citrus:'duck',Lagoon:'monster',Graphite:'ufo',Gold:'gnomes',Lager:'errand7',Canary:'errand8',Tractor:'errand9',Roast:'errand11',Ember:'campers'}
 const isErrand=(name:Opener):name is ErrandId=>name.startsWith('errand')
 function hint(secret?:Opener){
   const e=el('finding')
   switch(secret){
     case undefined:put(e,'findOut');break
     case 'gnomes':put(e,'find:gnomes',gnomesFound(),GNOMES);break
+    case 'campers':put(e,'find:campers',campersFound(),CAMPERS);break
     default:if(isErrand(secret))put(e,'errandHint',t(secret));else put(e,`find:${secret}`)
   }
 }
@@ -1102,7 +1107,7 @@ function palette(id:string,colors:[Key,string][],pick:(color:string)=>void,key:(
   return restore
 }
 // Each ride keeps its own colour. The Felicia starts out red, the others in the colour they once shared.
-repaint=palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#cc0a0c'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD],['Lager','#a34a08'],['Canary','#f2c200'],['Tractor','#2e6b22'],['Roast','#2a160c']],setPaint,()=>`paint.${current.name}`,()=>current.name==='felicia'?'Cherry':kept('paint'))
+repaint=palette('paint',[['Gunmetal','#4a4e53'],['Iris','#894aff'],['Pacific','#1478ff'],['Arctic','#e8f4ff'],['Cherry','#cc0a0c'],['Citrus','#ff971a'],['Lagoon','#00b493'],['Graphite','#292738'],['Gold',GOLD],['Lager','#a34a08'],['Canary','#f2c200'],['Tractor','#2e6b22'],['Roast','#2a160c'],['Ember','#e8380a']],setPaint,()=>`paint.${current.name}`,()=>current.name==='felicia'?'Cherry':kept('paint'))
 el('tune').onclick=el('swap').onclick=el('done').onclick=()=>mode.toggle('garage')
 el('startOver').onclick=startOver
 
@@ -1233,7 +1238,17 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
       c.fillStyle='#ff5191';c.beginPath();c.arc(1150,-393,6/scale,0,Math.PI*2);c.stroke();c.fill()
       c.fillStyle='#ffafcd';write(t('townHall'),14,1150+11/scale,-393+5/scale)
     }
-    c.fillStyle='#ffd08a'
+    // The lean-tos: a slanting roof with a fire before it.
+    if(!high)for(const {x,z} of camps){
+      const at=(a:number,b:number)=>[x+a/scale,z+b/scale] as const
+      c.lineCap=c.lineJoin='round'
+      for(const [width,color] of [[6.5,'#111d25'],[2.5,'#f3e3c4']] as const){
+        c.lineWidth=width/scale;c.strokeStyle=color
+        c.beginPath();c.moveTo(...at(-9,1));c.lineTo(...at(4,-8));c.moveTo(...at(-6,-1));c.lineTo(...at(-6,7));c.lineTo(...at(1,7));c.stroke()
+      }
+      c.fillStyle='#ff9a3c';c.beginPath();c.arc(...at(6.5,4.5),3.2/scale,0,Math.PI*2);c.fill()
+    }
+    c.lineWidth=4/scale;c.strokeStyle='#111d25';c.fillStyle='#ffd08a'
     if(!high)for(const {id,start:[x,z]} of errand.offered)write(t(id),14,x+13/scale,z+5/scale)
     c.fillStyle='white'
     for(const [name,x,z] of high?fellNames:labels)write(name,16,x,z)

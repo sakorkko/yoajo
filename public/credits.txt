@@ -22,6 +22,8 @@ https://www.brplynx.com/fi/fi/mallit/aiemmat-mallit/2024/shredder.html
 
 Roads and buildings derived from OpenStreetMap contributors (ODbL 1.0).
 https://www.openstreetmap.org/copyright
+Lean-tos (laavut) placed after OpenStreetMap and LIPAS, the sports facility database of the University of Jyväskylä, CC BY 4.0. Their looks are a guess.
+https://lipas.fi
 Kaasilantie and Riiheläntie follow Digiroad, Finnish Transport Infrastructure Agency (Väylävirasto), CC BY 4.0.
 Derived map data: https://github.com/sakorkko/yoajo/blob/main/town.json
 K-Market Tervola model and footprint estimated from Google Street View, August 2023.

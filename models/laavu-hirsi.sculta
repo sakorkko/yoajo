@@ -1,0 +1,7 @@
+# uses parts/laavu.sculta
+# A municipal lean-to of round logs, 4 m wide. A guess at the kind that stands by the Kemijoki: no photograph of Tervola's was found.
+sides = logs(union([cyl(0.1,1.42-back(0.02+i*0.185)+0.2,axis=y,segs=10,at=(x,(1.42+back(0.02+i*0.185)-0.2)/2,0.02+i*0.185)) for (i,x) in [(i,-1.95) for i in range(-3,13)]+[(i,1.95) for i in range(-3,13)]]))
+rear = logs(union([cyl(0.1,4.35,axis=x,segs=10,at=(0,-1.35,0.11+i*0.185)) for i in range(-3,6)]))
+sawn = ends(union([cyl(0.082,0.01,axis=y,segs=10,at=(x,1.424,0.02+i*0.185)) for (i,x) in [(i,-1.95) for i in range(-3,13)]+[(i,1.95) for i in range(-3,13)]]+[cyl(0.082,0.01,axis="x",segs=10,at=(x,-1.35,0.11+i*0.185)) for (i,x) in [(i,-2.177) for i in range(-3,6)]+[(i,2.177) for i in range(-3,6)]]))
+# Moss between the logs, seen from within too.
+moss = union([alongx([(-1.3,-0.7),(1.36,-0.7),(1.36,under(1.3)-0.35),(-1.3,under(-1.3)-0.05)],x-0.05,x+0.05) for x in [-1.95,1.95]]+[block(-1.95,1.95,-1.4,-1.3,-0.7,1.05)]) | mat("moss", color=(0.10,0.105,0.06), roughness=1)

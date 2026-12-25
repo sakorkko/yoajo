@@ -46,7 +46,7 @@ test('snow lies up to the edge of the paving, which is straight beside a slantin
 })
 
 test('a car stands clear of the snow at the end of every road, however much of it lies',()=>{
-  const ends=outlines.flatMap(({rows,line:{profile}})=>profile.rank>1?[rows.slice(0,2).reverse(),rows.slice(-2)]:[]),buried:string[]=[]
+  const ends=outlines.flatMap(({rows,line:{profile}})=>profile.rank>1&&!profile.snow?[rows.slice(0,2).reverse(),rows.slice(-2)]:[]),buried:string[]=[]
   for(const thick of [false,true]){
     setThick(thick)
     for(const [before,{x,z}] of ends){

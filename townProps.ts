@@ -53,8 +53,8 @@ export const styles = {
 // Paakkolantie beside its raised path under 'Paakkolantie pohjoinen'. Lehmikummuntie's unlit stretch is 'Lehmikummuntie itäinen'.
 type Line = { coords: [x: number, z: number][], profile: Profile }
 const lines: Record<string, Line[]> = {}
-for (const { kind, name, coords, profile } of roads) {
-  if (name && kind !== 'footway') (lines[profile === causeway ? 'causeway' : profile.walk ? name + ' pohjoinen' : profile === lehmikummuntieEast ? name + ' itäinen' : profile === gravelRoad ? name + ' sora' : name === 'Nelostie' && coords[0][1] < -2690 ? coords[0][0] < 7500 ? name + ' pohjoinen' : 'Loue' : name] ??= []).push({ coords, profile })
+for (const { kind, name, coords, profile, profile: { surface } } of roads) {
+  if (name && (kind !== 'footway' || surface === 'chips')) (lines[profile === causeway ? 'causeway' : profile.walk ? name + ' pohjoinen' : profile === lehmikummuntieEast ? name + ' itäinen' : profile === gravelRoad ? name + ' sora' : name === 'Nelostie' && coords[0][1] < -2690 ? coords[0][0] < 7500 ? name + ' pohjoinen' : 'Loue' : name] ??= []).push({ coords, profile })
 }
 for (const group of Object.values(lines)) {
   for (let i = 0; i < group.length; i++) {
@@ -143,6 +143,9 @@ const lit: Record<string, [style: keyof typeof styles, side: number[], spacing: 
   Liimatantie: ['wood', north, 45, 0.8],
   Louentie: ['wood', east, 45, 1],
   Kivalontie: ['wood', west, 45, 0.8],
+  // The running tracks that are lit, by the register of sports places.
+  'Valaistu kuntorata': ['wood', north, 45, 0.6],
+  'Louen kuntorata': ['wood', north, 45, 0.6],
 }
 // Guard rails along the state's roads, from the road register: on the right, 1, or left, -1, on the way from one point to the
 // other (Itäpuolentie's bridge and underpass rails are built in crossings.ts).
@@ -725,6 +728,8 @@ export async function townProps(scene: THREE.Scene, models: typeof loaded, { str
     mesh.castShadow = mesh.receiveShadow = true
     scene.add(mesh)
   }
+  // Other functions here outlive this one, and would keep these.
+  wires.clear()
   await breathe()
   addFlags(scene, models)
   mergedLater(scene, plain.values(), mesh => { mesh.castShadow = solid.has(mesh.material as THREE.Material); mesh.receiveShadow = true })
@@ -740,5 +745,6 @@ export async function townProps(scene: THREE.Scene, models: typeof loaded, { str
     mesh.receiveShadow = true
     scene.add(mesh)
   }
+  batches.clear()
   return lamps
 }

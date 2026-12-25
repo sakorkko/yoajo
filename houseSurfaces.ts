@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {abs,attribute,cameraPosition,clamp,cross,dot,exp,float,floor,fract,fwidth,int,length,max,mix,normalLocal,normalWorldGeometry,normalize,positionWorld,pow,reflect,sin,smoothstep,texture,time,transformNormalToView,uv,vec2,vec3} from 'three/tsl'
 import {burning,daylight,moonlight} from './daytime.js'
-import {release} from './phone.js'
+import {fineness,release} from './phone.js'
 import {frost,lying,snow,upturned} from './season.js'
 import {paint} from './stage.js'
 import {noiseAt,wet} from './weather.js'
@@ -10,7 +10,7 @@ import {noiseAt,wet} from './weather.js'
 export const surfaces=['boards','planks','logs','brick','plaster','sheet','seam','tiles','felt','concrete','panel','plain'] as const
 export type Surface=typeof surfaces[number]
 
-const SIDE=512
+const SIDE=512*fineness
 // Every surface as 2 m square, which repeats: how light it is, half being its own colour, how it slopes along and up, and how much of it is mortar.
 function grain(){
   const table=Float32Array.from({length:4096},(_,i)=>{const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s)})

@@ -19,6 +19,8 @@ export type Profile={
   walk?:number,
   // Whether it has ditches, whose banks nobody mows.
   ditch?:boolean,
+  // For what no plough clears in winter: the share of the snow that lies on it, trodden or driven down.
+  snow?:number,
 }
 const make=(base:Profile,change:Partial<Profile>):Profile=>({...base,...change})
 
@@ -51,8 +53,12 @@ export const yard:Profile={half:2.5,shoulder:.15,verge:1,surface:'asphalt',tint:
 // G: asphalt path, and the fine-gravel footways through the parks.
 const path:Profile={half:1.5,shoulder:.1,verge:.6,surface:'asphalt',tint:[.98,.95,.93],edge:worn,ragged:.05,rank:1,paint:0}
 const castren=make(path,{half:2.5}),footway=make(path,{half:1,surface:'gravel',tint:[1.9,1.65,1.25],ragged:.1,rank:0})
-// The lit running track.
-const track=make(footway,{half:2,surface:'chips',tint:[.8,.72,.64]})
+// The running tracks, whose snow a machine grooms for the skiers.
+const track=make(footway,{half:2,surface:'chips',tint:[.8,.72,.64],snow:.16})
+// H: a track through forest or fields, two ruts with grass between them.
+const ruts=make(lane,{half:1.35,shoulder:.2,verge:.9,tint:[2.1,1.75,1.3],edge:[1.6,1.4,.95],ragged:.22,rank:2.5,snow:.55})
+// A path that feet have worn, and the sand oval where trotters train.
+const trodden=make(footway,{half:.5,shoulder:0,verge:0,tint:[1.25,1,.75],ragged:.25,snow:.35}),oval=make(lane,{half:4,tint:[2.9,2.5,1.9],rank:2,snow:.3})
 
 // Itäpuolentie from the town up to the dam, painted afresh.
 const itapuolentieNorth=make(regional,{tint:[1.42,1.38,1.31],dashes:[3,12],lines:[3.3,3.3],paint:.8})
@@ -103,6 +109,9 @@ export function profile(way:Way):Profile{
   if(name==='Ossauksentie'&&coords[0][0]<14445)return ossauksentieNew
   if(name==='Siltatie')return coords[0][0]<-600?siltatieWest:coords[0][0]<900?causeway:siltatie
   if(name==='Paakkolantie'&&coords[0][1]<30)return paakkolantie
+  if(kind==='path')return trodden
+  if(kind==='bridleway')return oval
+  if(surface==='ruts')return ruts
   if(kind==='cycleway')return name?castren:path
   if(surface==='chips')return track
   if(surface==='gravel'&&named[name]?.surface!=='gravel')return lane
@@ -180,6 +189,8 @@ const yards:{surface:'asphalt'|'gravel',tint?:Rgb,coords:[number,number][]}[]=[
   {surface:'asphalt',coords:[[7868,-6812],[7879,-6817],[7888,-6808],[7907,-6790],[7899,-6780],[7885,-6767],[7885,-6759],[7891,-6755],[7880,-6746],[7871,-6758],[7872,-6770],[7868,-6784],[7863,-6788],[7869,-6794]]},
   // The farmyard on Kivalontie with its two drives, from the orthophoto.
   {surface:'gravel',coords:[[10169.2,8534.6],[10186.0,8529.8],[10198.0,8531.6],[10201.0,8536.4],[10202.8,8543.6],[10212.4,8546.4],[10250.8,8547.2],[10250.8,8551.3],[10212.4,8551.0],[10203.4,8551.0],[10202.2,8556.8],[10202.8,8566.4],[10207.6,8569.6],[10250.8,8570.2],[10250.8,8574.8],[10217.2,8574.4],[10204.0,8576.2],[10202.8,8582.0],[10183.6,8582.6],[10168.0,8584.4],[10163.2,8582.0],[10171.6,8571.2],[10178.2,8562.8],[10178.2,8547.2],[10177.0,8542.4],[10168.6,8540.0]]},
+  // Nelostie's rest area north of the town, from OpenStreetMap.
+  {surface:'asphalt',coords:[[782.4,-2122.5],[783.1,-2127.2],[784.3,-2131.8],[791.9,-2134.0],[833.4,-2173.1],[834.5,-2177.5],[838.8,-2178.9],[842.5,-2178.8],[842.3,-2170.7],[839.7,-2162.5],[800.9,-2125.3],[792.8,-2122.7]]},
   // The fork before the garage at the end of Kuurnantie, from the orthophoto.
   {surface:'gravel',coords:[[8568,-6511],[8577,-6507],[8586,-6503.5],[8580,-6500.5],[8576.5,-6498],[8573,-6496],[8571.5,-6502]]},
   // At the dam of Ossauskoski, from the orthophoto: the switchyard, the yard below the power station and the workshop's.
@@ -226,7 +237,7 @@ while(open.length){
   }
   let from=0
   for(let i=1;i<=coords.length;i++)if(i===coords.length||Math.hypot(coords[i][0]-coords[i-1][0],coords[i][1]-coords[i-1][1])>500){
-    if(i-from>1)lines.push({id:lines.length,profile,level:profile.rank+lines.length/400,coords:coords.slice(from,i)})
+    if(i-from>1)lines.push({id:lines.length,profile,level:profile.rank+lines.length/1000,coords:coords.slice(from,i)})
     from=i
   }
 }

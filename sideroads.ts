@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {attribute,float,mix,mx_noise_float,normalMap,positionWorld,smoothstep,texture,uv,vec3} from 'three/tsl'
+import {grid} from './cells.js'
 import {strewn} from './ruska.js'
 import {frosted,lying,turning,white} from './season.js'
 import {altitude} from './elevation.js'
@@ -63,27 +64,20 @@ const inLot=(x:number,z:number)=>!!lotsAt.get(Math.floor(x/8)*4096+Math.floor(z/
 })
 
 // Road segments hashed into 8 m cells, for finding what else covers a point.
-const size=8,reach=3
-function index(){
-  type Segment={line:number,level:number,half:number,hard:number,x:number,z:number,dx:number,dz:number,d:number,first:boolean,last:boolean}
-  const cells=new Map<number,Segment[]>()
-  function add(line:number,level:number,half:number,hard:number,[x,z]:number[],[u,v]:number[],first=false,last=false){
-    const seg={line,level,half,hard,x,z,dx:u-x,dz:v-z,d:(u-x)**2+(v-z)**2,first,last},r=hard+reach
-    for(let i=Math.floor((Math.min(x,u)-r)/size);i<=(Math.max(x,u)+r)/size;i++)for(let j=Math.floor((Math.min(z,v)-r)/size);j<=(Math.max(z,v)+r)/size;j++){
-      const key=i*4096+j
-      if(!cells.has(key))cells.set(key,[])
-      cells.get(key)!.push(seg)
-    }
+const reach=3,cells=grid(8)
+const segments:{line:number,level:number,half:number,hard:number,x:number,z:number,dx:number,dz:number,d:number,first:boolean,last:boolean}[]=[]
+{
+  const add=(line:number,level:number,half:number,hard:number,[x,z]:number[],[u,v]:number[],first=false,last=false)=>{
+    const r=hard+reach
+    cells.add(segments.push({line,level,half,hard,x,z,dx:u-x,dz:v-z,d:(u-x)**2+(v-z)**2,first,last})-1,Math.min(x,u)-r,Math.min(z,v)-r,Math.max(x,u)+r,Math.max(z,v)+r)
   }
   for(const {id,level,profile:{half,shoulder},coords} of lines)for(let i=1;i<coords.length;i++)add(id,level,half,half+shoulder,coords[i-1],coords[i],i===1,i===coords.length-1)
   for(let s=routeStart;s<ringEnd;s+=3){
     const a=point(s),b=point(s+3),half=Math.min(outer(s,1),outer(s,-1))
     add(-1,9,section(s).half,half,[a.x,a.z],[b.x,b.z])
   }
-  return (x:number,z:number)=>cells.get(Math.floor(x/size)*4096+Math.floor(z/size))
 }
 
-const cellAt=index()
 function segDistance(seg:{x:number,z:number,dx:number,dz:number,d:number},x:number,z:number){
   const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
   const t=l<0?0:l>1?1:l
@@ -91,9 +85,8 @@ function segDistance(seg:{x:number,z:number,dx:number,dz:number,d:number},x:numb
 }
 // Whether the carriageway's edge opens onto other paving, where it neither crumbles nor carries an edge line.
 function joined(x:number,z:number,self:number){
-  const list=cellAt(x,z)
-  if(list)for(let i=0;i<list.length;i++){
-    const seg=list[i]
+  for(let end=cells.at(x,z),k=cells.next(0,end);k;k=cells.next(k,end)){
+    const seg=segments[cells.id(k)]
     if(seg.line===self)continue
     const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
     if(seg.line<0&&Math.abs(l-.5)>.7)continue
@@ -116,9 +109,8 @@ export const outlines=lines.filter(l=>l.profile.rank<9).map(line=>{
   let k=0
   for(const [n,[x,z]] of coords.entries()){
     while(k+1<path.length&&Math.hypot(path[k+1].x-x,path[k+1].z-z)<=Math.hypot(path[k].x-x,path[k].z-z)+1e-6)k++
-    const list=cellAt(x,z)
-    if(list)for(let i=0;i<list.length;i++){
-      const seg=list[i]
+    for(let end=cells.at(x,z),m=cells.next(0,end);m;m=cells.next(m,end)){
+      const seg=segments[cells.id(m)]
       if(seg.line===id)continue
       const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
       if(seg.line<0&&Math.abs(l-.5)>.7)continue
@@ -143,9 +135,8 @@ export const outlines=lines.filter(l=>l.profile.rank<9).map(line=>{
       if(free&&d<half)flare=Math.sqrt(half*half-(half-d)**2)-half
     }
     let double=false
-    const list=cellAt(p.x,p.z)
-    if(list)for(let i=0;i<list.length;i++){
-      const seg=list[i]
+    for(let end=cells.at(p.x,p.z),k=cells.next(0,end);k;k=cells.next(k,end)){
+      const seg=segments[cells.id(k)]
       if(seg.line===id)continue
       const l=((p.x-seg.x)*seg.dx+(p.z-seg.z)*seg.dz)/seg.d
       if(seg.line<0&&Math.abs(l-.5)>.7)continue
@@ -189,7 +180,7 @@ for(const outline of outlines){
 
 const buffer=()=>({pos:[] as number[],uv:[] as number[],colors:[] as number[],lane:[] as number[],marks:[] as number[],indices:[] as number[],beyond:[] as number[]})
 type Buffer=ReturnType<typeof buffer>
-const none=[0,0,99,0]
+const none=[0,0,99,0],wild=[1,0,99,0]
 
 // Roads below this level run hidden under the car parks and yards they cross.
 export const lotLevel=2.99
@@ -198,9 +189,8 @@ function depthUnder(x:number,z:number,self:number,level:number,rank:number){
   if((deckHeight(x,z)??crossingHeight(x,z,rank<2?29:undefined))!==undefined)return 9
   let depth=19-Math.hypot(x-ring.x,z-ring.z)
   if(level<lotLevel&&inLot(x,z))depth=Math.max(depth,.6)
-  const list=cellAt(x,z)
-  if(list)for(let i=0;i<list.length;i++){
-    const seg=list[i]
+  for(let end=cells.at(x,z),k=cells.next(0,end);k;k=cells.next(k,end)){
+    const seg=segments[cells.id(k)]
     if(seg.line===self||seg.level<=level)continue
     const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
     if(seg.line<0&&Math.abs(l-.5)>.7)continue
@@ -220,7 +210,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   type Layer=keyof typeof materials
   // Lays the part of a stretch that is of one layer.
   function lay(layer:Layer,to:Buffer,{outline,from,to:end}:Stretch){
-    const {line,rows}=outline,{id,profile,level}=line,{shoulder,verge,tint,edge,ragged,dashes=[0,1],lines:edges,paint,walk=0,rank}=profile
+    const {line,rows}=outline,{id,profile,level}=line,{shoulder,verge,tint,edge,ragged,dashes=[0,1],lines:edges,paint,walk=0,rank,snow}=profile
     // One pitch to a road, which its dashes are counted by.
     const codes=painted.get(outline),pitch=codes?strokes[[...codes.values()].join('').match(/[dwtl]/)?.[0]??'d'][1]:dashes[1]
     const started=[...codes?.keys()??[]].sort((a,b)=>b-a)
@@ -247,7 +237,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
       const {w,along,quiet}=row,halves=halvesAt(i)
       return [-1,-.5,0,.5,1].map((f):Column=>{
         const open=f&&joined(...at(row,Math.sign(f)*w),id),o=edges?.[f>0?0:1]
-        return [f*w,lift,tint,[f*w,w,along/pitch,open?0:ragged],[halves[0],halves[1],f&&!open&&o?o:99,profile.surface==='asphalt'?codes?paint:paint*quiet:rank>2?1:0]]
+        return [f*w,lift,tint,[f*w,w,along/pitch,open?0:ragged],[snow===undefined?halves[0]:1,halves[1],f&&!open&&o?o:99,profile.surface==='asphalt'?codes?paint:paint*quiet:rank>2?profile.surface==='gravel'&&snow!==undefined?2:1:0]]
       })
     })
     // Causeway: a pale concrete kerb and the raised path behind it, on the left of the way, level across mouths.
@@ -260,7 +250,7 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
     if(verge)for(const side of [-1,1]){
       const rim=(w:number)=>w+(side>0&&walk?.2+walk:0)
       if(layer==='gravel')strip(-.1,.6,row=>[-.5,shoulder+.16].map((o):Column=>
-        [side*(rim(row.w)+o),-.715,edge,[rim(row.w)+o,rim(row.w)+shoulder+.16,row.along,.22],none]))
+        [side*(rim(row.w)+o),-.715,edge,[rim(row.w)+o,rim(row.w)+shoulder+.16,row.along,.22],snow===undefined?none:wild]))
       if(layer==='verge')strip(-.2,.6,row=>[-.4,shoulder+.35,shoulder+.3+verge*.55,shoulder+.3+verge].map((o,j):Column=>{
         return [side*(rim(row.w)+o),[-.73,-.73,-.75,-.83][j],[1,1,1],[[0,0,.4,1][j],0,row.along,0],none]
       }))
@@ -315,12 +305,13 @@ export function sideRoads(scene:T.Scene,{maps:{asphalt:stone,'asphalt-n':relief,
   const wear=smoothstep(-.9,.5,noise.add(fine).add(marks.w.mul(1.6)).sub(.9))
   // In winter the ways are ploughed to packed snow, darker in the wheel tracks.
   // In autumn leaves gather along their edges.
-  const littered=smoothstep(1.5,.1,margin).mul(.75).add(.05),ploughed=(summer:T.Node<'vec3'>)=>mix(strewn(summer,littered),mix(vec3(.52,.54,.58),vec3(.3,.31,.33),track).mul(noise.mul(.15).add(fine.mul(.08)).add(1)),lying.mul(.85))
+  const littered=smoothstep(1.5,.1,margin).mul(.75).add(.05),ploughed=(summer:T.Node<'vec3'>,buried:T.Node<'float'>=float(0))=>mix(strewn(summer,littered),mix(mix(vec3(.52,.54,.58),vec3(.3,.31,.33),track).mul(noise.mul(.15).add(fine.mul(.08)).add(1)),white,buried),lying.mul(buried.mul(.13).add(.85)))
+  // Nor is what is loose always ploughed: the first of its marks says that the snow stays on it.
   const asphalt=material(ploughed(mix(mix(surface,vec3(.2,.17,.125),dust),vec3(.6,.585,.53),dash.max(line).mul(wear).clamp())),track.mul(-.06).add(.77),relief,1,.4)
   const stones=texture(loose,uv().mul(4.3)).rgb.div(vec3(.402,.381,.328)).mul(.1),bed=texture(packed,uv().mul(3.1)).rgb.div(vec3(.423,.366,.305)).mul(.118)
   const crown=smoothstep(.1,.5,across.add(noise.mul(.3))).oneMinus().mul(marks.w).mul(.45)
   const lanes=mix(stones,bed,track.mul(marks.w).mul(.8).add(noise.mul(.25)).clamp()).mul(tint).mul(broad.mul(.15).add(1))
-  const gravel=material(ploughed(mix(lanes,vec3(.085,.085,.035),crown)),float(.95),grit,4.3,.8,1)
+  const gravel=material(ploughed(mix(lanes,vec3(.085,.085,.035),crown),marks.x),float(.95),grit,4.3,.8,1)
   const wood=material(mix(texture(chips,uv().mul(5)).rgb.mul(2.6).mul(tint).mul(dim),white,lying.mul(.9)),float(1))
   const grass=texture(turf,uv().mul(1.35)).rgb.mul(blades).mul(broad.mul(.2).add(noise.mul(.12)).add(.86)).mul(vec3(.82,.95,.8)).mul(mix(vec3(1),vec3(1.2,.95,.75),turning)).mul(dim)
   const verges=new T.MeshStandardNodeMaterial({roughness:1,side:T.DoubleSide})

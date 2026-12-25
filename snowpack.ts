@@ -18,8 +18,8 @@ const N=32,ROOM=3,EDGE=1.3,TILES=2500,TRACKS=3000
 
 /** Lands with a snow of their own: each says how many metres lie at a place, or undefined where it isn't theirs. Roads, ice, walls and trunks thin it all the same. */
 export const lands:((x:number,z:number)=>number|undefined)[]=[]
-/** Where somebody shovels, `r` metres round a place or to each side of a walk from there to (u, w): placement.ts lists the yards and doorsteps, and whoever places signs, benches and people adds theirs before any snow is asked for. `left` is the share of the snow that stays. */
-export const shovelled:[x:number,z:number,r:number,u?:number,w?:number,left?:number][]=[]
+/** Where somebody shovels, `r` metres round a place or to each side of a walk from there to (u, w): placement.ts lists the yards and doorsteps, and whoever places signs, benches and people adds theirs before any snow is asked for. `left` is the share of the snow that stays, and what is `even` has straight edges, as wheels or a machine leave them. */
+export const shovelled:[x:number,z:number,r:number,u?:number,w?:number,left?:number,even?:boolean][]=[]
 // They by squares of BED metres, up to where the last of their slopes ends.
 const BED=16,SLOPE=1.4,ROUGH=1.2,beds=new Map<number,typeof shovelled>()
 let bedded=0
@@ -36,9 +36,9 @@ function left(x:number,z:number,coarse=0){
   if(!bed)return 1
   let share=1
   const rough=.9*wave(x/1.7,z/1.7)+.3*wave(x*1.7,z*1.7)
-  for(const [a,b,own,u=a,w=b,left=.12] of bed){
-    const dx=u-a,dz=w-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1))),r=Math.max(own,coarse*.7)
-    share=Math.min(share,left+(1-left)*smoothstep(r*.7,r+SLOPE,Math.hypot(x-a-t*dx,z-b-t*dz)+rough*Math.min(1,own/1.6)))
+  for(const [a,b,own,u=a,w=b,left=.12,even] of bed){
+    const dx=u-a,dz=w-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1))),r=Math.max(own,coarse*.7),d=Math.hypot(x-a-t*dx,z-b-t*dz)
+    share=Math.min(share,left+(1-left)*(even?smoothstep(r-.2,r+.5,d):smoothstep(r*.7,r+SLOPE,d+rough*Math.min(1,own/1.6))))
   }
   return share
 }

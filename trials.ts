@@ -20,7 +20,7 @@ function snapRoad(x:number,z:number){
   if(r.distance<2)return {x:r.x,z:r.z,angle:r.street.angle,half:r.street.half}
   let best=Infinity,gx=x,gz=z,angle=0,half=2.5
   for(const {kind,coords,profile} of roads){
-    if(kind==='cycleway'||kind==='footway')continue
+    if(['cycleway','footway','path','bridleway'].includes(kind))continue
     for(let i=1;i<coords.length;i++){
       const [a,b]=coords[i-1],[u,v]=coords[i],dx=u-a,dz=v-b,d=dx*dx+dz*dz
       if(!d)continue

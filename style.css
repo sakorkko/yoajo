@@ -221,8 +221,10 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
  #cards .panel{opacity:0;transform:translateY(1.6rem)}
 }
 #where{top:var(--t);left:50%;width:max-content;max-width:calc(100% - 4rem);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.8rem;pointer-events:none}
+#where>div{display:flex;gap:.8rem}
 #place{background:var(--glass);box-shadow:var(--shade);border-radius:2.4rem;padding:.4rem;pointer-events:auto}
 #place span{height:4rem;padding:0 2.2rem;border-radius:2rem;font-size:1.4rem}
+#fs{display:grid;place-items:center;width:4.8rem;border-radius:2.4rem;background:var(--glass);box-shadow:var(--shade);pointer-events:auto}#fs[aria-pressed=true]{color:var(--accent)}
 #description:empty{display:none}#description{padding:.5rem 1.4rem;border-radius:1.6rem;background:#1b1e2ab8;font-size:1.3rem;text-align:center}
 #description[data-i18n=closed]{color:#ffb0a3}
 #ride{top:var(--t);left:var(--l);width:var(--side);padding:.6rem 1rem 1rem;border-radius:var(--round);background:radial-gradient(70% 60% at 50% 40%,#ffffff24,transparent),var(--glass);box-shadow:var(--shade)}
@@ -259,7 +261,7 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 .tile input{position:absolute;opacity:0}.tile:has(:focus-visible){outline:.2rem solid white;outline-offset:.2rem}
 .tile:is([aria-pressed=true],:has(:checked)){background:var(--accent);color:var(--ink)}
 .tile:is(:disabled,:has(:disabled)){opacity:.4;cursor:default}
-#fs-hint{padding:1rem 1.4rem;border-radius:1.6rem;background:var(--soft)}#fs-hint b{color:var(--accent)}
+#fs-hint{padding:1rem 1.4rem;border-radius:1.6rem;background:var(--glass);pointer-events:auto;text-align:center}#fs-hint b{color:var(--accent)}
 #loudness{display:flex;gap:.8rem}
 #sound{flex:none;width:4.4rem;height:4.4rem;display:grid;place-items:center;border-radius:50%;color:var(--accent)}#sound[aria-pressed=false]{color:var(--dim)}
 #volume{flex:1;width:0;height:4.4rem;margin:0;appearance:none;border-radius:2.2rem;background:linear-gradient(90deg,var(--accent) calc(2.2rem + var(--at,.5)*(100% - 4.4rem)),var(--soft) 0);cursor:pointer;touch-action:none}

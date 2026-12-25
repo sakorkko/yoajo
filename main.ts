@@ -178,10 +178,12 @@ const canFullscreen=!iphone&&Boolean((fsDoc.fullscreenEnabled&&fsRoot.requestFul
 const isFullscreen=()=>Boolean(fsDoc.fullscreenElement||fsDoc.webkitFullscreenElement)
 const isStandalone=()=>standaloneQuery.matches||(navigator as {standalone?:boolean}).standalone===true
 function syncFs(){
-  // A browser closes the tab on Ctrl+W, the clutch and the gas, unless a full-screen page asks for the key.
-  if(isFullscreen())(navigator as {keyboard?:{lock?(keys:string[]):Promise<void>}}).keyboard?.lock?.(['KeyW']).catch(()=>{})
-  const hide=!touch&&!canFullscreen||isStandalone()||isFullscreen()
+  // A full-screen page may ask for keys that the browser takes otherwise: Ctrl+W, the clutch and the gas, closes the tab,
+  // and Escape, the menu, ends the full screen. Holding Escape still does.
+  if(isFullscreen())(navigator as {keyboard?:{lock?(keys:string[]):Promise<void>}}).keyboard?.lock?.(['KeyW','Escape']).catch(()=>{})
+  const hide=!isFullscreen()&&(!touch&&!canFullscreen||isStandalone())
   fsBtn.hidden=hide
+  fsBtn.setAttribute('aria-pressed',String(isFullscreen()))
   if(hide)fsHint.hidden=true
 }
 syncFs()

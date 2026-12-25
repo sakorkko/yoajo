@@ -3,8 +3,16 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.13'
+export const latest='2026-12-25.15'
 const updates:Update[]=[
+  {
+    fi:['25.12. Laavut ja nuotiot','Tervolan kuusi laavua ovat nyt pelissä, Kemijoen saaresta alueen itäreunaan. Jokaisella palaa nuotio kesät talvet, ja laavut näkyvät myös kartalla'],
+    en:['25 Dec: Lean-tos and campfires','Tervola’s six lean-tos are now in the game, from an island in the Kemijoki to the eastern edge of the map. A campfire burns at each one all year round, and the map shows where they are'],
+  },
+  {
+    fi:['25.12. Koko näyttö','Koko näytön painike on nyt valikon yläreunassa. Chromessa ja Edgessä Esc avaa valikon eikä enää poistu koko näytöstä. Poistu painamalla Esc pitkään tai samasta painikkeesta'],
+    en:['25 Dec: Full screen','The full-screen button is now at the top of the menu. In Chrome and Edge, Esc opens the menu and no longer leaves full screen. To leave, hold Esc or press the same button'],
+  },
   {
     fi:['25.12. Lunta Kemijoella','Kun Paljon lunta on päällä, Kemijoen jäällä on tuulen pieksemiä kinoksia. Aja yli täyttä vauhtia, niin kelkka lentää','Jäärata pysyy aurattuna'],
     en:['25 Dec: Snow on the Kemijoki','With lots of snow turned on, wind-blown drifts cover the ice of the Kemijoki. Ride across at full speed and they throw your sled into the air','The ice track stays ploughed'],

@@ -121,7 +121,9 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${{wi
 <dialog id="map">
   <canvas id="atlas" aria-label="Tervolan kartta pikasiirtoon" data-i18n-aria="map"></canvas>
   <div id="where">
-    <fieldset id="place" class="choice" aria-label="Paikka" data-i18n-aria="place"><label><input type="radio" name="place"><span>Tervola</span></label><label><input type="radio" name="place"><span>Pallas</span></label></fieldset>
+    <div><fieldset id="place" class="choice" aria-label="Paikka" data-i18n-aria="place"><label><input type="radio" name="place"><span>Tervola</span></label><label><input type="radio" name="place"><span>Pallas</span></label></fieldset>
+    <button id="fs" hidden title="Koko näyttö" aria-label="Koko näyttö" data-i18n-title="fullscreen" data-i18n-aria="fullscreen"><svg><use href="#i-full"/></svg></button></div>
+    <p id="fs-hint" hidden data-i18n="fsHint">Napauta <b>Jaa</b> → <b>Lisää Koti-valikkoon</b></p>
     <p id="description"></p>
   </div>
   <div id="sheet"><div id="cards">
@@ -162,9 +164,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${{wi
         <label id="guide" class="tile"><input type="checkbox"><svg><use href="#i-keys"/></svg><span data-i18n="guide">Näppäinohje (K)</span></label>
         <label id="rumble" class="tile" hidden><input type="checkbox"><svg><use href="#i-pad"/></svg><span data-i18n="rumble">Tärinä</span></label>
         <button id="tuning" class="tile"><svg><use href="#i-settings"/></svg><span data-i18n="tuning">Ajon säädöt (J)</span></button>
-        <button id="fs" class="tile" hidden><svg><use href="#i-full"/></svg><span data-i18n="fullscreen">Koko näyttö</span></button>
       </div>
-      <div id="fs-hint" hidden data-i18n="fsHint">Napauta <b>Jaa</b> → <b>Lisää Koti-valikkoon</b></div>
       <div id="loudness"><button id="sound" title="Äänet (V)" aria-label="Äänet" data-i18n-title="soundTitle" data-i18n-aria="sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9.500h3.500L12 5v14l-4.5-4.500H4z"/><path id="waves" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></button><input id="volume" type="range" min="0" max="1" step="0.05" aria-label="Äänenvoimakkuus" data-i18n-aria="volume"></div>
       <fieldset id="lang" class="row" aria-label="Kieli" data-i18n-aria="language"><span data-i18n="language">Kieli</span><span class="choice"><label><input type="radio" name="lang"><span>Suomi</span></label><label><input type="radio" name="lang"><span>English</span></label></span></fieldset>
     </section>

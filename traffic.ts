@@ -448,7 +448,7 @@ export function traffic(scene:T.Scene,coaches:T.Group[]){
           remaining=2.7
           if(!shout.muted){
             shout.currentTime=0
-            shout.volume=.74*level()
+            shout.volume=.3*level()
             shout.play().catch(()=>{})
           }
         }

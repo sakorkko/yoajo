@@ -249,6 +249,8 @@ await breathe()
 const deepSnow=addSnow(scene,floor)
 await breathe()
 const plants=addPlants(scene,trees,plantArt,floor.under,deepSnow.whole)
+// Nobody asks for them after this, and there are 200 000.
+trees.length=0
 await breathe()
 addKuksa(scene,floor.maps.grass_ground)
 await breathe()

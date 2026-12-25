@@ -31,7 +31,7 @@ export function grid(size:number){
   }
 }
 /** The same numbers in an array with twice the room. */
-export function grown<A extends Int32Array|Float64Array>(array:A){
+export function grown<A extends Int32Array|Float32Array|Float64Array>(array:A){
   const wide=new (array.constructor as new(length:number)=>A)(2*array.length)
   wide.set(array)
   return wide

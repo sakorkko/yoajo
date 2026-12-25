@@ -46,6 +46,7 @@ for(const building of town.buildings){
 const overTrack=({x,z,r}:{x:number,z:number,r:number})=>[[0,0],[.7,.7],[.7,-.7],[-.7,.7],[-.7,-.7]].some(([a,b])=>onRailway(x+a*r,z+b*r))
 // The strips begin inside the town's ground, whose trees know nothing of their roads, and their own know nothing of the yards.
 // Past where one can go all counts as solid, and the trees there hide the edge of the land.
+/** main.ts empties it once all is drawn that comes from it. */
 export const trees:Tree[]=[]
 for(const tree of [...loadTrees(),...stripTrees().filter(({x,z})=>!inYard(x,z)&&!inBelts(x,z)),...farmTrees,...kuurnaTrees()]){
   const {x,z,h}=tree
@@ -53,12 +54,18 @@ for(const tree of [...loadTrees(),...stripTrees().filter(({x,z})=>!inYard(x,z)&&
   await breathe()
 }
 // Trunks block; bushes stay drivable.
-const woods=new Map<number,Tree[]>()
-for(const tree of trees)if(tree.kind!=='bush'&&inside(tree.x,tree.z)){
-  const key=woodOf(tree.x,tree.z),list=woods.get(key)
-  if(list)list.push(tree);else woods.set(key,[tree])
+{
+  const woods=new Map<number,Tree[]>()
+  for(const tree of trees)if(tree.kind!=='bush'&&inside(tree.x,tree.z)){
+    const key=woodOf(tree.x,tree.z),list=woods.get(key)
+    if(list)list.push(tree);else woods.set(key,[tree])
+  }
+  // A place and a height for each, as the trees themselves go once they are drawn.
+  for(const wood of woods.values()){
+    const trunks=Float64Array.from(wood.flatMap(({x,z,h})=>[x,z,h]))
+    planted(wood[0].x,wood[0].z,()=>{for(let i=0;i<trunks.length;i+=3)obstacle(trunks[i],trunks[i+1],.46,.46,trunks[i+2])})
+  }
 }
-for(const wood of woods.values())planted(wood[0].x,wood[0].z,()=>{for(const {x,z,h} of wood)obstacle(x,z,.46,.46,h)})
 for(const solid of [...hedgeSolids,...churchSolids])obstacle(...solid)
 
 await breathe()

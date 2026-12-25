@@ -33,7 +33,7 @@ const boxed=(lines:number[][][])=>lines.map(line=>{
   const xs=line.map(p=>p[0]),zs=line.map(p=>p[1])
   return {line,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}
 })
-const streets=boxed([route,...town.roads.filter(([kind])=>!['cycleway','footway','path','track'].includes(kind)).map(([,,line])=>line)])
+const streets=boxed([route,...town.roads.filter(([kind])=>!['cycleway','footway','path','track','bridleway'].includes(kind)).map(([,,line])=>line)])
 const ploughed=[...streets,...boxed(town.parking.map(lot=>[...lot,lot[0]]))]
 
 // Whether a road or a path runs over a place.

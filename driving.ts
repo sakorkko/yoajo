@@ -13,6 +13,8 @@ export {coast,rides}
 
 export const network=new Path2D()
 export const mainRoad=new Path2D()
+/** The small ways without a name, and the footpaths and running tracks, for the maps. */
+export const lanes=new Path2D(),paths=new Path2D()
 type Segment={half:number,x:number,z:number,dx:number,dz:number,d:number,name:string,angle:number,
   // Old, patched asphalt, which is paler.
   worn:boolean,
@@ -21,25 +23,28 @@ type Segment={half:number,x:number,z:number,dx:number,dz:number,d:number,name:st
 const segments:Segment[]=[]
 // Where each line has got to: one unbroken line draws several times faster than as many loose pieces.
 const ends=new Map<Path2D,string>()
-function connect(x:number,z:number,u:number,v:number,name:string,{half,shoulder,verge,tint}:Profile,main=false){
+function connect(x:number,z:number,u:number,v:number,name:string,{half,shoulder,verge,tint}:Profile,path?:Path2D){
   const dx=u-x,dz=v-z,d=dx*dx+dz*dz
   if(!d||d>500**2)return
-  const path=main?mainRoad:network
-  if(ends.get(path)!==`${x},${z}`)path.moveTo(x,z)
-  path.lineTo(u,v);ends.set(path,`${u},${v}`)
+  if(path){
+    if(ends.get(path)!==`${x},${z}`)path.moveTo(x,z)
+    path.lineTo(u,v);ends.set(path,`${u},${v}`)
+  }
   segments.push({half,x,z,dx,dz,d,name,angle:Math.atan2(dx,-dz),worn:tint[0]>1.25,edge:half+shoulder+verge})
 }
 for(let s=routeStart;s<length+38;s+=3){
   const a=point(s),b=point(s+3)
-  connect(a.x,a.z,b.x,b.z,s<184?'Kurjentie':'Keskustie',section(s),true)
+  connect(a.x,a.z,b.x,b.z,s<184?'Kurjentie':'Keskustie',section(s),mainRoad)
 }
-connect(...town.bridge[0] as [number,number],...town.bridge[1] as [number,number],'Siltatie',causeway)
+connect(...town.bridge[0] as [number,number],...town.bridge[1] as [number,number],'Siltatie',causeway,network)
 for(const {kind,name,coords,profile} of roads){
+  const foot=profile.surface==='chips'||kind==='path',small=kind==='bridleway'||!name&&(kind==='service'||kind==='track')
+  if(foot||small)coords.forEach(([x,z],i)=>(foot?paths:lanes)[i?'lineTo':'moveTo'](x,z))
   // The roundabout's north legs lie under the route, which is connected already.
-  if(kind==='cycleway'||kind==='footway'||kind==='service'&&!name||name&&profile.rank>8)continue
-  for(let i=1;i<coords.length;i++)if(inside(...coords[i-1])&&inside(...coords[i]))connect(...coords[i-1],...coords[i],name||'Keskusta',profile)
+  if(foot||kind==='bridleway'||kind==='cycleway'||kind==='footway'||kind==='service'&&!name||name&&profile.rank>8)continue
+  for(let i=1;i<coords.length;i++)if(inside(...coords[i-1])&&inside(...coords[i]))connect(...coords[i-1],...coords[i],name||(kind==='track'?'':'Keskusta'),profile,small?undefined:network)
 }
-for(const {name,half,line} of fellRoads)for(let i=1;i<line.length;i++)connect(...line[i-1],...line[i],name,{...causeway,half})
+for(const {name,half,line} of fellRoads)for(let i=1;i<line.length;i++)connect(...line[i-1],...line[i],name,{...causeway,half},network)
 
 // The closest point can switch streets at any junction, regardless of heading.
 export function nearest(x:number,z:number){

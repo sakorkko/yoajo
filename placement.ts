@@ -27,7 +27,8 @@ import {onRailway,railwaySolids} from './railway.js'
 import {breathe} from './pace.js'
 import {duckSolid,fishermanSolids} from './river.js'
 import {shovelled} from './snowpack.js'
-import {cover,inside,obstacle,winterObstacle} from './surfaces.js'
+import {at,outlines} from './sideroads.js'
+import {cover,inside,obstacle,onWay,winterObstacle} from './surfaces.js'
 import {placeLamps,placeMailboxes,placePower,placeRails,shelterSolids,styles,underPowerLine} from './townProps.js'
 import town from './town.js'
 import {crossingPosts} from './train.js'
@@ -48,11 +49,13 @@ const overTrack=({x,z,r}:{x:number,z:number,r:number})=>[[0,0],[.7,.7],[.7,-.7],
 // Past where one can go all counts as solid, and the trees there hide the edge of the land.
 /** main.ts empties it once all is drawn that comes from it. */
 export const trees:Tree[]=[]
+// No trunk stands on a road, nor so near a forest track that a car would graze it.
+const onRoad=(x:number,z:number)=>[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].some(([a,b])=>onWay(x+a,z+b))
 // By a function, since what a module makes at its top while it waits is never let go.
 async function plant(some:Tree[]){
   for(const tree of some){
     const {x,z,h}=tree
-    if((h<3||!underPowerLine(x,z))&&(!inside(x,z)||(x<2690&&z>-2690?cover(x,z)!=='solid':!['solid','road'].includes(cover(x,z))))&&!overTrack(tree))trees.push(tree)
+    if((h<3||!underPowerLine(x,z))&&!onRoad(x,z)&&(!inside(x,z)||cover(x,z)!=='solid')&&!overTrack(tree))trees.push(tree)
     await breathe()
   }
 }
@@ -134,6 +137,12 @@ for(const {foot} of mailboxes)shovelled.push([foot.x,foot.z,1.8])
 for(const [x,z,w,d] of [...paljuSolids,...churchSolids,...shelterSolids,...speedCameraSolids,vanSolid(policeVan)])shovelled.push([x,z,Math.max(w,d)/2+1])
 for(const line of graveWalks)line.slice(1).forEach(([u,w],i)=>shovelled.push([line[i][0],line[i][1],1,u,w]))
 shovelled.push(...ways)
+// What no plough clears is driven, trodden or groomed: a track has two ruts in its snow.
+for(const {line:{profile:{half,snow,surface,rank}},rows} of outlines)if(snow!==undefined)for(let i=0;i+1<rows.length;i+=3){
+  const [a,b]=[rows[i],rows[Math.min(i+3,rows.length-1)]]
+  shovelled.push([a.x,a.z,half,b.x,b.z,snow,surface==='chips'||rank>1])
+  if(rank===2.5)for(const o of [-.78,.78])shovelled.push([...at(a,o),.32,...at(b,o),snow*.4,true])
+}
 for(const building of town.buildings){
   const [,name,[[x,z],[u,v]]]=building,model=modelAt.get(name),l=Math.hypot(u-x,v-z),sin=(x-u)/l,cos=(z-v)/l
   if(!model)continue

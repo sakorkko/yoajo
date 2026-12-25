@@ -7,7 +7,7 @@ import { autumn, passSeason, rime, season as picked, snow, winter } from './seas
 import { filming, onward, wind as windOn } from './timelapse.js'
 import { airlight } from './lights.js'
 import { fineness } from './phone.js'
-import { air, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, sea, snowing, wet, wind as blow } from './weather.js'
+import { air, blown, flash, flashWay, gloom, mist as haze, noiseAt, rain, sea, snowing, wet, wind as blow, indoors } from './weather.js'
 
 // What each season's weather goes through. Clear skies are listed twice in summer, to come round twice as often.
 const COLD = ['clear', 'snow', 'blizzard', 'fog'] as const, WARM = ['clear', 'breeze', 'clear', 'rain', 'storm', 'mist'] as const
@@ -358,7 +358,7 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   const away = length(beside)
   const light = airlight(flakeAt)
   flakes.colorNode = light
-  flakes.opacityNode = smoothstep(.5, .08, length(uv().sub(.5))).mul(snowAlpha).mul(grain.div(grain.add(long)).pow(.6)).mul(smoothstep(.5, 2.4, away)).mul(smoothstep(27, 20, away)).mul(light.g.mul(5).min(1))
+  flakes.opacityNode = smoothstep(.5, .08, length(uv().sub(.5))).mul(snowAlpha).mul(grain.div(grain.add(long)).pow(.6)).mul(smoothstep(mix(.5, 1.3, indoors), 2.4, away)).mul(smoothstep(27, 20, away)).mul(light.g.mul(5).min(1))
   const snowfall = new T.Sprite(flakes)
   snowfall.count = MAX_FLAKES
   snowfall.frustumCulled = false

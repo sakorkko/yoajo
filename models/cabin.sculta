@@ -1,0 +1,15 @@
+# What the cabin of a car from the town gets once somebody drives it (parkedCar.ts): a finer wheel, and what only the driver sees. Origin at
+# the middle of the steering wheel, 360 mm to the left of the car's middle, so that it fits them all. Millimetres, front towards +Y.
+units("mm")
+def dark(m) = m | mat("cavity", color=(.012, .013, .016), roughness=.92)
+def soft(m) = m | mat("dashtop", color=(.045, .047, .052), roughness=.85) | smooth(40)
+def silvery(m) = m | mat("satin", color=(.42, .43, .44), metallic=.8, roughness=.34)
+def block(sx, sy, sz, r) = box(sx, sy, sz) | bevel(sharp, r, 3)
+def vent(x, z) = dark(box(96, 10, 44) | bevel(vertical, 4, 1) | move(x, 66, z)) | add(soft(union([box(88, 8, 3, at=(x, 62, z - 15 + 10 * i)) for i in range(4)])))
+steering = soft(torus(182, 15, segs=56, rings=12) | add(block(170, 116, 42, 18)) | add(box(340, 42, 14) | bevel(sharp, 5, 1)) | add(box(46, 170, 14, at=(0, -90, 0)) | bevel(sharp, 5, 1))) | rot(66, 0, 0) | group("steering", pivot=(0, 0, 0))
+hood = soft(block(390, 200, 146, 34) | move(0, 207, 82) | cut(box(316, 60, 114, at=(0, 115, 82))) | add(cyl(34, 220, segs=16) | rot(66, 0, 0) | move(0, 108, -46)))
+stack = soft(block(262, 90, 250, 16) | move(360, 112, -52))
+vents = vent(306, 34) | add(vent(414, 34))
+radio = dark(box(190, 8, 54, at=(360, 65, -30))) | add(dark(cyl(18, 16, axis=y, segs=20, at=[(292, 62, -98), (360, 62, -98), (428, 62, -98)]))) | add(silvery(box(3, 4, 14, at=[(292, 53, -91), (360, 53, -91), (428, 53, -91)]) | add(cyl(8, 10, axis=y, segs=16, at=[(278, 60, -30), (442, 60, -30)]))))
+display = box(74, 4, 16, at=(360, 60, -22)) | mat("display", color=(.02, .05, .04), roughness=.3, emissive=(.03, .16, .11))
+mirror = soft(block(236, 40, 62, 14) | move(360, -100, 500)) | add(box(220, 4, 48, at=(360, -121, 500)) | mat("darkmirror", color=(.3, .31, .32), metallic=1, roughness=.06))

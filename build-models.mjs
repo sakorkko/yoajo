@@ -51,8 +51,8 @@ async function build(file) {
     run.child.stdin.end(sources.map(f => fs.readFileSync(f, 'utf8')).join('\n'))
     await run
     const doc = await io.read(tmp)
-    // Player cars keep their node hierarchy so car.ts can pivot and turn the wheel_* groups.
-    const hasWheels = doc.getRoot().listNodes().some(n => n.getName().startsWith('wheel_'))
+    // Player cars and cabins keep their node hierarchy so that their wheel_* groups and steering wheels can turn.
+    const hasWheels = doc.getRoot().listNodes().some(n => /^(wheel_|steering$)/.test(n.getName()))
     const steps = hasWheels
       ? [dedup(), weld(), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }), meshopt({ encoder: MeshoptEncoder, level: 'high' })]
       : [dedup(), flatten(), join(), weld(), quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }), meshopt({ encoder: MeshoptEncoder, level: 'high' })]

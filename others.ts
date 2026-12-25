@@ -58,12 +58,12 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
   const car=async(kind:'r32'|'w124'|'felicia',brakes:T.Material,breaks:boolean)=>createCar(kind,await copy(kind),brakes,breaks)
   const copy=async(name:ModelName)=>(await loadCar(name)).clone() as T.Group
   const sled=(name:SledName,paint?:number)=>async(brakes:T.Material,breaks:boolean)=>createSled(name,await copy(name),brakes,paint,breaks),workSled=sled('parked-snowmobile',0xffffff)
-  const parked=(name:CarName)=>async(brakes:T.Material)=>createParkedCar(name,await copy(name),0xffffff,brakes)
+  const parked=(name:CarName)=>async(brakes:T.Material)=>createParkedCar(name,await copy(name),0xffffff,brakes,await copy('cabin'))
   // With `breaks` a car or a sled is in parts, which cost more to draw, so it is only once it has been hit.
   const build:Record<RideName,(brakes:T.Material,breaks:boolean)=>Promise<RideModel>>={
     coupe:(...own)=>car('r32',...own),w124:(...own)=>car('w124',...own),felicia:(...own)=>car('felicia',...own),
     trike:async()=>createTrike(),heli:async()=>createHeli(),potkuri:async()=>createPotkuri(models),
-    bus:async brakes=>{const bus=playableBus(coaches,brakes);return {...bus,setPaint:color=>bus.livery(color===1)}},
+    bus:async brakes=>{const bus=playableBus(coaches,brakes,await copy('bus-cab'));return {...bus,setPaint:color=>bus.livery(color===1)}},
     skidoo:sled('skidoo'),lynx:sled('lynx'),'parked-snowmobile':workSled,worksled:workSled,
     tractor:async brakes=>createTractor(await copy('tractor'),brakes),
     'parked-car':parked('parked-car'),'car-estate':parked('car-estate'),'car-saloon':parked('car-saloon'),'car-suv':parked('car-suv'),'car-van':parked('car-van'),'car-pickup':parked('car-pickup'),

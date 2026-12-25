@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu'
 import { abs, materialEmissive, mix, normalView, positionGeometry, positionViewDirection, positionWorld, reflectVector, sin, smoothstep, time, uniform, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { createDriver, type Seat } from './driver.js'
+import { fitCabin, type Panel } from './cabin.js'
+import { createDriver, type Point, type Seat } from './driver.js'
 import { createEggs } from './basketModel.js'
-import { cabin, createWreck, pieces, scratched } from './crash.js'
+import { cabin as hull, createWreck, pieces, scratched } from './crash.js'
 import { damaged } from './damage.js'
 import { batchTree } from './models.js'
 import { ownPlate } from './plate.js'
@@ -53,10 +54,19 @@ function batchMeshes(group: THREE.Group) {
 // pivot at the hubs. Plates sit on each model's rear recess, in glb space.
 const plates = { r32: [0, .484, 2.242], w124: [0, .728, 2.482], felicia: [0, .706, 1.856] } as const
 const frontPlates = { r32: undefined, w124: [0, .428, -2.17], felicia: [0, .428, -1.992] } as const
-const seats: Record<keyof typeof plates, Seat> = {
-  r32: { hips: [.345, .46, -.08], wheel: [.375, .85, -.165] },
-  w124: { hips: [-.37, .5, .06], wheel: [-.37, .88, -.3] },
-  felicia: { hips: [-.335, .5, -.06], wheel: [-.335, .85, -.42] },
+const seats: Record<keyof typeof plates, Seat & { eye: Point }> = {
+  r32: { hips: [.345, .46, .06], wheel: [.375, .85, -.215], eye: [.365, 1.12, .1] },
+  w124: { hips: [-.37, .5, .06], wheel: [-.37, .88, -.3], eye: [-.37, 1.15, .05] },
+  felicia: { hips: [-.335, .5, -.06], wheel: [-.335, .85, -.42], eye: [-.335, 1.14, -.07] },
+}
+// White figures on the coupe's two large dials, the Mercedes with its speed in the middle, and the plain green-lit ones of the Felicia.
+const panels: Record<keyof typeof plates, Panel> = {
+  r32: { at: [.375, .895, -.352], tilt: .2, size: [.29, .135], ink: '#f2f2ee', glow: '#ff9a4a', needle: '#ff5a1c',
+    speed: { at: [.062, .004], r: .056, to: 280, step: 40, text: 'km/h' }, revs: { at: [-.062, .004], r: .056, to: 10, step: 1, full: .8, red: 8, text: 'x1000' }, small: [[-.133, -.03, .017, 'CH', .5], [.133, -.03, .017, 'EF', .7]] },
+  w124: { at: [-.37, .945, -.392], tilt: .2, size: [.35, .12], ink: '#f4f1e6', glow: '#ffc27a', needle: '#ff8a2a',
+    speed: { at: [0, 0], r: .056, to: 240, step: 40, text: 'km/h' }, revs: { at: [.113, 0], r: .047, to: 6, step: 1, full: .85, red: 5, text: 'x1000' }, small: [[-.113, .022, .024, 'CH', .5], [-.113, -.034, .024, 'EF', .8]] },
+  felicia: { at: [-.335, .92, -.496], tilt: .3, size: [.32, .11], face: '#101214', ink: '#e8efe9', glow: '#7dff9a', needle: '#ff4a2a',
+    speed: { at: [.07, 0], r: .05, to: 180, step: 20, text: 'km/h' }, revs: { at: [-.07, 0], r: .05, to: 7, step: 1, full: .86, red: 6, text: 'x1000' }, small: [[0, .024, .02, 'CH', .5], [0, -.034, .02, 'EF', .45]] },
 }
 const tin = new THREE.MeshStandardMaterial({ color: '#8d9298', metalness: .6, roughness: .4 })
 const lit = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color, toneMapped: false })
@@ -108,8 +118,13 @@ const plume = new THREE.ConeGeometry(1, 1, 20, 8, true).rotateX(Math.PI / 2).tra
 export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?: THREE.Material, breaks = !lamps): RideModel {
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)
-  const { group: seated, phone, passenger, update } = createDriver(group, seats[model])
-  const breakable = breaks ? damaged[model] : undefined, own = lamps && (breaks ? scratched(paint) : paint.clone()), skin = own ?? coat, materials = { ...swaps, paint: skin, taillight: lamps ?? brakes }
+  const { group: seated, phone, passenger, headless, update } = createDriver(group, seats[model])
+  const breakable = breaks ? damaged[model] : undefined, own = lamps && (breaks ? scratched(paint) : paint.clone()), skin = own ?? coat, windows: THREE.Material[] = [], materials: Record<string, THREE.Material> = { ...swaps, paint: skin, taillight: lamps ?? brakes }
+  // Its windows are its own, since they clear for whoever sits inside.
+  group.traverse(o => {
+    const { material } = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>
+    if ((material?.name === 'tint' || material?.name === 'laminated') && !materials[material.name]) windows.push(materials[material.name] = material.clone())
+  })
   const parts = pieces(group, breakable ?? {}, materials)
   batchTree(group, materials, new Set([...wheels, seated, ...[...parts.values()].map(part => part.group)]))
   for (const wheel of wheels) {
@@ -159,9 +174,10 @@ export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?
     group.add(mesh)
     return mesh
   })
-  const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], skin, cabin(breakable, seats[model].hips[0])), film = bonnetOrChase()
+  const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], skin, hull(breakable, seats[model].hips[0])), film = bonnetOrChase()
+  const cabin = fitCabin(group, seats[model].eye, panels[model], { headless }, windows)
   return {
-    group, phone, passenger, setPaint: own ? color => dye(own, color) : setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair, broken: wreck?.broken, blows: wreck?.blows, take: wreck?.take, lit: wreck?.lit,
+    group, cabin: true, phone, passenger, setPaint: own ? color => dye(own, color) : setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair, broken: wreck?.broken, blows: wreck?.blows, take: wreck?.take, lit: wreck?.lit,
     setPlate(text) {
       face.map!.dispose()
       face.map = numberPlate(text)
@@ -172,13 +188,14 @@ export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?
       for (const mesh of flames) mesh.visible = !own && burning.value > .02
       turnWheels(wheels, v, frame, wheels[0].position.y)
       update(v.steer, frame.mounted)
+      cabin.update(v, frame)
       wheelie(group, wheels[2].position, liftOf(v) * .215)
       group.rotation.z = 0
       v.broken = !!wreck?.update(v, frame.dt)
       wipe?.(frame.dt, frame.mounted)
     },
     camera(camera, v, view) {
-      film(camera, v, view)
+      ;(view.mode === 3 && !view.tuning ? cabin.camera : film)(camera, v, view)
       wreck?.jolt(camera)
     },
   }

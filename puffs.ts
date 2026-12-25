@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
-import { float, instancedBufferAttribute, uniform } from 'three/tsl'
+import { cameraPosition, float, instancedBufferAttribute, length, mix, smoothstep, uniform } from 'three/tsl'
+import { indoors } from './weather.js'
 
 type Look = Record<'position' | 'color', T.Node<'vec3'>> & Record<'scale' | 'opacity', T.Node<'float'>>
 type Puff = { spawn: T.Node<'vec3'>; velocity: T.Node<'vec3'>; meta: T.Node<'vec4'>; age: T.Node<'float'>; t: T.Node<'float'> }
@@ -47,7 +48,7 @@ export function puffs(scene: T.Object3D, count: number, look: (puff: Puff) => Lo
   mat.positionNode = position
   mat.scaleNode = scale.mul(alive)
   mat.colorNode = color
-  mat.opacityNode = opacity.mul(alive)
+  mat.opacityNode = opacity.mul(alive).mul(mix(1, smoothstep(.9, 1.6, length(position.sub(cameraPosition))), indoors))
 
   const mesh = new T.Sprite(mat)
   mesh.count = count

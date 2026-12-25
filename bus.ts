@@ -1,6 +1,9 @@
 import * as T from 'three/webgpu'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {fitCabin} from './cabin.js'
+import {createDriver} from './driver.js'
+import {batchTree} from './models.js'
 import {chase,followWheels,liftOf,turnWheels,tyres,type RideModel} from './rideModel.js'
 import {paint} from './stage.js'
 import {createWipers,fitWipers,screens} from './wipers.js'
@@ -114,15 +117,15 @@ export function coach(logo:HTMLImageElement,green:boolean){
   return bus
 }
 
-// Share coach geometry and lettering with traffic, keeping the player lights independent.
-export function playableBus(coaches:T.Group[],brakes:T.Material):RideModel&{livery(green:boolean):void}{
+// Share coach geometry and lettering with traffic, keeping the player lights independent. `cab` is a copy of models/bus-cab.sculta.
+export function playableBus(coaches:T.Group[],brakes:T.Material,cab:T.Group):RideModel&{livery(green:boolean):void}{
   const group=new T.Group()
   const body=coaches[0].clone()
   group.add(body)
   const wheels=body.children.filter(m=>m.name==='wheel').sort((a,b)=>a.position.z-b.position.z)
   // Its own wipers take the place of those that all coaches in the traffic share.
   body.getObjectByName('wipers')!.visible=false
-  const wipe=fitWipers(body,screens.bus,new T.PlaneGeometry(2.3,.9).rotateY(Math.PI).translate(0,2.6,-6.002))
+  const wipe=fitWipers(body,screens.bus,mergeGeometries([Math.PI,0].map(turn=>new T.PlaneGeometry(2.3,.9).rotateY(turn).translate(0,2.6,-6.002))))
   const struts:T.Mesh[]=[]
   const head=new T.MeshBasicMaterial({color:0xffffed,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-8})
   for(const s of [-1,1]){
@@ -138,6 +141,10 @@ export function playableBus(coaches:T.Group[],brakes:T.Material):RideModel&{live
     struts.push(strut)
     body.add(lamp,lamp.target,lens,tail,strut)
   }
+  const driver=createDriver(cab,{hips:[-.7,1.82,-4.9],wheel:[-.7,2.13,-5.33]})
+  batchTree(cab,{},new Set([driver.group]));body.add(cab)
+  const cabin=fitCabin(body,[-.7,2.43,-4.82],{at:[-.7,2.162,-5.432],tilt:.2,size:[.42,.128],ink:'#f2f2ee',glow:'#ffb45e',needle:'#ff5a2a',
+    speed:{at:[.075,0],r:.058,to:120,step:20,text:'km/h'},revs:{at:[-.075,0],r:.058,to:30,step:5,full:.8,red:25,text:'x100'},small:[[-.175,.026,.024,'08',.7],[-.175,-.034,.024,'08',.65],[.175,.026,.024,'CH',.5],[.175,-.034,.024,'EF',.75]]},driver,[],[cab])
   function livery(green:boolean){
     const source=coaches[Number(green)]
     source.children.forEach((m,i)=>{(body.children[i] as T.Mesh).material=(m as T.Mesh).material})
@@ -161,13 +168,15 @@ export function playableBus(coaches:T.Group[],brakes:T.Material):RideModel&{live
     })
   }
   return {
-    group,livery,contacts:tyres(wheels,.3),
+    group,livery,cabin:true,contacts:tyres(wheels,.3),
     animate(v,frame){
       turnWheels(wheels,v,frame,.52)
       wheelie(liftOf(v))
       wipe(frame.dt,frame.mounted)
+      driver.update(v.steer,frame.mounted);cabin.update(v,frame)
     },
     camera(camera,v,view){
+      if(view.mode===3&&!view.tuning)return cabin.camera(camera,v,view)
       const {tuning,mode}=view,hood=!tuning&&mode===2,lift=liftOf(v)
       const back=hood?-6.24:(tuning?15:mode?20:14)+Math.max(0,1-camera.aspect)*10
       const height=hood?2.54+lift*6:tuning?3.5:mode?8:4.85

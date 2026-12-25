@@ -19,7 +19,7 @@ export const TILE=2048
 const BANK=1024*fineness
 const ROWS=[[3,8],[1,8],[-1,8],[-2,5],[-2,2],[-2,4],[-2,6],[3,6],[4,5],[4,5]],TOP=-5
 const CLOUDS=[24000,7000,2400]
-const load=async(name:string)=>createImageBitmap(await (await fetch(`./space/${name}.avif`)).blob())
+const load=async(name:string,size?:ImageBitmapOptions)=>createImageBitmap(await (await fetch(`./space/${name}.avif`)).blob(),size)
 /** The detail of the i-th square from the west and the j-th from the north, counted from the world's middle, if there is one. */
 export const tile=(i:number,j:number)=>{const row=ROWS[j-TOP];return row&&i>=row[0]&&i<=row[1]?load(`${i}_${j}`):undefined}
 // The picture gives way to the game's own land between these heights: in the town from high up, and along the roads
@@ -120,7 +120,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   }
   async function paint(set:typeof sets[number],look:string){
     const of=season,high=set.list===FELL
-    const images=await Promise.all(set.list.map((_,n)=>load(high?`fell-${n?'near':'far'}`:`${of}-${time==='night'?'night':'day'}-${n}`)))
+    const images=await Promise.all(set.list.map(([px],n)=>load(high?`fell-${n?'near':'far'}`:`${of}-${time==='night'?'night':'day'}-${n}`,{resizeWidth:px,resizeHeight:px,resizeQuality:'high'})))
     if(look!==set.aimed)return
     for(const [n,[px,x,z,w]] of set.list.entries()){
       const el=set.squares[n],c=el.getContext('2d')!

@@ -1,3 +1,5 @@
+import {release} from './phone.js'
+
 /**
  * Finds what lies near a place, by squares of `size` metres. It holds numbers, such as places in a list, and gives those of a square in the order they came:
  * `for(let end=cells.at(x,z),k=cells.next(0,end);k;k=cells.next(k,end))cells.id(k)`.
@@ -30,11 +32,28 @@ export function grid(size:number){
     id:(k:number)=>links[2*k],
   }
 }
+type Numbers=Int8Array|Uint8Array|Int32Array|Uint32Array|Float32Array|Float64Array
 /** The same numbers in an array with twice the room. */
-export function grown<A extends Int32Array|Float32Array|Float64Array>(array:A){
+export function grown<A extends Numbers>(array:A){
   const wide=new (array.constructor as new(length:number)=>A)(2*array.length)
   wide.set(array)
   return wide
+}
+/** A list to push numbers to until `take` gives them all in an array of their own, which `kind` starts. A plain array takes up to eight times the room, for as long as anything knows it. */
+export function column<A extends Numbers>(kind:new(length:number)=>A){
+  let array=new kind(256),length=0
+  return {
+    get length(){return length},
+    push(...numbers:number[]){
+      while(length+numbers.length>array.length){const old=array;array=grown(old);release(old)}
+      for(let i=0;i<numbers.length;i++)array[length++]=numbers[i]
+    },
+    take(){
+      const all=array.slice(0,length) as A
+      release(array)
+      return all
+    },
+  }
 }
 
 /** The corners of all the lines that are kept for good, x and z by turns. Read it anew after each `keep`. */

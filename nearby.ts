@@ -102,6 +102,28 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
     finish(plot,step.value)
     plot.parent.add(...step.value)
   }
+  // What holds nothing but such meshes goes with the last of them and comes back with the first: `n` says how many it has now. Hundreds of buildings
+  // far off would else be walked for every picture.
+  const frames=new Map<T.Object3D,{parent:T.Object3D,n:number}>(),known=new Set<T.Object3D>(still.map(s=>s.mesh))
+  function frame(o:T.Object3D):boolean{
+    // The far level of a LOD is empty.
+    const inside=o instanceof T.LOD?o.children.filter(c=>c.children.length||c instanceof T.Mesh):o.children,bare=inside.map(frame).every(Boolean)
+    if(known.has(o))return true
+    if(!bare||!inside.length||o.matrixAutoUpdate||o instanceof T.Mesh||o instanceof T.Light||o instanceof T.Sprite)return false
+    frames.set(o,{parent:o.parent!,n:inside.length})
+    return true
+  }
+  for(const o of scene.children)frame(o)
+  const attach=(o:T.Object3D,parent:T.Object3D)=>{
+    const f=frames.get(parent)
+    if(f&&!f.n++)attach(parent,f.parent)
+    parent.add(o)
+  }
+  const detach=(o:T.Object3D,parent:T.Object3D)=>{
+    const f=frames.get(parent)
+    parent.remove(o)
+    if(f&&!--f.n)detach(parent,f.parent)
+  }
   skipHidden(scene)
   // What is still to be built, what of it is near, the nearest first, and those that were begun.
   let queue:Plot[]=[]
@@ -121,7 +143,8 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
     const now=performance.now()
     pace*=T.MathUtils.clamp((now-last)*.06,1,2);last=now
     const most=1.5e6*pace
-    for(const a of twice)if(uploaded(a)){const {array}=a;a.array=array.slice(0,0);release(array);twice.delete(a)}
+    // They go to the GPU when a mesh is first drawn.
+    if(fresh.length)for(const a of twice)if(uploaded(a)){const {array}=a;a.array=array.slice(0,0);release(array);twice.delete(a)}
     for(const mesh of fresh)mesh.frustumCulled=true
     fresh=[]
     const away=(s:{x:number,z:number,r:number})=>Math.hypot(s.x-x,s.z-z)-s.r,moved=Math.hypot(eye.x-x,eye.z-z)>=slack||reach!==distance()
@@ -141,7 +164,7 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
     }
     if(moved||built){
       const near=still.filter(s=>away(s)<reach+slack),wanted=new Set(near)
-      for(const s of still)if(s.mesh.parent&&!wanted.has(s))s.parent.remove(s.mesh)
+      for(const s of still)if(s.mesh.parent&&!wanted.has(s))detach(s.mesh,s.parent)
       // The ground is what casts no shadow.
       waiting=near.filter(s=>!s.mesh.parent).sort((a,b)=>+a.mesh.castShadow-+b.mesh.castShadow||away(a)-away(b))
     }
@@ -149,7 +172,7 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
     for(let load=0;n<waiting.length&&load<most;n++){
       const {mesh,parent}=waiting[n]
       load+=weight(mesh)
-      parent.add(mesh);mesh.frustumCulled=false;fresh.push(mesh)
+      attach(mesh,parent);mesh.frustumCulled=false;fresh.push(mesh)
     }
     waiting.splice(0,n)
     return !queue.length&&!waiting.length

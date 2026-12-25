@@ -443,7 +443,6 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
     drawnIn = toward(drawnIn, { near: .0075, short: .0065, full: 0 }[graphics.view], .00005)
     // The light goes on casting shadows, unseen: one that casts none would recompile every material.
     sun.shadow.intensity = toward(sun.shadow.intensity, +(graphics.shadows === 'on'), .03)
-    sun.shadow.autoUpdate = sun.shadow.intensity > 0
     fog.density = onFell(x, z) ? now.open : Math.max(drawnIn, T.MathUtils.lerp(now.fog, Math.min(now.fog, .003), .8 * T.MathUtils.smoothstep(y, 50, 140)))
     sea.value = now.sea
     // One light is moon and sun. It is dark while neither is up.
@@ -460,6 +459,8 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
       sun.shadow.camera.updateProjectionMatrix()
     }
     sunlight.value.copy(lamp.moon).multiplyScalar(lamp.sunI * up)
+    // The nights' moon gives no light, so there is nothing for shadows to take away.
+    sun.shadow.autoUpdate = sun.shadow.intensity > 0 && lamp.sunI * up > 0
     // Only separate clouds cast shadows one can tell apart.
     dapple.value = .72 * (1 - snow.value) * k * T.MathUtils.smoothstep(now.pile, .1, .5) * (1 - T.MathUtils.smoothstep(now.pile, .55, .85))
     fill.color.copy(now.sky)

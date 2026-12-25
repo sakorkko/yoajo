@@ -457,6 +457,8 @@ const backend=renderer.backend as typeof renderer.backend&Making,makeNow=backend
 async function drawAhead(progress?:(share:number)=>void){
   const made:Promise<void>[]=[],make=backend.createRenderPipeline
   backend.createRenderPipeline=o=>makeNow(o,made)
+  // At night the shadows would be left out.
+  sky.sun.shadow.needsUpdate=true
   picture.draw()
   backend.createRenderPipeline=make
   let n=0
@@ -1808,6 +1810,7 @@ await loaded('drawing')
 await within(5000,'uploads',pipelines.drawn())
 await within(15000,'shadows',drawAhead(share=>reached(share*.5)))
 await within(5000,'first picture',pipelines.drawn())
+sky.sun.shadow.needsUpdate=true
 picture.draw()
 await within(5000,'second picture',pipelines.drawn())
 reached(.7)

@@ -1,4 +1,5 @@
 import town from './town.js'
+import {grid} from './cells.js'
 import {lines,lots} from './roads.js'
 import roadside from './roadside.json' with {type:'json'}
 import {spans,stripAltitude} from './strips.js'
@@ -9,19 +10,18 @@ import {spans,stripAltitude} from './strips.js'
 // Where a bank starts and ends, in metres out from the hard edge.
 const TOP=.3,END=5.3
 const smoothstep=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
-type Seg={x:number,z:number,dx:number,dz:number,d:number,r:number}
-const size=16
-function grid<S extends Seg>(){
-  const cells=new Map<number,S[]>()
+type Seg={x:number,z:number,dx:number,dz:number,d:number,r:number,line:number}
+function stretches(){
+  const cells=grid(16),all:Seg[]=[]
   return {
-    add(s:S,reach:number){
+    add(s:Seg,reach:number){
       const r=s.r+reach
-      for(let i=Math.floor((Math.min(s.x,s.x+s.dx)-r)/size);i<=(Math.max(s.x,s.x+s.dx)+r)/size;i++)for(let j=Math.floor((Math.min(s.z,s.z+s.dz)-r)/size);j<=(Math.max(s.z,s.z+s.dz)+r)/size;j++){
-        const key=i*4096+j,list=cells.get(key)
-        if(list)list.push(s);else cells.set(key,[s])
-      }
+      cells.add(all.push(s)-1,Math.min(s.x,s.x+s.dx)-r,Math.min(s.z,s.z+s.dz)-r,Math.max(s.x,s.x+s.dx)+r,Math.max(s.z,s.z+s.dz)+r)
     },
-    at:(x:number,z:number)=>cells.get(Math.floor(x/size)*4096+Math.floor(z/size)),
+    some(x:number,z:number,is:(s:Seg)=>boolean){
+      for(let end=cells.at(x,z),k=cells.next(0,end);k;k=cells.next(k,end))if(is(all[cells.id(k)]))return true
+      return false
+    },
   }
 }
 const distance=({x,z,dx,dz,d}:Seg,px:number,pz:number)=>{
@@ -30,7 +30,7 @@ const distance=({x,z,dx,dz,d}:Seg,px:number,pz:number)=>{
 }
 
 // All that a ditch stops for, as segments with the room they need to each side; a polygon's inside is never reached without crossing its edge.
-const taken=grid<Seg&{line:number}>()
+const taken=stretches()
 function take(coords:readonly (readonly number[])[],r:number,line=-1,closed=false){
   for(let i=closed?0:1;i<coords.length;i++){
     const [x,z]=coords[(i||coords.length)-1],[u,v]=coords[i]
@@ -46,9 +46,9 @@ for(const {x,z,ux,uz,half} of spans)take([[x-ux*(half+8),z-uz*(half+8)],[x+ux*(h
 // Ossauksentie has none on its embankments, where the guard rails are, nor by the dam.
 for(const [road,x,z,u,w] of roadside.rails as [string,number,number,number,number][])if(road==='Ossauksentie')take([[x,z],[u,w]],14)
 take([[16420,-8171.5],[16062,-8230]],14);take([[15638,-8074],[15419,-8030],[15198,-8035]],14)
-const free=(x:number,z:number,line:number)=>!taken.at(x,z)?.some(s=>s.line!==line&&distance(s,x,z)<s.r)
+const free=(x:number,z:number,line:number)=>!taken.some(x,z,s=>s.line!==line&&distance(s,x,z)<s.r)
 
-const dug=grid<Seg&{line:number}>()
+const dug=stretches()
 for(const {id,coords,profile:{half,shoulder,ditch}} of lines)if(ditch)for(let i=1;i<coords.length;i++){
   const [x,z]=coords[i-1],[u,v]=coords[i]
   dug.add({x,z,dx:u-x,dz:v-z,d:(u-x)**2+(v-z)**2,r:half+shoulder,line:id},END)
@@ -78,6 +78,6 @@ export function cutting(x:number,z:number){
   return 0
 }
 /** Whether a point is on a ditch's bank, past the shoulder's edge, where nobody mows. */
-export const ditch=(x:number,z:number)=>!!dug.at(x,z)?.some(s=>{const o=distance(s,x,z)-s.r;return o>TOP&&o<END&&free(x,z,s.line)})
+export const ditch=(x:number,z:number)=>dug.some(x,z,s=>{const o=distance(s,x,z)-s.r;return o>TOP&&o<END&&free(x,z,s.line)})
 /** Whether a ditch passes within a few metres of a point. */
-export const nearDitch=(x:number,z:number)=>!!dug.at(x,z)?.some(s=>distance(s,x,z)<s.r+END+3)
+export const nearDitch=(x:number,z:number)=>dug.some(x,z,s=>distance(s,x,z)<s.r+END+3)

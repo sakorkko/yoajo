@@ -1,3 +1,5 @@
+import {corners,grid,grown,keep,type Line} from './cells.js'
+
 type Position={x:number,z:number}
 /** `tall` is the height of what is met and `pole` whether it is thin. `disc` is the one of a vehicle's discs that met it. */
 export type Hit={nx:number,nz:number,depth:number,wall?:boolean,tall?:number,pole?:boolean,disc?:{x:number,z:number,r:number}}
@@ -14,84 +16,108 @@ export type Deck={x:number,z:number,ux:number,uz:number,from:number,to:number,le
 export const boxAlong=(a:Position,b:Position,width:number,length:number,height:number):Solid=>[(a.x+b.x)/2,(a.z+b.z)/2,width,length,height,-Math.atan2(b.x-a.x,b.z-a.z)]
 
 /**
- * What the edges of one solid share: its height over its `foot`, the ground at a point. A closed outline, `coords`, is as high
+ * What the edges of one solid share: its height over its `foot`, the ground at a point. A closed outline is as high
  * all over as at its highest corner, while the top of a fence follows the ground. One `aloft` is in nobody's way who gives no height.
  */
-export type Thing={height:number,foot:(x:number,z:number)=>number,coords?:number[][],level?:number,aloft?:boolean}
-type Edge=Position & {dx:number,dz:number,length2:number,radius:number,of:Thing}
-const edges=new Map<number,Edge[]>(),blocks=new Map<number,Thing[]>()
-const cell=(x:number)=>Math.floor(x/6)
-// Most squares have a single tree in them, and an array that begins with it is a tenth of one that it is pushed to.
-function put<Item>(to:Map<number,Item[]>,item:Item,xs:number[],zs:number[],pad:number){
-  for(let i=cell(Math.min(...xs)-pad);i<=cell(Math.max(...xs)+pad);i++)for(let j=cell(Math.min(...zs)-pad);j<=cell(Math.max(...zs)+pad);j++){
-    const key=i*8192+j,at=to.get(key)
-    if(at)at.push(item);else to.set(key,[item])
-  }
-}
+export type Thing={height:number,foot:(x:number,z:number)=>number,outline?:Line,level?:number,aloft?:boolean}
+// Each edge is six numbers in `edges`: where it starts, how far it goes along x and z, the square of its length and how thick it is to each side.
+const EDGE=6,CELL=6,things:Thing[]=[],nearEdges=grid(CELL),blocks:Thing[]=[],nearBlocks=grid(CELL)
+let edges=new Float64Array(EDGE*4096)
+const cell=(x:number)=>Math.floor(x/CELL)
 // All the trunks would take some 50 MB, so those of a square of 96 m come once somebody asks about a place in it or right beside it.
 const woods=new Map<number,()=>void>(),wood=(i:number,j:number)=>(i>>4)*512+(j>>4)
 /** Leaves what stands in the square of a point, all of it no thicker than a trunk, to `plant` when it is needed. */
 export function planted(x:number,z:number,plant:()=>void){woods.set(wood(cell(x),cell(z)),plant)}
 /** Which of those squares a point is in. */
 export const woodOf=(x:number,z:number)=>wood(cell(x),cell(z))
-function near<Item>(of:Map<number,Item[]>,x:number,z:number):readonly Item[]{
+function grow(x:number,z:number){
+  if(!woods.size)return
   const a=cell(x),b=cell(z)
-  if(woods.size)for(let i=a-1>>4;i<=a+1>>4;i++)for(let j=b-1>>4;j<=b+1>>4;j++){
+  for(let i=a-1>>4;i<=a+1>>4;i++)for(let j=b-1>>4;j<=b+1>>4;j++){
     const key=i*512+j,plant=woods.get(key)
     if(plant){woods.delete(key);plant()}
   }
-  return of.get(a*8192+b)??[]
 }
 
 // Keep the original edges alongside the raster. Sub-pixel poles and fences can
 // disappear entirely in the canvas, and diagonal walls need a stable normal.
 export function barrier(x:number,z:number,u:number,w:number,radius:number,of:Thing){
-  const dx=u-x,dz=w-z
-  put(edges,{x,z,dx,dz,length2:dx*dx+dz*dz,radius,of},[x,u],[z,w],radius+1.3) // widest disc is the coach
+  const dx=u-x,dz=w-z,n=things.push(of)-1,pad=radius+1.3 // widest disc is the coach
+  if(EDGE*things.length>edges.length)edges=grown(edges)
+  edges.set([x,z,dx,dz,dx*dx+dz*dz,radius],EDGE*n)
+  nearEdges.add(n,Math.min(x,u)-pad,Math.min(z,w)-pad,Math.max(x,u)+pad,Math.max(z,w)+pad)
 }
-/** A closed outline with walls all round. */
+/** A closed outline with walls all round. Returns it as it is kept. */
 export function block(coords:number[][],of:Thing){
-  of.coords=coords
   coords.forEach(([x,z],i)=>{const [u,w]=coords.at(i-1)!;barrier(u,w,x,z,0,of)})
-  put(blocks,of,coords.map(p=>p[0]),coords.map(p=>p[1]),0)
+  const xs=coords.map(p=>p[0]),zs=coords.map(p=>p[1])
+  nearBlocks.add(blocks.push(of)-1,Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs))
+  return of.outline=keep(coords)
 }
 
-const topOf=(of:Thing,x:number,z:number)=>(of.coords?of.level??=Math.max(...of.coords.map(([a,b])=>of.foot(a,b))):of.foot(x,z))+of.height
+function levelOf({outline,foot}:Thing){
+  let level=-Infinity
+  for(let i=outline!.from;i<outline!.to;i+=2)level=Math.max(level,foot(corners[i],corners[i+1]))
+  return level
+}
+const topOf=(of:Thing,x:number,z:number)=>(of.outline?of.level??=levelOf(of):of.foot(x,z))+of.height
 // Rounding, and ground that rises along the way over a solid, must not put whoever stands on it inside.
 export const SLACK=.05
 // Whether someone `tall` whose feet are at height y passes over a solid at a point, or under the bridge it stands on.
 const passes=(of:Thing,x:number,z:number,y:number|undefined,tall:number)=>y===undefined?!!of.aloft:y>topOf(of,x,z)-SLACK||y+tall<of.foot(x,z)
-const nearest=(e:Edge,x:number,z:number)=>e.length2?Math.max(0,Math.min(1,((x-e.x)*e.dx+(z-e.z)*e.dz)/e.length2)):0
+/** How far along an edge, 0 to 1, a place is nearest to it. `e` is where its numbers begin. */
+const nearest=(e:number,x:number,z:number)=>edges[e+4]?Math.max(0,Math.min(1,((x-edges[e])*edges[e+2]+(z-edges[e+1])*edges[e+3])/edges[e+4])):0
 // How far inside an outline a point is, or 0 outside it.
-function inset(coords:number[][],x:number,z:number){
+function inset({from,to}:Line,x:number,z:number){
   let inside=false,d2=Infinity
-  coords.forEach(([a,b],i)=>{
-    const [c,d]=coords.at(i-1)!,dx=c-a,dz=d-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
+  for(let i=from,last=to-2;i<to;last=i,i+=2){
+    const a=corners[i],b=corners[i+1],c=corners[last],d=corners[last+1],dx=c-a,dz=d-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
     if(b>z!==d>z&&x<a+(z-b)*dx/dz)inside=!inside
     d2=Math.min(d2,(x-a-t*dx)**2+(z-b-t*dz)**2)
-  })
+  }
   return inside?Math.sqrt(d2):0
 }
 
 /** The deepest edge a disc meets. With `y`, the height of its feet, it passes over what is lower. */
 export function contact(x:number,z:number,r:number,y?:number,tall=1.9){
   let hit:Hit|undefined
-  for(const e of near(edges,x,z)){
-    const t=nearest(e,x,z),dx=x-e.x-e.dx*t,dz=z-e.z-e.dz*t,d2=dx*dx+dz*dz
-    if(d2>=(r+e.radius)**2||passes(e.of,x-dx,z-dz,y,tall))continue
-    const d=Math.sqrt(d2),depth=r+e.radius-d
+  grow(x,z)
+  for(let end=nearEdges.at(x,z),k=nearEdges.next(0,end);k;k=nearEdges.next(k,end)){
+    const n=nearEdges.id(k),e=EDGE*n,of=things[n],radius=edges[e+5],t=nearest(e,x,z),dx=x-edges[e]-edges[e+2]*t,dz=z-edges[e+1]-edges[e+3]*t,d2=dx*dx+dz*dz
+    if(d2>=(r+radius)**2||passes(of,x-dx,z-dz,y,tall))continue
+    const d=Math.sqrt(d2),depth=r+radius-d
     // What is no higher than a fence gives way to a scrape.
-    if(!hit||depth>hit.depth)hit={nx:d?dx/d:1,nz:d?dz/d:0,depth,wall:e.of.height>2.2&&e.length2>0,tall:e.of.height,pole:!e.length2}
+    if(!hit||depth>hit.depth)hit={nx:d?dx/d:1,nz:d?dz/d:0,depth,wall:of.height>2.2&&edges[e+4]>0,tall:of.height,pole:!edges[e+4]}
   }
   return hit
 }
 /** The edges near a point, each a wall `radius` thick to both sides along (dx, dz) from (x, z), and at least all within 1.3 m. */
-export const edgesAt=(x:number,z:number)=>near(edges,x,z)
+export function edgesAt(x:number,z:number){
+  grow(x,z)
+  const list=[]
+  for(let end=nearEdges.at(x,z),k=nearEdges.next(0,end);k;k=nearEdges.next(k,end)){
+    const n=nearEdges.id(k),[a,b,dx,dz,length2,radius]=edges.subarray(EDGE*n)
+    list.push({x:a,z:b,dx,dz,length2,radius,of:things[n]})
+  }
+  return list
+}
 /** Whether someone at height y is clear of all that stands at a point which the raster of surfaces.ts, half a metre fine, calls built on. */
 export function clear(x:number,z:number,y:number,tall:number){
-  const inside=near(blocks,x,z).filter(of=>inset(of.coords!,x,z)),over=(of:Thing)=>passes(of,x,z,y,tall)
+  grow(x,z)
+  let within=false
+  for(let end=nearBlocks.at(x,z),k=nearBlocks.next(0,end);k;k=nearBlocks.next(k,end)){
+    const of=blocks[nearBlocks.id(k)]
+    if(!inset(of.outline!,x,z))continue
+    if(!passes(of,x,z,y,tall))return false
+    within=true
+  }
+  if(within)return true
   // Outside them it is the blurred edge of something near, whose sides `contact` minds.
-  return inside.length?inside.every(over):near(edges,x,z).some(e=>{const t=nearest(e,x,z);return Math.hypot(x-e.x-e.dx*t,z-e.z-e.dz*t)<e.radius+.75&&over(e.of)})
+  for(let end=nearEdges.at(x,z),k=nearEdges.next(0,end);k;k=nearEdges.next(k,end)){
+    const n=nearEdges.id(k),e=EDGE*n,t=nearest(e,x,z)
+    if(Math.hypot(x-edges[e]-edges[e+2]*t,z-edges[e+1]-edges[e+3]*t)<edges[e+5]+.75&&passes(things[n],x,z,y,tall))return true
+  }
+  return false
 }
 
 /** What holds someone up in the air: how high, which way they lean off it (nx, nz), and whether they have room to stand there. */
@@ -104,19 +130,20 @@ export function lean(rest:Rest,top:number,dx:number,dz:number){
 }
 /** Adds to `rest` the solids under a disc of someone whose middle is at p. */
 export function support(rest:Rest,x:number,z:number,r:number,p:{x:number,y:number,z:number}){
-  for(const e of near(edges,x,z)){
-    const t=nearest(e,x,z),u=e.x+e.dx*t,w=e.z+e.dz*t
-    if((x-u)**2+(z-w)**2>=(r+e.radius)**2)continue
-    const top=topOf(e.of,u,w)
+  grow(x,z)
+  for(let end=nearEdges.at(x,z),k=nearEdges.next(0,end);k;k=nearEdges.next(k,end)){
+    const n=nearEdges.id(k),e=EDGE*n,of=things[n],t=nearest(e,x,z),u=edges[e]+edges[e+2]*t,w=edges[e+1]+edges[e+3]*t
+    if((x-u)**2+(z-w)**2>=(r+edges[e+5])**2)continue
+    const top=topOf(of,u,w)
     if(top>p.y+SLACK)continue
-    const s=nearest(e,p.x,p.z),out=e.of.coords&&inset(e.of.coords,p.x,p.z)?-1:1
-    lean(rest,top,out*(p.x-e.x-e.dx*s),out*(p.z-e.z-e.dz*s))
+    const s=nearest(e,p.x,p.z),out=of.outline&&inset(of.outline,p.x,p.z)?-1:1
+    lean(rest,top,out*(p.x-edges[e]-edges[e+2]*s),out*(p.z-edges[e+1]-edges[e+3]*s))
   }
-  for(const of of near(blocks,x,z)){
-    const top=topOf(of,x,z)
-    if(top>p.y+SLACK||!inset(of.coords!,x,z))continue
+  for(let end=nearBlocks.at(x,z),k=nearBlocks.next(0,end);k;k=nearBlocks.next(k,end)){
+    const of=blocks[nearBlocks.id(k)],top=topOf(of,x,z)
+    if(top>p.y+SLACK||!inset(of.outline!,x,z))continue
     rest.top=Math.max(rest.top,top)
-    rest.room||=inset(of.coords!,p.x,p.z)>.4
+    rest.room||=inset(of.outline!,p.x,p.z)>.4
   }
 }
 

@@ -237,7 +237,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 
 ## Errands
 
-- `errands.ts` holds the rules of the errands without the page: `begin` a run, then `step` it with what is `Seen` in a frame. `errandPlaces.ts` says where and by what clock.
+- `errands.ts` holds the rules of the errands without the page: `begin` a run, then `step` it with what is `Seen` in a frame. `errandPlaces.ts` says where and by what clock. All that are not won are open at once and in any order, so none may count on another's prize, and starts lie at least 30 m apart. Only a new story begins with the first by itself.
 - `errandHud.ts` runs them in the game: the ring, the panel, the marks and the menu's button. What it needs done to the player's ride goes through the `Page` that `main.ts` gives it.
 - `errandProps.ts` draws what the later errands put into the world, all of it there and hidden from the start: the schoolchildren (`pupils`), the car in the ditch with its owner and rope, and the party's `guests`. They stand aside for whatever the player drives. More people posed by hand go through a `troupe` in `peopleModel.ts`.
 - `rope.ts` is the car in the ditch and its rope without the page: `strand` puts it there, the rope takes hold by itself once the tractor stands near its nose, and `roped` wraps the step of driving outside `towed`. `hay()` is the farm trailer of errand 9, which `sendHome` puts back first; hook it after the last `pose`.

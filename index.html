@@ -168,7 +168,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${{wi
       <fieldset id="lang" class="row" aria-label="Kieli" data-i18n-aria="language"><span data-i18n="language">Kieli</span><span class="choice"><label><input type="radio" name="lang"><span>Suomi</span></label><label><input type="radio" name="lang"><span>English</span></label></span></fieldset>
     </section>
     <section id="race" class="panel" hidden>
-      <button id="errandStart"><span><span data-i18n="errand">Tehtävä</span> <b></b></span><small></small></button>
+      <details id="errands" open><summary><span data-i18n="errands">Tehtävät</span><b></b></summary><div></div></details>
       <div id="courses" role="radiogroup" aria-label="Aika-ajot" data-i18n-aria="courses"></div>
       <button id="trialStart" data-i18n="toStart">Lähtöviivalle</button>
       <label id="ghost" class="row"><span data-i18n="ghost">Haamu</span><input type="checkbox" role="switch"></label>
@@ -177,7 +177,7 @@ document.write(`<link rel=preload as=image fetchpriority=high href=./space/${{wi
       <p id="driftBest" hidden></p>
       <details id="prizes"><summary><span data-i18n="prizes">Saavutukset</span><b></b></summary><ul></ul></details>
       <details id="boards" hidden><summary data-i18n="boards">Tulostaulut</summary><div></div></details>
-      <details id="errands"><summary data-i18n="errandsDone">Ajetut tehtävät</summary><div id="errandList"></div><button id="startOver" data-i18n="startOver">Aloita alusta</button></details>
+      <details id="errandsDone"><summary data-i18n="errandsDone">Ajetut tehtävät</summary><div></div><button id="startOver" data-i18n="startOver">Aloita alusta</button></details>
     </section>
     <section id="info" class="panel" hidden>
       <details id="news" name="info"><summary data-i18n="news">Uutta</summary><div data-i18n="newsList"></div></details>

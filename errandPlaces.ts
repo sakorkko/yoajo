@@ -2,7 +2,8 @@ import type {Errand} from './errands.js'
 import type {Place} from './rope.js'
 
 // Where the errands start, which way they go and where they end, with their clocks and targets, which
-// errandPlaces.test.ts drives to see that they can be won. A start lies on ploughed ground that no traffic drives on.
+// errandPlaces.test.ts drives to see that they can be won. A start lies on ploughed ground that no traffic
+// drives on, and well apart from the others, since all of them are open at once.
 export const errands:Errand[]=[
   // Paakontie's mouth by the west end of the big bridge → the forecourt of the K-Market.
   {
@@ -18,9 +19,9 @@ export const errands:Errand[]=[
       [932.9,290.3],[929.6,298.1],[921.6,300.2],[913.6,314.1],[916,325],[917.2,343.8],[913.5,358.3],[877.9,767.9],[730,780],
     ],
   },
-  // Tervolahovi's car park → the shelter by the health centre, the one at Liikekeskus and the kerb of Kurjentie by Sale.
+  // The near corner of Tervolahovi's car park → the shelter by the health centre, the one at Liikekeskus and the kerb of Kurjentie by Sale.
   {
-    id:'errand3',start:[817,803,.04],ride:'bus',lends:'bus',gives:'bus',seconds:195,
+    id:'errand3',start:[850,789,.93],ride:'bus',lends:'bus',gives:'bus',seconds:190,
     stops:[[877.9,767.9],[942,268.2],[1137.4,-229,true],[1161,-531,true],[1255,-774.6,true]],
   },
   // Kuusikontie's mouth, 420 m down Nelostie from the camera at Kuksa.

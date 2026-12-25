@@ -21,7 +21,7 @@ import {cut,filming} from './timelapse.js'
 import {towing} from './trailers.js'
 import {lightBeam} from './trials.js'
 
-// Runs the errands in the game: the ring of light at the open one's start, the panel, the marks on the way and the menu.
+// Runs the errands in the game: the rings of light at the open ones' starts, the panel, the marks on the way and the menu.
 export type Tail={car:{mesh:{position:T.Vector3}},touched():boolean,end():void}
 /** What main.ts does for a run. */
 type Page={
@@ -71,8 +71,9 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,props:(dt:n
     group.visible=false;scene.add(group)
     return {group,material}
   }
-  const ring=mark(0xffb547,RING),goal=mark(0xff438e,5),beam=lightBeam()
+  const ring=mark(0xffb547,RING),rings=errands.map((_,i)=>i?ring.group.clone():ring.group),goal=mark(0xff438e,5),beam=lightBeam()
   beam.material.color.set(0xff438e);goal.group.add(...beam.sheets)
+  scene.add(...rings)
   const [tubX,tubZ]=byTub(-1.35,1.15)
   pack.visible=false;scene.add(pack)
   const stand=(group:T.Group,x:number,z:number,near:boolean)=>group.position.set(x,near?snowTop(x,z):groundHeight(x,z),z)
@@ -81,22 +82,21 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,props:(dt:n
   let run:Run|undefined,state:'fetching'|'counting'|'on'|'over'='over',home:{pos:T.Vector3,angle:number}|undefined,tail:Tail|undefined,basket:RideModel['eggs']
   // `patient` waits for the first touch of the gas, `shot` is the best speed pictured, and `turn` tells whether a run is still wanted when its ride arrives.
   let time=0,patient=false,won=false,shot=0,turn=0
-  // The ring works once the player has been outside it, and after a moment's stand in it.
+  // A ring works once the player has been outside them all, and after a moment's stand in it.
   let armed=false,stood=0,pulse=0
-  // Free play has none.
-  const open=()=>mode==='free'?undefined:errands.find(({id})=>!has(id))
+  /** The errands still to be won. Free play has none. */
+  const open=()=>mode==='free'?[]:errands.filter(({id})=>!has(id))
+  /** Those that can be started where they begin, which is none during any run. */
+  const offered=()=>busy()||panel.busy(runner)?[]:open()
 
   function menu(){
-    const next=open(),button=el('errandStart')
-    button.hidden=!next;el('errands').hidden=mode==='free'
-    if(next){
-      button.querySelector('b')!.textContent=`${errands.indexOf(next)+1}/${errands.length}`
-      put(button.querySelector('small')!,next.id)
-    }
-    el('errandList').replaceChildren(...errands.filter(({id})=>has(id)).map(errand=>{
-      const again=document.createElement('button')
-      put(again,errand.id);again.onclick=()=>start(errand)
-      return again
+    const left=open()
+    el('errands').hidden=!left.length;el('errandsDone').hidden=mode==='free'
+    el('errands').querySelector('b')!.textContent=`${errands.length-left.length}/${errands.length}`
+    for(const list of ['errands','errandsDone'])el(list).querySelector('div')!.replaceChildren(...errands.filter(errand=>left.includes(errand)===(list==='errands')).map(errand=>{
+      const button=document.createElement('button')
+      put(button,errand.id);button.onclick=()=>start(errand)
+      return button
     }))
   }
   function release(){
@@ -142,7 +142,6 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,props:(dt:n
     page.giveBack()
   }
   const runner={retry(){if(run)start(run.errand)},quit}
-  el('errandStart').onclick=()=>{const next=open();if(next)start(next)}
   whenPicked(menu)
 
   function finish({errand,time:took}:Run,end:'won'|Lost){
@@ -178,22 +177,28 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,props:(dt:n
     return at?t('leaves',daily(MORNING+at)):eggs?`${left}/${EGGS}`:points?`${spaced(r.points+pot)}/${spaced(points)}`:tail||chase&&gap<1e3?Math.round(gap)+' m':soft==='coffee'?Math.round(r.bar*100)+' %':
       photo?shot?shot+' km/h':'':halts.length>1?`${stops.slice(0,r.next).filter(stop=>stop[2]).length}/${halts.length}`:''
   }
-  /** The pack waits in the first errand's goal, at the last one's start until it is under way, and by the tub once that is won. */
+  /** The pack waits in the first errand's goal, at the seventh's start until it is under way, and by the tub once that is won. */
   function lay({pos:{x,z}}:Vehicle){
     const [first,last]=[errands[0],errands[6]],on=busy()?run!.errand:undefined
     const [shop]=first.stops.slice(-1),[a,b,angle]=last.start
-    const at=on===first?[shop[0],shop[1]]:(on??open())===last&&(!on||state!=='on')?[a+2.3*Math.cos(angle),b+2.3*Math.sin(angle)]:has(last.id)&&on!==last?[tubX,tubZ]:undefined
+    const at=on===first?[shop[0],shop[1]]:(on?on===last&&state!=='on':offered().includes(last))?[a+2.3*Math.cos(angle),b+2.3*Math.sin(angle)]:has(last.id)&&on!==last?[tubX,tubZ]:undefined
     pack.visible=!!at&&Math.hypot(at[0]-x,at[1]-z)<150
     if(!at||!pack.visible)return
     stand(pack,at[0],at[1],true)
     if(at[0]===tubX)pack.position.y=tub.y
   }
-  /** Shows the ring near the player, and starts the open errand for whoever stops in it. */
+  /** Shows the rings near the player, and starts the errand of the one they stop in. */
   function guard(dt:number,v:Vehicle,foot:boolean){
-    const next=busy()||panel.busy(runner)?undefined:open(),away=next?Math.hypot(v.pos.x-next.start[0],v.pos.z-next.start[1]):Infinity
-    ring.group.visible=away<300
-    if(!next||away>=300)return
-    stand(ring.group,next.start[0],next.start[1],away<150)
+    const now=offered()
+    let next:Errand|undefined,away=300
+    for(const [i,group] of rings.entries()){
+      const errand=errands[i],[x,z]=errand.start,far=Math.hypot(v.pos.x-x,v.pos.z-z)
+      group.visible=far<300&&now.includes(errand)
+      if(!group.visible)continue
+      stand(group,x,z,far<150)
+      if(far<away){away=far;next=errand}
+    }
+    if(!next)return
     ring.material.opacity=.7+.3*Math.sin(pulse*3)
     if(away>RING+2)armed=true
     stood=armed&&away<RING&&!foot&&!v.height&&Math.abs(v.speed)<.5?stood+dt:0
@@ -204,10 +209,10 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,props:(dt:n
     start,quit,target,
     /** Whether a run counts down or is on, when nothing may get in its way. */
     get busy(){return busy()},
-    /** The open errand's start, for the maps. */
-    get dot(){const next=busy()?undefined:open();return next&&{x:next.start[0],z:next.start[1]}},
-    /** The open errand's name, for the street line, when one is near its ring. */
-    near({x,z}:{x:number,z:number}):Key|undefined{const next=busy()?undefined:open();return next&&Math.hypot(x-next.start[0],z-next.start[1])<25?next.id:undefined},
+    /** The errands whose starts the maps show. */
+    get offered(){return offered()},
+    /** An errand's name, for the street line, when one is near its ring. */
+    near:({x,z}:{x:number,z:number}):Key|undefined=>offered().find(({start:[a,b]})=>Math.hypot(x-a,z-b)<15)?.id,
     /** Call it once a frame after the vehicle has moved. */
     update(dt:number,v:Vehicle,cam:T.Camera,input:Input,foot:boolean,seen:Omit<Seen,'eggs'|'touched'|'hooked'>){
       pulse+=dt

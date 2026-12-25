@@ -118,6 +118,9 @@ function run(e:Errand,ride:RideName,each?:(dt:number)=>void){
 }
 afterEach(()=>{setWinter(true)})
 
+test('no two starts lie so near each other that one could mean the wrong one',()=>{
+  for(const [i,a] of errands.entries())for(const b of errands.slice(0,i))expect([a.id,b.id,far(a.start,b.start)>30]).toEqual([a.id,b.id,true])
+})
 test('every errand starts on ploughed ground beside the traffic, with room for its ride, and ends where one can stand',()=>{
   for(const {id,start:[x,z,angle],ride,lends,stops} of errands)for(const winter of [false,true]){
     setWinter(winter)

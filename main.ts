@@ -672,7 +672,7 @@ function hint(secret?:Opener){
   switch(secret){
     case undefined:put(e,'findOut');break
     case 'gnomes':put(e,'find:gnomes',gnomesFound(),GNOMES);break
-    default:if(isErrand(secret))put(e,'errandHint',secret.slice(6),t(secret));else put(e,`find:${secret}`)
+    default:if(isErrand(secret))put(e,'errandHint',t(secret));else put(e,`find:${secret}`)
   }
 }
 for(const name of garageNames)el(name).onclick=()=>{const secret=lock(name);if(secret)hint(secret);else selectRide(name)}
@@ -1232,6 +1232,8 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
       c.fillStyle='#ff5191';c.beginPath();c.arc(1150,-393,6/scale,0,Math.PI*2);c.stroke();c.fill()
       c.fillStyle='#ffafcd';write(t('townHall'),14,1150+11/scale,-393+5/scale)
     }
+    c.fillStyle='#ffd08a'
+    if(!high)for(const {id,start:[x,z]} of errand.offered)write(t(id),14,x+13/scale,z+5/scale)
     c.fillStyle='white'
     for(const [name,x,z] of high?fellNames:labels)write(name,16,x,z)
   }
@@ -1250,9 +1252,9 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
   // The edge of the arena of a chase.
   const arena=company?.contest.arena
   if(arena){c.beginPath();c.arc(arena.x,arena.z,arena.r,0,Math.PI*2);c.lineWidth=3/scale;c.strokeStyle='#6fa8ff';c.stroke()}
-  // Where the next errand starts.
-  if(errand.dot){
-    c.beginPath();c.arc(errand.dot.x,errand.dot.z,8/scale,0,Math.PI*2)
+  // Where the errands start.
+  for(const {start:[x,z]} of errand.offered){
+    c.beginPath();c.arc(x,z,8/scale,0,Math.PI*2)
     c.lineWidth=4/scale;c.strokeStyle='#171526';c.stroke();c.fillStyle='#ffb547';c.fill()
   }
   // Where the player's vehicle stands.

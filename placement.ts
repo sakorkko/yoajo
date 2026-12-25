@@ -56,7 +56,7 @@ const onRoad=(x:number,z:number)=>[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].some(([a
 async function plant(some:Tree[]){
   for(const tree of some){
     const {x,z,h}=tree
-    if((h<3||!underPowerLine(x,z))&&!onRoad(x,z)&&!onPiste(x,z)&&(!inside(x,z)||cover(x,z)!=='solid')&&!overTrack(tree))trees.push(tree)
+    if((h<3||!underPowerLine(x,z))&&!onPiste(x,z)&&!(inside(x,z,-35)&&onRoad(x,z))&&(!inside(x,z)||cover(x,z)!=='solid')&&!overTrack(tree))trees.push(tree)
     await breathe()
   }
 }

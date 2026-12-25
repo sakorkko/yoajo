@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {contact} from './collide.js'
 import data from './pistes.json'
 import {merged} from './merge.js'
+import {later} from './nearby.js'
 import {roads} from './roads.js'
 import {only,snow} from './season.js'
 import {fallen,press,shovelled} from './snowpack.js'
@@ -36,15 +37,26 @@ export function groom(){
   for(const {line,half} of pistes)for(let i=1;i<line.length;i++)shovelled.push([...line[i-1],half,...line[i],.16,true])
 }
 
-/** The crosses, one every 55 m on the right of the trail, and `update`, which cuts the grooves of the ski trails round the camera. */
+/** The crosses, one every 55 m on the right of the trail, put up near the camera, and `update`, which cuts the grooves of the ski trails round the camera. */
 export function addPistes(scene:T.Scene){
   const red=0xb01a10,grey=0x5c5245,at=(x:number,y:number,z:number,turn=0)=>new T.Matrix4().makeRotationZ(turn).setPosition(x,y,z),arm=new T.BoxGeometry(.62,.09,.022)
   const cross=merged([{geometry:new T.BoxGeometry(.07,3.2,.07),matrix:at(0,.9,0),color:grey},{geometry:arm,matrix:at(0,2.25,.045,Math.PI/4),color:red},{geometry:arm,matrix:at(0,2.25,-.045,-Math.PI/4),color:red}].map(({geometry,...rest})=>({geometry:geometry.clone().setAttribute('color',new T.BufferAttribute(new Float32Array(72).fill(1),3)),...rest})))
-  const places=pistes.filter(p=>p.sled).flatMap(({line,half})=>[...along(line,55,20)].map(({x,z,u,w})=>({x:x-w*(half+.8),z:z+u*(half+.8),u,w}))).filter(({x,z})=>inside(x,z)&&ploughed(x,z)>1&&cover(x,z)!=='solid'&&!contact(x,z,.3))
-  const posts=new T.InstancedMesh(cross,new T.MeshStandardMaterial({vertexColors:true,roughness:.8}),places.length)
-  places.forEach(({x,z,u,w},i)=>posts.setMatrixAt(i,new T.Matrix4().makeRotationY(Math.atan2(u,w)).setPosition(x,iceAt(x,z)??groundHeight(x,z),z)))
-  posts.castShadow=posts.receiveShadow=true
-  only(posts,true,2.6);scene.add(posts)
+  const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.8}),stretches=pistes.filter(p=>p.sled).flatMap(({line,half})=>{
+    const spots=[...along(line,55,20)].map(({x,z,u,w})=>({x:x-w*(half+.8),z:z+u*(half+.8),u,w})),some:typeof spots[]=[]
+    for(let i=0;i<spots.length;i+=6)some.push(spots.slice(i,i+6))
+    return some
+  })
+  later(stretches.map(spots=>{
+    const {x,z}=spots[spots.length>>1]
+    return {x,z,r:200,parent:scene,*build(){
+      const free=spots.filter(({x,z})=>inside(x,z)&&ploughed(x,z)>1&&cover(x,z)!=='solid'&&!contact(x,z,.3))
+      yield
+      if(!free.length)return []
+      const mesh=new T.Mesh(merged(free.map(({x,z,u,w})=>({geometry:cross,matrix:new T.Matrix4().makeRotationY(Math.atan2(u,w)).setPosition(x,iceAt(x,z)??groundHeight(x,z),z)}))),paint)
+      mesh.castShadow=mesh.receiveShadow=true;only(mesh,true,2.6)
+      return [mesh]
+    }}
+  }))
 
   const REACH=48,pieces=tracks.flatMap(line=>[...along(line,4)].map((a,i,all)=>({a,b:all[i+1],cut:false}))).filter(p=>p.b)
   let from={x:Infinity,z:0},snowy=false

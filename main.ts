@@ -47,7 +47,8 @@ import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSn
 import type {FellLand} from './fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides.js'
 import {poise} from './sledding.js'
-import type {Frame,RideModel} from './rideModel.js'
+import {lensOf,viewOf,type Frame,type RideModel} from './rideModel.js'
+import type {SledName} from './skidoo.js'
 import {traffic} from './traffic.js'
 import {addPeople} from './peopleModel.js'
 import {trials} from './trials.js'
@@ -101,7 +102,7 @@ import {atmosphere,pickWeather,pickedWeather,setWeather,weatherKinds,windSpeed} 
 import {createLightning} from './lightning.js'
 import {createWhirl} from './whirl.js'
 import {createWindborne} from './windborne.js'
-import {rain,strikes,wet,wind} from './weather.js'
+import {indoors,rain,strikes,wet,wind} from './weather.js'
 import {trails} from './trails.js'
 import {free,stuck} from './stuck.js'
 import {addSnow} from './snowfield.js'
@@ -379,7 +380,7 @@ const panel=createRunPanel(),trial=trials(scene,panel,{
   },
 }),scoreDrift=drifting()
 const car=new T.Group()
-const bus=playableBus(coaches,brakes)
+const bus=playableBus(coaches,brakes,(await loadCar('bus-cab')).clone() as T.Group)
 // The rides in the garage. One left standing in the town comes back when the garage gives another.
 const garageRides=Object.fromEntries((Object.keys(rides) as RideName[]).filter(name=>document.getElementById(name)).map(name=>[name,name==='tractor'?tractor:name==='lynx'?lynx:parked(name)])) as Record<GarageName,Parked>
 const garageNames=Object.keys(garageRides) as GarageName[],owned=(name:RideName):name is GarageName=>name in garageRides
@@ -425,12 +426,12 @@ async function buildCar(name:'r32'|'w124'|'felicia'){
   light.rig(name,built.group)
   return built
 }
-async function buildSled(name:'skidoo'|'lynx'|'parked-snowmobile',trackWidth:number,paint?:number){
+async function buildSled(name:SledName,paint?:number){
   const [{createSled},group]=await Promise.all([import('./skidoo.js'),loadCar(name)])
-  return createSled(group.clone() as T.Group,brakes,trackWidth,paint)
+  return createSled(name,group.clone() as T.Group,brakes,paint)
 }
 async function buildParked(name:CarName,paint:number){
-  const built=createParkedCar(name,(await loadCar(name)).clone() as T.Group,paint,brakes)
+  const built=createParkedCar(name,(await loadCar(name)).clone() as T.Group,paint,brakes,(await loadCar('cabin')).clone() as T.Group)
   light.rig(name,built.group)
   return built
 }
@@ -441,11 +442,11 @@ const builders:Record<GarageName,()=>Promise<RideModel>>={
   trike:async()=>createTrike(),
   bus:async()=>bus,
   heli:async()=>(await import('./heli.js')).createHeli(),
-  skidoo:()=>buildSled('skidoo',.42),
-  lynx:()=>buildSled('lynx',.381),
+  skidoo:()=>buildSled('skidoo'),
+  lynx:()=>buildSled('lynx'),
   potkuri:async()=>createPotkuri(models),
   tractor:async()=>createTractor((await loadCar('tractor')).clone() as T.Group,brakes),
-  worksled:()=>buildSled('parked-snowmobile',.5,paljuSled.paint),
+  worksled:()=>buildSled('parked-snowmobile',paljuSled.paint),
 }
 const rideLoads=new Map<Parked,Promise<void>>(),compiled=new Set<RideName>()
 // Objects of the same kind share their pipelines.
@@ -488,7 +489,7 @@ async function warmUp(group:T.Object3D){
   for(const make of [()=>picture.compile(),drawAhead]){const hide=show(),made=make();hide();await made}
 }
 async function buildRide(p:Parked,warm:boolean){
-  const {name,spot}=p,created=await (owned(name)?builders[name]():name==='parked-snowmobile'?buildSled(name,.5,spot!.paint):buildParked(name,spot!.paint))
+  const {name,spot}=p,created=await (owned(name)?builders[name]():name==='parked-snowmobile'?buildSled(name,spot!.paint):buildParked(name,spot!.paint))
   registerLamps(created.group)
   fadeAll(created.group)
   created.group.visible=false
@@ -1057,13 +1058,15 @@ el('radio').onclick=()=>{
   else radioState()
 }
 el('sound').onclick=sound
+/** The model of what the player drives or rides along in, and the view they have of it. */
+const ridden=()=>shotgun.driver?.body?.model??model,facing=()=>viewOf(view,ridden())
 el('camera').onclick=()=>{
   if(bath.on)return
   if(walker.active&&!shotgun.driver){
     walker.view=(walker.view+1)%2
     walker.pitch=T.MathUtils.clamp(walker.pitch,walker.view?-1.2:-.85,walker.view?1.2:.55)
   }else{
-    view=(view+1)%3;orbit=0
+    view=(facing()+1)%(viewOf(3,ridden())+1);orbit=0
   }
 }
 
@@ -1521,7 +1524,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 
 // A ride that is got into, not onto, has a roof.
-const inCabin=(v:Vehicle)=>view===2&&v.ride.words.on==='getIn'
+const inCabin=(v:Vehicle)=>facing()>1&&v.ride.words.on==='getIn'
 // What samples.ts pans, triggers and skids by.
 const rolling=(side:number,v:Vehicle):Wheels=>{
   const w=side*.8*v.ride.box.w,x=v.pos.x+w*Math.cos(v.angle),z=v.pos.z+w*Math.sin(v.angle),on=footing(x,z,v.pos.y)
@@ -1709,7 +1712,7 @@ function render(dt:number){
   }
   const braking=!flies&&mounted&&(input.brake||input.hand)
   brakes.color.set(braking?'#ff6655':'#ff0625')
-  doing={dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&(posing||view!==2)}
+  doing={dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&(posing||facing()<2)}
   model.passenger?.(mounted&&!!company?.full);model.animate(v,doing)
   car.updateMatrixWorld();drawTrailers(v,walker.active?walker.pos:p,dt);roof.update(dt,v)
   const pulled=towing()
@@ -1718,21 +1721,22 @@ function render(dt:number){
   // The model has read the hit.
   v.crash=undefined
   person.update(walker,dt)
-  const filmed=tuning||!seat?v:seat.v
+  const filmed=tuning||!seat?v:seat.v,shown=posing?0:facing()
+  indoors.value=+(shown===3&&!tuning&&(!walker.active||!!seat))
   if(walker.active&&!tuning&&!seat){
     updateFootCamera(walker,camera,dt)
     camera.clearViewOffset()
-  }else if(filmed!==v)seat!.model.camera(camera,filmed,{orbit,mode:posing?0:view,tuning,pitch:filmed.pitch,dt})
+  }else if(filmed!==v)seat!.model.camera(camera,filmed,{orbit,mode:shown,tuning,guest:true,pitch:filmed.pitch,dt})
   else{
     // A sled's camera leans with the hill it is on, not with its nose, and through a jump it follows the arc.
     if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):v.pitch,3.5,dt)
-    model.camera(camera,v,{orbit,mode:posing?0:view,tuning,pitch:sled?climb:pitch,dt,back:towBack})
+    model.camera(camera,v,{orbit,mode:shown,tuning,pitch:sled?climb:pitch,dt,back:towBack})
   }
   if(!walker.active||tuning||seat){
     // A dolly zoom under nitrous: the view opens while the camera closes in, so the car's tail keeps its size and the road stretches away.
     rush=T.MathUtils.clamp(rush+(v.boost&&mounted&&!tuning?dt/.8:-dt/1.5),0,1)
-    const lens=(tuning?48:54)+Math.abs(filmed.speed)*.18,half=(deg:number)=>Math.tan(deg*Math.PI/360)
-    camera.fov=lens+T.MathUtils.smoothstep(rush,0,1)*24
+    const lens=(tuning?48:lensOf(shown,camera.aspect))+Math.abs(filmed.speed)*.18,half=(deg:number)=>Math.tan(deg*Math.PI/360)
+    camera.fov=lens+T.MathUtils.smoothstep(rush,0,1)*(shown===3?12:24)
     const ahead=camera.getWorldDirection(new T.Vector3).setY(0).normalize(),tail=Math.max(0,filmed.pos.clone().sub(camera.position).dot(ahead)-2.2)
     camera.position.addScaledVector(ahead,tail*(1-half(lens)/half(camera.fov)))
     // Upright, the whole vehicle needs a wider picture than the screen, above the card.
@@ -1774,7 +1778,7 @@ function render(dt:number){
   // These two follow the camera, which falls from far above on arrival.
   arrival.draw(camera,focus,scene.fog as T.FogExp2,()=>{
     moveMist(dt,camera.position,p.y,pool.spots,cars,graphics.weather==='light')
-    fallRain(camera,inside&&!still&&view===2&&!arrival.on,dt,graphics.weather==='light')
+    fallRain(camera,inside&&!still&&shown===2&&!arrival.on,dt,graphics.weather==='light')
     return draw()
   })
   if(!still&&!replaying)watch(dt,v,current.name,walker.active,walker.distance,()=>cover(p.x,p.z,p.y)==='ice'&&onIceTrack(p.x,p.z))

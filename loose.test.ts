@@ -45,8 +45,9 @@ const edges={
   w124:{door_fl:[[-.838,.6,-.735],[-.838,.6,.29]],door_fr:[[.838,.6,-.735],[.838,.6,.29]],door_rl:[[-.84,.6,.292],[-.84,.6,1.17]],door_rr:[[.84,.6,.292],[.84,.6,1.17]],bonnet:[[0,.925,-.79],[0,.86,-1.9]],boot:[[0,.95,1.8],[0,.9,2.4]]},
   r32:{door_fl:[[-.8,.6,-.7],[-.8,.6,.59]],door_fr:[[.8,.6,-.7],[.8,.6,.59]],bonnet:[[0,.88,-.815],[0,.7,-2.1]],boot:[[0,.975,1.675],[0,.85,2.15]]},
   felicia:{door_fl:[[-.79,.6,-.808],[-.79,.6,.12]],door_fr:[[.79,.6,-.808],[.79,.6,.12]],door_rl:[[-.795,.6,.134],[-.795,.6,1.2]],door_rr:[[.795,.6,.134],[.795,.6,1.2]],bonnet:[[0,.875,-.805],[0,.75,-1.9]],tailgate:[[0,1.366,1.088],[0,.6,1.82]]},
+  skidoo:{panel_l:[[-.262,.6,-.88],[-.374,.6,-.3]],panel_r:[[.262,.6,-.88],[.374,.6,-.3]],bonnet:[[0,.61,-1.24],[0,.95,-.75]]},
 }
-test.each(['w124','r32','felicia'] as const)('what opens on the %s opens away from the car and never swings into it',model=>{
+test.each(['w124','r32','felicia','skidoo'] as const)('what opens on the %s opens away from the car and never swings into it',model=>{
   const parts=damaged[model]
   for(const [name,[pivot,edge]] of Object.entries(edges[model])){
     const {car}=set(),part=new Group(),{hinge,mass,at:[side]}=parts[name],away=(p:Vector3)=>side?(p.x-edge[0])*Math.sign(side):p.y-edge[1]

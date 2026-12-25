@@ -1,5 +1,7 @@
 import * as T from 'three/webgpu'
 import {float,normalWorldGeometry,positionLocal,renderGroup,smoothstep as rise,uniform} from 'three/tsl'
+import {chipped,createWreck,pieces,saddle,scuff} from './crash.js'
+import {damaged} from './damage.js'
 import {reach} from './driver.js'
 import type {Vehicle} from './driving.js'
 import {batchTree,rideMaterial,tinted} from './models.js'
@@ -14,12 +16,13 @@ const {clamp,damp,lerp,smoothstep}=T.MathUtils
 
 // Snow that sticks to the sled and the rider's legs, 0 to 1.
 const caked=uniform(0).setGroup(renderGroup)
-const cake=rideMaterial.clone()
+// `cake` has it, and so has the bodywork that a crash can scuff.
+const cake=rideMaterial.clone(),scuffed=scuff(rideMaterial.clone())
 {
   const p=positionLocal,patch=noiseAt(p.xz.mul(16).add(p.y.mul(9))).mul(.65).add(noiseAt(p.xz.mul(47).add(p.y.mul(31))).mul(.35))
   // Little stays on the bonnet and the seat.
   const holds=rise(-.3,.8,normalWorldGeometry.y).mul(rise(.66,.74,p.y).mul(.72).oneMinus())
-  frost(cake,rise(patch.sub(.1),patch.add(.22),caked.mul(holds).mul(1.05)).mul(float(.92)))
+  for(const material of [cake,scuffed])frost(material,rise(patch.sub(.1),patch.add(.22),caked.mul(holds).mul(1.05)).mul(float(.92)))
 }
 
 // The belt runs around these [z, y] corners at one radius: rail bend, idler, top carrier, driver and rail tip. The three on the
@@ -79,7 +82,7 @@ function pair(group:T.Object3D,name:string){
   let left=group.getObjectByName(name+'_L')
   if(!left){
     const twin=right.clone()
-    left=new T.Group();left.position.copy(right.position).setX(-right.position.x)
+    left=new T.Group();left.name=name+'_L';left.position.copy(right.position).setX(-right.position.x)
     twin.position.set(0,0,0);twin.scale.x=-1
     left.add(twin);right.parent!.add(left)
   }
@@ -130,18 +133,29 @@ function createRider(rider:T.Object3D,grip:number,board:T.Vector3){
 
 // How far a ski or the skid frame goes up and down from where it rests, in metres.
 const UP=.1,DOWN=-.09
-/** A snowmobile as a ride. One from the town's yards has its `paint`, and a belt that stands still under its tunnel. */
-export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,paint?:number):RideModel{
+// How wide the track of each is.
+const tracks={skidoo:.42,lynx:.381,'parked-snowmobile':.5}
+export type SledName=keyof typeof tracks
+/** A snowmobile as a ride. One from the town's yards has its `paint`, and a belt that stands still under its tunnel. Without `breaks` it is whole, with few parts to draw. */
+export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:number,breaks=true):RideModel{
+  const trackWidth=tracks[name]
   const [bars,idler,rider]=['bars','wheel_idler','rider'].map(name=>group.getObjectByName(name)!)
   const [paddle,skid,springs,front,rear,powder]=['paddle','skid','springs','swing_front','swing_rear','powder'].map(name=>group.getObjectByName(name))
   const skis=pair(group,'ski')!,legs=pair(group,'leg'),arms=pair(group,'arms'),shocks=pair(group,'shock')
   const pose=createRider(rider,paint===undefined?.285:.34,paint===undefined?new T.Vector3(.297,.465,.02):new T.Vector3(.32,.34,-.02))
   const moving=new Set([bars,idler,rider,...[paddle,skid,springs,front,rear,powder].filter(part=>!!part),...[skis,legs,arms,shocks].flatMap(two=>two?.map(({part})=>part)??[])])
   const headlight=new T.MeshBasicMaterial({color:0xe9faff,toneMapped:false})
-  batchTree(group,{taillight:brakes,headlight,...paint!==undefined&&{paint:tinted(group,paint),tail:brakes,lens:headlight}},moving)
-  for(const part of moving)if(part!==rider)batchTree(part,{},moving)
+  const plain=paint===undefined?undefined:tinted(group,paint),coat=breaks&&plain?chipped(plain):plain
+  const swaps={taillight:brakes,headlight,...coat&&{paint:coat,tail:brakes,lens:headlight}}
+  const parts=pieces(group,breaks?damaged[name]:{},swaps),taken=[...parts.values()],hubs=new Set(taken.map(({home})=>home))
+  batchTree(group,swaps,new Set([...moving,...taken.map(part=>part.group)]))
+  for(const part of moving)if(part!==rider&&!hubs.has(part))batchTree(part,{},moving)
   const clean=new Set(['torso','head'].map(name=>rider.getObjectByName(name)))
-  group.traverse(o=>{if(o instanceof T.Mesh&&o.material===rideMaterial&&!clean.has(o.parent!))o.material=cake})
+  const snowy=(root:T.Object3D,material:T.Material)=>root.traverse(o=>{if(o instanceof T.Mesh&&o.material===rideMaterial&&!clean.has(o.parent!))o.material=material})
+  for(const part of moving)snowy(part,cake)
+  snowy(group,breaks?scuffed:cake)
+  // Before the belt, which a crash leaves alone as it does all that moves.
+  const wreck=breaks?createWreck(group,parts,skis.map(({part})=>part),[...moving],coat??{color:new T.Color(name==='lynx'?0xdb0305:0xff5408)},saddle):undefined
   const lamp=new T.SpotLight(0xd3eeff,260,62,.51,.82,1.32)
   lamp.position.set(0,.8,-1);lamp.target.position.set(0,-.55,-18)
   const tail=new T.PointLight(0xff0729,2,3,1.7)
@@ -177,7 +191,9 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
   return {
     group,
     contacts:()=>contacts,
+    repair:wreck?.repair,broken:wreck?.broken,blows:wreck?.blows,take:wreck?.take,lit:wreck?.lit,
     animate(v,{dt,travelled,braking,rider:shown}){
+      if(v.crash)wreck?.hit(v)
       const speed=Math.abs(v.speed),quick=smoothstep(speed,1,12),loose=winter?depthAt(v.pos.x,v.pos.z,v.pos.y):0
       spring(v,dt)
       deep=damp(deep,v.airborne?0:smoothstep(loose,.08,.45),6,dt)
@@ -196,7 +212,7 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
       skis.forEach(({part,side,home},i)=>{
         const o=offsets[i]=damp(offsets[i],clamp((under[i][0]+under[i][1])/2-level,DOWN,UP),28,dt),yaw=-v.steer*.42,leg=legs?.[i]
         part.position.set(home.x-(leg?leg.home.z-home.z:0)*Math.sin(yaw),home.y+o,home.z)
-        part.rotation.set(damp(part.rotation.x,v.airborne?-.1:clamp((under[i][0]-under[i][1])/.9,-.3,.3)+.05*deep,14,dt),yaw,0,'YXZ')
+        part.rotation.set(damp(part.rotation.x,v.airborne?-.1:clamp((under[i][0]-under[i][1])/.9,-.3,.3)+.05*deep,14,dt),yaw,part.rotation.z,'YXZ')
         if(leg){leg.part.position.y=leg.home.y+o;leg.part.rotation.y=yaw}
         if(arms)arms[i].part.rotation.z=side*Math.asin(o/.28)
         if(shocks)shocks[i].part.scale.y=1-o/.36
@@ -213,7 +229,7 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
       const turned=travelled+v.spin*dt*(v.speed<0?-1:1)
       idler.rotation.x-=turned/.1
       roll?.(turned)
-      tail.intensity=braking?7:1.4
+      tail.intensity=wreck&&!wreck.lit('r')?0:braking?7:1.4
 
       rider.visible=shown
       stand=damp(stand,+(v.airborne||rough>.3||deep>.5&&speed>2.5||Math.abs(lean)>.45||Math.abs(heft)>.3||v.loose&&v.sink>.5||v.lift>.3),4.5,dt)
@@ -224,6 +240,7 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
         powder.visible=caked.value>.12
         powder.position.y=powderHome-.055*(1-caked.value)
       }
+      v.broken=!!wreck?.update(v,dt)
     },
     camera(camera,v,view){
       const {orbit,mode,tuning}=view
@@ -238,6 +255,7 @@ export function createSled(group:T.Group,brakes:T.Material,trackWidth:number,pai
       const aim=tuning?.62:first?.73+v.lift*1.6:.85
       chase(camera,v,view,a,back,height,look,aim)
       if(first)camera.rotateZ(-tilt*.4)
+      wreck?.jolt(camera)
     }
   }
 }

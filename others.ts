@@ -18,7 +18,7 @@ import type {RideModel} from './rideModel.js'
 import {rides,type CarName,type Ride,type RideName} from './rides.js'
 import {winter} from './season.js'
 import {shotgun} from './shotgun.js'
-import {createSled} from './skidoo.js'
+import {createSled,type SledName} from './skidoo.js'
 import {poise} from './sledding.js'
 import {createTractor} from './tractor.js'
 import type {trails} from './trails.js'
@@ -36,7 +36,7 @@ const lamps:Record<RideName,Lamps>={
 }
 
 /** The rides that break. */
-const fragile=new Set<RideName>(['coupe','w124','felicia'])
+const fragile=new Set<RideName>(['coupe','w124','felicia','skidoo','lynx','parked-snowmobile','worksled'])
 // One for each seat.
 const TINTS=['#ffd166','#7bdff2','#ff9bb3','#a5e887','#c9a7ff','#ffa36b','#f1ead2','#6fe0b6']
 /** The colour of a player on the maps, in the chat and over their ride. */
@@ -57,14 +57,14 @@ type Piece={contacts:ReturnType<RideModel['contacts']>,ride:Vehicle['ride'],way:
 export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,solid}:Stage){
   const car=async(kind:'r32'|'w124'|'felicia',brakes:T.Material,breaks:boolean)=>createCar(kind,await copy(kind),brakes,breaks)
   const copy=async(name:ModelName)=>(await loadCar(name)).clone() as T.Group
-  const workSled=async(brakes:T.Material)=>createSled(await copy('parked-snowmobile'),brakes,.5,0xffffff)
-  const parked=(name:CarName)=>async(brakes:T.Material)=>createParkedCar(name,await copy(name),0xffffff,brakes)
-  // With `breaks` a car is in parts, which cost more to draw, so it is only once it has been hit.
+  const sled=(name:SledName,paint?:number)=>async(brakes:T.Material,breaks:boolean)=>createSled(name,await copy(name),brakes,paint,breaks),workSled=sled('parked-snowmobile',0xffffff)
+  const parked=(name:CarName)=>async(brakes:T.Material)=>createParkedCar(name,await copy(name),0xffffff,brakes,await copy('cabin'))
+  // With `breaks` a car or a sled is in parts, which cost more to draw, so it is only once it has been hit.
   const build:Record<RideName,(brakes:T.Material,breaks:boolean)=>Promise<RideModel>>={
     coupe:(...own)=>car('r32',...own),w124:(...own)=>car('w124',...own),felicia:(...own)=>car('felicia',...own),
     trike:async()=>createTrike(),heli:async()=>createHeli(),potkuri:async()=>createPotkuri(models),
-    bus:async brakes=>{const bus=playableBus(coaches,brakes);return {...bus,setPaint:color=>bus.livery(color===1)}},
-    skidoo:async brakes=>createSled(await copy('skidoo'),brakes,.42),lynx:async brakes=>createSled(await copy('lynx'),brakes,.381),'parked-snowmobile':workSled,worksled:workSled,
+    bus:async brakes=>{const bus=playableBus(coaches,brakes,await copy('bus-cab'));return {...bus,setPaint:color=>bus.livery(color===1)}},
+    skidoo:sled('skidoo'),lynx:sled('lynx'),'parked-snowmobile':workSled,worksled:workSled,
     tractor:async brakes=>createTractor(await copy('tractor'),brakes),
     'parked-car':parked('parked-car'),'car-estate':parked('car-estate'),'car-saloon':parked('car-saloon'),'car-suv':parked('car-suv'),'car-van':parked('car-van'),'car-pickup':parked('car-pickup'),
   }
@@ -77,8 +77,8 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
       else if(o instanceof T.Light||o instanceof T.Mesh&&o.material instanceof T.Material&&o.material.name==='wet glass')drop.push(o)
     })
     for(const o of drop)o.removeFromParent()
-    let paint:T.MeshStandardMaterial|undefined
-    group.traverse(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial&&o.material.name==='paint')paint=o.material})
+    let paint:T.MeshStandardMaterial|T.MeshStandardNodeMaterial|undefined
+    group.traverse(o=>{if(o instanceof T.Mesh&&(o.material instanceof T.MeshStandardMaterial||o.material instanceof T.MeshStandardNodeMaterial)&&o.material.name==='paint')paint=o.material})
     holder.rotation.order='YXZ';holder.add(group)
     const beam=addBeam(holder,lamps[ride].half)
     fadeAll(holder)

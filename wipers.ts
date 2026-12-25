@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {acos,atan,cos,float,floor,fract,fwidth,length,mix,normalGeometry,normalLocal,positionGeometry,positionLocal,positionWorld,sin,smoothstep,step,time,uniform,vec2,vec3} from 'three/tsl'
 import {airlight} from './lights.js'
-import {noiseAt,rain,snowing} from './weather.js'
+import {indoors,noiseAt,rain,snowing} from './weather.js'
 
 // Windscreen wipers, and the drops and snow on the glass that they clear. A smooth surface is fitted to each screen of a
 // vehicle, and every blade is laid on it anew as it turns, so that it follows the curve of the glass all through its stroke.
@@ -168,7 +168,7 @@ export function fitWipers(group:T.Object3D,list:readonly Screen[],glass:T.Buffer
   const wet=all.reduce<Float>((sum,{at,arm,long,from,to,out=0,way,rise})=>{
     const middle=T.MathUtils.degToRad((from+to)/2),span=T.MathUtils.degToRad(to-from),q=vec2(p.x.sub(at[0]),p.y.sub(at[1]).div(rise)),c=Math.cos(middle),s=Math.sin(middle)
     const across=atan(q.y.mul(c).sub(q.x.mul(s)),q.x.mul(c).add(q.y.mul(s))).div(span).add(.5),k=across.clamp(0,1),far=length(q).sub(arm).sub(sin(k.mul(2*Math.PI)).pow(2).mul(out)).abs()
-    const inside=smoothstep(long/2+.004,long/2-.008,far).mul(smoothstep(-.012,.004,across)).mul(smoothstep(1.012,.996,across)).mul(step(.1,normalGeometry.z.mul(way)))
+    const inside=smoothstep(long/2+.004,long/2-.008,far).mul(smoothstep(-.012,.004,across)).mul(smoothstep(1.012,.996,across)).mul(step(0,p.z.mul(way))).mul(step(normalGeometry.x.abs(),.75))
     const there=acos(k.mul(-2).add(1)).div(2*Math.PI).mul(stroke),back=stroke.sub(there)
     const since=age.greaterThan(back).select(age.sub(back),age.greaterThan(there).select(age.sub(there),age.add(before).sub(back)))
     return sum.min(mix(1,since.mul(mix(.12,.45,film)).clamp(0,1),inside))
@@ -184,7 +184,7 @@ export function fitWipers(group:T.Object3D,list:readonly Screen[],glass:T.Buffer
   const light=airlight(positionWorld)
   material.positionNode=positionLocal.add(normalLocal.mul(.003))
   material.colorNode=light.mul(mix(bright,1,white))
-  material.opacityNode=mix(water,cake,white).mul(smoothstep(0,.15,film)).mul(step(-.02,normalGeometry.y))
+  material.opacityNode=mix(water,cake,white).mul(smoothstep(0,.15,film)).mul(step(-.02,normalGeometry.y).max(indoors))
   const sheets=(panes??[new T.Mesh(glass)]).map(({geometry})=>new T.Mesh(geometry,material))
   sheets.forEach((sheet,i)=>{sheet.visible=false;(panes?.[i]??group).add(sheet)})
   made.forEach(({mesh},i)=>(i?gate:group).add(mesh))

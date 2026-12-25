@@ -15,10 +15,14 @@ export type Frame={dt:number,travelled:number,
   // Whether the player is on board, and whether the rider is in view.
   mounted:boolean,rider:boolean}
 export type View={orbit:number,mode:number,tuning:boolean,pitch:number,dt:number,
+  // Whether the player sits beside the driver.
+  guest?:boolean,
   // How much farther back it stands, for what the vehicle tows.
   back?:number}
 export type RideModel={
   group:T.Group
+  // Whether it has the fourth view, from the driver's eyes.
+  cabin?:boolean
   animate(v:Vehicle,frame:Frame):void
   camera(camera:T.PerspectiveCamera,v:Vehicle,view:View):void
   // Where it touches the ground now: the front pair first, then whatever drives it and throws snow.
@@ -83,4 +87,30 @@ export const bonnetOrChase=(tall=0,ahead=1.35):RideModel['camera']=>(camera,v,vi
   const back=hood?-ahead:(tuning?6.7:mode?10:6.85)+Math.max(0,1-camera.aspect)*4.5
   const height=tall+(hood?1.39+lift*.54:tuning?1.62:mode?4.6:2.48)
   chase(camera,v,view,followWheels(v,view),back,height,tuning?0:5.5,tall*.7+(tuning?.78:hood?1.08+lift*1.35:1.28))
+}
+
+/** The four views: near and far behind, out over the bonnet or from a rider's eyes, and in a cabin. A ride without that keeps to the third. */
+export const viewOf=(picked:number,{cabin}:RideModel)=>Math.min(picked,cabin?3:2)
+/** How wide the camera sees, in degrees from top to bottom. Upright screens see more of a cabin, or they would show little but the wheel. */
+export const lensOf=(mode:number,aspect:number)=>mode===3?Math.min(80,Math.max(56,T.MathUtils.radToDeg(2*Math.atan(.42/aspect)))):54
+
+const calm=matchMedia('(prefers-reduced-motion:reduce)'),sway=new T.Vector3(),pull=new T.Vector3(),own=new T.Quaternion(),level=new T.Quaternion(),turn=new T.Euler(0,0,0,'YXZ'),before={speed:0,angle:0,vy:0}
+/** Films from `eye`, a place in the car's own space, or from the seat beside it. The head gives a little in bends, on the brakes and over bumps, and keeps itself more level than the car. */
+export function fromSeat(camera:T.PerspectiveCamera,car:T.Object3D,v:Vehicle,{orbit,guest,dt}:View,[x,y,z]:readonly number[]){
+  const {clamp,damp,euclideanModulo:round}=T.MathUtils,still=calm.matches
+  if(dt){
+    const rate=(now:number,then:number,most:number)=>clamp((now-then)/dt,-most,most)
+    // To the outside of the bend, forward on the brakes, and down as a bump throws the car up.
+    pull.set(-rate(v.angle,before.angle,2)*v.speed*.0028,-rate(v.vy,before.vy,25)*.0012,-rate(v.speed,before.speed,14)*-.0028)
+    for(const axis of ['x','y','z'] as const)sway[axis]=still?0:damp(sway[axis],clamp(pull[axis],-.035,.035),5,dt)
+    before.speed=v.speed;before.angle=v.angle;before.vy=v.vy
+  }
+  car.updateWorldMatrix(true,false)
+  car.localToWorld(camera.position.set(guest?-x:x,y,z).add(sway))
+  car.getWorldQuaternion(own)
+  turn.setFromQuaternion(own);turn.x*=.6;turn.z*=.6
+  if(!still)own.slerp(level.setFromEuler(turn),1)
+  // The head turns no farther than over the shoulder, and a little into the bend.
+  const aside=clamp(round(orbit+Math.PI,2*Math.PI)-Math.PI,-2.4,2.4)
+  camera.quaternion.copy(own).multiply(level.setFromEuler(turn.set(camera.aspect<1?-.02:-.1,-aside-(still?0:v.steer*.05),0)))
 }

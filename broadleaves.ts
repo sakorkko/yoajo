@@ -3,7 +3,7 @@ import {numbers} from './fellTrees.js'
 import type {Detail,TreeMaker,TreeShape} from './treeShapes.js'
 import type {TreeKind} from './trees.js'
 
-// Birches, aspens, rowans, alders, willows and bushes. A tree is grown once, from its stems over limbs to twigs, and every detail is made of
+// Birches, aspens, rowans, alders, willows and bushes, and two for yards: `round`, the old willow with a crown like a ball, and `rowan`, on clean stems. A tree is grown once, from its stems over limbs to twigs, and every detail is made of
 // that same tree: farther off it has fewer and larger sprays, and leaves out the twigs and some limbs.
 
 const {sin,cos,PI,max,min,sqrt,hypot,abs,floor}=Math,tau=2*PI
@@ -29,6 +29,12 @@ type Look={
   thick:number
   /** A spray's length, and which squares of the picture hold its leaves and its bare twigs. */
   spray:number,leaves:number[],twigs:number[]
+  /** How high the one trunk parts into the stems. */
+  trunk?:number
+  /** No limb leaves a ball round the crown, and the twigs point out of it. */
+  ball?:true
+  /** Little rime stays on its twigs, which are dark against the sky. */
+  dark?:true
 }
 const birch:Look={stems:1,apart:0,from:.3,widest:.35,wide:.42,limbs:34,rise:.75,arch:.5,hang:.3,thick:.0105,spray:.094,leaves:[0,1,2],twigs:[9,10,11]}
 const looks:Partial<Record<TreeKind,Look[]>>={
@@ -56,10 +62,15 @@ const looks:Partial<Record<TreeKind,Look[]>>={
     {...birch,stems:5,apart:.35,from:.08,widest:.4,wide:.8,limbs:12,rise:1,arch:.3,hang:.1,thick:.007,spray:.3,leaves:[0,1],twigs:[9,10]},
     {...birch,stems:8,apart:.7,from:.05,widest:.55,wide:1.4,limbs:16,rise:.65,arch:.2,hang:0,thick:.007,spray:.32,leaves:[6,8],twigs:[14,13]},
   ],
+  round:[{...birch,stems:6,apart:.62,from:.3,widest:.5,wide:.72,limbs:30,rise:.75,arch:-.3,hang:0,thick:.019,spray:.12,leaves:[7,7,8],twigs:[11,12],trunk:.17,ball:true,dark:true}],
+  rowan:[
+    {...birch,stems:3,apart:.4,from:.4,widest:.5,wide:.68,limbs:30,rise:.85,arch:-.2,hang:0,thick:.0105,spray:.1,leaves:[5],twigs:[13],dark:true},
+    {...birch,stems:2,apart:.3,from:.36,widest:.55,wide:.74,limbs:30,rise:.8,arch:-.15,hang:0,thick:.0125,spray:.1,leaves:[5],twigs:[13],dark:true},
+  ],
 }
-const size={birch:{tall:12,wide:7.3},leafy:{tall:10,wide:7.2},willow:{tall:5.5,wide:7},bush:{tall:2,wide:2.9}} satisfies TreeMaker['size']
+const size={birch:{tall:12,wide:7.3},leafy:{tall:10,wide:7.2},willow:{tall:5.5,wide:7},bush:{tall:2,wide:2.9},round:{tall:9,wide:9},rowan:{tall:7.4,wide:6}} satisfies TreeMaker['size']
 /** How many sprays each detail has, and how many sides a stem. */
-const counts={tree:{fine:700,plain:220,rough:60},bush:{fine:170,plain:58,rough:14}},sides={fine:7,plain:4,rough:3}
+const counts={tree:{fine:700,plain:220,rough:60},bush:{fine:170,plain:58,rough:14},round:{fine:900,plain:280,rough:75}},many=(kind:TreeKind)=>counts[kind==='bush'||kind==='round'?kind:'tree'],sides={fine:7,plain:4,rough:3}
 
 /** A stem, limb or twig: the points along it, its radius at both ends, and the number its corners share. */
 type Bough={rank:0|1|2,at:V[],thick:number,thin:number,own:number,/** How far out on its limb it starts and ends. */ out:[number,number]}
@@ -81,13 +92,14 @@ const heading=(at:V[],t:number)=>{const i=min(at.length-2,floor(clamp(t)*(at.len
 function grow(kind:TreeKind,variant:number):Tree{
   const look=looks[kind]![variant],{tall}=size[kind as keyof typeof size],random=numbers(9173+variant*7919+tall*1301),boughs:Bough[]=[],turn=random()*tau
   const stems=Array.from({length:look.stems},(_,k)=>{
-    const a=turn+k/look.stems*tau+random()*.7,off=look.stems>1?look.thick*tall*1.3*sqrt(look.stems):0,l=look.lean??0,apart=look.apart*(.55+random()*.75)
+    const a=turn+k/look.stems*tau+random()*.7,off=look.stems>1?look.thick*tall*(look.trunk?.8:1.3*sqrt(look.stems)):0,l=look.lean??0,apart=look.apart*(.55+random()*.75)*(look.trunk&&!k?.2:1)
     const long=tall*(k?.78+random()*.18:1),way:V=[cos(a)*apart+l,1,sin(a)*apart]
     // They lean out from the root and rise towards their tops.
-    const at=reach(random,[cos(a)*off,0,sin(a)*off],way,long,look.stems>3?5:10,look.stems>1||l?.45:.1,look.stems>2?.17:.085)
+    const at=reach(random,[cos(a)*off,(look.trunk??0)*tall*.55,sin(a)*off],way,long,look.stems>3?5:10,look.stems>1||l?.45:.1,look.stems>2?.17:.085)
     boughs.push({rank:0,at,thick:look.thick*tall*(k?.7+random()*.3:1),thin:.0055*tall**.5,own:random(),out:[0,0]})
     return {at,a,long}
   })
+  if(look.trunk)boughs.push({rank:0,at:[0,.5,1.2].map(t=>[0,look.trunk!*tall*t,0]),thick:look.thick*tall*2,thin:look.thick*tall*1.8,own:0,out:[0,0]})
   for(let i=0;i<look.limbs;i++){
     const stem=stems[i%look.stems],s=(floor(i/look.stems)+random()*.7)/(look.limbs/look.stems),t=mixed(look.from,.985,s**.9)
     // On a tree of many stems the limbs keep to their stem's own side.
@@ -104,16 +116,22 @@ function grow(kind:TreeKind,variant:number):Tree{
       boughs.push({rank:2,at:reach(random,point(at,f),way,long*(.52-.24*f)*(.8+random()*.5),kind==='bush'?1:2,-look.arch*.8,.3),thick:thick*.42,thin:thick*.13,own,out:[f*.85,min(1,f*.85+.3)]})
     }
   }
+  // Where a point lies in the crown's ball, whose skin is 1 from its middle.
+  const middle=tall*.56,round=([x,y,z]:V):V=>[x/tall/.44,(y-middle)/tall/.4,z/tall/.44]
+  const keep=(p:V)=>{const [x,y,z]=round(p),far=hypot(x,y,z);if(far>1&&y>-.6){p[0]/=far;p[1]=middle+(p[1]-middle)/far;p[2]/=far}}
+  if(look.ball)for(const {at} of boughs)at.forEach(keep)
   // Sprays stand evenly along everything that is thin enough to carry leaves.
-  const carry=boughs.map((b,limb)=>({b,limb,from:[.86,.35,.1][b.rank]})),long=(b:Bough)=>b.at.reduce((sum,p,i)=>i?sum+hypot(p[0]-b.at[i-1][0],p[1]-b.at[i-1][1],p[2]-b.at[i-1][2]):0,0)
-  const count=counts[kind==='bush'?'bush':'tree'].fine-look.stems-look.limbs,every=carry.reduce((sum,{b,from})=>sum+long(b)*(1-from),0)/count,sprays:Spray[]=[]
+  const carry=boughs.map((b,limb)=>({b,limb,from:[.86,.35,.1][b.rank]})).filter(({b})=>!look.trunk||b.at[0][1]>0),long=(b:Bough)=>b.at.reduce((sum,p,i)=>i?sum+hypot(p[0]-b.at[i-1][0],p[1]-b.at[i-1][1],p[2]-b.at[i-1][2]):0,0)
+  const count=many(kind).fine-look.stems-look.limbs,every=carry.reduce((sum,{b,from})=>sum+long(b)*(1-from),0)/count,sprays:Spray[]=[]
   let left=every*.5,limb=0
   for(const {b,limb:i,from} of carry){
     if(b.rank<2)limb=i
     const l=long(b)*(1-from)
     const spray=(t:number,loose:number)=>{
-      const at=point(b.at,t),d=heading(b.at,t),a=random()*tau,r=loose*(1-t*.55),hang=look.hang*(.6+random()*.7),roll=random()*tau
+      const at=point(b.at,t),o=round(at),d=look.ball?unit([o[0]*1.2,o[1]+.7,o[2]*1.2]):heading(b.at,t),a=random()*tau,r=loose*(1-t*.55),hang=look.hang*(.6+random()*.7),roll=random()*tau
       const way=unit([d[0]+cos(a)*r,(d[1]+(random()-.4)*r)*(1-hang*.6)-hang*1.5,d[2]+sin(a)*r])
+      // In a ball they fill the room between the limbs too.
+      if(look.ball){for(let k=0;k<3;k++)at[k]+=(random()-.5)*tall*.24;keep(at)}
       sprays.push({at,way,side:unit(cross(way,[cos(roll),sin(roll)*.6,sin(roll+1)])),own:b.own,out:mixed(b.out[0],b.out[1],t),limb,pick:random(),size:mixed(1.05,.62,clamp(at[1]/tall)**3)})
     }
     if(b.rank<2)spray(1,.1)
@@ -147,13 +165,13 @@ function wood({boughs,look,tall}:Tree,detail:Detail,white:boolean){
   let limb=0
   for(const b of boughs){
     if(detail!=='fine'&&b.rank===2||detail==='rough'&&(b.rank===1&&limb++%3))continue
-    const n=b.rank?3:max(3,sides[detail]-(look.stems>3?3:look.stems>1?1:0)),steps=b.at.length-1,last=detail==='fine'?steps:min(steps,detail==='rough'?b.rank||look.stems>3?1:2:b.rank?look.limbs<20?1:2:look.stems>3?2:5)
+    const n=b.rank?3:max(3,sides[detail]-(look.trunk?1:look.stems>3?3:look.stems>1?1:0)),steps=b.at.length-1,last=detail==='fine'?steps:min(steps,detail==='rough'?b.rank||look.stems>3?1:2:b.rank?look.limbs<20?1:2:look.stems>3?2:5)
     const at=Array.from({length:last+1},(_,i)=>b.at[Math.round(i/last*steps)])
     let v=0,before=-1
     at.forEach((p,i)=>{
       const t=i/last,d=heading(at,t),e=unit(cross(d,abs(d[1])>.9?[1,0,0]:[0,1,0])),f=cross(d,e)
       // A stem widens into its root.
-      const r=mixed(b.thick,b.thin,b.rank?t:t**.85)*(b.rank||i?1:1.25)
+      const r=mixed(b.thick,b.thin,b.rank?t:t**.85)*(b.rank||i||p[1]?1:1.25)
       if(i)v+=hypot(p[0]-at[i-1][0],p[1]-at[i-1][1],p[2]-at[i-1][2])
       // Birch bark is white on a stem and on the thick end of a limb, and dark at the foot and on what is thin.
       const tone=!white?1:b.rank===2?0:b.rank?clamp((r-.024)/.03)*.85:min(clamp((p[1]-.25)/(tall*.09)),clamp((r-.012)/.016)),out=mixed(b.out[0],b.out[1],t)
@@ -162,7 +180,7 @@ function wood({boughs,look,tall}:Tree,detail:Detail,white:boolean){
       let ring=0
       for(let j=0;j<=n;j++){
         const c=cos(j/n*tau),s=sin(j/n*tau),o:V=[e[0]*c+f[0]*s,e[1]*c+f[1]*s,e[2]*c+f[2]*s]
-        ring=g.corner([p[0]+o[0]*r,i||b.rank?p[1]+o[1]*r:-.1,p[2]+o[2]*r],o,j/n+v*.37,v,out,b.own,tone)-j
+        ring=g.corner([p[0]+o[0]*r,i||b.rank||p[1]?p[1]+o[1]*r:-.1,p[2]+o[2]*r],o,j/n+v*.37,v,out,b.own,tone)-j
       }
       if(i)for(let j=0;j<n;j++)g.index.push(before+j,before+j+1,ring+j,before+j+1,ring+j+1,ring+j)
       before=ring
@@ -198,21 +216,22 @@ function crown({sprays,look,tall}:Tree,detail:Detail,count:number){
     g.index.push(k,k+1,k+2,k+1,k+3,k+2)
   }
   const leaves=g.done(),twigs=new T.BufferGeometry()
-  twigs.attributes={...leaves.attributes,uv:new T.Float32BufferAttribute(bare,2)};twigs.setIndex(g.index.filter((_,i)=>floor(i/6)%2===0))
+  twigs.attributes={...leaves.attributes,uv:new T.Float32BufferAttribute(bare,2)};twigs.setIndex(look.ball?g.index:g.index.filter((_,i)=>floor(i/6)%2===0))
+  if(look.dark)twigs.setAttribute('light',new T.Float32BufferAttribute(Array.from(leaves.attributes.light.array,(l,i)=>i%2?l*.5:l*.4-.35),2))
   return {sprays:leaves,bare:twigs}
 }
 
 const grown=new Map<string,Tree>()
 /** Broad-leaved trees. The birch's bark is white where `tone` is 1; mix it towards dark brown to 0, at the foot and on the thin limbs. */
 export const broadleaves:TreeMaker={
-  kinds:['birch','leafy','willow','bush'],size,
+  kinds:['birch','leafy','willow','bush','round','rowan'],size,
   variants:kind=>looks[kind]?.length??0,
   // Birch, aspen, rowan, alder, willow and bush, by the picture of its leaves.
   dye:(kind,variant)=>kind==='bush'?5:{4:1,5:2,6:3,7:4,8:4}[looks[kind]![variant].leaves[0]]??0,
   shape(kind,variant,detail):TreeShape{
     const key=kind+variant,tree=grown.get(key)??grow(kind,variant)
     grown.set(key,tree)
-    return {wood:wood(tree,detail,kind==='birch'),...crown(tree,detail,counts[kind==='bush'?'bush':'tree'][detail])}
+    return {wood:wood(tree,detail,kind==='birch'),...crown(tree,detail,many(kind)[detail])}
   },
-  pictures:{sprays:'broadleaves.avif',bark:{birch:'birch-stem.avif',leafy:'grey-bark.avif',willow:'grey-bark.avif',bush:'grey-bark.avif'}},
+  pictures:{sprays:'broadleaves.avif',bark:{birch:'birch-stem.avif',leafy:'grey-bark.avif',willow:'grey-bark.avif',bush:'grey-bark.avif',round:'grey-bark.avif',rowan:'grey-bark.avif'}},
 }

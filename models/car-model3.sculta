@@ -1,0 +1,77 @@
+# uses parts/car.sculta
+# An electric fastback saloon: 4694 x 1850 x 1443 mm, wheelbase 2875, with no grille, one arc of glass from screen to boot and dark wheels.
+axles = [1505, -1370]
+_wells = wells(364, axles)
+_rows = [(2350, 70, -40), (2000, 24, -22), (1500, 4, -4), (900, 2, 0), (300, 12, 4), (-500, 12, 16), (-1300, 0, 34), (-1900, 26, 50), (-2350, 96, 54)]
+_skin = sides(slab([(-2215, 310), (-2060, 190), (2050, 160), (2235, 200), (2310, 300), (2340, 430), (2347, 530), (2330, 610), (2285, 680), (2200, 740), (2050, 797), (1800, 860), (1500, 912), (1200, 945), (900, 958), (-1700, 1078), (-1950, 1074), (-2130, 1072), (-2262, 1084), (-2292, 1070), (-2305, 1010), (-2318, 900), (-2345, 760), (-2347, 640), (-2326, 470)],
+  925, 400, 1350, 2347, 300, -1400, -2347, 620, 960, 26, 44), [(790, 140), (868, 200), (896, 290), (902, 420), (916, 560), (925, 660), (918, 760), (898, 850), (862, 915), (800, 960), (640, 1160)], 140, 1160, _rows)
+# The wings stand higher than the bonnet between them, and carry the lamps.
+_wings = both(sphere(1, segs=12, rings=8) | scale(154, 612, 108) | rot(-8, 0, 0) | move(738, 1490, 818))
+_nose = _skin | add(_wings)
+body = coat(_nose | cut(_wells) | cut(hole(730, -1500, 1060, 260, 1200)))
+_canopy = sides(slab([(-1900, 990), (1250, 850), (1250, 900), (970, 1070), (700, 1217), (440, 1330), (200, 1398), (-50, 1434), (-300, 1443), (-600, 1431), (-900, 1390), (-1200, 1318), (-1500, 1222), (-1780, 1112), (-1900, 1060)],
+  846, 330, 0, 1250, 200, -900, -1900, 1100, 1443, 20, 40), [(846, 850), (838, 960), (800, 1050), (700, 1230), (640, 1330), (590, 1384), (500, 1424), (380, 1450)], 850, 1450, [(1260, 24, 0), (900, 4, 0), (300, 0, 0), (-500, 4, 0), (-1200, 40, 0), (-1900, 110, 0)])
+_door = [(1031, 963), (757, 1121), (490, 1258), (250, 1338), (-40, 1376), (-400, 1379), (-720, 1346), (-1050, 1268), (-1330, 1166), (-1500, 1086), (-1450, 1056), (-600, 1008), (300, 974)]
+_side = sideView(_door, -1200, 1200)
+_front = [(-775, 917), (775, 917), (591, 1371), (-591, 1371)]
+_screen = frontView(_front, 0, 1500)
+_rear = [(-600, 1100), (600, 1100), (545, 1372), (-545, 1372)]
+_back = frontView(_rear, -2100, -880)
+roof = coat(_canopy | cut(_side) | cut(_screen) | cut(_back) | cut(hole(730, -1500, 1060, 260, 1100)))
+windows = windows(_canopy, 1384)
+# The glass of the roof, one with the rear window: too dark to see through.
+roofGlass = decal(_canopy, extrude2d([(-560, 110), (-300, 200), (0, 226), (300, 200), (560, 110), (556, -1000), (-556, -1000)], 1365, 1600), 3) | mat("roofglass", color=(.02, .025, .032), metallic=.3, roughness=.12) | smooth(50)
+tub = tub(730, -1500, 1060, 260, 1000)
+ceiling = ceiling(_canopy, 1379)
+dash = dash(730, [(1080, 780), (1080, 905), (560, 905), (440, 880), (430, 830), (560, 640)])
+# Its one screen stands free in the middle.
+screen = mat(box(370, 14, 220) | rot(-12, 0, 0) | move(0, 440, 965), "screen", color=(.015, .018, .024), roughness=.16)
+console = trim(box(230, 760, 230, at=(0, 20, 400)))
+chairs = chairs(370, -130, 530)
+bench = cloth(box(1340, 480, 160, at=(0, -860, 440)) | add(box(1340, 120, 560) | rot(-22, 0, 0) | move(0, -1160, 730)))
+shelf = trim(box(1300, 420, 20, at=(0, -1480, 1040)))
+steering = steering(-130, 530)
+driver = person(-130, 530)
+posts = posts(_canopy, _side, [-290, -1130], 74)
+frames = sideFrame(_canopy, _door, _front, 20)
+frits = frit(_canopy, _front, 0, 1500, 26) | add(frit(_canopy, _rear, -2100, -880, 26))
+wipers = wiper(_canopy, -330, 992, 660, 4, 0, 1500) | add(wiper(_canopy, 330, 992, 480, 4, 0, 1500))
+cowl = cowl(_skin, 736, 1040, 1222)
+lip = trim(slab([(-2120, 1060), (-2215, 1092), (-2300, 1126), (-2326, 1138), (-2331, 1131), (-2300, 1080), (-2290, 1060)], 738, 0, 0, 1, 130, -1000, -2000, 1085, 1138, 6, 46))
+handles = trim(decal(_skin, both(box(300, 215, 26, at=[(900, -180, 872), (900, -1070, 902)])), 6))
+mirrors = coat(both(sphere(1, segs=12, rings=6) | rot(0, 90, 0) | scale(118, 92, 66) | cut(box(400, 200, 400, at=(0, -122, 0))) | rot(0, 0, -10) | move(912, 740, 1042))) | add(trim(both(box(150, 40, 34, at=(830, 750, 994)))))
+gaps = dark(decal(_nose, slits([900, -290, -1140], 270, 1300, 8) | add(rails(640, 1225, 2170, 900, 8)) | add(rails(690, -2300, -1800, 1100, 8)) | add(frontView([(-640, 752), (640, 752), (640, 745), (-640, 745)], 2050, 2400)), 3) | cut(_wells))
+skirts = skirts(_skin, _wells, -1000, 1130, 235)
+underbody = under(850, -1715, 1950, 170, 760, 364, axles)
+
+_lens = [(490, 622), (600, 676), (730, 744), (850, 806), (930, 862), (940, 822), (890, 722), (800, 650), (660, 612)]
+# Seen from the side they run out to a point on the wing.
+def point(m, d=0) = m | intersect(sideView([(1700 - 3 * d, 842 + d), (2500, 960), (2500, 500), (2000 - d, 690 - d)], -1000, 1000))
+seats = point(seat(_nose, _lens, 1600, 2500), 9)
+headlamps = point(lens(decal(_nose, both(frontView(_lens, 1600, 2500)), 7)))
+# The white crescent along the lamp's outer edge, which is what shows of it while it is off.
+crescents = point(white(decal(_nose, both(frontView([(560, 622), (690, 632), (800, 664), (872, 726), (915, 822), (885, 788), (842, 736), (775, 688), (680, 660)], 1600, 2500)), 10)))
+headglow = point(headglow(decal(_nose, both(frontView([(600, 664), (690, 710), (800, 768), (850, 790), (836, 744), (770, 696), (680, 666)], 1600, 2500)), 12)))
+intake = dark(decal(_skin, frontView([(-520, 330), (520, 330), (600, 262), (540, 226), (-540, 226), (-600, 262)], 1900, 2500), 6))
+slots = dark(decal(_skin, both(frontView([(690, 470), (770, 480), (800, 330), (670, 318)], 1700, 2500)), 5))
+fogLamps = lens(decal(_skin, both(frontView([(700, 366), (776, 370), (782, 336), (690, 332)], 1700, 2500)), 10))
+
+# Lamps shaped like a C, open towards the middle.
+_tail = [(420, 948), (600, 968), (900, 976), (900, 850), (760, 832), (600, 856), (470, 900)]
+taillights = red(decal(_skin, both(frontView(_tail, -2500, -1900)) | intersect(sideView([(-2500, 1000), (-2500, 800), (-2230, 836), (-2010, 930), (-1980, 962), (-2060, 990)], -1000, 1000)), 7))
+tailglow = tailglow(decal(_skin, both(frontView([(470, 944), (640, 962), (830, 966), (860, 940), (850, 862), (760, 846), (640, 862), (640, 876), (760, 864), (810, 878), (814, 934), (790, 944), (640, 940)], -2500, -1960)), 12))
+reverse = reflector(decal(_skin, both(frontView([(500, 918), (640, 928), (640, 888), (560, 896)], -2500, -1960)), 11))
+diffuser = dark(decal(_skin, frontView([(-700, 440), (700, 440), (800, 320), (800, 180), (-800, 180), (-800, 320)], -2500, -1950), 8))
+fins = trim(proud(_skin, 20) | intersect(box(16, 500, 130, at=[(-400, -2150, 290), (-135, -2150, 290), (135, -2150, 290), (400, -2150, 290)])))
+reflectors = bounce(_skin, 740, -2150, 500)
+# Smaller than the other cars' and as grey as it is by dusk.
+def small(y, z) = mat(box(442, 12, 104, at=(0, y, z)), "plate", color=(.5, .51, .52), roughness=.5) | add(trim(box(458, 10, 120, at=(0, y - y / abs(y) * 4, z))))
+plates = small(2347, 440) | add(small(-2340, 780))
+
+def rim(m) = m | mat("rim", color=(.15, .155, .165), metallic=.6, roughness=.38) | smooth(35)
+_spokes = star(5, 241, 235, 15, 13, 50)
+_wheel = tyre(335, 241, 235) | add(brake(241, 235)) | add(rim(lip(241, 235))) | add(rim(_spokes | rot(14, 0, 0))) | add(rim(_spokes | rot(-14, 0, 0)))
+wheelFL = hub("wheel_fl", _wheel, -1, 795, 1505, 335)
+wheelFR = hub("wheel_fr", _wheel, 1, 795, 1505, 335)
+wheelRL = hub("wheel_rl", _wheel, -1, 795, -1370, 335)
+wheelRR = hub("wheel_rr", _wheel, 1, 795, -1370, 335)

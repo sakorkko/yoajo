@@ -30,7 +30,7 @@ import type {Guest} from './traffic.js'
 type Lamps=Pick<Guest,'half'|'head'|'tail'>
 const car=(name:keyof typeof lampsAt):Lamps=>{const {head,tail}=lampsAt[name];return {half:tail[2],head,tail}}
 const lamps:Record<RideName,Lamps>={
-  coupe:car('r32'),w124:car('w124'),felicia:car('felicia'),'parked-car':car('parked-car'),'car-estate':car('car-estate'),'car-saloon':car('car-saloon'),'car-suv':car('car-suv'),'car-van':car('car-van'),'car-pickup':car('car-pickup'),
+  coupe:car('r32'),w124:car('w124'),felicia:car('felicia'),'parked-car':car('parked-car'),'car-estate':car('car-estate'),'car-saloon':car('car-saloon'),'car-suv':car('car-suv'),'car-van':car('car-van'),'car-pickup':car('car-pickup'),'car-model3':car('car-model3'),'car-jimny':car('car-jimny'),'car-bora':car('car-bora'),
   bus:{half:6,head:[.88,.94],tail:[.88,.94]},tractor:{half:1.6,head:[.55,2.4],tail:[.6,1.3]},trike:{half:.7,head:[.01,1.05],tail:[.01,.84]},heli:{half:2,head:[.2,.8],tail:[.05,1.4]},
   skidoo:{half:1.5,head:[.08,.8],tail:[.05,.7]},lynx:{half:1.5,head:[.08,.8],tail:[.05,.7]},'parked-snowmobile':{half:1.5,head:[.08,.8],tail:[.05,.7]},worksled:{half:1.5,head:[.08,.8],tail:[.05,.7]},potkuri:{half:.5,head:[.01,1.3],tail:[.01,.5]},
 }
@@ -66,7 +66,7 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     bus:async brakes=>{const bus=playableBus(coaches,brakes,await copy('bus-cab'));return {...bus,setPaint:color=>bus.livery(color===1)}},
     skidoo:sled('skidoo'),lynx:sled('lynx'),'parked-snowmobile':workSled,worksled:workSled,
     tractor:async brakes=>createTractor(await copy('tractor'),brakes),
-    'parked-car':parked('parked-car'),'car-estate':parked('car-estate'),'car-saloon':parked('car-saloon'),'car-suv':parked('car-suv'),'car-van':parked('car-van'),'car-pickup':parked('car-pickup'),
+    'parked-car':parked('parked-car'),'car-estate':parked('car-estate'),'car-saloon':parked('car-saloon'),'car-suv':parked('car-suv'),'car-van':parked('car-van'),'car-pickup':parked('car-pickup'),'car-model3':parked('car-model3'),'car-jimny':parked('car-jimny'),'car-bora':parked('car-bora'),
   }
 
   // A body is a ride's model ready to be shown. One that nobody has any more waits here for the next who comes with that ride.

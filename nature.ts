@@ -19,7 +19,7 @@ import {large,release} from './phone.js'
 
 const {hypot,floor,max,min,PI}=Math,{clamp,lerp}=THREE.MathUtils
 /** How far a storm holds a tree's top over, as a part of its height. */
-const sway:Record<TreeKind,number>={spruce:.03,pine:.05,birch:.12,leafy:.085,willow:.11,bush:.09}
+const sway:Record<TreeKind,number>={spruce:.03,pine:.05,birch:.12,leafy:.085,willow:.11,bush:.09,round:.03,rowan:.07}
 const details:Detail[]=['fine','plain','rough']
 /** How many metres off the last fine, plain and rough trees stand. */
 const RANGE={simple:[0,0,70],normal:[12,45,110],finest:[30,85,170]}

@@ -15,7 +15,7 @@ export const rolls=['asphalt','gravel-slow','gravel','grass','turf','packed','sn
 type Voice={level:number,rate:number,treble:number}
 const car:Voice={level:.56,rate:1,treble:1},big:Voice={level:.62,rate:.9,treble:.85}
 export const voices:Partial<Record<VehicleKind,Voice>>={
-  coupe:car,w124:car,felicia:car,suv:big,van:big,
+  coupe:car,w124:car,felicia:car,electric:car,suv:big,van:big,
   bus:{level:.67,rate:.78,treble:.65},tractor:{level:.7,rate:.7,treble:.65},trike:{level:.2,rate:1.3,treble:1.4},
 }
 

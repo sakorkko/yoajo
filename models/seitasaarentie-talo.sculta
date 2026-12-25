@@ -1,0 +1,122 @@
+# uses parts/farm.sculta parts/fittings.sculta
+# The brick house at Seitasaarentie 1, from photographs of its north gable, its yard side and its roof. Origin at the south-west
+# corner; +Y towards the driveway, +X towards the yard. The street side and the south gable are guesses.
+def brick(m) = m | mat("brick_red", color=(0.50,0.205,0.155), roughness=0.9)
+def brown(m) = m | mat("boards_brown", color=(0.33,0.21,0.17), roughness=0.92)
+def felt(m) = m | mat("felt_roof", color=(0.13,0.135,0.145), roughness=0.9)
+def ochre(m) = m | mat("ochre", color=(0.70,0.46,0.13), roughness=0.75)
+def drape(m) = m | mat("curtain_amber", color=(0.62,0.20,0.08), emissive=(0.75,0.22,0.035), roughness=0.5)
+def gold(m) = m | mat("lit_gold", color=(0.60,0.42,0.14), emissive=(1,0.62,0.15), roughness=0.3)
+def paper(m) = m | mat("star", color=(1,0.62,0.18), emissive=(1,0.52,0.08), roughness=0.8)
+def bulb(m) = m | mat("star_heart", color=(1,0.85,0.45), emissive=(1,0.84,0.36), roughness=0.8)
+def deck(m) = m | mat("timber_deck", color=(0.42,0.36,0.31), roughness=0.95)
+
+W = 9.6
+L = 13.2
+E = 2.85
+R = 4.3
+O = 0.6
+s = slope(0,W,E,R)
+Z = E-O*s
+T = 2.68
+
+# Brick up to a white flashing, boards in the gables above it, and by the north window down to its top.
+walls = brick(block(0,W,0,L,0.3,T))
+plinth = concrete(block(0.04,W-0.04,0.04,L-0.04,-0.9,0.3))
+_over = [(0,T),(W,T),(W,E),(W/2,R),(0,E)]
+gables = brown(union([alongy(_over,0.06,L-0.06), block(2.65,5.45,L-0.1,L+0.012,2.2,T+0.05)]))
+flashing = white(union([block(-0.02,2.68,L-0.1,L+0.05,T-0.02,T+0.03), block(5.42,W+0.02,L-0.1,L+0.05,T-0.02,T+0.03), block(-0.02,W+0.02,-0.05,0.1,T-0.02,T+0.03)]))
+# Boards also over the yard side's windows and on the wall inside the veranda.
+yard_boards = brown(union([block(W-0.1,W+0.01,9.4,11.5,2.2,E-0.02), block(W-0.1,W+0.01,0.95,3.0,2.2,E-0.02), block(W-0.1,W+0.01,3.0,9.4,0.93,2.6)]))
+
+# The roof: felt over a white boarded soffit, wide barge boards and fascias.
+roof = felt(alongy(sheeting(0,W,E,R,O+0.05,0.02,0.09),-O-0.05,L+O+0.05))
+soffit = white(alongy(sheeting(0,W,E,R,O,-0.07,0.08),-O,L+O))
+barges = white(union([alongy(sheeting(0,W,E,R,O+0.03,-0.2,0.24),y,y+0.05) for y in [-O-0.03,L+O-0.02]]+[alongy(sheeting(0,W,E,R,O+0.04,-0.07,0.13),y,y+0.03) for y in [-O-0.055,L+O+0.025]]+[block(x-0.025,x+0.025,-O,L+O,Z-0.14,Z+0.03) for x in [-O-0.01,W+O+0.01]]))
+gutters = white(union([onto(fit_gutter(-O,L+O,Z+0.02,O+0.02),W,0,90), onto(fit_gutter(-L-O,O,Z+0.02,O+0.02),0,0,-90),
+  onto(fit_pipe(L-0.2,Z-0.05,0.05,O+0.08),W,0,90), onto(fit_pipe(0.2,Z-0.05,0.05,O+0.08),W,0,90), onto(fit_pipe(-L+0.2,Z-0.05,-0.35,O+0.08),0,0,-90), onto(fit_pipe(-0.2,Z-0.05,-0.35,O+0.08),0,0,-90)]))
+
+# Casings of the house's windows, seen from outside: boards round an opening from u to u+w and z l to t, the upper one rising to a
+# low point under a small crown, a post at m between its two lights, and a sill.
+def upright(p,d) = extrude2d(p,-0.02,d) | rot(90,0,0)
+def crown(u,z) = upright([(u-0.17,z+0.11),(u-0.1,z),(u+0.1,z),(u+0.17,z+0.11)],0.1)
+def boarding(u,w,l,t) = union([fit_box(u-0.1,u,-0.07,0.02,l,t+0.02), fit_box(u+w,u+w+0.1,-0.07,0.02,l,t+0.02), upright([(u-0.12,t),(u+w+0.12,t),(u+w+0.12,t+0.08),(u+w/2,t+0.15),(u-0.12,t+0.08)],0.08), crown(u+w/2,t+0.12)])
+def casing(u,w,l,t,m) = union([boarding(u,w,l,t), fit_box(m-0.06,m+0.06,-0.07,0.02,l,t), fit_box(u-0.16,u+w+0.16,-0.18,0.02,l-0.08,l)])
+def sash(u,w,l,t) = union([fit_box(u,u+0.05,-0.04,0.02,l,t), fit_box(u+w-0.05,u+w,-0.04,0.02,l,t), fit_box(u,u+w,-0.04,0.02,l,l+0.05), fit_box(u,u+w,-0.04,0.02,t-0.05,t)])
+def light(u,w,l,t) = fit_box(u,u+w,-0.02,0.03,l,t)
+
+# The yard side by y: a wide and a narrow light on either side of the veranda, a window and a door in it.
+A = 0.85
+B = 2.2
+yard_casings = white(onto(union([casing(9.6,1.9,A,B,10.15), casing(0.95,1.9,A,B,2.3), 
+  union([fit_box(u,u+0.05,-0.05,0.02,0.95,2.24) for u in [4.9,6.75]]), fit_box(5.44,5.53,-0.05,0.02,0.95,2.24), fit_box(4.86,6.84,-0.12,0.02,0.9,0.95), fit_box(4.9,6.8,-0.05,0.02,2.2,2.25),
+  union([fit_box(u,u+0.05,-0.06,0.02,0.3,2.3) for u in [7.2,8.13]]), fit_box(7.2,8.18,-0.06,0.02,2.25,2.3)]),W,0,90))
+yard_sashes = reddark(onto(union([sash(10.21,1.29,A,B), sash(0.95,1.29,A,B), sash(5.56,1.19,0.95,2.2)]),W,0,90))
+# Drawn curtains, a breadth of cloth to a pane so that each hangs in folds of its own.
+def drapes(u,w,n,l,t) = union([light(u+w*i/n,w/n,l,t) for i in range(n)])
+panes_amber = drape(onto(union([drapes(10.21,1.29,3,A,B), light(4.95,0.49,0.95,2.2), light(0.95,0.27,A,B), light(2.09,0.15,A,B)]),W,0,90))
+panes_gold = gold(onto(light(5.56,1.19,0.95,2.2),W,0,90))
+panes_lit = lamplit(union([onto(light(1.22,0.87,A,B),W,0,90), onto(light(-4.95,1.05,1.72,2.14),0,L,180), onto(light(-4.5,1.2,1.05,2.2),0,0,-90)]))
+panes_dark = glass(union([onto(light(9.6,0.49,A,B),W,0,90), onto(light(2.36,0.49,A,B),W,0,90), onto(light(-3.8,0.95,1.72,2.14),0,L,180), light(7.4,0.58,1.05,2.05) | rot(0,0,90) | move(W+0.045,0,0)]))
+
+# Paper stars behind the panes, their longest point down, and what stands on the south one's sill and by the veranda's window.
+def star(u,z,r,n,d) = extrude2d([(u+r*q*sin(k*pi/n),z-r*q*cos(k*pi/n)) for (k,q) in [(k,0.75+0.25*cos(k*pi)+0.35*max(0,1-k)) for k in range(2*n)]],d,d+0.006) | rot(90,0,0)
+stars = paper(onto(union([star(11.05,1.78,0.2,7,0.022), star(1.55,1.84,0.16,7,0.022)]),W,0,90))
+star_hearts = bulb(union([onto(union([star(11.05,1.78,0.125,7,0.028), star(1.55,1.84,0.1,7,0.028), star(5.9,1.4,0.05,5,0.022)]),W,0,90), cone(0.13,0.06,0.13,segs=10,at=(W+0.03,1.4,A+0.36))]))
+table_lamp = ochre(box(0.02,0.03,0.3,at=(W+0.03,1.4,A+0.15)))
+def leaf(u,a,h) = extrude2d([(-0.02,0),(0.02,0),(0.04,h*0.55),(0,h),(-0.035,h*0.5)],0.022,0.026) | rot(90,0,0) | rot(0,a,0) | move(u,0,A+0.02)
+sill_plants = onto(union([leaf(u,a,h) for (u,a,h) in [(1.62,-34,0.3),(1.66,-20,0.42),(1.7,-8,0.5),(1.75,3,0.46),(1.79,12,0.53),(1.84,24,0.42),(1.88,38,0.33),(1.7,-48,0.24),(1.84,52,0.26),(1.12,-38,0.22),(1.14,-12,0.26),(1.16,20,0.22)]]),W,0,90) | mat("plant", color=(0.20,0.36,0.10), emissive=(0.07,0.13,0.02), roughness=0.9)
+yard_door = ochre(onto(union([fit_box(7.25,8.13,-0.045,0.03,0.33,2.25)]),W,0,90))
+meter = white(onto(union([fit_box(12.44,12.66,-0.1,0.02,1.02,1.15)]),W,0,90))
+cable = dark(onto(union([fit_box(12.52,12.59,-0.05,0.02,0.05,1.02)]),W,0,90))
+
+# The gable towards the driveway: its low window, the ladder at the street corner and a grille.
+gable_casing = white(onto(casing(-5,2.2,1.7,2.16,-3.85),0,L,180))
+ladder = reddark(onto(fit_ladder(-1.5,0.4,3.0,0.74),0,L,180))
+grille = steel(onto(fit_box(-2.35,-2.25,-0.05,0.02,1.7,2.1),0,L,180))
+
+# The street side and the south gable.
+_street = [(-12.3,1.2),(-9.9,0.7),(-4.5,1.2),(-2.3,1.2)]
+other_casings = white(onto(union([union([boarding(u,w,1.05,2.2), fit_box(u-0.16,u+w+0.16,-0.18,0.02,0.97,1.05), fit_box(u+w*0.35-0.03,u+w*0.35+0.03,-0.05,0.02,1.05,2.2)]) for (u,w) in _street]),0,0,-90) | add(union([boarding(3.9,1.6,1.05,2.2), fit_box(3.74,5.66,-0.18,0.02,0.97,1.05), fit_box(4.47,4.53,-0.05,0.02,1.05,2.2)])) | add(onto(fit_frames([(-7.6,0.95,0.3,2.3)],0),0,0,-90)))
+panes_drawn = curtain(union([onto(union([light(u,w,1.05,2.2) for (u,w) in [(-12.3,1.2),(-9.9,0.7),(-2.3,1.2)]]),0,0,-90), light(3.9,1.6,1.05,2.2)]))
+front_door = ochre(onto(fit_doors([(-7.6,0.95,0.3,2.3)]),0,0,-90))
+front_steps = concrete(onto(fit_steps(-7.6,0.95,0.3,2,-0.9),0,0,-90))
+
+# On the roof: two sheet-metal chimneys under curved hoods, the first with a small vent of its own, a box and a pipe.
+def height(x) = R-abs(x-W/2)*s
+def hood(x,y,w,d,h) = union([box(w,d,h,at=(x,y,height(x)+h/2-0.15)), box(w+0.06,d+0.06,0.05,at=(x,y,height(x)+h-0.17)),
+  box(0.04,0.04,0.3,at=[(x+i*(w/2-0.03),y+j*(d/2-0.03),height(x)+h-0.05) for (i,j) in [(-1,-1),(1,-1),(1,1),(-1,1)]]),
+  alongx([(y+i*(d/2+0.17)/4,height(x)+h+0.2-0.013*i*i) for i in range(-4,5)]+[(y-i*(d/2+0.17)/4,height(x)+h+0.17-0.013*i*i) for i in range(-4,5)],x-w/2-0.1,x+w/2+0.1)])
+chimneys = dark(union([hood(3.3,10.2,0.8,0.95,1.2), hood(4.3,6.3,0.75,0.9,1.1), roof_vent([(3.3,10.2,height(3.3)+1.35)],0.15,0.07), roof_flue([(4.1,2.1,height(4.1)-0.1)],0.45,0.4),
+  cyl(0.07,0.8,segs=10,at=(5.8,5.1,height(5.8)+0.3)), sphere(0.13,segs=10,rings=6,at=(5.8,5.1,height(5.8)+0.75))]))
+
+# The veranda: the roof leans on the wall under the eaves; the floor is deeper in the south, with a slanting bay between.
+S = 3.0
+N = 9.4
+P = 11.6
+Q = 12.2
+G = 0.25
+def lean(x) = 2.62-0.12*(x-W)
+_deck = [(W,S+0.03),(Q,S+0.03),(Q,4.7),(P,5.6),(P,N-0.03),(W,N-0.03)]
+veranda_floor = deck(union([extrude2d(_deck,G-0.05,G), extrude2d([(0,-0.82),(1.4,-0.42),(1.4,0.42),(0,0.82)],-0.04,0) | rot(0,5,0) | move(P-0.03,7.475,G-0.005)]))
+veranda_base = brown(extrude2d([(W,S+0.03),(Q-0.05,S+0.03),(Q-0.05,4.68),(P-0.05,5.58),(P-0.05,N-0.03),(W,N-0.03)],-0.5,G-0.05))
+veranda_roof = felt(alongy([(W-0.02,lean(W)),(Q+0.32,lean(Q+0.32)),(Q+0.32,lean(Q+0.32)+0.05),(W-0.02,lean(W)+0.05)],S-0.3,N+0.3))
+veranda_ceiling = white(alongy([(W-0.02,lean(W)-0.06),(Q+0.28,lean(Q+0.28)-0.06),(Q+0.28,lean(Q+0.28)),(W-0.02,lean(W))],S-0.27,N+0.27))
+veranda_trims = white(union([alongy([(W+0.01,lean(W)-0.17),(Q+0.33,lean(Q+0.33)-0.17),(Q+0.33,lean(Q+0.33)+0.03),(W+0.01,lean(W)+0.03)],y,y+0.04) for y in [S-0.32,N+0.28]]+[alongy([(W+0.01,lean(W)-0.05),(Q+0.35,lean(Q+0.35)-0.05),(Q+0.35,lean(Q+0.35)+0.06),(W+0.01,lean(W)+0.06)],y,y+0.02) for y in [S-0.34,N+0.32]]+
+  [block(Q+0.28,Q+0.32,S-0.3,N+0.3,lean(Q+0.3)-0.17,lean(Q+0.3)+0.03), onto(fit_gutter(S-0.32,N+0.32,lean(Q+0.32)+0.04,0.33),Q,0,90), onto(fit_pipe(S+0.02,lean(Q)-0.08,0.06,0.4),Q+0.02,0,90)]))
+end_walls = brown(union([alongy([(W,0.1),(P,0.1),(P,lean(P)-0.06),(W,lean(W)-0.06)],N-0.06,N), alongy([(W,0.1),(Q,0.1),(Q,lean(Q)-0.06),(W,lean(W)-0.06)],S,S+0.06)]))
+_posts = [(Q,S+0.05),(Q,3.88),(Q,4.7),(P,5.6),(P,6.7),(P,8.25),(P,N-0.05)]
+# Beams, posts and the boards on the corners.
+posts = white(union([block(x-0.06,x+0.06,y-0.06,y+0.06,G-0.12,lean(x)-0.04) for (x,y) in _posts]+[block(Q-0.05,Q+0.05,S,4.75,lean(Q)-0.24,lean(Q)-0.05), block(P-0.05,P+0.05,5.55,N,lean(P)-0.24,lean(P)-0.05), extrude2d([(Q-0.05,4.65),(Q+0.05,4.7),(P+0.05,5.65),(P-0.05,5.6)],lean(Q)-0.24,lean(P)-0.05)]))
+
+# One bay of width w seen from outside: boards with slots that widen to two holes, between rails; and a lattice over it.
+_hole = [(-0.013,0.1),(-0.013,0.175),(-0.052,0.205),(-0.052,0.255),(-0.013,0.285),(-0.013,0.535),(-0.052,0.565),(-0.052,0.615),(-0.013,0.645),(-0.013,0.71),(0.013,0.71),(0.013,0.645),(0.052,0.615),(0.052,0.565),(0.013,0.535),(0.013,0.285),(0.052,0.255),(0.052,0.205),(0.013,0.175),(0.013,0.1)]
+def notch(x) = [(x+a,b) for (a,b) in _hole]
+def panel(w,n) = union([extrude2d([(0,0.04),(w,0.04),(w,0.74),(0,0.74)],-0.012,0.012,holes=[notch(w*(i+0.5)/n) for i in range(n)]) | rot(90,0,0), box(w,0.1,0.05,at=(w/2,0,0.76)), box(w,0.05,0.05,at=(w/2,0,0.05))]) | move(0,0,G)
+def lattice(w,h,t) = union([union([box(0.045,0.012,3.6,at=(t/2+t*i,0.007*k,h/2),rot=(0,k*47,0)) for i in range(-5,9)]) for k in [-1,1]]) | intersect(block(0,w,-0.1,0.1,0,h)) | move(0,0,G+0.77)
+railing = white(union([onto(panel(0.8,5),Q,3.06,90), onto(panel(0.76,5),Q,3.94,90), onto(panel(1.0,6),Q-0.02,4.74,123.7), onto(panel(1.0,6),P,5.66,90), onto(panel(1.05,5),P,8.29,90)]))
+lattices = white(union([onto(lattice(0.8,lean(Q)-G-0.99,0.27),Q,3.06,90), onto(lattice(1.05,lean(P)-G-0.99,0.34),P,8.29,90)]))
+
+# The north end wall's window of six panes with lace behind them (u along -X).
+end_frame = white(onto(union([boarding(-11.05,0.86,1.02,2.02), fit_box(-11.15,-10.09,-0.07,0.02,0.94,1.02), fit_box(-10.64,-10.6,-0.05,0.02,1.02,2.02), fit_box(-11.05,-10.19,-0.05,0.02,1.34,1.37), fit_box(-11.05,-10.19,-0.05,0.02,1.67,1.7)]),0,N,180))
+end_lace = curtain(onto(union([light(-11.05,0.43,1.02,2.02), light(-10.62,0.43,1.02,2.02)]),0,N,180))

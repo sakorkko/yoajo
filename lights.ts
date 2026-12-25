@@ -18,6 +18,9 @@ export const lampsAt={
   'car-suv':{head:[.66,.95,-2.2],tail:[.7,1.1,2.2]},
   'car-van':{head:[.67,.85,-2.38],tail:[.88,1.04,2.4]},
   'car-pickup':{head:[.69,.95,-2.58],tail:[.86,1.15,2.62]},
+  'car-model3':{head:[.74,.72,-2.12],tail:[.75,.905,2.25]},
+  'car-jimny':{head:[.524,.802,-1.77],tail:[.59,.535,1.75]},
+  'car-bora':{head:[.668,.672,-2.13],tail:[.7,.905,2.12]},
 }
 
 /** How thick the air is with drops, 0 to 1, in mist, winter fog or rain: how much of a lamp's light shows beside the lamp. mist.ts sets it. */

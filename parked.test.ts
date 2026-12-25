@@ -21,7 +21,7 @@ function beside({pos:{x,z},angle,ride}:Parked,side=1){
 }
 
 test('every kind of vehicle in the town can be got into, the nearest first',()=>{
-  expect(new Set(vehicles.map(p=>p.name)).size).toBe(8)
+  expect(new Set(vehicles.map(p=>p.name)).size).toBe(11)
   for(const p of vehicles)expect(reachable(beside(p),vehicle,vehicles)).toBeTruthy()
   const w=beside(car)
   expect(reachable(w,vehicle,vehicles)).toBe(car)

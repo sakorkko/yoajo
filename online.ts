@@ -1,11 +1,12 @@
 import './online.css'
 import {pickWeather,pickedWeather,weatherNow} from './atmosphere.js'
 import {contests,type Field} from './contest.js'
+import type {Blow} from './damage.js'
 import {cycle,cycling,setTime,time} from './daytime.js'
 import {apply,put,t,type Key} from './i18n.js'
 import {others,tint,type Player,type Stage} from './others.js'
 import {ownPlate} from './plate.js'
-import {CLOSED,NAME,RATE,SIZE,TALK,TIMES,VERSION,cleanName,cleanTalk,isCode,randomCode,readNews,readPose,writePose,type Ask,type News,type Pose,type RIDES,type World} from './server/protocol.js'
+import {CLOSED,NAME,RATE,SIZE,TALK,TIMES,VERSION,cleanName,cleanTalk,isCode,randomCode,readNews,readPose,writePose,type Ask,type Hurt,type News,type Pose,type RIDES,type World} from './server/protocol.js'
 import type {RideName} from './rides.js'
 import {SEASONS,season,setThick,thick,type Season} from './season.js'
 import {shotgun} from './shotgun.js'
@@ -24,6 +25,8 @@ void everyRide
 type Game=Stage&Field&{
   /** The player's own ride as it is in the picture now. */
   me():Omit<Pose,'t'>
+  /** The blows that ride has had since it was whole. */
+  blows():readonly Blow[]
   /** Whether nothing lies over the game. */
   playing():boolean
   setSeason(to:Season):void
@@ -35,6 +38,8 @@ type Game=Stage&Field&{
   goBack():void
 }
 const words:Partial<Record<number,Key>>={[CLOSED.reload]:'oldPage',[CLOSED.full]:'gameFull',[CLOSED.misused]:'shutOut',[CLOSED.replaced]:'shutOut'}
+const writeBlow=({at,push,lost,tall,pole}:Blow):Hurt=>[...[...at,...push,Math.min(99,lost),Math.min(99,tall)].map(n=>Math.round(n*100)),+pole]
+const readBlow=([x,y,z,px,pz,lost,tall,pole]:Hurt):Blow=>({at:[x/100,y/100,z/100],push:[px/100,pz/100],lost:lost/100,tall:tall/100,pole:pole>0})
 /** Milliseconds between the poses of a ride that stands, which only say that somebody is there. */
 const REST=5e3
 /** Milliseconds after coming in when one looks whether somebody stands in the same place. */
@@ -60,7 +65,7 @@ function field(name:Key,maxLength:number,done:(text:string)=>void){
 export function online(server:string,game:Game){
   const company=others(game),contest=contests({...game,company,say:ask=>say(ask),id:()=>id})
   // `key` is there while one is online, or trying to be.
-  let key:string|undefined,socket:WebSocket|undefined,id=0,name='',tries=0,again=0,seen='',shared:Partial<World>={},status:Key|undefined,asking=false
+  let key:string|undefined,socket:WebSocket|undefined,id=0,name='',tries=0,again=0,seen='',told:readonly Blow[]=[],tally=0,shared:Partial<World>={},status:Key|undefined,asking=false
 
   const box=document.querySelector('#company')!,tab=document.querySelector<HTMLElement>('#toCompany')!,start=make('button',{id:'together',innerHTML:'<svg><use href="#i-people"/></svg><span></span>'}),leaves=make('button',{id:'leave'}),list=make('ul',{id:'players'}),log=make('ul',{id:'talk'}),note=make('p')
   const login=field('nickname',NAME,text=>{
@@ -173,6 +178,7 @@ export function online(server:string,game:Game){
   }
   function hear(news:News){
     if(news.is==='world'){share(news.world,changes());return}
+    if(news.is==='hurt'){company.hurt(news.id,news.blows.map(readBlow),performance.now());return}
     if(news.is==='clock'){contest.timed(news.t,news.now);return}
     if(news.is==='contest'){contest.hear(news.contest,news.now);return}
     if(news.is==='chat'){
@@ -207,6 +213,7 @@ export function online(server:string,game:Game){
   function hangUp(){
     if(socket){socket.onopen=socket.onmessage=socket.onclose=null;socket.close()}
     if(id)contest.gone()
+    told=[];tally=0
     socket=undefined;id=0;lifts.clear()
     for(const id of [...company.players.keys()])company.leave(id)
   }
@@ -261,7 +268,14 @@ export function online(server:string,game:Game){
   }
   setInterval(measure,2e3)
 
-  let due=0,sent=-Infinity,last=new Uint8Array(SIZE),before=0
+  let due=0,sent=-Infinity,last=new Uint8Array(SIZE),before=0,reported=0
+  /** Tells the others what the player's car has been through, once more after each blow or repair. */
+  function report(now:number){
+    const blows=game.blows()
+    if(!id||now-reported<300||blows===told&&blows.length===tally||!blows.length&&!tally)return
+    told=blows;tally=blows.length;reported=now
+    say({is:'hurt',blows:blows.map(writeBlow)})
+  }
   function send(at:number,now:number){
     if(!id||socket?.readyState!==WebSocket.OPEN)return
     // Nothing gets through any more, though the browser has not noticed yet.
@@ -305,7 +319,7 @@ export function online(server:string,game:Game){
     /** To be called before each frame is made: what the player's ride did in the last one goes out, and the others are put where they are by now. Says ten times a second whether anybody is there. */
     frame(dt:number,now:number){
       const turn=now>=due
-      if(turn){due=Math.max(due+1e3/RATE,now-20);send(before,now)}
+      if(turn){due=Math.max(due+1e3/RATE,now-20);send(before,now);report(now)}
       before=now
       company.update(dt,now)
       return turn&&company.players.size>0

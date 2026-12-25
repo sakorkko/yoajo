@@ -4,6 +4,9 @@
 export type Place=readonly [x:number,y:number,z:number]
 /** A hit in the car's own space: where, which way it pushes the car, the speed it took in m/s, and how high the thing it hit is. A `pole` is thin. */
 export type Blow={at:Place,push:readonly [x:number,z:number],lost:number,tall:number,pole:boolean}
+/** A car keeps this many blows at most for others to see, since the more it has had, the harder one must be to count. */
+export const BLOWS=40
+export const counts=({lost}:Blow,before:number)=>before<BLOWS&&lost>=1.2*1.08**before
 /** What holds a part on: turning about `axis` at its pivot in the model, between the two angles. `far` moves the hinge to the end away from the hit. */
 export type Hinge={axis:'x'|'y'|'z',from:number,to:number,far?:true}
 /**

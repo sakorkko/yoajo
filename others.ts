@@ -4,6 +4,7 @@ import {playableBus} from './bus.js'
 import {createCar,createTrike} from './car.js'
 import {fadeAll} from './daytime.js'
 import {bumper} from './bump.js'
+import type {Blow} from './damage.js'
 import {coast,vehicle,type Vehicle} from './driving.js'
 import {LATE,follow} from './follow.js'
 import {sight} from './graphics.js'
@@ -34,6 +35,8 @@ const lamps:Record<RideName,Lamps>={
   skidoo:{half:1.5,head:[.08,.8],tail:[.05,.7]},lynx:{half:1.5,head:[.08,.8],tail:[.05,.7]},'parked-snowmobile':{half:1.5,head:[.08,.8],tail:[.05,.7]},worksled:{half:1.5,head:[.08,.8],tail:[.05,.7]},potkuri:{half:.5,head:[.01,1.3],tail:[.01,.5]},
 }
 
+/** The rides that break. */
+const fragile=new Set<RideName>(['coupe','w124','felicia'])
 // One for each seat.
 const TINTS=['#ffd166','#7bdff2','#ff9bb3','#a5e887','#c9a7ff','#ffa36b','#f1ead2','#6fe0b6']
 /** The colour of a player on the maps, in the chat and over their ride. */
@@ -52,11 +55,13 @@ const NEAR=200,PIECE=8,KEPT=4000
 type Piece={contacts:ReturnType<RideModel['contacts']>,ride:Vehicle['ride'],way:{x:number,y:number,z:number,angle:number,airborne:boolean}[]}
 
 export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,solid}:Stage){
+  const car=async(kind:'r32'|'w124'|'felicia',brakes:T.Material,breaks:boolean)=>createCar(kind,await copy(kind),brakes,breaks)
   const copy=async(name:ModelName)=>(await loadCar(name)).clone() as T.Group
   const workSled=async(brakes:T.Material)=>createSled(await copy('parked-snowmobile'),brakes,.5,0xffffff)
   const parked=(name:CarName)=>async(brakes:T.Material)=>createParkedCar(name,await copy(name),0xffffff,brakes)
-  const build:Record<RideName,(brakes:T.Material)=>Promise<RideModel>>={
-    coupe:async brakes=>createCar('r32',await copy('r32'),brakes),w124:async brakes=>createCar('w124',await copy('w124'),brakes),felicia:async brakes=>createCar('felicia',await copy('felicia'),brakes),
+  // With `breaks` a car is in parts, which cost more to draw, so it is only once it has been hit.
+  const build:Record<RideName,(brakes:T.Material,breaks:boolean)=>Promise<RideModel>>={
+    coupe:(...own)=>car('r32',...own),w124:(...own)=>car('w124',...own),felicia:(...own)=>car('felicia',...own),
     trike:async()=>createTrike(),heli:async()=>createHeli(),potkuri:async()=>createPotkuri(models),
     bus:async brakes=>{const bus=playableBus(coaches,brakes);return {...bus,setPaint:color=>bus.livery(color===1)}},
     skidoo:async brakes=>createSled(await copy('skidoo'),brakes,.42),lynx:async brakes=>createSled(await copy('lynx'),brakes,.381),'parked-snowmobile':workSled,worksled:workSled,
@@ -65,8 +70,8 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
   }
 
   // A body is a ride's model ready to be shown. One that nobody has any more waits here for the next who comes with that ride.
-  async function makeBody(ride:RideName){
-    const brakes=new T.MeshBasicMaterial({color:'#ff0625',toneMapped:false}),model=await build[ride](brakes),{group}=model,holder=new T.Group(),drop:T.Object3D[]=[]
+  async function makeBody(ride:RideName,breaks:boolean){
+    const brakes=new T.MeshBasicMaterial({color:'#ff0625',toneMapped:false}),model=await build[ride](brakes,breaks),{group}=model,holder=new T.Group(),drop:T.Object3D[]=[]
     group.traverse(o=>{
       if(o instanceof T.SpotLight)drop.push(o,o.target)
       else if(o instanceof T.Light||o instanceof T.Mesh&&o.material instanceof T.Material&&o.material.name==='wet glass')drop.push(o)
@@ -80,7 +85,8 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     const v:Vehicle={...vehicle,ride:rides[ride],pos:new T.Vector3(),clip:{left:0,right:0},skid:0,crash:undefined,broken:false,pro:undefined,loose:undefined,road:undefined}
     beam.visible=group.visible=false
     scene.add(holder)
-    return {ride,model,holder,beam,brakes,v,painted:-1,
+    // `taken` is how many blows it shows.
+    return {ride,breaks,model,holder,beam,brakes,v,painted:-1,taken:0,
       dye(color:number){
         if(this.painted===color)return
         this.painted=color
@@ -88,14 +94,14 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
       }}
   }
   type Body=Awaited<ReturnType<typeof makeBody>>
-  const spare:Body[]=[],warm=new Set<RideName>()
+  const spare:Body[]=[],warm=new Set<string>()
   // One at a time, so that many come in without the game stopping.
   let queue=Promise.resolve()
-  async function getBody(ride:RideName){
-    const found=spare.findIndex(b=>b.ride===ride)
+  async function getBody(ride:RideName,breaks:boolean){
+    const kind=ride+breaks,found=spare.findIndex(b=>b.ride===ride&&b.breaks===breaks)
     if(found>=0)return spare.splice(found,1)[0]
-    const body=await makeBody(ride)
-    if(!warm.has(ride)){await warmUp(body.model.group);warm.add(ride)}
+    const body=await makeBody(ride,breaks)
+    if(!warm.has(kind)){await warmUp(body.model.group);warm.add(kind)}
     return body
   }
 
@@ -117,7 +123,7 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
   type Beacon=typeof mine
   const lamp=beacons.make().group
   lamp.visible=false;scene.add(lamp)
-  const newcomer=(id:number,name:string,plate:string,color:string)=>({id,name,plate,color,title:name,placed:false,takes:false,full:false,track:follow(),press:ways(),bump:bumper(),piece:undefined as Piece|undefined,label:label(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,chases:false,ride:undefined as Ride|undefined,input:coast,beacon:undefined as Beacon|undefined,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
+  const newcomer=(id:number,name:string,plate:string,color:string)=>({id,name,plate,color,title:name,placed:false,takes:false,full:false,blows:[] as readonly Blow[],since:0,track:follow(),press:ways(),bump:bumper(),piece:undefined as Piece|undefined,label:label(),body:undefined as Body|undefined,coming:false,seen:0,gone:false,chases:false,ride:undefined as Ride|undefined,input:coast,beacon:undefined as Beacon|undefined,guest:undefined as Guest|undefined,pos:new T.Vector3(),angle:0})
   type Player=ReturnType<typeof newcomer>
   const players=new Map<number,Player>(),leaving=new Set<Player>()
 
@@ -125,12 +131,12 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     if(p.guest)guests.splice(guests.indexOf(p.guest),1)
     p.beacon?.group.removeFromParent()
     p.guest=undefined;p.label.sprite.visible=false
-    if(p.body){p.body.beam.visible=p.body.model.group.visible=false;spare.push(p.body);p.body=undefined}
+    if(p.body){p.body.beam.visible=p.body.model.group.visible=false;p.body.model.repair?.();p.body.taken=0;spare.push(p.body);p.body=undefined}
   }
-  function dress(p:Player,ride:RideName){
+  function dress(p:Player,ride:RideName,breaks:boolean){
     p.coming=true
     queue=queue.then(async()=>{
-      const body=await getBody(ride)
+      const body=await getBody(ride,breaks)
       undress(p)
       if(p.gone){spare.push(body);return}
       p.body=body;body.model.setPlate?.(p.plate)
@@ -169,7 +175,8 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     if(!pose){p.takes=false;return}
     p.takes=there&&pose.mounted&&!!rides[pose.ride].seat
     p.pos.set(pose.x,pose.y,pose.z);p.angle=pose.angle;p.ride=rides[pose.ride];p.placed=true
-    if(p.body?.ride!==pose.ride&&!p.coming)dress(p,pose.ride)
+    const hurt=p.blows.length>0&&fragile.has(pose.ride)
+    if((p.body?.ride!==pose.ride||p.body.breaks!==hurt)&&!p.coming)dress(p,pose.ride,hurt)
     const {body,guest,label:{sprite}}=p
     if(!body||!guest)return
     const far=p.pos.distanceTo(camera.position),near=far<sight()+20,{holder,model,beam,v}=body,shown=near&&p.seen>.5&&body.ride===pose.ride
@@ -177,7 +184,7 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     if(v.ride.sled)poise(holder,pose)
     model.group.visible=shown
     // The one the player rides with has the real headlights, which main.ts puts there.
-    beam.visible=shown&&pose.mounted&&!pose.aloft&&shotgun.driver!==p
+    beam.visible=shown&&pose.mounted&&!pose.aloft&&shotgun.driver!==p&&!!guest.head
     guest.angle=pose.angle;guest.brake=+pose.brake
     const lit=guests.indexOf(guest),light=shown&&pose.mounted
     if(light&&lit<0)guests.push(guest);else if(!light&&lit>=0)guests.splice(lit,1)
@@ -201,6 +208,9 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     if(far>200)return
     Object.assign(v,{pitch:pose.pitch,roll:pose.roll,steer:pose.steer,lean:pose.lean,rpm:pose.rpm,sink:pose.sink,height:pose.aloft?2:0,broken:pose.broken})
     const {gas,brake,hand,shift,mounted}=pose,travelled=pose.speed*dt
+    // Those from before one saw them drive leave only their traces, a few in each frame.
+    for(let n=0;n<3&&hurt&&body.breaks&&body.taken<p.blows.length;n++)model.take?.(p.blows[body.taken++],v,now-p.since>1500)
+    if(model.lit){guest.head=model.lit('f')?lamps[body.ride].head:undefined;guest.tail=model.lit('r')?lamps[body.ride].tail:[]}
     p.input={...coast,gas,hand}
     holder.updateMatrixWorld()
     model.animate(v,{dt,travelled,driven:travelled,input:{gas,brake,hand,shift,clutch:false,steer:pose.steer},braking:brake,honking:pose.horn,mounted,rider:mounted})
@@ -224,6 +234,15 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
         p.full=guests.length>0
         if(title!==p.title)p.label.write(p.title=title,p.color)
       }
+    },
+    /** Gives a player's car these blows, all it has had since it was whole. */
+    hurt(id:number,blows:readonly Blow[],now:number){
+      const p=players.get(id)
+      if(!p)return
+      // Those who were hit before one came have not been seen yet.
+      const more=blows.length>=p.blows.length&&p.blows.every((b,i)=>JSON.stringify(b)===JSON.stringify(blows[i]))
+      if(!more&&p.body){p.body.model.repair?.();p.body.taken=0}
+      p.since=p.placed&&(more||!blows.length)?now:-Infinity;p.blows=blows
     },
     push(id:number,pose:Pose,now:number){players.get(id)?.track.push(pose,now)},
     /** Gives a blue light to these players, and to the player's own ride if they chase too, `riding` this. */

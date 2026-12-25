@@ -104,12 +104,12 @@ flame.positionNode = positionGeometry.mul(vec3(1, 1, burning.mul(flicker)))
 flame.colorNode = mix(vec3(.75, .9, 1.6), vec3(.08, .22, 1.5), smoothstep(0, .45, along)).mul(smoothstep(0, .55, abs(normalView.z))).mul(along.oneMinus()).mul(burning).mul(1.6)
 const plume = new THREE.ConeGeometry(1, 1, 20, 8, true).rotateX(Math.PI / 2).translate(0, 0, .5)
 
-/** One of the player's cars. With `lamps`, the material of its tail lamps, it is another player's: in a paint of its own, whole and with few parts to draw, as crashes and wipers are for one's own. */
-export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?: THREE.Material): RideModel {
+/** One of the player's cars. With `lamps`, the material of its tail lamps, it is another player's: in a paint of its own, without wipers, and whole with few parts to draw unless it `breaks`. */
+export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?: THREE.Material, breaks = !lamps): RideModel {
   // Spin about the steered axle, not the body's.
   const wheels = ['fl', 'fr', 'rl', 'rr'].map(corner => group.getObjectByName(`wheel_${corner}`)!)
   const { group: seated, phone, passenger, update } = createDriver(group, seats[model])
-  const own = lamps && paint.clone(), breakable = own ? undefined : damaged[model], materials = own ? { ...swaps, paint: own, taillight: lamps } : breakable ? { ...swaps, paint: coat } : swaps
+  const breakable = breaks ? damaged[model] : undefined, own = lamps && (breaks ? scratched(paint) : paint.clone()), skin = own ?? coat, materials = { ...swaps, paint: skin, taillight: lamps ?? brakes }
   const parts = pieces(group, breakable ?? {}, materials)
   batchTree(group, materials, new Set([...wheels, seated, ...[...parts.values()].map(part => part.group)]))
   for (const wheel of wheels) {
@@ -159,9 +159,9 @@ export function createCar(model: keyof typeof plates, group: THREE.Group, lamps?
     group.add(mesh)
     return mesh
   })
-  const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], coat, seats[model].hips[0]), film = bonnetOrChase()
+  const wreck = breakable && createWreck(group, parts, wheels, [seated, ...flames], skin, seats[model].hips[0]), film = bonnetOrChase()
   return {
-    group, phone, passenger, setPaint: own ? color => dye(own, color) : setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair, broken: wreck?.broken,
+    group, phone, passenger, setPaint: own ? color => dye(own, color) : setPaint, contacts: tyres(wheels, .21), repair: wreck?.repair, broken: wreck?.broken, blows: wreck?.blows, take: wreck?.take, lit: wreck?.lit,
     setPlate(text) {
       face.map!.dispose()
       face.map = numberPlate(text)

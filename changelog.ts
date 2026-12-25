@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.5'
+export const latest='2026-12-25.6'
 const updates:Update[]=[
+  {
+    fi:['25.12. Kolarit näkyvät kaikille','Verkossa näet, millaiseksi toisen auto on mennyt kolarissa: lommot, irronneet osat, rikkoutuneet lamput ja savun. Myös myöhemmin tullut näkee ne, ja korjattu auto on kaikille ehjä','Romutetun auton moottorista nousee taas höyryä ja savua'],
+    en:['25 Dec: Crashes for all to see','Online you see what a crash has done to somebody else’s car: dents, lost parts, broken lamps and smoke. Whoever comes in later sees it too, and a mended car is whole for everybody','Steam and smoke rise from the engine of a wrecked car again'],
+  },
   {
     fi:['25.12. Kaverin kyytiin','Verkossa voi hypätä toisen kyytiin: kävele pysähtyneen auton viereen ja paina F, tai paina valikon pelaajalistasta Kyytiin. Istut kuskin vieressä niin, että kaikki näkevät','Kyydistä pääsee pois, kun auto pysähtyy, tai milloin vain valikosta kohdasta Omaan kyytiin'],
     en:['25 Dec: Ride along','Online you can ride with somebody else: walk up to a car that stands and press F, or press In by their name in the menu. You sit beside the driver for all to see','Get out when the car stops, or at any time with Back to my ride in the menu'],

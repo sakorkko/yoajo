@@ -153,10 +153,10 @@ function glows(scene:T.Scene,shown:()=>readonly (Guest&{trailer?:Guest|Body})[],
       const {x,y,z}=mesh.position,d=mesh.position.distanceTo(eye)
       if(d>SIGHT)continue
       const facing=((eye.x-x)*Math.sin(angle)-(eye.z-z)*Math.cos(angle))/d,lamp=facing>0?head:tail
-      if(!lamp)continue
+      if(!lamp?.length)continue
       // Nobody sees a headlight from behind it, such as over the bonnet.
       if(facing>0&&facing*d<half)continue
-      const end=facing>0?half:-half,haze=Math.exp(-((thick*d*.42)**2))*T.MathUtils.smoothstep(SIGHT-d,0,250)
+      const end=-(lamp[2]??(facing>0?-half:half)),haze=Math.exp(-((thick*d*.42)**2))*T.MathUtils.smoothstep(SIGHT-d,0,250)
       const bright=haze*(facing>0?.15+3.2*T.MathUtils.smoothstep(facing,.4,.998):(car.brake>0?1.9:.9)*T.MathUtils.smoothstep(-facing,.05,.6))
       for(const side of [-1,1]){
         if(n===most)break

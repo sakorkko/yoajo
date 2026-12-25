@@ -2,7 +2,7 @@ import {createServer} from 'node:http'
 import {WebSocketServer,type WebSocket} from 'ws'
 import {openContest,type Running} from './contests.ts'
 import {serve} from './desk.ts'
-import {CLOSED,LONGEST,RATE,SEATS,VERSION,readAsk,readPose,type Move,type News,type World} from './protocol.ts'
+import {CLOSED,LONGEST,RATE,SEATS,VERSION,readAsk,readPose,type Hurt,type Move,type News,type World} from './protocol.ts'
 
 // The server of the online game: all who play it are together, and it passes on what their pages say. It drives nothing, and the
 // world they share is there for as long as somebody is. The race or chase of the moment is in contests.ts. What it keeps, the leaderboards and saves on the move, is behind desk.ts. Node runs this
@@ -20,7 +20,7 @@ const SILENT=4000
 const BEHIND=3e4
 
 // One has no `id` until it has said hello. `with` is the id of whoever drives it as a passenger, and `from` its address.
-type Member={socket:WebSocket,id:number,name:string,plate:string,with:number,key:string,from?:string,heard:number,left:number,pose?:Buffer}
+type Member={socket:WebSocket,id:number,name:string,plate:string,with:number,key:string,from?:string,heard:number,left:number,pose?:Buffer,blows:Hurt[]}
 const members=new Set<Member>()
 // As whoever came first has it, and then as anybody changes it.
 let world:World|undefined
@@ -77,6 +77,8 @@ function hear(me:Member,data:Buffer,binary:boolean){
   if(!ask){me.left-=1.5*RATE;return}
   if(ask.is==='clock'){if(me.id)say(me,{...ask,now:clock()});return}
   if(ask.is==='gate'||ask.is==='catch'){if(me.id)play(me,ask);return}
+  // Kept for whoever comes in later.
+  if(ask.is==='hurt'){if(me.id){me.blows=ask.blows;tell({...ask,id:me.id},me)};return}
   me.left-=RATE/2
   // The one who asked is told too: if two change the world at once, all end up with the one that came last.
   if(ask.is==='world'){if(me.id&&world){world={...world,...ask.world};tell(ask)};return}
@@ -99,7 +101,10 @@ function hear(me:Member,data:Buffer,binary:boolean){
   say(me,{is:'welcome',id,world,players:others.map(({id,name,plate,with:driver})=>({id,name,plate,with:driver}))})
   tell({is:'join',id,name:ask.name,plate:ask.plate,with:0},me)
   // One who stands says so only now and then, and the newcomer must not land on them.
-  for(const m of others)if(m.pose)me.socket.send(Buffer.concat([Buffer.of(m.id),m.pose]))
+  for(const m of others){
+    if(m.pose)me.socket.send(Buffer.concat([Buffer.of(m.id),m.pose]))
+    if(m.blows.length)say(me,{is:'hurt',id:m.id,blows:m.blows})
+  }
   if(!contest?.back({id,name:ask.name,key:ask.key}))say(me,{is:'contest',now:clock(),contest:contest?.view()??null})
   else heed(true)
 }
@@ -120,7 +125,7 @@ line.on('connection',(socket,{url,headers})=>{
   const from=headers['x-real-ip']?.toString()
   // One more than there are seats may wait, since it may be a player who comes back before the old connection has ended.
   if(members.size>SEATS||from&&[...members].filter(m=>m.from===from).length>=HOME){socket.close(CLOSED.full);return}
-  const me:Member={socket,id:0,name:'',plate:'',with:0,key:'',from,heard:Date.now(),left:3*RATE}
+  const me:Member={socket,id:0,name:'',plate:'',with:0,key:'',from,heard:Date.now(),left:3*RATE,blows:[]}
   members.add(me)
   socket.on('message',(data,binary)=>{if(members.has(me))hear(me,data as Buffer,binary)})
   socket.on('close',()=>leave(me))

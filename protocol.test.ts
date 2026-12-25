@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest'
-import {LONGEST,SIZE,TALK,TUNES,cleanName,isCode,randomCode,readAsk,readNews,readPose,writePose,type Pose,type World} from './server/protocol.js'
+import {BLOWS} from './damage.js'
+import {HURTS,LONGEST,SIZE,TALK,TUNES,cleanName,isCode,randomCode,readAsk,readNews,readPose,writePose,type Pose,type World} from './server/protocol.js'
 
 const pose:Pose={t:123456,ride:'lynx',paint:0xcc0a0c,x:7480.25,y:612.5,z:21900.75,angle:-3.1,pitch:.25,roll:-.12,speed:-4.5,steer:-.5,lean:1,rpm:.75,lift:0,sink:.4,mounted:true,brake:false,gas:true,hand:false,shift:false,horn:true,aloft:false,broken:false}
 const world:World={season:'autumn',deep:false,time:'evening',weather:'blizzard',tune:Array(TUNES).fill(100)}
@@ -37,6 +38,13 @@ test('a passenger names a seat, or 0 for none',()=>{
   expect([1,0].map(driver=>readAsk(JSON.stringify({is:'ride',with:driver})))).toEqual([{is:'ride',with:1},{is:'ride',with:0}])
   expect(readNews(JSON.stringify({is:'ride',id:2,with:1}))).toEqual({is:'ride',id:2,with:1})
   for(const driver of [-1,99,1.5,'1',null])expect(readAsk(JSON.stringify({is:'ride',with:driver}))).toBeUndefined()
+})
+test('the blows to a car fit in one message, and none is out of bounds',()=>{
+  const blow=[-97,35,-222,-100,-100,2700,-630,1],read=(blows:unknown)=>readAsk(JSON.stringify({is:'hurt',blows}))
+  expect(HURTS).toBe(BLOWS)
+  expect(read(Array(HURTS).fill(blow))).toEqual({is:'hurt',blows:Array(HURTS).fill(blow)})
+  expect(readNews(JSON.stringify({is:'hurt',id:3,blows:[]}))).toEqual({is:'hurt',id:3,blows:[]})
+  for(const bad of [null,Array(HURTS+1).fill(blow),[blow.slice(1)],[[...blow.slice(1),2]],[[900,...blow.slice(1)]],[[.5,...blow.slice(1)]]])expect(read(bad)).toBeUndefined()
 })
 test('what is said is one line that is not too long, and nothing empty is said',()=>{
   expect(readAsk(JSON.stringify({is:'chat',text:' Moi\n\u202e kaikki '}))).toEqual({is:'chat',text:'Moi kaikki'})

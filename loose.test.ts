@@ -1,11 +1,11 @@
 import {BoxGeometry,Group,Mesh,Quaternion,Scene,Vector3} from 'three/webgpu'
 import {expect,test} from 'vitest'
 import {damaged} from './damage.js'
-import {createLoose} from './loose.js'
+import {loadLoose} from './loose.js'
 import {rides} from './rides.js'
 import {groundHeight} from './surfaces.js'
 
-const loose=await createLoose()
+const loose=(await loadLoose())()
 /** A car on Asemantie with a door on its left, which has its box in the space of the car. */
 function set(){
   const scene=new Scene(),car=new Group(),door=new Group()

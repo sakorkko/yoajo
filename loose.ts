@@ -7,7 +7,7 @@ import {groundHeight,solidsNear} from './surfaces.js'
 
 // The parts that a crash has let go of, in the physics engine: PhysX, which is large, so crash.ts loads this once the game runs.
 // Nothing else goes through it. A part's body has the car's own frame, so one still in its place is posed as the car is. It
-// hangs on a car that only follows the one the player drives, or lies about on a patch of ground made under it.
+// hangs on a car that only follows the one that is driven, or lies about on a patch of ground made under it.
 
 // Bits for what meets what.
 const CAR=1,PART=2,LAND=4
@@ -16,14 +16,18 @@ const TILE=6,STEPS=8,FINE=.001
 const STEP=1/120
 
 type Held={group:Object3D,on?:Object3D}
-export type Loose=Awaited<ReturnType<typeof createLoose>>
-export async function createLoose(){
+type Px=Awaited<ReturnType<typeof PhysX>>
+export type Loose=ReturnType<typeof createLoose>
+/** Starts the engine and returns what makes the parts' world of one car. */
+export async function loadLoose(){
   const px=await (PhysX as unknown as (options:{locateFile(name:string):string})=>ReturnType<typeof PhysX>)({locateFile:()=>wasm})
-  type Px=typeof px
-  type Body=InstanceType<Px['PxRigidDynamic']>
   const foundation=px.CreateFoundation(px.PHYSICS_VERSION,new px.PxDefaultAllocator(),new px.PxDefaultErrorCallback()),scale=new px.PxTolerancesScale()
   const physics=px.CreatePhysics(px.PHYSICS_VERSION,foundation,scale)
   px.InitExtensions(physics)
+  return ()=>createLoose(px,physics,scale)
+}
+function createLoose(px:Px,physics:InstanceType<Px['PxPhysics']>,scale:InstanceType<Px['PxTolerancesScale']>){
+  type Body=InstanceType<Px['PxRigidDynamic']>
   // One of each is enough to hand numbers over with.
   const v3=new px.PxVec3(0,0,0),w3=new px.PxVec3(0,0,0),q4=new px.PxQuat(0,0,0,1),pose=new px.PxTransform(v3,q4),other=new px.PxTransform(v3,q4)
   const vec=(v:{x:number,y:number,z:number},to=v3)=>{to.x=v.x;to.y=v.y;to.z=v.z;return to}

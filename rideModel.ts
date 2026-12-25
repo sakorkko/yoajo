@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import type {Blow} from './damage.js'
 import type {Vehicle} from './driving.js'
 import type {Input} from './rides.js'
 import {depthAt} from './snowpack.js'
@@ -35,6 +36,10 @@ export type RideModel={
   repair?():void
   // Whether they left it something to mend.
   broken?():boolean
+  // The blows it has had since it was whole, for the others online, whose copy of it takes them one by one, and whether a lamp still burns at its front or rear.
+  blows?():readonly Blow[]
+  take?(blow:Blow,v:Vehicle,old:boolean):void
+  lit?(end:'f'|'r'):boolean
 }
 
 export const tyres=(wheels:T.Object3D[],width:number)=>()=>wheels.map(({position:{x,z}}):Contact=>[x,z,width,TYRE])

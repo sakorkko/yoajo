@@ -13,6 +13,9 @@ export const WEATHERS=['clear','breeze','rain','storm','mist','snow','blizzard',
 export const SEASONS=['winter','summer','autumn'] as const
 /** How many numbers the panel on J has, and the largest of them, in per cent. */
 export const TUNES=20,MOST=300
+/** A blow to a car, as in the game's damage.ts, in whole numbers: where it was, which way it pushed, the speed it took, how high the thing was, all in hundredths, and 1 if that was thin. And how many of them a car has at most. */
+export type Hurt=readonly number[]
+export const HURTS=40
 /** The world that all share, with how everybody's rides handle. `deep` is three times the snow, and `tune` the numbers of the panel on J in its order. */
 export type World={season:typeof SEASONS[number],deep:boolean,time:typeof TIMES[number],weather:typeof WEATHERS[number],tune:readonly number[]}
 
@@ -69,10 +72,10 @@ export type Contestant={id:number,name:string,gate:number,time:number,chases:boo
 export type Contest={kind:'race'|'chase',stage:'open'|'on'|'over',go:number,course:string,gates:number,x:number,z:number,players:Contestant[]}
 /** What a page may say of a contest: begin one, join or leave it, the time at which it passed a gate, the first being 0, and whom it caught. */
 export type Move={is:'race',course:string,gates:[number,number][]}|{is:'chase',x:number,z:number}|{is:'in'}|{is:'out'}|{is:'gate',n:number,time:number}|{is:'catch',id:number}
-/** What a page asks: to come in, to change some of the world for all, to say something, to be the passenger of the player `with`, or of nobody with 0, and what the server's clock shows. `key` is the page's own secret, by which it gets its place back. */
-export type Ask={is:'hello',name:string,plate:string,key:string,world:World}|{is:'world',world:Partial<World>}|{is:'chat',text:string}|{is:'ride',with:number}|{is:'clock',t:number}|Move
+/** What a page asks: to come in, to change some of the world for all, to say something, to be the passenger of the player `with`, or of nobody with 0, all the blows that its car has had since it was whole, and what the server's clock shows. `key` is the page's own secret, by which it gets its place back. */
+export type Ask={is:'hello',name:string,plate:string,key:string,world:World}|{is:'world',world:Partial<World>}|{is:'chat',text:string}|{is:'ride',with:number}|{is:'hurt',blows:Hurt[]}|{is:'clock',t:number}|Move
 /** What the server tells: who is there and which world it is to the one who came in, and to all what changes and what is said. */
-export type News={is:'welcome',id:number,world:World,players:Player[]}|({is:'join'}&Player)|{is:'leave',id:number}|{is:'world',world:Partial<World>}|{is:'chat',id:number,text:string}|{is:'ride',id:number,with:number}|{is:'clock',t:number,now:number}|{is:'contest',now:number,contest:Contest|null}
+export type News={is:'welcome',id:number,world:World,players:Player[]}|({is:'join'}&Player)|{is:'leave',id:number}|{is:'world',world:Partial<World>}|{is:'chat',id:number,text:string}|{is:'ride',id:number,with:number}|{is:'hurt',id:number,blows:Hurt[]}|{is:'clock',t:number,now:number}|{is:'contest',now:number,contest:Contest|null}
 /** No message in JSON is longer. */
 export const LONGEST=2000
 
@@ -116,6 +119,10 @@ function readPlayer(value:unknown):Player|undefined{
   const name=isObject(value)&&typeof value.name==='string'&&cleanName(value.name)
   return isObject(value)&&isId(value.id)&&name&&isPlate(value.plate)?{id:value.id,name,plate:value.plate,with:isId(value.with)?value.with:0}:undefined
 }
+// The largest that each number of a blow may be, of either sign.
+const WORST=[800,400,800,100,100,9900,9900,1]
+const isHurt=(value:unknown):value is Hurt=>Array.isArray(value)&&value.length===WORST.length&&value.every((n,i)=>Number.isInteger(n)&&Math.abs(n)<=WORST[i])
+const areHurts=(value:unknown):value is Hurt[]=>Array.isArray(value)&&value.length<=HURTS&&value.every(isHurt)
 const isNumber=(value:unknown,most:number):value is number=>typeof value==='number'&&Math.abs(value)<=most
 const isTime=(value:unknown):value is number=>isNumber(value,1e13)
 const isSlug=(value:unknown):value is string=>typeof value==='string'&&/^[a-z0-9-]{1,40}$/.test(value)
@@ -145,6 +152,7 @@ export function readAsk(text:string):Ask|undefined{
   if(move)return move
   if(ask?.is==='clock'&&isTime(ask.t))return {is:'clock',t:ask.t}
   if(ask?.is==='chat'&&typeof ask.text==='string'){const text=cleanTalk(ask.text);return text?{is:'chat',text}:undefined}
+  if(ask?.is==='hurt'&&areHurts(ask.blows))return {is:'hurt',blows:ask.blows}
   if(ask?.is==='ride'&&(ask.with===0||isId(ask.with)))return {is:'ride',with:ask.with}
   if(ask?.is==='world'){const world=readParts(ask.world);return Object.keys(world).length?{is:'world',world}:undefined}
   const world=readWorld(ask?.world)
@@ -161,6 +169,7 @@ export function readNews(text:string):News|undefined{
   if(news.is==='world')return {is:'world',world:readParts(news.world)}
   if(news.is==='leave'&&isId(news.id))return {is:'leave',id:news.id}
   if(news.is==='chat'&&isId(news.id)&&typeof news.text==='string')return {is:'chat',id:news.id,text:cleanTalk(news.text)}
+  if(news.is==='hurt'&&isId(news.id)&&areHurts(news.blows))return {is:'hurt',id:news.id,blows:news.blows}
   if(news.is==='ride'&&isId(news.id)&&(news.with===0||isId(news.with)))return {is:'ride',id:news.id,with:news.with}
   if(news.is==='join'&&player)return {is:'join',...player}
   if(news.is==='welcome'&&world&&isId(news.id)&&Array.isArray(news.players))

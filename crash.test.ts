@@ -5,13 +5,13 @@ import type {Vehicle} from './driving.js'
 vi.mock('./models.js',()=>({batchTree(){},rideMaterial:new T.MeshStandardNodeMaterial()}))
 const {createWreck,pieces}=await import('./crash.js')
 const {damaged}=await import('./damage.js')
-const {createLoose}=await import('./loose.js')
+const {loadLoose}=await import('./loose.js')
 const {groundHeight}=await import('./surfaces.js')
 const {rides}=await import('./rides.js')
 
 test('a crash breaks the car and a repair makes everything whole, also what lies on the road',async()=>{
   // Boxes stand in for the parts. The engine is fetched once here so that the car has it soon.
-  await createLoose()
+  await loadLoose()
   const scene=new T.Scene(),car=new T.Group(),paint=new T.MeshPhysicalNodeMaterial(),table=damaged.w124
   for(const [name,{at}] of Object.entries(table)){
     const group=new T.Group();group.name=name
@@ -41,4 +41,12 @@ test('a crash breaks the car and a repair makes everything whole, also what lies
   expect(car.rotation.z).toBeLessThan(-.02)
   wreck.repair();wreck.update(v,1/60)
   expect(car.rotation.z).toBe(0)
+  // The blows alone do the same to another player's copy, where nothing flies about if they are old.
+  expect(wreck.blows()).toEqual([])
+  v.crash={x:1190,z:-355-v.ride.box.nose,dx:0,dz:1,lost:30,tall:6,pole:true};wreck.hit(v)
+  const [blow]=wreck.blows()
+  wreck.repair();wreck.take(blow,v,true)
+  expect([wreck.lit('f'),wreck.lit('r'),wreck.broken(),parts.get('bonnet')!.group.parent]).toEqual([false,false,true,null])
+  wreck.repair()
+  expect(state()).toEqual(whole)
 })

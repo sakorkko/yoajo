@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {atan,attribute,float,floor,fract,fwidth,hash,length,mix,positionGeometry,select,smoothstep,uniform,uv,vec2,vec3} from 'three/tsl'
-import {suffer,WRECK,type Blow,type Part} from './damage.js'
+import {counts,suffer,WRECK,type Blow,type Part} from './damage.js'
 import type {Vehicle} from './driving.js'
 import {batchTree,rideMaterial} from './models.js'
 import type {Loose} from './loose.js'
@@ -80,11 +80,11 @@ function fumes(car:T.Group){
   return made
 }
 
-// The physics engine is large, so it comes once the car is driven. Until then a crash only dents, cracks and puts out lamps.
-let loose:Loose|undefined,asked=false
+// The physics engine is large, so it comes once a car is driven. Until then a crash only dents, cracks and puts out lamps.
+let makeLoose:(()=>Loose)|undefined,asked=false
 function ask(){
   asked=true
-  import('./loose.js').then(({createLoose})=>createLoose()).then(made=>loose=made,console.error)
+  import('./loose.js').then(({loadLoose})=>loadLoose()).then(made=>makeLoose=made,console.error)
 }
 /** Makes the `car` whose `parts` were taken out breakable, all but the wheels and whatever `spare` holds. `paint` is the material that scratches, and `driver` is how far to the right the driver sits. */
 export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3D[],spare:T.Object3D[],paint:T.MeshPhysicalNodeMaterial,driver:number){
@@ -122,7 +122,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
   // A flank is thin: it caves in as far as the seats, less on the driver's side.
   const flank=(x:number,y:number)=>(x*driver>0?.55:1)*(y>1?.6:1)
   const out=new T.Vector3(),spin=new T.Vector3(),hinge=new T.Vector3()
-  let next=0,shake=0,shaking=0,crushed=0,wreck=0,puffed=0,broken=false
+  let next=0,shake=0,shaking=0,crushed=0,wreck=0,puffed=0,broken=false,loose:Loose|undefined,blows:Blow[]=[]
   const smoke=fumes(car),steam=new T.Vector3(),sunk=new T.Vector3()
 
   /** Whether something is still on the car. */
@@ -192,9 +192,14 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
       m[i*3]/=l;m[i*3+1]/=l;m[i*3+2]/=l
     }
   }
+  /** Shows what flies by itself, in the world instead of on the car. */
+  function release(o:T.Object3D){
+    if(o.parent===car){let root:T.Object3D=car;while(root.parent)root=root.parent;root.add(o)}
+    o.visible=true
+  }
   /** Throws `count` chips off a place on the car, in one of `colors`. */
   function burst([x,y,z]:Blow['at'],count:number,colors:T.Color[],v:Vehicle,push:T.Vector3){
-    if(!chips.visible){chips.visible=true;let root:T.Object3D=car;while(root.parent)root=root.parent;root.add(chips);chips.position.set(0,0,0);chips.rotation.set(0,0,0)}
+    release(chips)
     const floor=groundHeight(v.pos.x,v.pos.z,v.pos.y)+.012,around=()=>Math.random()-.5
     for(let i=0;i<count;i++){
       const c=flying[next]
@@ -234,7 +239,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
   /** Steam and smoke from the engine of a wreck: thick at first, then a thin dark trail. */
   function fume(dt:number){
     if(!wreck)return
-    if(!smoke.mesh.visible){smoke.mesh.visible=true;let root:T.Object3D=car;while(root.parent)root=root.parent;root.add(smoke.mesh)}
+    release(smoke.mesh)
     wreck+=dt;puffed+=dt*(wreck<12?26:11);smoke.tick(dt)
     for(;puffed>1;puffed--){
       const {rand}=smoke;car.localToWorld(steam.set((rand()-.5)*.8,bonnet.at[1],bonnet.at[2]+(rand()-.5)*.5))
@@ -251,7 +256,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
     }
   }
   const glass=new T.Color(.75,.85,.85),amber=new T.Color(.9,.4,.05),red=new T.Color(.7,.03,.04),black=new T.Color(.03,.03,.035),way=new T.Vector3(),going=new T.Vector3()
-  return {
+  const wreckage={
     /** Takes what `v` ran into. */
     hit(v:Vehicle){
       const crash=v.crash!,{w,nose,tail}=v.ride.box,cos=Math.cos(v.angle),sin=Math.sin(v.angle),dx=crash.x-v.pos.x,dz=crash.z-v.pos.z
@@ -259,28 +264,37 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
       // Sliding along something only scratches.
       if(scrape&&Math.abs(v.speed)<3)return
       const blow:Blow={at:[clamp(dx*cos+dz*sin,-w,w),Math.min(1.1,tall)*.5,clamp(dz*cos-dx*sin,-nose,tail)],push:[crash.dx*cos+crash.dz*sin,crash.dz*cos-crash.dx*sin],lost,tall,pole}
+      if(scrape){dent(blow);return}
+      if(counts(blow,blows.length))blows.push(blow)
+      wreckage.take(blow,v)
+    },
+    /** Shows a blow to `v`. After an `old` one nothing flies: what came off is just gone. */
+    take(blow:Blow,v:Vehicle,old=false){
+      const {lost}=blow,cos=Math.cos(v.angle),sin=Math.sin(v.angle),[px,pz]=blow.push
       dent(blow)
-      if(scrape)return
+      loose??=makeLoose?.()
       if(lost>=WRECK){wreck||=1e-6;broken=true}
       loose?.fit(v.ride.box)
-      way.set(crash.dx,0,crash.dz);shake=Math.min(1,shake+lost/22)
-      if(lost>3)burst(blow.at,Math.min(40,lost*2),[paint.color,black],v,way)
-      for(const {name,off} of suffer(worn,table,blow,!loose)){
+      way.set(px*cos-pz*sin,0,px*sin+pz*cos)
+      if(!old)shake=Math.min(1,shake+lost/22)
+      if(lost>3&&!old)burst(blow.at,Math.min(40,lost*2),[paint.color,black],v,way)
+      for(const {name,off} of suffer(worn,table,blow,!loose&&!old)){
         const part=parts.get(name)!,{kind,at,group}=part
         broken=true
-        if(kind==='lamp'){group.visible=false;lamp(name,0);burst(at,14,name.includes('_f')?[glass,glass,amber]:[red],v,way)}
+        if(kind==='lamp'){group.visible=false;lamp(name,0);if(!old)burst(at,14,name.includes('_f')?[glass,glass,amber]:[red],v,way)}
         else if(kind==='glass'){
           const {web}=panes.find(pane=>pane.name===name)!
           web.visible=true
-          if(off){group.visible=false;burst(at,34,[glass],v,way)}
+          if(off){group.visible=false;if(!old)burst(at,34,[glass],v,way)}
         }else{
           // What comes off keeps some of the speed that the car lost.
           going.set(Math.sin(v.angle)*v.speed,0,-Math.cos(v.angle)*v.speed).addScaledVector(way,-lost*(off?.25:0))
-          if(off)tear(part,going)
-          else if(part.hinge){
+          if(off&&old)group.removeFromParent()
+          else if(off&&loose)tear(part,going)
+          else if(part.hinge&&loose){
             hinge.copy(part.pivot)
             if(part.hinge.far&&hinge.x*blow.at[0]>0)hinge.x*=-1
-            loose!.hang(car,group,part.mass!,hinge,part.hinge,going)
+            loose.hang(car,group,part.mass!,hinge,part.hinge,going)
           }
         }
       }
@@ -294,6 +308,10 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
       sink(dt);fume(dt);fly(dt);shake=Math.max(0,shake-dt*2.2);shaking+=dt
       return !!wreck||wheeled.some(gone)
     },
+    /** The blows it has had since it was whole, but for the lightest. A repair begins a new list. */
+    blows:():readonly Blow[]=>blows,
+    /** Whether a lamp still burns at the front or the rear. */
+    lit:(end:'f'|'r')=>['l','r'].some(side=>parts.get(`lamp_${end}${side}`)!.group.visible),
     /** Whether anything hangs, is gone or has cracked, or the car is a wreck. Dents do not count. */
     broken:()=>broken,
     /** Shakes the camera for a moment after a hit. */
@@ -309,6 +327,7 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
         for(const attribute of [position,normal,wear])if(attribute){attribute.clearUpdateRanges();attribute.needsUpdate=true}
       }
       loose?.clear()
+      if(blows.length)blows=[]
       worn.clear();shake=crushed=wreck=0;broken=false;sunk.set(0,0,0);car.rotation.z=0;chips.visible=smoke.mesh.visible=false
       for(const {web} of panes)web.visible=false
       for(const {kind,name,group,home} of parts.values()){
@@ -318,4 +337,5 @@ export function createWreck(car:T.Group,parts:Map<string,Piece>,wheels:T.Object3
       for(const wheel of wheels)wheel.rotation.z=0
     },
   }
+  return wreckage
 }

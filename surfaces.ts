@@ -17,6 +17,7 @@ import {ICE_LEVEL,pierHeight,pierWalkable} from './pier.js'
 import {sportsFences,sportsGrass,sportsGravel,sportsPaving,sportsSolids,turfNet} from './sports.js'
 import {sawmillFences,sawmillSolids} from './sawmill.js'
 import {lots,type Profile} from './roads.js'
+import {corners,keep,type Line} from './cells.js'
 import {barrier,block,clear,contact,edgesAt,lean,SLACK,support,type Hit,type Rest,type Solid,type Thing} from './collide.js'
 import {winter} from './season.js'
 import {breathe} from './pace.js'
@@ -43,7 +44,7 @@ const loose='rgb('+pavement+',64,0)',paving=({surface}:Profile)=>surface==='asph
 // canvas and read back on the first query after its last mark, so land nobody visits costs next to nothing.
 // A read back takes a millisecond or so: stamp obstacles in batches.
 const side=256
-type Mark={coords:number[][],style:string,width:number,add:boolean}
+type Mark={line:Line,style:string,width:number,add:boolean}
 type Tile<Pixels>={x:number,z:number,marks:Mark[],pixels?:Pixels}
 const tiles=new Map<number,Tile<Squares>>(),scratch=new Uint8Array((2*side)**2)
 // Most of a tile is alike, so it is kept in squares of 16 pixels, and all that are of one kind throughout share theirs.
@@ -70,9 +71,13 @@ canvas.width=canvas.height=2*side
 const c=canvas.getContext('2d',{willReadFrequently:true})!
 c.lineJoin=c.lineCap='round'
 const tileKey=(i:number,j:number)=>i*1024+j
-function stamp<Pixels>(tiles:Map<number,Tile<Pixels>>,coords:number[][],style:string,width:number,add=false,rim=0){
-  const xs=coords.map(p=>p[0]),zs=coords.map(p=>p[1]),pad=width/2+1+rim,mark={coords,style,width,add}
-  for(let i=Math.floor((Math.min(...xs)-pad)/side);i<=(Math.max(...xs)+pad)/side;i++)for(let j=Math.floor((Math.min(...zs)-pad)/side);j<=(Math.max(...zs)+pad)/side;j++){
+function stamp<Pixels>(tiles:Map<number,Tile<Pixels>>,line:Line,style:string,width:number,add=false,rim=0){
+  let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity
+  for(let k=line.from;k<line.to;k+=2){
+    west=Math.min(west,corners[k]);east=Math.max(east,corners[k]);north=Math.min(north,corners[k+1]);south=Math.max(south,corners[k+1])
+  }
+  const pad=width/2+1+rim,mark={line,style,width,add}
+  for(let i=Math.floor((west-pad)/side);i<=(east+pad)/side;i++)for(let j=Math.floor((north-pad)/side);j<=(south+pad)/side;j++){
     const key=tileKey(i,j)
     let tile=tiles.get(key)
     if(!tile)tiles.set(key,tile={x:i*side,z:j*side,marks:[]})
@@ -80,21 +85,22 @@ function stamp<Pixels>(tiles:Map<number,Tile<Pixels>>,coords:number[][],style:st
     tile.pixels=undefined
   }
 }
-// What of a mark is on a tile, if any. Of points on end that all lie past one side of it only the first and the last count,
-// so a long road, whose box covers many tiles, costs each no more than its own stretch there.
-function clip({coords,width}:Mark,{x,z}:{x:number,z:number},rim=0){
-  const pad=width/2+1+rim,west=x-pad,east=x+side+pad,north=z-pad,south=z+side+pad,kept:number[][]=[]
-  let past=15,run=0,last:number[]|undefined
-  for(const p of coords){
-    const out=(p[0]<west?1:p[0]>east?2:0)|(p[1]<north?4:p[1]>south?8:0)
+// What of a mark is on a tile, if any, as places in `corners`: how many of `kept`. Of points on end that all lie past one side of it only the first
+// and the last count, so a long road, whose box covers many tiles, costs each no more than its own stretch there.
+const kept:number[]=[]
+function clip({line:{from,to},width}:Mark,{x,z}:{x:number,z:number},rim=0){
+  const pad=width/2+1+rim,west=x-pad,east=x+side+pad,north=z-pad,south=z+side+pad
+  let past=15,run=0,last=-1,n=0
+  for(let k=from;k<to;k+=2){
+    const out=(corners[k]<west?1:corners[k]>east?2:0)|(corners[k+1]<north?4:corners[k+1]>south?8:0)
     past&=out
-    if(run&out){run&=out;last=p;continue}
-    if(last)kept.push(last)
-    kept.push(p)
-    run=out;last=undefined
+    if(run&out){run&=out;last=k;continue}
+    if(last>=0)kept[n++]=last
+    kept[n++]=k
+    run=out;last=-1
   }
-  if(last)kept.push(last)
-  return past?undefined:kept
+  if(last>=0)kept[n++]=last
+  return past?0:n
 }
 function read(tile:Tile<Squares>){
   c.setTransform(1,0,0,1,0,0)
@@ -103,12 +109,13 @@ function read(tile:Tile<Squares>){
   // Only the part of the tile that the marks can reach is read.
   let west=side,east=0,north=side,south=0
   for(const mark of tile.marks){
-    const coords=clip(mark,tile),{style,width,add}=mark,pad=width/2+1
-    if(!coords)continue
+    const n=clip(mark,tile),{style,width,add}=mark,pad=width/2+1
+    if(!n)continue
     c.globalCompositeOperation=add?'lighter':'source-over'
     c.strokeStyle=c.fillStyle=style
     c.beginPath()
-    for(const [x,z] of coords){
+    for(let i=0;i<n;i++){
+      const x=corners[kept[i]],z=corners[kept[i]+1]
       c.lineTo(x,z)
       west=Math.min(west,x-tile.x-pad);east=Math.max(east,x-tile.x+pad);north=Math.min(north,z-tile.z-pad);south=Math.max(south,z-tile.z+pad)
     }
@@ -134,8 +141,9 @@ function read(tile:Tile<Squares>){
   return squares(pixels)
 }
 
-function mark(coords:number[][],value:number|string,width=0,add=false){
-  stamp(tiles,coords,typeof value==='string'?value:'rgb('+value+',0,0)',width,add)
+type Outline=Line|readonly (readonly number[])[]
+function mark(line:Outline,value:number|string,width=0,add=false){
+  stamp(tiles,'from' in line?line:keep(line),typeof value==='string'?value:'rgb('+value+',0,0)',width,add)
 }
 // Beside it is a map of what the ploughs keep clear, white on black, for the loose snow. It is read back by its soft edges as how far
 // each pixel is from the nearest edge, in 1/32 m and up to RIM metres, so that a road aslant to the pixels has a straight edge.
@@ -145,17 +153,17 @@ sheet.width=sheet.height=ROW
 const s=sheet.getContext('2d',{willReadFrequently:true})!
 s.lineJoin=s.lineCap='round'
 /** Marks an area, or a line `width` metres wide, as ploughed, or as left under the snow. The last mark of a place counts. */
-function plough(coords:number[][],clear=true,width=0){stamp(sweeps,coords,clear?'#fff':'#000',width,false,RIM)}
+function plough(line:Outline,clear=true,width=0){stamp(sweeps,'from' in line?line:keep(line),clear?'#fff':'#000',width,false,RIM)}
 function measure(tile:Tile<Int8Array>){
   s.setTransform(1,0,0,1,0,0)
   s.fillStyle='#000';s.fillRect(0,0,ROW,ROW)
   s.setTransform(2,0,0,2,2*(RIM-tile.x),2*(RIM-tile.z))
   for(const mark of tile.marks){
-    const coords=clip(mark,tile,RIM)
-    if(!coords)continue
+    const n=clip(mark,tile,RIM)
+    if(!n)continue
     s.strokeStyle=s.fillStyle=mark.style;s.lineWidth=mark.width
     s.beginPath()
-    for(const [x,z] of coords)s.lineTo(x,z)
+    for(let i=0;i<n;i++)s.lineTo(corners[kept[i]],corners[kept[i]+1])
     if(mark.width)s.stroke();else s.fill()
   }
   const data=new Uint32Array(s.getImageData(0,0,ROW,ROW).data.buffer),pixels=new Int8Array(ROW*ROW)
@@ -187,8 +195,7 @@ export function fence(line:number[][],height:number,width:number){
   mark(line,solid,width)
 }
 function raise(coords:number[][],height:number){
-  block(coords,{height,foot})
-  mark(coords,solid)
+  mark(block(coords,{height,foot}),solid)
 }
 
 // Roads take precedence over the water polygon.

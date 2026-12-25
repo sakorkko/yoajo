@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {attribute,float,mix,mx_noise_float,normalMap,positionWorld,smoothstep,texture,uv,vec3} from 'three/tsl'
+import {grid} from './cells.js'
 import {strewn} from './ruska.js'
 import {frosted,lying,turning,white} from './season.js'
 import {altitude} from './elevation.js'
@@ -63,27 +64,20 @@ const inLot=(x:number,z:number)=>!!lotsAt.get(Math.floor(x/8)*4096+Math.floor(z/
 })
 
 // Road segments hashed into 8 m cells, for finding what else covers a point.
-const size=8,reach=3
-function index(){
-  type Segment={line:number,level:number,half:number,hard:number,x:number,z:number,dx:number,dz:number,d:number,first:boolean,last:boolean}
-  const cells=new Map<number,Segment[]>()
-  function add(line:number,level:number,half:number,hard:number,[x,z]:number[],[u,v]:number[],first=false,last=false){
-    const seg={line,level,half,hard,x,z,dx:u-x,dz:v-z,d:(u-x)**2+(v-z)**2,first,last},r=hard+reach
-    for(let i=Math.floor((Math.min(x,u)-r)/size);i<=(Math.max(x,u)+r)/size;i++)for(let j=Math.floor((Math.min(z,v)-r)/size);j<=(Math.max(z,v)+r)/size;j++){
-      const key=i*4096+j
-      if(!cells.has(key))cells.set(key,[])
-      cells.get(key)!.push(seg)
-    }
+const reach=3,cells=grid(8)
+const segments:{line:number,level:number,half:number,hard:number,x:number,z:number,dx:number,dz:number,d:number,first:boolean,last:boolean}[]=[]
+{
+  const add=(line:number,level:number,half:number,hard:number,[x,z]:number[],[u,v]:number[],first=false,last=false)=>{
+    const r=hard+reach
+    cells.add(segments.push({line,level,half,hard,x,z,dx:u-x,dz:v-z,d:(u-x)**2+(v-z)**2,first,last})-1,Math.min(x,u)-r,Math.min(z,v)-r,Math.max(x,u)+r,Math.max(z,v)+r)
   }
   for(const {id,level,profile:{half,shoulder},coords} of lines)for(let i=1;i<coords.length;i++)add(id,level,half,half+shoulder,coords[i-1],coords[i],i===1,i===coords.length-1)
   for(let s=routeStart;s<ringEnd;s+=3){
     const a=point(s),b=point(s+3),half=Math.min(outer(s,1),outer(s,-1))
     add(-1,9,section(s).half,half,[a.x,a.z],[b.x,b.z])
   }
-  return (x:number,z:number)=>cells.get(Math.floor(x/size)*4096+Math.floor(z/size))
 }
 
-const cellAt=index()
 function segDistance(seg:{x:number,z:number,dx:number,dz:number,d:number},x:number,z:number){
   const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
   const t=l<0?0:l>1?1:l
@@ -91,9 +85,8 @@ function segDistance(seg:{x:number,z:number,dx:number,dz:number,d:number},x:numb
 }
 // Whether the carriageway's edge opens onto other paving, where it neither crumbles nor carries an edge line.
 function joined(x:number,z:number,self:number){
-  const list=cellAt(x,z)
-  if(list)for(let i=0;i<list.length;i++){
-    const seg=list[i]
+  for(let end=cells.at(x,z),k=cells.next(0,end);k;k=cells.next(k,end)){
+    const seg=segments[cells.id(k)]
     if(seg.line===self)continue
     const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
     if(seg.line<0&&Math.abs(l-.5)>.7)continue
@@ -116,9 +109,8 @@ export const outlines=lines.filter(l=>l.profile.rank<9).map(line=>{
   let k=0
   for(const [n,[x,z]] of coords.entries()){
     while(k+1<path.length&&Math.hypot(path[k+1].x-x,path[k+1].z-z)<=Math.hypot(path[k].x-x,path[k].z-z)+1e-6)k++
-    const list=cellAt(x,z)
-    if(list)for(let i=0;i<list.length;i++){
-      const seg=list[i]
+    for(let end=cells.at(x,z),m=cells.next(0,end);m;m=cells.next(m,end)){
+      const seg=segments[cells.id(m)]
       if(seg.line===id)continue
       const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
       if(seg.line<0&&Math.abs(l-.5)>.7)continue
@@ -143,9 +135,8 @@ export const outlines=lines.filter(l=>l.profile.rank<9).map(line=>{
       if(free&&d<half)flare=Math.sqrt(half*half-(half-d)**2)-half
     }
     let double=false
-    const list=cellAt(p.x,p.z)
-    if(list)for(let i=0;i<list.length;i++){
-      const seg=list[i]
+    for(let end=cells.at(p.x,p.z),k=cells.next(0,end);k;k=cells.next(k,end)){
+      const seg=segments[cells.id(k)]
       if(seg.line===id)continue
       const l=((p.x-seg.x)*seg.dx+(p.z-seg.z)*seg.dz)/seg.d
       if(seg.line<0&&Math.abs(l-.5)>.7)continue
@@ -198,9 +189,8 @@ function depthUnder(x:number,z:number,self:number,level:number,rank:number){
   if((deckHeight(x,z)??crossingHeight(x,z,rank<2?29:undefined))!==undefined)return 9
   let depth=19-Math.hypot(x-ring.x,z-ring.z)
   if(level<lotLevel&&inLot(x,z))depth=Math.max(depth,.6)
-  const list=cellAt(x,z)
-  if(list)for(let i=0;i<list.length;i++){
-    const seg=list[i]
+  for(let end=cells.at(x,z),k=cells.next(0,end);k;k=cells.next(k,end)){
+    const seg=segments[cells.id(k)]
     if(seg.line===self||seg.level<=level)continue
     const l=((x-seg.x)*seg.dx+(z-seg.z)*seg.dz)/seg.d
     if(seg.line<0&&Math.abs(l-.5)>.7)continue

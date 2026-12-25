@@ -15,9 +15,11 @@ const NEAR=[[WIDE,4/fineness,9000,6000],[phone?2048:3072,2,phone?3600:4000,2600]
 // The tiles are grey, brighter and darker than 128 as the ground is against its surroundings, for the satellite photo
 // to colour. They are 2048 m squares: the first and last one in each row from the north.
 export const TILE=2048
+// The pixels across a canvas of clouds.
+const BANK=1024*fineness
 const ROWS=[[3,8],[1,8],[-1,8],[-2,5],[-2,2],[-2,4],[-2,6],[3,6],[4,5],[4,5]],TOP=-5
 const CLOUDS=[24000,7000,2400]
-const load=async(name:string)=>createImageBitmap(await (await fetch(`./space/${name}.avif`)).blob())
+const load=async(name:string,size?:ImageBitmapOptions)=>createImageBitmap(await (await fetch(`./space/${name}.avif`)).blob(),size)
 /** The detail of the i-th square from the west and the j-th from the north, counted from the world's middle, if there is one. */
 export const tile=(i:number,j:number)=>{const row=ROWS[j-TOP];return row&&i>=row[0]&&i<=row[1]?load(`${i}_${j}`):undefined}
 // The picture gives way to the game's own land between these heights: in the town from high up, and along the roads
@@ -93,7 +95,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   // The town's pictures and the fell's, which have no size until they are painted.
   const sets=[SQUARES,FELL].map(list=>({list,squares:list.map(([px,x,z,w])=>{const el=layer(ground,'canvas');el.width=el.height=0;lay(el,x,z,w/px);return el}),aimed:'',shown:'',ready:Promise.resolve()})),[{squares}]=sets
   const near=NEAR.map(()=>layer(ground,'canvas'))
-  const clouds=CLOUDS.map(()=>{const world=layer(photo,'div'),bank=layer(world,'canvas');bank.width=bank.height=1024;return {world,bank}})
+  const clouds=CLOUDS.map(()=>{const world=layer(photo,'div'),bank=layer(world,'canvas');bank.width=bank.height=BANK;return {world,bank}})
   const rim=layer(photo,'div','rim'),table=layer(space,'div')
   // The game loads behind a map in the same place, which these would cover.
   photo.hidden=true
@@ -118,7 +120,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
   }
   async function paint(set:typeof sets[number],look:string){
     const of=season,high=set.list===FELL
-    const images=await Promise.all(set.list.map((_,n)=>load(high?`fell-${n?'near':'far'}`:`${of}-${time==='night'?'night':'day'}-${n}`)))
+    const images=await Promise.all(set.list.map(([px],n)=>load(high?`fell-${n?'near':'far'}`:`${of}-${time==='night'?'night':'day'}-${n}`,{resizeWidth:px,resizeHeight:px,resizeQuality:'high'})))
     if(look!==set.aimed)return
     for(const [n,[px,x,z,w]] of set.list.entries()){
       const el=set.squares[n],c=el.getContext('2d')!
@@ -131,6 +133,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
     }
     for(const [n,{bank}] of clouds.entries()){
       const c=bank.getContext('2d')!
+      c.setTransform(fineness,0,0,fineness,0,0)
       c.globalCompositeOperation='source-over';c.clearRect(0,0,1024,1024)
       // The canvas is four times the clouds' height across.
       for(let i=0;i<5;i++){const a=n*2+i*2.5,r=256*(.35+i*.22);c.drawImage(cloud,320+Math.cos(a)*r,320+Math.sin(a)*r,384,384)}
@@ -219,7 +222,7 @@ export function createArrival(space:HTMLElement,lamps:{x:number,z:number}[]){
       for(const [n,el] of near.entries())fade(el,d=>1-smoothstep(d,NEAR[n][3],NEAR[n][2]))
       for(const [n,{world:sky,bank}] of clouds.entries()){
         const height=CLOUDS[n],above=(d:number)=>d/height-1
-        world(sky,height);lay(bank,to.x-2*height,to.z-2*height,4*height/1024)
+        world(sky,height);lay(bank,to.x-2*height,to.z-2*height,4*height/BANK)
         fade(bank,d=>smoothstep(above(d),.02,.5)*(1-smoothstep(above(d),2,9))*.9)
       }
       space.hidden=photo.hidden=false;document.body.classList.add('arriving')

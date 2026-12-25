@@ -2,6 +2,7 @@ import {move} from './collide.js'
 import {streetLamps} from './placement.js'
 import {bridgeHeight} from './bridge.js'
 import {lines} from './roads.js'
+import {grid} from './cells.js'
 import {at,outlines} from './sideroads.js'
 import {arms,centreSpan,crossings,heading,kerbOffset,kerbed,outer,point,polar,ring,ringEnd,routeStart,rural,section,widening} from './stage.js'
 import {fallen,press,shovelled,wading} from './snowpack.js'
@@ -21,15 +22,14 @@ export type Stop=Spot&{room:number,links:Link[],door?:Stop|null}
 type Link={to:Stop,cross:boolean}
 
 const cells=<V>(size:number)=>{
-  const map=new Map<number,V[]>(),key=(i:number,j:number)=>i*4096+j
+  const places=grid(size),all:V[]=[]
   return {
-    add(x:number,z:number,r:number,value:V){
-      for(let i=Math.floor((x-r)/size);i<=(x+r)/size;i++)for(let j=Math.floor((z-r)/size);j<=(z+r)/size;j++){
-        const list=map.get(key(i,j))
-        if(list)list.push(value);else map.set(key(i,j),[value])
-      }
+    add(x:number,z:number,r:number,value:V){places.add(all.push(value)-1,x-r,z-r,x+r,z+r)},
+    at(x:number,z:number){
+      const found:V[]=[]
+      for(let end=places.at(x,z),k=places.next(0,end);k;k=places.next(k,end))found.push(all[places.id(k)])
+      return found
     },
-    at:(x:number,z:number)=>map.get(key(Math.floor(x/size),Math.floor(z/size)))??[],
   }
 }
 

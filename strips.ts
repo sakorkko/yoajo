@@ -1,4 +1,5 @@
 import data from './strips.json' with {type:'json'}
+import {grid} from './cells.js'
 import {shoreOf} from './shore.js'
 import {detail} from './detail.js'
 import {smooth} from './smooth.js'
@@ -131,42 +132,46 @@ function alongLegs(x:number,z:number){
 
 // The other roads out there, in stretches that end short of the legs' roads, with a point every 2 m. Their levels are
 // worked out when someone first asks, since most are far away.
-type Lane={points:[x:number,z:number][],edge:number,heights?:Float64Array}
-const FADE=3,CELL=16,lanes=new Map<number,[lane:Lane,point:number][]>(),cellOf=(x:number,z:number)=>Math.floor(x/CELL)*4096+Math.floor(z/CELL)
+// A lane's points are all in `track`, x and z by turns, from its `from` to its `to`, and `laneOf` says whose each is.
+type Lane={from:number,to:number,edge:number,heights?:Float64Array}
+const FADE=3,lanes:Lane[]=[],near=grid(16),track:number[]=[],laneOf:number[]=[]
 for(const {coords,profile:{half,shoulder}} of lines){
   const edge=half+shoulder+1,reach=edge+FADE
-  let lane:Lane={points:[],edge},l=0
+  let from=laneOf.length,l=0
   const end=()=>{
-    if(lane.points.length>3)for(const [i,[x,z]] of lane.points.entries())
-      for(const cell of new Set([-reach,0,reach].flatMap(a=>[-reach,0,reach].map(b=>cellOf(x+a,z+b)))))lanes.set(cell,[...lanes.get(cell)??[],[lane,i]])
-    lane={points:[],edge}
+    const to=track.length/2
+    if(to-from>3){
+      for(let i=from;i<to;i++){laneOf.push(lanes.length);near.add(i,track[2*i]-reach,track[2*i+1]-reach,track[2*i]+reach,track[2*i+1]+reach)}
+      lanes.push({from,to,edge})
+    }else track.length=2*from
+    from=laneOf.length
   }
   for(let i=1;i<coords.length;i++){
     const [x0,z0]=coords[i-1],[x1,z1]=coords[i],d=Math.hypot(x1-x0,z1-z0)
     for(;l<=d;l+=2){
       const x=x0+(x1-x0)*l/d,z=z0+(z1-z0)*l/d
       if(x<2700&&z>-2700||legs.some(leg=>onRoad(leg,x,z,3)))end()
-      else lane.points.push([x,z])
+      else track.push(x,z)
     }
     l-=d
   }
   end()
 }
-function levels({points}:Lane){
-  const ground=points.map(([x,z])=>alongLegs(x,z)),ys=ground.map(g=>g[0]),weights=ground.map(g=>g[1]>.97?1e4:1),even=smooth(ys,weights,600)
+function levels({from,to}:Lane){
+  const ground=Array.from({length:to-from},(_,i)=>alongLegs(track[2*(from+i)],track[2*(from+i)+1])),ys=ground.map(g=>g[0]),weights=ground.map(g=>g[1]>.97?1e4:1),even=smooth(ys,weights,600)
   // Where a brook runs through in a culvert, the survey dips.
   return smooth(ys,weights.map((w,i)=>ys[i]<even[i]-.3?1e-3:w),600)
 }
 /** The strips' ground with the roads graded into it: level across the carriageway, and beside it as surveyed. */
 export function stripAltitude(x:number,z:number){
-  const [h,held]=alongLegs(x,z),near=held<1&&lanes.get(cellOf(x,z))
-  if(!near)return h
+  const [h,held]=alongLegs(x,z),end=held<1?near.at(x,z):0
+  if(!end)return h
   let sum=0,all=0,graded=0
-  for(const [lane,i] of near){
-    const [a,b]=lane.points[i],d2=(x-a)**2+(z-b)**2
+  for(let k=near.next(0,end);k;k=near.next(k,end)){
+    const i=near.id(k),lane=lanes[laneOf[i]],d2=(x-track[2*i])**2+(z-track[2*i+1])**2
     if(d2>(lane.edge+FADE)**2)continue
     const w=Math.exp(-d2/8)+1e-9
-    all+=w;sum+=w*(lane.heights??=levels(lane))[i];graded=Math.max(graded,smoothstep(lane.edge+FADE,lane.edge,Math.sqrt(d2)))
+    all+=w;sum+=w*(lane.heights??=levels(lane))[i-lane.from];graded=Math.max(graded,smoothstep(lane.edge+FADE,lane.edge,Math.sqrt(d2)))
   }
   return all?h+(sum/all-h)*graded*(1-held):h
 }

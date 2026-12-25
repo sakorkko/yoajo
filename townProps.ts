@@ -725,6 +725,8 @@ export async function townProps(scene: THREE.Scene, models: typeof loaded, { str
     mesh.castShadow = mesh.receiveShadow = true
     scene.add(mesh)
   }
+  // Other functions here outlive this one, and would keep these.
+  wires.clear()
   await breathe()
   addFlags(scene, models)
   mergedLater(scene, plain.values(), mesh => { mesh.castShadow = solid.has(mesh.material as THREE.Material); mesh.receiveShadow = true })
@@ -740,5 +742,6 @@ export async function townProps(scene: THREE.Scene, models: typeof loaded, { str
     mesh.receiveShadow = true
     scene.add(mesh)
   }
+  batches.clear()
   return lamps
 }

@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {attribute,cameraPosition,cos,float,hash,mix,normalize,positionViewDirection,sin,smoothstep,transformNormalToView,varying,vec2,vec3} from 'three/tsl'
+import {grid} from './cells.js'
 import {contact} from './collide.js'
 import {altitude,shore} from './elevation.js'
 import {nearDitch} from './ditches.js'
@@ -20,6 +21,8 @@ const side=12,PATCH=.5,cells=side/PATCH,BLADES=120,CARE=1.5
 /** How far the turf stands at most. */
 export const REACH=56
 const key=(i:number,j:number)=>i*65536+j
+// More than any road has stations.
+const ROWS=32768
 // How many blades of a patch are left at a distance: the nth is gone at reach*(LAST/(n+LAST))**FALL.
 const LAST=10,FALL=.95,left=(d:number,reach:number)=>Math.min(BLADES,Math.max(0,Math.ceil(LAST*((reach/d)**(1/FALL)-1))))
 /** How well a kind of land is kept, 1 being mown every week. What is not listed has no turf, and on what is `bare` it stands only where the photo is green. */
@@ -29,14 +32,11 @@ type Land={grows:(x:number,z:number)=>boolean,onVerge:(x:number,z:number)=>boole
 /** Adds the turf to `group`. `under` is the ground's colour in summer and `reach` how far the turf stands now. The function it returns keeps it sown round the camera, for `ms` a frame. */
 export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Awaited<ReturnType<typeof ground>>['under'],reach:T.UniformNode<'float',number>){
   // The roads' verges, which lie a little higher than the land.
-  const verges=new Map<number,[x:number,z:number,nx:number,nz:number,from:number,wide:number,walk:number][]>()
-  for(const {line:{profile:{shoulder,verge,walk=0}},rows} of outlines)if(verge)for(const {x,z,nx,nz,w} of rows){
-    const r=w+shoulder+walk+verge+2,row:[number,number,number,number,number,number,number]=[x,z,nx,nz,w+shoulder,verge,walk]
-    for(let i=Math.floor((x-r)/side);i<=(x+r)/side;i++)for(let j=Math.floor((z-r)/side);j<=(z+r)/side;j++){
-      const k=key(i,j),list=verges.get(k)
-      if(list)list.push(row);else verges.set(k,[row])
-    }
-  }
+  const verges=grid(side)
+  outlines.forEach(({line:{profile:{shoulder,verge,walk=0}},rows},road)=>{if(verge)rows.forEach(({x,z,w},n)=>{
+    const r=w+shoulder+walk+verge+2
+    verges.add(road*ROWS+n,x-r,z-r,x+r,z+r)
+  })})
   // The ground as stage.ts draws it: a 5 m grid of triangles, or 1.25 m by ditches and shores.
   const surface=(cache:Map<number,number>)=>(x:number,z:number)=>{
     if(x>EDGE||z<TOP)return altitude(x,z)
@@ -53,7 +53,7 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
     return u+v<1?h(i,j)*(1-u-v)+h(i+1,j)*u+h(i,j+1)*v:h(i+1,j+1)*(u+v-1)+h(i+1,j)*(1-v)+h(i,j+1)*(1-u)
   }
   function* sow(i:number,j:number){
-    const out:number[]=[],x0=i*side,z0=j*side,n=side/CARE+1,kinds:number[]=[],empty:number[]=[],heights:number[]=[],near=verges.get(key(i,j)),floor=surface(new Map())
+    const out:number[]=[],x0=i*side,z0=j*side,n=side/CARE+1,kinds:number[]=[],empty:number[]=[],heights:number[]=[],end=verges.at(x0,z0),floor=surface(new Map())
     // How the land is kept, at posts that the patches lie between, so that one kind passes into the next.
     for(let a=0;a<n;a++)for(let b=0;b<n;b++){const kind=kindAt(x0+a*CARE,z0+b*CARE);kinds.push(care[kind]??-1);empty.push(+(kind==='bare'))}
     yield
@@ -81,9 +81,10 @@ export function addTurf(group:T.Group,{grows,onVerge,kindAt,noise}:Land,under:Aw
         const [h00,h01,h10,h11]=[a*(cells+1)+b,a*(cells+1)+b+1,(a+1)*(cells+1)+b,(a+1)*(cells+1)+b+1].map(k=>heights[k]),level=(h00+h01+h10+h11)/4
         let lift=-drop.land,verge=-bare
         if(onMain){lift=altitude(x,z)-level-drop.kerb;verge=2}
-        else if(near){
+        else if(end){
           let least=Infinity,off=0,wide=1
-          for(const [ax,az,nx,nz,from,w,walk] of near){
+          for(let k=verges.next(0,end);k;k=verges.next(k,end)){
+            const id=verges.id(k),{line:{profile:{shoulder,verge:w,walk=0}},rows}=outlines[Math.floor(id/ROWS)],{x:ax,z:az,nx,nz,w:half}=rows[id%ROWS],from=half+shoulder
             const dx=x-ax,dz=z-az,d=dx*dx+dz*dz
             if(d<least){const o=dx*nx+dz*nz;least=d;off=(o>0&&walk?o-.2-walk:Math.abs(o))-from-.3;wide=w}
           }

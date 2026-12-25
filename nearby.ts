@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {release} from './phone.js'
+import {phone,release} from './phone.js'
 
 /** A piece of the land within `r` of a point, to build when the camera comes near. `build` pauses at each `yield`, every millisecond or so, and returns the piece's meshes, which go in `parent`. */
 export type Plot={x:number,z:number,r:number,parent:T.Object3D,build:()=>Generator<void,T.Mesh[]>}
@@ -72,7 +72,8 @@ function skipHidden(scene:T.Scene){
 // many frames over it, with 1 so many that a picture above it glides on, but no more time when frames are slow, and lays the ground first. Attaching leaves `visible` alone, which the seasons use.
 export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.BufferAttribute)=>boolean){
   let reach=distance()
-  const slack=25,ahead=350,still:{mesh:T.Mesh,parent:T.Object3D,x:number,z:number,r:number}[]=[],large:T.Mesh[]=[],wide:T.InstancedMesh[]=[]
+  let still:{mesh:T.Mesh,parent:T.Object3D,x:number,z:number,r:number}[]=[]
+  const slack=25,ahead=350,large:T.Mesh[]=[],wide:T.InstancedMesh[]=[]
   const sphereOf=(m:T.Mesh)=>{
     const owner=m instanceof T.InstancedMesh?m:m.geometry
     if(!owner.boundingSphere)owner.computeBoundingSphere()
@@ -94,8 +95,9 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
   }
   scene.traverse(o=>{if(o instanceof T.Mesh&&o.frustumCulled&&!o.children.length)keep(o,o.parent!)})
   for(const mesh of large)for(const part of mesh.children)drop(part as T.Mesh)
-  const finish=({parent}:Plot,meshes:T.Mesh[])=>{for(const mesh of meshes){
-    mesh.matrixAutoUpdate=false;keep(mesh,parent)
+  const made=new Map<Plot,T.Mesh[]>()
+  const finish=(plot:Plot,meshes:T.Mesh[])=>{made.set(plot,meshes);for(const mesh of meshes){
+    mesh.matrixAutoUpdate=false;keep(mesh,plot.parent)
     if(!(mesh instanceof T.InstancedMesh))drop(mesh)
   }}
   for(const plot of samples){
@@ -104,6 +106,8 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
     while(!step.done)step=work.next()
     finish(plot,step.value)
     plot.parent.add(...step.value)
+    // Its shaders are what it is there for.
+    made.delete(plot)
   }
   // What holds nothing but such meshes goes with the last of them and comes back with the first: `n` says how many it has now. Hundreds of buildings
   // far off would else be walked for every picture.
@@ -141,6 +145,20 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
     for(const a of [g.index,...Object.values(g.attributes)])if(a&&!sent.has(a.array)){sent.add(a.array);sum+=a.array.byteLength}
     return sum
   }
+  // On a phone what lies far behind goes again, to be built anew if somebody comes back, or a long drive would take all of its memory.
+  function letGo(far:(plot:Plot)=>boolean){
+    const gone=new Set<T.Mesh>()
+    for(const [plot,meshes] of made)if(far(plot)){
+      made.delete(plot);unbuilt.add(plot)
+      for(const mesh of meshes){
+        gone.add(mesh)
+        if(mesh.parent)detach(mesh,plot.parent)
+        for(const a of [mesh.geometry.index,...Object.values(mesh.geometry.attributes)])twice.delete(a as T.BufferAttribute)
+        mesh.geometry.dispose()
+      }
+    }
+    if(gone.size)still=still.filter(s=>!gone.has(s.mesh))
+  }
   let last=0
   return (eye:T.Vector3,pace=Infinity)=>{
     const now=performance.now()
@@ -153,6 +171,7 @@ export function nearby(scene:T.Scene,distance:()=>number,uploaded:(attribute:T.B
     const away=(s:{x:number,z:number,r:number})=>Math.hypot(s.x-x,s.z-z)-s.r,moved=Math.hypot(eye.x-x,eye.z-z)>=slack||reach!==distance()
     if(moved){
       x=eye.x;z=eye.z;reach=distance()
+      if(phone)letGo(p=>away(p)>reach+slack+ahead+100)
       queue=[...unbuilt].filter(p=>away(p)<reach+slack+ahead).sort((a,b)=>away(a)-away(b))
     }
     // The land ahead is built for 2 ms a frame, and a whole new place for 12 ms times `pace` behind the pictures of the fall,

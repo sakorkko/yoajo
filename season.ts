@@ -49,6 +49,8 @@ export function passSeason(){
 export function only(object:T.Object3D,cold:boolean,sinks?:number){
   const entry:typeof seasonal[number]=[object,cold,object.position.y,sinks]
   seasonal.push(entry);settle(entry)
+  // The land that `nearby` lets go of.
+  ;(object as Partial<T.Mesh>).geometry?.addEventListener('dispose',()=>{const i=seasonal.indexOf(entry);if(i>=0)seasonal.splice(i,1)})
 }
 
 /** `snow` at a place: while the season turns, the snow, or the ice, goes and comes in patches some `size` metres wide, with edges as soft as `soft`. */

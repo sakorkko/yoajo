@@ -1858,8 +1858,8 @@ await within(15000,'trains',trains.then(drawn=>{drawTrains=drawn}).catch(error=>
 const putBack=showAll(!phone)
 // three.js waits for the next picture after every 8 ms of this, but not on a page that nobody sees. Here only the bar moves, which finds time anyway.
 Object.defineProperty(document,'hidden',{value:true,configurable:true})
-// What takes longer than this goes on being made while the game runs.
-const late=!await within(45000,'warming',picture.compile(reached).then(()=>true))
+// What takes longer than this goes on being made while the game runs. Meanwhile an iPhone draws a picture every few seconds, so there it is worth the wait.
+const late=!await within(phone?150000:45000,'warming',picture.compile(reached).then(()=>true))
 Reflect.deleteProperty(document,'hidden')
 const beside=(eye:T.PerspectiveCamera,w:number,h:number)=>{woods.see(eye);return picture.beside(eye,w,h)}
 const rearMirror=createRearMirror((eye,w,h)=>{
@@ -1929,8 +1929,8 @@ await picked()
 clearInterval(asking)
 if(fresh&&playing==='story'&&!has('errand1'))errand.start(errands[0],true)
 arrival.start(v.pos,v.angle,takeOff(),()=>{finish(`${pipelines.made} pipelines`);if(!phone)readyMap()})
-// What driving throws away adds up too.
-if(phone)setInterval(()=>void rest(),30000)
+// What driving throws away adds up too, and new shaders most of all.
+if(phone){let asked=0,n=0;setInterval(()=>{if(asked<pipelines.asked||++n%6===0)void rest();asked=pipelines.asked},5000)}
 last=performance.now()
 frame(last)
 // A phone that ran out of memory does so within seconds of the first pictures too.

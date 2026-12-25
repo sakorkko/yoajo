@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.6'
+export const latest='2026-12-25.7'
 const updates:Update[]=[
+  {
+    fi:['25.12. Kelkatkin hajoavat','Moottorikelkat menevät kolarissa rikki kuten autot: konepelti, kyljet, tuulilasi ja sukset voivat irrota, ja kovassa törmäyksessä kelkka menee romuksi. Hypyt, voltit ja lumi eivät riko sitä','Z korjaa kelkan, ja verkossa muut näkevät vauriot'],
+    en:['25 Dec: Sleds break too','Snowmobiles break in a crash like the cars: the bonnet, side panels, windshield and skis can come off, and a hard hit wrecks the sled. Jumps, flips and snow do it no harm','Z mends the sled, and online the others see the damage'],
+  },
   {
     fi:['25.12. Kolarit näkyvät kaikille','Verkossa näet, millaiseksi toisen auto on mennyt kolarissa: lommot, irronneet osat, rikkoutuneet lamput ja savun. Myös myöhemmin tullut näkee ne, ja korjattu auto on kaikille ehjä','Romutetun auton moottorista nousee taas höyryä ja savua'],
     en:['25 Dec: Crashes for all to see','Online you see what a crash has done to somebody else’s car: dents, lost parts, broken lamps and smoke. Whoever comes in later sees it too, and a mended car is whole for everybody','Steam and smoke rise from the engine of a wrecked car again'],

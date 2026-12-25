@@ -24,6 +24,7 @@ import {parked,type Spot} from './parked.js'
 import {parkCars} from './scenery.js'
 import {parkingLampSolids} from './sports.js'
 import {onRailway,railwaySolids} from './railway.js'
+import {groom,onPiste} from './pistes.js'
 import {breathe} from './pace.js'
 import {duckSolid,fishermanSolids} from './river.js'
 import {shovelled} from './snowpack.js'
@@ -55,7 +56,7 @@ const onRoad=(x:number,z:number)=>[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].some(([a
 async function plant(some:Tree[]){
   for(const tree of some){
     const {x,z,h}=tree
-    if((h<3||!underPowerLine(x,z))&&!onRoad(x,z)&&(!inside(x,z)||cover(x,z)!=='solid')&&!overTrack(tree))trees.push(tree)
+    if((h<3||!underPowerLine(x,z))&&!onRoad(x,z)&&!onPiste(x,z)&&(!inside(x,z)||cover(x,z)!=='solid')&&!overTrack(tree))trees.push(tree)
     await breathe()
   }
 }
@@ -137,6 +138,7 @@ for(const {foot} of mailboxes)shovelled.push([foot.x,foot.z,1.8])
 for(const [x,z,w,d] of [...paljuSolids,...churchSolids,...shelterSolids,...speedCameraSolids,vanSolid(policeVan)])shovelled.push([x,z,Math.max(w,d)/2+1])
 for(const line of graveWalks)line.slice(1).forEach(([u,w],i)=>shovelled.push([line[i][0],line[i][1],1,u,w]))
 shovelled.push(...ways)
+groom()
 // What no plough clears is driven, trodden or groomed: a track has two ruts in its snow.
 for(const {line:{profile:{half,snow,surface,rank}},rows} of outlines)if(snow!==undefined)for(let i=0;i+1<rows.length;i+=3){
   const [a,b]=[rows[i],rows[Math.min(i+3,rows.length-1)]]

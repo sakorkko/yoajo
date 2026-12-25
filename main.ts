@@ -73,6 +73,7 @@ import {policeModel,siren} from './policeModel.js'
 import {drifting} from './driftHud.js'
 import {scenery} from './scenery.js'
 import {addYards} from './yards.js'
+import {addPistes,skiPath,sledPath} from './pistes.js'
 import {addSigns} from './signs.js'
 import {addGraves} from './graves.js'
 import {addKuksa} from './kuksa.js'
@@ -244,6 +245,7 @@ await breathe()
 scenery(scene,models,bays)
 await breathe()
 addYards(scene,models,yardProps)
+const groomed=addPistes(scene)
 await breathe()
 addSigns(scene,signArt)
 await breathe()
@@ -1185,11 +1187,11 @@ function getRadarBg({x,z}:{x:number,z:number}){
   }
   return radarBg
 }
-// The small ways under the roads, thinner, and the footpaths in dashes. From far off they would only blur the map.
+// The small ways under the roads, thinner, and the footpaths in dashes, or in winter the snowmobile and ski trails. From far off they would only blur the map.
 function drawWays(c:CanvasRenderingContext2D,scale:number){
   if(scale<.09)return
   c.save()
-  for(const [path,color,wide,dashed] of [[lanes,'#9babc9',2,false],[paths,'#f0d9a8',1.5,true]] as const){
+  for(const [path,color,wide,dashed] of [[lanes,'#9babc9',2,false],...winter?[[sledPath,'#ff9a86',1.7,true],[skiPath,'#8fd0ff',1.5,true]] as const:[[paths,'#f0d9a8',1.5,true]] as const] as const){
     c.setLineDash([]);c.lineWidth=(wide+2)/scale;c.strokeStyle='#071423a0';c.stroke(path)
     if(dashed)c.setLineDash([5/scale,4/scale])
     c.lineWidth=wide/scale;c.strokeStyle=color;c.stroke(path)
@@ -1789,6 +1791,7 @@ function render(dt:number){
   if(!asleep){drivers.draw(v,focus);mirror(camera,focus,cars,v,braking,graphics.weather==='light')}
   if(!still&&!asleep){secrets(dt);hearTrains(dt,camera)}
   const wheels=pulled?wheelsOf(pulled,v):[]
+  if(!asleep)groomed.update(focus)
   tracks.update(v,contacts,walker,mounted&&slide,wheels)
   snowfx.update(v,contacts,dt,braking,gas,mounted&&!still)
   whirl(tuning?0:dt,v)

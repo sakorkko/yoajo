@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.15'
+export const latest='2026-12-25.16'
 const updates:Update[]=[
+  {
+    fi:['25.12. iPhone ja iPad','Peli latautuu nyt iPhonella ja iPadilla eikä kaadu kesken. Ensimmäinen lataus voi kestää useita minuutteja, joten napauta näyttöä kerran, niin puhelin ei nukahda. Seuraavat ovat paljon nopeampia','Kartta vaihtuu puhelimella suoraan peliin ilman syöksyä, ja kuva tarkentuu sen mukaan, mitä laite jaksaa'],
+    en:['25 Dec: iPhone and iPad','The game now loads on an iPhone and an iPad without crashing. The first load can take several minutes, so tap the screen once to keep the phone awake. The next ones are much faster','On a phone the map fades straight into the game without the dive, and the picture gets finer if the device can manage it'],
+  },
   {
     fi:['25.12. Laavut ja nuotiot','Tervolan kuusi laavua ovat nyt pelissä, Kemijoen saaresta alueen itäreunaan. Jokaisella palaa nuotio kesät talvet, ja laavut näkyvät myös kartalla'],
     en:['25 Dec: Lean-tos and campfires','Tervola’s six lean-tos are now in the game, from an island in the Kemijoki to the eastern edge of the map. A campfire burns at each one all year round, and the map shows where they are'],

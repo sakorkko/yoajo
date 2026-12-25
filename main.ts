@@ -39,6 +39,7 @@ import {automatic,connect,graphics,look,sight,toward} from './graphics.js'
 import {focusOn} from './focus.js'
 import {createPicture} from './picture.js'
 import {tendPipelines} from './pipelines.js'
+import {quicken} from './draws.js'
 import {createGraphicsScreen} from './graphicsScreen.js'
 import {nearby} from './nearby.js'
 import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell.js'
@@ -207,6 +208,7 @@ const lose=renderer.onDeviceLost,complain=renderer.onError
 renderer.onDeviceLost=info=>{lose.call(renderer,info);fail(`${info.api} device lost: ${info.message}`)}
 renderer.onError=info=>{complain.call(renderer,info);const {type,message}=info as unknown as {type:string,message:string};trouble(`${type}: ${message}`.slice(0,160))}
 const pipelines=tendPipelines(renderer)
+quicken(renderer)
 await loaded('planting')
 // Without shadows there is a quarter less to compile, for a phone on which the last loading died.
 renderer.shadowMap.enabled=!deaths

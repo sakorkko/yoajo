@@ -19,6 +19,7 @@ Night-drive free roam through Tervola, Finland, in the browser: TypeScript, Vite
 - A uniform that many objects read belongs in `renderGroup` (`uniform(0).setGroup(renderGroup)`). Without it three.js keeps a copy for each object and sends all of them anew whenever it changes.
 - Loading draws the scene twice behind the bar (`main.ts`): the first time makes the shadows' pipelines side by side, and the second finds them ready.
 - Safari compiles each pipeline slowly. So a phone loads only those of what is visible at the start; `warmRest` in `main.ts` makes the others while the game runs, two at a time (`pipelines.ts`), and until then what is new is left out of the picture instead of stopping it. Dispose of meshes that share a material together: three.js drops a pipeline with its last user and makes it anew for the next.
+- `draws.ts` draws all but the first object of each shader and material straight away, since only their place differs. So what else differs from object to object is told by a node with `onObjectUpdate`, by `onBeforeRender` or by an attribute's version, and a geometry in the scene is swapped, not given other attributes. If something shows an old state, put three.js's own `_renderObjectDirect` back and compare.
 - Each draw costs the processor about as much as any other, however small. What stands still and shares a material goes through `merged` in `merge.ts`, one mesh for each part of the town.
 - Never change the size of the shadow map or `castShadow` while the game runs.
 

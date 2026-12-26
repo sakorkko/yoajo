@@ -8,7 +8,7 @@ The game is in `src/`, tests beside what they test. File names are unique, so th
 
 - `src/main.ts` runs the game, and `src/loading.ts` is what `index.html` loads first.
 - `page`: starting, saving, languages, the device. `ui`: menu, maps, panels, controls, styles and fonts. `render`: the renderer, materials, lights and graphics settings. `sound`: all sound.
-- `map`: the map's data, ground, roads, water and collision. `town`: buildings and props, and `placement.ts`. `nature`: trees and plants. `fell`: Pallastunturi. `weather`: weather, seasons and time of day. `snow`: deep snow.
+- `map`: the map's data, ground, roads, water and collision. `town`: buildings and props, and `placement.ts`. `nature`: trees and plants. `fell`: Stabben, the mountain. `weather`: weather, seasons and time of day. `snow`: deep snow.
 - `rides`: what the player drives, its physics and damage. `traffic`: other vehicles, police and trains. `people`: people, walking and animals.
 - `missions`: trials, errands, achievements and results. `secrets`: the hidden extras. `online`: the page's side of playing together, whose server is `server/`.
 - Outside `src/`: `models/` has the Sculta sources, `scripts/` the build of them, `public/` what is served as it is.
@@ -79,14 +79,17 @@ The game is in `src/`, tests beside what they test. File names are unique, so th
 
 ## The fell
 
-- Pallastunturi is a second place, 5.12 km square, far south of the town in the game's coordinates (`fell` in `fell.ts`, which says how they follow from the real ones), and only in winter: `setSeason` in `main.ts` takes one home in summer. `onFell(x, z)` says whether a place is on it; there is no other state, so the map, the radar, `yoajo.place` and the rides ask that. `upland(z)` is the same for a map's middle.
-- `openFell` in `main.ts` loads it all on the first visit and compiles it unseen; add what belongs there to `uplands`, which is hidden in the town. `fellWorker.ts` unpacks `public/fell.bin` off the page's thread. Until then `inside` keeps the fell closed. While one is there the town's traffic, trains, people and secrets stand still (`asleep` in `render`).
-- `fellHeight` is the bare ground, and `groundHeight` gives it there on every surface. `fellWind`, `fellWoods`, `fellSlope`, `fellRoad` and `fellSnow` (how deep the snow lies) read the same data as the shaders do through `lookAt` and `roadAt` of `fellLand.ts`: change a formula in both.
-- `fellLand.ts` draws the ground to the horizon as instances of one square, in sizes by distance, whose corners read the height in the shader. It has no mesh on the CPU to cast rays at or collide with.
-- `fellWorker.ts` levels the ground under Pallas Gate, which is newer than the survey, and works out where the snow is groomed or trodden (`fellPacked`). `shaped` in `fell.ts` adds the kickers and the bowl, and `fellLand.ts` has the same formula.
+- The fell is a second place: Stabben in Gråtådalen, Beiarn in Norway, 5.12 km square, made for climbing with a snowmobile. It lies far south of the town in the game's coordinates (`fell` in `fell.ts`, which says how they follow from the real ones), from 163 to 1202 m above the sea, and is there only in winter: `setSeason` in `main.ts` takes one home in summer. `onFell(x, z)` says whether a place is on it; there is no other state, so the map, the radar, `yoajo.place` and the rides ask that. `upland(z)` is the same for a map's middle. A place saved there has the fell's name (`FELL` in `main.ts`): whoever saved theirs on Pallastunturi, the fell before this one, comes back at `fellStart`.
+- `openFell` in `main.ts` loads it all on the first visit and compiles it unseen; add what belongs there to `uplands`, which is hidden in the town. `fellWorker.ts` unpacks `public/fell.bin` off the page's thread, and on a computer `public/fell-fine.bin` too. Until then `inside` keeps the fell closed. While one is there the town's traffic, trains, people and secrets stand still (`asleep` in `render`).
+- Its heights are splines through posts 4 m apart, fitted to the 1 m laser model, and `fell-fine.bin` has what posts 2 m apart add on steep land: the ledges and gullies that a sled feels. That takes 80 MB more on the graphics card, so phones go without. `cell` and `side` of `Land` say which it is, and nothing else may count on the posts.
+- `fellHeight` is the bare ground, and `groundHeight` gives it there on every surface. `fellWind`, `fellWoods`, `fellSlope`, `fellRoad` and `fellSnow` (how deep the snow lies) read the same data as the shaders do through `lookAt` and `roadAt` of `fellLand.ts`: change a formula in both, also where cliffs lose their snow and show rock.
+- The snow goes by `fellWind`: 2.6 m where that is 0, in the woods and gullies, about 1.5 m on the open walls at .5, and a crust on the tops at 1. Slopes keep all of it up to some 49 degrees.
+- `fell.test.ts` has a good rider climb the wall on the real land and a careless one fail: run it after changing the snow there or the sleds' numbers.
+- `fellLand.ts` draws the ground to the horizon as instances of one square, in sizes by distance, whose corners read the height in the shader. It has no mesh on the CPU to cast rays at or collide with. `LOW` and `HIGH` in it hold all of its heights.
+- `fellWorker.ts` also works out where the snow is groomed or trodden (`fellPacked`). `shaped` in `fell.ts` adds the kickers and the bowl, and `fellLand.ts` has the same formula.
 - What lives on the fell goes into `uplands` in `buildFell`, before it compiles, and its `update(dt, eye)` into `fellLife`. Its solids are stamped there too, not in `placement.ts`, since their heights need the land.
 - `fellRoads` and `fellYards` are its ploughed ground. What has no skis bogs down in the snow beside it and gets no farther than 6 m (`drifted` in `surfaces.ts`), and `suits` in `main.ts` gives the player a snowmobile for the rest. `ease` in `driving.ts` turns rides back softly at the land's edge.
-- The haze there is `open` in the presets of `atmosphere.ts`, and `sea` lays clouds below the tops in fog.
+- The haze there is `open` in the presets of `atmosphere.ts`, and `sea` lays clouds in the valleys in fog (`mist.ts`).
 - `fell-far.avif` and `fell-near.avif` in `public/space` are drawn from the elevation model, not photographed; the night darkens them by `DARK` in `startMap.ts`.
 
 ## Weather

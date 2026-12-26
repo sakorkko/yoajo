@@ -219,7 +219,7 @@ function fly(v:Vehicle,dt:number,{gas,brake,hand,steer,shift,open=1,press=1}:Inp
   if(!inside(x,z))z=p.z
   v.km+=Math.hypot(x-p.x,z-p.z)*.001
   // Ease into the landing and stay above the river even where the DEM dips below the water.
-  const high=onFell(x,z),floor=Math.max(high?-Infinity:27.04,groundHeight(x,z,p.y)+Math.max(0,fallen(x,z,p.y)-.3)),ceiling=high?700:145
+  const high=onFell(x,z),floor=Math.max(high?-Infinity:27.04,groundHeight(x,z,p.y)+Math.max(0,fallen(x,z,p.y)-.3)),ceiling=high?1100:145
   v.vy=damp(v.vy,climb*(climb>0?12:Math.min(12,1+v.height*1.5)),6,dt)
   p.set(x,clamp(p.y+v.vy*dt,floor,ceiling),z)
   v.height=p.y-floor

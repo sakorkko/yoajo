@@ -44,7 +44,7 @@ import {quicken} from './render/draws.js'
 import {gather} from './render/queue.js'
 import {createGraphicsScreen} from './ui/graphicsScreen.js'
 import {nearby} from './render/nearby.js'
-import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell/fell.js'
+import {fell,fellHeight,fellNames,fellReady,fellSlope,fellStart,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell/fell.js'
 import type {FellLand} from './fell/fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides/rides.js'
 import {poise} from './rides/sledding.js'
@@ -343,7 +343,7 @@ async function buildFell(warm:boolean){
       return ()=>back.forEach(put=>put())
     }
     const lit=(o:T.Object3D)=>{let has=false;o.traverse(l=>has||=l instanceof T.Light);return has}
-    const eye=new T.PerspectiveCamera(54,16/9,.1,HORIZON);eye.position.set(7480,300,21900);eye.lookAt(7480,50,21500)
+    const eye=new T.PerspectiveCamera(54,16/9,.1,HORIZON);eye.position.set(fellStart.x,fellHeight(fellStart.x,fellStart.z)+20,fellStart.z);eye.lookAt(6732,300,19781)
     nature.update(0,eye)
     let putBack=alone();const compiled=picture.compile();putBack();await compiled
     putBack=alone();built.update(eye);picture.beside(eye,64,36);putBack()
@@ -618,7 +618,7 @@ function recover(){
   const {x,z}=v.pos,reverse=Math.cos(v.angle-v.road!.street.angle)<0
   if(!onFell(x,z)||!v.ride.skis&&!v.ride.flies){place(x,z,reverse);return}
   let to={x,z},angle=v.angle
-  for(let n=0;n<240;n++){
+  for(let n=0;n<9000;n++){
     const r=Math.sqrt(n)*4,a=n*2.4,u=x+r*Math.cos(a),w=z+r*Math.sin(a)
     if(inside(u,w,40)&&fellSlope(u,w)<.35&&!blocked(u,w,angle,v)){to={x:u,z:w};break}
   }
@@ -1014,16 +1014,21 @@ pendingRide=startName
 await ensureRide(garageRides[startName],false)
 fromGarage(startName)
 // Later ones start where the vehicle was left, or on the nearest road if it can't stand there now.
-const left=JSON.parse(kept('place')??'null') as {x:number,y:number,z:number,angle:number}|null
+const left=JSON.parse(kept('place')??'null') as {x:number,y:number,z:number,angle:number,fell?:string}|null
+// Which fell the saved places on it are of. One without its name is from Pallastunturi, which was there before.
+const FELL='stabben'
+const moved=!!left&&onFell(left.x,left.z)&&left.fell!==FELL
+if(moved)Object.assign(left,fellStart)
 if(left&&winter&&onFell(left.x,left.z))await openFell(false).catch(console.error)
 if(left&&(fellReady()||!onFell(left.x,left.z))){
   const {x,y,z,angle}=left
   place(x,z,Math.cos(angle-nearest(x,z).street.angle)<0)
-  const ground=groundHeight(x,z,y)
+  // As high in the snow as it was.
+  const top=snowTop(x,z,y),ground=moved?top:Math.min(top,Math.max(y,groundHeight(x,z,y)))
   if(suits(v.ride,x,z)&&!blocked(x,z,angle,v,ground)){v.pos.set(x,ground,z);v.angle=angle;v.road=nearest(x,z)}
 }
 if(fresh)place(errands[0].start[0],errands[0].start[1])
-const keepPlace=()=>keep('place',JSON.stringify({...v.pos,angle:v.angle}))
+const keepPlace=()=>keep('place',JSON.stringify({...v.pos,angle:v.angle,fell:onFell(v.pos.x,v.pos.z)?FELL:undefined}))
 addEventListener('pagehide',keepPlace)
 
 // Vite can swap handling code live. Preserve the parked location on a full scene rebuild.

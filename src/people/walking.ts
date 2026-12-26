@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {crust,depthAt,snowTop,wading} from '../snow/snowpack.js'
 import {blocked,disc,perch,pointBlocked} from '../map/surfaces.js'
-import {heave} from '../rides/sledding.js'
+import {heave} from '../rides/sledBody.js'
 import type {Vehicle} from '../rides/driving.js'
 import {move,recover} from '../map/collide.js'
 

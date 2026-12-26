@@ -47,6 +47,7 @@ import {nearby} from './render/nearby.js'
 import {fell,fellHeight,fellNames,fellReady,fellSlope,fellStart,fellPacked,fellRoad,fellSnow,loadFell,onFell,upland} from './fell/fell.js'
 import type {FellLand} from './fell/fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides/rides.js'
+import {settle} from './rides/sledBody.js'
 import {poise} from './rides/sledding.js'
 import {wrapAngle} from './missions/ghost.js'
 import {astern,lensOf,viewOf,type Frame,type RideModel} from './rides/rideModel.js'
@@ -591,6 +592,7 @@ function setHandling(){
   const on=wantsPro(v.ride)
   el('handling').querySelectorAll('input')[on?1:0].checked=true
   v.pro=on?v.ride.pro:undefined;v.loose=on?v.ride.loose:undefined
+  if(v.ride.sled){v.heft=0;settle()}
   felt.yaw=felt.ax=felt.ay=0;felt.wheel=v.speed
   el<HTMLFieldSetElement>('handling').disabled=!v.ride.pro&&!v.ride.loose
   const {name}=current,hard=v.pro||v.loose
@@ -1794,7 +1796,7 @@ function render(dt:number){
   else if(filmed!==v)seat!.model.camera(camera,filmed,{orbit:round,mode:shown,tuning,guest:true,pitch:back?-filmed.pitch:filmed.pitch,dt})
   else{
     // A sled's camera leans with the hill it is on, not with its nose, and through a jump it follows the arc.
-    if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):wrapAngle(v.pitch-v.nose),3.5,dt)
+    if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):Math.atan((firmAt(p.x+dx*1.4,p.z+dz*1.4,p.y)-firmAt(p.x-dx*1.4,p.z-dz*1.4,p.y))/2.8),3.5,dt)
     model.camera(camera,v,{orbit:round,mode:shown,tuning,pitch:(sled?climb:pitch)*(back?-1:1),dt,back:back?0:towBack})
   }
   if(!walker.active||tuning||seat){

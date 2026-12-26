@@ -7,7 +7,8 @@ import {fell,fellRoads,onFell} from '../fell/fell.js'
 import type {Crash} from './moving.js'
 import {coast,rides,type Input,type Ride} from './rides.js'
 import type {Spec} from './pro.js'
-import {lift,type Loose} from './sledding.js'
+import {settle,type Loose} from './sledBody.js'
+import {lift} from './sledding.js'
 // main.ts takes these from here, so that an edit to rides.ts swaps in live with this module.
 export {coast,rides}
 
@@ -86,9 +87,9 @@ export type Vehicle={
   broken?:boolean
   // The snowmobiles' engine speed, or how far through a kick (0-1) the kick-sled's rider is, and whether a snowmobile runs on snow or grass.
   rpm:number,soft:boolean
-  // In loose snow: how far below its top the ride is, in metres, how the rider leans (-1 left to 1 right), and how much faster the track runs than the ground, in m/s.
+  // In loose snow: how far below its top the ride is, in metres, how the rider leans (-1 left to 1 right), which on a snowmobile's pro way is where their body is, and how much faster the track runs than the ground, in m/s.
   sink:number,lean:number,spin:number
-  // Where a snowmobile's rider has thrown their weight on the pro way: -1 forward, 1 back.
+  // How far a snowmobile's rider has got their weight on the pro way: -1 forward, 1 back.
   heft:number
   // The side that a stuck snowmobile was just rocked to, -1 or 1, until snowfx.ts has let the snow fall off it.
   shake:number
@@ -96,9 +97,7 @@ export type Vehicle={
   ramp:number
   // How a snowmobile lies on the ground or flies, in radians: nose up and right side up. The model adds the rider's lean.
   pitch:number,roll:number
-  // What of that is its nose reared up on its tail on a climb, and its uphill side lifted on a slope, over which it goes in the end.
-  nose:number,tip:number
-  // How many seconds ago a snowmobile went over, and for how many it has lain still since, or 0. tumbling.ts moves it meanwhile.
+  // How many seconds ago a snowmobile went over, and for how many it has lain still since, or 0. sledBody.ts moves it meanwhile.
   down:number,rest:number
   // Where snow bursts up under a fallen sled or its rider, with how hard in m/s, until snowfx.ts has thrown it.
   bursts:[x:number,y:number,z:number,hard:number][]
@@ -109,11 +108,11 @@ export type Vehicle={
   // The same for a snowmobile.
   loose?:Loose
 }
-export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false,sink:0,ramp:0,lean:0,heft:0,shake:0,spin:0,pitch:0,roll:0,nose:0,tip:0,down:0,rest:0,bursts:[],bottle:1,boost:false,dry:false}
+export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false,sink:0,ramp:0,lean:0,heft:0,shake:0,spin:0,pitch:0,roll:0,down:0,rest:0,bursts:[],bottle:1,boost:false,dry:false}
 function rest(v:Vehicle){
-  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.sink=v.ramp=v.lean=v.heft=v.shake=v.spin=v.pitch=v.roll=v.nose=v.tip=v.down=v.rest=v.clip.left=v.clip.right=0
+  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.sink=v.ramp=v.lean=v.heft=v.shake=v.spin=v.pitch=v.roll=v.down=v.rest=v.clip.left=v.clip.right=0
   v.boost=v.broken=false;v.crash=undefined
-  lift()
+  lift();settle()
 }
 // Swaps the ride at a standstill, wherever the vehicle is.
 export function mount(ride:Ride){

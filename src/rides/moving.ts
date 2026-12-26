@@ -20,11 +20,11 @@ const LOOSE=.9
  * The snow a vehicle is about to run on: `left` metres of it, of which `powder` are still loose, out of the `full` that fell.
  * On the river the drifts under it count as ground. It is felt just ahead of the way it goes, since what lies under it is its own track. `ends` says that a road or ice comes there.
  */
-export function snowAhead(v:Vehicle,way=v.speed<0?-1:1){
+export function snowAhead(v:Vehicle){
   const here=lies(v.pos.x,v.pos.z,v.pos.y)
   // On a road it feels none, however near the edge its nose is.
   if(!here)return {left:0,powder:0,full:0,ends:false}
-  const {nose,tail}=v.ride.box,reach=way*((way>0?nose:tail)+.3),dir=v.angle-v.slip
+  const {nose,tail}=v.ride.box,way=v.speed<0?-1:1,reach=way*((way>0?nose:tail)+.3),dir=v.angle-v.slip
   let x=v.pos.x+Math.sin(dir)*reach,z=v.pos.z-Math.cos(dir)*reach,full=lies(x,z,v.pos.y)
   const ends=!full
   if(ends){x=v.pos.x;z=v.pos.z;full=here}
@@ -94,8 +94,8 @@ export function advance(v:Vehicle,dt:number,oldAngle:number,{left,sink,rise,fall
   }else{
     if(v.airborne)v.dip=Math.min(.14,Math.abs(v.vy)*.018)
     // Follow the rise, limiting the kick from a single step up a kerb.
-    // The snow that wheels climb gives way too much to throw them up, and so does what a sled on the pro way floats up in.
-    v.vy=v.airborne?0:Math.min((left&&(!v.ride.skis||v.loose)?bare+carried-p.y:floor-p.y)/dt,v.vy+60*dt)
+    // The snow that wheels climb gives way too much to throw them up.
+    v.vy=v.airborne?0:Math.min((left&&!v.ride.skis?bare+carried-p.y:floor-p.y)/dt,v.vy+60*dt)
     v.airborne=false
     p.y=floor
   }

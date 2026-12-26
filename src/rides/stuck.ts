@@ -1,6 +1,6 @@
 import type {Vehicle} from './driving.js'
 import type {Input} from './rides.js'
-import {lift} from './sledding.js'
+import {settle} from './sledBody.js'
 import {crust,depthAt,fallen,press,snowTop} from '../snow/snowpack.js'
 import {blocked} from '../map/surfaces.js'
 
@@ -39,8 +39,8 @@ export function free(v:Vehicle){
   }
   const dx=Math.sin(to.angle),dz=-Math.cos(to.angle),{w,nose,tail}=v.ride.box,full=fallen(to.x,to.z,y)
   press(to.x-dx*tail,to.z-dz*tail,to.x+dx*(nose+WAY),to.z+dz*(nose+WAY),2*w+.3,full-FIRM*Math.min(.9,full-crust(to.x,to.z,y)))
-  v.speed=v.slip=v.vy=v.steer=v.lean=v.spin=v.sink=v.ramp=v.nose=v.tip=v.down=v.rest=v.pitch=v.roll=0
+  v.speed=v.slip=v.vy=v.steer=v.lean=v.spin=v.sink=v.ramp=v.down=v.rest=v.pitch=v.roll=0
   v.airborne=false
   v.angle=to.angle;v.pos.set(to.x,snowTop(to.x,to.z,y),to.z)
-  lift(1);held=0
+  settle();held=0
 }

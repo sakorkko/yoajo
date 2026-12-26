@@ -10,11 +10,11 @@ import {t} from '../page/i18n.js'
 import {body} from '../rides/pro.js'
 import type {Input,RideName} from '../rides/rides.js'
 import {setWinter} from '../weather/season.js'
-import {lift} from '../rides/sledding.js'
+import {settle} from '../rides/sledBody.js'
 
 const run=(seconds:number,input:Partial<Input>)=>{for(let t=0;t<seconds;t+=1/120)v.ride.step(v,1/120,{...coast,...input})}
 function stand(ride:RideName,pro=false){
-  land.edge=Infinity;lift()
+  land.edge=Infinity;settle()
   Object.assign(body,{skid:0,yaw:0,wheel:0,ax:0,ay:0,hands:0,foot:0,sway:0,crank:0,open:false,kick:0})
   mount(rides[ride]);v.pro=pro?rides[ride].pro:undefined;v.loose=pro?rides[ride].loose:undefined
   Object.assign(v,{angle:0,speed:0,slip:0,steer:0,pitch:0,roll:0,vy:0,airborne:false,height:0});v.pos.set(0,50,0)

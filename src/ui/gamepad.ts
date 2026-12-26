@@ -228,6 +228,7 @@ export function createGamepad({mode,press,tap,vehicle,walker,turnCamera,map}:Kit
       if(!using||!box.checked||!pad?.vibrationActuator)return
       const lost=v.crash?.lost??0
       if(lost>1.5){pulse(Math.min(.9,lost/16),Math.min(.7,lost/10),120+Math.min(260,lost*14));return}
+      if(v.down&&v.shake){pulse(.6,.3,150);return}
       if(airborne&&!v.airborne&&v.dip>.03){pulse(Math.min(.6,v.dip*4),.2,130);return}
       if(performance.now()<quiet||v.airborne)return
       if(!airborne&&Math.abs(v.vy-vy)>.45&&Math.abs(v.speed)>2){pulse(.25,.35,70);return}

@@ -7,10 +7,12 @@ import type {Vehicle} from './driving.js'
 import {batchTree,rideMaterial,tinted} from '../render/models.js'
 import {chase,type RideModel} from './rideModel.js'
 import {frost,winter} from '../weather/season.js'
-import {depthAt,fallen} from '../snow/snowpack.js'
+import {depthAt,fallen,firmAt} from '../snow/snowpack.js'
 import {groundHeight} from '../map/surfaces.js'
 import {SKI,TRACK,type Contact} from '../snow/trails.js'
 import {noiseAt} from '../weather/weather.js'
+import {LOWER,SHIN,THIGH,UPPER,createThrown} from './thrown.js'
+import {wrapAngle} from '../missions/ghost.js'
 
 const {clamp,damp,lerp,smoothstep}=T.MathUtils
 
@@ -89,7 +91,6 @@ function pair(group:T.Object3D,name:string){
   return [left,right].map((part,i)=>({part,side:i*2-1,home:part.position.clone()}))
 }
 
-const UPPER=.29,LOWER=.27,THIGH=.44,SHIN=.42
 type Posture={bars:T.Object3D,stand:number,lean:number,roll:number,heave:number,heft:number}
 // Poses the rider's limbs, which hang from their joints, so that the hands stay on the grips and the boots on the boards.
 // `grip` is how far out the grips are, and `board` where an ankle is over its running board.
@@ -104,7 +105,7 @@ function createRider(rider:T.Object3D,grip:number,board:T.Vector3){
     top.position.copy(joint);top.quaternion.copy(a);top.scale.y=stretch
     bottom.position.copy(middle);bottom.quaternion.copy(b);bottom.scale.y=stretch
   }
-  return (v:Vehicle,{bars,stand,lean,roll,heave,heft}:Posture)=>{
+  const pose=(v:Vehicle,{bars,stand,lean,roll,heave,heft}:Posture)=>{
     const off=Math.abs(lean),hang=smoothstep(off,.45,.85),to=Math.sign(lean)
     hips.set(lean*lerp(.1,.33,stand),lerp(.905,1.16,stand)-off*.1+heave*.7,lerp(.26,.3,stand)-v.lift*.14+heft*.3)
     torso.position.copy(hips)
@@ -129,6 +130,8 @@ function createRider(rider:T.Object3D,grip:number,board:T.Vector3){
       bend([thighs[i].part,shins[i].part],THIGH,SHIN)
     }
   }
+  const parts=(two:typeof arms)=>two.map(({part})=>part)
+  return {pose,limbs:{torso,head,arms:parts(arms),forearms:parts(forearms),thighs:parts(thighs),shins:parts(shins),feet:parts(feet)}}
 }
 
 // How far a ski or the skid frame goes up and down from where it rests, in metres.
@@ -142,7 +145,7 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
   const [bars,idler,rider]=['bars','wheel_idler','rider'].map(name=>group.getObjectByName(name)!)
   const [paddle,skid,springs,front,rear,powder]=['paddle','skid','springs','swing_front','swing_rear','powder'].map(name=>group.getObjectByName(name))
   const skis=pair(group,'ski')!,legs=pair(group,'leg'),arms=pair(group,'arms'),shocks=pair(group,'shock')
-  const pose=createRider(rider,paint===undefined?.285:.34,paint===undefined?new T.Vector3(.297,.465,.02):new T.Vector3(.32,.34,-.02))
+  const {pose,limbs}=createRider(rider,paint===undefined?.285:.34,paint===undefined?new T.Vector3(.297,.465,.02):new T.Vector3(.32,.34,-.02))
   const moving=new Set([bars,idler,rider,...[paddle,skid,springs,front,rear,powder].filter(part=>!!part),...[skis,legs,arms,shocks].flatMap(two=>two?.map(({part})=>part)??[])])
   const headlight=new T.MeshBasicMaterial({color:0xe9faff,toneMapped:false})
   const plain=paint===undefined?undefined:tinted(group,paint),coat=breaks&&plain?chipped(plain):plain
@@ -164,12 +167,13 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
 
   const back=idler.position.z+(skid?.position.z??0),skidHome=skid?.position.clone(),powderHome=powder?.position.y??0
   const roll=paddle&&skid&&rollBelt(group,paddle,skid,idler.position,Math.min(.202,trackWidth/2))
+  const thrown=createThrown(group,limbs)
   const contacts=[...skis.map(({home:{x,z}}):Contact=>[x,z,.07,SKI]),[0,back-.2,trackWidth,TRACK] satisfies Contact]
 
   const point=new T.Vector3()
   // How far the snow's top at (x, z) of the sled lies above where the sled at rest has its underside.
   function gap(v:Vehicle,x:number,z:number,middle:number,snow:typeof depthAt){
-    if(v.airborne)return DOWN
+    if(v.airborne||v.down)return DOWN
     point.set(x,0,z).applyMatrix4(group.matrixWorld)
     return groundHeight(point.x,point.z,v.pos.y)+snow(point.x,point.z,v.pos.y)-middle-(point.y-group.parent!.position.y)
   }
@@ -188,6 +192,14 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
     }
     rough=Math.max(0,rough-dt*.45,Math.min(1,Math.abs(sinking)*2))
   }
+  // How much the camera watches a fall from the side, 0 to 1, from which way, and how far that is from where it stands in riding.
+  let watch=0,watching=false,looks=0,side=0,aside=0
+  const spot=new T.Vector3(),eye=new T.Vector3(),gaze=new T.Quaternion(),own=new T.Quaternion()
+  /** The way uphill where the sled is, and how steep that is. */
+  function uphill({pos:{x,y,z},angle}:Vehicle){
+    const dx=firmAt(x+1.5,z,y)-firmAt(x-1.5,z,y),dz=firmAt(x,z+1.5,y)-firmAt(x,z-1.5,y),rise=Math.hypot(dx,dz)/3
+    return {way:rise>.05?Math.atan2(dx,-dz):angle,rise}
+  }
   return {
     group,
     contacts:()=>contacts,
@@ -196,7 +208,7 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
       if(v.crash)wreck?.hit(v)
       const speed=Math.abs(v.speed),quick=smoothstep(speed,1,12),loose=winter?depthAt(v.pos.x,v.pos.z,v.pos.y):0
       spring(v,dt)
-      deep=damp(deep,v.airborne?0:smoothstep(loose,.08,.45),6,dt)
+      deep=damp(deep,v.airborne||v.down?0:smoothstep(loose,.08,.45),6,dt)
       lean=damp(lean,v.lean,9,dt);heft=damp(heft,v.heft,9,dt)
       tilt=damp(tilt,lean*(.2+.3*deep),10,dt)
       // How the sled lies on the ground is on the group's parent. Here it only rears up over the idler and rolls onto one ski as the rider leans.
@@ -208,7 +220,7 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
       const {x,z,y}=v.pos,ground=groundHeight(x,z,y),lies=ground+fallen(x,z,y)
       // Both skis run on fresh snow while the track lies in what it has pressed down, so only the difference between them counts.
       const under=skis.map(({home})=>[-.45,.45].map(dz=>gap(v,home.x,home.z+dz,lies,depthAt)))
-      const level=v.airborne?0:skis.reduce((sum,{home},i)=>sum+(under[i][0]+under[i][1])/4-gap(v,home.x,home.z,lies,fallen)/2,0)
+      const level=v.airborne||v.down?0:skis.reduce((sum,{home},i)=>sum+(under[i][0]+under[i][1])/4-gap(v,home.x,home.z,lies,fallen)/2,0)
       skis.forEach(({part,side,home},i)=>{
         const o=offsets[i]=damp(offsets[i],clamp((under[i][0]+under[i][1])/2-level,DOWN,UP),28,dt),yaw=-v.steer*.42,leg=legs?.[i]
         part.position.set(home.x-(leg?leg.home.z-home.z:0)*Math.sin(yaw),home.y+o,home.z)
@@ -233,7 +245,7 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
 
       rider.visible=shown
       stand=damp(stand,+(v.airborne||rough>.3||deep>.5&&speed>2.5||Math.abs(lean)>.45||Math.abs(heft)>.3||v.loose&&v.sink>.5||v.lift>.3),4.5,dt)
-      if(shown)pose(v,{bars,stand,lean,roll:tilt,heave,heft})
+      if(shown||v.down||thrown.off){pose(v,{bars,stand,lean,roll:tilt,heave,heft});thrown.update(v,dt)}
 
       caked.value=winter?clamp(caked.value+dt*(deep*(quick*.16+Math.min(12,v.spin)*.02)-.012-Math.abs(sinking)*.35-(1-deep)*quick*.07),0,1):0
       if(powder){
@@ -253,15 +265,47 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
       const height=first?1.54+v.lift*.4-heave*.4:tuning?.62+.16*garage:mode?3.4:2.17
       const look=tuning?0:5
       const aim=tuning?.62:first?.73+v.lift*1.6:.85
-      chase(camera,v,view,a,back,height,look,aim)
+      if(tuning)watch=0
+      else if(v.down&&!watching){
+        // From across the hill, a little below, on the side that is nearer.
+        const {way}=uphill(v)
+        watching=true;looks=a-orbit;side=way+(wrapAngle(looks-way)<0?-1.05:1.05)
+      }else if(!v.down)watching=false
+      watch=damp(watch,+watching,watching?3.2:2.2,view.dt)
+      if(watching){looks+=wrapAngle(side-looks)*(1-Math.exp(-2.4*view.dt));aside=wrapAngle(looks+orbit-a)}
+      else aside=watch<.004?0:damp(aside,0,2.6,view.dt)
+      if(watch<.004){spot.copy(v.pos);chase(camera,v,view,a,back,height,look,aim)}
+      else{
+        for(const k of ['x','y','z'] as const)spot[k]=damp(spot[k],v.pos[k],8,view.dt)
+        if(first)chase(camera,v,view,a,back,height,look,aim)
+        else{
+          const {way,rise}=uphill(v),w=watch
+          chase(camera,{...v,pos:point.copy(v.pos).lerp(spot,w).clone()},{...view,pitch:lerp(view.pitch,.75*rise*Math.cos(a+aside-way),w)},a+aside,lerp(back,(mode?8.6:6.6)+Math.max(0,1-camera.aspect)*3,w),lerp(height,1.9,w),lerp(look,0,w),lerp(aim,.55,w))
+        }
+      }
       if(first){
         camera.rotateZ(-tilt*.4)
         // The eyes go where the rider does as the sled rears up or rolls, but the head stays more level.
-        const over=smoothstep(Math.max(Math.abs(v.nose),Math.abs(v.tip)),0,.5)
+        const over=v.down?0:Math.max(smoothstep(Math.max(Math.abs(v.nose),Math.abs(v.tip)),0,.3),v.airborne?0:smoothstep(v.pitch,.7,.95))
         if(over){
           const {x,y,z}=group.parent!.localToWorld(point.set(0,height,.4))
           camera.position.lerp(point.set(x,Math.max(y,groundHeight(x,z,v.pos.y)+depthAt(x,z,v.pos.y)+.4),z),over)
           camera.rotateX(.5*Math.sin(v.nose));camera.rotateZ(.5*Math.sin(v.tip))
+        }
+        // Thrown off, one sees by the rider's own eyes where the sled goes, but level and without the head's jerks.
+        if(watch<.004){eye.copy(camera.position);gaze.copy(camera.quaternion)}
+        else{
+          own.copy(camera.quaternion)
+          const to=thrown.off?point.copy(thrown.head):point.copy(camera.position),{x,y,z}=v.pos
+          if(v.down){
+            const dx=to.x-x,dz=to.z-z,far=Math.hypot(dx,dz)||1,out=Math.max(0,1.5-far)
+            to.x+=dx/far*out;to.z+=dz/far*out
+          }
+          to.y=Math.max(to.y,groundHeight(to.x,to.z,y)+depthAt(to.x,to.z,y)+.3)
+          for(const k of ['x','y','z'] as const)eye[k]=damp(eye[k],to[k],v.down?9:14,view.dt)
+          camera.position.copy(eye)
+          if(v.down){camera.lookAt(x,y+.5,z);own.copy(camera.quaternion)}
+          gaze.slerp(own,1-Math.exp(-(v.down?3.5:7)*view.dt));camera.quaternion.copy(gaze)
         }
       }
       wreck?.jolt(camera)

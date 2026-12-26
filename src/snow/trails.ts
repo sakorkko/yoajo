@@ -7,6 +7,7 @@ import {snow,winter} from '../weather/season.js'
 import type {Vehicle} from '../rides/driving.js'
 import type {Ride} from '../rides/rides.js'
 import {ease} from '../rides/sledding.js'
+import {print} from '../rides/tumbling.js'
 import {carOffset,type Walker} from '../people/walking.js'
 
 // Tracks: where loose snow lies deep all that touches the ground presses it down (snowpack.ts), and on packed roads and the river
@@ -77,7 +78,7 @@ export function trails(scene:T.Scene){
   function ways(){
     // Where each contact last left a mark, and how far along its trail that was.
     const last:({x:number,z:number,d:number,left:number}|undefined)[]=[]
-    let belly:{x:number,z:number,left:number}|undefined,ride:Ride|undefined
+    let belly:{x:number,z:number,left:number}|undefined,ride:Ride|undefined,printed=false
     /** `deep` presses only loose snow and leaves out the marks. */
     return (v:Vehicle,contacts:Contact[],hand=false,towed:Contact[]=[],deep=false)=>{
       if(cold!==winter)return
@@ -85,6 +86,12 @@ export function trails(scene:T.Scene){
       const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos,sliding=skid(v,hand)
       // How much snow is left under it, and under its belly, which lies `clear` metres higher.
       const left=Math.max(.03,p.y-groundHeight(p.x,p.z,p.y)),clear=v.ride.skis?.16:.2
+      // Where a sled that has gone over comes down or stays lying it leaves its print.
+      if(v.down){
+        if(v.shake||v.rest&&!printed){print(v);printed=v.rest>0}
+        belly=undefined;last.length=0;return
+      }
+      printed=false
       if(contacts.length&&!v.airborne&&fallen(p.x,p.z,p.y)>left+clear){
         const wide=2*Math.max(...contacts.map(([x,,width])=>Math.abs(x)+width/2)),{nose,tail}=v.ride.box,fore=nose-wide/2,aft=tail-wide/2
         if(belly&&Math.hypot(p.x-belly.x,p.z-belly.z)<8)press(belly.x,belly.z,p.x,p.z,wide,left+clear,SMOOTH,0,belly.left)

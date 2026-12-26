@@ -112,6 +112,7 @@ import {indoors,rain,strikes,wet,wind} from './weather/weather.js'
 import {trails} from './snow/trails.js'
 import {free,stuck} from './rides/stuck.js'
 import {addSnow} from './snow/snowfield.js'
+import {OVER} from '../server/protocol.js'
 import {crust,fallen,firmAt,lands,snowTop,thaw} from './snow/snowpack.js'
 import {addMist} from './weather/mist.js'
 import {mirrors} from './weather/wetness.js'
@@ -929,7 +930,7 @@ async function takeOver(next:Parked){
   board(true)
 }
 function canLeave(){
-  return !replaying&&!v.airborne&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
+  return !replaying&&!v.airborne&&!v.down&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
 }
 /** The player who would take the walker along, unless they are nearer to a ride of their own, `to`. */
 function lift(to=reachable(walker,v,everything)){
@@ -1588,7 +1589,7 @@ const rolling=(side:number,v:Vehicle):Wheels=>{
 }
 const cues=(v:Vehicle,hand:boolean)=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked,wheels:v.airborne?undefined:[rolling(-1,v),rolling(1,v)] as const,
   worn:!!v.road?.street.worn,wet:wet.value,deck:onDeck(v.pos.x,v.pos.z,v.pos.y),rails:overRails(v.pos.x,v.pos.z),roof:inCabin(v),
-  rocked:!!v.shake,skid:v.skid,hand,deer:herd.deer,plough:drivers.plough()})
+  rocked:!!v.shake,thud:v.bursts[0]?.[3],skid:v.skid,hand,deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>({wind:snow.value*Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7))})
 // The summer's weather has recordings of its own that go on around a walker too. They load once
 // a key has started the sound.
@@ -1913,7 +1914,7 @@ let company:ReturnType<typeof import('./online/online.js').online>|undefined
 const server:string|undefined=import.meta.env.VITE_SERVER
 function me(){
   const {ride,speed,steer,lean,rpm,lift,sink,broken}=v,{x,y,z}=car.position,color=bus===model?+(kept('green')==='true'):current.name==='worksled'?paljuSled.paint:current.spot&&!ride.options.includes('paint')?current.spot.paint:parseInt(paintColor.slice(1),16)
-  return {ride:current.name,paint:color,x,y,z,angle:Math.atan2(Math.sin(v.angle),Math.cos(v.angle)),pitch:car.rotation.x,roll:car.rotation.z,speed,steer,lean,rpm,lift,sink,
+  return {ride:current.name,paint:color,x,y,z,angle:Math.atan2(Math.sin(v.angle),Math.cos(v.angle)),pitch:car.rotation.x,roll:car.rotation.z,speed,steer,lean,rpm,lift,sink:v.down?OVER:sink,
     mounted:!walker.active,brake:doing.braking,gas:doing.input.gas,hand:doing.input.hand,shift:doing.input.shift,horn:doing.honking,aloft:v.airborne||v.height>0,broken:!!broken}
 }
 // A host that sleeps while nobody plays holds the first question until it is up, or turns it away.

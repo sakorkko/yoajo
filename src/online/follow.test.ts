@@ -37,3 +37,9 @@ test('one who was moved elsewhere is not seen flying there, and old poses are ig
   expect(track.at(299)!.x).toBe(0)
   expect(track.at(301)!.x).toBe(900)
 })
+test('a sled that goes over is not seen spinning where its poses say the turn in another way',()=>{
+  const track=follow()
+  track.push({...still,angle:.3,pitch:1.5,roll:.1},0);track.push({...still,t:100,angle:.3+Math.PI,pitch:Math.PI-1.7,roll:.1+Math.PI},100)
+  const {angle,pitch,roll}=track.at(250)!
+  expect(angle).toBeCloseTo(.3);expect(pitch).toBeCloseTo(1.6);expect(roll).toBeCloseTo(.1)
+})

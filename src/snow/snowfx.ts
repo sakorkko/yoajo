@@ -91,7 +91,13 @@ export function createSnowFx(scene: T.Scene) {
     // What a stuck sled carries on its boards slides off as it is rocked.
     if (v.shake) for (let n = 26; n--;)
       fling(v.shake * ride.box.w * (.5 + rand() * .7), .1 + rand() * .25, (rand() - .4) * 2.4, 0, .4 + rand() * 1.3, v.shake * (.5 + rand() * 1.6), .6 + rand() * .5, .42, .75, .6 + rand() * .4)
-    if (deep < .03 || v.airborne) return
+    // Where a fallen sled or its rider comes down it bursts up all round.
+    for (const [x, y, z, hard] of v.bursts) for (let n = Math.round(hard * 14); n--;) {
+      const a = rand() * 6.283, out = hard * (.25 + rand() * .55), dust = rand() < .3
+      emit(x + Math.cos(a) * .7 * rand(), y + rand() * .2, z + Math.sin(a) * .7 * rand(), Math.cos(a) * out, (dust ? .6 : 1.1) + hard * .75 * rand(), Math.sin(a) * out,
+        dust ? 1.6 + rand() : .7 + rand() * .5, dust ? 1.1 : .35 + rand() * .3, dust ? .2 : .65, dust ? .05 : .75)
+    }
+    if (deep < .03 || v.airborne || v.down) return
     const quick = ramp(speed, 2, 18), spin = Math.max(v.spin, wheelspin(v)), churn = Math.min(1, spin / 13 + speed / 30 * (throttle ? 1 : .4))
     // Out of its own hole a stuck sled throws it low, as clods, so that one sees how it lies.
     const low = v.loose ? 1 - ramp(speed, .5, 4) : 0
@@ -141,12 +147,12 @@ export function createSnowFx(scene: T.Scene) {
     },
     update(v: Vehicle, contacts: Contact[], dt: number, braking: boolean, throttle: boolean, riding: boolean) {
       if (!winter) {
-        acc.length = 0
+        acc.length = v.bursts.length = 0
         return
       }
       tick(dt)
       if (riding) powder(v, contacts, dt, throttle)
-      v.shake = 0
+      v.shake = v.bursts.length = 0
       const p = v.pos, speed = Math.abs(v.speed)
       const c = Math.cos(v.angle), s = Math.sin(v.angle)
       const dir = v.angle - v.slip
@@ -163,7 +169,7 @@ export function createSnowFx(scene: T.Scene) {
       uTailStr.value = !spray ? 0 : braking ? .95 : .52
       uTailCol.value.set(1, braking ? .24 : .14, braking ? .18 : .18)
 
-      if (spray && riding && !v.airborne && speed > .8) {
+      if (spray && riding && !v.airborne && !v.down && speed > .8) {
         const slipBoost = Math.min(2.6, Math.abs(v.slip) * 4.4)
         const speedNorm = Math.min(1.8, speed / 16)
         const power = throttle ? spray.gas : 1

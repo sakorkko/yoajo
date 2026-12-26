@@ -13,6 +13,7 @@ export type Cues = {
   x: number, z: number, angle: number
   bank: number // deepest snowbank clip of either front corner, 0 when clear
   rocked: boolean // a stuck sled was just rocked to the other side
+  thud?: number // how hard a fallen one, or its rider, came down in the snow, in m/s
   tyres: boolean // the ride has tyres to hear skid: on the ground and not knocked aside by a hit
   wheels?: readonly [left: Wheels, right: Wheels] // what they roll on, while on the ground
   worn: boolean, wet: number // the road's asphalt is old; how wet it is (0-1)
@@ -249,7 +250,8 @@ export function createSamples(context?: BaseAudioContext, base = './sounds/') {
         if (now - bankAt > 1) shot('bank', .35 + .45 * clamp(Math.abs(speed) / 14))
         bankAt = now
       }
-      if (cues.rocked) shot('bank', .32)
+      if (cues.thud) shot('bank', .22 + .13 * cues.thud)
+      else if (cues.rocked) shot('bank', .32)
       let nearest = Infinity, pan = 0
       for (const d of cues.deer) {
         const a = around(d.x, d.z)

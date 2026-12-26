@@ -12,6 +12,14 @@ const LEAP=.13
 const curved=['x','y','z','angle','pitch','roll'] as const,straight=['speed','steer','lean','rpm','lift','sink'] as const
 const turns=new Set<string>(['angle','pitch','roll'])
 
+// Two poses may say the same turn in two ways, as a sled does that goes over: all three half a turn on, the pitch mirrored. This is `p` in the way nearest to `b`.
+function nearest(p:Pose,b:Pose){
+  const far=({angle,pitch,roll}:Pose)=>Math.abs(wrapAngle(angle-b.angle))+Math.abs(wrapAngle(pitch-b.pitch))+Math.abs(wrapAngle(roll-b.roll))
+  if(far(p)<3)return p
+  const other={...p,angle:p.angle+Math.PI,pitch:Math.PI-p.pitch,roll:p.roll+Math.PI}
+  return far(other)<far(p)?other:p
+}
+
 export function follow(){
   let poses:Pose[]=[],lag=Infinity,heard=-Infinity,ahead=0
   // A new pose moves them a little from where they were thought to be. That goes over smoothly.
@@ -60,9 +68,9 @@ export function follow(){
       const on=Math.min(ON,t-last.t)/span
       return {...last,x:last.x+(last.x-before.x)*on,y:last.y+(last.y-before.y)*on,z:last.z+(last.z-before.z)*on,angle:last.angle+wrapAngle(last.angle-before.angle)*on}
     }
-    const b=poses[next-1],c=poses[next]
+    const b=poses[next-1],c=nearest(poses[next],b)
     if(leapt(b,c))return b
-    const a=poses[next-2]??b,d=poses[next+1]??c,span=c.t-b.t,u=(t-b.t)/span,out={...b}
+    const a=next>1?nearest(poses[next-2],b):b,d=poses[next+1]?nearest(poses[next+1],b):c,span=c.t-b.t,u=(t-b.t)/span,out={...b}
     for(const k of curved){
       const off=(p:Pose)=>turns.has(k)?wrapAngle(p[k]-b[k]):p[k]-b[k],to=off(c)
       // The slopes at either end, per this span, as steep as between the poses on both sides of it.

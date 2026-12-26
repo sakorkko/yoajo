@@ -1,6 +1,6 @@
 import type {Vehicle} from './driving.js'
 import type {Input} from './rides.js'
-import {lift,toppled} from './sledding.js'
+import {lift} from './sledding.js'
 import {crust,depthAt,fallen,press,snowTop} from '../snow/snowpack.js'
 import {blocked} from '../map/surfaces.js'
 
@@ -12,7 +12,7 @@ export function stuck(v:Vehicle,dt:number,{gas,brake,hand}:Input,riding:boolean)
   const {ride,pos:{x,y,z}}=v
   if(!riding||ride.flies||v.airborne||Math.abs(v.speed)>SLOW||!ride.sled&&v.knocked||fallen(x,z,y)<.2)held=0
   else if((gas||brake)&&!hand)held+=dt
-  return held>AFTER||riding&&!!ride.sled&&toppled()
+  return held>AFTER||riding&&v.down>0
 }
 
 // The top of the snow carries once this share of what is loose is pressed, and so far ahead it is trodden for whoever is freed.
@@ -39,7 +39,7 @@ export function free(v:Vehicle){
   }
   const dx=Math.sin(to.angle),dz=-Math.cos(to.angle),{w,nose,tail}=v.ride.box,full=fallen(to.x,to.z,y)
   press(to.x-dx*tail,to.z-dz*tail,to.x+dx*(nose+WAY),to.z+dz*(nose+WAY),2*w+.3,full-FIRM*Math.min(.9,full-crust(to.x,to.z,y)))
-  v.speed=v.slip=v.vy=v.steer=v.lean=v.spin=v.sink=v.ramp=v.nose=v.tip=v.pitch=v.roll=0
+  v.speed=v.slip=v.vy=v.steer=v.lean=v.spin=v.sink=v.ramp=v.nose=v.tip=v.down=v.rest=v.pitch=v.roll=0
   v.airborne=false
   v.angle=to.angle;v.pos.set(to.x,snowTop(to.x,to.z,y),to.z)
   lift(1);held=0

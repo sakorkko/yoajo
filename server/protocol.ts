@@ -26,6 +26,8 @@ const NUMBERS=[
   ['angle','Int16',1e4,3.1416],['pitch','Int16',1e4,3.1416],['roll','Int16',1e4,3.1416],['speed','Int16',100,120],
   ['steer','Int8',100,1],['lean','Int8',100,1],['rpm','Uint8',200,1],['lift','Uint8',200,1],['sink','Uint8',100,2.5],
 ] as const
+/** What `sink` says of a snowmobile that has gone over: more than any lies in the snow. */
+export const OVER=2.5
 const WIDTH={Int32:4,Int16:2,Int8:1,Uint8:1},HEAD=9
 /** Bytes in a pose. */
 export const SIZE=NUMBERS.reduce((sum,[,kind])=>sum+WIDTH[kind],HEAD)

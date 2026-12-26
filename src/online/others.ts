@@ -13,13 +13,13 @@ import {lampsAt} from '../render/lights.js'
 import {loadCar,models,type CarName as ModelName} from '../render/models.js'
 import {createParkedCar} from '../rides/parkedCar.js'
 import {createPotkuri} from '../rides/potkuri.js'
-import type {Player as Joined,Pose} from '../../server/protocol.js'
+import {OVER,type Player as Joined,type Pose} from '../../server/protocol.js'
 import type {RideModel} from '../rides/rideModel.js'
 import {rides,type CarName,type Ride,type RideName} from '../rides/rides.js'
 import {winter} from '../weather/season.js'
 import {shotgun} from './shotgun.js'
 import {createSled,type SledName} from '../rides/skidoo.js'
-import {poise} from '../rides/sledding.js'
+import {about} from '../rides/tumbling.js'
 import {createTractor} from '../rides/tractor.js'
 import type {trails} from '../snow/trails.js'
 import type {Guest} from '../traffic/traffic.js'
@@ -82,7 +82,7 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     holder.rotation.order='YXZ';holder.add(group)
     const beam=addBeam(holder,lamps[ride].half)
     fadeAll(holder)
-    const v:Vehicle={...vehicle,ride:rides[ride],pos:new T.Vector3(),clip:{left:0,right:0},skid:0,crash:undefined,broken:false,pro:undefined,loose:undefined,road:undefined}
+    const v:Vehicle={...vehicle,ride:rides[ride],pos:new T.Vector3(),clip:{left:0,right:0},skid:0,down:0,rest:0,bursts:[],crash:undefined,broken:false,pro:undefined,loose:undefined,road:undefined}
     beam.visible=group.visible=false
     scene.add(holder)
     // `taken` is how many blows it shows.
@@ -181,7 +181,6 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     if(!body||!guest)return
     const far=p.pos.distanceTo(camera.position),near=far<sight()+20,{holder,model,beam,v}=body,shown=near&&p.seen>.5&&body.ride===pose.ride
     holder.position.copy(p.pos);holder.rotation.set(pose.pitch,-pose.angle,pose.roll)
-    if(v.ride.sled)poise(holder,pose)
     model.group.visible=shown
     // The one the player rides with has the real headlights, which main.ts puts there.
     beam.visible=shown&&pose.mounted&&!pose.aloft&&shotgun.driver!==p&&!!guest.head
@@ -194,6 +193,9 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     sprite.position.copy(p.pos);sprite.position.y+=v.ride.box.tall+.5+size*.5
     v.pos.copy(p.pos);v.pos.y-=.028
     Object.assign(v,{angle:pose.angle,speed:pose.speed,lift:pose.lift,airborne:pose.aloft})
+    // A sled that has gone over says no more than that, and the rest follows from how long it does and stands still.
+    v.down=v.ride.sled&&pose.sink>OVER-.1?v.down+dt:0;v.rest=v.down&&Math.abs(pose.speed)<.05?v.rest+dt:0
+    if(v.down)about({position:v.pos},pose,-1)
     leave(p,body,far,pose.hand)
     if(!shown)return
     const me=solid()
@@ -214,6 +216,8 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     p.input={...coast,gas,hand}
     holder.updateMatrixWorld()
     model.animate(v,{dt,travelled,driven:travelled,input:{gas,brake,hand,shift,clutch:false,steer:pose.steer},braking:brake,honking:pose.horn,mounted,rider:mounted})
+    // The snow that their riders throw up goes with the player's own.
+    vehicle.bursts.push(...v.bursts.splice(0))
   }
   return {
     players,

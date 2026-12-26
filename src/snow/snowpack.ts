@@ -4,6 +4,7 @@ import {upland} from '../fell/fell.js'
 import {drop} from '../map/levels.js'
 import {ICE_LEVEL} from '../map/pier.js'
 import {offTrack,piled} from './riverSnow.js'
+import {WATERLINE,onPond,pierTop} from '../map/quarry.js'
 import {bed,cover,groundHeight,iceAt,inside,onDeck,onRiver,onStream,ploughed} from '../map/surfaces.js'
 import {shoreOf} from '../map/shore.js'
 import {heaped,heaping,snow,thick} from '../weather/season.js'
@@ -19,7 +20,7 @@ export const CELL=.4,GRAIN=.1,SIDE=64
 const N=32,ROOM=3,EDGE=1.3,TILES=2500,TRACKS=3000
 
 /** Lands with a snow of their own: each says how many metres lie at a place, or undefined where it isn't theirs. Roads, ice, walls and trunks thin it all the same. */
-export const lands:((x:number,z:number)=>number|undefined)[]=[]
+export const lands:((x:number,z:number)=>number|undefined)[]=[(x,z)=>onPond(x,z)?pierTop(x,z)===undefined?.16:0:undefined]
 /** Where somebody shovels, `r` metres round a place or to each side of a walk from there to (u, w): placement.ts lists the yards and doorsteps, and whoever places signs, benches and people adds theirs before any snow is asked for. `left` is the share of the snow that stays, and what is `even` has straight edges, as wheels or a machine leave them. */
 export const shovelled:[x:number,z:number,r:number,u?:number,w?:number,left?:number,even?:boolean][]=[]
 // They by squares of BED metres, up to where the last of their slopes ends.
@@ -83,7 +84,7 @@ function onIce(x:number,z:number,wet:number,coarse=0){
 // For the drawing it reaches down to the ice, under which the ground lies there, and where next to none lies the ice shows.
 const drawn=(x:number,z:number,pile:number,ground:number)=>pile&&pile+Math.max(0,(iceAt(x,z)??ground)-ground)/3*Math.min(1,Math.max(0,pile)/.012)
 // The ground under it: the main street's verges, the islands and the roundabout lie higher than other land.
-const bare=(x:number,z:number,high:number)=>Math.hypot(x-ring.x,z-ring.z)<23?groundHeight(x,z):high-bed(x,z,false)
+const bare=(x:number,z:number,high:number)=>onPond(x,z)?WATERLINE:Math.hypot(x-ring.x,z-ring.z)<23?groundHeight(x,z):high-bed(x,z,false)
 // The snow's edge is where its slope meets the ploughed surface, so it goes on down below that, evenly, on the first posts past it: so
 // the edge runs straight between posts of any spacing.
 const dip=(edge:number,wide:number)=>Math.max(edge/wide,-1)*.5*Math.min(1,wide)

@@ -10,7 +10,7 @@ import data from './detail.json' with {type:'json'}
 // before, plus 34, where a ~ stands for 90 more. `steps` has one for each post, the step from the post before in its row, .1 m, plus 80. The
 // first post of a row steps from the first of the row above.
 const GAP=4,SIDE=4,WEST=-1600,NORTH=-9600,across=1250
-const squares=new Int32Array(across*1200),heights=new Float32Array(data.steps.length)
+const squares=new Int32Array(across*1360),heights=new Float32Array(data.steps.length)
 {
   let at=-1,n=0
   for(const c of data.blocks){
@@ -31,6 +31,6 @@ const post=(i:number,j:number)=>{
 /** How much higher the ground is than the 10 m survey has it, in metres. */
 export function detail(x:number,z:number){
   const u=(x-WEST)/GAP,v=(z-NORTH)/GAP,i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j
-  if(i<0||j<0||i>=across*SIDE-1||j>=4799)return 0
+  if(i<0||j<0||i>=across*SIDE-1||j>=5439)return 0
   return (post(i,j)*(1-s)+post(i+1,j)*s)*(1-t)+(post(i,j+1)*(1-s)+post(i+1,j+1)*s)*t
 }

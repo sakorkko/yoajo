@@ -301,7 +301,9 @@ export function addCrossings(scene:T.Scene,lamps:T.Vector3[],sideAsphalt:T.Mater
   const thaw=snow.mul(smoothstep(-7650,-7720,z.add(mx_noise_float(positionWorld.xz.mul(.03)).mul(40)).add(smoothstep(15800,15900,x).mul(190))))
   rapid.colorNode=mix(rapid.colorNode as T.Node<'vec3'>,vec3(.018,.03,.042),thaw)
   rapid.roughnessNode=mix(rapid.roughnessNode as T.Node<'float'>,float(.25),thaw)
-  for(const {coords,level} of waters){
+  for(const {coords,level,beach} of waters){
+    // quarryModel.ts draws the quarry's.
+    if(beach)continue
     const below=level<40&&coords.some(([x,z])=>x>15200&&x<16400&&z<-7900)
     const river=new T.Mesh(new T.ShapeGeometry(new T.Shape(coords.map(([x,z])=>new T.Vector2(x,-z)))),below?rapid:wild)
     river.rotation.x=-Math.PI/2;river.position.y=level-.53;river.receiveShadow=true

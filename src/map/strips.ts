@@ -8,7 +8,7 @@ import type {Tree,TreeKind} from '../nature/trees.js'
 
 // The land along the roads out of the town, in strips: east along Lehmikummuntie and then south along Kivalontie, and the
 // loop from the town over the dam at Ossauskoski and back: Nelostie, Itäpuolentie, its way up to the dam, and the road over
-// the dam; Kuurnantie in Loue; and Löylyvaarantie, north from the town to Varejoki and then west, with Forssellintie south from
+// the dam; the rest of Kivalontie, whose Tikantie leads to a quarry; Kuurnantie in Loue; and Löylyvaarantie, north from the town to Varejoki and then west, with Forssellintie south from
 // it to a farm. Each leg is measured along its road: `u` metres east (south, where `axis` is 1) and `v` metres from the road to
 // the south (east). So the road runs straight down the middle of all its data; only Kuurnantie's runs west of it, to leave room
 // for the island in the river. Where legs meet, their land lies on each other.
@@ -21,7 +21,7 @@ const OPEN=240,WEST=2690,NORTH=-2690
 export const EDGE=2805,TOP=-2795
 // Where each leg lies in strips.avif: the column its `from` is at, at 2 m a pixel, and its row of 2*HALF metres; and which
 // of its ends close, as another leg or the town goes on from the rest.
-const sheet=[[0,2],[4120,2],[0,0],[0,1],[0,3],[1010,3],[2620,3],[3100,3],[3760,3],[4890,3]],shut=[[0,0],[1,1],[0,1],[0,1],[1,1],[1,1],[1,1],[0,0],[1,1],[0,1]]
+const sheet=[[0,2],[4120,2],[0,0],[0,1],[0,3],[1010,3],[2620,3],[3100,3],[3760,3],[4890,3],[6480,2],[5150,3]],shut=[[0,0],[1,0],[0,1],[0,1],[1,1],[1,1],[1,1],[0,0],[1,1],[0,1],[1,0],[1,1]]
 // Where a line of [u, place across] points runs, every metre from `from`-400.
 function places(from:number,to:number,points:number[][]){
   const line=new Float64Array(to-from+900)
@@ -72,7 +72,7 @@ export const onStrip=(x:number,z:number,edge=0)=>(x>=WEST||z<=NORTH)&&legs.some(
 })
 /** The outlines of the legs' open land. */
 export const openings=legs.map(leg=>{
-  const [a,b]=reach(leg),us=Array.from({length:Math.ceil((b-a)/30)+1},(_,i)=>Math.min(b,a+i*30))
+  const [a,b]=reach(leg),us=Array.from({length:Math.ceil((b-a)/10)+1},(_,i)=>Math.min(b,a+i*10))
   return [...us.map(u=>spot(leg,u,-OPEN)),...us.reverse().map(u=>spot(leg,u,OPEN))]
 })
 
@@ -84,8 +84,17 @@ function level({road:{from,heights}}:Leg,u:number){
   const f=clamp((u-from)/10,1,heights.length-2.001),i=Math.floor(f),t=f-i,a=heights[i-1],b=heights[i],c=heights[i+1],d=heights[i+2]
   return b+t*((c-a)/2+t*(a-2.5*b+2*c-d/2+t*(1.5*(b-c)+(d-a)/2)))
 }
-/** The waters by the roads: their outlines, their islands and how high above the datum the survey has their water. */
-export const waters=(data.water as {level:number,coords:number[][],holes?:number[][][]}[]).map(({level,coords,holes})=>({level,coords,depth:shoreOf(coords,holes)}))
+/** The waters by the roads: their outlines, their islands and how high above the datum the survey has their water. One with a `beach`, from end to end, is a quarry, whose sides are sheer but for there. */
+export const waters=(data.water as {level:number,coords:number[][],holes?:number[][][],beach?:number[][]}[]).map(({level,coords,holes,beach})=>({level,coords,beach,depth:shoreOf(coords,holes)}))
+/** The quarry of Tikanmonttu, now a pond. */
+export const quarry=waters.find(w=>w.beach)!
+/** How far a place is from the quarry's beach, in metres. */
+export function fromBeach(x:number,z:number){
+  const [[a,b],[c,d]]=quarry.beach!,u=c-a,w=d-b,t=clamp(((x-a)*u+(z-b)*w)/(u*u+w*w),0,1)
+  return Math.hypot(x-a-u*t,z-b-w*t)
+}
+/** How deep the quarry's water is so far from its beach. */
+export const sounding=(off:number)=>.1*Math.min(off,12)+4.5*smoothstep(4,26,off)
 /** The ends of the roads' bridges. */
 export const spans=data.bridges.map(([[x,z],[u,w]])=>{
   const length=Math.hypot(u-x,w-z)
@@ -106,8 +115,13 @@ function alongLegs(x:number,z:number){
     h+=w*survey(leg,u,v);sum+=w
   }
   h=h/sum+detail(x,z)
-  for(const {level,depth} of waters){
+  for(const {level,depth,beach} of waters){
     const d=depth(x,z)
+    if(beach&&d>-8){
+      const off=fromBeach(x,z)
+      h=d>0?level-sounding(off):Math.max(h,level-.6+smoothstep(-8,-3.5,d)*(.6+(z<11500?2.4:1.1)*smoothstep(3,14,off)))
+      continue
+    }
     // The shore stands clear of the water and slopes on down under it.
     if(d>-4)h=d>0?Math.min(h,level+.3-.6*Math.min(d,3)):Math.max(h,level-.5+.8*smoothstep(-4,-1,d))
   }

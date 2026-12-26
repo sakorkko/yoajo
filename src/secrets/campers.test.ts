@@ -1,6 +1,6 @@
 import {expect,test,vi} from 'vitest'
 import {camperAt,campers} from './campers.js'
-import {FIRE,camps,inCampAt} from './laavut.js'
+import {FIRE,camps,inCampAt,middleOf} from './laavut.js'
 import {pick} from '../page/saves.js'
 import {setWinter} from '../weather/season.js'
 import {CAMPERS,campersFound,find,whenFound} from './secrets.js'
@@ -10,11 +10,11 @@ import {footBlocked} from '../people/walking.js'
 
 test('every lean-to stands on dry open land with its fire on the same ground, and one can walk up to its gnome',()=>{
   expect(campers).toHaveLength(CAMPERS)
-  expect(camps).toHaveLength(CAMPERS)
   for(const winter of [true,false]){
     setWinter(winter)
     camps.forEach((camp,i)=>{
-      const [fx,fz]=inCampAt(camp,0,FIRE),[x,z]=camperAt[i]
+      // Nobody sits at the last, Tikanmonttu's.
+      const [fx,fz]=inCampAt(camp,0,FIRE),[x,z]=camperAt[i]??middleOf(camp)
       expect(inside(camp.x,camp.z)&&inside(x,z)).toBe(true)
       expect([footing(x,z),footing(camp.x,camp.z),footing(fx,fz)]).not.toContain('ice')
       expect(Math.abs(groundHeight(fx,fz)-groundHeight(camp.x,camp.z)),`fire ${i}`).toBeLessThan(.6)

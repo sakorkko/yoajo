@@ -24,13 +24,14 @@ import {breathe} from '../page/pace.js'
 import {release} from '../page/phone.js'
 import type {Ride} from '../rides/rides.js'
 import {onStrip,waters} from './strips.js'
+import {WATERLINE,faces,onPond,pierRail,pierSides,pierTop} from './quarry.js'
 
 await breathe()
 // The box round all one can drive on, which is the ground less a rim, so that its edge stays out of sight. In the south
 // only the land along Paakkolantie is open. Strips run on along the roads to Kivalontie and round over the dam (strips.ts).
 export const region={x:-1400,z:-2700,w:4100,h:4580}
 // The whole world with the strips, in the same proportions, for the map.
-export const world={x:-2600,z:-11300,w:20200,h:20200*region.h/region.w}
+export const world={x:-2600,z:-11300,w:21000,h:21000*region.h/region.w}
 export const open=[{...region,h:4100},{...region,x:-700,w:760}]
 /** Whether one can go there, `edge` metres or more from where the open land ends. */
 export const inside=(x:number,z:number,edge=0)=>open.some(b=>x>=b.x+edge&&x<b.x+b.w-edge&&z>=b.z+edge&&z<b.z+b.h-edge)||onStrip(x,z,edge)||winter&&fellReady()&&onFell(x,z,edge)
@@ -202,7 +203,8 @@ function raise(coords:number[][],height:number){
 mark(town.river,solid)
 mark(town.stream,solid)
 // The rivers outside the town never freeze over. Their shores are no walls, which would stand across the bridges.
-for(const {coords} of waters)mark(coords,wet)
+// `onPond` tells of the quarry's.
+for(const {coords,beach} of waters)if(!beach)mark(coords,wet)
 // A raised path lies under the carriageways, so that the mouths crossing it stay level.
 await breathe()
 for(const {line:{profile:{walk}},rows} of outlines)if(walk){
@@ -300,6 +302,10 @@ fence(turfNet,6.5,.6)
 for(const line of sawmillFences)fence(line,2.1,.3)
 for(const {line,half} of fellRoads){mark(line,pavement,2*half);plough(line,true,2*half)}
 for(const yard of fellYards){mark(yard,pavement);plough(yard)}
+// The quarry's rock, and its pier.
+for(const {line,top} of faces)rail(line,1.2,{height:3,foot:()=>top-3})
+rail(pierRail,.1,{height:1.05,foot:(x,z)=>pierTop(x,z)??WATERLINE+.4})
+rail(pierSides,.2,{height:1.2,foot:()=>WATERLINE-1})
 for(const track of tracks)plough(track.map(r=>[r.x,r.z]),true,5)
 for(const line of town.platforms)plough(line,true,2.4)
 for(const [outline,height] of [...sportsSolids,...sawmillSolids])raise(outline,height)
@@ -380,6 +386,8 @@ export const onDeck=(x:number,z:number,y?:number)=>deckHeight(x,z,y)!==undefined
 function surface(x:number,z:number,y?:number){
   if(!inside(x,z))return solid
   if(deckHeight(x,z,y)!==undefined)return pavement
+  if(pierTop(x,z)!==undefined)return pavement
+  if(onPond(x,z))return winter?ice:solid
   // The raster knows nothing of the decks, so a road that runs onto one is drawn over the water below it.
   const beneath=y!==undefined&&deckHeight(x,z)!==undefined
   const pixel=pixelAt(x,z),green=pixel&16
@@ -419,11 +427,12 @@ export function groundHeight(x:number,z:number,y?:number){
   if(onFell(x,z))return altitude(x,z)-drop.land
   const type=surface(x,z,y)
   if(type===streamIce)return streamY
+  if(type===ice&&onPond(x,z))return WATERLINE
   const r=Math.hypot(x-ring.x,z-ring.z)
   if(r<12.1)return altitude(x,z)-drop.street+(r>7.8?.07:r>7.6?.15:.15+.35*(1-(r/7.6)**2))
   // The bank of grass behind its outer kerb.
   if(type===grass&&r<23)return altitude(x,z)-drop.street+.13-.26*(r-19.3)/3.7
-  return bridgeHeight(x,z,y)??pierHeight(x,z)??(type===ice?iceHeight(x,z):altitude(x,z)-(type===street?drop.street:type===kerb?drop.kerb:type===pavement||type===grass&&onTrack(x,z)?drop.paving:drop.land))
+  return bridgeHeight(x,z,y)??pierHeight(x,z)??pierTop(x,z)??(type===ice?iceHeight(x,z):altitude(x,z)-(type===street?drop.street:type===kerb?drop.kerb:type===pavement||type===grass&&onTrack(x,z)?drop.paving:drop.land))
 }
 
 export function pointBlocked(x:number,z:number,y?:number){

@@ -1,0 +1,15 @@
+# The lean-to at Tikanmonttu, from photographs across the pond: a low tent of black felt whose ridge falls from a high front to the back, with a log before it. Its inside is a guess.
+# It opens to +Y; origin on the ground in the middle. What the roof keeps dry has a roughness of 1.
+def dry(m) = m | mat("timber_dry", color=(0.42,0.33,0.24), roughness=1)
+def felt(m) = m | mat("felt_black", color=(0.055,0.058,0.062), roughness=0.92)
+def block(x0,x1,y0,y1,z0,z1) = box(x1-x0,y1-y0,z1-z0,at=((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+# The roof's planes pass through the front's top, the back's top, the back's foot and the front's foot.
+def plane(s,o,t) = sheet([[(0,1.9,2.42+o),(0,-2.2,1.05+o)],[(s*3.35,1.75,0.02+o),(s*2.1,-2.3,0.02+o)]],t=t)
+roof = felt(union([plane(s,0.12,0.05) for s in [-1,1]]))
+lining = dry(union([plane(s,0.07,0.03) for s in [-1,1]]))
+edges = dry(union([tube([(0,1.93,2.52),(s*3.38,1.8,0.12)],r=0.05,segs=4) for s in [-1,1]]))
+poles = dry(union([tube([(0,y,2.33-(1.7-y)*0.334),(s*(3.0-(1.7-y)*0.3),y,0.05)],r=0.055,segs=7) for (s,y) in [(-1,1.7),(1,1.7),(-1,0.4),(1,0.4),(-1,-0.9),(1,-0.9)]]+[tube([(0,1.8,2.36),(0,-2.1,1.02)],r=0.06,segs=7)]))
+rear = dry(extrude2d([(-2.0,0),(2.0,0),(0,1.0)],-0.02,0.02) | rot(90,0,0) | move(0,-2.12,0))
+floor = dry(union([block(-1.75,1.75,-1.7+i*0.17,-1.54+i*0.17,0.24,0.29) for i in range(14)]))
+joists = dry(block(-1.7,1.7,-1.7,0.65,-0.3,0.235))
+sill = cyl(0.13,5.4,axis=x,segs=12,at=(0,1.25,0.13)) | mat("timber_sill", color=(0.36,0.31,0.26), roughness=0.95) | smooth(50)

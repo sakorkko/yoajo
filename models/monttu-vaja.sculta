@@ -1,0 +1,10 @@
+# The woodshed at Tikanmonttu, full as its visitors say; its looks are a guess. Open towards +Y.
+def rnd(i) = abs(sin(i*12.9898)*437.585)%1
+def raw(m) = m | mat("timber_raw", color=(0.46,0.38,0.29), roughness=0.94)
+posts = raw(union([box(0.1,0.1,h+0.3,at=(x,y,h/2-0.1)) for (x,y,h) in [(-1.45,-0.6,1.75),(0,-0.6,1.75),(1.45,-0.6,1.75),(-1.45,0.6,2.05),(0,0.6,2.05),(1.45,0.6,2.05)]]))
+slats = raw(union([box(3.0,0.025,0.12,at=(0,-0.66,0.16+i*0.17)) for i in range(9)]+[box(0.025,1.25,0.12,at=(-1.51,0,0.16+i*0.17)) for i in range(10)]+[box(0.025,1.25,0.12,at=(1.51,0,0.16+i*0.17)) for i in range(10)]))
+roof = extrude2d([(-0.95,1.76),(1.0,2.13),(1.0,2.19),(-0.95,1.82)],-1.8,1.8) | rot(90,0,90) | mat("felt_black", color=(0.06,0.062,0.066), roughness=0.92)
+floor = raw(box(2.9,1.15,0.08,at=(0,0,0.1)))
+def log(i,j) = extrude2d([(0,0),(0.13,0.01),(0.12,0.07),(0.06,0.115),(0.01,0.06)],-0.25,0.25) | rot(90,0,0) | rot(0,rnd(i*31+j)*70-35,0) | move(-1.38+i*0.132,0.26+0.05*rnd(i+j*17),0.15+j*0.112)
+wood = union([log(k%21,floor(k/21)) for k in range(273)]) | mat("birch", color=(0.66,0.53,0.36), roughness=0.95)
+behind = box(2.8,0.55,1.45,at=(0,-0.27,0.88)) | mat("shade", color=(0.12,0.09,0.06), roughness=0.95)

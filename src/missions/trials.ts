@@ -6,7 +6,7 @@ import {GHOST_STEP,createGhostMesh,createRecorder,decodeGhost,encodeGhost,format
 import {body as felt} from '../rides/pro.js'
 import {coast,rides,type GarageName,type Input,type RideName} from '../rides/rides.js'
 import {score} from './results.js'
-import {climbRecord,hillName,worth,type Climbs} from './climb.js'
+import {climbRecord,hillName,wayUp,worth,type Climbs} from './climb.js'
 import {hills} from '../../server/hills.js'
 import {hold,type RunPanel} from '../ui/runPanel.js'
 import {roads} from '../map/roads.js'
@@ -178,7 +178,7 @@ export function trials(scene:T.Scene,panel:RunPanel,page:Page){
   const card=createCard(),share=el('share')
   const splitEl=el('trialSplit'),ghostBox=el('ghost').querySelector('input')!
   // The hills to climb are picked in the same list, below the courses.
-  const {climb}=page,choices=[...courses,...hills],wayOf=(c:typeof choices[number])=>'way' in c?c.way:[[...c.foot],[...c.top]] as Course['way']
+  const {climb}=page,choices=[...courses,...hills],wayOf=(c:typeof choices[number])=>'way' in c?c.way:wayUp(c).map(([x,z]):[number,number]=>[x,z])
   let picked=choices.find(({slug})=>slug===localStorage.getItem(PICK))??courses[0],turn=0
   let ride='',label=()=>'',body:T.Object3D|undefined,active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
   let runSplits:number[]=[],saved:SavedGhost={}

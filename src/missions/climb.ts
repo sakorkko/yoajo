@@ -18,7 +18,7 @@ export const hillName=({slug}:Hill):Key=>`hill:${slug}`
 const facing=({foot:[x,z],run:[u,w]}:Hill)=>Math.atan2(u-x,z-w)
 /** The way cleared through the woods of each hill, by which of `gaps` in fellPlaces.json lead up it: the middle and half the width at each point. */
 const ways:Record<Hill['slug'],[run:number,up:number]>={'stabben-easy':[3,4],'stabben-medium':[9,10],'stabben-hard':[0,1]}
-const wayUp=({slug,top}:Hill)=>[...ways[slug].flatMap(n=>data.gaps[n]),[...top,20]]
+export const wayUp=({slug,top}:Hill)=>[...ways[slug].flatMap(n=>data.gaps[n]),[...top,20]]
 /** Where the `i`th stands at the foot, side by side with the others: x, z and the angle. */
 export function footSpot(hill:Hill,i=0):[number,number,number]{
   const {foot:[x,z]}=hill,angle=facing(hill),side=Math.ceil(i/2)*(i%2?3:-3)

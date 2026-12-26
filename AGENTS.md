@@ -267,7 +267,7 @@ The game is in `src/`, tests beside what they test. File names are unique, so th
 
 ## Hill climb
 
-- `server/hills.ts` lists the hills as plain data for the pages and the server. A new one is a line there and `hill:<slug>` in `i18n.ts`; the menu, the maps, the boards and online play take it from there. `climb.test.ts` holds its heights to the land and prints them. Look for trunks and stones ahead of all eight places at the foot, which no test does.
+- `server/hills.ts` lists the hills as plain data for the pages and the server. A new one is a line there, `hill:<slug>` in `i18n.ts` and its way through the woods in `ways` of `climb.ts` (`gaps` in `fellPlaces.json`), which the stakes and the maps follow; the menu, the maps, the boards and online play take it from there. `climb.test.ts` holds its heights to the land and prints them. Look for trunks and stones ahead of all eight places at the foot, which no test does.
 - `climb.ts` has the rules (`attempt`), which know nothing of the page, and the climb on the screen (`climbs`): the panel, the stakes along the hill and at the record, all one draw that is made on the first climb. `trials.ts` starts it alone from its menu, and `contest.ts` online through `ready`, `begin`, `update` and `end`.
 - What counts is the height of the bare ground under the sled over the foot's, so neither a jump nor deep snow adds to it. A try begins from a standstill at the foot. It counts only within the hill's width, and only on from where it had got to, so that nobody goes round and comes in from above.
 - `reach` in `main.ts` opens the fell, makes it winter and lends a sled. Online that may take longer than the start: whoever comes late begins later, within the same `CLIMB` minutes.

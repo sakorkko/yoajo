@@ -9,6 +9,8 @@ import {has} from '../secrets/secrets.js'
 import {rises,type Row} from '../../server/boards.js'
 import {NAME,RIDES,cleanName,randomCode} from '../../server/protocol.js'
 import {courses,nameOf} from '../missions/courses.js'
+import {hillName,worth} from '../missions/climb.js'
+import {hills} from '../../server/hills.js'
 
 // The leaderboards in the panel of missions, each season's apart. Nothing is sent before the player has a nickname, the same as online, and what
 // the server did not get goes with the next result, the next look at a board or the next visit.
@@ -40,7 +42,7 @@ export function leaderboards(named:(ride:RideName)=>string){
   const pick=body.querySelector('select')!,seasons=[...body.querySelectorAll<HTMLInputElement>('[type=radio]')],list=body.querySelector('ol')!,note=body.querySelector('p')!,form=body.querySelector('form')!,input=form.querySelector('input')!
   apply(body);input.maxLength=NAME
   function choices(){
-    const last=pick.value,all:[string,Key][]=[...courses.map((c):[string,Key]=>[c.slug,nameOf(c)]),['drift','bestDrift'],...errands.filter(({id,seconds})=>seconds&&has(id)).map(({id}):[string,Key]=>[id,id])]
+    const last=pick.value,all:[string,Key][]=[...courses.map((c):[string,Key]=>[c.slug,nameOf(c)]),...hills.map((h):[string,Key]=>[h.slug,hillName(h)]),['drift','bestDrift'],...errands.filter(({id,seconds})=>seconds&&has(id)).map(({id}):[string,Key]=>[id,id])]
     pick.replaceChildren(...all.map(([what,key])=>{
       const option=document.createElement('option')
       option.value=what;put(option,key)
@@ -65,7 +67,7 @@ export function leaderboards(named:(ride:RideName)=>string){
         // What another player wrote is text, never HTML.
         place.textContent=String(rank);who.textContent=name
         how.textContent=[known&&named(known)+(pro?' '+t('pro'):''),new Date(at).toLocaleDateString(lang==='fi'?'fi':'en-GB',{day:'numeric',month:'numeric',year:'2-digit'})].filter(Boolean).join(' • ')
-        what.textContent=rises(board)?value.toLocaleString('fi'):clock(value)
+        what.textContent=hills.some(({slug})=>slug===pick.value)?worth(value):rises(board)?value.toLocaleString('fi'):clock(value)
         return row
       }))
     }catch{if(!late())put(note,'noServer')}

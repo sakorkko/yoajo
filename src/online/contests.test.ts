@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest'
-import {ARENA,FRESH,LEAD,LINE,OFFER,ROUND,STRAY,readAsk,readNews,type Pose} from '../../server/protocol.js'
+import {hills} from '../../server/hills.js'
+import {ARENA,CLIMB,FRESH,LEAD,LINE,OFFER,ROUND,STRAY,readAsk,readNews,type Pose} from '../../server/protocol.js'
 import {openContest} from '../../server/contests.js'
 
 const gates:[number,number][]=[[0,0],[0,-200],[200,-200],[0,0]]
@@ -79,12 +80,37 @@ test('whoever stays outside the arena chases, and another is drawn if the only c
   expect(free(c)).toEqual([3,4])
   const other=chase(4);other.c.quit(1,other.go);expect(free(other.c)).toEqual([3,4]);expect(other.c.view().stage).toBe('on')
 })
+const [hill]=hills
+/** Tells of `high` metres up the hill, `after` ms after the start, from `on` of the way there, or as if it had `took` that long to the top. */
+const climb=({c,go}:ReturnType<typeof begun>,id:number,high:number,after:number,{took=0,on=high/hill.rise,y=high,aside=0}={})=>{
+  const [x,z]=[0,1].map(i=>hill.foot[i]+(hill.top[i]-hill.foot[i])*on)
+  c.seen(id,{...at(x+aside,z-aside),y:hill.low+y},go+after);return c.high(id,high,after,took,go+after+80)
+}
+test('in a climb the best try counts, the top comes with the time it took, and others have a while after it',()=>{
+  const r=begun({is:'climb',hill:hill.slug},3),{c,go}=r,one=(i:number)=>c.view().players[i]
+  expect(c.view()).toMatchObject({kind:'climb',course:hill.slug,gates:1})
+  expect([climb(r,1,60,9e3),climb(r,1,40,2e4),climb(r,1,80,3e4)]).toEqual([true,false,true])
+  expect(one(0)).toMatchObject({high:80,gate:0,time:0})
+  // Not from the foot, from beside the hill, above its top, or in no time.
+  expect([climb(r,2,90,3e4,{y:0}),climb(r,2,50,3e4,{aside:300}),climb(r,2,hill.rise+9,3e4),climb(r,2,hill.rise,3e4,{took:900}),climb(r,2,hill.rise,3e4,{took:4e4}),climb(r,2,50,3e4,{took:2e4})]).toEqual(Array(6).fill(false))
+  expect([climb(r,2,hill.rise,4e4,{took:3e4}),climb(r,2,hill.rise,8e4,{took:35e3}),climb(r,2,hill.rise,9e4,{took:2e4})]).toEqual([true,false,true])
+  expect(one(1)).toMatchObject({high:hill.rise,gate:1,time:2e4})
+  c.quit(1,go+9e4);expect(one(0)).toMatchObject({high:80,out:true})
+  expect([c.tick(go+129e3),c.tick(go+131e3)]).toEqual([false,true]);expect(c.view().stage).toBe('over')
+})
+test('a climb ends when its time is up, or once all have left',()=>{
+  const r=begun({is:'climb',hill:hill.slug},2)
+  expect([r.c.tick(r.go+CLIMB-1),r.c.tick(r.go+CLIMB)]).toEqual([false,true]);expect(r.c.view().stage).toBe('over')
+  const {c,go}=begun({is:'climb',hill:hill.slug},2)
+  c.quit(1,go);expect(c.view().stage).toBe('on');c.quit(2,go);expect(c.view().stage).toBe('over')
+})
 test('what the pages and the server say of it is read only in its own form',()=>{
   const {c}=race(8),news={is:'contest',now:5,contest:c.view()},text=JSON.stringify(news)
   expect(readNews(text)).toEqual(news)
   expect(readNews(JSON.stringify({is:'contest',now:5,contest:null}))).toEqual({is:'contest',now:5,contest:null})
   expect(readNews(JSON.stringify({...news,contest:{...news.contest,stage:'x'}}))).toBeUndefined()
+  for(const ask of [{is:'climb',hill:hill.slug},{is:'high',high:80.5,time:3e4,took:0}])expect(readAsk(JSON.stringify(ask))).toEqual(ask)
   const ask={is:'race',course:'kyla',gates}
   expect(readAsk(JSON.stringify({...ask,x:1}))).toEqual(ask)
-  for(const bad of [{...ask,course:'<b>'},{...ask,gates:[[0,0]]},{...ask,gates:[[0,0],[1,null]]},{is:'gate',n:1},{is:'catch',id:9},{is:'chase',x:1e9,z:0}])expect(readAsk(JSON.stringify(bad))).toBeUndefined()
+  for(const bad of [{...ask,course:'<b>'},{...ask,gates:[[0,0]]},{...ask,gates:[[0,0],[1,null]]},{is:'gate',n:1},{is:'climb',hill:'<b>'},{is:'high',high:'5',time:1,took:0},{is:'catch',id:9},{is:'chase',x:1e9,z:0}])expect(readAsk(JSON.stringify(bad))).toBeUndefined()
 })

@@ -1,6 +1,7 @@
+import {along,hills} from './hills.ts'
 import {RIDES} from './protocol.ts'
 // What the leaderboards take. The pages and the server share it as they do protocol.ts, so it knows neither. A board is what one did and the
-// season, such as `drift.winter`: a course of the time trials by its slug, an errand with a clock by its name, or the best drift.
+// season, such as `drift.winter`: a course of the time trials by its slug, an errand with a clock by its name, a hill by its slug, or the best drift.
 
 export const SEASONS=['summer','winter'] as const
 /** The least metres that a course or an errand can be got through in. boards.test.ts holds them to the game's own and says what is missing. */
@@ -16,13 +17,21 @@ export const SLACK=40
 export type Result={board:string,value:number,ride:typeof RIDES[number],pro:boolean,at:number}
 export type Row={rank:number,name:string,ride:string,pro:boolean,value:number,at:number,mine:boolean}
 
-/** Whether a board's best is its highest number. */
-export const rises=(board:string)=>board.startsWith('drift.')
 const split=(board:string)=>[board.slice(0,board.lastIndexOf('.')),board.slice(board.lastIndexOf('.')+1)]
+const hillOf=(board:string)=>hills.find(({slug})=>slug===split(board)[0])
+/** Whether a board's best is its highest number. */
+export const rises=(board:string)=>board.startsWith('drift.')||!!hillOf(board)
+// A hill's board has one number for both ways to do well: the metres one got up, or for the top this less the seconds it took, which is above any metres and higher the
+// quicker one was.
+const TOP=1e4
+/** What a climb is worth on its board. */
+export const climbed=(high:number,seconds?:number)=>seconds?TOP-seconds:high
+/** The seconds that a result on a hill's board took to the top, or nothing if it has the metres. */
+export const toTop=(value:number)=>value>=TOP-LONGEST?TOP-value:undefined
 export function isBoard(board:unknown):board is string{
   if(typeof board!=='string')return false
   const [what,season]=split(board)
-  return (what==='drift'||Object.hasOwn(WAYS,what))&&SEASONS.some(s=>s===season)
+  return (what==='drift'||!!hillOf(board)||Object.hasOwn(WAYS,what))&&SEASONS.some(s=>s===season)
 }
 /** The secret by which a player's results are theirs. */
 export const isKey=(key:unknown):key is string=>typeof key==='string'&&/^[a-km-np-z2-9]{20}$/.test(key)
@@ -31,7 +40,8 @@ export function readResult(value:unknown,now=Date.now()):Result|undefined{
   if(typeof value!=='object'||!value)return
   const {board,value:got,ride:name,pro,at}=value as Record<string,unknown>,ride=RIDES.find(r=>r===name)
   if(!isBoard(board)||!ride||typeof got!=='number'||typeof pro!=='boolean'||!Number.isSafeInteger(at))return
-  const fits=rises(board)?got>=100&&got<=DRIFT&&got%10===0:got>=Math.max(1,(WAYS[split(board)[0]]-SLACK)/FASTEST)&&got<=LONGEST
+  const hill=hillOf(board),took=toTop(got)
+  const fits=hill?took===undefined?got>0&&got<=hill.rise:took>=along(hill,0,0).long/FASTEST:rises(board)?got>=100&&got<=DRIFT&&got%10===0:got>=Math.max(1,(WAYS[split(board)[0]]-SLACK)/FASTEST)&&got<=LONGEST
   // A clock that is wrong does not matter much, but nothing was driven before there were boards, or tomorrow.
   return fits?{board,value:Math.round(got*1e3)/1e3,ride,pro,at:Math.min(now,Math.max(Date.UTC(2026,11,24),Number(at)))}:undefined
 }

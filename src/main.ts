@@ -48,6 +48,7 @@ import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSn
 import type {FellLand} from './fell/fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides/rides.js'
 import {poise} from './rides/sledding.js'
+import {wrapAngle} from './missions/ghost.js'
 import {astern,lensOf,viewOf,type Frame,type RideModel} from './rides/rideModel.js'
 import type {SledName} from './rides/skidoo.js'
 import {traffic} from './traffic/traffic.js'
@@ -1776,7 +1777,7 @@ function render(dt:number){
   else if(filmed!==v)seat!.model.camera(camera,filmed,{orbit:round,mode:shown,tuning,guest:true,pitch:back?-filmed.pitch:filmed.pitch,dt})
   else{
     // A sled's camera leans with the hill it is on, not with its nose, and through a jump it follows the arc.
-    if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):v.pitch,3.5,dt)
+    if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):wrapAngle(v.pitch-v.nose),3.5,dt)
     model.camera(camera,v,{orbit:round,mode:shown,tuning,pitch:(sled?climb:pitch)*(back?-1:1),dt,back:back?0:towBack})
   }
   if(!walker.active||tuning||seat){

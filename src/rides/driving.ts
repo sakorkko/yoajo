@@ -96,6 +96,8 @@ export type Vehicle={
   ramp:number
   // How a snowmobile lies on the ground or flies, in radians: nose up and right side up. The model adds the rider's lean.
   pitch:number,roll:number
+  // What of that is its nose reared up on its tail on a climb, and its uphill side lifted on a slope, over which it goes in the end.
+  nose:number,tip:number
   // What is left in the nitrous bottle (0-1), whether it feeds the engine now, and whether it ran dry and waits for the key to come up.
   bottle:number,boost:boolean,dry:boolean
   // Set while the ride is driven the pro way.
@@ -103,9 +105,9 @@ export type Vehicle={
   // The same for a snowmobile.
   loose?:Loose
 }
-export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false,sink:0,ramp:0,lean:0,heft:0,shake:0,spin:0,pitch:0,roll:0,bottle:1,boost:false,dry:false}
+export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false,sink:0,ramp:0,lean:0,heft:0,shake:0,spin:0,pitch:0,roll:0,nose:0,tip:0,bottle:1,boost:false,dry:false}
 function rest(v:Vehicle){
-  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.sink=v.ramp=v.lean=v.heft=v.shake=v.spin=v.pitch=v.roll=v.clip.left=v.clip.right=0
+  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.sink=v.ramp=v.lean=v.heft=v.shake=v.spin=v.pitch=v.roll=v.nose=v.tip=v.clip.left=v.clip.right=0
   v.boost=v.broken=false;v.crash=undefined
   lift()
 }

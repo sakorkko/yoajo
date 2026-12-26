@@ -254,7 +254,16 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
       const look=tuning?0:5
       const aim=tuning?.62:first?.73+v.lift*1.6:.85
       chase(camera,v,view,a,back,height,look,aim)
-      if(first)camera.rotateZ(-tilt*.4)
+      if(first){
+        camera.rotateZ(-tilt*.4)
+        // The eyes go where the rider does as the sled rears up or rolls, but the head stays more level.
+        const over=smoothstep(Math.max(Math.abs(v.nose),Math.abs(v.tip)),0,.5)
+        if(over){
+          const {x,y,z}=group.parent!.localToWorld(point.set(0,height,.4))
+          camera.position.lerp(point.set(x,Math.max(y,groundHeight(x,z,v.pos.y)+depthAt(x,z,v.pos.y)+.4),z),over)
+          camera.rotateX(.5*Math.sin(v.nose));camera.rotateZ(.5*Math.sin(v.tip))
+        }
+      }
       wreck?.jolt(camera)
     }
   }

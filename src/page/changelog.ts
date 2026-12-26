@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-26.4'
+export const latest='2026-12-26.5'
 const updates:Update[]=[
+  {
+    fi:['26.12. Tikanmonttu','Kivalontie jatkuu nyt etelään ja Tikantietä pääsee Tikanmontulle, vanhalle kvartsiittilouhokselle. Kirkkaan lammen rannalla on laituri, hiekkaranta, uimakoppi ja laavu, jossa palaa nuotio','Talvella lampi jäätyy, ja kiviröykkiöiden yli voi ajaa kelkalla'],
+    en:['26 Dec: Tikanmonttu','Kivalontie now goes on south, and Tikantie takes you to Tikanmonttu, an old quartzite quarry. The clear pond has a pier, a sandy beach, a changing cabin and a lean-to with a campfire','In winter the pond freezes, and you can ride a sled over the heaps of stone'],
+  },
   {
     fi:['26.12. Verkkopeli vapaassa ajossa','Verkossa pelataan nyt vain vapaassa ajossa. Jos pelaat tarinaa, vaihda pelitapa valikosta, niin pääset muiden mukaan. Tarina odottaa tallessa'],
     en:['26 Dec: Online in free play','Online play is now only in free play. If you are playing the story, switch the game mode in the menu to join the others. Your story stays saved'],

@@ -19,7 +19,7 @@ type Colour=T.Node<'vec3'>
 /** A colour as one sees it through the water over it: green a few metres down, and blue and dark below. */
 const sunken=(c:Colour)=>{
   const deep=float(WATERLINE).sub(positionWorld.y).max(0),far=deep.mul(positionWorld.sub(cameraPosition).normalize().y.abs().max(.35).reciprocal().add(1)).toVar()
-  return mix(c.mul(exp(far.mul(vec3(-.5,-.13,-.2)))),vec3(.004,.021,.007),exp(far.mul(-.24)).oneMinus())
+  return mix(c.mul(exp(far.mul(vec3(-.5,-.13,-.2)))),vec3(.007,.033,.006),exp(far.mul(-.24)).oneMinus())
 }
 const beach=quarry.beach![0]
 // Where the ground is white with crushed quartzite, a metre to a pixel.

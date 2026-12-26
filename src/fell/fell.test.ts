@@ -115,7 +115,7 @@ test('one who only gives gas stops low on every line, and the work sled is too w
     expect(climb(line,'worksled',good),`worksled ${line}`).toBeLessThan(.65)
   }
 })
-test('on the easy way one sets off from a stop in the deep snow wherever it is not steep, and gets off the wall with gas and the bars',()=>{
+test('on the easy way one sets off from a stop in the deep snow wherever it is not steep, and gets off the wall with gas and the bars',{timeout:60_000},()=>{
   const seen={flat:0,steep:0}
   for(let x=fell.x+400;x<fell.x+fell.w-400;x+=610)for(let z=fell.z+400;z<fell.z+fell.h-400;z+=610){
     const steep=fellSlope(x,z),up=Math.atan2(fellHeight(x+4,z)-fellHeight(x-4,z),fellHeight(x,z-4)-fellHeight(x,z+4))

@@ -1,7 +1,7 @@
 import {beforeEach,expect,test} from 'vitest'
 import {coast,drive,mount,place,rides,vehicle} from '../rides/driving.js'
 import '../town/placement.js'
-import {setWinter} from '../weather/season.js'
+import {setThick,setWinter} from '../weather/season.js'
 import {point} from '../render/stage.js'
 import {fence,groundHeight,obstacle} from '../map/surfaces.js'
 import {canEnterCar,createWalker,enterCar,exitCar,footBlocked,stepWalk} from './walking.js'
@@ -106,7 +106,8 @@ test('the parked helicopter is solid along its tail boom and lets the pilot out 
 })
 
 test('a running jump clears a guard rail but no fence, and can end on top of a box',()=>{
-  setWinter(true)
+  // Another test file may have left more snow in the storage they share.
+  setWinter(true);setThick(false)
   fence([[60,400],[80,400]],.73,.4)
   fence([[60,380],[80,380]],1.4,.1)
   obstacle(100,380,3,3,.8)

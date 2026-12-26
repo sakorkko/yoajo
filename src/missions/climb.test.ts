@@ -19,7 +19,7 @@ test('each hill is as high as its line says, may be climbed on all its width, an
     expect(is.low,hill.slug+JSON.stringify(is)).toBeCloseTo(low,1);expect(Math.abs(is.rise-rise),hill.slug+JSON.stringify(is)).toBeLessThan(3)
     for(let i=0;i<8;i++){
       const [a,b]=footSpot(hill,i)
-      expect(Math.hypot(a-x,b-z)).toBeLessThan(START-1);expect(inside(a,b,hill.wide),hill.slug).toBe(true);expect(Math.abs(fellHeight(a,b)-low),hill.slug+i).toBeLessThan(6)
+      expect(Math.hypot(a-x,b-z)).toBeLessThan(START-1);expect(inside(a,b,hill.wide),hill.slug).toBe(true);expect(Math.abs(fellHeight(a,b)-low),hill.slug+i).toBeLessThan(5)
     }
   }
 })

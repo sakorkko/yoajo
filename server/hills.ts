@@ -5,7 +5,7 @@
 export const hills=[
   {slug:'stabben-easy',foot:[6446,21798],run:[6431,21800],top:[5006,21061],low:-108.5,rise:804,wide:170},
   {slug:'stabben-medium',foot:[5908,22157],run:[5891,22176],top:[4960,21104],low:-108.7,rise:806,wide:170},
-  {slug:'stabben-hard',foot:[7230,20842],run:[7190,20848],top:[6732,19781],low:-158.6,rise:765,wide:200},
+  {slug:'stabben-hard',foot:[7240,20850],run:[7200,20856],top:[6732,19781],low:-158.5,rise:765,wide:200},
 ] as const satisfies readonly {slug:string,foot:readonly [x:number,z:number],run:readonly [x:number,z:number],top:readonly [x:number,z:number],low:number,rise:number,wide:number}[]
 export type Hill=typeof hills[number]
 export const START=14

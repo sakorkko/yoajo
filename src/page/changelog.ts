@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-26.2'
+export const latest='2026-12-26.3'
 const updates:Update[]=[
+  {
+    fi:['26.12. Syvä lumi','Stabbenilla on nyt yli metri pehmeää lunta rinteissä ja koivikoissa, ja kelkasta jää syvä ura','Pro-ohjauksella kelkka kaivautuu sivurinteessä lumeen: ylempi suksi uppoaa, kelkka kulkee lähes vaakasuorassa ja kuljettaja nojaa rinteeseen. Pidä linja napauttamalla ohjausta ylärinteeseen silloin tällöin, sillä ilman ohjausta keula valuu alamäkeen','Nyt voit laskea alas, kääntyä ja jatkaa samalla vauhdilla takaisin ylös. Kun painat käännöksessä myös vaihtonäppäintä (Shift), kaarre on paljon tiukempi'],
+    en:['26 Dec: Deep snow','Stabben now has more than a metre of soft snow on its slopes and in the birch woods, and a sled leaves a deep trench','With Pro handling, a sled digs into the snow when it crosses a slope: the uphill ski sinks in, the sled rides almost level and the rider leans into the hill. Tap uphill now and then to hold your line, because without steering the nose drifts downhill','You can now ride down, turn and carry your speed straight back up. Hold Shift in the turn as well to make it much tighter'],
+  },
   {
     fi:['26.12. Stabben','Pallaksen tilalla on nyt Stabben, oikea jyrkkä vuori Norjan Beiarnissa: laserkeilattu maasto, koivikoita, kallioita ja metreittäin lunta. Joen rannassa on leiri, josta pääsee huipulle myös loivempaa uraa','Kolme uutta mäkinousua, helposta vaikeaan. Paalut näyttävät reitin metsän läpi','Pro-ohjauksella kelkka kaatuu nyt kunnolla: täydellä kaasulla keula nousee ja kelkka tulee selälleen kuljettajan päälle, ja sivurinteessä se kellahtaa kyljelleen. Kun sukset nousevat, päästä kaasu tai siirrä painoa eteen. Kuljettaja kaivautuu lumesta ja jatkaa matkaa, Z:lla heti'],
     en:['26 Dec: Stabben','Pallas has given way to Stabben, a real and steep mountain in Beiarn, Norway: laser-scanned land, birch woods, cliffs and metres of snow. There is a camp by the river, from where a gentler trail also leads to the top','Three new hill climbs, from easy to hard. Stakes mark the way through the woods','With Pro handling, a sled now falls over properly: on full gas the nose comes up and the sled lands on its back on top of the rider, and across a slope it tips onto its side. When the skis lift, let go of the gas or move your weight forward. The rider digs out of the snow and rides on, at once with Z'],

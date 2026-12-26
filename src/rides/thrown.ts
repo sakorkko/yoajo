@@ -89,7 +89,8 @@ export function createThrown(space:Object3D,{torso,head,arms,forearms,thighs,shi
         // They sink in a little way and are held.
         if(s.y<0)s.y=Math.min(0,(s.y+G*Math.min(1.5,deep/.24)*dt)*Math.exp(-3*dt))
         if(i<4&&s.length()>2.2&&plunged>.4){v.bursts.push([p.x,p.y+.2,p.z,Math.min(4,1+s.length()*.4)]);plunged=0}
-        if(after){s.x+=(v.pos.x-p.x)/gap*9*after*dt;s.z+=(v.pos.z-p.z)/gap*9*after*dt}
+        // Along the slope, or they would skim off it.
+        if(after)s.addScaledVector(d.subVectors(v.pos,p).normalize(),9*after*dt)
       }
       s.clampLength(0,14)
       p.addScaledVector(s,dt)
@@ -104,6 +105,8 @@ export function createThrown(space:Object3D,{torso,head,arms,forearms,thighs,shi
       if(side<0||over<0||under<0||end<0)continue
       if(over<side)d.y+=over;else d.x+=(d.x<0?-side:side)
       p.lerp(d.applyMatrix4(space.matrixWorld),Math.min(1,12*dt))
+      // Under half a metre or so the snow is packed.
+      p.y=Math.max(p.y,top(p.x,p.z,p.y)-.6)
     }
     hold(4)
     at.forEach((p,i)=>speed[i].subVectors(p,was[i]).divideScalar(dt))

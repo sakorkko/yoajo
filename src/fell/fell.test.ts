@@ -5,7 +5,7 @@ import {fell,fellHeight,fellPacked,fellRoad,fellRoads,fellSlope,fellSnow,fellSta
 import {coast,rides,type Input,type RideName} from '../rides/rides.js'
 import {wrapAngle} from '../missions/ghost.js'
 import data from './fellPlaces.json'
-import {best,toppled} from '../rides/sledding.js'
+import {best} from '../rides/sledding.js'
 import {setWinter} from '../weather/season.js'
 import {lands,press,smoothOver,snowTop} from '../snow/snowpack.js'
 import {blocked,cover,groundHeight,inside,obstacle} from '../map/surfaces.js'
@@ -70,7 +70,7 @@ function climb(line:keyof typeof LINES,ride:RideName,rider:Rider,look=15,keen=1.
   smoothOver();mount(rides[ride]);v.loose=v.ride.loose
   let [x,z]=way[0],on=0,far=0,still=0
   v.pos.set(x,snowTop(x,z),z);Object.assign(v,{angle:Math.atan2(way[1][0]-x,z-way[1][1]),speed:8})
-  for(let i=0;i<200*120&&far<end-3&&still<3&&!toppled();i++){
+  for(let i=0;i<200*120&&far<end-3&&still<3&&!v.down;i++){
     let near=Infinity,next=on
     for(let k=1;k<way.length;k++)if(at[k]>on-15&&at[k-1]<on+25){
       const [a,b]=way[k-1],[c,d]=way[k],l=at[k]-at[k-1]||1,t=Math.min(1,Math.max(0,((v.pos.x-a)*(c-a)+(v.pos.z-b)*(d-b))/l/l)),off=Math.hypot(a+(c-a)*t-v.pos.x,b+(d-b)*t-v.pos.z)
@@ -111,9 +111,9 @@ test('a sled that falls on the wall comes to rest on its feet',()=>{
   for(const [x,z] of [[6938,20480],[6900,20350],[6500,20500],[8250,18950]]){
     const up=Math.atan2(fellHeight(x+4,z)-fellHeight(x-4,z),fellHeight(x,z-4)-fellHeight(x,z+4)),t={fell:0,rest:0}
     mount(rides.skidoo);v.loose=v.ride.loose;v.pos.set(x,snowTop(x,z),z);Object.assign(v,{angle:up,speed:10})
-    for(;t.fell<12&&!toppled();t.fell+=1/120)drive(1/120,{...coast,gas:true,clutch:true})
-    expect(toppled(),`${x}, ${z}`).toBe(true)
-    for(;t.rest<25&&toppled();t.rest+=1/120)drive(1/120,coast)
+    for(;t.fell<12&&!v.down;t.fell+=1/120)drive(1/120,{...coast,gas:true,clutch:true})
+    expect(v.down>0,`${x}, ${z}`).toBe(true)
+    for(;t.rest<25&&v.down>0;t.rest+=1/120)drive(1/120,coast)
     expect(t.rest,`${x}, ${z}`).toBeLessThan(20)
   }
 })

@@ -19,7 +19,7 @@ export const MIDDLE=.44
 // How hard it is to turn about the axes across, up and along it, over its mass.
 const HARD=[.74,.8,.2]
 // How much each point is held up by the snow for every metre it is in it, in m/s², what holds it back along the snow for that, and how much it slides on what holds it up.
-const HOLDS=7,PLOUGHS=1.7,SLIDES=.42
+const HOLDS=7,PLOUGHS=1.7,SLIDES=.54
 // The least of the snow that stays under it, as a share, and the fastest it goes and turns.
 const FLOOR=.12,FAST=26,WHIRLS=7.5
 /** How long the rider holds on to it as it goes over, in seconds. */
@@ -88,14 +88,15 @@ const touches:Touch[]=POINTS.map(()=>({at:new Vector3(),most:0,held:0,drag:0})),
 function roll(v:Vehicle,dt:number){
   slope(c.x,c.z,c.y);back.copy(q).invert()
   u.y-=G*dt
-  let count=0
+  // The longer it goes the deeper the bars and the skis dig in, so that it comes to rest on any slope.
+  let count=0;const digs=1+.2*Math.max(0,v.down-2.5)**2
   for(const p of POINTS){
     const touch=touches[count];arm.copy(touch.at.copy(p).setY(p.y-MIDDLE).applyQuaternion(q)).add(c)
     const {x,y,z}=arm,firm=firmAt(x,z,c.y),hard=crust(x,z,c.y),full=fallen(x,z,c.y)-hard,left=Math.max(0,depthAt(x,z,c.y)-hard)
     // What lies there may be pressed already, by itself too, and that holds as the untouched snow so far down does.
     if(y>firm+left+.03)continue
     const deep=(firm+full-y)*n.y,solid=full<.05||y<firm+FLOOR*full
-    touch.most=solid?Infinity:HOLDS*deep*dt;touch.drag=solid?0:PLOUGHS*deep*dt*(.6+.12*u.length())*(1+.5*Math.max(0,v.down-3.5))*lumps(x,z);touch.held=0
+    touch.most=solid?Infinity:HOLDS*deep*dt;touch.drag=solid?0:PLOUGHS*deep*dt*(.8+.1*u.length())*digs*lumps(x,z);touch.held=0
     count++
   }
   for(let i=0;i<6;i++)for(let k=0;k<count;k++){
@@ -106,7 +107,7 @@ function roll(v:Vehicle,dt:number){
     // And along it.
     way.crossVectors(w,arm).add(u);way.addScaledVector(n,-way.dot(n))
     const fast=way.length()
-    if(fast>1e-4){way.divideScalar(fast);push(way,-Math.min(fast/eased(way),(SLIDES*held+touch.drag*Math.min(1,fast/.4))/6))}
+    if(fast>1e-4){way.divideScalar(fast);push(way,-Math.min(fast/eased(way),(SLIDES*digs*held+touch.drag*Math.min(1,fast/.4))/6))}
   }
   const held=touches.slice(0,count).reduce((sum,{held})=>sum+held,0)
   // Each time it comes down the snow flies.
@@ -114,7 +115,7 @@ function roll(v:Vehicle,dt:number){
   if(state.blow>1.1&&state.loud>.45){v.shake=1;v.bursts.push([c.x,c.y-.3,c.z,Math.min(6,2+1.6*state.blow)]);state.loud=0}
   // The rider hangs on the bars and pulls it on over, and then its own weight does, until it is past standing on end.
   if(!state.gone){
-    if(arm.set(0,1,0).applyQuaternion(q).dot(n)<-.3)state.gone=true
+    if(v.down>1.6||arm.set(0,1,0).applyQuaternion(q).dot(n)<-.3)state.gone=true
     way.set(state.rears,0,state.rolls).applyQuaternion(q);w.addScaledVector(way,PULLS*dt)
   }
   // It comes to lie flat, on its back, a side or its feet, whichever is nearest, as the snow gives way under what it stands on.
@@ -123,7 +124,7 @@ function roll(v:Vehicle,dt:number){
     for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){arm.set(x,y,0).applyQuaternion(q);const d=arm.dot(n);if(d>best){best=d;way.crossVectors(arm,n)}}
     w.addScaledVector(way,FLOPS*(1-smoothstep(u.length(),2.5,6))*dt)
   }
-  u.clampLength(0,FAST);w.multiplyScalar(Math.exp(-(count?.6:.1)*dt)).clampLength(0,WHIRLS)
+  u.clampLength(0,FAST);w.multiplyScalar(Math.exp(-(count?.6*digs:.1)*dt)).clampLength(0,WHIRLS)
 
   const dx=u.x*dt,dz=u.z*dt,hit=move(c,dx,dz,(x,z)=>vehicleHit(x,z,v.angle,v,v.pos.y),true)
   c.y+=u.y*dt
@@ -164,8 +165,8 @@ export function tumble(v:Vehicle,dt:number){
     const p={x:c.x,z:c.z}
     recover(p,(x,z)=>blocked(x,z,v.angle,v,v.pos.y));c.x=p.x;c.z=p.z
     roll(v,dt)
-    state.calm=u.length()<.8&&w.length()<.9?state.calm+dt:0
-    if(state.calm>.15||v.down>9){v.rest=1e-6;u.set(0,0,0);w.set(0,0,0);righted(v)}
+    state.calm=state.gone&&u.length()<.8&&w.length()<.9?state.calm+dt:0
+    if(state.calm>.15||v.down>(u.length()<2.5?9:14)){v.rest=1e-6;u.set(0,0,0);w.set(0,0,0);righted(v)}
   }else{
     v.rest+=dt
     const share=smoothstep(v.rest,HEAVES,STANDS)

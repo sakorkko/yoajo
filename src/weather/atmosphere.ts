@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, distance, dot, exp, float, floor, fract, hash as scatter, instanceIndex, length, max, mix, mod, normalize, normalWorldGeometry, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { PCFShadowFilter, acos, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, color, cos, distance, dot, exp, float, floor, fract, hash as scatter, instanceIndex, length, max, mix, mod, normalize, normalWorldGeometry, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { DIM, clock, daylight, passTime, share, skylight } from './daytime.js'
 import { onFell } from '../fell/fell.js'
 import { graphics, toward } from '../render/graphics.js'
@@ -328,6 +328,9 @@ export async function atmosphere(scene: T.Scene, renderer: T.WebGPURenderer) {
   Object.assign(sun.shadow.camera, { near: 1, far: 300 })
   sun.shadow.normalBias = .035
   sun.shadow.bias = -.00022
+  // three.js takes what lies beyond the depth of the shadows for shaded, as the far side of a valley.
+  const soft = PCFShadowFilter as unknown as (at: { shadowCoord: T.Node<'vec3'> }) => T.Node<'float'>
+  Object.assign(sun.shadow, { filterNode: (at: Parameters<typeof soft>[0]) => at.shadowCoord.z.lessThan(0).select(float(1), soft(at)) })
   // On a breezy day the shadows of the clouds slide over the land, some 150 m across.
   const sunlight = uniform(new T.Color()), dapple = uniform(0)
   const shaded = smoothstep(.42, .62, noiseAt(positionWorld.xz.sub(vec2(blown.mul(.9), 0)).div(150))).mul(dapple).oneMinus()

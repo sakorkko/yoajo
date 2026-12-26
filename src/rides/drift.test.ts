@@ -3,14 +3,15 @@ import {createDrift,worth} from './drift.js'
 import {coast,drive,mount,place,rides,vehicle as v} from './driving.js'
 import {body} from './pro.js'
 import type {Input,RideName} from './rides.js'
-import {setWinter} from '../weather/season.js'
+import {setThick,setWinter} from '../weather/season.js'
 import {groundHeight} from '../map/surfaces.js'
 import '../town/placement.js'
 
 // On the wide river ice by default, where there is room to slide.
 let drift=createDrift()
 function ready(name:RideName,pro:boolean,winter:boolean,speed:number,[x,z,angle]:readonly [number,number,number]=[760,-600,0]){
-  setWinter(winter);mount(rides[name]);place(x,z)
+  // Another test file may have left more snow in the storage they share, which lies in drifts on the ice.
+  setWinter(winter);setThick(false);mount(rides[name]);place(x,z)
   Object.assign(body,{yaw:0,wheel:speed,ax:0,ay:0,hands:0,foot:0,sway:0,crank:0,open:false,kick:0})
   v.pos.set(x,groundHeight(x,z),z);v.angle=angle;v.speed=speed;v.pro=pro?v.ride.pro:undefined
   drift=createDrift();drift.step(v,1/60);drift.reset()

@@ -12,7 +12,8 @@ import {cover,groundHeight,ploughed} from '../map/surfaces.js'
 import {SKI,TRACK,trails} from './trails.js'
 import {createWalker} from '../people/walking.js'
 
-beforeEach(()=>{setWinter(true);smoothOver()})
+// Another test file may have left more snow in the storage they share.
+beforeEach(()=>{setWinter(true);setThick(false);smoothOver()})
 // Open land some way from any road.
 const at={x:300,z:-900}
 

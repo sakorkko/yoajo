@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-25.16'
+export const latest='2026-12-26.1'
 const updates:Update[]=[
+  {
+    fi:['26.12. Mäkinousu','Kuinka korkealle pääset kelkalla? Mäkinousu löytyy aika-ajojen listalta, ja verkossa kaikki nousevat Pallaksen seinää yhtä aikaa. Tuloksilla on oma tulostaulunsa','Pro-ohjauksella kelkka voi nyt keikahtaa jyrkässä rinteessä selälleen tai kieriä alas. Ota alhaalta vauhtia ja siirrä painoa eteen (Shift), taakse (Ctrl) ja ylärinteen puolelle','Verkossa ajettujen kilpailujen ajat pääsevät nyt tulostauluille'],
+    en:['26 Dec: Hill climb','How high can you get on a snowmobile? The hill climb is in the list of time trials, and online everybody climbs the wall at Pallas at the same time. It has a leaderboard of its own','With Pro handling, a sled can now flip over backwards on a steep slope or roll down it. Get up speed below, and move your weight forward (Shift), back (Ctrl) and towards the uphill side','Times from online races now go on the leaderboards'],
+  },
   {
     fi:['25.12. iPhone ja iPad','Peli latautuu nyt iPhonella ja iPadilla eikä kaadu kesken. Ensimmäinen lataus voi kestää useita minuutteja, joten napauta näyttöä kerran, niin puhelin ei nukahda. Seuraavat ovat paljon nopeampia','Kartta vaihtuu puhelimella suoraan peliin ilman syöksyä, ja kuva tarkentuu sen mukaan, mitä laite jaksaa'],
     en:['25 Dec: iPhone and iPad','The game now loads on an iPhone and an iPad without crashing. The first load can take several minutes, so tap the screen once to keep the phone awake. The next ones are much faster','On a phone the map fades straight into the game without the dive, and the picture gets finer if the device can manage it'],

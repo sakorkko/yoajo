@@ -1,0 +1,16 @@
+# uses parts/farm.sculta parts/fell.sculta
+# A farm house of the valley, 12 by 8 m and plain: only its outline in OpenStreetMap is known, and it is widened to that. Its front is -Y, its ridge along +X and its origin in the middle.
+L = 12
+W = 8
+walls = alongx(gable(-W/2,W/2,3.4,6.1,-1.6),-L/2,L/2) | mat("boards_pale", color=(0.72,0.70,0.63), roughness=0.92)
+footing = concrete(block(-L/2-0.03,L/2+0.03,-W/2-0.03,W/2+0.03,-1.6,0.25))
+roof = grey(alongx(sheeting(-W/2,W/2,3.4,6.1,0.6,0.03,0.1),-L/2-0.6,L/2+0.6))
+cover = snow(alongx(sheeting(-W/2,W/2,3.4,6.1,0.52,0.12,0.7),-L/2-0.5,L/2+0.5))
+chimney = stone(block(1.6,2.3,-0.35,0.35,5.6,7.3))
+cap = snow(block(1.62,2.28,-0.33,0.33,7.3,7.55))
+_fronts = [-4.2,-1.7,3.8]
+frames = white(union([south(frame(1.2,1.2,2,0.1),-W/2,x,1.15,1.2) for x in _fronts] + [north(frame(1.2,1.2,2,0.1),W/2,x,1.15,1.2) for x in [-3.6,0,3.6]] + [east(frame(1,1.1,2,0.1),L/2,0,3.6,1), west(frame(1,1.1,2,0.1),-L/2,0,3.6,1)]))
+windows = lit(union([south(pane(1.2,1.2),-W/2,x,1.15,1.2) for x in _fronts] + [north(pane(1.2,1.2),W/2,0,1.15,1.2), east(pane(1,1.1),L/2,0,3.6,1)]))
+panes = glass(union([north(pane(1.2,1.2),W/2,x,1.15,1.2) for x in [-3.6,3.6]] + [west(pane(1,1.1),-L/2,0,3.6,1)]))
+door = casing(south(pane(1,2.05),-W/2,1.2,0.25,1))
+steps = concrete(block(0.4,2,-W/2-1.1,-W/2,-0.8,0.22))

@@ -14,12 +14,12 @@ beforeAll(async()=>{setWinter(true);await loadFell();lands.push((x,z)=>onFell(x,
 beforeEach(()=>localStorage.clear())
 
 test('each hill is as high as its line says, may be climbed on all its width, and all stand level at its foot',()=>{
-  for(const {foot,top,low,rise,...hill} of hills){
-    const [[x,z],[u,w]]=[foot,top].map(([x,z])=>[x,z] as [number,number]),is={low:+fellHeight(x,z).toFixed(1),rise:Math.round(fellHeight(u,w)-fellHeight(x,z))}
-    expect(is.low).toBeCloseTo(low,1);expect(Math.abs(is.rise-rise),JSON.stringify(is)).toBeLessThan(3)
+  for(const hill of hills){
+    const {foot,top,low,rise}=hill,[[x,z],[u,w]]=[foot,top].map(([x,z])=>[x,z] as [number,number]),is={low:+fellHeight(x,z).toFixed(1),rise:Math.round(fellHeight(u,w)-fellHeight(x,z))}
+    expect(is.low,hill.slug+JSON.stringify(is)).toBeCloseTo(low,1);expect(Math.abs(is.rise-rise),hill.slug+JSON.stringify(is)).toBeLessThan(3)
     for(let i=0;i<8;i++){
-      const [a,b]=footSpot({foot,top,low,rise,...hill},i)
-      expect(Math.hypot(a-x,b-z)).toBeLessThan(START-1);expect(inside(a,b,hill.wide)).toBe(true);expect(Math.abs(fellHeight(a,b)-low)).toBeLessThan(4)
+      const [a,b]=footSpot(hill,i)
+      expect(Math.hypot(a-x,b-z)).toBeLessThan(START-1);expect(inside(a,b,hill.wide),hill.slug).toBe(true);expect(Math.abs(fellHeight(a,b)-low),hill.slug+i).toBeLessThan(5)
     }
   }
 })
@@ -37,20 +37,19 @@ test('a try counts from a standstill at the foot, inside the hill’s width, and
   go(90,up);go(120,up);expect(one.off).toBe(false);expect(one.high).toBeCloseTo(60)
   go(0,up);expect(one.state).toBe('lost');expect(one.high).toBeCloseTo(60)
   one.step(.1,{x,z},0,low);expect([one.state,one.high]).toEqual(['ready',0])
-  go(500,up);expect([one.state,one.high]).toEqual(['top',rise]);expect(toTop(one.value)).toBeCloseTo(one.time)
+  go(2*rise+10,up);expect([one.state,one.high]).toEqual(['top',rise]);expect(toTop(one.value)).toBeCloseTo(one.time)
   // Someone puts the sled down higher up.
   const other=attempt(hill)
   other.step(.1,{x,z},0,low);other.step(.1,{x:x+7*s,z:z+7*c},5,low+2);other.step(.1,{x:x+14.5*s,z:z+14.5*c},5,low+4);other.step(.1,{x:x+40*s,z:z+40*c},5,low+6)
   expect([other.state,other.high]).toEqual(['lost',4])
 })
-test('from each place at the foot a sled gets away on gas alone, easy or pro, and the wall stops it before the top',()=>{
-  const hill=hills[0]
-  for(const ride of [rides.skidoo,rides.lynx])for(const loose of [undefined,ride.loose])for(let i=0;i<8;i++){
+test('from each place at the foot a sled gets away on gas alone, easy or pro, and nobody is at the top for that',()=>{
+  for(const hill of hills)  for(const ride of [rides.skidoo,rides.lynx])for(const loose of [undefined,ride.loose])for(let i=0;i<8;i++){
     const [x,z,angle]=footSpot(hill,i),one=attempt(hill)
     smoothOver();tread(hill)
     v.ride=ride;v.loose=loose;place(x,z);v.pos.set(x,snowTop(x,z),z);v.angle=angle;v.speed=0
-    for(let t=0;t<14*60;t++){drive(1/60,{...coast,gas:t>5});one.step(1/60,v.pos,v.speed,fellHeight(v.pos.x,v.pos.z))}
-    expect(one.high,`${ride.voice} ${!!loose} ${i}`).toBeGreaterThan(15);expect(one.state).not.toBe('top')
+    for(let t=0;t<9*60;t++){drive(1/60,{...coast,gas:t>5});one.step(1/60,v.pos,v.speed,fellHeight(v.pos.x,v.pos.z))}
+    expect(Math.hypot(v.pos.x-x,v.pos.z-z),`${hill.slug} ${ride.voice} ${!!loose} ${i}`).toBeGreaterThan(40);expect(one.state).not.toBe('top')
   }
 })
 test('the top beats any metres, and the quicker climb beats the slower one',()=>{

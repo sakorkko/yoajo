@@ -1,0 +1,9 @@
+# uses parts/farm.sculta parts/fell.sculta
+# A small outbuilding of the valley's farms, 6 by 4 m and plain: only its outline in OpenStreetMap is known, and it is widened to that. Its front is -Y, its ridge along +X and its origin in the middle.
+L = 6
+W = 4
+walls = reddark(alongx(gable(-W/2,W/2,2.4,3.5,-1.4),-L/2,L/2))
+roof = grey(alongx(sheeting(-W/2,W/2,2.4,3.5,0.4,0.03,0.08),-L/2-0.4,L/2+0.4))
+cover = snow(alongx(sheeting(-W/2,W/2,2.4,3.5,0.34,0.1,0.6),-L/2-0.32,L/2+0.32))
+door = casing(south(doorboards(1.6,1.9),-W/2,-0.8,0,1.6))
+trims = white(union([south(surround(1.6,1.9,0.1),-W/2,-0.8,0,1.6)] + [corner(x,y,-0.4,2.4) for (x,y) in [(-L/2,-W/2),(L/2,-W/2),(-L/2,W/2),(L/2,W/2)]]))

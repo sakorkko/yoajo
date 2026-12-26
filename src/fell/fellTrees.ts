@@ -119,13 +119,13 @@ function limb(m:Mesh,line:P[],from:number,to:number,sides:number,color:P,coat:nu
   }
   m.tube(first,line.length,sides)
 }
-/** A clump of needles under a pillow of snow. */
-function clump(m:Mesh,[x,y,z]:P,r:number,flat:number,random:Random,rings:number,sides:number){
+/** A clump of needles under a pillow of snow, or with `below` at 1 nothing but snow. */
+function clump(m:Mesh,[x,y,z]:P,r:number,flat:number,random:Random,rings:number,sides:number,below=.15){
   const a0=random()*tau,k=random()*9,first=m.point([x,y+r*flat,z],1,1,NEEDLE)
   for(let j=1;j<sides;j++)m.point([x,y+r*flat,z],1,1,NEEDLE)
   for(let i=1;i<rings;i++)for(let j=0;j<sides;j++){
     const e=i/(rings-1)*PI*.94,a=a0+j/sides*tau,bump=1+.2*sin(a*3+k)+.12*sin(a*5+e*4+k),h=cos(e)
-    m.point([x+cos(a)*sin(e)*r*bump,y+h*r*flat*(h<0?.8:1),z+sin(a)*sin(e)*r*bump],h>-.15?1:.15,h>0?1:mixed(.8,.3,-h),NEEDLE)
+    m.point([x+cos(a)*sin(e)*r*bump,y+h*r*flat*(h<0?.8:1),z+sin(a)*sin(e)*r*bump],h>-.15?1:below,h>0?1:mixed(.8,.3,-h),NEEDLE)
   }
   m.tube(first,rings,sides,true)
 }
@@ -149,13 +149,13 @@ function pine(seed:number,wide:number,bare:number,laden:number,fine:boolean):Sha
   }
   return {solid:m.done(),sprays:fine?c.done():undefined}
 }
-/** A fell birch, many-stemmed and twisted, whose twigs are thick with rime. */
-function birch(seed:number,stems:number,fine:boolean):Shape{
+/** A mountain birch, many-stemmed and twisted, whose twigs are thick with rime. With `bow` the snow has bent it over and lies on it in pillows. */
+function birch(seed:number,stems:number,fine:boolean,bow=0):Shape{
   const random=numbers(seed),m=mesh(),c=cards()
   const grow=(from:P,way:number,rise:number,long:number,thick:number,depth:number)=>{
     const line:P[]=[from];let [x,y,z]=from
-    for(let i=0,steps=depth?5:3;i<steps;i++){
-      way+=(random()-.5)*1.15;rise=min(1.45,max(-.1,rise+(random()-.42)*.5))
+    for(let i=0,steps=depth>1&&bow?7:depth?5:3;i<steps;i++){
+      way+=(random()-.5)*(1.15-.6*bow);rise=min(1.45,max(-.1-bow,rise+(random()-.42)*.5-(i?bow*.42:0)))
       const l=long/steps
       x+=cos(way)*cos(rise)*l;y+=sin(rise)*l;z+=sin(way)*cos(rise)*l
       line.push([x,y,z])
@@ -163,9 +163,15 @@ function birch(seed:number,stems:number,fine:boolean):Shape{
       const a=way+(random()-.5)*2.6,size=long*mixed(.3,.46,random())*(depth?.7:1.15),bank=random()*3
       if(depth<2&&(fine||i%2))c.add([x,y,z],a,size*(fine?1:1.5),size*(fine?.42:.75),-rise*.5+random()*.3,bank,.8+random()*.4)
     }
+    // Snow lies in a roll along the limbs, and in a pillow where they end.
+    if(bow&&depth){
+      const thick=depth>1?.17:.1,[x,y,z]=line.at(-1)!
+      limb(m,line.slice(depth>1?2:0).map(([x,y,z])=>[x,y+thick*.8,z]),thick,thick*.7,fine?6:4,BIRCH,1.1)
+      clump(m,[x,y+.05,z],mixed(.2,.36,random()),.75,random,fine?5:4,fine?7:5,1.1)
+    }
     if(fine||depth)limb(m,line,thick,thick*.4,fine?5:3,BIRCH,.62)
   }
-  for(let i=0;i<stems;i++){const a=i/stems*tau+random();grow([cos(a)*.18,-.9,sin(a)*.18],a,1.05+random()*.3,TALL*mixed(.8,1.05,random()),.13,2)}
+  for(let i=0;i<stems;i++){const a=i/stems*tau+random();grow([cos(a)*.18,-.9,sin(a)*.18],a,1.05+random()*.3,TALL*mixed(.8,1.05,random())*(1+.25*bow),.13,2)}
   return {solid:m.done(),sprays:c.done()}
 }
 
@@ -204,7 +210,7 @@ function tuft(){
 
 const pair=(make:(fine:boolean)=>Shape):Pair=>({fine:make(true),rough:make(false)})
 const tykky={droop:.75,gap:.18,plump:.82,taper:.6,lump:.62},airy={plump:.12,hook:0,lean:.015,gap:.85}
-/** Several shapes of each kind: `laden` spruces are thick with crown snow. */
+/** Several shapes of each kind: `laden` spruces are thick with crown snow, and `bowed` birches bent under it. */
 export const makeShapes=()=>({
   tuft:tuft(),
   laden:[
@@ -220,6 +226,7 @@ export const makeShapes=()=>({
   ],
   pine:[pair(f=>pine(3,1.5,.42,.25,f)),pair(f=>pine(23,1.75,.3,.5,f)),pair(f=>pine(61,1.3,.16,.95,f))],
   birch:[pair(f=>birch(7,2,f)),pair(f=>birch(19,3,f)),pair(f=>birch(41,4,f))],
+  bowed:[pair(f=>birch(53,2,f,.75)),pair(f=>birch(67,3,f,1))],
   rock:[pair(f=>rock(2,0,f)),pair(f=>rock(9,0,f)),pair(f=>rock(15,0,f))],
   crag:[pair(f=>rock(21,4,f)),pair(f=>rock(33,6,f))],
 })

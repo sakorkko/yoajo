@@ -1,8 +1,0 @@
-# uses parts/farm.sculta parts/fell.sculta
-# An end of a drag lift: the great wheel that turns the rope round on two posts, over a cabin for whoever minds it. No free photograph shows one near by, so it is plain. The lift leaves along +Y.
-posts = steel(union([block(-0.2,0.2,y-0.2,y+0.2,-1.5,7.9) for y in [-2.6,0]] + [block(-0.16,0.16,-3,1.3,7.9,8.25)]))
-wheel = dark(union([pipe(1.55,1.38,0.16,at=(0,0,7.58)), box(2.9,0.12,0.1,at=(0,0,7.6)), box(0.12,2.9,0.1,at=(0,0,7.6)), cyl(0.2,0.5,segs=10,at=(0,0,7.7))]))
-drive = grey(block(-0.9,0.9,-3.4,-1.7,7,8.2))
-cabin = beam(union([block(3.2,5.6,-3.2,-0.8,-1.5,2.4), block(3.1,5.7,-3.3,-0.7,2.4,2.5)]))
-cover = snow(block(3.12,5.68,-3.28,-0.72,2.5,2.85))
-windows = lit(union([block(3.16,3.2,-2.8,-1.2,1.1,2), block(3.6,5.2,-0.8,-0.76,1.1,2)]))

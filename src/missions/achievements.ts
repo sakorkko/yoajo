@@ -67,8 +67,8 @@ export type Achievement=keyof typeof goals
 export const achievements=Object.entries(goals) as [Achievement,Goal][]
 
 // Reached by being within so many metres of a point, on the ground: the power station's dam, Varejoki, where Lehmikummuntie
-// ends and the top of Taivaskero.
-const places:[Achievement,x:number,z:number,near:number][]=[['dam',15366,-8031.5,70],['north',-520,-4555,120],['end',11246,4815,60],['summit',7260,18340.6,60]]
+// ends and the top of Indre Stabben.
+const places:[Achievement,x:number,z:number,near:number][]=[['dam',15366,-8031.5,70],['north',-520,-4555,120],['end',11246,4815,60],['summit',6184,19800,60]]
 
 /** `fresh` are those won since the list was last looked at. */
 const kept={won:[] as Achievement[],fresh:[] as Achievement[]}

@@ -1,5 +1,5 @@
 # uses parts/farm.sculta parts/fell.sculta
-# A log kota with eight sides, as wide as Pallaskota's rental one in OpenStreetMap; its looks are the common ones of such kotas. The door faces -Y.
+# A log kota with eight sides, as they stand by fell trails; its looks are the common ones. The door faces -Y.
 R = 3.75
 def ring(r) = [(r*cos((k+0.5)*pi/4),r*sin((k+0.5)*pi/4)) for k in range(8)]
 core = seam(extrude2d(ring(R-0.012),-1.5,1.95))

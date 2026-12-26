@@ -1,6 +1,0 @@
-# uses parts/farm.sculta
-# A pylon of the drag lifts, a steel post with an arm and its wheels on both sides, after a photograph of the lift to Laukukero. The rope runs along Y, 7.6 m up and 1.5 m to each side.
-post = steel(union([cyl(0.2,9.2,segs=10,at=(0,0,3.2)), block(-1.75,1.75,-0.1,0.1,7.75,7.97)]))
-foot = concrete(block(-0.6,0.6,-0.6,0.6,-1.6,0.25))
-wheels = dark(union([cyl(0.2,0.1,segs=10,axis=x,at=[(x,y,7.4) for (x,y) in [(-1.5,-0.7),(-1.5,-0.24),(-1.5,0.24),(-1.5,0.7),(1.5,-0.7),(1.5,-0.24),(1.5,0.24),(1.5,0.7)]]), block(-1.62,-1.56,-0.95,0.95,7.36,7.46), block(1.56,1.62,-0.95,0.95,7.36,7.46), block(-1.62,-1.56,-0.06,0.06,7.4,7.8), block(1.56,1.62,-0.06,0.06,7.4,7.8)]))
-ladder = dark(union([block(-0.2,0.2,-0.3,-0.27,0.6+i*0.4,0.63+i*0.4) for i in range(18)]))

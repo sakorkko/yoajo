@@ -1,4 +1,0 @@
-# uses parts/farm.sculta parts/fell.sculta
-# Three metres of the board fences beside the pistes, after a photograph on Laukukero, from the origin along +X.
-posts = logs(block(-0.07,0.07,-0.07,0.07,-0.8,1.95))
-boards = logs(union([block(0,3.05,0.07,0.1,z,z+0.16) for z in [0.75,1.15,1.6]]))

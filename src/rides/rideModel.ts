@@ -13,7 +13,9 @@ export type Frame={dt:number,travelled:number,
   // How far the rear wheels turned; further than `travelled` while they spin.
   driven:number,input:Input,braking:boolean,honking:boolean,
   // Whether the player is on board, and whether the rider is in view.
-  mounted:boolean,rider:boolean}
+  mounted:boolean,rider:boolean,
+  // Whether the player looks out of the rider's own eyes, who sees their arms and legs then.
+  within?:boolean}
 export type View={orbit:number,mode:number,tuning:boolean,pitch:number,dt:number,
   // Whether the player sits beside the driver.
   guest?:boolean,
@@ -98,8 +100,8 @@ export function astern(camera:T.Camera,{group}:RideModel,{ride:{box}}:Vehicle){
   group.localToWorld(camera.position.set(0,Math.max(1.1,box.tall*.8),box.tail+.05))
   group.getWorldQuaternion(camera.quaternion).multiply(backwards)
 }
-/** How wide the camera sees, in degrees from top to bottom. Upright screens see more of a cabin, or they would show little but the wheel. */
-export const lensOf=(mode:number,aspect:number)=>mode===3?Math.min(80,Math.max(56,T.MathUtils.radToDeg(2*Math.atan(.42/aspect)))):54
+/** How wide the camera sees, in degrees from top to bottom. Upright screens see more of a cabin, or they would show little but the wheel, and by a sled rider's eyes one sees the hands on the bars. */
+export const lensOf=(mode:number,aspect:number,sled=false)=>sled&&mode===2?72:mode===3?Math.min(80,Math.max(56,T.MathUtils.radToDeg(2*Math.atan(.42/aspect)))):54
 
 const calm=matchMedia('(prefers-reduced-motion:reduce)'),sway=new T.Vector3(),pull=new T.Vector3(),own=new T.Quaternion(),level=new T.Quaternion(),turn=new T.Euler(0,0,0,'YXZ'),before={speed:0,angle:0,vy:0}
 /** Films from `eye`, a place in the car's own space, or from the seat beside it. The head gives a little in bends, on the brakes and over bumps, and keeps itself more level than the car. */

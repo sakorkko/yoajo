@@ -1,7 +1,7 @@
 import {MathUtils,Matrix4,Quaternion,Vector3,type Object3D} from 'three/webgpu'
 import {depthAt,press} from '../snow/snowpack.js'
 import {groundHeight} from '../map/surfaces.js'
-import {reach} from './driver.js'
+import {reach,type Reach} from './driver.js'
 import type {Vehicle} from './driving.js'
 import {HANGS,HEAVES,SHAKES,SITS,WADES} from './tumbling.js'
 
@@ -28,6 +28,7 @@ const d=new Vector3(),x=new Vector3(),y=new Vector3(),z=new Vector3(),low=new Ve
 export function createThrown(space:Object3D,{torso,head,arms,forearms,thighs,shins,feet}:Limbs){
   const at=points(),speed=points(),was=points(),start=points(),goal=points(),here=points()
   let on:'seat'|'thrown'|'back'='seat',since=0,known=false,turn=0,plunged=0,lain=false,shaken=0,facing=0
+  let limb:Reach|undefined
   const origin=new Vector3(),beside=new Vector3(),out=new Vector3()
 
   /** Where the limbs are now, in the space of the sled. */
@@ -50,7 +51,7 @@ export function createThrown(space:Object3D,{torso,head,arms,forearms,thighs,shi
     head.position.copy(torso.position).addScaledVector(y,.5)
     head.quaternion.copy(torso.quaternion).multiply(nod.setFromAxisAngle(flat,look))
     const bend=(from:Vector3,to:Vector3,[upper,lower]:[Object3D,Object3D],l:number,m:number)=>{
-      const {middle,top,bottom,stretch}=reach(from,to,pole,l,m)
+      const {middle,top,bottom,stretch}=limb=reach(from,to,pole,l,m,limb)
       upper.position.copy(from);upper.quaternion.copy(top);upper.scale.y=stretch
       lower.position.copy(middle);lower.quaternion.copy(bottom);lower.scale.y=stretch
       return bottom

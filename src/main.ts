@@ -1776,7 +1776,7 @@ function render(dt:number){
   }
   const braking=!flies&&mounted&&(input.brake||input.hand)
   brakes.color.set(braking?'#ff6655':'#ff0625')
-  doing={dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&(posing||facing()<2)}
+  doing={dt,travelled,driven,input,braking,mounted,honking:mounted&&held('KeyH'),rider:mounted&&!tuning&&(posing||facing()<2),within:mounted&&!tuning&&!posing&&facing()===2}
   model.passenger?.(mounted&&!!company?.full);model.animate(v,doing)
   car.updateMatrixWorld();drawTrailers(v,walker.active?walker.pos:p,dt);roof.update(dt,v)
   const pulled=towing()
@@ -1800,7 +1800,7 @@ function render(dt:number){
   if(!walker.active||tuning||seat){
     // A dolly zoom under nitrous: the view opens while the camera closes in, so the car's tail keeps its size and the road stretches away.
     rush=T.MathUtils.clamp(rush+(v.boost&&mounted&&!tuning?dt/.8:-dt/1.5),0,1)
-    const lens=(tuning?48:lensOf(shown,camera.aspect))+Math.abs(filmed.speed)*.18,half=(deg:number)=>Math.tan(deg*Math.PI/360)
+    const lens=(tuning?48:lensOf(shown,camera.aspect,!!filmed.ride.sled))+Math.abs(filmed.speed)*.18,half=(deg:number)=>Math.tan(deg*Math.PI/360)
     camera.fov=lens+T.MathUtils.smoothstep(rush,0,1)*(shown===3?12:24)
     const ahead=camera.getWorldDirection(new T.Vector3).setY(0).normalize(),tail=Math.max(0,filmed.pos.clone().sub(camera.position).dot(ahead)-2.2)
     camera.position.addScaledVector(ahead,tail*(1-half(lens)/half(camera.fov)))

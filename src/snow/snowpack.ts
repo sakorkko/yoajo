@@ -257,3 +257,9 @@ export const wading=(x:number,z:number,y?:number)=>{
 }
 /** The top of the snow, or of the ground where none lies. */
 export const snowTop=(x:number,z:number,y?:number)=>groundHeight(x,z,y)+depthAt(x,z,y)
+
+/** How much deeper the right side of a sled lies in the snow than the slope there would have it, in metres for each metre across: beside a hill it benches into and on the edge it carves on, less than 0 for the left one. */
+export function buried({pos:{x,y,z},angle,roll}:{pos:{x:number,y:number,z:number},angle:number,roll:number}){
+  const c=Math.cos(angle)/2,s=Math.sin(angle)/2,deep=firmAt(x+c,z+s,y)-firmAt(x-c,z-s,y)-Math.tan(Math.max(-1.2,Math.min(1.2,roll)))
+  return Math.abs(deep)<.06?0:Math.max(-1,Math.min(1,deep))
+}

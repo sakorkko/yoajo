@@ -4,14 +4,13 @@ import { puffs } from '../render/puffs.js'
 import { wheelspin } from '../rides/pro.js'
 import { cover, groundHeight } from '../map/surfaces.js'
 import { only, winter } from '../weather/season.js'
-import { depthAt, fallen } from './snowpack.js'
+import { buried, depthAt, fallen } from './snowpack.js'
 import { night } from '../weather/daytime.js'
 import { airlight } from '../render/lights.js'
 import { gust, wind } from '../weather/weather.js'
 import { relief } from '../weather/wetness.js'
 import type { Vehicle } from '../rides/driving.js'
 import type { Contact } from './trails.js'
-import { dugIn } from '../rides/sledding.js'
 
 const ramp = T.MathUtils.smoothstep
 
@@ -123,9 +122,12 @@ export function createSnowFx(scene: T.Scene) {
     // At speed some goes up over the bonnet, which drives through it.
     for (let n = some(85 * deep * ramp(speed, 7, 20)); n--;)
       fling((rand() - .5) * ride.box.w * 1.5, .25 + rand() * .3, -nose, speed * (.62 + rand() * .25), 1.5 + rand() * 2.2, (rand() - .5) * 1.6, .4 + rand() * .4, .65, .34, .45)
+    // In a metre of it the top is as high as a sled's bonnet, over which it rolls in a low wave.
+    if (sled) for (let n = some(110 * ramp(depthAt(ax, az, p.y), .45, 1) * ramp(speed, 1.5, 7)); n--;)
+      fling((rand() - .5) * ride.box.w * 1.3, .3 + rand() * .25, -nose * (.75 + rand() * .3), speed * (.72 + rand() * .2), .5 + rand() * 1.1, (rand() - .5) * 1.8, .35 + rand() * .35, .5, .5, .65 + rand() * .3)
     // The wall of snow on the outside of a carve or a slide.
     // One that benches into a slope or rides on an edge throws it off that side, over itself and down the hill.
-    const dug = sled ? dugIn(v) : 0, lean = v.lean + dug * 1.2 || v.slip * way * 1.5, carve = Math.min(1, Math.abs(lean)) * Math.max(quick, Math.min(.4, Math.abs(dug)) * ramp(speed, 1, 5)), out = -Math.sign(lean)
+    const dug = sled ? buried(v) : 0, lean = v.lean + dug * 1.2 || v.slip * way * 1.5, carve = Math.min(1, Math.abs(lean)) * Math.max(quick, Math.min(.4, Math.abs(dug)) * ramp(speed, 1, 5)), out = -Math.sign(lean)
     for (let n = some(270 * deep * carve); n--;) {
       const up = rand()
       fling(out * ride.box.w * .75, .05, -.9 + rand() * 2.1, speed * (.3 + rand() * .3), 1 + carve * 4.4 * up, out * (1.4 + carve * 4.2 * (.4 + rand() * .6)), .7 + up * .6, .8, .78, .6 + rand() * .4)

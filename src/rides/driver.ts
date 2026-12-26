@@ -41,17 +41,20 @@ function headless(mesh:T.Mesh,count:number){
 }
 
 const down=new T.Vector3(0,-1,0)
+const bent=()=>({from:new T.Vector3(),middle:new T.Vector3(),top:new T.Quaternion(),bottom:new T.Quaternion(),stretch:1}),along=new T.Vector3(),out=new T.Vector3()
+export type Reach=ReturnType<typeof bent>
 // Bends a limb of two bones, `upper` and `lower` long, from `from` to `to` with the joint between them towards `pole`.
-// One too short for it stretches.
-export function reach(from:T.Vector3,to:T.Vector3,pole:T.Vector3,upper:number,lower:number){
-  const along=to.clone().sub(from),far=along.length(),stretch=Math.max(1,far/(upper+lower)),u=upper*stretch,l=lower*stretch
-  along.divideScalar(far)
-  const a=(u*u-l*l+far*far)/2/far,out=pole.clone().addScaledVector(along,-pole.dot(along)).normalize()
-  const middle=from.clone().addScaledVector(along,a).addScaledVector(out,Math.sqrt(Math.max(0,u*u-a*a)))
-  const first=middle.clone().sub(from).normalize(),second=to.clone().sub(middle).normalize(),top=new T.Quaternion().setFromUnitVectors(down,first)
-  return {from,middle,top,bottom:new T.Quaternion().setFromUnitVectors(first,second).multiply(top),stretch}
+// One too short for it stretches. What bends a limb in every frame hands in the last answer as `into`.
+export function reach(from:T.Vector3,to:T.Vector3,pole:T.Vector3,upper:number,lower:number,into=bent()){
+  const {middle,top,bottom}=into,far=along.subVectors(to,from).length(),stretch=into.stretch=Math.max(1,far/(upper+lower)),u=upper*stretch,l=lower*stretch
+  into.from.copy(from);along.divideScalar(far)
+  const a=(u*u-l*l+far*far)/2/far
+  out.copy(pole).addScaledVector(along,-pole.dot(along)).normalize()
+  middle.copy(from).addScaledVector(along,a).addScaledVector(out,Math.sqrt(Math.max(0,u*u-a*a)))
+  top.setFromUnitVectors(down,along.subVectors(middle,from).normalize())
+  bottom.setFromUnitVectors(along,out.subVectors(to,middle).normalize()).multiply(top)
+  return into
 }
-type Reach=ReturnType<typeof reach>
 
 /**
  * Seats a driver in a ride and takes the ride's own steering wheel along, so call it before the tree is batched and keep

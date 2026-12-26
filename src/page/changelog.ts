@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-26.1'
+export const latest='2026-12-26.2'
 const updates:Update[]=[
+  {
+    fi:['26.12. Stabben','Pallaksen tilalla on nyt Stabben, oikea jyrkkä vuori Norjan Beiarnissa: laserkeilattu maasto, koivikoita, kallioita ja metreittäin lunta. Joen rannassa on leiri, josta pääsee huipulle myös loivempaa uraa','Kolme uutta mäkinousua, helposta vaikeaan. Paalut näyttävät reitin metsän läpi','Pro-ohjauksella kelkka kaatuu nyt kunnolla: täydellä kaasulla keula nousee ja kelkka tulee selälleen kuljettajan päälle, ja sivurinteessä se kellahtaa kyljelleen. Kun sukset nousevat, päästä kaasu tai siirrä painoa eteen. Kuljettaja kaivautuu lumesta ja jatkaa matkaa, Z:lla heti'],
+    en:['26 Dec: Stabben','Pallas has given way to Stabben, a real and steep mountain in Beiarn, Norway: laser-scanned land, birch woods, cliffs and metres of snow. There is a camp by the river, from where a gentler trail also leads to the top','Three new hill climbs, from easy to hard. Stakes mark the way through the woods','With Pro handling, a sled now falls over properly: on full gas the nose comes up and the sled lands on its back on top of the rider, and across a slope it tips onto its side. When the skis lift, let go of the gas or move your weight forward. The rider digs out of the snow and rides on, at once with Z'],
+  },
   {
     fi:['26.12. Mäkinousu','Kuinka korkealle pääset kelkalla? Mäkinousu löytyy aika-ajojen listalta, ja verkossa kaikki nousevat Pallaksen seinää yhtä aikaa. Tuloksilla on oma tulostaulunsa','Pro-ohjauksella kelkka voi nyt keikahtaa jyrkässä rinteessä selälleen tai kieriä alas. Ota alhaalta vauhtia ja siirrä painoa eteen (Shift), taakse (Ctrl) ja ylärinteen puolelle','Verkossa ajettujen kilpailujen ajat pääsevät nyt tulostauluille'],
     en:['26 Dec: Hill climb','How high can you get on a snowmobile? The hill climb is in the list of time trials, and online everybody climbs the wall at Pallas at the same time. It has a leaderboard of its own','With Pro handling, a sled can now flip over backwards on a steep slope or roll down it. Get up speed below, and move your weight forward (Shift), back (Ctrl) and towards the uphill side','Times from online races now go on the leaderboards'],

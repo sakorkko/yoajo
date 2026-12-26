@@ -21,8 +21,8 @@ import {mist,rain,sea,wet,wind} from './weather.js'
 
 // A map of the land with a cell every CELL metres: how high the cold air stands there and how readily mist gathers, 0 to 1.
 const CELL=40,cols=Math.ceil(world.w/CELL),rows=Math.ceil((fell.z+fell.h-world.z)/CELL)
-// The height of the bottom of the clouds round the fell.
-const SEA=-120
+// The height of the bottom of the clouds in the fell's valleys.
+const SEA=-240
 // What gathers mist, for the kinds of vegetation.json. Unlisted land is rough grass.
 const damp:Record<string,number>={crop:.95,meadow:1,wet:1,scrub:.75,lawn:.45,bare:.35},ROUGH=.65
 function lie(trees:Tree[]){
@@ -64,7 +64,7 @@ function lie(trees:Tree[]){
     }
     for(const k of land){height[k]/=sum[k];if(!pass)gathers[k]/=sum[k]}
   }
-  // Round the fell the clouds of a foggy day lie level over the whole lowland.
+  // On the fell the clouds of a foggy day lie level in all the valleys.
   const upland=Math.ceil((world.h+2000)/CELL)*cols
   height.fill(SEA,upland);gathers.fill(1,upland)
   const half=new Uint16Array(2*cols*rows)
@@ -175,8 +175,8 @@ export function addMist(scene:T.Scene,trees:Tree[]){
     thick.value=low<.002?0:mist.value*.055+cold*.05
     deep.value=3.6+3*mist.value+cold*6
     gathered.value=cold*.2
-    // The tops stand over the clouds and the hotel lies in them.
-    if(onFell(at.x,at.z)){thick.value=sea.value*.016;deep.value=215;gathered.value=0}
+    // The tops stand over the clouds and the valley's floor lies in them.
+    if(onFell(at.x,at.z)){thick.value=sea.value*.03;deep.value=330;gathered.value=0}
     drift.value.x+=dt*(.5+3*wind.value**2);drift.value.y+=dt*.15
     tint.value.copy(haze.color).lerp(lit.lerpColors(moonlit,white,daylight.value),T.MathUtils.lerp(.12*DIM,.14-.12*share.evening,daylight.value))
     const bank=bankHere(at.x-drift.value.x,at.z-drift.value.y),moist=land.moist(at.x,at.z)

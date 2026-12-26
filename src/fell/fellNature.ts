@@ -10,8 +10,8 @@ import {white} from '../weather/season.js'
 import {cutout,paint} from '../render/stage.js'
 import {noiseAt} from '../weather/weather.js'
 
-// The winter nature of Pallastunturi: every tree of the Forest Centre's canopy model where it stands, stones, crags, drifts that
-// the wind has carved, a frozen brook and a few reindeer. `fell-nature.bin` holds where they are, in metres from the corner of
+// The winter nature of Stabben: every tree of the laser survey where it stands, nearly all of them mountain birches, stones, cliffs,
+// drifts that the wind has carved, the frozen rivers and a few reindeer. `fell-nature.bin` holds where they are, in metres from the corner of
 // the fell. The trees round the camera are drawn in full, those beyond it roughly and the rest as specks, one of which stands
 // for more trees the farther off it is. No pictures of a whole tree are used, so all of them take the light of the hour.
 
@@ -42,7 +42,7 @@ function shaped({long,wide,high}:Drift,a:number,b:number){
 }
 const stoneAt=({stone}:Land,x:number,z:number)=>stone[floor((z-Z)/SIZE*STONES)*STONES+floor((x-X)/SIZE*STONES)]/255||0
 /** How bare of trees and open to the wind a place is, 0 to 1. */
-const windy=(y:number)=>step(y+SEA,500,570)
+const windy=(y:number)=>step(y+SEA,620,740)
 function sastruga(l:Land,i:number,j:number){
   const k=key(i,j)
   if(l.sastrugi.has(k))return l.sastrugi.get(k)
@@ -187,7 +187,7 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
   const [data,needles]=await Promise.all([read(),new T.TextureLoader().loadAsync('./pine.avif')])
   needles.colorSpace=T.SRGBColorSpace;needles.wrapS=needles.wrapT=T.RepeatWrapping
   const pause=()=>new Promise<void>(resolve=>setTimeout(resolve)),group=new T.Group(),look=materials(needles)
-  group.name='Pallastunturi';group.matrixAutoUpdate=false
+  group.name='Stabben';group.matrixAutoUpdate=false
   const here:Land=land={...ground,stone:data.stone,cornices:new Map(),sastrugi:new Map()}
   data.cornices=data.cornices.filter(d=>free(d.x,d.z))
   for(const d of data.cornices)for(let i=floor((d.x-20)/EDGES);i<=(d.x+20)/EDGES;i++)for(let j=floor((d.z-20)/EDGES);j<=(d.z+20)/EDGES;j++){
@@ -205,7 +205,7 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
     if(!free(u,w))return
     const i=trees++
     x[i]=u;z[i]=w;tall[i]=h;kinds[i]=kind;y[i]=height(u,w);turn[i]=own(u,w,6);mark[i]=own(u,w,8)
-    load[i]=clamp(step(y[i]+SEA,375,490)*.9+.12+(own(u,w,4)-.5)*.3,0,1)
+    load[i]=clamp(step(y[i]+SEA,180,520)*.5+.42+(own(u,w,4)-.5)*.3,0,1)
     // Its width at half its height grows slower than it does.
     girth[i]=(h/TALL)**.72*(.85+.35*own(u,w,5))*lerp(1.05,.92,load[i])
   }
@@ -227,10 +227,11 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
   {
     // The width carries the kind too: a pine or a birch has 8 or 16 more. Those near the camera are drawn otherwise.
     const kind=size.x.div(8).floor(),wide=size.x.mod(8),away=distance(root.xz,middle.xy),shown=away.greaterThan(middle.z).select(float(1),float(0))
-    const base=kind.equal(1).select(float(.34),float(.02)),p=positionGeometry
-    const stretched=vec3(p.x.mul(wide),mix(base,float(1),p.y).mul(size.y),p.z.mul(wide))
+    const base=kind.equal(1).select(float(.34),float(.02)),p=positionGeometry,birchy=kind.equal(2).select(float(1),float(0))
+    // A birch is widest near its top.
+    const across=wide.mul(mix(float(1),p.y.mul(1.4).add(.4),birchy)),stretched=vec3(p.x.mul(across),mix(base,float(1),p.y).mul(size.y),p.z.mul(across))
     far.positionNode=turned(stretched.mul(vec3(spare.mul(away.div(2600).min(1)).add(1),1,spare.mul(away.div(2600).min(1)).add(1)))).mul(shown).add(root.xyz)
-    const birchy=kind.equal(2).select(float(1),float(0)),snowy=size.z.mul(.62).add(.2).add(p.y.mul(.18)).add(size.w.sub(.5).mul(.22)).clamp()
+    const snowy=size.z.mul(.62).add(.2).sub(birchy.mul(.22)).add(p.y.mul(.18)).add(size.w.sub(.5).mul(.22)).clamp()
     far.colorNode=varying(mix(mix(vec3(.05,.066,.05),vec3(.3,.3,.32),birchy),white,snowy).mul(p.y.mul(.42).add(.58)))
     far.normalNode=cameraViewMatrix.mul(vec4(varying(turned(normalLocal.mul(vec3(1,.6,1)))),0)).xyz.normalize()
   }
@@ -264,10 +265,10 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
     return {fine:fineOnes,rough:roughOnes}
   })
   type Drawn=ReturnType<typeof drawn>[number]
-  const laden=drawn(shapes.laden,260,look.needles),spruces=drawn(shapes.spruce,260,look.needles),pines=drawn(shapes.pine,300,look.needles),birches=drawn(shapes.birch,300,look.twigs),rocks=drawn(shapes.rock,260,look.needles),crags=drawn(shapes.crag,120,look.needles)
-  const everything=[laden,spruces,pines,birches,rocks,crags].flat()
+  const laden=drawn(shapes.laden,260,look.needles),spruces=drawn(shapes.spruce,260,look.needles),pines=drawn(shapes.pine,300,look.needles),birches=drawn(shapes.birch,420,look.twigs),bowed=drawn(shapes.bowed,420,look.twigs),rocks=drawn(shapes.rock,260,look.needles),crags=drawn(shapes.crag,120,look.needles)
+  const everything=[laden,spruces,pines,birches,bowed,rocks,crags].flat()
   const pick=(list:Drawn[],u:number)=>list[min(list.length-1,floor(u*list.length))]
-  const shapeOf=(kind:number,snow:number,u:number)=>kind===BIRCH?pick(birches,u):kind===PINE?pick(pines,clamp(u*.6+snow*.45,0,.99)):snow>.45+.3*u?pick(laden,u*7%1):pick(spruces,u*5%1)
+  const shapeOf=(kind:number,snow:number,u:number)=>kind===BIRCH?u*3%1<snow*.55?pick(bowed,u*7%1):pick(birches,u):kind===PINE?pick(pines,clamp(u*.6+snow*.45,0,.99)):snow>.45+.3*u?pick(laden,u*7%1):pick(spruces,u*5%1)
 
   const wide=(d:number)=>new T.PlaneGeometry(1,1,10,6).rotateX(-PI/2).translate(-.5+d,0,0)
   const carved=new T.MeshStandardNodeMaterial({roughness:1}),packed=attribute<'float'>('shade','float')
@@ -299,12 +300,12 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
   for(const m of [cornices,sastrugi]){m.matrixAutoUpdate=false;m.receiveShadow=true;m.frustumCulled=false;group.add(m)}
   sastrugi.castShadow=true
 
-  // The brook under its ice: open to see in some places, snowed over in others.
+  // The rivers under their ice: open to see in some places, snowed over in others.
   const ice=new T.MeshStandardNodeMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
   {
     const at:number[]=[],uvs:number[]=[],index:number[]=[]
     for(const line of data.streams)line.forEach((p,i)=>{
-      const q=line[min(i+1,line.length-1)],o=line[max(0,i-1)],dx=q.x-o.x,dz=q.z-o.z,l=hypot(dx,dz)||1,w=1.1+.9*own(p.x,p.z)
+      const q=line[min(i+1,line.length-1)],o=line[max(0,i-1)],dx=q.x-o.x,dz=q.z-o.z,l=hypot(dx,dz)||1,w=2.4+1.8*own(p.x,p.z)
       for(let k=-2;k<=2;k++){const u=p.x-dz/l*w*k/2,v=p.z+dx/l*w*k/2;at.push(u,height(u,v)+snow(u,v)+.05,v);uvs.push(k/2,i*6)}
       if(i<line.length-1)for(let k=0;k<4;k++){const a=at.length/3-5+k;index.push(a,a+1,a+5,a+1,a+6,a+5)}
     })
@@ -319,7 +320,7 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
   const heath=new Copies(shapes.tuft,look.heath,900,false)
   group.add(heath.mesh)
 
-  // The stones of a cell of STEP metres: x, z, how large, how it is turned, and whether it is a crag, which stands where the land is steep.
+  // The stones of a cell of STEP metres: x, z, how large, how it is turned, and whether it is a crag, of which the cliffs' bands are made.
   const STEP=8,stones=new Map<number,{x:number,y:number,z:number,r:number,u:number,crag:boolean}[]>()
   function stonesIn(i:number,j:number){
     const k=key(i,j),known=stones.get(k)
@@ -327,7 +328,7 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
     const list:{x:number,y:number,z:number,r:number,u:number,crag:boolean}[]=[],cx=(i+.5)*STEP,cz=(j+.5)*STEP
     if(cx>X+9&&cz>Z+9&&cx<X+SIZE-9&&cz<Z+SIZE-9){
       const y=height(cx,cz),steep=hypot(height(cx+4,cz)-height(cx-4,cz),height(cx,cz+4)-height(cx,cz-4))/8,share=stoneAt(here,cx,cz)
-      if(steep>.72&&own(i,j)<.5&&free(cx,cz))list.push({x:cx,y,z:cz,r:lerp(1.7,4,own(i,j,1)),u:atan2(height(cx,cz+4)-height(cx,cz-4),height(cx+4,cz)-height(cx-4,cz))+PI/2+(own(i,j,2)-.5)*.7,crag:true})
+      if(steep>1.15&&own(i,j)<.5&&free(cx,cz))list.push({x:cx,y,z:cz,r:lerp(1.7,4,own(i,j,1)),u:atan2(height(cx,cz+4)-height(cx,cz-4),height(cx+4,cz)-height(cx-4,cz))+PI/2+(own(i,j,2)-.5)*.7,crag:true})
       else for(let n=0;n<3;n++)if(own(i,j,n)<share*.62+.004){
         const x=(i+own(i,j,n+5))*STEP,z=(j+own(i,j,n+9))*STEP
         if(free(x,z))list.push({x,y:height(x,z),z,r:lerp(.7,2.7,own(i,j,n+13)**3)*(share<.1?1.4:1),u:own(i,j,n+17)*6.28,crag:false})
@@ -346,6 +347,8 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
   /** What each tree has left of its snow once it was shaken. */
   const shaken=new Map<number,number>(),at=new T.Vector2(1e9,1e9),nearAt=new T.Vector2(1e9,1e9)
   let range:typeof RANGE[keyof typeof RANGE]|undefined
+  /** How far to draw so that no more than `most` trees are within: less far in the thickest woods than `r`. */
+  const reach=(px:number,pz:number,r:number,most:number)=>{let n=0;for(const _ of treesNear(px,pz,r))n++;return r*min(1,Math.sqrt(most/max(1,n)))}
   const put=(shape:Drawn,full:boolean,...copy:Parameters<Copies['add']>)=>{for(const c of full?shape.fine:shape.rough)c.add(...copy)}
   const show=(which:'fine'|'rough')=>{for(const s of everything)for(const c of s[which])c.flush()}
   /** Copies everything within `r` of a point. It pauses now and then, so that it can be spread over frames. */
@@ -353,24 +356,25 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
     let n=0
     for(const k of treesNear(px,pz,r)){
       if(++n%256===0)yield
-      const u=turn[k],snow=load[k]*(shaken.get(k)??1),kind=kinds[k],s=tall[k]/TALL
-      put(shapeOf(kind,load[k],u),whole,x[k],y[k],z[k],u*44,girth[k],s,snow,mark[k])
-      // Young ones round it, of which the snow leaves only the tops.
-      if(mark[k]<.4&&hypot(x[k]-px,z[k]-pz)<170)for(let n=0;n<2;n++){
-        const a=own(x[k],z[k],11+n)*6.28,d=1.3+1.7*own(x[k],z[k],13+n),cx=x[k]+Math.cos(a)*d,cz=z[k]+Math.sin(a)*d,h=lerp(1.1,2.6,own(x[k],z[k],15+n)**1.6)/TALL
-        if(!whole||hypot(cx-px,cz-pz)<r)put(shapeOf(kind===PINE?SPRUCE:kind,load[k]+.25,own(cx,cz)),whole,cx,height(cx,cz),cz,a*7,h*1.5,h,min(1,load[k]+.25),own(cx,cz,2))
+      const u=turn[k],held=load[k]*(shaken.get(k)??1),kind=kinds[k],s=tall[k]/TALL
+      put(shapeOf(kind,load[k],u),whole,x[k],y[k],z[k],u*44,girth[k],s,held,mark[k])
+      // Bushes and young ones round it, of which the snow leaves only the tops.
+      if(mark[k]<(kind===BIRCH?.15:.4)&&hypot(x[k]-px,z[k]-pz)<170)for(let n=0;n<2;n++){
+        const a=own(x[k],z[k],11+n)*6.28,d=1.3+1.7*own(x[k],z[k],13+n),cx=x[k]+Math.cos(a)*d,cz=z[k]+Math.sin(a)*d,h=(snow(cx,cz)+lerp(.4,1.7,own(x[k],z[k],15+n)**1.6))/TALL
+        if(!whole||hypot(cx-px,cz-pz)<r)put(shapeOf(kind===PINE?SPRUCE:kind,load[k]+.25,own(cx,cz)),whole,cx,height(cx,cz),cz,a*7,min(h*1.5,.5),h,min(1,load[k]+.25),own(cx,cz,2))
       }
     }
     for(const [i,j] of cellsNear(px,pz,min(r,300),STEP)){
       if(++n%256===0)yield
       for(const o of stonesIn(i,j))if(hypot(o.x-px,o.z-pz)<r){
         const s=o.crag?o.r*1.5:o.r
-        put(pick(o.crag?crags:rocks,own(o.x,o.z)),whole,o.x,o.y+(o.crag?o.r*.12:snow(o.x,o.z)*.45),o.z,-o.u,s,s*(o.crag?.62:.8),o.crag?.3:.7,own(o.x,o.z,1))
+        put(pick(o.crag?crags:rocks,own(o.x,o.z)),whole,o.x,o.y+(snow(o.x,o.z)*(o.crag?.8:1)+o.r*(o.crag?.12:-.12)),o.z,-o.u,s,s*(o.crag?.62:.8),o.crag?.3:.7,own(o.x,o.z,1))
       }
     }
   }
   // What is drawn in full, and the heath.
-  function refill(px:number,pz:number,{near}:{near:number}){
+  function refill(px:number,pz:number,range:{near:number}){
+    const near=reach(px,pz,range.near,900)
     nearAt.set(px,pz);full.value.set(px,pz,near)
     for(const _ of gather(px,pz,near,true));
     show('fine')
@@ -387,8 +391,9 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
   // What is drawn roughly, and the drifts. The old stays until all of the new is there.
   function* renew(px:number,pz:number,range:{far:number}){
     at.set(px,pz)
-    yield* gather(px,pz,range.far,false)
-    show('rough');middle.value.set(px,pz,range.far)
+    const far=reach(px,pz,range.far,9000)
+    yield* gather(px,pz,far,false)
+    show('rough');middle.value.set(px,pz,far)
     yield
     const drifts:Drift[]=[]
     for(const [i,j] of cellsNear(px,pz,min(range.far,190),FIELD)){const d=i*FIELD>X+20&&j*FIELD>Z+20&&i*FIELD<X+SIZE-30&&j*FIELD<Z+SIZE-30&&sastruga(here,i,j);if(d)drifts.push(d)}
@@ -430,9 +435,9 @@ export async function addFellNature(scene:T.Object3D,models:typeof Models,ground
         if(given.has(key(i,j)))continue
         given.add(key(i,j))
         const inCell=(u:number,w:number)=>floor(u/32)===i&&floor(w/32)===j
-        for(const k of treesNear(i*32+16,j*32+16,23))if(inCell(x[k],z[k])&&tall[k]>2.4){const w=clamp(tall[k]*.028,.14,.44);out.push([x[k],z[k],w,w,tall[k]*.9])}
+        for(const k of treesNear(i*32+16,j*32+16,23))if(inCell(x[k],z[k])&&tall[k]>max(2.4,snow(x[k],z[k])+.6)){const w=clamp(tall[k]*.028,.14,.44);out.push([x[k],z[k],w,w,tall[k]*.9])}
         for(const [u,v] of cellsNear(i*32+16,j*32+16,23,STEP))for(const o of stonesIn(u,v))if(inCell(o.x,o.z)&&(o.crag||o.r>1.5))
-          out.push(o.crag?[o.x,o.z,o.r*1.5,o.r*1.15,o.r*.75,o.u]:[o.x,o.z,o.r*.8,o.r*.62,o.r*.5+.3,o.u])
+          out.push(o.crag?[o.x,o.z,o.r*1.5,o.r*1.15,snow(o.x,o.z)*.8+o.r*.75,o.u]:[o.x,o.z,o.r*.8,o.r*.62,snow(o.x,o.z)+o.r*.38,o.u])
       }
       return out
     },
@@ -498,5 +503,5 @@ function addHerd(group:T.Group,models:typeof Models,{height,snow}:Ground){
     mesh.instanceMatrix.needsUpdate=true
   }
 }
-/** The open saddle north of the hotel where the reindeer are. */
-const HERD={x:7600,z:20300}
+/** The open ridge above the first line where the reindeer are. */
+const HERD={x:6700,z:19372}

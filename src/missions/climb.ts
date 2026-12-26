@@ -8,13 +8,17 @@ import type {RunPanel} from '../ui/runPanel.js'
 import {climbed,toTop} from '../../server/boards.js'
 import {START,along,type Hill} from '../../server/hills.js'
 import {results,score} from './results.js'
+import data from '../fell/fellPlaces.json' with {type:'json'}
 
 // The hill climb: how high up a steep hill can one get on a snowmobile? server/hills.ts lists the hills. A try begins from a standstill at the
 // foot, goes on until the top, and the next one begins once the sled is back at the foot, by itself or with T. Alone it is started from the
 // menu of the time trials, and online src/online/contest.ts runs it for all at once.
 
 export const hillName=({slug}:Hill):Key=>`hill:${slug}`
-const facing=({foot:[x,z],top:[u,w]}:Hill)=>Math.atan2(u-x,z-w)
+const facing=({foot:[x,z],run:[u,w]}:Hill)=>Math.atan2(u-x,z-w)
+/** The way cleared through the woods of each hill, by which of `gaps` in fellPlaces.json lead up it: the middle and half the width at each point. */
+const ways:Record<Hill['slug'],[run:number,up:number]>={'stabben-easy':[3,4],'stabben-medium':[9,10],'stabben-hard':[0,1]}
+const wayUp=({slug,top}:Hill)=>[...ways[slug].flatMap(n=>data.gaps[n]),[...top,20]]
 /** Where the `i`th stands at the foot, side by side with the others: x, z and the angle. */
 export function footSpot(hill:Hill,i=0):[number,number,number]{
   const {foot:[x,z]}=hill,angle=facing(hill),side=Math.ceil(i/2)*(i%2?3:-3)
@@ -62,7 +66,7 @@ export function attempt(hill:Hill){
       one.time+=dt;one.since+=dt
       const {on,aside}=along(hill,px,pz)
       // Nobody gets higher by going round and coming back in from above.
-      one.off=on<0||Math.abs(aside)>hill.wide||one.now>reached+STEP
+      one.off=on< -30||Math.abs(aside)>hill.wide||one.now>reached+STEP
       if(one.off||one.now<=reached)return
       reached=one.now;one.high=Math.min(reached,hill.rise);one.since=0
       if(one.high===hill.rise)one.state='top'
@@ -81,28 +85,32 @@ type Page={
   /** Makes a thing's shaders. */
   warmUp(group:T.Object3D):Promise<void>
 }
-const EDGES=16,ACROSS=13
+const EDGES=40,ACROSS=13
 
 export function climbs(scene:T.Scene,panel:RunPanel,page:Page){
   let marks:T.InstancedMesh|undefined
   const dummy=new T.Object3D(),color=new T.Color()
-  /** Stakes along both sides of a hill, across its top, and across it as high as the record is. All are one draw. */
+  /** Stakes along both sides of the way up a hill, across its top, and across it as high as the record is. All are one draw. */
   function stake(hill:Hill,record:number){
     if(!marks)return
-    const {foot:[x,z],low,rise,wide}=hill,{long}=along(hill,0,0),s=Math.sin(facing(hill)),c=-Math.cos(facing(hill))
+    const {foot:[x,z],low,rise,wide}=hill,{long}=along(hill,0,0),s=(hill.top[0]-x)/long,c=(hill.top[1]-z)/long
     const at=(on:number,aside:number)=>[x+on*s-aside*c,z+on*c+aside*s] as const,height=(on:number,aside:number)=>groundHeight(...at(on,aside))-low
     let k=0
-    const put=(on:number,aside:number,tint:number,shown=true)=>{
-      const [u,w]=at(on,aside)
-      dummy.position.set(u,height(on,aside)+low,w);dummy.scale.setScalar(+shown);dummy.updateMatrix()
+    const put=(u:number,w:number,tint:number,shown=true)=>{
+      dummy.position.set(u,groundHeight(u,w)+fallen(u,w)*.8,w);dummy.scale.setScalar(+shown);dummy.updateMatrix()
       marks!.setMatrixAt(k,dummy.matrix);marks!.setColorAt(k++,color.set(tint))
     }
-    for(let i=0;i<EDGES;i++)for(const side of [-1,1])put(START+(long-START)*i/(EDGES-1),side*wide,0x56fff0)
+    const way=wayUp(hill),run=[0]
+    for(let i=1;i<way.length;i++)run.push(run[i-1]+Math.hypot(way[i][0]-way[i-1][0],way[i][1]-way[i-1][1]))
+    for(let i=1;i<=EDGES;i++){
+      const d=run.at(-1)!*i/(EDGES+1),n=run.findIndex(r=>r>=d),[a,b,f]=way[n-1],[u,w,g]=way[n],l=run[n]-run[n-1],q=(d-run[n-1])/l,half=f+(g-f)*q
+      for(const side of [-half,half])put(a+(u-a)*q-side*(w-b)/l,b+(w-b)*q+side*(u-a)/l,0x56fff0)
+    }
     for(const [high,tint] of [[rise,0xff438e],[record,0xffb547]])for(let i=0;i<ACROSS;i++){
       const aside=wide*(2*(i+.5)/ACROSS-1)
       let on=START
       while(on<long*1.3&&height(on,aside)<high)on+=2
-      put(on,aside,tint,high>1&&on<long*1.3)
+      put(...at(on,aside),tint,high>1&&on<long*1.3)
     }
     marks.instanceMatrix.needsUpdate=true;marks.instanceColor!.needsUpdate=true
   }

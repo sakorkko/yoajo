@@ -44,7 +44,7 @@ import {quicken} from './render/draws.js'
 import {gather} from './render/queue.js'
 import {createGraphicsScreen} from './ui/graphicsScreen.js'
 import {nearby} from './render/nearby.js'
-import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell,upland} from './fell/fell.js'
+import {fell,fellHeight,fellNames,fellReady,fellSlope,fellStart,fellPacked,fellRoad,fellSnow,loadFell,onFell,upland} from './fell/fell.js'
 import type {FellLand} from './fell/fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides/rides.js'
 import {poise} from './rides/sledding.js'
@@ -305,7 +305,7 @@ const picture=createPicture(renderer,scene,camera,reflections)
 /** How much room someone on foot takes, for the focus. */
 const WALKER={w:.4,nose:.4,tail:.4,tall:1.9}
 // The fell, the second place one can go to. Its land, its woods and its buildings are built when one first goes there.
-let fellLand:FellLand|undefined,fellOpens:Promise<void>|undefined,fellMap:Partial<Record<'contours'|'tracks'|'lifts',Path2D>>={}
+let fellLand:FellLand|undefined,fellOpens:Promise<void>|undefined,fellMap:Partial<Record<'contours'|'tracks',Path2D>>={}
 // Stamps the trunks and stones round a place on the fell, which must be there before its snow is laid.
 let wooded=(_x:number,_z:number)=>{}
 const fellLife:((dt:number,eye:T.Vector3)=>void)[]=[]
@@ -320,8 +320,8 @@ uplands.visible=false
 scene.add(uplands)
 async function buildFell(warm:boolean){
   const [land,{addFellLand},places]=await Promise.all([loadFell(),import('./fell/fellLand.js'),import('./fell/fellPlaces.js')])
-  const built=addFellLand(uplands,land,deepSnow),{fellLifts,fellTracks}=places
-  fellMap={...fellMap,contours:drawn(land.contours),tracks:drawn(fellTracks.flatMap(([,line])=>[...line.flat(),NaN,NaN])),lifts:drawn(fellLifts.flatMap(line=>[...line.flat(),NaN,NaN]))}
+  const built=addFellLand(uplands,land,deepSnow),{fellTracks}=places
+  fellMap={...fellMap,contours:drawn(land.contours),tracks:drawn(fellTracks.flatMap(([,line])=>[...line.flat(),NaN,NaN]))}
   if(warm)redraw()
   for(const solid of places.fellSolids(fellHeight))obstacle(...solid)
   const {addFellNature,driftAt}=await import('./fell/fellNature.js')
@@ -331,7 +331,7 @@ async function buildFell(warm:boolean){
   wooded(v.pos.x,v.pos.z)
   fellLife.push(dt=>{wooded(v.pos.x,v.pos.z);nature.update(dt,camera,v)})
   // What lives there: each is told the time that has passed and where the camera is, while one is there.
-  fellLife.push(places.addFellPlaces(uplands,await places.loadFellPlaces(),fellHeight))
+  fellLife.push(places.addFellPlaces(uplands,await places.loadFellPlaces(),fellHeight,fellSnow))
   // The shaders are made before anyone gets there, or the first picture would stop the game.
   // Then all of it is drawn once, small and unseen, which sends it to the GPU while the map is still open.
   if(warm){
@@ -344,7 +344,7 @@ async function buildFell(warm:boolean){
       return ()=>back.forEach(put=>put())
     }
     const lit=(o:T.Object3D)=>{let has=false;o.traverse(l=>has||=l instanceof T.Light);return has}
-    const eye=new T.PerspectiveCamera(54,16/9,.1,HORIZON);eye.position.set(7480,300,21900);eye.lookAt(7480,50,21500)
+    const eye=new T.PerspectiveCamera(54,16/9,.1,HORIZON);eye.position.set(7090,-60,21010);eye.lookAt(7050,-150,20840)
     nature.update(0,eye)
     let putBack=alone();const compiled=picture.compile();putBack();await compiled
     putBack=alone();built.update(eye);picture.beside(eye,64,36);putBack()
@@ -385,7 +385,8 @@ const panel=createRunPanel(),hillClimb=climbs(scene,panel,{
     await openFell()
     if(!winter)toWinter()
     if(!v.ride.sled){await ensureRide(garageRides.skidoo);lend('skidoo')}
-    cut();wooded(...hill.foot)
+    const [x,z]=hill.foot
+    cut();wooded(x,z)
   },
   giveBack,pose,warmUp,
 }),trial=trials(scene,panel,{
@@ -631,7 +632,7 @@ function recover(){
   const {x,z}=v.pos,reverse=Math.cos(v.angle-v.road!.street.angle)<0
   if(!onFell(x,z)||!v.ride.skis&&!v.ride.flies){place(x,z,reverse);return}
   let to={x,z},angle=v.angle
-  for(let n=0;n<240;n++){
+  for(let n=0;n<9000;n++){
     const r=Math.sqrt(n)*4,a=n*2.4,u=x+r*Math.cos(a),w=z+r*Math.sin(a)
     if(inside(u,w,40)&&fellSlope(u,w)<.35&&!blocked(u,w,angle,v)){to={x:u,z:w};break}
   }
@@ -1027,16 +1028,21 @@ pendingRide=startName
 await ensureRide(garageRides[startName],false)
 fromGarage(startName)
 // Later ones start where the vehicle was left, or on the nearest road if it can't stand there now.
-const left=JSON.parse(kept('place')??'null') as {x:number,y:number,z:number,angle:number}|null
+const left=JSON.parse(kept('place')??'null') as {x:number,y:number,z:number,angle:number,fell?:string}|null
+// Which fell the saved places on it are of. One without its name is from Pallastunturi, which was there before.
+const FELL='stabben'
+const moved=!!left&&onFell(left.x,left.z)&&left.fell!==FELL
+if(moved)Object.assign(left,fellStart)
 if(left&&winter&&onFell(left.x,left.z))await openFell(false).catch(console.error)
 if(left&&(fellReady()||!onFell(left.x,left.z))){
   const {x,y,z,angle}=left
   place(x,z,Math.cos(angle-nearest(x,z).street.angle)<0)
-  const ground=groundHeight(x,z,y)
+  // As high in the snow as it was.
+  const top=snowTop(x,z,y),ground=moved?top:Math.min(top,Math.max(y,groundHeight(x,z,y)))
   if(suits(v.ride,x,z)&&!blocked(x,z,angle,v,ground)){v.pos.set(x,ground,z);v.angle=angle;v.road=nearest(x,z)}
 }
 if(fresh)place(errands[0].start[0],errands[0].start[1])
-const keepPlace=()=>keep('place',JSON.stringify({...v.pos,angle:v.angle}))
+const keepPlace=()=>keep('place',JSON.stringify({...v.pos,angle:v.angle,fell:onFell(v.pos.x,v.pos.z)?FELL:undefined}))
 addEventListener('pagehide',keepPlace)
 
 // Vite can swap handling code live. Preserve the parked location on a full scene rebuild.
@@ -1221,16 +1227,13 @@ function drawWays(c:CanvasRenderingContext2D,scale:number){
   }
   c.restore()
 }
-// The fell's contours, its ski trails in dashes and its lifts.
+// The fell's contours, and its trail in dashes.
 function drawFell(c:CanvasRenderingContext2D,scale:number,faint:string){
-  const {contours,tracks,lifts}=fellMap
-  if(!contours||!tracks||!lifts)return
+  const {contours,tracks}=fellMap
+  if(!contours||!tracks)return
   c.save();c.lineWidth=.9/scale;c.strokeStyle=faint;c.stroke(contours)
-  for(const [path,color,wide] of [[tracks,'#8fd0ff',1.8],[lifts,'#ff5191',2.6]] as const){
-    c.setLineDash([]);c.lineWidth=(wide+2)/scale;c.strokeStyle='#071423a0';c.stroke(path)
-    if(path===tracks)c.setLineDash([7/scale,5/scale])
-    c.lineWidth=wide/scale;c.strokeStyle=color;c.stroke(path)
-  }
+  c.lineWidth=3.8/scale;c.strokeStyle='#071423a0';c.stroke(tracks)
+  c.setLineDash([7/scale,5/scale]);c.lineWidth=1.8/scale;c.strokeStyle='#8fd0ff';c.stroke(tracks)
   c.restore()
 }
 function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number},area:Area=shownArea){

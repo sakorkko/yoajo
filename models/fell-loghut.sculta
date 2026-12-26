@@ -1,5 +1,5 @@
 # uses parts/farm.sculta parts/fell.sculta
-# Porokämppä above the hotel, a small log hut with a stone chimney, after its outline in OpenStreetMap and a photograph in snow. Origin at its south-west corner, ridge along +Y.
+# A small log hut with a stone chimney. Origin at its south-west corner, ridge along +Y.
 W = 4.6
 D = 6.3
 walls = logs(hutlogs(W,D,2,3.1,0.05))

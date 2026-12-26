@@ -1,4 +1,4 @@
-# Shared by the buildings on Pallastunturi, after parts/farm.sculta: "# uses parts/farm.sculta parts/fell.sculta".
+# Shared by the buildings on Stabben, after parts/farm.sculta: "# uses parts/farm.sculta parts/fell.sculta".
 def logs(m) = m | mat("logs", color=(0.20,0.165,0.13), roughness=0.95)
 def seam(m) = m | mat("log_gaps", color=(0.075,0.065,0.055), roughness=0.98)
 def beam(m) = m | mat("beams", color=(0.075,0.07,0.068), roughness=0.92)

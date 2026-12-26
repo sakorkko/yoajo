@@ -71,6 +71,10 @@ test('it rides off a beach onto the water of the quarry, and off the water onto 
   expect(v.under).toBe(0)
 })
 
+test('no land lies across the river north of Kaissaari',()=>{
+  for(let z=515;z<545;z++)expect([z,waterAt(96,z,0)]).toEqual([z,waterAt(river.x,river.z,0)])
+})
+
 test('nothing else gets onto the water, nobody is put there, and in winter it is ice',()=>{
   put('skidoo',0)
   expect(blocked(river.x,river.z,0,v)).toBe(true)

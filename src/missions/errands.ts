@@ -107,6 +107,8 @@ export function step(run:Run,dt:number,seen:Seen):'won'|Lost|undefined{
   if(errand.photo)return seen.flash>=run.kmh?'won':undefined
   if(errand.points){
     run.points+=seen.banked
+    // The arrow only leads to where it counts.
+    if(seen.pot||stops[0]&&Math.hypot(seen.x-stops[0][0],seen.z-stops[0][1])<FAR)run.next=stops.length
     return run.points+seen.pot>=errand.points?'won':out?'short':undefined
   }
   if(errand.tail){

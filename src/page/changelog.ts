@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-27.1'
+export const latest='2026-12-27.2'
 const updates:Update[]=[
+  {
+    fi:['27.12. Korjauksia','Tarinan Jäärata-tehtävässä nuoli näyttää nyt vain tien jäälle ja katoaa siellä. Tehtävä voitetaan keräämällä 4 000 luisupistettä 90 sekunnissa','Kaissaaren pohjoispuolella jokea ei enää katkaise outo maakaistale'],
+    en:['27 Dec: Fixes','In the story errand Ice track the arrow now only shows the way to the ice and goes away there. You win by collecting 4,000 drift points in 90 seconds','A strange strip of land no longer cuts the river north of the island Kaissaari'],
+  },
   {
     fi:['27.12. Vesikelkkailu','Moottorikelkalla pääsee nyt veden päälle kesällä ja syksyllä: Kemijoelle, muille joille ja Tikanmontun lammelle. Ota rannalta vauhtia ja pidä kaasu pohjassa','Alle 60 km/h vauhdissa kelkka alkaa upota. Jos se uppoaa, jatkat lähimmältä rannalta. Rajaa voi muuttaa ajon säädöistä (J)'],
     en:['27 Dec: Watercross','You can now ride a snowmobile on open water in summer and autumn: on the Kemijoki, the other rivers and the pond at Tikanmonttu. Get up speed on the shore and stay on the gas','Below 60 km/h the sled starts to sink. If it goes under, you carry on from the closest shore. You can change the limit in the handling sliders (J)'],

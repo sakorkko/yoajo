@@ -76,6 +76,10 @@ test('drift points add up, and the open pot counts with them',()=>{
   expect(run.points).toBe(600)
   expect(pass(run,1,{pot:400})).toBe('won')
   expect(pass(go({points:1000},true),90.1,{pot:900})).toBe('short')
+  // The way there is over once one slides or has come near.
+  const way=go({points:1000,stops:[[100,0]]})
+  pass(way,.1,{x:50,z:0});expect(way.next).toBe(0)
+  pass(way,.1,{x:70,z:0});expect(way.next).toBe(1)
 })
 
 test('each errand turns down the rides it cannot be driven in',()=>{

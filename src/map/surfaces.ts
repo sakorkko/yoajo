@@ -13,7 +13,7 @@ import {churchHeight} from '../town/churches.js'
 import {crossingBlocked,deckRails,streamRails,streamY} from './crossings.js'
 import {iceHeight} from './iceTrack.js'
 import {medians} from '../town/kuksa.js'
-import {ICE_LEVEL,pierHeight,pierWalkable} from './pier.js'
+import {ICE_LEVEL,WATER_Y,berth,pierHeight,pierWalkable} from './pier.js'
 import {sportsFences,sportsGrass,sportsGravel,sportsPaving,sportsSolids,turfNet} from '../town/sports.js'
 import {sawmillFences,sawmillSolids} from '../town/sawmill.js'
 import {lots,type Profile} from './roads.js'
@@ -416,6 +416,15 @@ export const onRiver=(x:number,z:number)=>!!(pixelAt(x,z)&16)
 export function onGrass(x:number,z:number){return surface(x,z)===grass&&!onTrack(x,z)&&!contact(x,z,0)}
 /** The height of the winter's ice on the town's waters, wherever the map has those. */
 export function iceAt(x:number,z:number){const pixel=pixelAt(x,z);return pixel&16?pixel&64?streamY:iceHeight(x,z):undefined}
+/** How high the open water at a place stands, for someone at height `y`, or undefined where there is none. In winter all of it counts as frozen. */
+export function waterAt(x:number,z:number,y?:number){
+  if(winter||!inside(x,z)||deckHeight(x,z,y)!==undefined)return
+  if(onPond(x,z))return pierTop(x,z)===undefined?WATERLINE:undefined
+  const pixel=pixelAt(x,z),beneath=y!==undefined&&deckHeight(x,z)!==undefined
+  if(!beneath&&(pixel&7)*64<=kerb)return
+  if(pixel&16)return berth(x,z)?undefined:pixel&64?streamY:WATER_Y
+  if(beneath||pixel&32)for(const {level,beach,depth} of waters)if(!beach&&depth(x,z)>0)return level-.53
+}
 /** The grass between the main street's kerb and its path. */
 export const onVerge=(x:number,z:number)=>surface(x,z)===kerb&&onGravel(x,z)
 // What a point is, for handling: road (any paving), snow (unpaved ground in winter, the main street's verges too), grass, ice (the frozen river) or solid.
@@ -440,11 +449,12 @@ export function pointBlocked(x:number,z:number,y?:number){
 }
 
 const stop={nx:0,nz:0,depth:0}
-/** What a disc meets, for someone at height y if given. */
-export function disc(x:number,z:number,r:number,y?:number,height?:number,bank=Infinity){
+/** What a disc meets, for someone at height y if given. `bank` is how high a shore they climb, and `skims` whether open water carries them. */
+export function disc(x:number,z:number,r:number,y?:number,height?:number,bank=Infinity,skims=false){
   const hit=contact(x,z,r,y,height)??deckHit(x,z,r,y,height)??boxHit(x,z,r,y,height)
   if(hit)return hit
   const type=surface(x,z,y)
+  if(skims&&waterAt(x,z,y)!==undefined)return
   if(type>kerb&&!(type===built&&y!==undefined&&clear(x,z,y,height??1.9))||crossingBlocked(x,z,y,height,r)||bank<Infinity&&!frozen(type)&&groundHeight(x,z,y)>bank)return stop
 }
 
@@ -481,10 +491,11 @@ function drifted(x:number,z:number,r:number):Hit|undefined{
 }
 export function vehicleHit(x:number,z:number,angle:number,{ride}:{ride:Ride},y?:number){
   const dx=Math.sin(angle),dz=-Math.cos(angle)
-  const bank=y!==undefined&&frozen(surface(x,z,y))?y+(ride.skis?2:1.5):Infinity
+  // Only a sled that is there already, at some height, may be on open water: nobody is put there.
+  const skims=!!ride.sled&&y!==undefined,bank=y!==undefined&&(frozen(surface(x,z,y))||skims&&waterAt(x,z,y)!==undefined)?y+(ride.skis?2:1.5):Infinity
   let deepest:Hit|undefined
   for(const [offset,r] of ride.discs){
-    const at={x:x+dx*offset,z:z+dz*offset,r},solid=disc(at.x,at.z,r,y,ride.height,bank),hit=solid??(ride.skis||ride.flies?undefined:drifted(at.x,at.z,r))
+    const at={x:x+dx*offset,z:z+dz*offset,r},solid=disc(at.x,at.z,r,y,ride.height,bank,skims),hit=solid??(ride.skis||ride.flies?undefined:drifted(at.x,at.z,r))
     if(hit&&(!deepest||hit.depth>deepest.depth))deepest={...hit,disc:solid&&at}
   }
   return deepest

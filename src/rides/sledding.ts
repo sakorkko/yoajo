@@ -16,8 +16,8 @@ import {MIDDLE,about,fall,tumble} from './tumbling.js'
 const {clamp,damp,lerp,smoothstep}=MathUtils
 const G=9.81
 
-/** Multipliers for trying out other handling, set from the panel in tuning.ts. The last three are for the pro way: how fast the track digs, how deep the sled can sit, and how much each thing done to free it helps. */
-export const sledTune={float:1,bite:1,slide:1,power:1,weight:1,dig:1,deep:1,free:1}
+/** Multipliers for trying out other handling, set from the panel in tuning.ts. `dig`, `deep` and `free` are for the pro way: how fast the track digs, how deep the sled can sit, and how much each thing done to free it helps. `sinks` is the speed below which it sinks in open water, in hundreds of km/h. */
+export const sledTune={float:1,bite:1,slide:1,power:1,weight:1,dig:1,deep:1,free:1,sinks:.6}
 
 /**
  * The pro way: what a sled is like in loose snow, where it can get stuck. `still` is how deep it settles when slow and `planes` the speed in m/s at

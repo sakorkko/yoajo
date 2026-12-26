@@ -1,10 +1,11 @@
-import {groundHeight,blocked,inside} from '../map/surfaces.js'
+import {groundHeight,blocked,inside,onRiver,waterAt} from '../map/surfaces.js'
 import {Vector3, MathUtils} from 'three/webgpu'
 import {point,routeStart,section,length} from '../render/stage.js'
 import town from '../map/town.js'
 import {causeway,laneOffset,roads,type Profile} from '../map/roads.js'
 import {fell,fellRoads,onFell} from '../fell/fell.js'
 import type {Crash} from './moving.js'
+import {SUNK} from './skimming.js'
 import {coast,rides,type Input,type Ride} from './rides.js'
 import type {Spec} from './pro.js'
 import {lift,type Loose} from './sledding.js'
@@ -88,6 +89,8 @@ export type Vehicle={
   rpm:number,soft:boolean
   // In loose snow: how far below its top the ride is, in metres, how the rider leans (-1 left to 1 right), and how much faster the track runs than the ground, in m/s.
   sink:number,lean:number,spin:number
+  // How many metres of a sled are under open water.
+  under:number
   // Where a snowmobile's rider has thrown their weight on the pro way: -1 forward, 1 back.
   heft:number
   // The side that a stuck snowmobile was just rocked to, -1 or 1, until snowfx.ts has let the snow fall off it.
@@ -109,9 +112,9 @@ export type Vehicle={
   // The same for a snowmobile.
   loose?:Loose
 }
-export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false,sink:0,ramp:0,lean:0,heft:0,shake:0,spin:0,pitch:0,roll:0,nose:0,tip:0,down:0,rest:0,bursts:[],bottle:1,boost:false,dry:false}
+export const vehicle:Vehicle={ride:rides.coupe,pos:new Vector3(),speed:0,vy:0,airborne:false,dip:0,angle:0,steer:0,slip:0,lift:0,km:0,height:0,clip:{left:0,right:0},skid:0,knocked:false,rpm:.15,soft:false,sink:0,under:0,ramp:0,lean:0,heft:0,shake:0,spin:0,pitch:0,roll:0,nose:0,tip:0,down:0,rest:0,bursts:[],bottle:1,boost:false,dry:false}
 function rest(v:Vehicle){
-  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.sink=v.ramp=v.lean=v.heft=v.shake=v.spin=v.pitch=v.roll=v.nose=v.tip=v.down=v.rest=v.clip.left=v.clip.right=0
+  v.speed=v.steer=v.slip=v.skid=v.lift=v.vy=v.dip=v.height=v.sink=v.under=v.ramp=v.lean=v.heft=v.shake=v.spin=v.pitch=v.roll=v.nose=v.tip=v.down=v.rest=v.clip.left=v.clip.right=0
   v.boost=v.broken=false;v.crash=undefined
   lift()
 }
@@ -148,10 +151,23 @@ function ease(v:Vehicle,dt:number){
     v.angle+=Math.sign(turn||1)*(out+.2)*(1-left/HEED)*Math.min(1,Math.abs(v.speed)/6)*1.4*dt
   }
 }
+/** Puts a sled that has sunk on the closest land, facing away from the water with some metres free ahead. */
+function ashore(v:Vehicle){
+  const {x,z}=v.pos
+  for(let r=1;r<700;r+=1.5)for(let i=0,n=Math.ceil(r*3);i<n;i++){
+    const angle=i/n*2*Math.PI,s=Math.sin(angle),c=-Math.cos(angle),u=x+r*s,w=z+r*c
+    // What bridges the water is no land.
+    if(!inside(u,w)||onRiver(u,w)||waterAt(u,w,-Infinity)!==undefined||[0,4,8].some(d=>blocked(u+d*s,w+d*c,angle,v)))continue
+    rest(v);v.airborne=false;v.angle=angle;v.pos.set(u,groundHeight(u,w),w)
+    return
+  }
+  place(x,z)
+}
 export function drive(dt:number,input:Input){
   const v=vehicle
   ease(v,dt)
   const travelled=v.ride.step(v,dt,input)
+  if(v.under>=SUNK)ashore(v)
   v.road=nearest(v.pos.x,v.pos.z)
   return travelled
 }

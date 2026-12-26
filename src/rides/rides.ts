@@ -6,6 +6,7 @@ import {advance,snowAhead} from './moving.js'
 import {body as felt,grounds,ride as proStep,specs,wheelspin,type Spec} from './pro.js'
 import {onFell} from '../fell/fell.js'
 import {winter} from '../weather/season.js'
+import {skim} from './skimming.js'
 import {carve,type Build,type Loose} from './sledding.js'
 import {depthAt,fallen} from '../snow/snowpack.js'
 import {cover,groundHeight,inside} from '../map/surfaces.js'
@@ -268,7 +269,7 @@ const sled:Ride={
   // A mountain sled, on a track 3.91 x .406 m with lugs of 76 mm.
   loose:{still:.95,planes:4.4,digs:.13,slow:1.74,fast:1.22,power:1.3,snap:1.8},
   words:{resume:'resumeRide',prompt:'promptSled',controls:'controlsSled',shift:'lift',hand:'brake',on:'getOn',off:'getOff'},
-  step:(v,dt,i)=>carve(v,dt,v.broken?limp(v,dt,i):i),
+  step(v,dt,i){const told=v.broken?limp(v,dt,i):i;return skim(v,dt,told,()=>carve(v,dt,told))},
   engine:(v,{gas,brake,hand})=>({rpm:v.rpm,gear:1,label:v.speed<0?'R':'D',throttle:!hand&&(brake?v.speed<0:gas)}),
 }
 // The work sled: heavy, on a track half a metre wide with low lugs, and with a small engine that never revs high.

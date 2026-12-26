@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-26.5'
+export const latest='2026-12-27.1'
 const updates:Update[]=[
+  {
+    fi:['27.12. Vesikelkkailu','Moottorikelkalla pääsee nyt veden päälle kesällä ja syksyllä: Kemijoelle, muille joille ja Tikanmontun lammelle. Ota rannalta vauhtia ja pidä kaasu pohjassa','Alle 60 km/h vauhdissa kelkka alkaa upota. Jos se uppoaa, jatkat lähimmältä rannalta. Rajaa voi muuttaa ajon säädöistä (J)'],
+    en:['27 Dec: Watercross','You can now ride a snowmobile on open water in summer and autumn: on the Kemijoki, the other rivers and the pond at Tikanmonttu. Get up speed on the shore and stay on the gas','Below 60 km/h the sled starts to sink. If it goes under, you carry on from the closest shore. You can change the limit in the handling sliders (J)'],
+  },
   {
     fi:['26.12. Tikanmonttu','Kivalontie jatkuu nyt etelään ja Tikantietä pääsee Tikanmontulle, vanhalle kvartsiittilouhokselle. Kirkkaan lammen rannalla on laituri, hiekkaranta, uimakoppi ja laavu, jossa palaa nuotio','Talvella lampi jäätyy, ja kiviröykkiöiden yli voi ajaa kelkalla'],
     en:['26 Dec: Tikanmonttu','Kivalontie now goes on south, and Tikantie takes you to Tikanmonttu, an old quartzite quarry. The clear pond has a pier, a sandy beach, a changing cabin and a lean-to with a campfire','In winter the pond freezes, and you can ride a sled over the heaps of stone'],

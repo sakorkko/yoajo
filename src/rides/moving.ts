@@ -2,7 +2,7 @@ import {MathUtils} from 'three/webgpu'
 import {move,recover} from '../map/collide.js'
 import type {Vehicle} from './driving.js'
 import {crust,depthAt,fallen,firmAt} from '../snow/snowpack.js'
-import {blocked,cover,perch,vehicleHit} from '../map/surfaces.js'
+import {blocked,cover,perch,vehicleHit,waterAt} from '../map/surfaces.js'
 
 // Moves a vehicle over the ground, through loose snow and the air, and against the map. How fast it goes is for its
 // ride's `step` in rides.ts.
@@ -72,7 +72,7 @@ export function advance(v:Vehicle,dt:number,oldAngle:number,{left,sink,rise,fall
   v.km+=Math.abs(step)*.001
 
   const gravity=9.81
-  const y=p.y+(v.vy-gravity*dt/2)*dt,bare=firmAt(p.x,p.z,p.y)
+  const y=p.y+(v.vy-gravity*dt/2)*dt,water=v.ride.sled&&waterAt(p.x,p.z,p.y),bare=typeof water==='number'?water-v.under:firmAt(p.x,p.z,p.y)
   let floor=bare
   if(left){
     // The faster it comes down, the deeper it goes in, and the snow slows it on the way.

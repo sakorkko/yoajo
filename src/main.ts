@@ -4,7 +4,7 @@ import {breathe} from './page/pace.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './page/i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {animalPart,loadCar,models} from './render/models.js'
-import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,footing,onDeck,onVerge} from './map/surfaces.js'
+import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,footing,onDeck,onVerge,waterAt} from './map/surfaces.js'
 import {onIceTrack} from './map/iceTrack.js'
 import {SEASONS,season,setSeason as turnTo,setThick,snow,thick,winter,type Season} from './weather/season.js'
 import {burning,cycle,cycling,daylight,fadeAll,night,setTime,time,times} from './weather/daytime.js'
@@ -47,6 +47,7 @@ import {nearby} from './render/nearby.js'
 import {fell,fellHeight,fellNames,fellReady,fellSlope,fellStart,fellPacked,fellRoad,fellSnow,loadFell,onFell,upland} from './fell/fell.js'
 import type {FellLand} from './fell/fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides/rides.js'
+import {afloat} from './rides/skimming.js'
 import {poise} from './rides/sledding.js'
 import {wrapAngle} from './missions/ghost.js'
 import {astern,lensOf,viewOf,type Frame,type RideModel} from './rides/rideModel.js'
@@ -119,6 +120,7 @@ import {mirrors} from './weather/wetness.js'
 import {createMirror,flat} from './render/mirror.js'
 import {addQuarry,byPond} from './map/quarryModel.js'
 import {WATERLINE} from './map/quarry.js'
+import {WATER_Y} from './map/pier.js'
 import {createSnowFx} from './snow/snowfx.js'
 import {createRain} from './weather/rain.js'
 import {createSpray} from './rides/spray.js'
@@ -623,7 +625,8 @@ function applyRide(next:Parked,lent=false){
   drivers.reset()
   setHandling()
   if(own)keep('ride',name)
-  if(v.road&&(landing||v.airborne||wide&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v))||!suits(next.ride,v.pos.x,v.pos.z))){
+  const {x,y,z}=v.pos
+  if(v.road&&(landing||v.airborne||!next.ride.flies&&waterAt(x,z,y)!==undefined||wide&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v))||!suits(next.ride,v.pos.x,v.pos.z))){
     lastMap=-1
     recover()
   }
@@ -934,7 +937,7 @@ async function takeOver(next:Parked){
   board(true)
 }
 function canLeave(){
-  return !replaying&&!v.airborne&&!v.down&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
+  return !replaying&&!v.airborne&&!v.down&&!afloat(v)&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
 }
 /** The player who would take the walker along, unless they are nearer to a ride of their own, `to`. */
 function lift(to=reachable(walker,v,everything)){
@@ -1593,7 +1596,7 @@ const rolling=(side:number,v:Vehicle):Wheels=>{
   const mown=onVerge(x,z)||v.road!.distance<v.road!.street.edge&&!ditch(x,z)
   return {on,tall:on==='grass'&&!mown&&plants.tall(x,z)}
 }
-const cues=(v:Vehicle,hand:boolean)=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked,wheels:v.airborne?undefined:[rolling(-1,v),rolling(1,v)] as const,
+const cues=(v:Vehicle,hand:boolean)=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked,wheels:v.airborne||afloat(v)?undefined:[rolling(-1,v),rolling(1,v)] as const,
   worn:!!v.road?.street.worn,wet:wet.value,deck:onDeck(v.pos.x,v.pos.z,v.pos.y),rails:overRails(v.pos.x,v.pos.z),roof:inCabin(v),
   rocked:!!v.shake,thud:v.bursts[0]?.[3],skid:v.skid,hand,deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>({wind:snow.value*Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7))})
@@ -1609,19 +1612,21 @@ function soundWeather(v?:Vehicle){
     const {audio:context,out}=ear()
     weatherSound=createWeatherSound(context,out)
   }
-  const {x,z}=camera.position,at=v?.pos??walker.pos
+  const {x,z}=camera.position,at=v?.pos??walker.pos,skims=!!v&&afloat(v)
   weatherSound.update({
-    rain:rain.value,wet:wet.value,wind:wind.value,x,z,height:v?.height??0,night:night.value,
+    rain:rain.value,wet:skims?1:wet.value,wind:wind.value,x,z,height:v?.height??0,night:night.value,
     roof:!!v&&inCabin(v),
-    tyres:v&&!v.airborne&&!v.ride.flies&&!v.ride.skis&&cover(at.x,at.z,at.y)==='road'?Math.abs(v.speed):0,
-    paved:v?[-1,1].filter(side=>rolling(side,v).on==='asphalt').length/2:0,
+    // Water under a sled hisses as it does under tyres.
+    tyres:v&&(skims||!v.airborne&&!v.ride.flies&&!v.ride.skis&&cover(at.x,at.z,at.y)==='road')?Math.abs(v.speed):0,
+    paved:skims?1:v?[-1,1].filter(side=>rolling(side,v).on==='asphalt').length/2:0,
   },1-snow.value)
 }
 
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>{const near=errand.near(p);return near?t(near):onStreet(p,road)}
 const onStreet=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
   road.distance>9&&onFell(p.x,p.z)?fellNames.find(([,x,z])=>Math.hypot(p.x-x,p.z-z)<350)?.[0]??t('offRoad'):
-  cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name||t('serviceRoad')
+  cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':
+  waterAt(p.x,p.z,p.y)===WATER_Y?'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name||t('serviceRoad')
 // Text that is set anew, even to what it was, has the browser style and lay out the page again.
 function say(id:string,text:string){const e=el(id);if(e.textContent!==text)e.textContent=text}
 /** Draws a gauge's arc up to `share` of it, in steps that are less than a pixel. */

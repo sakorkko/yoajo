@@ -30,6 +30,12 @@ export const pierWalkable: [number, number][][] = [
   rect(18.425, 1.1, 20.075, 8.6),
 ]
 
+/** Whether a place on the river is among the moored boats, where nobody rides. */
+export function berth(x: number, z: number) {
+  const [sx, sy] = toLocal(x, z)
+  return Math.abs(sx) < 26 && Math.abs(sy) < 8.5
+}
+
 // Deck height for the floating jetty, both sloping gangways and the concrete boat launch ramp.
 export function pierHeight(x: number, z: number) {
   const [sx, sy] = toLocal(x, z)

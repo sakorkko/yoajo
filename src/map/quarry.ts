@@ -38,7 +38,7 @@ export const faces=(()=>{
   const line=shoreline(3)
   return line.flatMap((a,i)=>{
     const b=line[(i+1)%line.length],top=Math.min(...[a,b].map(({x,z,nx,nz})=>altitude(x-nx*1.5,z-nz*1.5)))-drop.land-.25
-    return fromBeach(a.x,a.z)<5||fromBeach(b.x,b.z)<5||top<WATERLINE+.4?[]:[{line:[a,b].map(({x,z,nx,nz})=>[x+nx*.6,z+nz*.6]),top}]
+    return fromBeach(a.x,a.z)<5||fromBeach(b.x,b.z)<5||top<WATERLINE+.4?[]:[{line:[a,b].map(({x,z,nx,nz})=>[x+nx*.8,z+nz*.8]),top}]
   })
 })()
 
@@ -84,8 +84,13 @@ export const quarrySolids:Solid[]=[
 ]
 const kinds:TreeKind[]=['birch','pine','birch','birch','spruce','pine','birch','pine','birch','spruce','birch','pine']
 /** The trees there, each where the canopy model has a crown, a letter for a square of 2 m that says how tall. */
-export const quarryTrees=():Tree[]=>[...data.crowns].flatMap((letter,n)=>{
+export const quarryTrees=():Tree[]=>[...[...data.crowns].flatMap((letter,n)=>{
   const x=11791+2*(n%135)+hash(n,1)-.5,z=11451+2*Math.floor(n/135)+hash(n,2)-.5,h=letter.charCodeAt(0)-48,kind=h<2.4?'bush':Math.hypot(x-11914,z-11514)<20?'birch':kinds[Math.floor(hash(n,3)*kinds.length)]
   // The way down to the beach is open.
   return letter===' '||Math.hypot(x-11921,1.7*(z-11506.5))<13?[]:[{x,z,h,r:h*(kind==='spruce'?.18:.2+.05*hash(n,4)),kind}]
-})
+}),
+// Bushes grow out of the cracks along the edge of the rock.
+...shoreline(3).flatMap(({x,z,nx,nz},n):Tree[]=>{
+  const back=.25+.8*hash(n,8),h=.7+1.3*hash(n,7)
+  return hash(n,6)<.5||fromBeach(x,z)<7?[]:[{x:x-nx*back,z:z-nz*back,h,r:.45*h,kind:'bush'}]
+})]

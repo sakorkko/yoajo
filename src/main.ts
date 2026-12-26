@@ -1912,7 +1912,7 @@ if(phone||late){
   backend.createRenderPipeline=(o,made)=>makeNow(o,made??(o.scene===scene?[]:null))
 }
 pipelines.run()
-// The online game, if the page was built with a server's address, from when that answers.
+// The online game, in free play only and if the page was built with a server's address, from when that answers.
 let company:ReturnType<typeof import('./online/online.js').online>|undefined
 const server:string|undefined=import.meta.env.VITE_SERVER
 function me(){
@@ -1927,7 +1927,10 @@ async function meet(server:string,tries:number){
     goBack(){board(true);mode.show()}})
   else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)
 }
-if(server){leaderboards(rideName);meet(server,5).catch(console.error)}
+if(server){
+  leaderboards(rideName)
+  whenPicked(()=>{if(playing==='free')meet(server,5).catch(console.error)})
+}
 let last=performance.now(),next=0
 function frame(now:number){
   // An iPad's screen may ask for 120 pictures a second, which only make it hot.

@@ -128,7 +128,7 @@ const en={
   move:'Move to another device',moveNote:'Your saves, records and finds come along. Graphics, sound and controls stay as they are on each device.',makeCode:'Make a code',code:'Code from the other device',openCode:'Fetch',codeNote:'Type the code in on the other device within a day. It works once.',toFile:'Save to a file',fromFile:'Open a file',undoMove:'Bring back the replaced save',wait:'One moment…',
   moveAsk:'Replace this device’s saves, records and finds with those from the other one? You can bring the present ones back once.',undoMoveAsk:'Bring back the save that was replaced? The present one goes.',badSave:'That is no Yöajo save.',noCode:'No save with that code. It works once, for a day.',tooLarge:'The save is too large for a code. Save it to a file instead.',noRoom:'The save doesn’t fit in this browser. Nothing was changed.',
   gaveUp:'The game did not get through loading twice in a row. This device may not have enough memory for it.',broke:'The game ran into an error and had to stop.',tryAgain:'Try again',
-  mode:'Game mode',freePlay:'Free play',freePlayNote:'Every ride and paint is open from the start.',story:'Story',storyNote:'You start in a Felicia and win the rest by doing missions.',
+  mode:'Game mode',freePlay:'Free play',freePlayNote:'Every ride and paint is open from the start, and you can play online.',story:'Story',storyNote:'You start in a Felicia and win the rest by doing missions.',
   loading:'Loading',downloading:'Downloading',surveying:'Surveying the land',planting:'Planting trees',paving:'Paving roads',placing:'Placing buildings',adding:'Adding traffic',warming:'Warming up',drawing:'Almost there',
 }
 export type Key=keyof typeof en
@@ -254,7 +254,7 @@ const fi:Record<Key,string>={
   move:'Siirrä toiselle laitteelle',moveNote:'Tallennukset, ennätykset ja löydöt tulevat mukana. Grafiikka, äänet ja ohjaus pysyvät kummallakin laitteella omanaan.',makeCode:'Tee koodi',code:'Koodi toiselta laitteelta',openCode:'Hae',codeNote:'Kirjoita koodi toiseen laitteeseen vuorokauden sisällä. Se toimii kerran.',toFile:'Tallenna tiedostoon',fromFile:'Avaa tiedosto',undoMove:'Palauta korvattu tallennus',wait:'Hetki…',
   moveAsk:'Korvataanko tämän laitteen tallennukset, ennätykset ja löydöt toisen laitteen vastaavilla? Nykyiset voi palauttaa kerran.',undoMoveAsk:'Palautetaanko korvattu tallennus? Nykyinen häviää.',badSave:'Tämä ei ole Yöajon tallennus.',noCode:'Koodilla ei löydy tallennusta. Se toimii kerran ja vuorokauden ajan.',tooLarge:'Tallennus on liian suuri koodille. Tallenna se tiedostoon.',noRoom:'Tallennus ei mahdu tähän selaimeen. Mikään ei muuttunut.',
   gaveUp:'Pelin lataus katkesi kahdesti peräkkäin. Laitteen muisti ei ehkä riitä siihen.',broke:'Peli pysähtyi virheeseen.',tryAgain:'Yritä uudelleen',
-  mode:'Pelitapa',freePlay:'Vapaa ajo',freePlayNote:'Kaikki ajoneuvot ja värit ovat heti auki.',story:'Tarina',storyNote:'Aloitat Felicialla ja ansaitset loput tehtävillä.',
+  mode:'Pelitapa',freePlay:'Vapaa ajo',freePlayNote:'Kaikki ajoneuvot ja värit ovat heti auki, ja voit pelata verkossa.',story:'Tarina',storyNote:'Aloitat Felicialla ja ansaitset loput tehtävillä.',
   loading:'Ladataan',downloading:'Ladataan',surveying:'Mitataan maastoa',planting:'Istutetaan puita',paving:'Päällystetään teitä',placing:'Rakennetaan taloja',adding:'Lisätään liikennettä',warming:'Lämmitellään',drawing:'Ihan kohta valmista',
 }
 export type Lang='fi'|'en'

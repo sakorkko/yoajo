@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,cameraViewMatrix,float,floor,fract,int,ivec2,mix,positionGeometry,positionWorld,renderGroup,smoothstep,texture,textureLoad,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
-import {CELL,FAR,PACKED,PLOUGHED,RIM,WIDE,fell,fellHeight,type Land} from './fell.js'
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,float,floor,fract,int,ivec2,log2,mix,positionGeometry,positionWorld,renderGroup,smoothstep,texture,textureLoad,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
+import {CELL,CLIFF,EVEN,FAR,PACKED,PLOUGHED,RIM,WIDE,fell,fellHeight,type Land} from './fell.js'
 import {graphics} from '../render/graphics.js'
 import {release} from '../page/phone.js'
 import {white} from '../weather/season.js'
@@ -60,6 +60,11 @@ export function addFellLand(scene:T.Object3D,land:Land,snow:Pick<ReturnType<type
     const at=closeBy(p)
     return within(at).select(texture(nearLook,at.add(.5).div(side)),texture(wideLook,farOff(p).add(.5).div(WIDE)))
   }
+  // Its slope over some 2 * EVEN metres from the textures' smaller copies, `away` metres off: how steep the snow lies, which buries what is smaller, as in fellSnow.
+  const broad=(p:T.Node<'vec2'>,away:T.Node<'float'>)=>{
+    const at=closeBy(p),level=(cell:number)=>log2(away.mul(.0015/cell).max(1e-3)).max(Math.log2(1.5*EVEN/cell)).max(0)
+    return within(at).select(texture(nearLook,at.add(.5).div(side)).level(level(cell)),texture(wideLook,farOff(p).add(.5).div(WIDE)).level(level(10*CELL))).xy
+  }
   // Metres from an edge, as `metres` in fell.ts.
   const metres=(map:T.Texture,{x,z,w,h}:typeof PACKED,step:number)=>(p:T.Node<'vec2'>)=>{
     const at=p.sub(vec2(x,z)).div(step).add(.5).div(vec2(w,h))
@@ -86,7 +91,7 @@ export function addFellLand(scene:T.Object3D,land:Land,snow:Pick<ReturnType<type
   // What one sees of the ground, for the land and for the deep snow near the camera alike: its color and its slope, which is `top` near by if that is given.
   function surface(top?:T.Node<'vec2'>){
     const p=positionWorld.xz,look=lookAt(p).toVar(),away=positionWorld.sub(cameraPosition).length(),wind=look.z,woods=look.w
-    const steep=look.xy.length()
+    const lies=broad(p,away).toVar(),steep=lies.length()
     // Wind-packed snow lies in ripples and ridges along the wind, and soft snow in low, round heaps.
     const crest=(q:T.Node<'vec2'>)=>noiseAt(q).mul(2).sub(1).abs().oneMinus().pow(2)
     const ridges=(q:T.Node<'vec2'>)=>crest(q.mul(vec2(.17,.8))).mul(noiseAt(q.mul(.06)).mul(.11).add(.02)).add(crest(q.mul(vec2(.9,3.4)).add(9)).mul(.035)),heaps=(q:T.Node<'vec2'>)=>noiseAt(q.mul(.16)).mul(.34)
@@ -95,10 +100,13 @@ export function addFellLand(scene:T.Object3D,land:Land,snow:Pick<ReturnType<type
     const road=varying(roadAt(p)),paved=smoothstep(.3,-.3,road)
     // Groomed and trodden snow is even, and lies where the wind would have left none.
     const even=smoothstep(.5,-.3,packedAt(p)).toVar(),lumps=varying(vec2(shaped(p.add(vec2(.7,0))).sub(shaped(p.sub(vec2(.7,0)))),shaped(p.add(vec2(0,.7))).sub(shaped(p.sub(vec2(0,.7))))).div(1.4))
-    const lie=look.xy.add(lumps),slope=(top?mix(top,lie,smoothstep(40,90,away)):lie).add(bump.mul(paved.oneMinus()).mul(even.mul(-.85).add(1))).toVar()
     // Rock shows on cliffs, and stones and heath where the wind keeps the tops clean.
-    const rough=noiseAt(p.mul(.09)).mul(.5).add(noiseAt(p.mul(.43)).mul(.3)).add(noiseAt(p.mul(2.1)).mul(.2)).add(noiseAt(p.mul(8.3)).sub(.5).mul(smoothstep(60,8,away)).mul(.34)).toVar()
-    const rock=smoothstep(1.15,1.6,steep.add(rough.sub(.5).mul(.55))),bare=smoothstep(.88,.97,rough.sub(.5).mul(.3).add(wind)).mul(.9)
+    // Its layers are turned and bent, or one would see the squares that the noise is made of.
+    const turned=(a:number)=>vec2(p.x.mul(Math.cos(a)).sub(p.y.mul(Math.sin(a))),p.x.mul(Math.sin(a)).add(p.y.mul(Math.cos(a)))),bend=vec2(noiseAt(turned(.4).mul(1.3)),noiseAt(turned(1.9).mul(1.3).add(31))).sub(.5)
+    const rough=noiseAt(turned(.7).mul(.09)).mul(.5).add(noiseAt(turned(1.2).add(bend).mul(.43)).mul(.3)).add(noiseAt(turned(2.2).add(bend.mul(.9)).mul(2.1)).mul(.2)).add(noiseAt(turned(.3).add(bend.mul(.5)).mul(7.3)).sub(.5).mul(smoothstep(60,8,away)).mul(.2)).toVar()
+    // The ground shows in the troughs between the ridges first.
+    const rock=smoothstep(...CLIFF,steep.add(rough.sub(.5).mul(.55))),bare=smoothstep(.86,.97,rough.sub(.5).mul(.5).add(wind).sub(here.sub(.06).mul(smoothstep(160,20,away)).mul(1.1))).mul(.9)
+    const lie=mix(lies,look.xy,rock.max(.3)).add(lumps),slope=(top?mix(top,lie,smoothstep(40,90,away)):lie).add(bump.mul(paved.oneMinus()).mul(even.mul(-.85).add(1))).toVar()
     const stone=mix(vec3(.105,.1,.098),vec3(.21,.2,.19),noiseAt(p.mul(1.7)).mul(.6).add(noiseAt(p.mul(11)).mul(.4))),heath=mix(vec3(.12,.095,.065),stone,noiseAt(p.mul(.7)))
     // Far away the woods are a colour of the ground, and hardly any where the trees themselves stand.
     const speck=mix(noiseAt(p.mul(.19)),float(.5),smoothstep(300,1500,away)),forest=woods.sub(.13).max(0).mul(within(closeBy(p)).select(float(.4),float(1.8))).mul(smoothstep(120,900,away)).mul(speck.mul(.9).add(.55)).clamp(0,.86)

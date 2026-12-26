@@ -3,7 +3,7 @@
 // public/fell-fine.bin what a computer adds to that, and they load when one goes there. In the game x = E - 474800 and z = 7434900 - N in
 // EPSG:25833, and y is 400 m less than the real height.
 
-import {CELL,EDGE,PACKED,PLOUGHED,RIM,fell,type Land} from './fellData.js'
+import {CELL,CLIFF,EDGE,EVEN,PACKED,PLOUGHED,RIM,fell,spline,type Land} from './fellData.js'
 import {phone} from '../page/phone.js'
 export * from './fellData.js'
 
@@ -48,9 +48,10 @@ function shaped(x:number,z:number){
 }
 /** The bare ground's height on the fell, without its snow. fellLand.ts draws the same. */
 export const fellHeight=(x:number,z:number)=>land?surveyed(x,z)+shaped(x,z):0
+// Splines through the posts 16 m apart too, or one would see their squares where the wind bares the ground.
 const cell=(from:ArrayLike<number>,x:number,z:number)=>{
-  const u=Math.min(EDGE-1.001,Math.max(0,((x-fell.x)/CELL+RIM)/4)),v=Math.min(EDGE-1.001,Math.max(0,((z-fell.z)/CELL+RIM)/4)),i=Math.floor(u),j=Math.floor(v),k=j*EDGE+i
-  return (from[k]*(1-u+i)+from[k+1]*(u-i))*(1-v+j)+(from[k+EDGE]*(1-u+i)+from[k+EDGE+1]*(u-i))*(v-j)
+  const u=Math.min(EDGE-2.001,Math.max(1,((x-fell.x)/CELL+RIM)/4)),v=Math.min(EDGE-2.001,Math.max(1,((z-fell.z)/CELL+RIM)/4)),i=Math.floor(u),j=Math.floor(v),[a,b,c,d]=spline(u-i)
+  return spline(v-j).reduce((sum,w,n)=>{const k=(j+n-1)*EDGE+i;return sum+w*(from[k-1]*a+from[k]*b+from[k+1]*c+from[k+2]*d)},0)
 }
 /** How bare the wind blows a place on the fell: 0 in the woods and gullies, about .5 on the open walls and 1 on the tops, where the snow is thin and hard. */
 export const fellWind=(x:number,z:number)=>land?cell(land.wind,x,z):0
@@ -70,8 +71,9 @@ function metres(from:Uint8Array|undefined,{x:west,z:north,w,h}:typeof PACKED,ste
 export const fellRoad=(x:number,z:number)=>metres(land?.roads,PLOUGHED,1,x,z)
 /** The same for the groomed trails and pistes and the trodden yards. */
 export const fellPacked=(x:number,z:number)=>metres(land?.packed,PACKED,2,x,z)
-/** How deep the snow lies there, in metres: over two and a half in the woods and gullies, about one and a half on the open walls, a crust on the windy tops and where it is groomed or trodden, and none on cliffs, from some 50 degrees on, and on ploughed ground. fellLand.ts draws the same. */
+/** How deep the snow lies there, in metres: over two and a half in the woods and gullies, about one and a half on the open walls, a crust on the windy tops and where it is groomed or trodden, and none on cliffs, from some 55 degrees on, and on ploughed ground. It evens out what is smaller than EVEN metres: up to four or five lie in a hollow or below a ledge, and less on a hump. fellLand.ts shows the same cliffs. */
 export function fellSnow(x:number,z:number){
-  const steep=Math.hypot(surveyed(x+2,z)-surveyed(x-2,z),surveyed(x,z+2)-surveyed(x,z-2))/4,loose=ramp(fellPacked(x,z),0,3)
-  return ((2.6-2.3*fellWind(x,z))*loose+.15*(1-loose))*(1-ramp(steep,1.15,1.6))*ramp(fellRoad(x,z),0,1.6)
+  const e=surveyed(x+EVEN,z),w=surveyed(x-EVEN,z),n=surveyed(x,z-EVEN),s=surveyed(x,z+EVEN),r=EVEN/2,steep=Math.hypot(e-w,s-n)/(2*EVEN),wind=fellWind(x,z),packed=ramp(fellPacked(x,z),0,3)
+  const lies=1-ramp(steep,...CLIFF),all=2.6-2.3*wind,hollow=(e+w+n+s+surveyed(x+r,z+r)+surveyed(x-r,z+r)+surveyed(x+r,z-r)+surveyed(x-r,z-r))/8-surveyed(x,z)
+  return Math.max(0,(all+Math.min(2.5,Math.max(-.8*all,hollow))*(1-wind/2))*lies*packed+.15*(1-packed))*ramp(fellRoad(x,z),0,1.6)
 }

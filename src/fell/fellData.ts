@@ -7,6 +7,10 @@ export const fell={x:4440,z:17440,w:5120,h:5120}
 export const fellStart={x:6650,z:21070,angle:.2}
 // Posts CELL metres apart for this land and RIM more posts on each side, and ones ten times that for 41 km round it. The wind and the woods have a cell to four posts. A computer has the heights near by on posts half as far apart.
 export const CELL=4,RIM=32,NEAR=1345,EDGE=337,WIDE=1024,FAR={x:-13460,z:-460}
+/** The snow evens out what is smaller than EVEN metres, and holds less and less on slopes that rise so many metres for each metre along, until none is left. */
+export const EVEN=6,CLIFF=[1.3,1.75] as const
+/** The shares of the four posts round a place that lies `s`, 0 to 1, between the middle two, in a cubic B-spline. */
+export const spline=(s:number)=>{const r=1-s,a=r*r*r/6,d=s*s*s/6,b=2/3-s*s*(2-s)/2;return [a,b,1-a-b-d,d] as const}
 // The snow that is groomed or trodden, on posts 2 m apart that count its edge the same way.
 export const PACKED={x:fell.x,z:fell.z,w:2561,h:2561}
 /** The land's data: how many metres apart the posts of `near` are and how many there are to a side, the coefficients of cubic B-splines for its height, near by and far away, how bare the wind blows it and its tree cover in steps of 4 %, for the shaders the slopes, the wind and the woods as half floats, how far the ploughed ground is, as PLOUGHED has it, and the lines at every 20 m of height: x and z in turn, a line's end marked by NaN twice. */

@@ -1,4 +1,4 @@
-import {CELL,EDGE,NEAR,PACKED,PLOUGHED,RIM,WIDE,fell,fellRoads,fellYards,type Land} from './fellData.js'
+import {CELL,EDGE,NEAR,PACKED,PLOUGHED,RIM,WIDE,fell,fellRoads,fellYards,spline,type Land} from './fellData.js'
 
 // Unpacks the fell's land away from the page's thread, which would stop for it. public/fell.bin is gzipped: the heights near by and far
 // away, each the step from what its neighbours to the west and north foretell, low bytes first and then the high ones, and the tree cover
@@ -83,15 +83,20 @@ async function unpack({fine,base,tracks,pistes,yards}:Snow){
     const over=coarse[k]-local[k]+(coarse[k]-broad[k])*.25,open=smoothstep(over,-5,1),top=smoothstep(coarse[k]+over*12,560,760)
     wind[k]=(.5*open+.5*top*(.72+.28*smoothstep(swept[k],.44,.58)))*(1-smoothstep(nearWoods[k],2,10))
   }
-  const between=(from:ArrayLike<number>,u:number,v:number)=>{
-    const i=Math.min(EDGE-2,Math.floor(u)),j=Math.min(EDGE-2,Math.floor(v)),s=u-i,t=v-j,k=j*EDGE+i
-    return (from[k]*(1-s)+from[k+1]*s)*(1-t)+(from[k+EDGE]*(1-s)+from[k+EDGE+1]*s)*t
+  // From the posts 16 m apart to the near ones, along rows and then down columns, as `cell` in fell.ts.
+  const weights=Array.from({length:step},(_,n)=>spline(n/step))
+  const spread=(from:ArrayLike<number>)=>{
+    const rows=new Float32Array(side*EDGE),out=new Float32Array(side*side),taps=(i:number)=>{const k=Math.min(EDGE-3,Math.max(1,Math.floor(i/step)));return [k,weights[Math.min(step-1,Math.max(0,i-k*step))]] as const}
+    for(let i=0;i<side;i++){const [k,[a,b,c,d]]=taps(i);for(let j=0;j<EDGE;j++){const o=j*EDGE+k;rows[j*side+i]=from[o-1]*a+from[o]*b+from[o+1]*c+from[o+2]*d}}
+    for(let j=0;j<side;j++){const [k,[a,b,c,d]]=taps(j);for(let i=0,o=k*side;i<side;i++,o++)out[j*side+i]=rows[o-side]*a+rows[o]*b+rows[o+side]*c+rows[o+2*side]*d}
+    return out
   }
+  const winds=spread(wind),covers=spread(nearWoods)
   // What the shaders read: the slope towards the east and the south, the wind and the woods, 0 to 1.
   const nearLook=new Uint16Array(4*side*side),wideLook=new Uint16Array(4*WIDE*WIDE)
   for(let j=0,k=0;j<side;j++)for(let i=0;i<side;i++,k++){
     const [dx,dz]=slopes(near,side,cell,k,j)
-    nearLook[4*k]=half(dx);nearLook[4*k+1]=half(dz);nearLook[4*k+2]=half(between(wind,i/step,j/step));nearLook[4*k+3]=half(between(nearWoods,i/step,j/step)*.04)
+    nearLook[4*k]=half(dx);nearLook[4*k+1]=half(dz);nearLook[4*k+2]=half(winds[k]);nearLook[4*k+3]=half(covers[k]*.04)
   }
   for(let j=0,k=0;j<WIDE;j++)for(let i=0;i<WIDE;i++,k++){
     const [dx,dz]=slopes(wide,WIDE,10*CELL,k,j),woods=wideWoods[k]*.1

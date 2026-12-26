@@ -164,14 +164,15 @@ function deepAt(x:number,z:number,of:'deep'|'pile'='deep'){
 }
 // Of the usual amount, all that there is now.
 const allAt=(x:number,z:number)=>deepAt(x,z)+(heaped.value&&!upland(z)?deepAt(x,z,'pile')*heaped.value:0)
-const LOOSE=.35
-/** How many metres of the snow on the river's ice the wind has packed so hard that all goes on top of them. Only what lies on that is loose. */
+const LOOSE=.35,FELL_LOOSE=.42
+/** How many metres of the snow on the river's ice, or of the fell's old snow, are packed so hard that all goes on top of them. Only what lies on that is loose. */
 export function crust(x:number,z:number,y?:number){
-  if(!heaped.value||!snow.value||upland(z)||onDeck(x,z,y))return 0
-  const all=Math.max(0,deepAt(x,z,'pile'))*heaped.value*scale(z)
-  return all-LOOSE*(1-Math.exp(-all/LOOSE))
+  const high=upland(z)
+  if(!snow.value||!high&&(!heaped.value||onDeck(x,z,y)))return 0
+  const all=Math.max(0,high?deepAt(x,z):deepAt(x,z,'pile')*heaped.value)*scale(z),loose=high?FELL_LOOSE:LOOSE
+  return all-loose*(1-Math.exp(-all/loose))
 }
-/** The ground, or the drifts on the river's ice: what carries a vehicle under the loose snow. */
+/** The ground, or the drifts on the river's ice and the fell's old snow: what carries a vehicle under the loose snow. */
 export const firmAt=(x:number,z:number,y?:number)=>groundHeight(x,z,y)+crust(x,z,y)
 /** Forgets how the snow lies, for when the map changes under it. */
 export const thaw=()=>tiles.clear()

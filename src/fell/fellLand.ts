@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,float,floor,fract,int,ivec2,log2,mix,positionGeometry,positionWorld,renderGroup,smoothstep,texture,textureLoad,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
-import {CELL,CLIFF,EVEN,FAR,PACKED,PLOUGHED,RIM,WIDE,fell,fellHeight,type Land} from './fell.js'
+import {CELL,CLIFF,EVEN,FAR,PACKED,PLOUGHED,RIM,SHELTER,WIDE,fell,fellHeight,type Land} from './fell.js'
 import {graphics} from '../render/graphics.js'
 import {release} from '../page/phone.js'
 import {white} from '../weather/season.js'
@@ -90,8 +90,8 @@ export function addFellLand(scene:T.Object3D,land:Land,snow:Pick<ReturnType<type
 
   // What one sees of the ground, for the land and for the deep snow near the camera alike: its color and its slope, which is `top` near by if that is given.
   function surface(top?:T.Node<'vec2'>){
-    const p=positionWorld.xz,look=lookAt(p).toVar(),away=positionWorld.sub(cameraPosition).length(),wind=look.z,woods=look.w
-    const lies=broad(p,away).toVar(),steep=lies.length()
+    const p=positionWorld.xz,look=lookAt(p).toVar(),away=positionWorld.sub(cameraPosition).length(),woods=look.w
+    const lies=broad(p,away).toVar(),steep=lies.length(),wind=look.z.mul(smoothstep(SHELTER[0],SHELTER[1],steep).mul(SHELTER[2]).oneMinus())
     // Wind-packed snow lies in ripples and ridges along the wind, and soft snow in low, round heaps.
     const crest=(q:T.Node<'vec2'>)=>noiseAt(q).mul(2).sub(1).abs().oneMinus().pow(2)
     const ridges=(q:T.Node<'vec2'>)=>crest(q.mul(vec2(.17,.8))).mul(noiseAt(q.mul(.06)).mul(.11).add(.02)).add(crest(q.mul(vec2(.9,3.4)).add(9)).mul(.035)),heaps=(q:T.Node<'vec2'>)=>noiseAt(q.mul(.16)).mul(.34)

@@ -11,6 +11,7 @@ import { gust, wind } from '../weather/weather.js'
 import { relief } from '../weather/wetness.js'
 import type { Vehicle } from '../rides/driving.js'
 import type { Contact } from './trails.js'
+import { dugIn } from '../rides/sledding.js'
 
 const ramp = T.MathUtils.smoothstep
 
@@ -119,11 +120,15 @@ export function createSnowFx(scene: T.Scene) {
     for (let n = some(85 * deep * ramp(speed, 7, 20)); n--;)
       fling((rand() - .5) * ride.box.w * 1.5, .25 + rand() * .3, -nose, speed * (.62 + rand() * .25), 1.5 + rand() * 2.2, (rand() - .5) * 1.6, .4 + rand() * .4, .65, .34, .45)
     // The wall of snow on the outside of a carve or a slide.
-    const lean = v.lean || v.slip * way * 1.5, carve = Math.min(1, Math.abs(lean)) * quick, out = -Math.sign(lean)
+    // One that benches into a slope or rides on an edge throws it off that side, over itself and down the hill.
+    const dug = sled ? dugIn(v) : 0, lean = v.lean + dug * 1.2 || v.slip * way * 1.5, carve = Math.min(1, Math.abs(lean)) * Math.max(quick, Math.min(.4, Math.abs(dug)) * ramp(speed, 1, 5)), out = -Math.sign(lean)
     for (let n = some(270 * deep * carve); n--;) {
       const up = rand()
       fling(out * ride.box.w * .75, .05, -.9 + rand() * 2.1, speed * (.3 + rand() * .3), 1 + carve * 4.4 * up, out * (1.4 + carve * 4.2 * (.4 + rand() * .6)), .7 + up * .6, .8, .78, .6 + rand() * .4)
     }
+    // There it also rolls in over the bonnet, low, and falls off the uphill ski.
+    for (let n = some(150 * deep * Math.min(1, Math.abs(dug) * 1.6) * ramp(speed, 1, 6)); n--;)
+      fling(-out * ride.box.w * (.2 + rand()), .15 + rand() * .3, -nose * (.4 + rand() * .55), speed * (.55 + rand() * .25), .6 + rand() * 1.5, out * (.5 + rand() * 2), .45 + rand() * .35, .5, .7, .75 + rand() * .25)
   }
 
   return {

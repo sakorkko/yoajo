@@ -94,8 +94,8 @@ export function advance(v:Vehicle,dt:number,oldAngle:number,{left,sink,rise,fall
   }else{
     if(v.airborne)v.dip=Math.min(.14,Math.abs(v.vy)*.018)
     // Follow the rise, limiting the kick from a single step up a kerb.
-    // The snow that wheels climb gives way too much to throw them up.
-    v.vy=v.airborne?0:Math.min((left&&!v.ride.skis?bare+carried-p.y:floor-p.y)/dt,v.vy+60*dt)
+    // The snow that wheels climb gives way too much to throw them up, and so does what a sled on the pro way floats up in.
+    v.vy=v.airborne?0:Math.min((left&&(!v.ride.skis||v.loose)?bare+carried-p.y:floor-p.y)/dt,v.vy+60*dt)
     v.airborne=false
     p.y=floor
   }

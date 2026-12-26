@@ -33,9 +33,11 @@ export type Build={power:number,torque:number,turn:number}
 // how long it has flown with the rider's weight thrown and whether it came down on its back,
 // the rider's thumb on the throttle, the side and the end that they last threw their weight on, how long it has hung at the back, 0 to 1,
 // how much deeper than it settles by itself the tail hangs, and how far its nose is still coming round as it is rocked.
+// `cut` is how much flatter it lies than the slope it crosses, in radians, since it has cut itself a bench in the loose snow: all of its balance, its hold and the way its nose falls off go by what is left of the slope then.
+// `edge` is how far it is rolled over onto the edge it carves on, to the right, in radians.
 // `laid` is whether it has felt the slope it was put on, `gain` how hard it speeds up in g, `bites` how far the track has dug in under a rider who does not lean forward on a climb, 0 to 1, and
 // `rearing` and `tipping` how fast its nose and its uphill side come up.
-const fresh={laid:false,gain:0,bites:0,rearing:0,tipping:0,dig:0,firm:0,way:0,up:0,side:0,tumble:0,flown:0,over:false,hole:0,clear:0,thumb:0,swung:0,tipped:0,since:0,rear:0,pit:0,round:0}
+const fresh={laid:false,cut:0,edge:0,gain:0,bites:0,rearing:0,tipping:0,dig:0,firm:0,way:0,up:0,side:0,tumble:0,flown:0,over:false,hole:0,clear:0,thumb:0,swung:0,tipped:0,since:0,rear:0,pit:0,round:0}
 const felt={...fresh}
 /** Forgets how the last sled lay, for one that is put somewhere else, and how `clear` of snow that is. */
 export const lift=(clear=0)=>{Object.assign(felt,fresh,{clear})}
@@ -60,13 +62,20 @@ function slopes({pos:p,angle}:Vehicle){
 }
 // It sinks as if no more than DEEP metres of loose snow lay there, and at the most HOLD metres below the untouched snow, however often it goes there.
 // On the pro way it can dig itself down to PIT.
-const DEEP=.9,HOLD=.6,PIT=1
+// At speed a sled on the pro way goes on top, and more than FLOATS metres hold it back no more than those do.
+const DEEP=.9,HOLD=.6,PIT=1,FLOATS=1
 const firm=({full}:ReturnType<typeof snowAhead>,pro?:Loose)=>pro?Math.max(.08*full,full-PIT*sledTune.deep):Math.max(.2*full,full-HOLD)
 /** Shakes or stamps some of the snow that a stuck sled hangs on down under its track. `share` is how much of a whole one it is. */
 export function ease(share=1){const much=share*sledTune.free;felt.clear=Math.min(1,felt.clear+.3*much);felt.hole-=.28*felt.pit*much}
 /** Turns a sled that stands by hand. Its tail comes out of its hole onto other snow. */
 export function heave(v:Pick<Vehicle,'angle'>,turn:number){v.angle+=turn;felt.hole*=Math.exp(-1.6*Math.abs(turn)*sledTune.free)}
 const cosOf=(...rises:number[])=>1/Math.hypot(1,...rises)
+
+/** How much deeper its right side lies in the snow than along the slope, in metres for each metre across: beside a slope it benches into and on the edge it carves on, less than 0 for the left one. */
+export function dugIn({pos:{x,y,z},angle,roll,tip}:Pick<Vehicle,'pos'|'angle'|'roll'|'tip'>){
+  const c=Math.cos(angle)/2,s=Math.sin(angle)/2,deep=firmAt(x+c,z+s,y)-firmAt(x-c,z-s,y)-Math.tan(clamp(roll-tip,-1.2,1.2))
+  return Math.abs(deep)<.06?0:clamp(deep,-1,1)
+}
 
 // How far a sled turned by `a` must come up for its end or edge, `reach` metres from the middle, and what stands on it not to go through the snow.
 const rises=(a:number,reach:number)=>Math.max(0,reach*Math.abs(Math.sin(a)),.8*reach*Math.abs(Math.sin(a))-.95*Math.cos(a))
@@ -92,7 +101,7 @@ const weightOf=({weight,clutch,shift}:Input)=>weight??Number(clutch)-Number(shif
 // Let go, it comes upright again, on round if it is past halfway.
 function soar(v:Vehicle,dt:number,input:Input){
   const {gas,brake,hand,steer,shift,open=1,press=1}=input
-  if(v.loose)v.heft=damp(v.heft,weightOf(input),7,dt)
+  if(v.loose){v.heft=damp(v.heft,weightOf(input),7,dt);felt.cut=felt.edge=0}
   const {pos:p,angle}=v,[up,side]=slopes(v),falling=v.vy,going=Math.max(8,Math.abs(v.speed))
   const near=falling<0?1-smoothstep(p.y-firmAt(p.x,p.z,p.y),.5,5):0
   const aim=lerp(Math.atan(falling/going)*.6,Math.atan(up),near)
@@ -117,7 +126,7 @@ function soar(v:Vehicle,dt:number,input:Input){
   const askew=Math.max(0,Math.abs(wrapAngle(v.pitch-Math.atan(rise)))-.35)
   felt.over=askew>.9
   if(felt.over&&v.loose&&Math.hypot(rise,across)>.5){topple(v,rise,across,felt.tumble,0,new Vector3(0,MIDDLE,0));return step}
-  v.speed=way*Math.max(0,Math.abs(v.speed*level+falling*rise*level)-Math.max(0,blow-(6+5*soft))*.35)*(1-Math.min(.5,askew)-.4*smoothstep(askew,.6,1.1))
+  v.speed=way*Math.max(0,Math.abs(v.speed*level+falling*rise*level)-Math.max(0,blow-(6+5*soft+(v.loose?6*smoothstep(snow.powder,.6,1.1):0)))*.35)*(1-Math.min(.5,askew)-.4*smoothstep(askew,.6,1.1))
   v.dip=Math.min(.16,blow*.018*(1-.6*soft))
   felt.up=rise;felt.dig=.4*soft;felt.hole=0
   // Hard ground throws it back up.
@@ -136,6 +145,21 @@ function topple(v:Vehicle,up:number,side:number,rears:number,rolls:number,on:Vec
   const x=v.speed*Math.cos(v.slip)*cosOf(up),y=-v.speed*Math.sin(v.slip)*cosOf(side),s=Math.sin(v.angle),c=Math.cos(v.angle),position=v.pos.clone()
   poise({position},v)
   fall(v,position,new Vector3(x*s+y*c,x*up+y*side,y*s-x*c),rears,rolls,on)
+}
+
+// Crossing a slope in deep loose snow the uphill ski and edge cut in, until the sled lies all but level on a bench of its own: most of the way by itself, all of it
+// with the rider hung out uphill, and not at all with them downhill. It takes some way for that, and enough snow. At a crawl a very steep slope gives way under it, and at some 45 degrees any does.
+// On that it rolls onto the edge that the rider leans to, on level ground and past level into a hill, up to EDGE radians, or OVER with Shift or Ctrl at a gentle speed. There it carves.
+// CUTS is how much deeper its middle goes for each metre per metre that it lies aslant to the slope, so that the far ski comes out of the snow, and PLOWS how much deeper it wallows in more than a metre of it until it is quick.
+const CUTS=.4,PLOWS=.3,DOWNS=.42,EDGE=.4,OVER=.95
+function cutIn(dt:number,lean:number,speed:number,snow:number){
+  const slope=Math.atan(felt.side),rise=Math.abs(felt.side),uphill=lean*Math.sign(slope),moves=smoothstep(speed,.5,4),holds=smoothstep(snow,.3,.85)
+  const want=slope*clamp(.6+(uphill>0?.8:1)*uphill,0,1)*holds*(1-smoothstep(rise,.84,1.02))*(1-smoothstep(rise,.6,.8)*(1-moves))
+  felt.cut=damp(felt.cut,want,Math.abs(want)>Math.abs(felt.cut)?4.5*moves:4,dt)
+  felt.cut=slope>0?clamp(felt.cut,0,slope):clamp(felt.cut,slope,0)
+  // The slope falls away under who turns down it, so it need not roll for that.
+  const much=Math.abs(lean),far=lerp(EDGE*much/.6,OVER*(1-.4*smoothstep(speed,8,18)),smoothstep(much,.62,.95))
+  felt.edge=damp(felt.edge,Math.sign(lean)*far*holds*smoothstep(speed,1,4.5)*(uphill<0?1-smoothstep(rise,.1,.5):1),5,dt)
 }
 
 /** Advances a snowmobile, as rides.ts' `Ride.step`. */
@@ -164,7 +188,9 @@ export function carve(v:Vehicle,dt:number,input:Input){
   const lay=Math.atan(felt.up)
   felt.up=damp(felt.up,up,14,dt);felt.side=damp(felt.side,side,14,dt)
   // From some 27 degrees on a slope is sheer: there the sled can go over, and the rider's place on it counts.
-  const sheer=pro?smoothstep(felt.up,.48,.62):0,across=pro?smoothstep(Math.abs(felt.side),.38,.47):0,place=best(felt.up),{nose,tip}=v
+  const sheer=pro?smoothstep(felt.up,.48,.62):0,place=best(felt.up),{nose,tip}=v
+  // Whoever has their weight just there on a steep climb rides on top of the deep snow more than in it.
+  const poised=build.power**2*sheer*smoothstep(fore,.4*place,place)*(1-smoothstep(fore,place+.1,place+.4))*(1-smoothstep(felt.up,.9,1.05))
   const weighs=G*cosOf(felt.up,felt.side)
   // How far the skis hang light on a climb: weight forward holds them down, and left at the back it lets the nose rise more and more.
   const light=pro?smoothstep(felt.up,.15,.6)*(1-Math.min(1,fore/place)+1.4*felt.rear)*Number(gas&&!hand):0
@@ -188,7 +214,7 @@ export function carve(v:Vehicle,dt:number,input:Input){
   const pit=felt.pit=pro?Math.max(0,felt.hole-trod-settles):0,hung=smoothstep(pit,.05,.24)*(1-.85*felt.clear)
 
   // The engine's torque and power against the hold of the track, which spins with what is left.
-  const grip=pro?lerp(pro.fast,pro.slow,slow)*(1+.22*back*slow)*(1-.34*Math.min(1.8,light))*(1-(.36*Math.min(1,powder/1.1)+.3*clamp(v.spin/12,0,1))*deep*slow*(1-free))*(1+.6*free*slow*deep)*(1-(drive<0?.45:.74)*hung)*(1+sheer*(.18*(1-smoothstep(felt.up,.8,1.05))*smoothstep(fore,.4*place,place)-.75*Math.max(0,fore-place)))*(1-.35*smoothstep(nose,.1,.8)):1-.4*felt.dig*deep*smoothstep(powder,.4,1.1)
+  const grip=pro?lerp(pro.fast,pro.slow,slow)*(1+.22*back*slow)*(1-.34*Math.min(1.8,light))*(1-(.36*Math.min(1,powder/1.1)+.3*clamp(v.spin/12,0,1))*deep*slow*(1-free))*(1+.6*free*slow*deep)*(1-(drive<0?.45:.74)*hung)*(1+sheer*((.18*(1-smoothstep(felt.up,.8,1.05))+.17*poised)*smoothstep(fore,.4*place,place)-.75*Math.max(0,fore-place)))*(1-.35*smoothstep(nose,.1,.8)):1-.4*felt.dig*deep*smoothstep(powder,.4,1.1)
   const hold=weighs*ground.pull*grip,strength=230*build.power*power/weight*(pro?.power??1)*thumb
   let push=0
   if(drive>0){
@@ -227,8 +253,8 @@ export function carve(v:Vehicle,dt:number,input:Input){
     felt.clear=clamp(felt.clear-dt*(.06+.1*speed+(drive>0?12*slow*smoothstep(thumb,.7,.82):0)),0,1)
     felt.dig=Math.min(1,pit/.3)
   }
-  const wading=((pro?6*settles:10*sink)+Math.min(1.1,.25+.7*powder)*(1.2+.15*speed)+(pro?0:3*slow*smoothstep(powder,.8,1.4)))*(1-.65*felt.firm)*(x<0?.5:1)*(1-.3*v.lift)*(1-.75*free)*deep
-    +pit*(drive<0?5:12)*(1-.85*free)+fore*deep*(1-light)*(.5+.13*speed)*(1-smoothstep(felt.up,.1,.3))
+  const wading=((pro?6*settles:10*sink)+Math.min(1.1,.25+.7*(pro?lerp(Math.min(FLOATS,powder),powder,slow):powder))*(1.2+.15*speed)+(pro?0:3*slow*smoothstep(powder,.8,1.4)))*(1-.65*felt.firm)*(x<0?.5:1)*(1-.3*v.lift)*(1-.75*free)*(1-.32*poised)*deep
+    +(.55*Math.abs(felt.cut*v.lean)+.8*felt.edge**2)*speed+pit*(drive<0?5:12)*(1-.85*free)+fore*deep*(1-light)*(.5+.13*speed)*(1-smoothstep(felt.up,.1,.3))
   const braking=hand||brake&&x>.1
   const drag=ground.roll+speed*speed*ground.air+wading+(drive||x<0?0:.9)+Math.max(0,-x-6)*1.5+(braking?hold*(hand?.75:.9*press):0)
   const was=x
@@ -253,29 +279,36 @@ export function carve(v:Vehicle,dt:number,input:Input){
   v.lean=damp(v.lean,steer*(thrown?1:.6),(thrown?6:5)*build.turn,dt)
   // Shift without steering pulls the skis up, or on the pro way Ctrl.
   v.lift=damp(v.lift,(pro?clutch&&!shift:shift)&&drive>0?smoothstep(x,.5,6/snap)*(1-Math.min(1,Math.abs(v.steer)*1.4))*(1-sheer):0,6*snap,dt)
-  const steep=Math.abs(felt.side),uphill=v.lean*Math.sign(felt.side),leaned=Math.abs(v.lean)
+  const uphill=v.lean*Math.sign(felt.side),leaned=Math.abs(v.lean)
+  // Its own old track holds it as well, whose bottom is as level as it left it.
+  if(pro)cutIn(dt,v.lean,speed,Math.max(powder,snow.left>.2?.75*snow.full:0))
+  const bank=pro?Math.tan(Math.atan(felt.side)-felt.cut):felt.side,steep=Math.abs(bank),across=smoothstep(steep,.38,.47),aslant=pro?Math.atan(felt.side)-felt.cut-felt.edge:0,into=CUTS*Math.min(1.2,Math.abs(felt.side-Math.tan(aslant)))+PLOWS*smoothstep(powder,.95,1.3)/(1+(speed/7)**2)
   const spinning=clamp(v.spin/16,0,1)*(1-.7*deep)
   const edge=weighs*ground.edge*sledTune.slide*(1+.35*Math.max(0,leaned-.6)*(1+deep))*(hand?.42:1)*(1-.3*spinning)
     *(1-clamp((steep-(pro?.2:.3))*(pro?1.5:1.1)*(1-uphill),0,.6))
+  // The wall of the bench holds it besides, so that it carves round on the slope and hardly slides.
+  // Too steep and too slow, or with the weight at the back, the tail washes out downhill first.
+  const wash=smoothstep(Math.abs(felt.side),.6,.9)*clamp(.5*slow+.7*back-.5*fore,0,1)
+  const cuts=Math.min(.7,Math.max(0,(felt.cut+felt.edge)*Math.sign(v.lean))),wall=(1+2.4*cuts)*(1-.8*wash)
 
   // The skis turn it by the weight on them. Power takes that off them on hard ground, and a lifted throttle puts it back.
   const skis=build.turn*sledTune.bite*(1-.65*v.lift)*(1+.3*fore)*(1-.5*clamp(felt.up,0,.7)*Number(drive>0))*(drive>0?1-.2*(1-deep):1.08)*(1-.8*smoothstep(nose,.05,.4))
   const tight=lerp(.33,lerp(.26,.42,smoothstep(leaned,.55,.95)),deep)
-  const most=Math.min(Math.abs(x)*tight,v.ride.pivot,edge*(hand?2.6:kind==='ice'?1.45:1.04)/Math.max(1,speed))*skis
+  const most=Math.min(Math.abs(x)*tight,pro?lerp(v.ride.pivot,1.45,smoothstep(Math.abs(felt.edge),EDGE,OVER)):v.ride.pivot,Math.min(edge*(hand?2.6:kind==='ice'?1.45:1.04)*(1+cuts*3*leaned),cuts?Math.max(.6*edge,edge*wall-G*Math.abs(felt.side)*clamp(2*uphill,0,1)):Infinity)/Math.max(1,speed))*skis
   // A slide opens only so far under the keys, and closes by itself once they are let go.
-  const into=v.steer*v.slip*Math.sign(x)>0?1-smoothstep(Math.abs(v.slip),.5,.95):1
+  const opens=v.steer*v.slip*Math.sign(x)>0?1-smoothstep(Math.abs(v.slip),.5,.95):1
   // The spinning track pulls the nose round when it stands, so that one can turn out of a hole or down a slope.
-  let yaw=v.steer*(Math.sign(x)*most*into+(drive>0?.55*slow*slow*clamp(v.spin/8,0,1)*(1-.6*hung):0))
+  let yaw=v.steer*(Math.sign(x)*most*opens+(drive>0?.55*slow*slow*clamp(v.spin/8,0,1)*(1-.6*hung):0))
   // Standing, the rider can pull the skis round.
   if(pro&&thrown&&!drive&&!hand&&speed<1)heave(v,v.steer*.4*dt)
   if(x>2)yaw-=clamp(v.slip,-.6,.6)*(1-Math.min(1,Math.abs(v.steer)))*1.6
   // Across a slope the nose falls off downhill unless the rider leans the other way.
-  yaw-=felt.side*(pro?.6:.42)*smoothstep(Math.abs(x),1,7)*(1-clamp(uphill*1.5,0,1))*(1-.8*smoothstep(Math.abs(tip),.02,.25))
+  yaw-=bank*(pro?.6:.42)*smoothstep(Math.abs(x),1,7)*(1-clamp(uphill*1.5,0,1))*(1-.8*smoothstep(Math.abs(tip),.02,.25))
   v.angle+=yaw*dt
   if(pro){
     // Over the downhill edge, unless the rider hangs out uphill. A turn up the hill throws it outwards, down the hill.
-    const hill=Math.sign(tip||felt.side),off=Math.abs(tip),a=Math.atan(felt.side)*hill+off,out=clamp(yaw*x*hill/G,-.1,.6)*.4
-    felt.tipping=(felt.tipping+G/ROLLS*(1.2*HIGH*(Math.sin(a)+out*Math.cos(off))-(HALF+.5*Math.max(.2*v.lean*hill,v.lean*hill)+.2*slow+1-across)*Math.cos(a))*dt)*Math.exp(-dt)
+    const hill=Math.sign(tip||felt.side),off=Math.abs(tip),a=Math.atan(bank)*hill+off,out=clamp(yaw*x*hill/G,-lerp(.1,DOWNS,smoothstep(powder,.3,.85)),.6)*.4
+    felt.tipping=(felt.tipping+G/ROLLS*(1.2*HIGH*(Math.sin(a)+out*Math.cos(off))-(HALF+.5*Math.max((.2+2.2*smoothstep(leaned,.62,.95)*smoothstep(Math.abs(felt.side),.58,.75))*v.lean*hill,v.lean*hill)+.2*slow+1-across)*Math.cos(a))*dt)*Math.exp(-dt)
     const over=off+felt.tipping*dt
     if(over<=0)felt.tipping=0
     v.tip=Math.max(0,over)*hill
@@ -286,7 +319,7 @@ export function carve(v:Vehicle,dt:number,input:Input){
   // The turn moves the heading, not the course.
   const turned=yaw*dt,cx=x*Math.cos(turned)+y*Math.sin(turned)
   y=y*Math.cos(turned)-x*Math.sin(turned);x=cx
-  y+=(fall+clamp(-y*Math.min(ground.catches*(hand?.4:1),1/dt)-fall,-edge,edge))*dt
+  y+=(fall+clamp(-y*Math.min(ground.catches*(hand?.4:1),1/dt)-fall,-edge*wall,edge*wall))*dt
 
   if(hand){const keep=Math.max(0,1-drag*dt/(Math.hypot(x,y)||1));x*=keep;y*=keep}
 
@@ -305,16 +338,16 @@ export function carve(v:Vehicle,dt:number,input:Input){
   felt.over&&=Math.abs(left)>.2
   v.pitch=wrapAngle(lies+damp(left,0,felt.over?4:12,dt)+v.nose)
   // While the bars rock it in its pit, the whole sled rolls over.
-  v.roll=damp(v.roll-tip,Math.atan(felt.side)-.2*v.steer*slow*Math.min(1,Math.max(5*pit,free)),12,dt)+v.tip
+  v.roll=damp(v.roll-tip,(pro?aslant:Math.atan(bank))-.2*v.steer*slow*Math.min(1,Math.max(5*pit,free)),12,dt)+v.tip
   felt.tumble=0
   const level=cosOf(felt.up*Math.cos(v.slip)-felt.side*Math.sin(v.slip))
-  const step=advance(v,dt,angle,{left:snow.left,sink,rise:1.6+.22*speed,firm:firm(snow,pro)},level)
+  const step=advance(v,dt,angle,{left:snow.left,sink:pro?Math.max(sink,Math.min(sink+into,.85*snow.left)):sink,rise:1.6+.22*speed,firm:firm(snow,pro)},level)
   if(v.airborne){
     v.speed*=level
     // The jump goes on from how it stood.
     if(v.nose){v.pos.y+=rises(v.nose,1.25)*cosOf(felt.up);felt.tumble=felt.rearing}
     v.nose=v.tip=felt.rearing=felt.tipping=0
   }else if(Math.atan(felt.up)+v.nose>1.3)topple(v,felt.up,felt.side,felt.rearing,0,new Vector3(0,.05,1.25))
-  else if(Math.abs(Math.atan(felt.side)+v.tip)>1.15){const hill=Math.sign(v.tip);topple(v,felt.up,felt.side,0,felt.tipping*hill,new Vector3(-.42*hill,.1,0))}
+  else if(Math.abs(Math.atan(bank)+v.tip)>1.15){const hill=Math.sign(v.tip);topple(v,felt.up,felt.side,0,felt.tipping*hill,new Vector3(-.42*hill,.1,0))}
   return step
 }

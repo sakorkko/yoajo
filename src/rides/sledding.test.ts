@@ -283,8 +283,10 @@ test('pro: in the air Shift drops the nose and Ctrl lifts it, and on a sidehill 
   const jump=(input:Partial<Input>)=>{halt('skidoo',USUAL);land.edge=-v.pos.z+5;v.speed=20;run(3,input,()=>v.airborne);run(.5,input);return v.pitch}
   expect(jump({clutch:true})).toBeGreaterThan(jump({shift:true})+.3)
   const across=(input:Partial<Input>)=>{halt('skidoo',USUAL,25);v.angle=Math.PI/2;v.speed=11;const z=v.pos.z;go(1.5,()=>({gas:true,...input}));return z-v.pos.z}
-  expect(across({})).toBeLessThan(-.8);expect(across({steer:-1,shift:true})).toBeGreaterThan(across({steer:-1}))
-  expect(across({steer:-1,clutch:true})).toBeGreaterThan(0)
+  expect(across({})).toBeLessThan(-.8)
+  // Steered uphill it lies past level, and with the rider's weight on it well onto its side.
+  expect(across({steer:-1})).toBeGreaterThan(0);const {roll}=v
+  for(const weight of [{shift:true},{clutch:true}]){expect(across({steer:-1,...weight})).toBeGreaterThan(0);expect(v.roll).toBeGreaterThan(roll+.15)}
 })
 test('a wrecked sled only limps, on a road and in deep snow, and no jump is a crash',()=>{
   for(const [depth,way] of [[0,'skidoo'],[1.2,'skidoo'],[1.2,'worksled']] as const){

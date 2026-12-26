@@ -56,7 +56,7 @@ function climb(ride:RideName,degrees:number,rider:Rider,run=90){
   return far
 }
 /** Rides at a slope that is long enough to fall on, from its middle. */
-function on(degrees:number,angle=0,ride:RideName='skidoo'){land.long=400;put(ride,degrees,60,10,angle)}
+function on(degrees:number,angle=0,ride:RideName='skidoo',depth=1){land.long=400;put(ride,degrees,angle?200:60,10,angle,depth)}
 const TOP=205
 
 test('the strong sleds reach the top of 200 m at 35 and 38 degrees with good weight, on keys too, and not with gas alone or the weight at a wrong end',()=>{
@@ -67,7 +67,7 @@ test('the strong sleds reach the top of 200 m at 35 and 38 degrees with good wei
 })
 test('at 45 degrees momentum takes one up a short pitch, a run-up counts, and the work sled gets much less far',()=>{
   for(const ride of ['skidoo','lynx'] as const){const far=climb(ride,45,good);expect(far).toBeGreaterThan(40);expect(far).toBeLessThan(100)}
-  expect(climb('lynx',41,good)).toBeGreaterThan(climb('lynx',41,good,12)*1.15)
+  for(const ride of ['skidoo','lynx'] as const)expect(climb(ride,45,good)).toBeGreaterThan(climb(ride,45,good,12)*1.4)
   expect(climb('worksled',30,good)).toBeLessThan(50)
 })
 test('gas alone lifts the skis and goes over backwards, sooner the steeper it is, from a run or a stall, and not where it is less steep',()=>{
@@ -97,18 +97,50 @@ test('a ledge on a climb kicks the nose up',()=>{
   for(const rider of [lazy,good])expect(most(1,rider)).toBeGreaterThan(most(0,rider)+.08)
   expect(most(1,lazy)).toBeGreaterThan(most(1,good)*1.5)
 })
-test('across a steep slope it tips over down the hill without the rider uphill, and with them there it holds the line',()=>{
-  const across=(degrees:number,input:Partial<Input>)=>{on(degrees,Math.PI/2);go(3,()=>({gas:true,...input}),over);return over()}
-  for(const degrees of [28,33,45])expect(across(degrees,{}),`${degrees}`).toBe(true)
-  // A turn throws it outwards.
-  expect([across(33,{steer:1}),across(45,{steer:-1})]).toEqual([true,true])
-  for(const degrees of [15,22])expect(across(degrees,{}),`${degrees}`).toBe(false)
-  const {y}=(on(33,Math.PI/2),v.pos.clone());go(3,()=>({gas:true,steer:-.5,shift:true}),over)
-  expect(over()).toBe(false);expect(v.pos.y).toBeGreaterThan(y)
+const EAST=Math.PI/2,D=180/Math.PI
+/** Crosses a slope with the hill on its left, and says how it lies after that: a roll of 0 is level, and less than 0 is to the downhill side. */
+const across=(degrees:number,input:Partial<Input>,depth=1,speed=8,seconds=2.5)=>{
+  on(degrees,EAST,'skidoo',depth);v.speed=speed
+  const {y}=v.pos;let jump=0
+  go(.5,()=>({gas:v.speed<speed,...input}),over);let last=v.roll
+  go(seconds-.5,()=>({gas:v.speed<speed,...input}),()=>{jump=Math.max(jump,Math.abs(v.roll-last));last=v.roll;return over()})
+  return {fell:over(),level:v.roll*D,rose:v.pos.y-y,jump:jump*D}
+}
+test('across a slope of deep loose snow it cuts itself a bench: much flatter than the slope by itself, and level or past it steered uphill',()=>{
+  for(const degrees of [25,30,35,40]){
+    const alone=across(degrees,{}),up=across(degrees,{steer:-.35})
+    expect([alone.fell,up.fell],`${degrees}`).toEqual([false,false])
+    expect(alone.level,`${degrees}`).toBeGreaterThan(-.45*degrees);expect(up.level,`${degrees}`).toBeGreaterThan(-8);expect(up.rose).toBeGreaterThan(alone.rose)
+    for(const {jump} of [alone,up])expect(jump).toBeLessThan(1)
+  }
+  // Hard snow has nothing to cut into.
+  expect(across(20,{},.15).level).toBeLessThan(-16)
+})
+test('across a steep slope it still tips over down the hill: on thin snow, with the rider thrown downhill, all but stopped, or where it is too steep',()=>{
+  for(const degrees of [33,38])expect(across(degrees,{},.3,14,4).fell,`${degrees}`).toBe(true)
+  expect(across(38,{steer:1,shift:true},1,14).fell).toBe(true)
+  expect([across(45,{steer:1},1,2).fell,across(45,{steer:-1}).fell]).toEqual([true,true])
+  for(const degrees of [15,22])expect(across(degrees,{},.3,14,4).fell,`${degrees}`).toBe(false)
+  const held=across(33,{steer:-.5,shift:true});expect([held.fell,held.rose>0]).toEqual([false,true])
+})
+test('down a wall, round and up again: one held key and gas turn it within 35 m and lose less than 16 m of height, and nobody falls',()=>{
+  for(const ride of ['skidoo','lynx'] as const)for(const degrees of [25,30,35])for(const speed of [10,15])for(const steer of [-1,1]){
+    on(degrees,Math.PI,ride);v.speed=speed;v.vy=-speed*Math.sin(degrees/D)
+    const {x,y}=v.pos,name=`${ride} ${degrees} ${speed} ${steer}`;let low=y
+    const time=go(8,()=>({gas:true,steer}),()=>{low=Math.min(low,v.pos.y);return over()||Math.cos(v.angle)>.95})
+    expect([over(),time<6],name).toEqual([false,true]);expect(Math.abs(v.pos.x-x),name).toBeLessThan(35);expect(y-low,name).toBeLessThan(16)
+    const turned=v.pos.y;go(1,good,over);expect([over(),v.pos.y>turned],name).toEqual([false,true])
+  }
+})
+test('out of a climb it turns round and down again, with gas and the bars alone',()=>{
+  for(const degrees of [25,30])for(const speed of [6,10]){
+    on(degrees);v.speed=speed;go(.4,good)
+    expect([go(6,()=>({gas:true,steer:1}),()=>over()||v.angle>2.4)<6,over()],`${degrees} ${speed}`).toEqual([true,false])
+  }
 })
 test('a fall is quicker and quicker, stays on the snow, goes farther the steeper it is, and ends on its feet, from where it rides on unhurt',()=>{
-  const fall=(degrees:number,angle:number,rate=120)=>{
-    on(degrees,angle);go(12,lazy,over)
+  const fall=(degrees:number,angle:number,rate=120,rider=lazy,depth=1)=>{
+    on(degrees,angle,'skidoo',depth);go(12,rider,over)
     expect(over()).toBe(true)
     const {y}=v.pos,start=v.pitch,turned=()=>Math.abs(v.pitch-start)
     let still=0,lowest=9,highest=-9,time=0,half=0,last=v.pos.clone(),leap=0,seen=false
@@ -133,7 +165,8 @@ test('a fall is quicker and quicker, stays on the snow, goes farther the steeper
   for(const rate of [120,60,30]){
     const [low,high]=[35,45].map(degrees=>fall(degrees,0,rate))
     expect(low).toBeGreaterThan(1.5);expect(low).toBeLessThan(9);expect(high).toBeGreaterThan(low*2)
-    expect(fall(45,Math.PI/2,rate)).toBeGreaterThan(10);fall(30,Math.PI/2,rate)
+    // Sideways with the rider on the wrong side, or on snow too thin to cut into.
+    expect(fall(45,EAST,rate,()=>({gas:true,steer:1,shift:true}))).toBeGreaterThan(10);fall(30,EAST,rate,lazy,.3)
   }
 })
 test('the button frees a fallen sled at once, wherever it lies',()=>{

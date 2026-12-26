@@ -164,13 +164,15 @@ function deepAt(x:number,z:number,of:'deep'|'pile'='deep'){
 }
 // Of the usual amount, all that there is now.
 const allAt=(x:number,z:number)=>deepAt(x,z)+(heaped.value&&!upland(z)?deepAt(x,z,'pile')*heaped.value:0)
-const LOOSE=.35,FELL_LOOSE=.42
+const LOOSE=.35,FELL_LOOSE=1.5
+// Of the fell's snow all but a little is loose, up to more than a metre on the walls and FELL_LOOSE at the most, however much lies there.
+const feathery=(all:number)=>{const most=.84*all;return most/Math.sqrt(Math.sqrt(1+(most/FELL_LOOSE)**4))}
 /** How many metres of the snow on the river's ice, or of the fell's old snow, are packed so hard that all goes on top of them. Only what lies on that is loose. */
 export function crust(x:number,z:number,y?:number){
   const high=upland(z)
   if(!snow.value||!high&&(!heaped.value||onDeck(x,z,y)))return 0
-  const all=Math.max(0,high?deepAt(x,z):deepAt(x,z,'pile')*heaped.value)*scale(z),loose=high?FELL_LOOSE:LOOSE
-  return all-loose*(1-Math.exp(-all/loose))
+  const all=Math.max(0,high?deepAt(x,z):deepAt(x,z,'pile')*heaped.value)*scale(z)
+  return all-(high?feathery(all):LOOSE*(1-Math.exp(-all/LOOSE)))
 }
 /** The ground, or the drifts on the river's ice and the fell's old snow: what carries a vehicle under the loose snow. */
 export const firmAt=(x:number,z:number,y?:number)=>groundHeight(x,z,y)+crust(x,z,y)
@@ -212,8 +214,8 @@ export function depthAt(x:number,z:number,y?:number){
   return tile?Math.max(0,all-Math.max(0,tile.cells[((b&63)*SIDE+(a&63))*4]-FLAT)/DEEP*scale(z)):all
 }
 /** Presses a strip `width` metres wide from one point to another down to `left` metres of snow, evenly from the `before` metres
- * at its start. It never raises any. `tread` is the pattern it leaves in the bottom, and `along` how many metres of that have gone before. */
-export function press(x0:number,z0:number,x1:number,z1:number,width:number,left:number,tread=SMOOTH,along=0,before=left){
+ * at its start. `aslant` is how much more of it is left for each metre east and south of the strip's middle, as beside a sled that cuts itself a bench in a slope. It never raises any. `tread` is the pattern it leaves in the bottom, and `along` how many metres of that have gone before. */
+export function press(x0:number,z0:number,x1:number,z1:number,width:number,left:number,tread=SMOOTH,along=0,before=left,aslant?:readonly [east:number,south:number]){
   const much=scale(z0)
   if(!much)return
   const r=width/2,wide=Math.max(.05+WALLS,r+WALLS/2)+RIM,dx=x1-x0,dz=z1-z0,l2=dx*dx+dz*dz,l=Math.sqrt(l2),angle=Math.round((Math.atan2(dz,dx)/2/Math.PI+1)*256)&255,turn=angle/128*Math.PI
@@ -221,7 +223,8 @@ export function press(x0:number,z0:number,x1:number,z1:number,width:number,left:
     const x=a*GRAIN,z=b*GRAIN,on=l2?((x-x0)*dx+(z-z0)*dz)/l2:-1,t=Math.max(0,Math.min(1,on))
     const off=Math.hypot(x-x0-t*dx,z-z0-t*dz)
     if(off>wide)continue
-    const down=(allAt(x,z)-(before+(left-before)*t)/much)*DEEP
+    const more=aslant?((x-x0-t*dx)*aslant[0]+(z-z0-t*dz)*aslant[1])*Math.min(1,r/off||1):0
+    const down=(allAt(x,z)-Math.max(.03,before+(left-before)*t+more)/much)*DEEP
     if(down<1)continue
     const tile=cells(a>>6,b>>6),k=((b&63)*SIDE+(a&63))*4,was=tile.cells[k]
     // The deeper it is, the wider the walls slope, round at both ends, and the bottom always has a cell in it, or a track aslant to the cells would have teeth.

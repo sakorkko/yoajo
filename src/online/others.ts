@@ -192,7 +192,7 @@ export function others({car:own,scene,camera,coaches,guests,addBeam,warmUp,ways,
     sprite.scale.set(size*6.4,size,1);sprite.material.opacity=p.seen
     sprite.position.copy(p.pos);sprite.position.y+=v.ride.box.tall+.5+size*.5
     v.pos.copy(p.pos);v.pos.y-=.028
-    Object.assign(v,{angle:pose.angle,speed:pose.speed,lift:pose.lift,airborne:pose.aloft})
+    Object.assign(v,{angle:pose.angle,roll:pose.roll,speed:pose.speed,lift:pose.lift,airborne:pose.aloft})
     // A sled that has gone over says no more than that, and the rest follows from how long it does and stands still.
     v.down=v.ride.sled&&pose.sink>OVER-.1?v.down+dt:0;v.rest=v.down&&Math.abs(pose.speed)<.05?v.rest+dt:0
     if(v.down)about({position:v.pos},pose,-1)

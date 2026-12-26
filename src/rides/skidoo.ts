@@ -11,6 +11,7 @@ import {depthAt,fallen,firmAt} from '../snow/snowpack.js'
 import {groundHeight} from '../map/surfaces.js'
 import {SKI,TRACK,type Contact} from '../snow/trails.js'
 import {noiseAt} from '../weather/weather.js'
+import {dugIn} from './sledding.js'
 import {LOWER,SHIN,THIGH,UPPER,createThrown} from './thrown.js'
 import {wrapAngle} from '../missions/ghost.js'
 
@@ -91,7 +92,7 @@ function pair(group:T.Object3D,name:string){
   return [left,right].map((part,i)=>({part,side:i*2-1,home:part.position.clone()}))
 }
 
-type Posture={bars:T.Object3D,stand:number,lean:number,roll:number,heave:number,heft:number}
+type Posture={bars:T.Object3D,stand:number,lean:number,roll:number,heave:number,heft:number,/** How much it rides on an edge in deep snow, 0 to 1. */edge:number}
 // Poses the rider's limbs, which hang from their joints, so that the hands stay on the grips and the boots on the boards.
 // `grip` is how far out the grips are, and `board` where an ankle is over its running board.
 function createRider(rider:T.Object3D,grip:number,board:T.Vector3){
@@ -105,11 +106,11 @@ function createRider(rider:T.Object3D,grip:number,board:T.Vector3){
     top.position.copy(joint);top.quaternion.copy(a);top.scale.y=stretch
     bottom.position.copy(middle);bottom.quaternion.copy(b);bottom.scale.y=stretch
   }
-  const pose=(v:Vehicle,{bars,stand,lean,roll,heave,heft}:Posture)=>{
+  const pose=(v:Vehicle,{bars,stand,lean,roll,heave,heft,edge}:Posture)=>{
     const off=Math.abs(lean),hang=smoothstep(off,.45,.85),to=Math.sign(lean)
     hips.set(lean*lerp(.1,.33,stand),lerp(.905,1.16,stand)-off*.1+heave*.7,lerp(.26,.3,stand)-v.lift*.14+heft*.3)
     torso.position.copy(hips)
-    torso.rotation.set(-lerp(.3,.68,stand)-v.lift*.15-heft*(heft>0?.12:-.28),-v.steer*.12-lean*.12,roll*.6-lean*.4,'YXZ')
+    torso.rotation.set(-lerp(.3,.68,stand)-v.lift*.15-heft*(heft>0?.12:-.28),-v.steer*.12-lean*.12,lerp(roll*.6-lean*.4,roll*.9-lean*.1,edge),'YXZ')
     head.position.set(0,.5,0).applyEuler(torso.rotation).add(hips)
     // The rider looks where the sled goes, with the head level.
     head.rotation.set(-.06-v.lift*.3,-v.steer*.5-lean*.3,roll*.75-lean*.05,'YXZ')
@@ -120,10 +121,11 @@ function createRider(rider:T.Object3D,grip:number,board:T.Vector3){
       pole.set(side*.9,-.45,.35)
       bend([arms[i].part,forearms[i].part],UPPER,LOWER)
       // In a hard carve the boot of the far side leaves its board and that knee comes over the seat.
-      const over=side===-to?hang:0,foot=feet[i].part
+      // On an edge the near one goes down into the snow beside the sled, and the body stays upright over it.
+      const over=side===-to?hang*(1-.7*edge):0,wades=side===to?smoothstep(edge*off,.35,.9):0,foot=feet[i].part
       joint.set(.095*side,-.02,0).add(hips)
       goal.set(board.x*side,board.y+stand*.012,board.z+stand*.1).lerp(pole.set(to*.06,.93,.6),over)
-      goal.y+=.12*Math.sin(Math.PI*over)
+      goal.x+=.27*wades*side;goal.y+=.12*Math.sin(Math.PI*over)-.3*wades
       foot.position.copy(goal)
       foot.rotation.set(-.12-1.1*over,-side*.12*(1-over),0)
       pole.set(side*.45*(1-over),.2-.7*over,-1)
@@ -178,7 +180,7 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
     return groundHeight(point.x,point.z,v.pos.y)+snow(point.x,point.z,v.pos.y)-middle-(point.y-group.parent!.position.y)
   }
   // `heave` is how far the body has sunk on its springs, `sinking` how fast it does, and `rough` how much the ground has shaken it lately.
-  let heave=0,sinking=0,rough=0,vy=0,dip=0,stand=0,lean=0,heft=0,tilt=0,deep=0,swing=0,ends=[0,0]
+  let heave=0,sinking=0,rough=0,vy=0,dip=0,stand=0,lean=0,heft=0,tilt=0,deep=0,swing=0,dug=0,edge=0,sway=0,seat=0,ends=[0,0]
   const offsets=[0,0]
   function spring(v:Vehicle,dt:number){
     // A landing, which `v.dip` tells of, or a bump under way.
@@ -210,7 +212,9 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
       spring(v,dt)
       deep=damp(deep,v.airborne||v.down?0:smoothstep(loose,.08,.45),6,dt)
       lean=damp(lean,v.lean,9,dt);heft=damp(heft,v.heft,9,dt)
-      tilt=damp(tilt,lean*(.2+.3*deep),10,dt)
+      // On an edge or a bench in deep snow it lies rolled over as `v.roll` says: the rider hangs into the hill and the skis steer against the turn, and it rocks a little as they balance it.
+      dug=damp(dug,v.airborne||v.down?0:dugIn(v),9,dt);edge=deep*smoothstep(Math.abs(dug),.08,.4);sway+=dt*(2.4+.12*speed)
+      tilt=damp(tilt,lean*(.2+.3*deep)*(1-edge)+.05*edge*quick*Math.sin(sway),10,dt)
       // How the sled lies on the ground is on the group's parent. Here it only rears up over the idler and rolls onto one ski as the rider leans.
       const reared=v.lift*.38
       group.rotation.set(reared,0,-tilt)
@@ -221,8 +225,9 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
       // Both skis run on fresh snow while the track lies in what it has pressed down, so only the difference between them counts.
       const under=skis.map(({home})=>[-.45,.45].map(dz=>gap(v,home.x,home.z+dz,lies,depthAt)))
       const level=v.airborne||v.down?0:skis.reduce((sum,{home},i)=>sum+(under[i][0]+under[i][1])/4-gap(v,home.x,home.z,lies,fallen)/2,0)
+      const ski=-v.steer*.42*(1-edge)+clamp(.35*dug,-.2,.2)*edge
       skis.forEach(({part,side,home},i)=>{
-        const o=offsets[i]=damp(offsets[i],clamp((under[i][0]+under[i][1])/2-level,DOWN,UP),28,dt),yaw=-v.steer*.42,leg=legs?.[i]
+        const o=offsets[i]=damp(offsets[i],clamp((under[i][0]+under[i][1])/2-level,DOWN,UP),28,dt),yaw=ski,leg=legs?.[i]
         part.position.set(home.x-(leg?leg.home.z-home.z:0)*Math.sin(yaw),home.y+o,home.z)
         part.rotation.set(damp(part.rotation.x,v.airborne?-.1:clamp((under[i][0]-under[i][1])/.9,-.3,.3)+.05*deep,14,dt),yaw,part.rotation.z,'YXZ')
         if(leg){leg.part.position.y=leg.home.y+o;leg.part.rotation.y=yaw}
@@ -237,15 +242,15 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
         if(rear)rear.scale.y=1-at(1)/.19
         if(springs)springs.scale.y=1-at(.4)/.22
       }
-      bars.rotation.y=-v.steer*.3
+      bars.rotation.y=ski*.75
       const turned=travelled+v.spin*dt*(v.speed<0?-1:1)
       idler.rotation.x-=turned/.1
       roll?.(turned)
       tail.intensity=wreck&&!wreck.lit('r')?0:braking?7:1.4
 
       rider.visible=shown
-      stand=damp(stand,+(v.airborne||rough>.3||deep>.5&&speed>2.5||Math.abs(lean)>.45||Math.abs(heft)>.3||v.loose&&v.sink>.5||v.lift>.3),4.5,dt)
-      if(shown||v.down||thrown.off){pose(v,{bars,stand,lean,roll:tilt,heave,heft});thrown.update(v,dt)}
+      stand=damp(stand,+(v.airborne||rough>.3||deep>.5&&speed>2.5||Math.abs(lean)>.45||edge>.4||Math.abs(heft)>.3||v.loose&&v.sink>.5||v.lift>.3),4.5,dt)
+      if(shown||v.down||thrown.off){pose(v,{bars,stand,lean:clamp(lean+.9*dug*edge,-1,1),roll:tilt-v.roll*edge,heave,heft,edge});thrown.update(v,dt)}
 
       caked.value=winter?clamp(caked.value+dt*(deep*(quick*.16+Math.min(12,v.spin)*.02)-.012-Math.abs(sinking)*.35-(1-deep)*quick*.07),0,1):0
       if(powder){
@@ -284,11 +289,11 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
         }
       }
       if(first){
-        camera.rotateZ(-tilt*.4)
+        camera.rotateZ(-tilt*.4+.8*v.roll*edge)
         // The eyes go where the rider does as the sled rears up or rolls, but the head stays more level.
-        const over=v.down?0:Math.max(smoothstep(Math.max(Math.abs(v.nose),Math.abs(v.tip)),0,.3),v.airborne?0:smoothstep(v.pitch,.7,.95))
-        if(over){
-          const {x,y,z}=group.parent!.localToWorld(point.set(0,height,.4))
+        const over=seat=v.down?0:damp(seat,Math.max(smoothstep(Math.max(Math.abs(v.nose),Math.abs(v.tip)),0,.3),v.airborne?0:Math.max(edge,smoothstep(v.pitch,.35,.65),smoothstep(Math.abs(v.roll),.15,.4))),10,view.dt)
+        if(over>.001){
+          const {x,y,z}=group.parent!.localToWorld(point.set(.2*dug*edge,height,.5))
           camera.position.lerp(point.set(x,Math.max(y,groundHeight(x,z,v.pos.y)+depthAt(x,z,v.pos.y)+.4),z),over)
           camera.rotateX(.5*Math.sin(v.nose));camera.rotateZ(.5*Math.sin(v.tip))
         }

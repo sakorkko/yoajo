@@ -9,6 +9,8 @@ export const fellStart={x:6650,z:21070,angle:.2}
 export const CELL=4,RIM=32,NEAR=1345,EDGE=337,WIDE=1024,FAR={x:-13460,z:-460}
 /** The snow evens out what is smaller than EVEN metres, and holds less and less on slopes that rise so many metres for each metre along, until none is left. */
 export const EVEN=6,CLIFF=[1.3,1.75] as const
+/** From which slope to which one the wind loses its hold on the snow, and how much of it at the most. */
+export const SHELTER=[.3,.6,.65] as const
 /** The shares of the four posts round a place that lies `s`, 0 to 1, between the middle two, in a cubic B-spline. */
 export const spline=(s:number)=>{const r=1-s,a=r*r*r/6,d=s*s*s/6,b=2/3-s*s*(2-s)/2;return [a,b,1-a-b-d,d] as const}
 // The snow that is groomed or trodden, on posts 2 m apart that count its edge the same way.

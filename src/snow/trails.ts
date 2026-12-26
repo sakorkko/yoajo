@@ -6,7 +6,7 @@ import {LUGS,PITCH,SMOOTH,TREAD,fallen,press} from './snowpack.js'
 import {snow,winter} from '../weather/season.js'
 import type {Vehicle} from '../rides/driving.js'
 import type {Ride} from '../rides/rides.js'
-import {ease} from '../rides/sledding.js'
+import {dugIn,ease} from '../rides/sledding.js'
 import {print} from '../rides/tumbling.js'
 import {carOffset,type Walker} from '../people/walking.js'
 
@@ -85,7 +85,9 @@ export function trails(scene:T.Scene){
       if(ride!==v.ride){ride=v.ride;last.length=0}
       const c=Math.cos(v.angle),s=Math.sin(v.angle),p=v.pos,sliding=skid(v,hand)
       // How much snow is left under it, and under its belly, which lies `clear` metres higher.
-      const left=Math.max(.03,p.y-groundHeight(p.x,p.z,p.y)),clear=v.ride.skis?.16:.2
+      const left=Math.max(.03,p.y-groundHeight(p.x,p.z,p.y)),clear=v.ride.skis?.16-.12*clamp((v.sink-.1)/.2):.2
+      // One that lies aslant to the slope cuts deeper on one side: on the other the trench runs out into the snow. In deep snow it is a single groove.
+      const dug=v.ride.skis&&!v.airborne&&!v.down?Math.max(-.8,Math.min(.8,-dugIn(v))):0,lies=[dug*c,dug*s] as const
       // Where a sled that has gone over comes down or stays lying it leaves its print.
       if(v.down){
         if(v.shake||v.rest&&!printed){print(v);printed=v.rest>0}
@@ -94,9 +96,9 @@ export function trails(scene:T.Scene){
       printed=false
       if(contacts.length&&!v.airborne&&fallen(p.x,p.z,p.y)>left+clear){
         const wide=2*Math.max(...contacts.map(([x,,width])=>Math.abs(x)+width/2)),{nose,tail}=v.ride.box,fore=nose-wide/2,aft=tail-wide/2
-        if(belly&&Math.hypot(p.x-belly.x,p.z-belly.z)<8)press(belly.x,belly.z,p.x,p.z,wide,left+clear,SMOOTH,0,belly.left)
+        if(belly&&Math.hypot(p.x-belly.x,p.z-belly.z)<8)press(belly.x,belly.z,p.x,p.z,wide,left+clear,SMOOTH,0,belly.left,lies)
         // Where it is set down or lands, all its length sinks in.
-        else press(p.x-s*aft,p.z+c*aft,p.x+s*fore,p.z-c*fore,wide,left+clear)
+        else press(p.x-s*aft,p.z+c*aft,p.x+s*fore,p.z-c*fore,wide,left+clear,SMOOTH,0,left+clear,lies)
         belly={x:p.x,z:p.z,left:left+clear}
       }else belly=undefined
       last.length=Math.min(last.length,contacts.length+towed.length)
@@ -107,10 +109,11 @@ export function trails(scene:T.Scene){
         const strength=track||(lz>0&&i<contacts.length?sliding*(winter?.5:onGravel(x,z)?.45:cover(x,z,p.y)==='grass'?.55:.85):0)
         const t=last[i],gap=t?Math.hypot(x-t.x,z-t.z):Infinity
         if(track&&fallen(x,z,p.y)>DEEP){
-          if(gap>8)last[i]={x,z,d:0,left}
+          const under=Math.max(.03,left+lx*dug)
+          if(gap>8)last[i]={x,z,d:0,left:under}
           else{
-            press(t!.x,t!.z,x,z,Math.max(.17,width),left,type===TRACK?LUGS:type===TYRE?TREAD:SMOOTH,t!.d,t!.left)
-            if(gap>.05){t!.x=x;t!.z=z;t!.left=left;t!.d=(t!.d+gap)%(PITCH*1000)}
+            press(t!.x,t!.z,x,z,Math.max(.17,width),under,type===TRACK?LUGS:type===TYRE?TREAD:SMOOTH,t!.d,t!.left,lies)
+            if(gap>.05){t!.x=x;t!.z=z;t!.left=under;t!.d=(t!.d+gap)%(PITCH*1000)}
           }
           return
         }

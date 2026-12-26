@@ -22,6 +22,7 @@
 #offer{background:var(--accent)!important;color:var(--ink)}#offer kbd{background:#0002}.touch #offer{padding:0 2rem}
 #trial.contest :is(#share,#trialTime:empty,#trialGates){display:none}#trial.contest #runNote{padding:0}#trial.contest.done button{order:4}
 #trial.contest #retry[hidden]~#quit{grid-column:1/-1}
+.touch #hud:has(#trial.done) #free{display:none}
 #runNote ol{margin:0;padding:0 0 0 2.4rem;text-align:left}#runNote li{padding:.3rem 0;font-size:1.5rem;font-weight:700}#runNote li::marker{color:var(--dim)}#runNote li b{float:right;margin-left:2.4rem;font-variant-numeric:tabular-nums}
 #talk{min-height:8.8rem;max-height:20rem;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:.8rem .6rem!important;border-top:1px solid #ffffff1f;font-size:1.3rem;line-height:1.4;scrollbar-width:thin;user-select:text;-webkit-user-select:text}
 :is(#talk,#chat) li{overflow-wrap:anywhere}

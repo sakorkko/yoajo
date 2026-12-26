@@ -2,10 +2,11 @@ import {createServer} from 'node:http'
 import {WebSocketServer,type WebSocket} from 'ws'
 import {openContest,type Running} from './contests.ts'
 import {serve} from './desk.ts'
+import {hills} from './hills.ts'
 import {CLOSED,LONGEST,RATE,SEATS,VERSION,readAsk,readPose,type Hurt,type Move,type News,type World} from './protocol.ts'
 
 // The server of the online game: all who play it are together, and it passes on what their pages say. It drives nothing, and the
-// world they share is there for as long as somebody is. The race or chase of the moment is in contests.ts. What it keeps, the leaderboards and saves on the move, is behind desk.ts. Node runs this
+// world they share is there for as long as somebody is. The contest of the moment is in contests.ts. What it keeps, the leaderboards and saves on the move, is behind desk.ts. Node runs this
 // file as it is. It takes the port from PORT, from DATA the path of the file it keeps that in, and from ORIGINS the addresses of the pages that may come in, with commas between them.
 const {PORT=8784,ORIGINS}=process.env
 if(!ORIGINS)throw Error('ORIGINS must list the addresses of the game, such as https://example.org')
@@ -24,7 +25,7 @@ type Member={socket:WebSocket,id:number,name:string,plate:string,with:number,key
 const members=new Set<Member>()
 // As whoever came first has it, and then as anybody changes it.
 let world:World|undefined
-// The race or the chase that is open or on, and what keeps its time meanwhile: without one the server does nothing by itself.
+// The race, chase or climb that is open or on, and what keeps its time meanwhile: without one the server does nothing by itself.
 let contest:Running|undefined,ticking:NodeJS.Timeout|undefined
 const clock=()=>Math.round(performance.now())
 
@@ -45,8 +46,9 @@ function heed(changed?:boolean){
 }
 function play(me:Member,move:Move){
   const now=clock(),{id,name,key}=me
-  if(move.is==='race'||move.is==='chase'){
-    if(contest)return
+  if(move.is==='race'||move.is==='chase'||move.is==='climb'){
+    // A newer page may know a hill that this server does not.
+    if(contest||move.is==='climb'&&!hills.some(({slug})=>slug===move.hill))return
     contest=openContest(move,now)
     ticking=setInterval(()=>heed(contest?.tick(clock())),250)
     // Where everybody stands is known before anybody moves.
@@ -55,6 +57,7 @@ function play(me:Member,move:Move){
   }else if(move.is==='in')heed(contest?.join({id,name,key},seated().length,now))
   else if(move.is==='out')heed(contest?.quit(id,now))
   else if(move.is==='gate')heed(contest?.gate(id,move.n,move.time,now))
+  else if(move.is==='high')heed(contest?.high(id,move.high,move.time,move.took,now))
   else heed(contest?.touch(id,move.id,now))
 }
 function drop(member:Member,why:number){leave(member);member.socket.close(why)}
@@ -76,7 +79,7 @@ function hear(me:Member,data:Buffer,binary:boolean){
   const ask=readAsk(data.toString())
   if(!ask){me.left-=1.5*RATE;return}
   if(ask.is==='clock'){if(me.id)say(me,{...ask,now:clock()});return}
-  if(ask.is==='gate'||ask.is==='catch'){if(me.id)play(me,ask);return}
+  if(ask.is==='gate'||ask.is==='catch'||ask.is==='high'){if(me.id)play(me,ask);return}
   // Kept for whoever comes in later.
   if(ask.is==='hurt'){if(me.id){me.blows=ask.blows;tell({...ask,id:me.id},me)};return}
   me.left-=RATE/2

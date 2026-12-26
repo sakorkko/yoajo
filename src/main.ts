@@ -44,7 +44,7 @@ import {quicken} from './render/draws.js'
 import {gather} from './render/queue.js'
 import {createGraphicsScreen} from './ui/graphicsScreen.js'
 import {nearby} from './render/nearby.js'
-import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell} from './fell/fell.js'
+import {fell,fellHeight,fellNames,fellReady,fellSlope,fellPacked,fellRoad,fellSnow,loadFell,onFell,upland} from './fell/fell.js'
 import type {FellLand} from './fell/fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides/rides.js'
 import {poise} from './rides/sledding.js'
@@ -53,6 +53,7 @@ import type {SledName} from './rides/skidoo.js'
 import {traffic} from './traffic/traffic.js'
 import {addPeople} from './people/peopleModel.js'
 import {trials} from './missions/trials.js'
+import {climbs} from './missions/climb.js'
 import {createRunPanel} from './ui/runPanel.js'
 import {errandRuns} from './missions/errandHud.js'
 import {errandProps} from './missions/errandProps.js'
@@ -378,14 +379,26 @@ const eggs=addEggs(scene,models,move)
 // The trials' gates and ghost and the speed cameras' flash come after this: they stay lit by day.
 fadeAll(scene,burning())
 const flashSpeeders=addSpeedCameras(scene,models),hearTrains=trainSound()
-const panel=createRunPanel(),trial=trials(scene,panel,{
+const panel=createRunPanel(),hillClimb=climbs(scene,panel,{
+  async reach(hill){
+    await openFell()
+    if(!winter)toWinter()
+    if(!v.ride.sled){await ensureRide(garageRides.skidoo);lend('skidoo')}
+    cut();wooded(...hill.foot)
+  },
+  giveBack,pose,warmUp,
+}),trial=trials(scene,panel,{
+  climb:hillClimb,
   begin(x,z,reverse){unhook();move(x,z,reverse)},
   pose,toWinter,
   fetch:name=>ensureRide(garageRides[name]),
   lend,giveBack,
   pro:name=>wantsPro(rides[name]),named:name=>rideName(name),
   look(way){
-    if(high)leaveFell()
+    const up=upland(way[0][1])
+    // The fell is there in winter only.
+    if(up&&!winter)return
+    if(up!==high)if(up)turnMap(true);else leaveFell()
     const [xs,zs]=[0,1].map(i=>way.map(p=>p[i])),[x,u,z,w]=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]
     // As wide as what the cards leave free of the map asks for.
     const {x:a,y:b}=middle,wide=(u-x)/(a===.5&&b!==.5?.84:.44),tall=(w-z)/(1.7*Math.min(b,1-b))
@@ -632,7 +645,7 @@ function hand(next:Parked,lent=false){
 }
 // A ride out of the garage. Any but one that an errand lends ends the errand.
 function fromGarage(name:GarageName,lent=false){
-  if(!lent)errand.quit()
+  if(!lent){errand.quit();own=undefined}
   hand(garageRides[name],lent)
 }
 // What the player came to an errand with, while it lends them another, and the view they had if it changes that.
@@ -1274,7 +1287,7 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.fillStyle='white'
     for(const [name,x,z] of high?fellNames:labels)write(name,16,x,z)
   }
-  const way=!(full&&high)&&trial.path(full&&!el('race').hidden)
+  const way=trial.path(full&&!el('race').hidden)
   if(way){
     c.lineJoin=c.lineCap='round'
     c.lineWidth=(full?8:7)/scale;c.strokeStyle='#071423';c.stroke(way)
@@ -1715,7 +1728,7 @@ function render(dt:number){
     if(!posing)stepPolice(dt,out)
   }else if(!dragging)orbit+=dt*.23
   // The garage pauses a replay.
-  if(!posing){trial.update(tuning&&played?0:dt,v,input,camera);company?.contest.update(v,camera)}
+  if(!posing){trial.update(tuning&&played?0:dt,v,input,camera);company?.contest.update(v,camera,dt)}
   const locked=!!trial.target()||errand.busy||!!company?.contest.racing
   if(locked!==trialLocked){trialLocked=locked;photoBtn.disabled=locked}
   const score=still?undefined:scoreDrift(dt,v,!!trial.target()||!!company?.contest.racing||replaying||abduction.dead)
@@ -1904,7 +1917,7 @@ function me(){
 }
 // A host that sleeps while nobody plays holds the first question until it is up, or turns it away.
 async function meet(server:string,tries:number){
-  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online/online.js')).online(server,{car,scene,panel,vehicle:()=>v,pose,toWinter,close:()=>{if(mode.open)mode.show()},camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,blows:()=>model.blows?.()??[],ways:tracks.ways,
+  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online/online.js')).online(server,{car,scene,panel,climb:hillClimb,vehicle:()=>v,pose,toWinter,close:()=>{if(mode.open)mode.show()},camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,blows:()=>model.blows?.()??[],ways:tracks.ways,
     solid:()=>mode.open||walker.active||trial.target()||errand.busy||replaying||arrival.on||abduction.dead||company?.contest.through?undefined:v,playing:()=>!mode.open,setSeason,repicture,film,climbIn,
     goBack(){board(true);mode.show()}})
   else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)

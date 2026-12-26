@@ -66,12 +66,15 @@ export type Player={id:number,name:string,plate:string,with:number}
 export const OFFER=15e3,LINE=5e3,LEAD=1e4,ROUND=18e4,FRESH=3e3,STRAY=8e3
 /** Metres from the start of a chase to the edge of its arena, and the most gates in a course. */
 export const ARENA=600,GATES=128
-/** One in a race or a chase. `gate` is how many gates are behind them, `time` when they passed the last one or were caught, in ms after the start, and `out` that they left. */
-export type Contestant={id:number,name:string,gate:number,time:number,chases:boolean,out:boolean}
-/** A race over a course, by its slug, or a chase round (x, z), of which there is one at a time. It is open to all until LINE before `go`, a time by the server's clock. */
-export type Contest={kind:'race'|'chase',stage:'open'|'on'|'over',go:number,course:string,gates:number,x:number,z:number,players:Contestant[]}
-/** What a page may say of a contest: begin one, join or leave it, the time at which it passed a gate, the first being 0, and whom it caught. */
-export type Move={is:'race',course:string,gates:[number,number][]}|{is:'chase',x:number,z:number}|{is:'in'}|{is:'out'}|{is:'gate',n:number,time:number}|{is:'catch',id:number}
+/** How long all may climb a hill, in ms. */
+export const CLIMB=24e4
+/** One in a contest. `gate` is how many gates are behind them, `time` when they passed the last one or were caught, in ms after the start, and `out` that they left.
+ *  In a climb `high` is how many metres up they got at best, the top is its only gate, and `time` is how long their quickest climb to it took. */
+export type Contestant={id:number,name:string,gate:number,time:number,high:number,chases:boolean,out:boolean}
+/** A race over a course, by its slug, a chase round (x, z), or a climb up a hill, by its slug too, of which there is one at a time. It is open to all until LINE before `go`, a time by the server's clock. */
+export type Contest={kind:'race'|'chase'|'climb',stage:'open'|'on'|'over',go:number,course:string,gates:number,x:number,z:number,players:Contestant[]}
+/** What a page may say of a contest: begin one, join or leave it, the time at which it passed a gate, the first being 0, whom it caught, and how high up a hill it got, when, and for the top how long that climb took, or else 0. */
+export type Move={is:'race',course:string,gates:[number,number][]}|{is:'chase',x:number,z:number}|{is:'in'}|{is:'out'}|{is:'gate',n:number,time:number}|{is:'catch',id:number}|{is:'climb',hill:string}|{is:'high',high:number,time:number,took:number}
 /** What a page asks: to come in, to change some of the world for all, to say something, to be the passenger of the player `with`, or of nobody with 0, all the blows that its car has had since it was whole, and what the server's clock shows. `key` is the page's own secret, by which it gets its place back. */
 export type Ask={is:'hello',name:string,plate:string,key:string,world:World}|{is:'world',world:Partial<World>}|{is:'chat',text:string}|{is:'ride',with:number}|{is:'hurt',blows:Hurt[]}|{is:'clock',t:number}|Move
 /** What the server tells: who is there and which world it is to the one who came in, and to all what changes and what is said. */
@@ -128,21 +131,23 @@ const isTime=(value:unknown):value is number=>isNumber(value,1e13)
 const isSlug=(value:unknown):value is string=>typeof value==='string'&&/^[a-z0-9-]{1,40}$/.test(value)
 const isGate=(value:unknown):value is [number,number]=>Array.isArray(value)&&value.length===2&&value.every(n=>isNumber(n,4e4))
 function readMove(ask:Loose):Move|undefined{
-  const {is,course,gates,x,z,n,time,id}=ask
+  const {is,course,gates,x,z,n,time,id,hill,high,took}=ask
   if(is==='in'||is==='out')return {is}
   if(is==='race'&&isSlug(course)&&Array.isArray(gates)&&gates.length>1&&gates.length<=GATES&&gates.every(isGate))return {is,course,gates}
   if(is==='chase'&&isNumber(x,4e4)&&isNumber(z,4e4))return {is,x,z}
   if(is==='gate'&&isNumber(n,GATES)&&isTime(time))return {is,n,time}
   if(is==='catch'&&isId(id))return {is,id}
+  if(is==='climb'&&isSlug(hill))return {is,hill}
+  if(is==='high'&&isNumber(high,1e4)&&isTime(time)&&isTime(took))return {is,high,time,took}
 }
 function readContest(value:unknown):Contest|undefined{
   if(!isObject(value)||!Array.isArray(value.players))return
-  const {go,course,gates,x,z}=value,kind=(['race','chase'] as const).find(k=>k===value.kind),stage=(['open','on','over'] as const).find(s=>s===value.stage)
+  const {go,course,gates,x,z}=value,kind=(['race','chase','climb'] as const).find(k=>k===value.kind),stage=(['open','on','over'] as const).find(s=>s===value.stage)
   if(!kind||!stage||!isTime(go)||typeof course!=='string'||!isNumber(gates,GATES)||!isNumber(x,4e4)||!isNumber(z,4e4))return
   const players=value.players.map((p:unknown):Contestant|undefined=>{
     const name=isObject(p)&&typeof p.name==='string'&&cleanName(p.name)
     // One whose connection is lost for the moment has the id 0.
-    return isObject(p)&&(p.id===0||isId(p.id))&&name&&isNumber(p.gate,GATES)&&isTime(p.time)?{id:p.id,name,gate:p.gate,time:p.time,chases:p.chases===true,out:p.out===true}:undefined
+    return isObject(p)&&(p.id===0||isId(p.id))&&name&&isNumber(p.gate,GATES)&&isTime(p.time)?{id:p.id,name,gate:p.gate,time:p.time,high:isNumber(p.high,1e4)?p.high:0,chases:p.chases===true,out:p.out===true}:undefined
   }).filter(p=>!!p)
   return {kind,stage,go,course,gates,x,z,players}
 }

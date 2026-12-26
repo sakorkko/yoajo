@@ -6,6 +6,8 @@ import {GHOST_STEP,createGhostMesh,createRecorder,decodeGhost,encodeGhost,format
 import {body as felt} from '../rides/pro.js'
 import {coast,rides,type GarageName,type Input,type RideName} from '../rides/rides.js'
 import {score} from './results.js'
+import {climbRecord,hillName,worth,type Climbs} from './climb.js'
+import {hills} from '../../server/hills.js'
 import {hold,type RunPanel} from '../ui/runPanel.js'
 import {roads} from '../map/roads.js'
 import {paint} from '../render/stage.js'
@@ -77,6 +79,7 @@ type Page={
   toWinter():void
   /** Shows all of a way on the menu's map. */
   look(way:Course['way']):void
+  climb:Climbs
 }
 // Past this many metres a ghost takes a sample less often, so that it fits in the storage.
 const LONG=1e4
@@ -174,7 +177,9 @@ export function trials(scene:T.Scene,panel:RunPanel,page:Page){
   const ghost=createGhostMesh(scene),recorder=createRecorder(),ghostPose:Pose={x:0,y:0,z:0,angle:0}
   const card=createCard(),share=el('share')
   const splitEl=el('trialSplit'),ghostBox=el('ghost').querySelector('input')!
-  let picked=courses.find(({slug})=>slug===localStorage.getItem(PICK))??courses[0],turn=0
+  // The hills to climb are picked in the same list, below the courses.
+  const {climb}=page,choices=[...courses,...hills],wayOf=(c:typeof choices[number])=>'way' in c?c.way:[[...c.foot],[...c.top]] as Course['way']
+  let picked=choices.find(({slug})=>slug===localStorage.getItem(PICK))??courses[0],turn=0
   let ride='',label=()=>'',body:T.Object3D|undefined,active=false,next=0,time=0,done=false,splitUntil=-1,home:{pos:T.Vector3,angle:number}|undefined
   let runSplits:number[]=[],saved:SavedGhost={}
   // A replay drives the player's vehicle along the best run, or the one before it. At the end it rolls to a stop before the player gets it back.
@@ -209,34 +214,45 @@ export function trials(scene:T.Scene,panel:RunPanel,page:Page){
     placeGate(previewGate,next+1)
     panel.box.classList.toggle('finish',next===gates.length-1)
   }
-  // A row for each course: its name, how long it is and what comes along with it, and the time to beat.
-  const list=el('courses'),rows=courses.map(c=>{
+  // A row for each course: its name, how long it is and what comes along with it, and the time to beat. A hill has its height and the player's record.
+  const list=el('courses'),rows=choices.map(c=>{
     const row=document.createElement('label')
     row.innerHTML='<input type="radio" name="course"><span><b></b><small></small></span><i></i>'
     const [input]=row.getElementsByTagName('input')
     input.checked=c===picked
     // A tap on the one that is picked shows it on the map again.
-    input.onclick=()=>{picked=c;localStorage.setItem(PICK,c.slug);menu();page.look(c.way)}
+    input.onclick=()=>{picked=c;localStorage.setItem(PICK,c.slug);menu();page.look(wayOf(c))}
     list.append(row)
     return row
   })
   function menu(){
-    courses.forEach((c,i)=>{
-      const [name,facts,time]=rows[i].querySelectorAll<HTMLElement>('b,small,i'),mine=best(c),own=ride.split('.')[0] as RideName
-      put(name,nameOf(c))
-      const said:[Key,...(string|number)[]][]=[['plain',decimal(c.length/1000,1)+' km']]
-      if(c.laps)said.push(['laps',c.laps])
-      if(c.season&&!winter)said.push(['turnsWinter'])
-      if(ride&&!suits(c,own))said.push(['onLoan',page.named(c.lends)])
+    const own=ride.split('.')[0] as RideName
+    choices.forEach((c,i)=>{
+      const [name,facts,time]=rows[i].querySelectorAll<HTMLElement>('b,small,i'),said:[Key,...(string|number)[]][]=[],course='way' in c
+      put(name,course?nameOf(c):hillName(c))
+      if(course)said.push(['plain',decimal(c.length/1000,1)+' km']);else said.push(['climbing'],['plain',c.rise+' m'])
+      if(course&&c.laps)said.push(['laps',c.laps])
+      if((!course||c.season)&&!winter)said.push(['turnsWinter'])
+      if(ride&&!(course?suits(c,own):rides[own].sled))said.push(['onLoan',page.named(course?c.lends:'skidoo')])
       facts.replaceChildren(...said.map(fact=>{const span=document.createElement('span');put(span,...fact);return span}))
+      if(!course){const record=climbRecord(c);put(time,'plain',record?worth(record):'');return}
+      const mine=best(c)
       time.classList.toggle('par',!mine)
       put(time,mine?'plain':'par',mine?clock(mine):clock(c.par).slice(0,-3))
     })
-    el('replay').hidden=!watchable(picked)
-    el('replayOld').hidden=!watchable(picked,'.old')
-    put(el('replayOld'),'replayOld',clock(best(picked,'.old')))
+    const ran='way' in picked?picked:undefined
+    el('replay').hidden=!ran||!watchable(ran)
+    el('replayOld').hidden=!ran||!watchable(ran,'.old')
+    if(ran)put(el('replayOld'),'replayOld',clock(best(ran,'.old')))
   }
-  async function start(c:Course,again=false,run=''){
+  async function start(c:typeof choices[number],again=false,run=''){
+    if(!('way' in c)){
+      turn++;el('trialStart').setAttribute('aria-busy','true')
+      try{await climb.start(c)}catch(error){console.error(error)}
+      el('trialStart').removeAttribute('aria-busy')
+      return
+    }
+    climb.leave()
     // Trying again keeps a ride that was lent, and another course starts from the player's own.
     if(c!==course)quit()
     panel.take(runner)
@@ -275,25 +291,26 @@ export function trials(scene:T.Scene,panel:RunPanel,page:Page){
   el('replayOld').onclick=()=>start(picked,true,'.old')
   // The season may have changed since.
   document.querySelector('#dock [data-panel=race]')!.addEventListener('click',menu)
-  const paths=new Map<Course,Path2D>()
+  const paths=new Map<typeof choices[number],Path2D>()
   share.onclick=()=>{
     const text=(id:string)=>el(id).textContent!
     copyPicture(card.draw({route:t(nameOf(course)),time:text('trialTime'),result:text('trialBest'),ride:label()}),share.querySelector('span')!)
   }
   return {
     // Best times are kept per ride, so switching rides ends a run.
-    ride(name:string,shown:()=>string,group?:T.Object3D){ride=name;label=shown;body=group;end();menu()},
-    target:()=>active&&!done?gates[next]:undefined,
+    ride(name:string,shown:()=>string,group?:T.Object3D){ride=name;label=shown;body=group;end();if(climb.solo)climb.stop();menu()},
+    target:()=>active&&!done?gates[next]:climb.target,
     /** The way for the maps to draw: that of the course which is driven, or in the menu the one that is picked. */
     path(menu:boolean){
       const c=menu?picked:active&&!done?course:undefined
-      if(c&&!paths.has(c)){const path=new Path2D();for(const [x,z] of c.way)path.lineTo(x,z);paths.set(c,path)}
+      if(c&&!paths.has(c)){const path=new Path2D();for(const [x,z] of wayOf(c))path.lineTo(x,z);paths.set(c,path)}
       return c&&paths.get(c)
     },
     // What the driver holds in a replay, for main.ts to play instead of the keyboard; the drive it makes keeps the engine,
     // tyres and lamps going, and `update` then puts the vehicle where the recording has it.
     keys:():Input|undefined=>active&&replay&&!done?keysAt({samples:saved.samples!,keys:saved.keys,step:saved.step},time):rolling?coast:undefined,
     update(dt:number,v:Vehicle,input:Input,cam?:T.Camera){
+      if(climb.solo)climb.update(dt,v,cam)
       if(!active)return
       // Whoever turns the world to summer has given up the snow.
       if(course.season&&!winter){quit();return}

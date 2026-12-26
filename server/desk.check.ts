@@ -5,6 +5,8 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {after,test} from 'node:test'
+import {climbed} from './boards.ts'
+import {hills} from './hills.ts'
 import {randomCode} from './protocol.ts'
 import {openStore} from './store.ts'
 
@@ -37,6 +39,13 @@ test('a board has the ten best, each player once, and one’s own rank, and outl
   assert.equal((await ask('board',{board})).said.rows.some(({mine}:{mine:boolean})=>mine),false)
   for(const [i,value] of [500,900].entries())await ask('results',{key:keys[i],name:'D',results:[drove(value,'drift.summer')]})
   assert.deepEqual((await ask('board',{board:'drift.summer'})).said.rows.map(({value}:{value:number})=>value),[900,500])
+})
+test('on a hill the top comes before all metres, the quicker first',async()=>{
+  const [{slug,rise}]=hills,board=slug+'.winter',values=[120.5,climbed(rise,95),climbed(rise,60),30]
+  for(const [i,value] of values.entries())assert.deepEqual((await ask('results',{key:keys[i],name:`P${i}`,results:[drove(value,board)]},'7')).said,{taken:[board]})
+  // Fewer metres take nothing away.
+  await ask('results',{key:keys[2],name:'P2',results:[drove(rise,board)]},'7')
+  assert.deepEqual((await ask('board',{board},'7')).said.rows.map(({name}:{name:string})=>name),['P2','P1','P0','P3'])
 })
 test('what nobody can have driven is not taken, nor what is no result at all',async()=>{
   const bad=[drove(5),drove(1e5),drove(100,'moon.winter'),drove(100,'constructor.winter'),drove(105,'drift.winter'),{...drove(100),ride:'rocket'},null,7]

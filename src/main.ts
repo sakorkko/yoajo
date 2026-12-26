@@ -117,6 +117,8 @@ import {crust,fallen,firmAt,lands,snowTop,thaw} from './snow/snowpack.js'
 import {addMist} from './weather/mist.js'
 import {mirrors} from './weather/wetness.js'
 import {createMirror,flat} from './render/mirror.js'
+import {addQuarry,byPond} from './map/quarryModel.js'
+import {WATERLINE} from './map/quarry.js'
 import {createSnowFx} from './snow/snowfx.js'
 import {createRain} from './weather/rain.js'
 import {createSpray} from './rides/spray.js'
@@ -263,6 +265,7 @@ const plants=addPlants(scene,trees,plantArt,floor.under,deepSnow.whole)
 trees.length=0
 await breathe()
 addKuksa(scene,floor.maps.grass_ground)
+addQuarry(scene)
 await breathe()
 addPalju(scene,models)
 await breathe()
@@ -292,14 +295,14 @@ const reflections=createMirror(renderer,scene,camera,sky.sun,(at,up)=>{
   const {x,y,z}=walker.active?walker.pos:v.pos
   camera.getWorldDirection(ahead).setY(0).normalize()
   const eye=camera.position,bridge=deckHeight(x,z,y)!==undefined
-  const river=[0,8,18,30].some(d=>onRiver(eye.x+ahead.x*d,eye.z+ahead.z*d))&&(bridge||cover(eye.x,eye.z)!=='road')
-  const near=groundHeight(x,z,y),far=groundHeight(x+ahead.x*22,z+ahead.z*22,y),level=river?27.04:near+.02
-  const steep=river||Math.abs(far-near)>2.5?0:(far-near)/22,jump=Math.abs(level-mirrorY)>1.5
+  const river=[0,8,18,30].some(d=>onRiver(eye.x+ahead.x*d,eye.z+ahead.z*d))&&(bridge||cover(eye.x,eye.z)!=='road'),pond=byPond(eye.x,eye.z)
+  const near=groundHeight(x,z,y),far=groundHeight(x+ahead.x*22,z+ahead.z*22,y),level=river?27.04:pond?WATERLINE:near+.02
+  const steep=river||pond||Math.abs(far-near)>2.5?0:(far-near)/22,jump=Math.abs(level-mirrorY)>1.5
   mirrorY=jump?level:mirrorY+(level-mirrorY)*.35
   up.copy(slope.lerp(new T.Vector3(-ahead.x*steep,1,-ahead.z*steep).normalize(),jump?1:.08).normalize())
   at.set(x,mirrorY,z)
-  return river
-})
+  return river||pond
+},()=>byPond(camera.position.x,camera.position.z))
 // How far one sees on the fell, in metres.
 const HORIZON=45000
 const picture=createPicture(renderer,scene,camera,reflections)
@@ -1178,7 +1181,7 @@ function fitAtlas(){
 new ResizeObserver(fitAtlas).observe(atlas)
 const help=el('description')
 function unhelp(){help.replaceChildren();delete help.dataset.i18n}
-const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000],['Nelostie',4600,-5070],['Loue',7950,-6800],['Itäpuolentie',7000,-3560],['Nelostie',11300,-7800],['Ossauksentie',15800,-7960],['Löylyvaarantie',60,-3360],['Varejoki',-520,-4400]] as const
+const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000],['Nelostie',4600,-5070],['Loue',7950,-6800],['Itäpuolentie',7000,-3560],['Nelostie',11300,-7800],['Ossauksentie',15800,-7960],['Löylyvaarantie',60,-3360],['Varejoki',-520,-4400],['Kivalontie',11750,9900],['Tikantie',12120,11170],['Tikanmonttu',11812,11462]] as const
 const land=createLand(arrival.under,photo,stripPhoto,redraw)
 // Draws the maps anew with what has loaded since, in the `part` of the land it lies in, once a frame at most.
 let due=0,aimed:{x:number,z:number}|undefined

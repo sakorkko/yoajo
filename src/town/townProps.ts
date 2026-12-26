@@ -17,6 +17,7 @@ import { PIER_X, PIER_YAW, PIER_Z, WATER_Y, pierLamps } from '../map/pier.js'
 import { KMARKET_LOT_X, KMARKET_LOT_Y, KMARKET_LOT_YAW, KMARKET_LOT_Z, kmarketBackLamps } from './kmarketBack.js'
 import { farmLamps, farmProps } from './farm.js'
 import { kuurnaProps } from './kuurna.js'
+import { WATERLINE, pier, quarryProps } from '../map/quarry.js'
 import { signpost } from './signs.js'
 import { rinse } from '../weather/wetness.js'
 import roadside from '../map/roadside.json' with { type: 'json' }
@@ -693,6 +694,15 @@ export async function townProps(scene: THREE.Scene, models: typeof loaded, { str
     yaw = turn
     model(models[prop], 0, 0)
   }
+  chunk = 'quarry'
+  for (const { prop, x, z, yaw: turn } of quarryProps) {
+    origin = new THREE.Vector3(x, groundHeight(x, z), z)
+    yaw = turn
+    model(models[prop], 0, 0)
+  }
+  origin = new THREE.Vector3(pier.x, WATERLINE, pier.z)
+  yaw = pier.yaw
+  model(models['monttu-laituri'], 0, 0)
   for (const [x, z, angle] of shelters) {
     origin = new THREE.Vector3(x, groundHeight(x, z), z)
     yaw = angle

@@ -28,6 +28,7 @@ import {onRailway,railwaySolids} from '../map/railway.js'
 import {groom,onPiste} from '../map/pistes.js'
 import {breathe} from '../page/pace.js'
 import {duckAt,duckSolid,fishermanSolids,seat} from '../secrets/river.js'
+import {inQuarry,quarrySolids,quarryTrees} from '../map/quarry.js'
 import {onPlot,plotCars,plotTrees,plotWalks} from './seitasaari.js'
 import {shovelled} from '../snow/snowpack.js'
 import {at,outlines} from '../map/sideroads.js'
@@ -54,7 +55,7 @@ const overTrack=({x,z,r}:{x:number,z:number,r:number})=>[[0,0],[.7,.7],[.7,-.7],
 export const trees:Tree[]=[]
 // No trunk stands on a road, nor so near a forest track that a car would graze it.
 const onRoad=(x:number,z:number)=>[[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]].some(([a,b])=>onWay(x+a,z+b))
-for(const tree of [...loadTrees().filter(({x,z})=>!onPlot(x,z)),...plotTrees,...stripTrees().filter(({x,z})=>!inYard(x,z)&&!inBelts(x,z)),...farmTrees,...kuurnaTrees()]){
+for(const tree of [...loadTrees().filter(({x,z})=>!onPlot(x,z)),...plotTrees,...stripTrees().filter(({x,z})=>!inYard(x,z)&&!inBelts(x,z)&&!inQuarry(x,z)),...quarryTrees(),...farmTrees,...kuurnaTrees()]){
   const {x,z,h}=tree
   if((h<3||!underPowerLine(x,z))&&!onPiste(x,z)&&!(inside(x,z,-35)&&onRoad(x,z))&&(!inside(x,z)||cover(x,z)!=='solid')&&!overTrack(tree)&&!crowds(x,z,tree.r))trees.push(tree)
   await breathe()
@@ -89,7 +90,7 @@ export const bays=[...parkCars(nearest),islandCar,...plotCars]
 
 await breathe()
 for(const {solid} of guardRails)if(solid)obstacle(...solid)
-for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...crossingPosts,...farmSolids,...kuurnaSolids,...campSolids])obstacle(...solid)
+for(const solid of [...kmarketBackSolids,mastSolid,...crossingSolids,...railwaySolids,...crossingPosts,...farmSolids,...kuurnaSolids,...quarrySolids,...campSolids])obstacle(...solid)
 for(const solid of [...parkingLampSolids,...paljuSolids,...fishermanSolids,duckSolid,...discoSolids,...speedCameraSolids,vanSolid(policeVan),...shelterSolids])obstacle(...solid)
 
 await breathe()

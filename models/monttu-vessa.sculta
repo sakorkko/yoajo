@@ -1,0 +1,8 @@
+# The dry toilet at Tikanmonttu: a guess, since only the municipality's list has it. The door is towards +Y.
+walls = extrude2d([(-0.75,-0.2),(0.75,-0.2),(0.75,2.02),(-0.75,2.3)],-0.65,0.65) | rot(90,0,90) | rot(0,0,180) | mat("boards_stained", color=(0.36,0.25,0.17), roughness=0.93)
+roof = extrude2d([(-1.0,2.35),(1.0,1.97),(1.0,2.03),(-1.0,2.41)],-0.85,0.85) | rot(90,0,90) | rot(0,0,180) | mat("felt_black", color=(0.06,0.062,0.066), roughness=0.92)
+def raw(m) = m | mat("timber_raw", color=(0.50,0.40,0.29), roughness=0.93)
+door = raw(box(0.74,0.05,1.82,at=(0,0.77,0.95)))
+frames = raw(union([box(0.07,0.07,1.95,at=(x,0.78,1.0)) for x in [-0.41,0.41]]+[box(0.89,0.07,0.08,at=(0,0.78,1.93))]))
+handle = tube([(0.28,0.8,0.95),(0.28,0.85,0.95),(0.28,0.85,1.1),(0.28,0.8,1.1)],r=0.012,segs=6) | mat("steel_handle", color=(0.1,0.1,0.11), roughness=0.5, metallic=0.5)
+vent = cyl(0.055,1.5,segs=9,at=(-0.45,-0.86,1.9)) | mat("steel_vent", color=(0.09,0.09,0.1), roughness=0.6)

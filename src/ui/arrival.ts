@@ -15,7 +15,7 @@ const NEAR=[[WIDE,4/fineness,9000,6000],[phone?2048:3072,2,phone?3600:4000,2600]
 // The tiles are grey, brighter and darker than 128 as the ground is against its surroundings, for the satellite photo
 // to colour. They are 2048 m squares: the first and last one in each row from the north.
 export const TILE=2048
-const ROWS=[[3,8],[1,8],[-1,8],[-2,5],[-2,2],[-2,4],[-2,6],[3,6],[4,5],[4,5]],TOP=-5
+const ROWS=[[3,8],[1,8],[-1,8],[-2,5],[-2,2],[-2,4],[-2,6],[3,6],[4,5],[4,5],[5,6]],TOP=-5
 const CLOUDS=[24000,7000,2400]
 const load=async(name:string)=>createImageBitmap(await (await fetch(`./space/${name}.avif`)).blob())
 /** The detail of the i-th square from the west and the j-th from the north, counted from the world's middle, if there is one. */

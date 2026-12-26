@@ -4,8 +4,9 @@ import {nearDitch} from '../map/ditches.js'
 import {drop} from '../map/levels.js'
 import * as T from 'three/webgpu'
 import {abs,attribute,float,int,ivec2,min,mix,positionWorld,smoothstep,normalMap,texture,textureLoad,uv,vec2,vec3,vertexStage} from 'three/tsl'
-import {EDGE,HALF,TOP,across,legAt,legs,photoAt,spot,waters,type Leg} from '../map/strips.js'
+import {EDGE,HALF,TOP,across,legAt,legs,photoAt,quarry,spot,waters,type Leg} from '../map/strips.js'
 import {drop as spend,later} from './nearby.js'
+import {quarried} from '../map/quarryModel.js'
 import {strewn} from '../nature/ruska.js'
 import {frost,frosted,lying,turning,white} from '../weather/season.js'
 import {noiseAt} from '../weather/weather.js'
@@ -282,7 +283,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
     return {color:mix(summery(aerial,mean,vec3(.4,.38,.33),p.xz),mean.mul(verge.greaterThan(1.5).select(vec3(1),vec3(.7,.82,.69))),verge.clamp()),green:smoothstep(.95,1.08,aerial.g.div(aerial.r.max(.001))).mul(paleOf(aerial).oneMinus())}
   }
   const cover=covered(beyond),stripMaterial=new T.MeshStandardNodeMaterial({roughness:1})
-  landMaterial.colorNode=covered(ofTown);stripMaterial.colorNode=cover
+  landMaterial.colorNode=covered(ofTown);stripMaterial.colorNode=quarried(cover)
   // The 5 m grid would cut the stream's waterline into saw teeth and miss the bigger roads' ditches, so cells near those get a 1.25 m
   // grid instead. Where that grid meets a coarse cell it follows the shared edge, so no seam opens.
   const n=4,fine=new Uint8Array(sx*sz)
@@ -362,27 +363,32 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
   // The strips: rows across the road every 5 m with a post every 10 m, closer beside it for its slopes and ditches and all over by water.
   const spread=(gap:number)=>[...new Set([...[4.5,5.5,6.5,7.5,8.5,9.5,11,12.5,14,16,18,22,25,35].flatMap(v=>[-v,v]),...Array.from({length:2*HALF/gap+1},(_,i)=>gap*i-HALF)])].sort((a,b)=>a-b)
   const posts=spread(10),dense=spread(5)
-  // Whether water lies on the tile that starts at `from`.
+  // The quarry's sides are sheer, so its tiles have a post every metre there, and closer ones on the heaps beyond it.
+  const QUARRY=[0,1].flatMap(way=>[0,1].map(k=>(way?Math.max:Math.min)(...quarry.coords.map(p=>p[k])))),quarryOn=(leg:Leg,from:number)=>leg.turned&&from+240>QUARRY[1]&&from<QUARRY[3]+60&&Math.abs(across(leg,QUARRY[1])-QUARRY[0])<HALF
+  const close=[...new Set([...dense,...Array.from({length:123},(_,i)=>i-124),...Array.from({length:75},(_,i)=>2*i-8)])].sort((a,b)=>a-b)
+  // Whether water lies on the tile that starts at `from`, or it is as close for another reason.
   const isWet=(leg:Leg,from:number)=>{
+    if(quarryOn(leg,from))return true
     for(let u=from;u<=Math.min(leg.to,from+240);u+=12)for(let v=-HALF;v<=HALF;v+=12){const [x,z]=spot(leg,u,v);if(waters.some(w=>w.depth(x,z)>-8))return true}
     return false
   }
   function* strip(leg:Leg,from:number){
     // Only the land beyond the town's own ground.
-    const position:number[]=[],photo:number[]=[],index:number[]=[],own:boolean[]=[],end=Math.min(leg.to,from+240),[start,to]=leg.turned?[from,across(leg,end)<EDGE?Math.min(end,TOP):end]:[leg.from===2700?Math.max(EDGE,from):from,end]
+    const position:number[]=[],photo:number[]=[],index:number[]=[],mines:boolean[]=[],end=Math.min(leg.to,from+240),[start,to]=leg.turned?[from,across(leg,end)<EDGE?Math.min(end,TOP):end]:[leg.from===2700?Math.max(EDGE,from):from,end]
     if(to<=start)return []
     const wet=isWet(leg,from)
     yield
     const before=wet&&from>leg.from&&isWet(leg,from-240),after=wet&&isWet(leg,from+240)
     yield
-    const line=wet?dense:posts,step=wet?4:5
-    for(let u=start;;u=Math.min(to,Math.floor(u/step)*step+step)){
+    const own=quarryOn(leg,from),line=own?close:wet?dense:posts
+    const stepAt=(u:number)=>own&&u>=QUARRY[1]-3&&u<QUARRY[3]+2?1:own&&u<QUARRY[3]+130?2:wet?4:5
+    for(let u=start;;u=Math.min(to,Math.floor(u/stepAt(u))*stepAt(u)+stepAt(u))){
       const row=position.length/3
       for(const v of line){
         const [x,w]=spot(leg,u,v),z=x<EDGE?Math.min(w,TOP):w,best=legAt(x,z),at=best.turned?z:x,mine=best===leg||at<=best.from||at>=best.to
         // It starts under the edge of the town's ground, and runs in under the leg that is nearer, unless that one ends before.
         position.push(x,altitude(x,z)-drop.land-(z===TOP||x===EDGE?.4:mine?0:.6),z)
-        photo.push(...photoAt(leg,u,v));own.push(mine)
+        photo.push(...photoAt(leg,u,v));mines.push(mine)
       }
       // Where a tile without the close posts begins, the ground runs straight between those of both, or it would crack.
       if(wet&&(u===start&&!before||u===to&&!after))for(let i=0,a=0;i<line.length;i++){
@@ -392,7 +398,7 @@ export async function ground(scene:T.Scene,photo:HTMLImageElement,landPhoto:HTML
       }
       if(row)for(let i=1;i<line.length;i++){
         const a=row-line.length+i-1,b=row+i-1
-        if(own[a]||own[a+1]||own[b]||own[b+1])index.push(...leg.turned?[a,b,a+1,a+1,b,b+1]:[a,a+1,b,b,a+1,b+1])
+        if(mines[a]||mines[a+1]||mines[b]||mines[b+1])index.push(...leg.turned?[a,b,a+1,a+1,b,b+1]:[a,a+1,b,b,a+1,b+1])
       }
       if(u===to)break
       yield

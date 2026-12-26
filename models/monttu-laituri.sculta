@@ -1,0 +1,15 @@
+# The pier at Tikanmonttu, from photographs: a gangway from the beach, a floating walk with a handrail on its left and a wider head with a ladder.
+# It runs out along +Y from the water's edge; z 0 is the water. quarry.ts has the same outline.
+def wood(m) = m | mat("timber_deck", color=(0.55,0.42,0.27), roughness=0.88)
+def zinc(m) = m | mat("steel_zinc", color=(0.56,0.58,0.60), roughness=0.42, metallic=0.55)
+def black(m) = m | mat("float", color=(0.018,0.019,0.021), roughness=0.5)
+def half(y) = min(1.35,max(0.75,0.75+(y-8.1)*0.55))
+def top(y) = 0.3+0.12*min(1,max(0,y+1)/4)
+planks = wood(union([box(2*half(-1.1+i*0.125),0.114,0.034,at=(0,-1.1+i*0.125,top(-1.1+i*0.125)-0.017)) for i in range(98)]))
+rims = zinc(union([tube([(s*0.71,-1.1,0.22),(s*0.71,3,0.34)],r=0.045,segs=4) for s in [-1,1]]+[box(0.06,5.1,0.12,at=(s*0.7,5.6,0.33)) for s in [-1,1]]+[box(0.06,4.1,0.09,at=(0,1,0.24))]))
+skirts = wood(union([box(0.04,1.95,0.14,at=(s*1.35,10.13,0.33)) for s in [-1,1]]+[box(2.72,0.04,0.14,at=(0,11.1,0.33))]+[tube([(s*0.76,8.05,0.33),(s*1.35,9.2,0.33)],r=0.07,segs=4) for s in [-1,1]]))
+floats = black(union([box(1.3,0.95,0.55,at=(0,y,0.03)) for y in [3.55,5.9]]+[box(2.35,1.7,0.55,at=(0,10.1,0.03))]))
+posts = zinc(union([cyl(0.024,1.06,segs=8,at=(-0.72,3.35+i*1.5,0.87)) for i in range(4)]))
+rail = wood(box(0.07,5.05,0.055,at=(-0.72,5.6,1.42)))
+ladder = zinc(union([tube([(x,10.35,0.42),(x,10.35,0.95),(x,10.5,1.16),(x,10.75,1.2),(x,10.98,1.05),(x,11.16,0.5),(x,11.34,-1.15)],r=0.021,segs=7) for x in [0.27,0.72]]))
+steps = wood(union([box(0.5,0.13,0.035,at=(0.495,11.2+i*0.045,0.12-i*0.29)) for i in range(5)]))

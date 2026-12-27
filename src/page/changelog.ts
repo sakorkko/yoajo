@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-27.2'
+export const latest='2026-12-27.3'
 const updates:Update[]=[
+  {
+    fi:['27.12. Kelkkoihin uusi Pro','Moottorikelkoille on uusi Pro-ajotuntuma, jossa kelkka ja kuljettaja liikkuvat yhtenä kappaleena lumen, rinteen ja painonsiirron mukaan. Sitä viritetään vielä, ja sen saa päälle valikon asetuksista','Entinen Pro on nyt nimeltään Helppo, ja kaikki kelkat alkavat sillä. Vanhat ajat ja haamut ovat tallessa','Kuljettaja myötäilee kelkkaa luontevammin, omat kädet näkyvät kuljettajan silmistä ajettaessa ja kamera seuraa rauhallisemmin syvässä lumessa'],
+    en:['27 Dec: A new Pro for the sleds','The snowmobiles have a new Pro handling, in which sled and rider move as one body with the snow, the slope and your weight. It is still being tuned, and you turn it on in the menu’s settings','The former Pro is now called Easy, and every sled starts on it. Your old times and ghosts are kept','The rider moves more naturally with the sled, you see your own arms when riding from the rider’s eyes, and the camera follows more calmly in deep snow'],
+  },
   {
     fi:['27.12. Korjauksia','Tarinan Jäärata-tehtävässä nuoli näyttää nyt vain tien jäälle ja katoaa siellä. Tehtävä voitetaan keräämällä 4 000 luisupistettä 90 sekunnissa','Kaissaaren pohjoispuolella jokea ei enää katkaise outo maakaistale'],
     en:['27 Dec: Fixes','In the story errand Ice track the arrow now only shows the way to the ice and goes away there. You win by collecting 4,000 drift points in 90 seconds','A strange strip of land no longer cuts the river north of the island Kaissaari'],

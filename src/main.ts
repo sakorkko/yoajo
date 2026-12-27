@@ -834,7 +834,7 @@ scene.add(softbox)
 place(...town.bridge[0] as [number,number])
 await loaded('warming')
 
-let audio:Sound|undefined,radio:ReturnType<typeof createRadio>|undefined,radioLoad:Promise<ReturnType<typeof createRadio>>|undefined,music=false,muted=false,view=0,orbit=.46,zoom=1,zoomTo=1,dragging=false,started=false
+let audio:Sound|undefined,radio:ReturnType<typeof createRadio>|undefined,radioLoad:Promise<ReturnType<typeof createRadio>>|undefined,music=false,muted=false,view=0,orbit=.46,raise=0,rested=Infinity,zoom=1,zoomTo=1,dragging=false,started=false
 let photoMode:ReturnType<typeof createPhoto>|undefined,photoLoad:Promise<ReturnType<typeof createPhoto>>|undefined,trialLocked=false,replaying=false,cleared=false
 const photoBtn=el<HTMLButtonElement>('photo')
 function ensurePhoto(){
@@ -897,7 +897,7 @@ photoBtn.onclick=()=>{mode.show();mode.photo()}
 type Sound=ReturnType<typeof createSamples>
 let audioLoad:Promise<Sound>|undefined
 const ensureAudio=()=>audioLoad??=import('./sound/samples.js').then(m=>audio=m.createSamples())
-let lastMap=-1,lockReleasedAt=0,squat=0,towBack=0,tipped=0,lean=0,rocking=0,rush=0,climb=0
+let lastMap=-1,lockReleasedAt=0,squat=0,towBack=0,tipped=0,lean=0,rocking=0,rush=0,hurry=0
 
 function exitPointerLock(){
   if(document.pointerLockElement===world)document.exitPointerLock()
@@ -1106,7 +1106,7 @@ el('sound').onclick=sound
 const ridden=()=>shotgun.driver?.body?.model??model,facing=()=>viewOf(view,ridden())
 el('camera').onclick=()=>{
   if(bath.on)return
-  zoomTo=1
+  zoomTo=1;raise=0
   if(walker.active&&!shotgun.driver){
     walker.view=(walker.view+1)%2
     walker.pitch=T.MathUtils.clamp(walker.pitch,walker.view?-1.2:-.85,walker.view?1.2:.55)
@@ -1555,7 +1555,7 @@ function turnCamera(dx:number,dy:number,sens:number){
   if(walker.active&&!shotgun.driver){
     walker.yaw+=dx*sens
     walker.pitch=T.MathUtils.clamp(walker.pitch-dy*sens,walker.view?-1.2:-.85,walker.view?1.2:.55)
-  }else orbit+=dx*.008
+  }else{orbit+=dx*.006;raise=T.MathUtils.clamp(raise+dy*.004,-.2,1.1);rested=0}
 }
 const thumbs=coarse?createThumbs({mode,press,vehicle:()=>v,walker,turnCamera}):undefined
 // The pad moves the map under the middle of what the cards leave free, and goes there.
@@ -1743,7 +1743,11 @@ function render(dt:number){
       engine=v.ride.engine(v,input)
       hud(v,engine,dt)
       if(pad.look!==undefined)orbit=T.MathUtils.damp(orbit,pad.look*2.8,8,dt)
-      else if(!dragging&&Math.abs(v.speed)>.1)orbit=T.MathUtils.damp(orbit,0,4,dt)
+      else if(!dragging&&(rested+=dt)>1.5&&Math.abs(v.speed)>.1){
+        // Whoever has turned the camera by hand gets a while to look, and it goes back gently.
+        const pull=2.5*T.MathUtils.smoothstep(rested,1.5,2.5)*T.MathUtils.smoothstep(Math.abs(v.speed),.1,5)
+        orbit=T.MathUtils.damp(wrapAngle(orbit),0,pull,dt);raise=T.MathUtils.damp(raise,0,pull,dt)
+      }
     }
     if(!asleep)herd.update(dt,v,walker.active?walker.pos:undefined,drivers.cars,{camera,horn:doing.honking,quiet:!!trial.target()||errand.busy||!!company?.contest.racing||replaying||!!seat})
     if(!asleep)townspeople.update(dt,v,walker.active?walker.pos:v.pos,walker.active&&!seat?walker.pos:undefined,drivers.cars,police.cars.map(c=>c.v))
@@ -1809,16 +1813,17 @@ function render(dt:number){
     updateFootCamera(walker,camera,dt,zoom)
     camera.clearViewOffset()
   }else if(back&&shown===2)astern(camera,ridden(),filmed)
-  else if(filmed!==v)seat!.model.camera(camera,filmed,{orbit:round,mode:shown,tuning,guest:true,zoom,pitch:back?-filmed.pitch:filmed.pitch,dt})
+  else if(filmed!==v)seat!.model.camera(camera,filmed,{orbit:round,mode:shown,tuning,guest:true,zoom,raise:back?0:raise,pitch:filmed.pitch,dt})
   else{
     // A sled's camera leans with the hill it is on, not with its nose, and through a jump it follows the arc.
-    if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):wrapAngle(v.pitch-v.nose),3.5,dt)
-    model.camera(camera,v,{orbit:round,mode:shown,tuning,pitch:(sled?climb:pitch)*(back?-1:1),dt,back:back?0:towBack,zoom:posing?1:zoom})
+    const rise=!sled?pitch:v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):wrapAngle(v.pitch-v.nose)
+    model.camera(camera,v,{orbit:round,mode:shown,tuning,pitch:rise,dt,back:back?0:towBack,zoom:posing?1:zoom,raise:posing||back?0:raise})
   }
   if(!walker.active||tuning||seat){
     // A dolly zoom under nitrous: the view opens while the camera closes in, so the car's tail keeps its size and the road stretches away.
+    hurry=T.MathUtils.damp(hurry,Math.abs(filmed.speed),2.5,dt)
     rush=T.MathUtils.clamp(rush+(v.boost&&mounted&&!tuning?dt/.8:-dt/1.5),0,1)
-    const lens=(tuning?48:lensOf(shown,camera.aspect,!!filmed.ride.sled))+Math.abs(filmed.speed)*.18,half=(deg:number)=>Math.tan(deg*Math.PI/360)
+    const lens=(tuning?48:lensOf(shown,camera.aspect,!!filmed.ride.sled))+hurry*.18,half=(deg:number)=>Math.tan(deg*Math.PI/360)
     camera.fov=lens+T.MathUtils.smoothstep(rush,0,1)*(shown===3?12:24)
     const ahead=camera.getWorldDirection(new T.Vector3).setY(0).normalize(),tail=Math.max(0,filmed.pos.clone().sub(camera.position).dot(ahead)-2.2)
     camera.position.addScaledVector(ahead,tail*(1-half(lens)/half(camera.fov)))

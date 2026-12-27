@@ -5,6 +5,7 @@ import type {Input} from './rides.js'
 import {depthAt} from '../snow/snowpack.js'
 import {groundHeight} from '../map/surfaces.js'
 import {TYRE,type Contact} from '../snow/trails.js'
+import {wrapAngle} from '../missions/ghost.js'
 
 // The visible half of a player ride. main.ts holds the current one and each frame calls `animate`, then `camera`
 // unless the player walks, and reads `contacts`. To add a ride: describe it in rides.ts, return one of these from a
@@ -22,7 +23,11 @@ export type View={orbit:number,mode:number,tuning:boolean,pitch:number,dt:number
   // How much farther back it stands, for what the vehicle tows.
   back?:number,
   // How far the player has zoomed the two views from behind: over 1 is farther off.
-  zoom?:number}
+  zoom?:number,
+  // How far up they have turned the camera, in radians.
+  raise?:number,
+  // How the land rises to the east and to the south, if not as `pitch` says.
+  land?:readonly [number,number]}
 export type RideModel={
   group:T.Group
   // Whether it has the fourth view, from the driver's eyes.
@@ -64,33 +69,64 @@ export function wheelie(body:T.Object3D,axle:T.Vector3,angle:number){
   body.position.copy(axle).applyQuaternion(body.quaternion).negate().add(axle)
 }
 
-let swing=0
-export function followWheels(v:Vehicle,{orbit,mode,dt}:View){
-  // In a pro spin the slip flips sign as the car passes sideways; its double-angle sine does not jump there.
-  swing=v.pro?T.MathUtils.damp(swing,.45*Math.sin(2*v.slip),8,dt):v.slip*.85
-  return v.angle+orbit-(mode===2?0:swing)
+// What the camera behind a ride remembers: which way it films, the lie of the land, how high it keeps, how far the ride has run ahead of it and how much the land lifts it, most with the speed they change at. And where the ride was.
+const still=()=>({at:0,speed:0}),rig={way:still(),east:still(),south:still(),y:still(),ahead:still(),pace:0,lift:0,last:new T.Vector3(NaN)}
+/** Brings `s` to `to` without a jerk and without passing it, in some `2/quick` seconds. */
+function glide(s:ReturnType<typeof still>,to:number,quick:number,dt:number){
+  const off=s.at-to,by=(s.speed+quick*off)*dt,left=Math.exp(-quick*dt)
+  s.speed=(s.speed-quick*by)*left;s.at=to+(off+by)*left
+}
+/** Which way to film a ride from behind: the way it goes and not where its nose points, so that a slide shows from the side. `quick` is how soon the camera comes round. */
+export function followWheels(v:Vehicle,{orbit,mode,tuning,dt}:View,quick=8.5){
+  const {way}=rig
+  if(mode===2||tuning){way.at=v.angle;way.speed=0;return v.angle+orbit}
+  // Turned right round, it films from behind the nose again, so nothing jumps as a spin goes past half a turn.
+  const to=v.angle-.85*Math.sin(v.slip)*Math.sign(v.speed)*T.MathUtils.smoothstep(Math.abs(v.speed),1,6)
+  way.at=to+wrapAngle(way.at-to)
+  glide(way,to,quick,dt)
+  return way.at+orbit
 }
 /** What a camera `back` metres behind goes by of the player's zoom, never nearer than just behind the ride. */
 export const zoomed=({zoom=1,tuning}:View,{ride:{box}}:Vehicle,back:number)=>tuning?1:Math.max(zoom,Math.min(1,(box.tail+1.4)/back))
-// Films a ground ride from `back` metres behind along `follow`, aiming `look` metres ahead, with bumps in the road eased out.
+/** Films a ground ride from `back` metres behind along `follow`, aiming `look` metres ahead. From behind it glides over what shakes the ride, and tilts with the land and not with each bump. */
 export function chase(camera:T.PerspectiveCamera,v:Vehicle,view:View,follow:number,back:number,height:number,look:number,aim:number){
-  const {pos:p}=v,{tuning,pitch,dt,back:more=0}=view
-  if(back>1&&!tuning){
-    back+=more;height+=more*.42
-    const by=zoomed(view,v,back)
-    back*=by;height=aim+(height-aim)*by
+  const {pos:p}=v,{tuning,pitch,land,dt,back:more=0,raise=0}=view,{clamp,damp,lerp}=T.MathUtils,s=Math.sin(follow),c=Math.cos(follow)
+  const {east,south,y,ahead,last}=rig,[gx,gz]=land??[pitch*Math.sin(v.angle),-pitch*Math.cos(v.angle)],behind=back>1&&!tuning
+  if(!behind||!(last.distanceTo(p)<6)){
+    for(const [to,at] of [[east,gx],[south,gz],[y,p.y],[ahead,0]] as const){to.at=at;to.speed=0}
+    rig.pace=v.speed;rig.lift=0;last.copy(p)
   }
-  const before=camera.position.y,y=p.y+height-pitch*back*.5
-  camera.position.set(p.x-Math.sin(follow)*back,y,p.z+Math.cos(follow)*back)
-  camera.lookAt(p.x+Math.sin(follow)*look,p.y+aim+pitch*look*.5,p.z-Math.cos(follow)*look)
-  if(tuning)return
-  camera.position.y=T.MathUtils.damp(T.MathUtils.clamp(before,y-.5,y+.5),y,18,dt)
+  if(!behind){
+    const before=camera.position.y,high=p.y+height-pitch*back*.5
+    camera.position.set(p.x-s*back,high,p.z+c*back)
+    camera.lookAt(p.x+s*look,p.y+aim+pitch*look*.5,p.z-c*look)
+    if(tuning)return
+    camera.position.y=Math.max(damp(clamp(before,high-.5,high+.5),high,18,dt),groundHeight(camera.position.x,camera.position.z,p.y)+depthAt(camera.position.x,camera.position.z,p.y)+.25)
+    return
+  }
+  glide(east,gx,5,dt);glide(south,gz,5,dt)
+  // It climbs and falls with the ride, but only half of what is over in less than half a second.
+  for(let left=dt;left>0;left-=1/120){
+    const step=Math.min(left,1/120),off=lerp(p.y,last.y,(left-step)/dt)-y.at
+    y.speed+=16*off*step;y.at+=(y.speed+6.4*off)*step
+  }
+  last.copy(p)
+  // The ride runs a little ahead on the gas and comes back on the brakes.
+  rig.pace=damp(rig.pace,v.speed,2.5,dt);glide(ahead,clamp((v.speed-rig.pace)*.1,-.5,.9),6,dt)
+  back+=more;height+=more*.42
+  const by=zoomed(view,v,back),far=back*by+ahead.at,high=(height-aim)*by,reach=Math.hypot(far,high),up=clamp(Math.atan2(high,far)+raise,-.05,1.4)
+  const lean=east.at*s-south.at*c,out=reach*Math.cos(up),base=p.y+.7*Math.tanh((y.at-p.y)/.7)+aim
+  look*=1-Math.min(1,Math.abs(raise)*1.2)
+  const x=p.x-s*out,z=p.z+c*out,at=base+reach*Math.sin(up)-lean*out*.5
   // Never in the hillside, nor behind a crest close by.
-  const {x,z}=camera.position,over=(share:number)=>{
+  const over=(share:number)=>{
     const u=x+(p.x-x)*share,w=z+(p.z-z)*share
-    return groundHeight(u,w,p.y)+depthAt(u,w,p.y)+.75*(1-share)
+    return groundHeight(u,w,p.y)+depthAt(u,w,p.y)+.75*(1-share)-at
   }
-  camera.position.y=Math.max(camera.position.y,...back>1?[over(0),over(.5)]:[over(0)-.5])
+  const need=Math.max(0,over(0),over(.5))
+  rig.lift=damp(rig.lift,need,need>rig.lift?12:2,dt)
+  camera.position.set(x,at+Math.max(rig.lift,over(0)-.45),z)
+  camera.lookAt(p.x+s*look,base+lean*look*.5,p.z-c*look)
 }
 /** The camera of a car `tall` metres higher than the coupe, looking out over the bonnet from `ahead` of its middle in the third mode. */
 export const bonnetOrChase=(tall=0,ahead=1.35):RideModel['camera']=>(camera,v,view)=>{

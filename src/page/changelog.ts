@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-27.6'
+export const latest='2026-12-27.7'
 const updates:Update[]=[
+  {
+    fi:['27.12. Rauhallisempi kamera','Kamera seuraa nyt kulkusuuntaa ja liukuu töyssyjen ja äkkinäisten käännösten yli autoilla ja kelkoilla. Kelkan takana se kääntyy nopeammin, joten näet mihin olet menossa','Hiirellä vetämällä kameran saa myös ylemmäs ja alemmas. Se pysyy hetken paikallaan, ennen kuin palaa rauhassa taakse'],
+    en:['27 Dec: A calmer camera','The camera now follows the way you travel and glides over bumps and sudden turns, for cars and sleds. Behind a sled it comes round sooner, so you see where you are going','Dragging with the mouse now also moves the camera up and down. It stays there for a moment before it goes gently back behind you'],
+  },
   {
     fi:['27.12. Kelkkailijan jalat','Kelkkailijan jalat pysyvät käännöksissä omilla astinlaudoillaan eivätkä enää hypi puolelta toiselle. Jalka käy hangessa vain, kun nojaat pitkään samaan suuntaan'],
     en:['27 Dec: The sled rider’s legs','The rider’s feet stay on their own running boards in turns and no longer jump from side to side. A leg goes out into the snow only when you lean the same way for long'],

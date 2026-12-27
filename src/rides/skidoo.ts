@@ -5,7 +5,7 @@ import {damaged} from './damage.js'
 import {reach,type Reach} from './driver.js'
 import type {Vehicle} from './driving.js'
 import {batchTree,rideMaterial,tinted} from '../render/models.js'
-import {chase,type RideModel} from './rideModel.js'
+import {chase,followWheels,type RideModel} from './rideModel.js'
 import {frost,winter} from '../weather/season.js'
 import {depthAt,fallen,firmAt,snowTop} from '../snow/snowpack.js'
 import {groundHeight} from '../map/surfaces.js'
@@ -229,7 +229,7 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
     return groundHeight(point.x,point.z,v.pos.y)+snow(point.x,point.z,v.pos.y)-middle-(point.y-group.parent!.position.y)
   }
   // `heave` is how far the body has sunk on its springs, `sinking` how fast it does, and `rough` how much the ground has shaken it lately.
-  let heave=0,sinking=0,rough=0,vy=0,dip=0,stand=0,lean=0,heft=0,tilt=0,deep=0,swing=0,dug=0,held=0,leans=0,ends=[0,0]
+  let heave=0,sinking=0,rough=0,vy=0,dip=0,stand=0,lean=0,heft=0,tilt=0,deep=0,dug=0,held=0,leans=0,ends=[0,0]
   const wades=[0,0],floors=[0,0]
   const offsets=[0,0]
   // How the rider's body gives as the sled rises, rolls and speeds up under it, and how fast the sled comes round, rad/s.
@@ -257,8 +257,8 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
   }
   // How much the camera watches a fall from the side, 0 to 1, from which way, and how far that is from where it stands in riding.
   let watch=0,watching=false,looks=0,side=0,aside=0
-  // Behind the sled: how far the camera's heading is behind the sled's, how the land rises before it, and how much it films a ride in deep snow, 0 to 1. And how far round the eyes look, up and to the side.
-  let lags=0,headed=0,rises=0,wild=0,nod=0,rolls=0
+  // Behind the sled: how far downhill the camera stands, how it leans into a bend, and how much it films a ride in deep snow, 0 to 1. And how far round the eyes look, up and to the side.
+  let below=0,banks=0,wild=0,nod=0,rolls=0
   const sits=new T.Vector3(0,1.5,.4),turned=new T.Euler(0,0,0,'YXZ'),plumb=new T.Vector3(0,1,0)
   const spot=new T.Vector3(),eye=new T.Vector3(),gaze=new T.Quaternion(),own=new T.Quaternion()
   /** The way uphill where the sled is, and how steep that is. */
@@ -342,14 +342,11 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
     },
     camera(camera,v,view){
       const {orbit,mode,tuning,dt}=view,first=!tuning&&mode===2,speed=Math.abs(v.speed)
-      // It looks where a sliding sled goes, and comes round behind it as that stops.
-      swing=damp(swing,v.slip*.82*smoothstep(speed,0,6),9,dt)
       // In deep snow it follows like a drone: lower and nearer, slower to come round than the sled, and on a slope from a little downhill.
       const {way,rise}=uphill(v),slow=tuning||v.airborne?0:deep*smoothstep(speed,.5,4)
       wild=damp(wild,slow,2.5,dt)
-      lags=clamp(damp(lags+wrapAngle(v.angle-headed)*wild,0,lerp(9,1.5,wild),dt),-1.25,1.25);headed=v.angle
-      const across=wrapAngle(way-v.angle),below=.5*Math.sin(across)*smoothstep(rise,.15,.5)*wild
-      const a=v.angle+orbit-(first?0:swing+lags-below)
+      below=damp(below,.18*Math.sin(way-v.angle)*smoothstep(rise,.15,.5)*wild,1.5,dt)
+      const a=followWheels(v,view,lerp(8.5,7.5,wild))+(first||tuning?0:below)
       const garage=Math.max(3.1,(innerWidth<551?4.1:6.35)/camera.aspect)
       const back=tuning?garage:(mode===1?7:4.75-.35*wild)+Math.max(0,1-camera.aspect)*3
       const height=tuning?.62+.16*garage:mode===1?3.4-.4*wild:2.17-.45*wild
@@ -361,20 +358,21 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
         watching=true;looks=a-orbit;side=way+(wrapAngle(looks-way)<0?-1.05:1.05)
       }else if(!v.down)watching=false
       watch=damp(watch,+watching,watching?3.2:2.2,dt)
-      if(watching){looks+=wrapAngle(side-looks)*(1-Math.exp(-2.4*dt));aside=wrapAngle(looks+orbit-a)}
+      if(watching){looks+=wrapAngle(side-looks)*(1-Math.exp(-2.4*watch*dt));aside=wrapAngle(looks+orbit-a)}
       else aside=watch<.004?0:damp(aside,0,2.6,dt)
       if(watch<.004)spot.copy(v.pos)
       else for(const k of ['x','y','z'] as const)spot[k]=damp(spot[k],v.pos[k],8,dt)
       if(!first){
         // On the ground it goes by the slope, whatever the nose does.
-        const land=v.airborne||tuning||wild<.05?view.pitch:lerp(view.pitch,Math.atan(rise*Math.cos(way-a)),wild)
-        rises=tuning?land:damp(rises,land,wild>.05?4:30,dt)
-        if(watch<.004){view.pitch=rises;chase(camera,v,view,a,back,height,look,aim)}
+        const flat=lerp(view.pitch,0,tuning||v.airborne?0:wild),hill=v.airborne||tuning?0:lerp(wild,.75,watch)*Math.atan(rise)
+        const land=[lerp(flat,0,watch)*Math.sin(v.angle)+hill*Math.sin(way),-lerp(flat,0,watch)*Math.cos(v.angle)-hill*Math.cos(way)] as const
+        if(watch<.004)chase(camera,v,{...view,land},a,back,height,look,aim)
         else{
           const w=watch
-          chase(camera,{...v,pos:point.copy(v.pos).lerp(spot,w).clone()},{...view,pitch:lerp(rises,.75*rise*Math.cos(a+aside-way),w)},a+aside,lerp(back,(mode?8.6:6.6)+Math.max(0,1-camera.aspect)*3,w),lerp(height,1.9,w),lerp(look,0,w),lerp(aim,.55,w))
+          chase(camera,{...v,pos:point.copy(v.pos).lerp(spot,w).clone()},{...view,land},a+aside,lerp(back,(mode?8.6:6.6)+Math.max(0,1-camera.aspect)*3,w),lerp(height,1.9,w),lerp(look,0,w),lerp(aim,.55,w))
         }
-        if(!tuning)camera.rotateOnWorldAxis(plumb,-clamp(turns*.13,-.16,.16)*wild*(1-watch))
+        banks=damp(banks,clamp(turns*.13,-.16,.16)*wild*(1-watch),3,dt)
+        if(!tuning)camera.rotateOnWorldAxis(plumb,-banks)
       }else{
         // By the rider's eyes, which stay nearer to the horizon than the sled: a good third of its roll and half of its rise.
         const {x,y,z}=v.pos,arc=clamp(view.pitch,-.7,.7)

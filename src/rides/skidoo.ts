@@ -108,8 +108,8 @@ function springy(quick:number,loss:number,most:number){
 type Posture={bars:T.Object3D,/** How much they stand, lean to the right and throw their weight back. */stand:number,lean:number,heft:number,
   /** How the sled lies against the horizon, with what the model adds. */roll:number,pitch:number,
   /** How far the body gives: up, to the right in radians, and forward. */bob:number,sways:number,surge:number,
-  /** How far they are out in the snow on the side they lean to, 0 to 1, and how high that lies there. */wade:number,floor:number,
-  /** Which way they look, to the right, and whether one sees by their eyes. */look:number,within:boolean,dt:number}
+  /** How far each leg is out in the snow, 0 to 1, the left one first, and how high that lies there. */wades:number[],floors:number[],
+  /** Which way they look, to the right, and whether one sees by their eyes. */look:number,within:boolean}
 // How far the arms and the legs reach.
 const ARM=UPPER+LOWER-.01,LEG=THIGH+SHIN-.02
 // Poses the rider's limbs, which hang from their joints, so that the hands stay on the grips and the boots on the boards.
@@ -122,19 +122,18 @@ function createRider(rider:T.Object3D,grip:number,board:T.Vector3){
   for(const part of [torso,head])batchTree(part,{})
   const hips=new T.Vector3(),joint=new T.Vector3(),goal=new T.Vector3(),pole=new T.Vector3(),up=new T.Vector3(),grips=[new T.Vector3(),new T.Vector3()],eyes=new T.Vector3()
   const level=new T.Quaternion(),turn=new T.Quaternion(),euler=new T.Euler()
-  let limb:Reach|undefined,crossed=0,crosses=false,side=1
+  let limb:Reach|undefined
   const bend=(top:T.Object3D,bottom:T.Object3D,upper:number,lower:number)=>{
     limb=reach(joint,goal,pole,upper,lower,limb)
     top.position.copy(joint);top.quaternion.copy(limb.top);top.scale.y=limb.stretch
     bottom.position.copy(limb.middle);bottom.quaternion.copy(limb.bottom);bottom.scale.y=limb.stretch
   }
   const shoulder=(right:number)=>joint.set(.185*right,.4,0).applyQuaternion(torso.quaternion).add(hips)
-  const pose=(v:Vehicle,{bars,stand,lean,heft,roll,pitch,bob,sways,surge,wade,floor,look,within,dt}:Posture)=>{
+  const pose=(v:Vehicle,{bars,stand,lean,heft,roll,pitch,bob,sways,surge,wades,floors,look,within}:Posture)=>{
     // Upside down they go round with the sled.
-    const upright=smoothstep(Math.cos(roll)*Math.cos(pitch),-.4,.25),off=Math.abs(lean),fore=Math.max(0,-heft)
+    const upright=smoothstep(Math.cos(roll)*Math.cos(pitch),-.4,.25),off=Math.abs(lean),fore=Math.max(0,-heft),wade=Math.max(...wades)
     level.setFromEuler(euler.set(-pitch*upright*lerp(.35,.55,stand),0,-roll*upright*lerp(.55,within?.6:.92,stand),'ZXY'))
     up.set(0,1,0).applyQuaternion(level)
-    if(off>.05)side=Math.sign(lean)
     // Beside the seat on the side they lean to, or over it with both feet on the boards.
     hips.set(
       lerp(lean*.1,lerp(up.x*.3,lean*(within?.2:.38),smoothstep(off,.05,.6)),stand)+sways*.25,
@@ -155,33 +154,26 @@ function createRider(rider:T.Object3D,grip:number,board:T.Vector3){
     // The rider looks where the sled goes, with the head as good as level.
     head.quaternion.copy(level).multiply(turn.setFromEuler(euler.set(-.06-v.lift*.3-surge*.3,-look,-lean*.05-sways*.4,'YXZ')))
     eyes.set(0,.67,.04).applyQuaternion(torso.quaternion).add(hips)
-    // Far out the outer foot comes over the seat to the inner board, and it does not stop on the way.
-    crosses=wade>(crosses?.25:.5)
-    crossed=clamp(crossed+(crosses?dt:-dt)*3.2,0,1)
-    const over=smoothstep(crossed,0,1),mid=Math.sin(Math.PI*over)
     for(const i of [0,1]){
-      const right=i*2-1,foot=feet[i].part,inner=right===side,out=inner?wade:0
+      const right=i*2-1,foot=feet[i].part,out=wades[i]
       goal.copy(grips[i]);shoulder(right)
       pole.set(right*.9,-.45,.35).applyQuaternion(level)
       bend(arms[i].part,forearms[i].part,UPPER,LOWER)
       joint.set(.095*right,-.02,0).applyQuaternion(level).add(hips)
       // One foot a little before the other, the more the farther forward they are.
       goal.set(board.x*right,board.y+stand*.012,board.z+stand*(.1-right*.05*clamp(lean*2,-1,1))-(right>0?.16:-.04)*fore*stand)
-      if(!inner&&over){
-        goal.x=lerp(goal.x,board.x*side,over);goal.y+=.62*mid;goal.z+=.22*mid
-      }
-      // The inner leg goes out into the snow, stretched back, as deep as the thigh at the most.
+      // On the low side a leg goes out into the snow, stretched back, as deep as the thigh at the most.
       if(out){
-        pole.copy(up).multiplyScalar(-.74).add(joint);pole.x+=side*.16;pole.z+=.24
-        pole.y=Math.max(pole.y,floor-.5);pole.x=side*Math.max(.52,Math.abs(pole.x))
+        pole.copy(up).multiplyScalar(-.74).add(joint);pole.x+=right*.16;pole.z+=.24
+        pole.y=Math.max(pole.y,floors[i]-.5);pole.x=right*Math.max(.52,Math.abs(pole.x))
         goal.lerp(pole,out)
       }
       // A heel comes up before a leg gets longer than it is.
       const long=goal.distanceTo(joint)
       if(long>LEG)goal.lerp(joint,1-LEG/long)
       foot.position.copy(goal)
-      foot.quaternion.copy(level).slerp(turn.identity(),1-.7*out).multiply(turn.setFromEuler(euler.set(-.12-.5*out-.7*(inner?0:mid),-right*.12,0,'XYZ')))
-      pole.set(right*(.45-.3*out)*(inner?1:1-mid),.2,-1)
+      foot.quaternion.copy(level).slerp(turn.identity(),1-.7*out).multiply(turn.setFromEuler(euler.set(-.12-.5*out,-right*.12,0,'XYZ')))
+      pole.set(right*(.45-.3*out),.2,-1)
       bend(thighs[i].part,shins[i].part,THIGH,SHIN)
     }
   }
@@ -237,7 +229,8 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
     return groundHeight(point.x,point.z,v.pos.y)+snow(point.x,point.z,v.pos.y)-middle-(point.y-group.parent!.position.y)
   }
   // `heave` is how far the body has sunk on its springs, `sinking` how fast it does, and `rough` how much the ground has shaken it lately.
-  let heave=0,sinking=0,rough=0,vy=0,dip=0,stand=0,lean=0,heft=0,tilt=0,deep=0,swing=0,dug=0,wade=0,floor=0,ends=[0,0]
+  let heave=0,sinking=0,rough=0,vy=0,dip=0,stand=0,lean=0,heft=0,tilt=0,deep=0,swing=0,dug=0,held=0,leans=0,ends=[0,0]
+  const wades=[0,0],floors=[0,0]
   const offsets=[0,0]
   // How the rider's body gives as the sled rises, rolls and speeds up under it, and how fast the sled comes round, rad/s.
   const bobs=springy(9,.5,.13),rocks=springy(6.5,.38,.3),surges=springy(6,.55,.22),last={y:0,rise:0,roll:0,speed:0,angle:0}
@@ -324,16 +317,19 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
       for(const part of trunk)part.layers.set(within?1:0)
       const lies=v.roll-tilt,steep=smoothstep(Math.abs(Math.sin(v.roll)),.2,.4)
       stand=damp(stand,+(v.airborne||rough>.3||deep>.5&&speed>2.5||Math.abs(lean)>.45||deep*Math.max(steep,Math.abs(dug))>.3||Math.abs(heft)>.3||(v.loose||v.body)&&v.sink>.5||v.lift>.3),4.5,dt)
-      // Leaning far out over the low side, or over the one that is buried, they put a leg out in the snow.
+      // Whoever leans far out over the low side, or over the one that is buried, puts that leg out in the snow, but only if they stay there: from turn to turn the feet keep to their boards.
       const to=Math.sign(lean),low=Math.max(-to*Math.sin(lies),to*dug)
-      wade=damp(wade,v.airborne?0:deep*smoothstep(Math.abs(lean),.35,.75)*smoothstep(low,.2,.5),7,dt)
+      held=to===leans&&Math.abs(lean)>.35?held+dt:0;leans=to
+      wades.forEach((out,i)=>{
+        const right=i*2-1
+        wades[i]=damp(out,v.airborne||right!==to?0:deep*smoothstep(Math.abs(lean),.35,.75)*smoothstep(low,.2,.5)*smoothstep(held,.8,1.6),6,dt)
+        if(wades[i]<.01)return
+        group.updateWorldMatrix(false,false)
+        group.localToWorld(point.set(right*.85,.3,.5));point.y=snowTop(point.x,point.z,y)
+        floors[i]=damp(floors[i],clamp(group.worldToLocal(point).y,-.6,1),12,dt)
+      })
       if(shown||within||v.down||thrown.off){
-        if(wade>.01){
-          group.updateWorldMatrix(false,false)
-          group.localToWorld(point.set(to*.85,.3,.5));point.y=snowTop(point.x,point.z,y)
-          floor=damp(floor,clamp(group.worldToLocal(point).y,-.6,1),12,dt)
-        }
-        pose(v,{bars,stand,lean,heft,roll:lies,pitch:v.pitch+reared,bob:bob+heave*.9,sways,surge,wade,floor,look:clamp(turns*.45+lean*.2,-.7,.7),within,dt})
+        pose(v,{bars,stand,lean,heft,roll:lies,pitch:v.pitch+reared,bob:bob+heave*.9,sways,surge,wades,floors,look:clamp(turns*.45+lean*.2,-.7,.7),within})
         thrown.update(v,dt)
       }
 

@@ -59,7 +59,7 @@ test('with much snow a sled at full speed is thrown up now and then and never ge
 })
 
 // To be met later: at full speed on the pro way it falls on some of the drifts.
-test.fails('on the pro way it stays on its feet over the drifts at full speed',{timeout:60_000},()=>{
+test('on the pro way it stays on its feet over the drifts at full speed',{timeout:60_000},()=>{
   for(const way of ways.slice(0,5)){const r=ride('skidoo',way,99,false,true);expect(r.far).toBeGreaterThan(430);expect(r.slowest).toBeGreaterThan(.5)}
 })
 

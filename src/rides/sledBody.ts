@@ -10,9 +10,9 @@ import type {Input} from './rides.js'
 import {sledTune} from './sledding.js'
 import {HEAVES,MIDDLE,STANDS} from './tumbling.js'
 
-// A snowmobile on the pro way: one rigid body with its rider as a second mass that moves about on it, held up, held back and pushed only by what
-// touches the snow. Nothing here turns a key into a turn. The keys tell the rider how far to roll the sled, the rider's body and the bars roll it, and
-// the slope of its track, its edges and its skis in the snow bring it round. It rides, slides, jumps, flips and falls by the same steps.
+// A snowmobile on the pro way: one rigid body with its rider as a second mass that moves about on it, held up, held back and pushed by what
+// touches the snow, and held steady by the rider. No key turns it by itself: the keys tell the rider how hard to turn and how far to roll the sled, and
+// the skis, its edges and the slope of its track in the snow bring it round. It rides, slides, jumps, flips and falls by the same steps.
 // There is one at a time, the player's. All is in metres, seconds, kilograms and newtons. In its own axes x is right, y up and z back, from the
 // middle of its underside.
 const {clamp,smoothstep}=MathUtils
@@ -30,20 +30,21 @@ const PITCHES=.5,YAWS=.52,ROLLS=.095
 // thrown aside, how well it holds together, and how well it rubs.
 const FIRM=9500,EVENS=1.3,PLANES=17.5,DENSE=170,HOLDS=900,RUBS=.55
 // How much of what stands in the way it takes to press it down, what packing it costs for each metre a second, how much stronger it holds as a wall,
-// how a ski's keel holds in it, how deep the skis plough at the most, and how many metres of it are loose enough to carve in.
-const RAM=.25,PACKS=.0577,SIDES=1.16,KEEL=2.42,SHALLOW=.533,THIN=.593
+// how a ski's keel holds in it, how deep the skis plough at the most, how many metres of it are loose enough to carve in, and how much of it the lugs throw back, which pushes too.
+const RAM=.25,PACKS=.029,SIDES=1.16,KEEL=2.42,SHALLOW=.533,THIN=.593,THROWS=.0066
 // The track's underside is round like a ski's, which brings a rolled sled round: how far away the middle of that circle is, where along the sled it lies, and where the track ends. On firm ground it lies flat, and the springs press the skis so far below it.
 const ROCKER=3.1,ROCKS=1.44,TAIL=1.2,SPRUNG=.21
-// The belt's own mass, how the turning of it turns the sled in the air, and how fast it runs at the most.
-const BELT=26,WHIRL=5,TOP_SPEED=34
+// The belt's own mass, how the turning of it turns the sled in the air, how fast it runs at the most, and how fast it digs.
+const BELT=26,WHIRL=5,TOP_SPEED=34,DIGS=.0033
 // The rider's skill. How far they mean to roll the sled, laid over or not, and how fast they get there; how late they feel it, how many seconds ahead they reckon from how fast it rolls, the speed below which they lean less, how much of their moving comes from the hips and turns the sled back, and what share of a slope they tip it into the hill as it stops.
-const CARVE=.578,LAID=.867,SLEWS=.953,LATE=.0843,LEADS=.128,SLOWS=10.9,HIPS=.022,TIPS=.8
+const CARVE=.34,LAID=.55,SLEWS=.953,LATE=.0843,LEADS=.128,SLOWS=10.9,HIPS=.022,TIPS=.8
 // Their body: how far it goes for each radian that is missing, how many times farther to catch a sled that falls in, with the roll, and more each second;
 // on hard ground to the inside, and forward under gas; and forward for each radian that the nose rears up from the slope.
 const LEANS=2.19,SAVES=9.8,CALMS=.00756,LEARNS=1.06,HANGS=.276,INTO=.276,REARS=5.95
-// The bars' end in radians. How much of that they turn for each radian that is missing, against a roll, at the most, and with the turn; the speed at which they dare half of it, the square of the speed at which they steer half of it on hard ground, and against a roll there.
-const BARS=.6,COUNTERS=7.72,CATCHES=3.71,BOLD=.585,FOLLOWS=.765,WARY=18.9,TAME=50.1,STEADIES=.201
-
+// The bars' end in radians, and how much of that they turn at once. What they are turned for: how hard a turn pushes to the side in m/s², on hard ground, in loose snow and more with the sled laid over, and how fast it comes round at the most. How they follow what is missing of that, how they hold a straight line, and how they catch a tail that slides out by more than SLACK.
+const BARS=.6,EAGER=.25,FIRMLY=6,SOFTLY=7,SHARPER=3,QUICK=1,FOLLOWS=.8,KEEPS_LINE=3,CATCHES=4,SLACK=.2
+// How they hold the sled itself, in N·m: to the roll they mean, against swinging past it, with the turn, and at the most; and the same for its nose, which they leave alone between LOW and HIGH radians over the slope, and higher by WHEELIE with the weight back. Past that they ease off the throttle too.
+const KEEPS=3500,EASES=1100,SUPPORTS=.25,MOST=4000,NOSE=4500,NODS=1100,NOSE_MOST=2600,LOW=.02,HIGH=.12,WHEELIE=.3,LETS_GO=.33
 // Where it touches: what kind of thing, its place, which way the snow pushes it, how large it is in m², and how hard it is on firm ground in N/m.
 const TRACK=0,SKI=1,PLATE=2,WALL=3,TOP=4
 const touches=[
@@ -65,7 +66,7 @@ const ground=new Float64Array(N*5),near=new Uint8Array(N),dug=new Float64Array(5
 const c=new Float64Array(3),u=new Float64Array(3),L=new Float64Array(3),q=new Float64Array([0,0,0,1]),R=new Float64Array(9),w=new Float64Array(3),I=new Float64Array(9)
 // The rider from the sled's middle, and how fast they move there.
 const r=new Float64Array(3),rv=new Float64Array(3),to=new Float64Array(3)
-let wants=0,mass=250,rider=RIDER,belt=0,thumb=0,bars=0,trim=0,sense=0,bore=0,flown=0,flip=0,calm=0,still=false,fresh=true,blow=0,rocked=0,sx=0,sz=0
+let wants=0,strays=0,mass=250,rider=RIDER,belt=0,thumb=0,bars=0,trim=0,sense=0,bore=0,flown=0,flip=0,calm=0,still=false,tucked=false,fresh=true,blow=0,rocked=0,sx=0,sz=0,climbs=0
 const told={x:NaN,y:0,z:0,angle:0,pitch:0,roll:0,speed:0,slip:0,vy:0,airborne:false}
 /** What a test or a panel may look at. */
 export const state={rider:r,bars:()=>bars,belt:()=>belt,dug,velocity:u,turns:w,carried:()=>bore}
@@ -130,6 +131,7 @@ const holds={road:[.95,.98,.53],bare:[.9,1.1,.44],grass:[.95,1.05,.5],snow:[1,1.
 function feel(v:Vehicle,dt:number){
   const y0=v.pos.y,k=rider/(mass+rider),cx=c[0]+u[0]*dt/2,cy=c[1]+u[1]*dt/2,cz=c[2]+u[2]*dt/2
   sx=clamp((firmAt(cx+1,cz,y0)-firmAt(cx-1,cz,y0))/2,-1.7,1.7);sz=clamp((firmAt(cx,cz+1,y0)-firmAt(cx,cz-1,y0))/2,-1.7,1.7)
+  climbs=Math.atan(firmAt(cx+.4*R[2],cz+.4*R[8],y0)-firmAt(cx+1.4*R[2],cz+1.4*R[8],y0))
   // What holds it up from below, a deck, a roof or open water, on which skimming.ts takes over.
   const rest=v.airborne||floor>-Infinity?perch(v.pos,v.ride.discs,v.angle):undefined
   floor=Math.max(rest?.top??-Infinity,v.airborne?waterAt(cx,cz,y0)??-Infinity:-Infinity)
@@ -192,7 +194,8 @@ function step(h:number,hold:number[],lock:number,drive:number,sled:Body,catches:
       push(a,b,d,n0,n1,n2,solid)
     }
     carried+=load+solid
-    if(!load&&!solid)continue
+    // The lugs paddle in whatever snow is round them, also while that carries nothing, or a sled sliding back would never catch itself.
+    if(!load&&!solid&&(what!==TRACK||!deep))continue
     mx=u[0]+rx+w[1]*d-w[2]*b;my=u[1]+ry+w[2]*a-w[0]*d;mz=u[2]+rz+w[0]*b-w[1]*a
     // It packs the snow that it runs on, and throws aside what its front drives through: the more, the faster and the deeper that is.
     if(loose&&what<WALL){
@@ -202,11 +205,11 @@ function step(h:number,hold:number[],lock:number,drive:number,sled:Body,catches:
     if(what===TRACK){
       // The lugs shear the snow, as hard as that holds together under their load.
       const x=-R[2],yy=-R[5],z=-R[8],slips=belt-(mx*x+my*yy+mz*z),off=Math.abs(slips),e=eases(a,b,d,x,yy,z)
-      const most=(sled.lugs*(HOLDS*area*h*Math.min(1,deep/.12)*share+RUBS*loose)*(1-.15*Math.min(1,off/12))+hold[0]*solid)*sledTune.bite
+      const most=(sled.lugs*(HOLDS*area*h*Math.min(1,deep/.12)*share+RUBS*loose)*(1-.15*Math.min(1,off/12))+THROWS*DENSE*Math.min(1,deep/.12)*share*Math.abs(belt)*off*h+hold[0]*solid)*sledTune.bite
       const j=Math.sign(slips)*Math.min(most*Math.min(1,off/(.25+.05*Math.abs(belt))),off/(e+1/BELT))
       push(a,b,d,x,yy,z,j);belt-=j/BELT
       // What spins throws the snow out behind.
-      if(load&&off>1)dug[row]=Math.min(Math.max(0,full-.05),dug[row]+.5*.011*sled.digs*sledTune.dig*(off-1)*h)
+      if(deep&&off>1)dug[row]=Math.min(Math.max(0,full-.05),dug[row]+DIGS*sled.digs*sledTune.dig*(off-1)*h)
       const across=mx*R[0]+my*R[3]+mz*R[6],l=Math.abs(across)
       if(l>1e-6)push(a,b,d,R[0],R[3],R[6],-Math.sign(across)*Math.min((.4*load+hold[1]*solid)*sledTune.slide*(1-.35*Math.min(1,off/14)),l/eases(a,b,d,R[0],R[3],R[6])))
     }else if(what===SKI){
@@ -247,7 +250,7 @@ function adopt(v:Vehicle,sled:Body){
     const s=Math.sin(v.angle),o=Math.cos(v.angle),at=(x:number,z:number)=>firmAt(x,z,y)
     sx=(at(x+1,z)-at(x-1,z))/2;sz=(at(x,z+1)-at(x,z-1))/2
     rider=v.down?0:RIDER;r[0]=0;r[1]=STAND;r[2]=SEAT;rv.fill(0);dug.fill(0)
-    flown=v.airborne?1:0;wants=trim=bars=sense=flip=calm=bore=rocked=thumb=0;still=false;floor=-Infinity
+    flown=v.airborne?1:0;wants=strays=trim=bars=sense=flip=calm=bore=rocked=thumb=0;still=false;floor=-Infinity
     // On the ground it lies as that does, half as steep across it since its uphill edge is dug in, and the rider hangs out up the hill.
     sense=v.airborne?v.roll:Math.atan(sx*o+sz*s)/(fallen(x,z,y)-crust(x,z,y)>.3?2:1)
     aim(v.airborne?v.pitch:Math.atan(sx*s-sz*o),v.angle,sense)
@@ -295,11 +298,9 @@ let self:Vehicle
 const free=(x:number,z:number)=>blocked(x,z,self.angle,self,self.pos.y),hits=(x:number,z:number)=>vehicleHit(x,z,self.angle,self,self.pos.y),spot={x:0,z:0}
 
 // The rider: where their weight goes, and the bars. They feel how the sled lies a moment late, move no faster than a body does, and reach only so far.
-function balance(v:Vehicle,h:number,{steer,shift,clutch,weight}:Input,soft:number){
+function balance(v:Vehicle,h:number,{steer,shift,clutch,weight}:Input,soft:number,rears:number){
   const speed=Math.abs(v.speed),along=weight??Number(clutch)-Number(shift),far=weight===undefined?Number(shift!==clutch):Math.abs(weight)
   const roll=Math.atan2(R[3],R[4])
-  // How far its nose has reared up from the slope.
-  const rears=v.airborne?0:Math.asin(clamp(-R[5],-1,1))-Math.atan(sx*Math.sin(v.angle)-sz*Math.cos(v.angle))
   // How fast the horizon rolls, which a sled that comes round with its nose down does not feel as a roll.
   const rolls=(R[4]*(w[2]*R[0]-w[0]*R[6])-R[3]*(w[2]*R[1]-w[0]*R[7]))/Math.max(.05,R[3]*R[3]+R[4]*R[4])
   const moves=smoothstep(speed,1,7),slow=smoothstep(speed,1,SLOWS)
@@ -316,14 +317,17 @@ function balance(v:Vehicle,h:number,{steer,shift,clutch,weight}:Input,soft:numbe
   for(let i=0;i<3;i++){
     rv[i]=clamp(rv[i]+clamp(LIMB*LIMB*(to[i]-r[i])-1.8*LIMB*rv[i],-HASTE,HASTE)*h,-2.4,2.4);r[i]+=rv[i]*h
   }
-  // On hard ground the skis steer. In loose snow the bars go against a turn to roll the sled into it, and with it to catch it.
-  const dares=smoothstep(v.speed,0,.6)/(1+(speed/WARY)**2),turn=soft*dares*clamp(clamp(COUNTERS*off-CATCHES*rolls,-BOLD,BOLD)-FOLLOWS*sense,-1,1)+(1-soft)*(steer/(1+speed*speed/TAME)-STEADIES*rolls)
+  // The skis steer, by how fast it comes round and not by how far they are turned, so that it neither ploughs on nor spins.
+  const way=v.speed<0?-1:1,aims=way*steer*Math.min(QUICK,(soft*(SOFTLY+SHARPER*far)+(1-soft)*FIRMLY)/Math.max(1,speed)),slides=Math.sign(v.slip)*Math.max(0,Math.abs(v.slip)-SLACK)
+  // With straight bars they hold their line, also across a slope.
+  strays=steer||v.airborne?0:clamp(strays+w[1]*h,-.3,.3)*smoothstep(speed,.5,2)
+  const turn=smoothstep(speed,0,.6)*way*clamp(EAGER*way*steer+FOLLOWS*(aims+w[1]+KEEPS_LINE*strays-CATCHES*slides),-1,1)
   bars+=clamp(BARS*turn-bars,-3.2*h,3.2*h)
 }
 
 /** Advances a snowmobile on the pro way, as rides.ts' `Ride.step`. */
 export function ride(v:Vehicle,dt:number,input:Input){
-  const sled=v.body!,{gas,brake,hand,steer,open=1,press=1}=input
+  const sled=v.body!,{gas,brake,hand,steer,shift,clutch,open=1,press=1}=input
   self=v;adopt(v,sled)
   if(v.rest)return standUp(v,dt)
   spot.x=v.pos.x;spot.z=v.pos.z;recover(spot,free)
@@ -338,16 +342,20 @@ export function ride(v:Vehicle,dt:number,input:Input){
   if(gas&&!hand||brake||steer||v.airborne||down)still=false
   if(!still){
     const n=Math.max(1,Math.ceil(dt/H-1e-6)),h=dt/n
+    const back=input.weight??Number(clutch)-Number(shift),high=HIGH+WHEELIE*Math.max(0,back)
+    // Weight that was forward before a hop, for a turn or a climb, starts no flip.
+    tucked=back<-.4&&(flown<=.05||tucked)
     let sum=0
     for(let i=0;i<n;i++){
       thumb+=((drives>0?open:drives<0?press:0)-thumb)*Math.min(1,h*8*sled.snap)
       const turns=Math.abs(belt),strong=sled.power*sledTune.power*thumb
-      const drive=drives>0&&belt<TOP_SPEED?Math.min(sled.pull*sledTune.power*thumb,strong/Math.max(3,turns)):drives<0&&belt>-5?-Math.min(.5*sled.pull,strong/3)*thumb:0
+      const rears=rearing(v),drive=drives>0&&belt<TOP_SPEED?(1-smoothstep(rears,high,high+LETS_GO))*Math.min(sled.pull*sledTune.power*thumb,strong/Math.max(3,turns)):drives<0&&belt>-5?-Math.min(.5*sled.pull,strong/3)*thumb:0
       // The belt's own drag, the brake on it, and the thumb off the throttle, which holds it back until the clutch lets go.
       const lock=hand?9000:down?300:brake&&!drives?5200*press:drives?90+5*turns:turns>2.5?260+10*turns:!gas&&!brake&&Math.abs(v.speed)<.5?4000:170
-      if(!down)balance(v,h,input,soft)
+      if(!down)balance(v,h,input,soft,rears)
       lies()
-      if(flown>.05&&!down)steady(v,h,input,drives>0?drive*h/BELT:-Math.min(turns,lock*h/BELT)*Math.sign(belt))
+      if(!down)if(flown>.05)steady(v,h,input,drives>0?drive*h/BELT:-Math.min(turns,lock*h/BELT)*Math.sign(belt))
+      else upright(v,h,rears,high)
       sum+=step(h,hold,lock,drive,sled,down?1+.25*Math.max(0,v.down-2.5)**2:.2)
     }
     lies()
@@ -407,11 +415,20 @@ function fall(v:Vehicle,dt:number){
     if(Math.abs(rolls)>.5&&Math.sign(rolls)!==rocked){rocked=Math.sign(rolls);v.shake=-rocked}
   }
 }
+// How far its nose has reared up from the slope, or from what its track still climbs where that ends, as on the lip of a jump.
+const rearing=(v:Vehicle)=>v.airborne?0:Math.asin(clamp(-R[5],-1,1))-Math.max(climbs,Math.atan(sx*Math.sin(v.angle)-sz*Math.cos(v.angle)))
+// On the ground the rider also holds the sled itself, though no harder than so: it goes to the roll they mean without swinging past it, and its nose neither dives nor climbs over them.
+function upright(v:Vehicle,h:number,rears:number,high:number){
+  const roll=Math.atan2(R[3],R[4]),rolls=w[0]*R[2]+w[1]*R[5]+w[2]*R[8],nods=w[0]*R[0]+w[1]*R[3]+w[2]*R[6]
+  const t=clamp(KEEPS*(wants-roll)-EASES*rolls+SUPPORTS*(mass+rider)*v.speed*w[1],-MOST,MOST)*h
+  const p=clamp(-NOSE*(Math.max(0,rears-high)+Math.min(0,rears-LOW))-NODS*nods,-NOSE_MOST,NOSE_MOST)*h
+  twist(R[2]*t+R[0]*p,R[5]*t+R[3]*p,R[8]*t+R[6]*p)
+}
 // In the air the rider turns the sled with their arms and legs, no harder than those are: right round with the weight kept at one end, else level for the landing.
 function steady(v:Vehicle,h:number,{gas,brake,steer}:Input,spun:number){
   const pitches=w[0]*R[0]+w[1]*R[3]+w[2]*R[6],yaws=w[0]*R[1]+w[1]*R[4]+w[2]*R[7],rolls=w[0]*R[2]+w[1]*R[5]+w[2]*R[8]
   const thrown=(r[2]-SEAT)/(r[2]<SEAT?FORE:AFT),s=Math.sin(v.angle),o=Math.cos(v.angle)
-  flip=Math.abs(thrown)>.6?Math.min(1,flip+3*h):Math.max(0,flip-4*h)
+  flip=Math.abs(thrown)>.6&&!tucked?Math.min(1,flip+3*h):Math.max(0,flip-4*h)
   const near=1-smoothstep(c[1]-firmAt(c[0],c[2],v.pos.y),1,5),going=Math.max(8,Math.abs(v.speed))
   const lands=Math.atan(sx*s-sz*o),wants=Math.atan(u[1]/going)*.6*(1-near)+lands*near,off=wrapAngle(wants-v.pitch)
   const level=clamp((gas||brake?.8:2.2)*off,-1.6,1.6),rate=level+(5.6*thrown-level)*flip,most=350+750*flip

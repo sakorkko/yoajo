@@ -139,8 +139,7 @@ test('a sled that falls on the wall comes to rest on its feet',()=>{
     expect(t.rest,`${x}, ${z}`).toBeLessThan(20)
   }
 })
-// To be met once the pro way is tuned for the lines.
-test.fails('on the pro way a good rider gets a mountain sled up the second line',()=>{
+test('on the pro way a good rider gets a mountain sled up the second line',()=>{
   expect(climb(2,'skidoo',good,15,1.5,true)).toBe(1)
 })
 test('on the pro way a sled that falls on the wall comes to rest on its feet',()=>{

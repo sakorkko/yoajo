@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-27.3'
+export const latest='2026-12-27.4'
 const updates:Update[]=[
+  {
+    fi:['27.12. Vakaampi ja vahvempi Pro-kelkka','Pro-ajotuntumalla kelkka pysyy nyt pystyssä: se kallistuu käännöksissä vähemmän, kääntyy jyrkemmin eikä keiku tai kippaa helposti','Kaikissa kelkoissa on Prolla paljon enemmän voimaa syvässä lumessa. Ski-Doo kulkee metrin hangessa lähes sataa ja lähtee ylämäkeen paikaltaan','Hyppy ei enää muutu voltiksi, jos Shift on jo pohjassa. Etuvoltin saa painamalla sen vasta ilmassa'],
+    en:['27 Dec: A steadier and stronger Pro sled','With Pro handling a sled now stays upright: it leans less in turns, turns tighter and no longer rocks or tips over easily','With Pro, every sled has much more pull in deep snow. The Ski-Doo does almost 100 km/h in a metre of snow and sets off uphill from a standstill','A jump with Shift already held no longer turns into a flip. For a front flip, press it in the air'],
+  },
   {
     fi:['27.12. Kelkkoihin uusi Pro','Moottorikelkoille on uusi Pro-ajotuntuma, jossa kelkka ja kuljettaja liikkuvat yhtenä kappaleena lumen, rinteen ja painonsiirron mukaan. Sitä viritetään vielä, ja sen saa päälle valikon asetuksista','Entinen Pro on nyt nimeltään Helppo, ja kaikki kelkat alkavat sillä. Vanhat ajat ja haamut ovat tallessa','Kuljettaja myötäilee kelkkaa luontevammin, omat kädet näkyvät kuljettajan silmistä ajettaessa ja kamera seuraa rauhallisemmin syvässä lumessa'],
     en:['27 Dec: A new Pro for the sleds','The snowmobiles have a new Pro handling, in which sled and rider move as one body with the snow, the slope and your weight. It is still being tuned, and you turn it on in the menu’s settings','The former Pro is now called Easy, and every sled starts on it. Your old times and ghosts are kept','The rider moves more naturally with the sled, you see your own arms when riding from the rider’s eyes, and the camera follows more calmly in deep snow'],

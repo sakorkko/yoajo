@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-28.1'
+export const latest='2026-12-28.2'
 const updates:Update[]=[
+  {
+    fi:['28.12. Nitrossa on voimaa','Nitro työntää sitä kovempaa, mitä lujempaa ajat, eikä vauhti enää lopu 270:een. Skyline yltää yhdellä pullollisella noin 350 km/h, Pro-ohjauksella noin 330, ja muutkin autot kulkevat sillä selvästi lujempaa'],
+    en:['28 Dec: Nitrous with a punch','Nitrous pushes harder the faster you go, and the speed no longer stops at 270. One bottle takes the Skyline to about 350 km/h, or about 330 with Pro handling, and the other cars go clearly faster on it too'],
+  },
   {
     fi:['28.12. Mitä seuraavaksi?','Valikko näyttää aina yhden saavutuksen, jota sinulla ei vielä ole, ja miten sen saa. Napauta korttia, niin näet toisen','Saavutusten luettelo kertoo jokaisesta, miten tai mistä sen saa, ja puuttuvat ovat ylimpänä'],
     en:['28 Dec: What next?','The menu always shows one achievement you do not have yet and how to get it. Tap the card to see another','The list of achievements says how or where to get each one, and those you lack come first'],

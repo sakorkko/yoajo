@@ -119,6 +119,8 @@ export function ride(v:Motion,c:Spec,{grip,bite,drag}:Ground,{gas:pedal,brake,ha
   const ax=(fx+rx)/c.mass,ay=(fs+rs)/c.mass
   s.ax=damp(s.ax,ax,9,dt);s.ay=damp(s.ay,ay,9,dt)
   x+=ax*dt;y+=ay*dt
+  // The faster the car, the more the nitrous also pushes at the car itself, since neither the engine nor tyres on snow could outdo the air.
+  if(nos&&x>0)x+=.1*tune.nos*x*dt
   s.yaw+=((c.front*fs-c.rear*rs)/c.inertia+nudge)*dt/tune.turning
   // What the tyres cannot do in time: turn the nose against the course at the pace the keys ask for. Closing the angle
   // starts gently, so that a tap trims it and only a held key flicks the car over.

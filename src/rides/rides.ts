@@ -129,10 +129,11 @@ function clip(v:Vehicle,speed:number,{left:inside}:Snow,{hw,front}:Motor){
 
 const motor=(m:Motor):Roll=>(v,dt,{gas,brake,hand,shift,open=1,press=1},{speed,grass,snow,ice,slide,combo,steering})=>{
   const rough=m.rough??1,bankDrag=clip(v,speed,snow,m)*rough
-  const push=brake?(v.speed>0?-17:-5)*press:gas?(v.speed<0?15:m.push-speed*m.fade+(v.boost?6:0))*open:0
+  const push=brake?(v.speed>0?-17:-5)*press:gas?(v.speed<0?15:m.push-speed*m.fade+(v.boost?6+speed*.075:0))*open:0
   const handDrag=combo&&gas?2.8:9-slide*(gas?6.2:3)
   const drag=(hand?handDrag:.84)+speed*speed*m.air+(grass?1.2+speed*.19:0)*rough+bankDrag+wade(snow.powder,speed,m.push,brake&&v.speed<.4,rough)
-  v.speed=clamp(v.speed+push*(ice?.45:1)*dt,-9,75)
+  // What a pose online can say (server/protocol.ts), which only nitrous comes near.
+  v.speed=clamp(v.speed+push*(ice?.45:1)*dt,-9,120)
   v.speed-=Math.sign(v.speed)*Math.min(Math.abs(v.speed),drag*dt)
   const turn=steering*Math.sign(v.speed)*Math.min(speed*m.turn,v.ride.pivot,22/Math.max(1,speed))
   return [turn*(grass?.78:1)*(1+slide*m.drift)+(v.clip.right-v.clip.left)*Math.sign(v.speed)*Math.min(1,speed/12)*.48,

@@ -25,7 +25,7 @@ export const errands:Errand[]=[
     stops:[[877.9,767.9],[942,268.2],[1137.4,-229,true],[1161,-531,true],[1255,-774.6,true]],
   },
   // Kuusikontie's mouth, 420 m down Nelostie from the camera at Kuksa.
-  {id:'errand4',start:[-1185,384.4,1.57],lends:'w124',gives:'coupe',photo:{easy:160,pro:105},stops:[[-1152.2,384.9],[-896,46]]},
+  {id:'errand4',start:[-1185,384.4,1.57],lends:'w124',gives:'coupe',photo:{easy:180,pro:125},stops:[[-1152.2,384.9],[-896,46]]},
   // The yard of Metsätalo by Keskustie, from which the traffic's loop runs on through the town and over the bridge.
   {id:'errand5',start:[1162,-668.8,1.65],lends:'w124',gives:'heli',tail:true,stops:[]},
   // Behind the town hall, where the ice track's poles come up the bank.

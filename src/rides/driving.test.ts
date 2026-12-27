@@ -769,6 +769,16 @@ test('nitrous pushes until its bottle is empty, then waits for the key to come u
   expect(vehicle.bottle).toBe(1)
 })
 
+test('a bottle of nitrous takes the R32 from 250 km/h far beyond 300, with either handling and on snow too',()=>{
+  for(const snowy of [false,true])for(const pro of [undefined,rides.coupe.pro]){
+    setWinter(snowy);mount(rides.coupe);place(1185,-395);Object.assign(vehicle,{pro,bottle:1,dry:false,speed:245/3.6});body.wheel=vehicle.speed
+    // On the same spot all the while, as on an endless straight.
+    const at=vehicle.pos.clone(),{angle}=vehicle
+    for(let t=0;t<2.9;t+=1/120){drive(1/120,{...coast,gas:true,shift:true});vehicle.pos.copy(at);Object.assign(vehicle,{angle,slip:0,vy:0,airborne:false})}
+    expect(vehicle.speed*3.6).toBeGreaterThan(315)
+  }
+})
+
 // Throws the car north from 3 m south of z, `up` above the ground there and rising at 1 m/s, and gives where it is a second later.
 function leap(x:number,z:number,up:number){
   vehicle.pos.set(x,groundHeight(x,z)+up,z+3)

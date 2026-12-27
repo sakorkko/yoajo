@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-27.4'
+export const latest='2026-12-27.5'
 const updates:Update[]=[
+  {
+    fi:['27.12. Kameran zoomaus','Hiiren rulla vie kameran lähemmäs tai kauemmas, ajaessa ja jalan. C palauttaa tavallisen etäisyyden'],
+    en:['27 Dec: Camera zoom','The mouse wheel moves the camera nearer or farther, driving and on foot. C brings back the usual distance'],
+  },
   {
     fi:['27.12. Vakaampi ja vahvempi Pro-kelkka','Pro-ajotuntumalla kelkka pysyy nyt pystyssä: se kallistuu käännöksissä vähemmän, kääntyy jyrkemmin eikä keiku tai kippaa helposti','Kaikissa kelkoissa on Prolla paljon enemmän voimaa syvässä lumessa. Ski-Doo kulkee metrin hangessa lähes sataa ja lähtee ylämäkeen paikaltaan','Hyppy ei enää muutu voltiksi, jos Shift on jo pohjassa. Etuvoltin saa painamalla sen vasta ilmassa'],
     en:['27 Dec: A steadier and stronger Pro sled','With Pro handling a sled now stays upright: it leans less in turns, turns tighter and no longer rocks or tips over easily','With Pro, every sled has much more pull in deep snow. The Ski-Doo does almost 100 km/h in a metre of snow and sets off uphill from a standstill','A jump with Shift already held no longer turns into a flip. For a front flip, press it in the air'],

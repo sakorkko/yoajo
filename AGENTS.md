@@ -184,6 +184,7 @@ The game is in `src/`, tests beside what they test. File names are unique, so th
 ## Camera
 
 - The fourth view is from the driver's eyes, for rides whose model has `cabin: true`: `viewOf` in `rideModel.ts` skips it for the rest, and `fromSeat` there holds the camera. `cabin.ts` draws the live instruments and clears the glass, and all of that shows from within only. A new car needs an eye beside its hips in `seats`, a `Panel`, and panes of materials that are its own.
+- The mouse wheel sets `zoom` in `main.ts`, which moves the views from behind nearer or farther, and C puts it back to 1. A ride's camera gets it through `chase`, or through `zoomed` if it does without that; the views from within ignore it.
 - L, or a press of the pad's right stick, looks back while held (`back` in `render`): the two far views from before the ride, the others from its rear end by `astern` in `rideModel.ts`, so that no inside of a cabin shows.
 - `rearMirror.ts` draws what the inside mirror shows, every third frame and only while somebody looks out of a cabin. It is off on phones and without `graphics.mirrors`, and the model's grey glass is seen then. A `Panel` says where its `mirror` is, just before the glass (`darkmirror`) in the model, which stands lower and nearer to the driver than a real one, or a wide screen would not show it.
 - The town's cars share the wheel and the trim of `models/cabin.sculta`, whose origin is the wheel's hub, and the bus has `bus-cab.sculta`. `indoors` in `weather.ts` is 1 while the camera is in a cabin: rain, snow and spray keep out by it.

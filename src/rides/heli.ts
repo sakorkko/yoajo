@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import type {RideModel} from './rideModel.js'
+import {zoomed,type RideModel} from './rideModel.js'
 
 const {smoothstep}=T.MathUtils
 
@@ -63,15 +63,15 @@ export function createHeli():RideModel{
       rotor.rotation.y+=dt*19
       tail.rotation.x+=dt*34
     },
-    camera(camera,v,{orbit,mode,tuning}){
-      const p=v.pos,a=v.angle+orbit,s=Math.sin(a),c=Math.cos(a)
+    camera(camera,v,view){
+      const {orbit,mode,tuning}=view,p=v.pos,a=v.angle+orbit,s=Math.sin(a),c=Math.cos(a)
       if(!tuning&&mode===2){
         const eye=camera.position.set(p.x+Math.sin(v.angle)*2.45,p.y+1.6,p.z-Math.cos(v.angle)*2.45)
         camera.lookAt(eye.x+s*10,eye.y-1.6,eye.z-c*10)
         return
       }
-      const back=(tuning?14.5:mode?18:13)+Math.max(0,1-camera.aspect)*14
-      const up=tuning?4.7:mode?15:6.5+smoothstep(v.height,10,75)*5
+      const far=(tuning?14.5:mode?18:13)+Math.max(0,1-camera.aspect)*14,by=zoomed(view,v,far),back=far*by
+      const up=tuning?4.7:1+(mode?14:5.5+smoothstep(v.height,10,75)*5)*by
       const side=tuning?0:1.55
       const x=p.x-(tuning?Math.sin(v.angle):0),z=p.z+(tuning?Math.cos(v.angle):0)
       camera.position.set(x-s*back+c*side,p.y+up,z+c*back+s*side)

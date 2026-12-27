@@ -178,7 +178,7 @@ export function stepWalk(w:Walker,dt:number,input:FootInput,v?:Standing&Partial<
 }
 
 // Position the camera for third-person (with wall pull-in) or first-person walking.
-export function updateFootCamera(w:Walker,camera:T.PerspectiveCamera,dt:number){
+export function updateFootCamera(w:Walker,camera:T.PerspectiveCamera,dt:number,zoom=1){
   const cp=Math.cos(w.pitch),sp=Math.sin(w.pitch)
   const fx=Math.sin(w.yaw)*cp,fy=sp,fz=-Math.cos(w.yaw)*cp
   if(w.view===1){
@@ -191,7 +191,7 @@ export function updateFootCamera(w:Walker,camera:T.PerspectiveCamera,dt:number){
     return
   }
   const pivotX=w.pos.x,pivotY=w.pos.y+1.26,pivotZ=w.pos.z
-  const want=3.5+Math.max(0,1-camera.aspect)*1.4
+  const want=(3.5+Math.max(0,1-camera.aspect)*1.4)*zoom
   let maxDist=want
   for(let d=.4;d<=want;d+=.2){
     if(pointBlocked(pivotX-fx*d,pivotZ-fz*d,pivotY)){

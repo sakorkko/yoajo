@@ -834,7 +834,7 @@ scene.add(softbox)
 place(...town.bridge[0] as [number,number])
 await loaded('warming')
 
-let audio:Sound|undefined,radio:ReturnType<typeof createRadio>|undefined,radioLoad:Promise<ReturnType<typeof createRadio>>|undefined,music=false,muted=false,view=0,orbit=.46,dragging=false,started=false
+let audio:Sound|undefined,radio:ReturnType<typeof createRadio>|undefined,radioLoad:Promise<ReturnType<typeof createRadio>>|undefined,music=false,muted=false,view=0,orbit=.46,zoom=1,zoomTo=1,dragging=false,started=false
 let photoMode:ReturnType<typeof createPhoto>|undefined,photoLoad:Promise<ReturnType<typeof createPhoto>>|undefined,trialLocked=false,replaying=false,cleared=false
 const photoBtn=el<HTMLButtonElement>('photo')
 function ensurePhoto(){
@@ -1106,6 +1106,7 @@ el('sound').onclick=sound
 const ridden=()=>shotgun.driver?.body?.model??model,facing=()=>viewOf(view,ridden())
 el('camera').onclick=()=>{
   if(bath.on)return
+  zoomTo=1
   if(walker.active&&!shotgun.driver){
     walker.view=(walker.view+1)%2
     walker.pitch=T.MathUtils.clamp(walker.pitch,walker.view?-1.2:-.85,walker.view?1.2:.55)
@@ -1574,6 +1575,11 @@ world.onpointerdown=e=>{
     try{Promise.resolve(world.requestPointerLock()).catch(()=>{})}catch{}
   }
 }
+// Also with Ctrl, a key of the game, or the browser would zoom the page.
+world.addEventListener('wheel',e=>{
+  if(mode.open)return
+  e.preventDefault();zoomTo=T.MathUtils.clamp(zoomTo*Math.exp(e.deltaY*.0015),.5,3)
+},{passive:false})
 world.onpointermove=e=>{if(mode.open!=='photo'&&dragging&&document.pointerLockElement!==world)turnCamera(e.movementX,e.movementY,.005)}
 window.addEventListener('mousemove',e=>{
   if(document.pointerLockElement===world&&walker.active&&!mode.open)turnCamera(e.movementX,e.movementY,.003)
@@ -1797,16 +1803,17 @@ function render(dt:number){
   v.crash=undefined
   person.update(walker,dt)
   const filmed=tuning||!seat?v:seat.v,back=!still&&(mounted||!!seat)&&held('KeyL'),shown=posing?0:back?Math.min(2,facing()):facing(),round=back?Math.PI:orbit
+  zoom=T.MathUtils.damp(zoom,zoomTo,10,dt)
   indoors.value=+(shown===3&&!tuning&&(!walker.active||!!seat))
   if(walker.active&&!tuning&&!seat){
-    updateFootCamera(walker,camera,dt)
+    updateFootCamera(walker,camera,dt,zoom)
     camera.clearViewOffset()
   }else if(back&&shown===2)astern(camera,ridden(),filmed)
-  else if(filmed!==v)seat!.model.camera(camera,filmed,{orbit:round,mode:shown,tuning,guest:true,pitch:back?-filmed.pitch:filmed.pitch,dt})
+  else if(filmed!==v)seat!.model.camera(camera,filmed,{orbit:round,mode:shown,tuning,guest:true,zoom,pitch:back?-filmed.pitch:filmed.pitch,dt})
   else{
     // A sled's camera leans with the hill it is on, not with its nose, and through a jump it follows the arc.
     if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):wrapAngle(v.pitch-v.nose),3.5,dt)
-    model.camera(camera,v,{orbit:round,mode:shown,tuning,pitch:(sled?climb:pitch)*(back?-1:1),dt,back:back?0:towBack})
+    model.camera(camera,v,{orbit:round,mode:shown,tuning,pitch:(sled?climb:pitch)*(back?-1:1),dt,back:back?0:towBack,zoom:posing?1:zoom})
   }
   if(!walker.active||tuning||seat){
     // A dolly zoom under nitrous: the view opens while the camera closes in, so the car's tail keeps its size and the road stretches away.
@@ -1824,7 +1831,7 @@ function render(dt:number){
   if(posing)camera.setViewOffset(innerWidth,innerHeight,innerWidth<551?0:Math.min(170,innerWidth*.13),innerWidth<551?innerHeight*.2:0,innerWidth,innerHeight)
   const heard=seat?.v??v,{pos:from,ride:{idle}}=heard,inside=mounted||!!seat
   if(!still&&(inside||idle)){
-    const volume=(inside?1:idle!)*Math.min(1,4.7/camera.position.distanceTo(from))
+    const volume=(inside?1:idle!)*Math.min(1,4.7*(inside?zoom:1)/camera.position.distanceTo(from))
     audio?.update({rpm:inside?engine.rpm:.15,speed:heard.speed,throttle:engine.throttle,slip:heard.slip,gear:engine.gear,nos:mounted&&v.boost,muted:muted||abduction.dead,vehicle:heard.ride.voice,surface:cover(from.x,from.z,from.y),winter,weather:worldWeather(),sled:{soft:heard.soft,volume},cues:cues(heard,seat?shotgun.driver!.input.hand:trial.keys()?.hand??held('Space'))})
   }
   if(!still)soundWeather(inside?heard:undefined)

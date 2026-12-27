@@ -20,7 +20,9 @@ export type View={orbit:number,mode:number,tuning:boolean,pitch:number,dt:number
   // Whether the player sits beside the driver.
   guest?:boolean,
   // How much farther back it stands, for what the vehicle tows.
-  back?:number}
+  back?:number,
+  // How far the player has zoomed the two views from behind: over 1 is farther off.
+  zoom?:number}
 export type RideModel={
   group:T.Group
   // Whether it has the fourth view, from the driver's eyes.
@@ -68,9 +70,16 @@ export function followWheels(v:Vehicle,{orbit,mode,dt}:View){
   swing=v.pro?T.MathUtils.damp(swing,.45*Math.sin(2*v.slip),8,dt):v.slip*.85
   return v.angle+orbit-(mode===2?0:swing)
 }
+/** What a camera `back` metres behind goes by of the player's zoom, never nearer than just behind the ride. */
+export const zoomed=({zoom=1,tuning}:View,{ride:{box}}:Vehicle,back:number)=>tuning?1:Math.max(zoom,Math.min(1,(box.tail+1.4)/back))
 // Films a ground ride from `back` metres behind along `follow`, aiming `look` metres ahead, with bumps in the road eased out.
-export function chase(camera:T.PerspectiveCamera,{pos:p}:Vehicle,{tuning,pitch,dt,back:more=0}:View,follow:number,back:number,height:number,look:number,aim:number){
-  if(more&&back>1&&!tuning){back+=more;height+=more*.42}
+export function chase(camera:T.PerspectiveCamera,v:Vehicle,view:View,follow:number,back:number,height:number,look:number,aim:number){
+  const {pos:p}=v,{tuning,pitch,dt,back:more=0}=view
+  if(back>1&&!tuning){
+    back+=more;height+=more*.42
+    const by=zoomed(view,v,back)
+    back*=by;height=aim+(height-aim)*by
+  }
   const before=camera.position.y,y=p.y+height-pitch*back*.5
   camera.position.set(p.x-Math.sin(follow)*back,y,p.z+Math.cos(follow)*back)
   camera.lookAt(p.x+Math.sin(follow)*look,p.y+aim+pitch*look*.5,p.z-Math.cos(follow)*look)

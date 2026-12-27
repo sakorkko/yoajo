@@ -65,7 +65,7 @@ import {hay,roped} from './missions/rope.js'
 import {errands} from './missions/errandPlaces.js'
 import type {ErrandId} from './missions/errands.js'
 import {watch,win} from './missions/achievements.js'
-import {listAchievements} from './ui/achievementList.js'
+import {listAchievements,showGoal} from './ui/achievementList.js'
 import {leaderboards} from './ui/leaderboards.js'
 import {scoring} from './missions/results.js'
 import {transfers} from './page/transfer.js'
@@ -858,7 +858,7 @@ const mode=createMode({
         unhelp()
         dialog.classList.remove('diving');dialog.showModal()
         // The map opens with the player in the middle of what the cards leave free, as wide as the town's picture.
-        ui.showRide(current.name,rideName(current.name));fitAtlas();middle=ui.lay()
+        ui.showRide(current.name,rideName(current.name));fitAtlas();showGoal();middle=ui.lay()
         const p=walker.active?walker.pos:v.pos
         if(onFell(p.x,p.z)!==high)turnMap(!high)
         ui.name(el('reset'),onFell(v.pos.x,v.pos.z)&&(v.ride.skis||v.ride.flies)?'free':'reset')

@@ -40,3 +40,16 @@ test('driving adds up over visits, and places, speed and flight win theirs',asyn
   a.watch(.4,drive({airborne:true}),'bus',false,0,no)
   expect(a.won('air')).toBe(true)
 })
+
+// The browser keeps the modules, and so what the tests above won: this one wins all but three itself.
+test('there is always one to get, round the list, but none that free play has no way to win',async()=>{
+  const {pick}=await import('../page/saves.js'),a=await load(),ids=a.achievements.map(([id])=>id)
+  const after=(id:typeof ids[number])=>a.toWin(ids.indexOf(id)+1)?.[0]
+  for(const id of ids)if(!['errands','courses','worksled'].includes(id))a.win(id)
+  pick('free')
+  expect([after('first'),after('courses'),after('worksled')]).toEqual(['courses','worksled','courses'])
+  a.win('courses');a.win('worksled')
+  expect(after('first')).toBeUndefined()
+  pick('story')
+  expect(after('worksled')).toBe('errands')
+})

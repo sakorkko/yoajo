@@ -207,16 +207,16 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #map:not([open]) #atlas{opacity:0}
 .diving #atlas{visibility:hidden}
 #sheet,#cards{display:contents}
-#where,#go,#sky,#ride,#dock,#cards>.panel{position:absolute;z-index:1}
-#go,#sky,#ride,#dock,#where{transition:transform .42s var(--out),opacity .3s}
+#where,#go,#sky,#ride,#goal,#dock,#cards>.panel{position:absolute;z-index:1}
+#go,#sky,#ride,#goal,#dock,#where{transition:transform .42s var(--out),opacity .3s}
 #map:not([open]) :is(#go,#ride){transform:translateX(calc(-100% - var(--l) - 2rem))}
-#map:not([open]) :is(#sky,#dock){transform:translateX(calc(100% + var(--r) + 2rem))}
+#map:not([open]) :is(#sky,#goal,#dock){transform:translateX(calc(100% + var(--r) + 2rem))}
 #map:not([open]) #where{transform:translate(-50%,calc(-100% - var(--t) - 2rem))}
 #map:not([open]) #cards .panel{opacity:0;transform:translateX(calc(100% + var(--r) + 2rem))}
 @starting-style{
  #map[open] #atlas{opacity:0;transform:scale(1.06)}
  #map[open] :is(#go,#ride){transform:translateX(calc(-100% - var(--l) - 2rem))}
- #map[open] :is(#sky,#dock){transform:translateX(calc(100% + var(--r) + 2rem))}
+ #map[open] :is(#sky,#goal,#dock){transform:translateX(calc(100% + var(--r) + 2rem))}
  #map[open] #where{transform:translate(-50%,calc(-100% - var(--t) - 2rem))}
  #cards .panel{opacity:0;transform:translateY(1.6rem)}
 }
@@ -255,6 +255,10 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #dock b{position:absolute;top:.2rem;left:calc(50% + .7rem);min-width:1.8rem;padding:0 .5rem;border-radius:.9rem;background:var(--accent);color:var(--ink);font-size:1.2rem;font-weight:800;line-height:1.8rem}#dock b:empty{display:none}
 #dock [aria-expanded=true] b{background:var(--ink);color:white}
 #dock [aria-expanded=true],#dock [aria-expanded=true]:hover{background:var(--accent);color:var(--ink)}#dock [aria-expanded=true] svg{color:inherit}
+/* One achievement to get, where a panel opens. */
+#goal{right:var(--r);bottom:calc(var(--b) + 6.2rem + var(--gap));width:var(--side);display:grid;gap:.6rem;padding:1rem 1.4rem 1.2rem;border-radius:var(--round);background:var(--glass);box-shadow:var(--shade);text-align:left}
+#goal small{font-size:1.2rem;font-weight:600;color:var(--dim)}#goal>small{display:flex;align-items:center;justify-content:space-between}#goal>small svg{width:1.6rem;height:1.6rem}
+#cards:has(>.panel:not([hidden]))>#goal{display:none}
 #cards>.panel{right:var(--r);bottom:calc(var(--b) + 6.2rem + var(--gap));width:var(--side);max-height:calc(100dvh - var(--t) - var(--b) - 6.2rem - 8.8rem - 2*var(--gap));display:grid;align-content:start;gap:.8rem;padding:1.2rem;border-radius:var(--round);background:var(--glass);box-shadow:var(--shade);transition:opacity .2s,transform .3s var(--out)}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:.8rem}
 .tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;min-width:0;height:7rem;padding:.4rem .2rem;border-radius:2rem;background:var(--soft);font-size:var(--fine);font-weight:700;line-height:1.1;text-align:center;transition:transform .15s,background .15s}
@@ -279,11 +283,11 @@ body:not(.touch) :is(#camera,#foot),.touch :is(#hint,#prompt,#legend,#guide,#gea
 #driftBest{display:flex;flex-wrap:wrap;gap:.2rem 1.2rem;padding:.4rem .6rem;font-size:1.2rem;color:var(--dim)}#driftBest b{color:white;font-variant-numeric:tabular-nums}
 :is(#errands summary,#prizes h3) b{margin:0 .6rem 0 auto;font-size:1.3rem;color:var(--dim);font-variant-numeric:tabular-nums}
 #prizes ul{display:grid;gap:1rem;margin:0;padding:.4rem .6rem .8rem;list-style:none}
-#prizes li{display:flex;align-items:center;gap:1rem;min-height:3.8rem;line-height:1.25}
-#prizes li svg{box-sizing:content-box;width:2rem;height:2rem;padding:.9rem;border-radius:50%;background:var(--soft)}
-#prizes li span{flex:1;min-width:0}#prizes li b,#prizes li small{display:block}
-#prizes li i{font-size:1.2rem;font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
-#prizes .won b{color:white}#prizes .won svg{background:var(--accent);color:var(--ink)}#prizes .won i{color:var(--accent)}
+.prize{display:flex;align-items:center;gap:1rem;min-height:3.8rem;line-height:1.25}
+.prize svg{box-sizing:content-box;width:2rem;height:2rem;padding:.9rem;border-radius:50%;background:var(--soft)}
+.prize span{flex:1;min-width:0}.prize b,.prize small{display:block}
+.prize i{font-size:1.2rem;font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.prize.won b{color:white}.prize.won svg{background:var(--accent);color:var(--ink)}.prize.won i{color:var(--accent)}
 #info{line-height:1.45}#info p{font-size:1.2rem;color:var(--dim)}
 summary{display:flex;align-items:center;justify-content:space-between;min-height:4.2rem;padding:0 .6rem;font-weight:700;list-style:none}
 summary::-webkit-details-marker{display:none}
@@ -326,7 +330,7 @@ footer{line-height:1.7}
  #sky>*,#sky>label:has(select){height:6.6rem;background:var(--soft);box-shadow:none;border-radius:2rem}#sky label{flex-direction:row;align-items:center;justify-content:flex-start;gap:.8rem}
  #sky svg{width:2.4rem;height:2.4rem}
  #ride{display:grid;grid-template-columns:13.2rem minmax(0,1fr);align-items:center;padding:.6rem 1rem .6rem .6rem;background:var(--soft)}#tune{width:100%}.name h2{font-size:1.7rem}
- #dock{background:var(--soft)}#dock button{padding:0 .2rem}
+ #goal,#dock{background:var(--soft)}#dock button{padding:0 .2rem}
  #cards>.panel{overflow:visible}
  /* An open list is longer than the screen, and snapping would pull a short swipe back to where it began. */
  #sheet:has(#cards>.panel:not([hidden])){scroll-snap-type:none}

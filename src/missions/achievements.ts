@@ -1,15 +1,19 @@
 import type {Vehicle} from '../rides/driving.js'
 import {onFell} from '../fell/fell.js'
+import type {Key} from '../page/i18n.js'
+import {mode} from '../page/saves.js'
 import type {RideName} from '../rides/rides.js'
-import {CAMPERS,campersFound,GNOMES,gnomesFound,has,type Secret} from '../secrets/secrets.js'
+import {CAMPERS,campersFound,GNOMES,gnomesFound,has,type Hinted,type Secret} from '../secrets/secrets.js'
 
 // The achievements: what each is won by, and which the player has, without the page. They are the player's own, whatever
 // mode is played, and stay won even if what won them is taken back. achievementList.ts draws them.
 type Goal={
   /** Its symbol in index.html. */
   icon:string
-  /** One of the hidden extras, which the list keeps to itself until it is won. */
-  hidden?:true
+  /** Where to look for one of the hidden extras, shown until it is won. */
+  hint?:Key
+  /** Free play has no way to win it. */
+  story?:true
   /** How far the player has come, and how far it is (1 if not said). Without it, `watch` or main.ts wins it. */
   at?:()=>number,of?:number
 }
@@ -21,13 +25,13 @@ const stored=(key:string)=>Number(localStorage.getItem(key))||0
 const lap=(end:string)=>+Object.keys(localStorage).some(key=>key.startsWith('yoajo.best.')&&key.endsWith(end))
 /** How many courses of the time trials have a best time. */
 const driven=()=>new Set(Object.keys(localStorage).filter(key=>key.startsWith('yoajo.best.')).map(key=>key.split('.')[2])).size
-const hidden=(icon:string,secret:Secret):Goal=>({icon,hidden:true,at:()=>+has(secret)})
+const hidden=(icon:string,secret:Hinted|'lynx'|'worksled'):Goal=>({icon,hint:`find:${secret}`,at:()=>+has(secret)})
 /** The rides of the garage, all of which have to be driven. */
 const garage:RideName[]=['felicia','w124','trike','bus','coupe','heli','skidoo','lynx','potkuri','tractor','worksled']
 
 const goals={
-  first:{icon:'flag',at:errandsWon},
-  errands:{icon:'trophy',at:errandsWon,of:12},
+  first:{icon:'flag',story:true,at:errandsWon},
+  errands:{icon:'trophy',story:true,at:errandsWon,of:12},
   trial:{icon:'race',at:()=>+Object.keys(localStorage).some(key=>key.startsWith('yoajo.best.kylan-kierros.'))},
   courses:{icon:'again',at:driven,of:4},
   // A best time that was beaten is kept as the old one.
@@ -56,11 +60,11 @@ const goals={
   monster:hidden('monster','monster'),
   duck:hidden('duck','duck'),
   disco:hidden('disco','disco'),
-  gnomes:{icon:'gnome',hidden:true,at:gnomesFound,of:GNOMES},
-  campers:{icon:'fire',hidden:true,at:campersFound,of:CAMPERS},
+  gnomes:{icon:'gnome',hint:'find:gnomes',at:gnomesFound,of:GNOMES},
+  campers:{icon:'fire',hint:'find:campers',at:campersFound,of:CAMPERS},
   sled:hidden('kick','sled'),
   tractor:hidden('tractor','tractor'),
-  lynx:hidden('sled','lynx'),
+  lynx:{...hidden('sled','lynx'),story:true},
   worksled:hidden('sled','worksled'),
 } satisfies Record<string,Goal>
 export type Achievement=keyof typeof goals
@@ -79,6 +83,8 @@ let tell=()=>{}
 export const onWin=(then:()=>void)=>{tell=then}
 export const won=(id:Achievement)=>kept.won.includes(id)
 export const fresh=(id:Achievement)=>kept.fresh.includes(id)
+/** The first from place `from` of the list on, and round again, that is left to win in the mode played. */
+export const toWin=(from:number)=>[...achievements.slice(from),...achievements.slice(0,from)].find(([id,{story}])=>!won(id)&&!(story&&mode==='free'))
 export const anyFresh=()=>kept.fresh.length>0
 /** The player has seen the new ones. */
 export function seen(){kept.fresh=[];save()}

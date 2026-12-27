@@ -59,7 +59,7 @@ const tended=[...town.buildings.filter(([type])=>['school','public','hospital','
 })
 const grows=(x:number,z:number)=>onGrass(x,z)&&!onRailway(x,z)&&!inHedge(x,z)&&!worn(x,z)&&Math.hypot(x-barn.x,z-barn.z)>5
 // Plants a square metre. Where nobody has outlined anything it is a `yard` near a house, the `floor` of a wood by trees, or else `rough`.
-const thick:Record<string,number>={kept:.01,lawn:.045,yard:.045,meadow:1.4,crop:1.5,wet:1.5,scrub:.9,rough:1.2,floor:.6,bare:0},STEP=.8
+const thick:Record<string,number>={kept:.01,lawn:.045,yard:.045,meadow:1.4,crop:1.5,wet:1.5,scrub:.9,rough:1.2,floor:.6,bare:0,stone:0},STEP=.8
 // How much of a square's plants stand, by its least distance from the camera in squares.
 const FULL=1.21,FEWER=.21,share=(d:number)=>Math.min(1,FULL-FEWER*d)
 

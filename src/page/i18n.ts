@@ -33,7 +33,7 @@ const en={
   near:'Near {0} • {1} m',teleport:'Teleport to {0} • {1} m',closed:'You can’t drive here',place:'Place',height:'Go here • {0} m above sea level',fetching:'Fetching the mountain…',free:'Free from the snow',map:'Tervola fast travel map',
   townHall:'Town hall',
   resumeDrive:'Resume drive',resumeRide:'Resume ride',resumeWalk:'Resume walk',resumeFlight:'Resume flight',reset:'Return to road',reverse:'Turn around',
-  driving:'Driving',handling:'Handling',easy:'Easy',pro:'Pro',shots:'Speed camera',shotsTitle:'Speed camera pictures',limit:'Limit {0} km/h',highway:'Nelostie, Highway 4',remove:'Delete',handlingNote:'One for cars, one for snowmobiles, which start on Pro',moreSnow:'Lots of snow',
+  driving:'Driving',handling:'Handling',easy:'Easy',pro:'Pro',shots:'Speed camera',shotsTitle:'Speed camera pictures',limit:'Limit {0} km/h',highway:'Nelostie, Highway 4',remove:'Delete',handlingNote:'One for cars, one for snowmobiles, both start on Easy',moreSnow:'Lots of snow',
   world:'World',season:'Season',winter:'Winter',summer:'Summer',autumn:'Autumn',daytime:'Time of day',night:'Night',evening:'Evening',day:'Day',dayCycle:'Day cycle',weather:'Weather',changing:'Changing',clear:'Clear',breeze:'Windy',rain:'Rain',storm:'Storm',mist:'Mist',snow:'Snow',blizzard:'Blizzard',fog:'Fog',traffic:'Traffic',police:'Police',fined:'Fined: {0} km/h, {1} day-fines',
   tuning:'Handling sliders (J)',tuningNote:'Pro handling and snowmobiles. Online, everybody shares these.',close:'Close',
   soundScreen:'Sound and display',volume:'Volume',gauges:'Gauges',guide:'Key guide (K)',rumble:'Rumble',padLook:'look around',padWeight:'weight forward or back, a flip in the air',news:'What’s new',update:'Update available',newsList:news('en'),language:'Language',settings:'Settings',info:'About',credits:'Credits',ghost:'Ghost',replay:'Watch the best run',replayOld:'Watch the previous best ({0})',previous:'Previous best {0}',replaying:'Replay',
@@ -92,7 +92,7 @@ const en={
   'errand4:won':'All right, I believe you. The Skyline is yours.',
   errand5:'Follow that car','errand5:asks':'The heli keys were left in that car. Follow it, and no bumps.','errand5:goal':'Stay behind it',
   'errand5:won':'You got the keys. The heli is yours.',
-  errand6:'Ice track','errand6:asks':'The ice track is open. Show us what you can do.','errand6:goal':'Drift on the ice',
+  errand6:'Ice track','errand6:asks':'The ice track is open. Show us what you can do.','errand6:goal':'Collect drift points on the ice',
   'errand6:won':'That was something. The Ski-Doo is yours.',
   errand7:'Out of beer again','errand7:asks':'We’re out of beer AGAIN. I got a twelve-pack at Sale in Loue. Bring it before the sauna cools.','errand7:goal':'To the tub',
   'errand7:won':'Just in time, says the sauna crowd. You got the paint Lager.','errand7:late':'The sauna went cold.',
@@ -128,7 +128,7 @@ const en={
   move:'Move to another device',moveNote:'Your saves, records and finds come along. Graphics, sound and controls stay as they are on each device.',makeCode:'Make a code',code:'Code from the other device',openCode:'Fetch',codeNote:'Type the code in on the other device within a day. It works once.',toFile:'Save to a file',fromFile:'Open a file',undoMove:'Bring back the replaced save',wait:'One moment…',
   moveAsk:'Replace this device’s saves, records and finds with those from the other one? You can bring the present ones back once.',undoMoveAsk:'Bring back the save that was replaced? The present one goes.',badSave:'That is no Yöajo save.',noCode:'No save with that code. It works once, for a day.',tooLarge:'The save is too large for a code. Save it to a file instead.',noRoom:'The save doesn’t fit in this browser. Nothing was changed.',
   gaveUp:'The game did not get through loading twice in a row. This device may not have enough memory for it.',broke:'The game ran into an error and had to stop.',tryAgain:'Try again',
-  mode:'Game mode',freePlay:'Free play',freePlayNote:'Every ride and paint is open from the start.',story:'Story',storyNote:'You start in a Felicia and win the rest by doing missions.',
+  mode:'Game mode',freePlay:'Free play',freePlayNote:'Every ride and paint is open from the start, and you can play online.',story:'Story',storyNote:'You start in a Felicia and win the rest by doing missions.',
   loading:'Loading',downloading:'Downloading',surveying:'Surveying the land',planting:'Planting trees',paving:'Paving roads',placing:'Placing buildings',adding:'Adding traffic',warming:'Warming up',drawing:'Almost there',
 }
 export type Key=keyof typeof en
@@ -159,7 +159,7 @@ const fi:Record<Key,string>={
   near:'Lähelle: {0} • {1} m',teleport:'Siirry: {0} • {1} m',closed:'Täällä ei voi ajaa',place:'Paikka',height:'Siirry tänne • {0} m merenpinnasta',fetching:'Haetaan vuorta…',free:'Irti hangesta',map:'Tervolan kartta pikasiirtoon',
   townHall:'Kunnantalo',
   resumeDrive:'Jatka ajoa',resumeRide:'Jatka ajoa',resumeWalk:'Jatka kävelyä',resumeFlight:'Jatka lentoa',reset:'Takaisin tielle',reverse:'Käänny ympäri',
-  driving:'Ajaminen',handling:'Ajotuntuma',easy:'Helppo',pro:'Pro',shots:'Nopeuskamera',shotsTitle:'Nopeuskameran kuvat',limit:'Rajoitus {0} km/h',highway:'Nelostie, valtatie 4',remove:'Poista',handlingNote:'Autoille ja kelkoille erikseen, kelkoissa oletuksena Pro',moreSnow:'Paljon lunta',
+  driving:'Ajaminen',handling:'Ajotuntuma',easy:'Helppo',pro:'Pro',shots:'Nopeuskamera',shotsTitle:'Nopeuskameran kuvat',limit:'Rajoitus {0} km/h',highway:'Nelostie, valtatie 4',remove:'Poista',handlingNote:'Autoille ja kelkoille erikseen, kummatkin oletuksena Helppo',moreSnow:'Paljon lunta',
   world:'Maailma',season:'Vuodenaika',winter:'Talvi',summer:'Kesä',autumn:'Ruska',daytime:'Vuorokaudenaika',night:'Yö',evening:'Ilta',day:'Päivä',dayCycle:'Vuorokausi',weather:'Sää',changing:'Vaihtuva',clear:'Selkeä',breeze:'Tuulinen',rain:'Sade',storm:'Myrsky',mist:'Sumu',snow:'Lumisade',blizzard:'Lumimyrsky',fog:'Sumu',traffic:'Liikenne',police:'Poliisi',fined:'Sakko: {0} km/h, {1} päiväsakkoa',
   tuning:'Ajon säädöt (J)',tuningNote:'Pro-ajotuntuma ja moottorikelkat. Verkossa säädöt ovat kaikille yhteiset.',close:'Sulje',
   soundScreen:'Ääni ja näyttö',volume:'Äänenvoimakkuus',gauges:'Mittarit',guide:'Näppäinohje (K)',rumble:'Tärinä',padLook:'katsele ympärille',padWeight:'paino eteen tai taakse, ilmassa voltti',news:'Uutta',update:'Päivitys saatavilla',newsList:news('fi'),language:'Kieli',settings:'Asetukset',info:'Tietoja',credits:'Tekijätiedot',ghost:'Haamu',replay:'Katso ennätysajo',replayOld:'Katso edellinen ennätys ({0})',previous:'Edellinen ennätys {0}',replaying:'Uusinta',
@@ -218,7 +218,7 @@ const fi:Record<Key,string>={
   'errand4:won':'No niin, uskotaan. Skyline on nyt sinun.',
   errand5:'Seuraa autoa','errand5:asks':'Kopterin avaimet jäivät tuohon autoon. Seuraa, älä kolhi.','errand5:goal':'Pysy perässä',
   'errand5:won':'Avaimet saatiin. Kopteri on nyt sinun.',
-  errand6:'Jäärata','errand6:asks':'Jäärata on auki. Näytä, mitä osaat.','errand6:goal':'Luisuta jäällä',
+  errand6:'Jäärata','errand6:asks':'Jäärata on auki. Näytä, mitä osaat.','errand6:goal':'Kerää luisupisteitä jäällä',
   'errand6:won':'Komeaa menoa. Ski-Doo on nyt sinun.',
   errand7:'Olut loppu taas','errand7:asks':'Olut loppu TAAS. Hain Louen Salesta mäyräkoiran, tuo se ennen kuin sauna jäähtyy.','errand7:goal':'Paljulle',
   'errand7:won':'Saunaväki kiittää. Sait maalin Lager.','errand7:late':'Sauna ehti jäähtyä.',
@@ -254,7 +254,7 @@ const fi:Record<Key,string>={
   move:'Siirrä toiselle laitteelle',moveNote:'Tallennukset, ennätykset ja löydöt tulevat mukana. Grafiikka, äänet ja ohjaus pysyvät kummallakin laitteella omanaan.',makeCode:'Tee koodi',code:'Koodi toiselta laitteelta',openCode:'Hae',codeNote:'Kirjoita koodi toiseen laitteeseen vuorokauden sisällä. Se toimii kerran.',toFile:'Tallenna tiedostoon',fromFile:'Avaa tiedosto',undoMove:'Palauta korvattu tallennus',wait:'Hetki…',
   moveAsk:'Korvataanko tämän laitteen tallennukset, ennätykset ja löydöt toisen laitteen vastaavilla? Nykyiset voi palauttaa kerran.',undoMoveAsk:'Palautetaanko korvattu tallennus? Nykyinen häviää.',badSave:'Tämä ei ole Yöajon tallennus.',noCode:'Koodilla ei löydy tallennusta. Se toimii kerran ja vuorokauden ajan.',tooLarge:'Tallennus on liian suuri koodille. Tallenna se tiedostoon.',noRoom:'Tallennus ei mahdu tähän selaimeen. Mikään ei muuttunut.',
   gaveUp:'Pelin lataus katkesi kahdesti peräkkäin. Laitteen muisti ei ehkä riitä siihen.',broke:'Peli pysähtyi virheeseen.',tryAgain:'Yritä uudelleen',
-  mode:'Pelitapa',freePlay:'Vapaa ajo',freePlayNote:'Kaikki ajoneuvot ja värit ovat heti auki.',story:'Tarina',storyNote:'Aloitat Felicialla ja ansaitset loput tehtävillä.',
+  mode:'Pelitapa',freePlay:'Vapaa ajo',freePlayNote:'Kaikki ajoneuvot ja värit ovat heti auki, ja voit pelata verkossa.',story:'Tarina',storyNote:'Aloitat Felicialla ja ansaitset loput tehtävillä.',
   loading:'Ladataan',downloading:'Ladataan',surveying:'Mitataan maastoa',planting:'Istutetaan puita',paving:'Päällystetään teitä',placing:'Rakennetaan taloja',adding:'Lisätään liikennettä',warming:'Lämmitellään',drawing:'Ihan kohta valmista',
 }
 export type Lang='fi'|'en'

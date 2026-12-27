@@ -168,7 +168,7 @@ export const trips=([
   [1900,true,south,[15459.3,-9052.5]],
   [8000,true,south,dam,itaSouth],
   [5500,false,itaSouth,[17308.7,-8301.9]],
-  [8000,false,itaSouth,[10328.3,8883.1]],
+  [8000,false,itaSouth,[12415.6,10970.4]],
   [6000,false,south,[-335.1,1879]],
   [9000,false,south,[8813.1,-6978.9]],
   [7000,false,south,[-1495.1,-2068.6]],

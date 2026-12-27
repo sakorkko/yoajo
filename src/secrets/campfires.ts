@@ -13,7 +13,7 @@ import {gust,noiseAt,rain,wind} from '../weather/weather.js'
 import {surfaced} from '../render/walls.js'
 
 // Draws the lean-tos of laavut.ts and their fires, which burn day and night in every season. What the models hold is one mesh a camp, made when the
-// camera comes near, and the flames, sparks, smoke and glow of all six fires are the sprites of one draw. Each fire's light is one of `buildingLights`.
+// camera comes near, and the flames, sparks, smoke and glow of all fires are the sprites of one draw. Each fire's light is one of `buildingLights`.
 
 /** The ground at a camp's fire, which is lower than its lean-to where the land slopes. */
 const hearths=camps.map(camp=>{const [x,z]=inCampAt(camp,0,FIRE);return {x,y:groundHeight(x,z),z}})
@@ -24,14 +24,14 @@ export function addLaavut(scene:T.Scene,models:Models){
   const look=(material as T.MeshStandardNodeMaterial).clone(),{x:rough}=attribute<'vec4'>('pbr','vec4')
   look.userData.fades=true
   frost(look);Object.assign(look,{frostNode:mix(surfaced(diffuseColor.rgb),white,upturned.mul(step(rough,.97)).mul(lying))})
-  const put=(name:'laavu-hirsi'|'laavu-lauta'|'laavu-lumi'|'tulipaikka'|'firewood-rack',[x,z]:readonly [number,number],yaw:number):Part[]=>
+  const put=(name:'laavu-hirsi'|'laavu-lauta'|'laavu-monttu'|'laavu-lumi'|'tulipaikka'|'tulipaikka-monttu'|'firewood-rack',[x,z]:readonly [number,number],yaw:number):Part[]=>
     models[name].map(({geometry})=>({geometry,matrix:new T.Matrix4().makeRotationY(yaw).setPosition(x,groundHeight(x,z),z)}))
   const dress=(mesh:T.Mesh)=>{mesh.castShadow=mesh.receiveShadow=true;mesh.matrixAutoUpdate=false}
   mergedLater(scene,camps.map(camp=>({material:look,parts:[
-    ...put(camp.model,[camp.x,camp.z],camp.yaw),...put('tulipaikka',inCampAt(camp,0,FIRE),camp.yaw),
+    ...put(camp.model,[camp.x,camp.z],camp.yaw),...put(camp.model==='laavu-monttu'?'tulipaikka-monttu':'tulipaikka',inCampAt(camp,0,FIRE),camp.yaw),
     ...camp.rack?put('firewood-rack',rackAt(camp,camp.rack),camp.yaw):[],
   ]})),dress,SURFACED)
-  mergedLater(scene,camps.map(({x,z,yaw})=>({material,parts:put('laavu-lumi',[x,z],yaw)})),mesh=>{dress(mesh);only(mesh,true,.6)},SURFACED)
+  mergedLater(scene,camps.filter(c=>c.model!=='laavu-monttu').map(({x,z,yaw})=>({material,parts:put('laavu-lumi',[x,z],yaw)})),mesh=>{dress(mesh);only(mesh,true,.6)},SURFACED)
 }
 
 const SMOKE=0,GLOW=1,FLAME=2,SPARK=3

@@ -151,14 +151,15 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,props:(dt:n
     put(panel.note,end==='won'?`${errand.id}:won`:reason(errand,end))
     if(won){if(errand.seconds)score(errand.id,took);find(errand.id);menu()}
   }
-  /** Where the arrow points, which the radar shows too. */
+  /** Where the arrow points, which the radar shows too. There is none for whoever drifts for points and has come to the ice. */
   function target(from:{x:number,z:number}):{x:number,z:number}|undefined{
     if(!run||state==='over')return
     if(tail)return tail.car.mesh.position
-    const {stops,photo}=run.errand,left=run.next===due(run)&&load(run)
+    const {stops,photo,points}=run.errand,left=run.next===due(run)&&load(run)
     if(left)return left
     const far=(p:{x:number,z:number})=>Math.hypot(p.x-from.x,p.z-from.z)
     if(photo)return speedCameras.reduce((a,b)=>far(b)<far(a)?b:a)
+    if(points&&!stops[run.next])return
     const [x,z]=stops[run.next]??stops.at(-1)!
     return {x,z}
   }
@@ -240,14 +241,15 @@ export function errandRuns(scene:T.Scene,panel:RunPanel,pack:T.Group,props:(dt:n
       }
       // Whoever turns the world to summer has given up the ice.
       if(state==='on'&&run.errand.season&&!winter){quit();return}
-      const at=target(v.pos)!,gap=tail?Math.hypot(at.x-v.pos.x,at.z-v.pos.z):seen.gap
+      const at=target(v.pos),gap=tail&&at?Math.hypot(at.x-v.pos.x,at.z-v.pos.z):seen.gap
       const left=basket?.left()??EGGS,end=state==='on'&&step(run,dt,{...seen,eggs:left,gap,touched:!!tail?.touched(),hooked:!load(run)})
       shot=Math.max(shot,seen.flash)
       panel.clock.textContent=clock(run);panel.count.textContent=count(run,left,gap,seen.pot)
       if(end){finish(run,end);return}
       // The arrow points at the next turn, and the distance is to where one has to get.
       const {stops}=run.errand,to=due(run)
-      panel.aim(v,cam,at,undefined,run.errand.photo?0:stops.slice(run.next,to).reduce((sum,[x,z],i)=>sum+Math.hypot(stops[run!.next+i+1][0]-x,stops[run!.next+i+1][1]-z),0))
+      panel.nav.hidden=!at
+      if(at)panel.aim(v,cam,at,undefined,run.errand.photo?0:stops.slice(run.next,to).reduce((sum,[x,z],i)=>sum+Math.hypot(stops[run!.next+i+1][0]-x,stops[run!.next+i+1][1]-z),0))
       panel.bar.hidden=!tail&&!run.errand.soft;panel.bar.style.setProperty('--left',run.bar.toFixed(3))
       // Only what has to be reached is marked in the world: the next halt or the goal. The traffic marks the car to follow.
       const loose=load(run),stop=run.errand.points?undefined:loose?[loose.x,loose.z]:stops[to]

@@ -1,0 +1,4 @@
+# A bench at Tikanmonttu, from photographs: one long grey plank on low blocks.
+def grey(m) = m | mat("timber_grey", color=(0.47,0.45,0.42), roughness=0.94)
+seat = grey(box(2.9,0.3,0.09,at=(0,0,0.4)))
+feet = grey(union([box(0.3,0.26,0.6,at=(x,0,0.06)) for x in [-1.15,1.15]]))

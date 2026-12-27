@@ -33,7 +33,7 @@ test('the button shows two seconds after gas gets one nowhere, and lifts one out
   for(const name of ['parked-snowmobile','bus','coupe'] as const){
     drop(name)
     const {shown}=ride(6,{gas:true})
-    if(v.ride.sled&&!v.loose){expect(shown).toBeGreaterThan(1.9);expect(shown).toBeLessThan(4)}
+    if(v.ride.sled){expect(shown).toBeGreaterThan(1.9);expect(shown).toBeLessThan(4)}
     const pit={...v.pos}
     free(v)
     expect(stuck(v,0,coast,true)).toBe(false)
@@ -44,9 +44,17 @@ test('the button shows two seconds after gas gets one nowhere, and lifts one out
     expect(far(from),name).toBeGreaterThan(8)
   }
 })
+const body=(name:RideName)=>{drop(name,false);v.body=v.ride.body}
+test('on the pro way it lifts a sled out onto the snow too, from where full throttle goes on',()=>{
+  body('skidoo');ride(1,{gas:true,hand:true})
+  const pit={...v.pos}
+  free(v);expect(far(pit)).toBeGreaterThan(2)
+  const from={...v.pos}
+  ride(6,{gas:true},()=>far(from)>8);expect(far(from)).toBeGreaterThan(8)
+})
 // To be met later: in snow this deep the work sled crawls on.
-test.fails('the work sled digs itself in on the pro way',()=>{
-  drop('parked-snowmobile');expect(ride(6,{gas:true}).shown).toBeLessThan(4)
+test.fails('on the pro way the work sled digs itself in',()=>{
+  body('parked-snowmobile');expect(ride(6,{gas:true}).shown).toBeLessThan(4)
 })
 test('it does not show to whoever stands still, brakes, rides off or is on a road, nor to a car at a wall',()=>{
   drop('parked-snowmobile')

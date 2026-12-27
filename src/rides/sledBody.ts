@@ -1,7 +1,7 @@
 import {Euler,MathUtils,Quaternion} from 'three/webgpu'
 import type {Vehicle} from './driving.js'
 import {move,recover} from '../map/collide.js'
-import {blocked,cover,perch,vehicleHit} from '../map/surfaces.js'
+import {blocked,cover,perch,vehicleHit,waterAt} from '../map/surfaces.js'
 import {wrapAngle} from '../missions/ghost.js'
 import {crust,depthAt,fallen,firmAt} from '../snow/snowpack.js'
 import {winter} from '../weather/season.js'
@@ -19,7 +19,7 @@ const {clamp,smoothstep}=MathUtils
 const G=9.81
 
 /** What tells the sleds apart: the power at the track in W and the most it pulls in N, its own mass, how well its lugs hold in loose snow and how fast they dig, and how fast its engine answers. */
-export type Loose={power:number,pull:number,mass:number,lugs:number,digs:number,snap:number}
+export type Body={power:number,pull:number,mass:number,lugs:number,digs:number,snap:number}
 
 const H=1/480
 // The sled's own middle of mass, and where the rider's is as they stand, sit back or lean out: how far each way, and how fast.
@@ -130,10 +130,10 @@ const holds={road:[.95,.98,.53],bare:[.9,1.1,.44],grass:[.95,1.05,.5],snow:[1,1.
 function feel(v:Vehicle,dt:number){
   const y0=v.pos.y,k=rider/(mass+rider),cx=c[0]+u[0]*dt/2,cy=c[1]+u[1]*dt/2,cz=c[2]+u[2]*dt/2
   sx=clamp((firmAt(cx+1,cz,y0)-firmAt(cx-1,cz,y0))/2,-1.7,1.7);sz=clamp((firmAt(cx,cz+1,y0)-firmAt(cx,cz-1,y0))/2,-1.7,1.7)
-  const top=firmAt(cx,cz,y0)+fallen(cx,cz,y0)-crust(cx,cz,y0)
-  // What holds it up from below, a deck or a roof.
+  // What holds it up from below, a deck, a roof or open water, on which skimming.ts takes over.
   const rest=v.airborne||floor>-Infinity?perch(v.pos,v.ride.discs,v.angle):undefined
-  floor=rest?.top??-Infinity
+  floor=Math.max(rest?.top??-Infinity,v.airborne?waterAt(cx,cz,y0)??-Infinity:-Infinity)
+  const top=Math.max(floor,firmAt(cx,cz,y0)+fallen(cx,cz,y0)-crust(cx,cz,y0))
   for(let i=0;i<N;i++){
     const wall=kind[i]===WALL?Math.sign(at[i*3])*.66:0,px=at[i*3]-k*r[0]+wall,py=at[i*3+1]-k*r[1],pz=at[i*3+2]-k*r[2]
     const x=cx+R[0]*px+R[1]*py+R[2]*pz,y=cy+R[3]*px+R[4]*py+R[5]*pz,z=cz+R[6]*px+R[7]*py+R[8]*pz
@@ -146,7 +146,7 @@ function feel(v:Vehicle,dt:number){
 let floor=-Infinity
 
 // One short step of the body. Returns how hard the snow carried it, in N.
-function step(h:number,hold:number[],lock:number,drive:number,sled:Loose,catches:number){
+function step(h:number,hold:number[],lock:number,drive:number,sled:Body,catches:number){
   const k=rider/(mass+rider),n1=1/Math.hypot(sx,1,sz),n0=-sx*n1,n2=-sz*n1,quick=Math.hypot(u[0],u[1],u[2]),plane=1+quick/(PLANES*sledTune.plane),strong=FIRM*sledTune.float
   // The sled goes the other way as the rider moves on it.
   const rx=-k*(R[0]*rv[0]+R[1]*rv[1]+R[2]*rv[2]),ry=-k*(R[3]*rv[0]+R[4]*rv[1]+R[5]*rv[2]),rz=-k*(R[6]*rv[0]+R[7]*rv[1]+R[8]*rv[2])
@@ -240,7 +240,7 @@ function middle(way:number,x:number,y:number,z:number,to:{x:number,y:number,z:nu
   if(to instanceof Float64Array){to[0]=x;to[1]=y;to[2]=z}else{to.x=x;to.y=y;to.z=z}
 }
 // Somebody else may have moved or stopped the vehicle since the last step: a wall, a trailer, the page. The body goes on from there.
-function adopt(v:Vehicle,sled:Loose){
+function adopt(v:Vehicle,sled:Body){
   const {x,y,z}=v.pos
   mass=sled.mass*sledTune.weight
   if(fresh||Math.hypot(x-told.x,z-told.z)>3){
@@ -281,6 +281,7 @@ function tell(v:Vehicle){
   }
   v.angle+=wrapAngle(angle-v.angle);v.pitch=pitch;v.roll=roll
   const s=Math.sin(v.angle),o=Math.cos(v.angle)
+  v.nose=wrapAngle(pitch-Math.atan(sx*s-sz*o))
   // Along the ground, or on the map while it flies.
   const n1=1/Math.hypot(sx,1,sz),off=v.airborne?0:(-u[0]*sx+u[1]-u[2]*sz)*n1,a=u[0]+off*sx*n1,b=v.airborne?0:u[1]-off*n1,d=u[2]+off*sz*n1
   const fast=Math.hypot(a,b,d),way=a*s-d*o<0?-1:1
@@ -322,7 +323,7 @@ function balance(v:Vehicle,h:number,{steer,shift,clutch,weight}:Input,soft:numbe
 
 /** Advances a snowmobile on the pro way, as rides.ts' `Ride.step`. */
 export function ride(v:Vehicle,dt:number,input:Input){
-  const sled=v.loose!,{gas,brake,hand,steer,open=1,press=1}=input
+  const sled=v.body!,{gas,brake,hand,steer,open=1,press=1}=input
   self=v;adopt(v,sled)
   if(v.rest)return standUp(v,dt)
   spot.x=v.pos.x;spot.z=v.pos.z;recover(spot,free)

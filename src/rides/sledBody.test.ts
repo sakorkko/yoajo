@@ -19,7 +19,7 @@ type Keys=Partial<Input>|((t:number)=>Partial<Input>)
 /** Puts a sled on a slope of so many degrees, turned so many from straight up it. */
 function put(degrees:number,from=0,speed=0,depth=1,ride:RideName='skidoo'){
   Object.assign(land,{depth,rise:Math.tan(degrees/D)});land.trod.clear()
-  mount(rides[ride]);v.loose=v.ride.loose;v.airborne=false
+  mount(rides[ride]);v.body=v.ride.body;v.airborne=false
   v.pos.set(0,50+depth*.75,0);Object.assign(v,{angle:from/D,speed})
 }
 function go(seconds:number,keys:Keys={},until:()=>unknown=()=>false,rate=120){

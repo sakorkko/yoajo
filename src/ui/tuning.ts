@@ -5,7 +5,7 @@ import {sledTune} from '../rides/sledding.js'
 // Sliders for trying out the pro handling and the snowmobiles while driving, behind the J key. The values are kept in this browser; Copy
 // gives them as text, to be made the defaults in pro.ts, sledding.ts and sledBody.ts. Online all players share them (`tuned`, `retune`), by their order here:
 // a new one goes to the end, and TUNES in server/protocol.ts counts them.
-const sliders:Record<keyof typeof tune|keyof typeof sledTune,readonly [label:string,from:number,to:number]>={
+const sliders:Record<keyof typeof tune|keyof typeof sledTune,readonly [label:string,from:number,to:number,unit?:string]>={
   turning:['Turning inertia',30,300],
   snap:['Snapback',20,300],
   angle:['Drift angle',50,180],
@@ -23,7 +23,10 @@ const sliders:Record<keyof typeof tune|keyof typeof sledTune,readonly [label:str
   slide:['Sled: side grip',40,200],
   power:['Sled: power',50,200],
   weight:['Sled: rider and load',60,180],
-  dig:['Pro sled: digging in',30,250],
+  dig:['Sled: digging in',30,250],
+  deep:['Easy sled: deepest hole',40,150],
+  free:['Easy sled: getting free',40,250],
+  sinks:['Sled: sinks in water below',10,90,' km/h'],
   plane:['Pro sled: planing speed',50,200],
   reflex:['Pro sled: rider\'s reflexes',30,160],
 }
@@ -38,9 +41,9 @@ panel.id='tuner';panel.hidden=true
 put(head,'tuningNote')
 copy.type=reset.type='button';copy.textContent='Copy values';reset.textContent='Reset'
 const rows=names.map(name=>{
-  const [label,min,max]=sliders[name],row=document.createElement('label'),range=document.createElement('input'),out=document.createElement('output')
+  const [label,min,max,unit='%']=sliders[name],row=document.createElement('label'),range=document.createElement('input'),out=document.createElement('output')
   Object.assign(range,{type:'range',min,max,step:5})
-  const show=()=>{range.value=String(all[name]*100);out.textContent=Math.round(all[name]*100)+'%'}
+  const show=()=>{range.value=String(all[name]*100);out.textContent=Math.round(all[name]*100)+unit}
   range.oninput=()=>{all[name]=Number(range.value)/100;spread();show();localStorage.setItem(key,JSON.stringify(all))}
   // The arrow keys go back to driving.
   range.onchange=()=>range.blur()
@@ -51,7 +54,7 @@ copy.onclick=()=>navigator.clipboard.writeText(JSON.stringify(all)).then(()=>{co
 reset.onclick=()=>{Object.assign(all,factory);spread();localStorage.removeItem(key);for(const {show} of rows)show()}
 const close=document.createElement('button')
 close.type='button';put(close,'close');close.onclick=()=>{panel.hidden=true}
-/** The numbers of the panel, in per cent. */
+/** The numbers of the panel, as it shows them. */
 export const tuned=()=>names.map(name=>Math.round(all[name]*100))
 /** Sets them all, for now only: what the player chose stays kept. */
 export function retune(values:readonly number[]){names.forEach((name,i)=>{all[name]=values[i]/100});spread();for(const {show} of rows)show()}

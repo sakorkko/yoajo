@@ -13,10 +13,11 @@ const far=([x,z]:Place,[u,w]:Place)=>Math.hypot(x-u,z-w)
 const turned=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 
 /** Drives a course through its gates, no faster than `top` m/s and in the bends `side` m/s² sideways, and returns the seconds and the hits. */
-function lap(slug:string,ride:RideName,top:number,side:number,pro=false){
+function lap(slug:string,ride:RideName,top:number,side:number,pro=false,body=false){
   const c=courses.find(c=>c.slug===slug)!,[x,z,angle]=c.start,dt=1/60
   setWinter(!!c.season);smoothOver();mount(rides[ride])
   if(pro)v.loose=v.ride.loose
+  if(body)v.body=v.ride.body
   const gates=checkpoints(c.gates)
   place(x,z,Math.cos(nearest(x,z).street.angle-Math.atan2(gates[0].x-x,z-gates[0].z))<0)
   if(angle!==undefined){v.pos.set(x,snowTop(x,z),z);v.angle=angle}
@@ -50,16 +51,16 @@ afterEach(()=>{setWinter(true)})
 
 // A script that goes along the middle of the way comes in somewhat after the target.
 test.for([
-  ['kylan-kierros','felicia',40,5],['jaarata','w124',40,3],['jaarata','skidoo',30,4],['hankikierros','skidoo',24,4],['ossauskosken-lenkki','w124',42,5],
-] as const)('%s can be driven in the %s without a hit, near its target',{timeout:60_000},([slug,ride,top,side])=>{
-  const {time,hits,par}=lap(slug,ride,top,side)
+  ['kylan-kierros','felicia',40,5],['jaarata','w124',40,3],['jaarata','skidoo',30,4],['hankikierros','skidoo',24,4],['hankikierros','skidoo',24,4,true],['ossauskosken-lenkki','w124',42,5],
+] as const)('%s can be driven in the %s without a hit, near its target',{timeout:60_000},([slug,ride,top,side,pro])=>{
+  const {time,hits,par}=lap(slug,ride,top,side,pro)
   expect(hits).toBe(0)
   expect(time/par).toBeGreaterThan(.97);expect(time/par).toBeLessThan(1.25)
 })
 
 // To be met later: the script cannot bring a sled on the pro way round the tight bends in deep snow.
 test.fails('hankikierros can be driven in the skidoo on the pro way',{timeout:60_000},()=>{
-  expect(lap('hankikierros','skidoo',24,4,true).hits).toBe(0)
+  expect(lap('hankikierros','skidoo',24,4,false,true).hits).toBe(0)
 })
 
 test('every course starts and ends at one gate, passes the way in order, and lends a ride that suits it',()=>{

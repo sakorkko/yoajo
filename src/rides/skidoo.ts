@@ -7,10 +7,11 @@ import type {Vehicle} from './driving.js'
 import {batchTree,rideMaterial,tinted} from '../render/models.js'
 import {chase,type RideModel} from './rideModel.js'
 import {frost,winter} from '../weather/season.js'
-import {buried,depthAt,fallen,firmAt,snowTop} from '../snow/snowpack.js'
+import {depthAt,fallen,firmAt,snowTop} from '../snow/snowpack.js'
 import {groundHeight} from '../map/surfaces.js'
 import {SKI,TRACK,type Contact} from '../snow/trails.js'
 import {noiseAt} from '../weather/weather.js'
+import {dugIn} from './sledding.js'
 import {LOWER,SHIN,THIGH,UPPER,createThrown} from './thrown.js'
 import {wrapAngle} from '../missions/ghost.js'
 
@@ -282,7 +283,7 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
       spring(v,dt)
       deep=damp(deep,v.airborne||v.down?0:smoothstep(loose,.08,.45),6,dt)
       lean=damp(lean,v.lean,9,dt);heft=damp(heft,v.heft,9,dt)
-      dug=damp(dug,v.airborne||v.down?0:buried(v),9,dt)
+      dug=damp(dug,v.airborne||v.down?0:dugIn(v),9,dt)
       // Where the sled itself is rolled over by the lean already, the model adds nothing.
       tilt=damp(tilt,lean*(.2+.3*deep)*(1-smoothstep(Math.abs(dug),.06,.3)),10,dt)
       give(v,dt)
@@ -322,7 +323,7 @@ export function createSled(name:SledName,group:T.Group,brakes:T.Material,paint?:
       rider.visible=shown||within&&!v.down&&!thrown.off
       for(const part of trunk)part.layers.set(within?1:0)
       const lies=v.roll-tilt,steep=smoothstep(Math.abs(Math.sin(v.roll)),.2,.4)
-      stand=damp(stand,+(v.airborne||rough>.3||deep>.5&&speed>2.5||Math.abs(lean)>.45||deep*Math.max(steep,Math.abs(dug))>.3||Math.abs(heft)>.3||v.loose&&v.sink>.5||v.lift>.3),4.5,dt)
+      stand=damp(stand,+(v.airborne||rough>.3||deep>.5&&speed>2.5||Math.abs(lean)>.45||deep*Math.max(steep,Math.abs(dug))>.3||Math.abs(heft)>.3||(v.loose||v.body)&&v.sink>.5||v.lift>.3),4.5,dt)
       // Leaning far out over the low side, or over the one that is buried, they put a leg out in the snow.
       const to=Math.sign(lean),low=Math.max(-to*Math.sin(lies),to*dug)
       wade=damp(wade,v.airborne?0:deep*smoothstep(Math.abs(lean),.35,.75)*smoothstep(low,.2,.5),7,dt)

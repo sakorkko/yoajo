@@ -52,8 +52,8 @@ export function createThumbs({mode,press,vehicle,walker,turnCamera}:Kit){
     if(shotgun.driver)return [{},{}]
     if(walker.active)return [{up:['up','KeyW'],down:['down','KeyS']},{on:['jump','']}]
     if(flies)return [{up:['gas','KeyW'],down:['brake','KeyS']},{up:['up','Space'],down:['down','ShiftLeft']}]
-    return [{up:['horn','KeyH'],down:v.loose?['aft','ControlLeft']:v.pro&&gears?['clutch','ControlLeft']:undefined},
-      {on:['gas','KeyW'],up:[v.loose?'fore':icons[words.shift]??'up','ShiftLeft'],down:['brake','KeyS'],aside:[icons[words.hand]??'hand','Space']}]
+    return [{up:['horn','KeyH'],down:v.loose||v.body?['aft','ControlLeft']:v.pro&&gears?['clutch','ControlLeft']:undefined},
+      {on:['gas','KeyW'],up:[v.loose||v.body?'fore':icons[words.shift]??'up','ShiftLeft'],down:['brake','KeyS'],aside:[icons[words.hand]??'hand','Space']}]
   }
   let jump=0,steer:number|undefined
   function sync(){

@@ -3,8 +3,24 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-26.3'
+export const latest='2026-12-27.2'
 const updates:Update[]=[
+  {
+    fi:['27.12. Korjauksia','Tarinan Jäärata-tehtävässä nuoli näyttää nyt vain tien jäälle ja katoaa siellä. Tehtävä voitetaan keräämällä 4 000 luisupistettä 90 sekunnissa','Kaissaaren pohjoispuolella jokea ei enää katkaise outo maakaistale'],
+    en:['27 Dec: Fixes','In the story errand Ice track the arrow now only shows the way to the ice and goes away there. You win by collecting 4,000 drift points in 90 seconds','A strange strip of land no longer cuts the river north of the island Kaissaari'],
+  },
+  {
+    fi:['27.12. Vesikelkkailu','Moottorikelkalla pääsee nyt veden päälle kesällä ja syksyllä: Kemijoelle, muille joille ja Tikanmontun lammelle. Ota rannalta vauhtia ja pidä kaasu pohjassa','Alle 60 km/h vauhdissa kelkka alkaa upota. Jos se uppoaa, jatkat lähimmältä rannalta. Rajaa voi muuttaa ajon säädöistä (J)'],
+    en:['27 Dec: Watercross','You can now ride a snowmobile on open water in summer and autumn: on the Kemijoki, the other rivers and the pond at Tikanmonttu. Get up speed on the shore and stay on the gas','Below 60 km/h the sled starts to sink. If it goes under, you carry on from the closest shore. You can change the limit in the handling sliders (J)'],
+  },
+  {
+    fi:['26.12. Tikanmonttu','Kivalontie jatkuu nyt etelään ja Tikantietä pääsee Tikanmontulle, vanhalle kvartsiittilouhokselle. Kirkkaan lammen rannalla on laituri, hiekkaranta, uimakoppi ja laavu, jossa palaa nuotio','Talvella lampi jäätyy, ja kiviröykkiöiden yli voi ajaa kelkalla'],
+    en:['26 Dec: Tikanmonttu','Kivalontie now goes on south, and Tikantie takes you to Tikanmonttu, an old quartzite quarry. The clear pond has a pier, a sandy beach, a changing cabin and a lean-to with a campfire','In winter the pond freezes, and you can ride a sled over the heaps of stone'],
+  },
+  {
+    fi:['26.12. Verkkopeli vapaassa ajossa','Verkossa pelataan nyt vain vapaassa ajossa. Jos pelaat tarinaa, vaihda pelitapa valikosta, niin pääset muiden mukaan. Tarina odottaa tallessa'],
+    en:['26 Dec: Online in free play','Online play is now only in free play. If you are playing the story, switch the game mode in the menu to join the others. Your story stays saved'],
+  },
   {
     fi:['26.12. Syvä lumi','Stabbenilla on nyt yli metri pehmeää lunta rinteissä ja koivikoissa, ja kelkasta jää syvä ura','Pro-ohjauksella kelkka kaivautuu sivurinteessä lumeen: ylempi suksi uppoaa, kelkka kulkee lähes vaakasuorassa ja kuljettaja nojaa rinteeseen. Pidä linja napauttamalla ohjausta ylärinteeseen silloin tällöin, sillä ilman ohjausta keula valuu alamäkeen','Nyt voit laskea alas, kääntyä ja jatkaa samalla vauhdilla takaisin ylös. Kun painat käännöksessä myös vaihtonäppäintä (Shift), kaarre on paljon tiukempi'],
     en:['26 Dec: Deep snow','Stabben now has more than a metre of soft snow on its slopes and in the birch woods, and a sled leaves a deep trench','With Pro handling, a sled digs into the snow when it crosses a slope: the uphill ski sinks in, the sled rides almost level and the rider leans into the hill. Tap uphill now and then to hold your line, because without steering the nose drifts downhill','You can now ride down, turn and carry your speed straight back up. Hold Shift in the turn as well to make it much tighter'],

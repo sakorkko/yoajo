@@ -1,4 +1,5 @@
 import town,{type Way} from './town.js'
+import {frayed} from '../town/kuurna.js'
 
 // Every road's real cross-section, surveyed from Street View and the NLS orthophoto, in metres and
 // daylight albedo. This is the one place widths live: the road mesh, the collision raster, the terrain
@@ -82,7 +83,7 @@ const named:Record<string,Profile>={
   Urheilukuja:street(4.2),Lossitie:street(3.5,{tint:[.95,.95,.94]}),
   Paakontie:make(lane,{half:2.25}),Romsinvaara:make(lane,{half:2.5,tint:[2.6,2,1.5]}),Asevelitie:lane,
   Paakkolantie:make(regional,{tint:[1.15,1.14,1.12],dashes:[3,12],lines:[3.1,3.1]}),Asemantie:street(6,{tint:mid}),Purotie:street(5,{tint:mid}),Konepajantie:street(5.6,{tint:mid}),
-  Varejoentie:make(regional,{tint:[1.5,1.31,1.28],dashes:[3,9],lines:[3.35,3.35],paint:.45}),Löylyvaarantie:make(gravelRoad,{half:3}),Forssellintie:make(lane,{half:2.3}),
+  Varejoentie:make(regional,{tint:[1.5,1.31,1.28],dashes:[3,9],lines:[3.35,3.35],paint:.45}),Löylyvaarantie:make(gravelRoad,{half:3}),Forssellintie:make(lane,{half:2.3}),Tikantie:make(lane,{half:1.9,tint:[2.7,2.5,2.25]}),
   Kuusikontie:make(lane,{half:3}),Tuunivaarantie:make(lane,{half:2.4}),Kaasilantie:make(lane,{half:2}),
   Annalantie:street(5.2,{tint:mid}),Lainranta:street(4.6,{tint:[1,1,1]}),Hermannintie:street(4.5,{tint:[1,1,1]}),Marjamiehentie:street(5.2,{tint:mid}),Kiviahontie:street(5.6,{tint:mid}),Tervolahovi:street(5,{tint:[1.5,1.45,1.35]}),
 }
@@ -116,6 +117,12 @@ export function profile(way:Way):Profile{
   if(surface==='chips')return track
   if(surface==='gravel'&&named[name]?.surface!=='gravel')return lane
   return named[name]??kinds[kind]
+}
+const crushed:Rgb=[4.1,3.65,3.1]
+// Cuts an outline's corners off, twice, and frays it.
+const rounded=(line:[number,number][])=>{
+  for(let n=0;n<2;n++)line=line.flatMap(([x,z],i):[number,number][]=>{const [u,w]=line[(i+1)%line.length];return [[x*.75+u*.25,z*.75+w*.25],[x*.25+u*.75,z*.25+w*.75]]})
+  return frayed(line)
 }
 // Yards. The sawmill's: asphalt round the halls and the log plant, gravel over the log and package yards (OSM landuse=industrial,
 // clipped to the orthophoto's open ground).
@@ -205,6 +212,12 @@ const yards:{surface:'asphalt'|'gravel',tint?:Rgb,coords:[number,number][]}[]=[
   {surface:'asphalt',tint:trunk.tint,coords:[[14961.4,-8866.7],[14961.8,-8865.8],[14980.5,-8870.8],[14992.2,-8876.1],[15004.1,-8881.5],[15019.9,-8892.5],[15019.6,-8893.3],[15002.2,-8885.5],[14990.4,-8880.1],[14978.6,-8874.7]]},
   {surface:'asphalt',tint:trunk.tint,coords:[[15040.6,-8910],[15040.3,-8910.8],[15056.4,-8921.5],[15068.3,-8926.6],[15080.4,-8931.7],[15099.3,-8935.7],[15099.7,-8934.8],[15082.1,-8927.6],[15070.1,-8922.6],[15058.1,-8917.5]]},
   {surface:'asphalt',tint:itapuolentieNorth.tint,coords:[[5734.8,-3713.3],[5734.6,-3714.2],[5751.7,-3722.9],[5764.2,-3726.8],[5777.3,-3730.1],[5796.5,-3731.1],[5796.7,-3730.2],[5778.2,-3726],[5765.4,-3722.7],[5753,-3718.9]]},
+  // The white yard of crushed quartzite at Tikanmonttu, and the ways off it, from the orthophoto.
+  {surface:'gravel',tint:crushed,coords:rounded([[11923.0,11511.1],[11936.0,11514.7],[11946.7,11516.7],[11954.7,11512.4],[11956.3,11501.5],[11962.9,11503.1],[11964.5,11510.0],[11960.8,11519.3],[11957.6,11527.6],[11961.6,11537.3],[11963.7,11548.7],[11961.3,11556.7],[11956.7,11568.7],[11954.0,11576.7],[11946.7,11580.4],[11938.7,11587.3],[11932.7,11596.7],[11920.0,11600.0],[11912.0,11596.0],[11907.3,11587.3],[11906.0,11583.3],[11914.7,11578.7],[11926.7,11584.0],[11933.3,11580.7],[11938.7,11574.0],[11946.7,11568.7],[11950.0,11558.0],[11946.7,11552.7],[11940.0,11551.3],[11938.7,11546.7],[11943.3,11542.0],[11945.3,11528.7],[11944.0,11523.3],[11938.7,11520.7],[11924.0,11518.0]])},
+  {surface:'gravel',tint:crushed,coords:rounded([[11907.3,11587.3],[11894.7,11576.7],[11893.3,11568.0],[11900.0,11562.7],[11900.7,11567.3],[11905.3,11575.3],[11914.9,11579.1]])},
+  {surface:'gravel',tint:crushed,coords:rounded([[11939.3,11547.1],[11938.7,11551.3],[11924.0,11548.7],[11912.0,11548.7],[11902.7,11547.3],[11903.3,11545.3],[11920.0,11544.7]])},
+  {surface:'gravel',tint:crushed,coords:rounded([[11962.7,11548.7],[11980.0,11557.3],[11990.7,11562.7],[12006.7,11559.6],[12018.7,11562.0],[12021.3,11575.3],[12018.7,11575.3],[12016.0,11565.3],[11993.3,11566.3],[11981.3,11562.0],[11962.7,11556.0]])},
+  {surface:'gravel',tint:crushed,coords:rounded([[11880.0,11555.3],[11889.3,11558.0],[11900.0,11558.0],[11900.0,11563.3],[11892.7,11562.0],[11880.0,11558.7]])},
 ]
 // Car parks: the K-Market's is fresh black asphalt, those by Urheilukuja and Viiantie are gravel, and so are the sawmill's outer yards.
 export const lots=[...town.parking.map((coords,i)=>({coords,profile:i===4?make(yard,{tint:[.5,.5,.52]}):i===11||i===12?make(yard,{surface:'gravel',tint:lane.tint}):yard})),

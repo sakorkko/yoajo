@@ -1,0 +1,10 @@
+# The fire at Tikanmonttu, from a photograph: a wide concrete ring with a half-burnt log over its rim, and thick weathered logs to sit on. The lean-to stands towards -Y; origin in the middle of the fire.
+# What the heat keeps free of snow has a roughness of 1.
+def rnd(i) = abs(sin(i*12.9898)*437.585)%1
+def old(m) = m | mat("timber_old", color=(0.27,0.23,0.19), roughness=0.95) | smooth(50)
+ring = pipe(0.78,0.65,0.5) | move(0,0,0.12) | mat("concrete_ring", color=(0.34,0.32,0.30), roughness=1)
+ash = cyl(0.66,0.3,segs=18,at=(0,0,0)) | mat("ash", color=(0.05,0.047,0.045), roughness=1)
+charred = union([cyl(0.055,0.72,axis=x,segs=7) | rot(0,-16,a) | move(0.1*cos(a*pi/180),0.1*sin(a*pi/180),0.24) for a in [10,80,155,230,300]]+[cyl(0.075,1.15,axis=x,segs=8) | rot(0,-24,25) | move(0.38,0.18,0.42)]) | mat("charred", color=(0.022,0.018,0.016), roughness=1)
+coals = union([icosphere(0.05+0.03*rnd(i),subdiv=0,at=(0.36*sqrt(rnd(i+3))*cos(i*2.4),0.36*sqrt(rnd(i+3))*sin(i*2.4),0.17)) for i in range(16)]) | mat("coals", color=(0.05,0.02,0.01), emissive=(1.9,0.42,0.05), roughness=1)
+seats = old(union([cyl(0.17,2.5,axis=x,segs=11) | rot(0,0,90+8*s) | move(1.75*s,0.15,0.3) for s in [-1,1]]))
+props = old(union([cyl(0.15,0.62,axis=x,segs=9,at=(1.75*s,y,0.04)) for (s,y) in [(-1,-0.75),(1,-0.75),(-1,1.05),(1,1.05)]]))

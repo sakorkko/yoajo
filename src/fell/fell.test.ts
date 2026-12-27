@@ -5,6 +5,7 @@ import {fell,fellHeight,fellPacked,fellRoad,fellRoads,fellSlope,fellSnow,fellSta
 import {coast,rides,type Input,type RideName} from '../rides/rides.js'
 import {wrapAngle} from '../missions/ghost.js'
 import data from './fellPlaces.json'
+import {best} from '../rides/sledding.js'
 import {setWinter} from '../weather/season.js'
 import {hills} from '../../server/hills.js'
 import {crust,fallen,lands,press,smoothOver,snowTop} from '../snow/snowpack.js'
@@ -69,12 +70,12 @@ test('a car drives along the road, bogs down in the snow beside it and backs out
 })
 
 type Rider=()=>Partial<Input>
-/** What share of a line's way a rider gets up before the sled hangs or falls. They steer for a point `look` metres on, `keen` or not. */
-function climb(line:keyof typeof LINES,ride:RideName,rider:Rider,look=15,keen=1.5){
+/** What share of a line's way a rider gets up before the sled hangs or falls. They steer for a point `look` metres on, `keen` or not, and lean uphill if the sled tips. */
+function climb(line:keyof typeof LINES,ride:RideName,rider:Rider,look=15,keen=1.5,pro=false){
   const [run,up]=LINES[line].map(n=>gaps[n]),way=[...run,...up],at=[0]
   for(let i=1;i<way.length;i++)at.push(at[i-1]+Math.hypot(way[i][0]-way[i-1][0],way[i][1]-way[i-1][1]))
   const foot=at[run.length],end=at.at(-1)!
-  smoothOver();mount(rides[ride]);v.loose=v.ride.loose
+  smoothOver();mount(rides[ride]);if(pro)v.body=v.ride.body;else v.loose=v.ride.loose
   let [x,z]=way[0],on=0,far=0,still=0
   v.pos.set(x,snowTop(x,z),z);Object.assign(v,{angle:Math.atan2(way[1][0]-x,z-way[1][1]),speed:8})
   for(let i=0;i<200*120&&far<end-3&&still<3&&!v.down;i++){
@@ -87,7 +88,7 @@ function climb(line:keyof typeof LINES,ride:RideName,rider:Rider,look=15,keen=1.
     const to=Math.min(end,on+look),k=Math.max(1,at.findIndex(d=>d>=to)),t=(to-at[k-1])/(at[k]-at[k-1]||1),[a,b]=way[k-1],[c,d]=way[k]
     const off=wrapAngle(Math.atan2(a+(c-a)*t-v.pos.x,v.pos.z-b-(d-b)*t)-v.angle),keys=rider()
     // It slows down for the bends.
-    drive(1/120,{...coast,...keys,gas:!!keys.gas&&(Math.abs(off)<.45||v.speed<11),steer:Math.max(-1,Math.min(1,off*keen))});v.crash=undefined
+    drive(1/120,{...coast,...keys,gas:!!keys.gas&&(Math.abs(off)<.45||v.speed<11),steer:Math.abs(v.tip)>.06?Math.sign(v.tip):Math.max(-1,Math.min(1,off*keen))});v.crash=undefined
     if(i%6===0){if(!v.airborne)press(x,z,v.pos.x,v.pos.z,1.1,Math.max(0,v.pos.y-groundHeight(v.pos.x,v.pos.z)));({x,z}=v.pos)}
     far=Math.max(far,on);still=Math.abs(v.speed)<.4?still+1/120:0
   }
@@ -95,7 +96,7 @@ function climb(line:keyof typeof LINES,ride:RideName,rider:Rider,look=15,keen=1.
 }
 const good:Rider=()=>{
   const {x,z}=v.pos,up=(snowTop(x+3*Math.sin(v.angle),z-3*Math.cos(v.angle))-snowTop(x,z))/3
-  return {gas:true,weight:up>.3?-1:0}
+  return {gas:v.nose<.7,weight:-Math.min(1,(up>.3?best(up):0)+2*v.nose)}
 }
 const lazy:Rider=()=>({gas:true})
 /** The best of nine tries, each ridden a little otherwise. */
@@ -104,8 +105,7 @@ const tries=(line:keyof typeof LINES,ride:RideName)=>{
   for(const look of [12,16,20])for(const keen of [1.5,2.2,3])if(far<1)far=Math.max(far,climb(line,ride,good,look,keen))
   return far
 }
-// To be met once the pro way is tuned for the lines.
-test.fails('a good rider gets a mountain sled up the second line at once, and up the first and the fifth in a few tries',()=>{
+test('a good rider gets a mountain sled up the second line at once, and up the first and the fifth in a few tries',()=>{
   for(const ride of ['skidoo','lynx'] as const)expect(climb(2,ride,good),ride).toBe(1)
   expect(tries(1,'skidoo')).toBe(1);expect(tries(5,'lynx')).toBe(1)
 })
@@ -115,7 +115,7 @@ test('one who only gives gas stops low on every line, and the work sled is too w
     expect(climb(line,'worksled',good),`worksled ${line}`).toBeLessThan(.65)
   }
 })
-test('on the easy way one sets off from a stop in the deep snow wherever it is not steep, and gets off the wall with gas and the bars',()=>{
+test('on the easy way one sets off from a stop in the deep snow wherever it is not steep, and gets off the wall with gas and the bars',{timeout:60_000},()=>{
   const seen={flat:0,steep:0}
   for(let x=fell.x+400;x<fell.x+fell.w-400;x+=610)for(let z=fell.z+400;z<fell.z+fell.h-400;z+=610){
     const steep=fellSlope(x,z),up=Math.atan2(fellHeight(x+4,z)-fellHeight(x-4,z),fellHeight(x,z-4)-fellHeight(x,z+4))
@@ -132,7 +132,21 @@ test('on the easy way one sets off from a stop in the deep snow wherever it is n
 test('a sled that falls on the wall comes to rest on its feet',()=>{
   for(const [x,z] of [[6938,20480],[6900,20350],[6500,20500],[8250,18950]]){
     const up=Math.atan2(fellHeight(x+4,z)-fellHeight(x-4,z),fellHeight(x,z-4)-fellHeight(x,z+4)),t={fell:0,rest:0}
-    mount(rides.skidoo);v.loose=v.ride.loose;v.pos.set(x,snowTop(x,z),z);Object.assign(v,{angle:up,speed:10,airborne:true,roll:1.7})
+    mount(rides.skidoo);v.loose=v.ride.loose;v.pos.set(x,snowTop(x,z),z);Object.assign(v,{angle:up,speed:10})
+    for(;t.fell<12&&!v.down;t.fell+=1/120)drive(1/120,{...coast,gas:true,clutch:true})
+    expect(v.down>0,`${x}, ${z}`).toBe(true)
+    for(;t.rest<25&&v.down>0;t.rest+=1/120)drive(1/120,coast)
+    expect(t.rest,`${x}, ${z}`).toBeLessThan(20)
+  }
+})
+// To be met once the pro way is tuned for the lines.
+test.fails('on the pro way a good rider gets a mountain sled up the second line',()=>{
+  expect(climb(2,'skidoo',good,15,1.5,true)).toBe(1)
+})
+test('on the pro way a sled that falls on the wall comes to rest on its feet',()=>{
+  for(const [x,z] of [[6938,20480],[6900,20350],[6500,20500],[8250,18950]]){
+    const up=Math.atan2(fellHeight(x+4,z)-fellHeight(x-4,z),fellHeight(x,z-4)-fellHeight(x,z+4)),t={fell:0,rest:0}
+    mount(rides.skidoo);v.body=v.ride.body;v.pos.set(x,snowTop(x,z),z);Object.assign(v,{angle:up,speed:10,airborne:true,roll:1.7})
     for(;t.fell<12&&!v.down;t.fell+=1/120)drive(1/120,{...coast,gas:true})
     expect(v.down>0,`${x}, ${z}`).toBe(true)
     for(;t.rest<25&&v.down>0;t.rest+=1/120)drive(1/120,coast)

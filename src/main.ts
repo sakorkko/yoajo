@@ -4,7 +4,7 @@ import {breathe} from './page/pace.js'
 import {apply,decimal,lang,put,setLang,t,type Key} from './page/i18n.js'
 // Start model downloads before synchronous map setup runs, overlapping network I/O with CPU init.
 import {animalPart,loadCar,models} from './render/models.js'
-import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,footing,onDeck,onVerge} from './map/surfaces.js'
+import {region,obstacle,world as everywhere,blocked,inside,cover,groundHeight,onRiver,onStream,footing,onDeck,onVerge,waterAt} from './map/surfaces.js'
 import {onIceTrack} from './map/iceTrack.js'
 import {SEASONS,season,setSeason as turnTo,setThick,snow,thick,winter,type Season} from './weather/season.js'
 import {burning,cycle,cycling,daylight,fadeAll,night,setTime,time,times} from './weather/daytime.js'
@@ -47,8 +47,9 @@ import {nearby} from './render/nearby.js'
 import {fell,fellHeight,fellNames,fellReady,fellSlope,fellStart,fellPacked,fellRoad,fellSnow,loadFell,onFell,upland} from './fell/fell.js'
 import type {FellLand} from './fell/fellLand.js'
 import type {CarName,GarageName,Input,Ride,RideName} from './rides/rides.js'
+import {afloat} from './rides/skimming.js'
 import {settle} from './rides/sledBody.js'
-import {poise} from './rides/sledding.js'
+import {lift as regain,poise} from './rides/sledding.js'
 import {wrapAngle} from './missions/ghost.js'
 import {astern,lensOf,viewOf,type Frame,type RideModel} from './rides/rideModel.js'
 import type {SledName} from './rides/skidoo.js'
@@ -118,6 +119,9 @@ import {crust,fallen,firmAt,lands,snowTop,thaw} from './snow/snowpack.js'
 import {addMist} from './weather/mist.js'
 import {mirrors} from './weather/wetness.js'
 import {createMirror,flat} from './render/mirror.js'
+import {addQuarry,byPond} from './map/quarryModel.js'
+import {WATERLINE} from './map/quarry.js'
+import {WATER_Y} from './map/pier.js'
 import {createSnowFx} from './snow/snowfx.js'
 import {createRain} from './weather/rain.js'
 import {createSpray} from './rides/spray.js'
@@ -264,6 +268,7 @@ const plants=addPlants(scene,trees,plantArt,floor.under,deepSnow.whole)
 trees.length=0
 await breathe()
 addKuksa(scene,floor.maps.grass_ground)
+addQuarry(scene)
 await breathe()
 addPalju(scene,models)
 await breathe()
@@ -293,14 +298,14 @@ const reflections=createMirror(renderer,scene,camera,sky.sun,(at,up)=>{
   const {x,y,z}=walker.active?walker.pos:v.pos
   camera.getWorldDirection(ahead).setY(0).normalize()
   const eye=camera.position,bridge=deckHeight(x,z,y)!==undefined
-  const river=[0,8,18,30].some(d=>onRiver(eye.x+ahead.x*d,eye.z+ahead.z*d))&&(bridge||cover(eye.x,eye.z)!=='road')
-  const near=groundHeight(x,z,y),far=groundHeight(x+ahead.x*22,z+ahead.z*22,y),level=river?27.04:near+.02
-  const steep=river||Math.abs(far-near)>2.5?0:(far-near)/22,jump=Math.abs(level-mirrorY)>1.5
+  const river=[0,8,18,30].some(d=>onRiver(eye.x+ahead.x*d,eye.z+ahead.z*d))&&(bridge||cover(eye.x,eye.z)!=='road'),pond=byPond(eye.x,eye.z)
+  const near=groundHeight(x,z,y),far=groundHeight(x+ahead.x*22,z+ahead.z*22,y),level=river?27.04:pond?WATERLINE:near+.02
+  const steep=river||pond||Math.abs(far-near)>2.5?0:(far-near)/22,jump=Math.abs(level-mirrorY)>1.5
   mirrorY=jump?level:mirrorY+(level-mirrorY)*.35
   up.copy(slope.lerp(new T.Vector3(-ahead.x*steep,1,-ahead.z*steep).normalize(),jump?1:.08).normalize())
   at.set(x,mirrorY,z)
-  return river
-})
+  return river||pond
+},()=>byPond(camera.position.x,camera.position.z))
 // How far one sees on the fell, in metres.
 const HORIZON=45000
 const picture=createPicture(renderer,scene,camera,reflections)
@@ -397,7 +402,7 @@ const panel=createRunPanel(),hillClimb=climbs(scene,panel,{
   pose,toWinter,
   fetch:name=>ensureRide(garageRides[name]),
   lend,giveBack,
-  pro:name=>wantsPro(rides[name]),named:name=>rideName(name),
+  handled:name=>handled(rides[name]),named:name=>rideName(name),
   look(way){
     const up=upland(way[0][1])
     // The fell is there in winter only.
@@ -559,7 +564,7 @@ function awaitLynx(from:T.Vector3){
     if(!lynx.home)return
     yard.position.copy(lynx.pos);yard.rotation.y=-lynx.angle
     yard.add(group);group.visible=true
-    lynx.model!.animate({...v,ride:lynx.ride,pos:lynx.pos,angle:lynx.angle,speed:0,steer:0,slip:0,lift:0,lean:0,heft:0,dip:0,vy:0,sink:0,spin:0,airborne:false,loose:undefined},{dt:1,travelled:0,driven:0,input:coast,braking:false,honking:false,mounted:false,rider:false})
+    lynx.model!.animate({...v,ride:lynx.ride,pos:lynx.pos,angle:lynx.angle,speed:0,steer:0,slip:0,lift:0,lean:0,heft:0,dip:0,vy:0,sink:0,spin:0,airborne:false,loose:undefined,body:undefined},{dt:1,travelled:0,driven:0,input:coast,braking:false,honking:false,mounted:false,rider:false})
   }).catch(error=>{coming=undefined;console.error(error)})
 }
 // Puts a ride's model under `car`, which carries what the player has, seen or not.
@@ -585,21 +590,22 @@ function switchLamps(group:T.Object3D,on:boolean){
     }
   })
 }
-// Pro handling exists for the cars, the bus and the snowmobiles; the other rides always handle the easy way. The snowmobiles have a choice of their own, Pro until the player picks Easy on one.
-const handlingKey=()=>v.ride.sled?'yoajo.handling.sled':'yoajo.handling'
-const wantsPro=({sled}:Ride)=>sled?localStorage.getItem('yoajo.handling.sled')!=='easy':localStorage.getItem('yoajo.handling')==='pro'
+// Pro handling exists for the cars, the bus and the snowmobiles; the other rides always handle the easy way. The snowmobiles have a choice of their own: Easy is `loose` and Pro is `body`.
+const handlingKey=({sled}:Ride)=>sled?'yoajo.sledding':'yoajo.handling',wantsPro=(ride:Ride)=>localStorage.getItem(handlingKey(ride))==='pro'
+// What the times and ghosts of a ride are kept under besides its name.
+const handled=(ride:Ride)=>ride.sled?wantsPro(ride)?'.body':'.pro':ride.pro&&wantsPro(ride)?'.pro':''
 function setHandling(){
-  const on=wantsPro(v.ride)
+  const {ride}=v,on=wantsPro(ride),{name}=current
   el('handling').querySelectorAll('input')[on?1:0].checked=true
-  v.pro=on?v.ride.pro:undefined;v.loose=on?v.ride.loose:undefined
-  if(v.ride.sled){v.heft=0;settle()}
+  v.pro=on?ride.pro:undefined;v.loose=on?undefined:ride.loose;v.body=on?ride.body:undefined
+  // Neither way of riding a sled goes on from where the other had got to.
+  if(ride.sled){if(v.down)free(v);v.heft=v.nose=v.tip=0;regain();settle()}
   felt.yaw=felt.ax=felt.ay=0;felt.wheel=v.speed
-  el<HTMLFieldSetElement>('handling').disabled=!v.ride.pro&&!v.ride.loose
-  const {name}=current,hard=v.pro||v.loose
-  trial.ride(name+(hard?'.pro':''),()=>rideName(name)+(hard?' '+t('pro'):''),model.group)
+  el<HTMLFieldSetElement>('handling').disabled=!ride.pro&&!ride.body
+  trial.ride(name+handled(ride),()=>rideName(name)+(v.pro||v.body?' '+t('pro'):''),model.group)
 }
 const rideName=(name:RideName)=>owned(name)?el(name).textContent!:t(name)
-setting('handling',true,easy=>{localStorage.setItem(handlingKey(),easy?'easy':'pro');setHandling();updateHints()})
+setting('handling',true,easy=>{localStorage.setItem(handlingKey(v.ride),easy?'easy':'pro');setHandling();updateHints()})
 // Gives the player a ride whose model is built, where the last one is.
 // One that is `lent`, or locked, does not become the player's own.
 function applyRide(next:Parked,lent=false){
@@ -622,7 +628,8 @@ function applyRide(next:Parked,lent=false){
   drivers.reset()
   setHandling()
   if(own)keep('ride',name)
-  if(v.road&&(landing||v.airborne||wide&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v))||!suits(next.ride,v.pos.x,v.pos.z))){
+  const {x,y,z}=v.pos
+  if(v.road&&(landing||v.airborne||!next.ride.flies&&waterAt(x,z,y)!==undefined||wide&&(v.road.distance<1||blocked(v.pos.x,v.pos.z,v.angle,v))||!suits(next.ride,v.pos.x,v.pos.z))){
     lastMap=-1
     recover()
   }
@@ -779,7 +786,7 @@ listAchievements()
 // The map shows the time trial's course while its panel is open.
 el('dock').addEventListener('click',redrawAtlas)
 transfers()
-scoring.riding=()=>({ride:current.name,pro:!!(v.pro||v.loose)})
+scoring.riding=()=>({ride:current.name,pro:!!(v.pro||v.loose||v.body)})
 // A newer build has another name for its script. The button loads it and opens What's new.
 const build=document.querySelector('script[type=module]')!.getAttribute('src')!
 async function checkUpdate(){
@@ -911,8 +918,8 @@ function updateHints(){
     const {words,flies}=v.ride
     el('prompt').hidden=started&&!flies
     put(resume,words.resume)
-    put(el('prompt'),v.loose?'promptSledPro':words.prompt)
-    put(el('controls'),v.loose?'controlsSledPro':words.controls)
+    put(el('prompt'),v.loose||v.body?'promptSledPro':words.prompt)
+    put(el('controls'),v.loose||v.body?'controlsSledPro':words.controls)
   }
 }
 // Gets into a parked vehicle and leaves the last one standing where it is.
@@ -933,7 +940,7 @@ async function takeOver(next:Parked){
   board(true)
 }
 function canLeave(){
-  return !replaying&&!v.airborne&&!v.down&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
+  return !replaying&&!v.airborne&&!v.down&&!afloat(v)&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
 }
 /** The player who would take the walker along, unless they are nearer to a ride of their own, `to`. */
 function lift(to=reachable(walker,v,everything)){
@@ -1180,7 +1187,7 @@ function fitAtlas(){
 new ResizeObserver(fitAtlas).observe(atlas)
 const help=el('description')
 function unhelp(){help.replaceChildren();delete help.dataset.i18n}
-const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000],['Nelostie',4600,-5070],['Loue',7950,-6800],['Itäpuolentie',7000,-3560],['Nelostie',11300,-7800],['Ossauksentie',15800,-7960],['Löylyvaarantie',60,-3360],['Varejoki',-520,-4400]] as const
+const labels=[['Kurjentie',1260,-820],['Keskustie',1190,-355],['Kirkkokuja',960,80],['Kemijoki',670,-442],['Siltatie',700,354],['Itäpuolentie',1380,-145],['Saareksentie',1225,-970],['Viiantie',1690,-455],['Lehmikummuntie',1640,520],['Nelostie',-830,150],['Itäpuolentie',1560,-1850],['Lehmikummuntie',6000,2150],['Kivalontie',11150,6000],['Nelostie',4600,-5070],['Loue',7950,-6800],['Itäpuolentie',7000,-3560],['Nelostie',11300,-7800],['Ossauksentie',15800,-7960],['Löylyvaarantie',60,-3360],['Varejoki',-520,-4400],['Kivalontie',11750,9900],['Tikantie',12120,11170],['Tikanmonttu',11812,11462]] as const
 const land=createLand(arrival.under,photo,stripPhoto,redraw)
 // Draws the maps anew with what has loaded since, in the `part` of the land it lies in, once a frame at most.
 let due=0,aimed:{x:number,z:number}|undefined
@@ -1592,7 +1599,7 @@ const rolling=(side:number,v:Vehicle):Wheels=>{
   const mown=onVerge(x,z)||v.road!.distance<v.road!.street.edge&&!ditch(x,z)
   return {on,tall:on==='grass'&&!mown&&plants.tall(x,z)}
 }
-const cues=(v:Vehicle,hand:boolean)=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked,wheels:v.airborne?undefined:[rolling(-1,v),rolling(1,v)] as const,
+const cues=(v:Vehicle,hand:boolean)=>({x:v.pos.x,z:v.pos.z,angle:v.angle,bank:Math.max(v.clip.left,v.clip.right),tyres:!!v.ride.smokes&&!v.airborne&&!v.knocked,wheels:v.airborne||afloat(v)?undefined:[rolling(-1,v),rolling(1,v)] as const,
   worn:!!v.road?.street.worn,wet:wet.value,deck:onDeck(v.pos.x,v.pos.z,v.pos.y),rails:overRails(v.pos.x,v.pos.z),roof:inCabin(v),
   rocked:!!v.shake,thud:v.bursts[0]?.[3],skid:v.skid,hand,deer:herd.deer,plough:drivers.plough()})
 const worldWeather=()=>({wind:snow.value*Math.min(1,Math.max(0,(windSpeed.value-.5)/3.7))})
@@ -1608,19 +1615,21 @@ function soundWeather(v?:Vehicle){
     const {audio:context,out}=ear()
     weatherSound=createWeatherSound(context,out)
   }
-  const {x,z}=camera.position,at=v?.pos??walker.pos
+  const {x,z}=camera.position,at=v?.pos??walker.pos,skims=!!v&&afloat(v)
   weatherSound.update({
-    rain:rain.value,wet:wet.value,wind:wind.value,x,z,height:v?.height??0,night:night.value,
+    rain:rain.value,wet:skims?1:wet.value,wind:wind.value,x,z,height:v?.height??0,night:night.value,
     roof:!!v&&inCabin(v),
-    tyres:v&&!v.airborne&&!v.ride.flies&&!v.ride.skis&&cover(at.x,at.z,at.y)==='road'?Math.abs(v.speed):0,
-    paved:v?[-1,1].filter(side=>rolling(side,v).on==='asphalt').length/2:0,
+    // Water under a sled hisses as it does under tyres.
+    tyres:v&&(skims||!v.airborne&&!v.ride.flies&&!v.ride.skis&&cover(at.x,at.z,at.y)==='road')?Math.abs(v.speed):0,
+    paved:skims?1:v?[-1,1].filter(side=>rolling(side,v).on==='asphalt').length/2:0,
   },1-snow.value)
 }
 
 const streetName=(p:T.Vector3,road:ReturnType<typeof nearest>)=>{const near=errand.near(p);return near?t(near):onStreet(p,road)}
 const onStreet=(p:T.Vector3,road:ReturnType<typeof nearest>)=>
   road.distance>9&&onFell(p.x,p.z)?fellNames.find(([,x,z])=>Math.hypot(p.x-x,p.z-z)<350)?.[0]??t('offRoad'):
-  cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name||t('serviceRoad')
+  cover(p.x,p.z,p.y)==='ice'?onIceTrack(p.x,p.z)?t('iceTrack'):onStream(p.x,p.z,p.y)?'Jurvanoja':'Kemijoki':
+  waterAt(p.x,p.z,p.y)===WATER_Y?'Kemijoki':road.distance>9?t(cover(p.x,p.z,p.y)==='road'?'serviceRoad':'offRoad'):road.street.name||t('serviceRoad')
 // Text that is set anew, even to what it was, has the browser style and lay out the page again.
 function say(id:string,text:string){const e=el(id);if(e.textContent!==text)e.textContent=text}
 /** Draws a gauge's arc up to `share` of it, in steps that are less than a pixel. */
@@ -1796,7 +1805,7 @@ function render(dt:number){
   else if(filmed!==v)seat!.model.camera(camera,filmed,{orbit:round,mode:shown,tuning,guest:true,pitch:back?-filmed.pitch:filmed.pitch,dt})
   else{
     // A sled's camera leans with the hill it is on, not with its nose, and through a jump it follows the arc.
-    if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):Math.atan((firmAt(p.x+dx*1.4,p.z+dz*1.4,p.y)-firmAt(p.x-dx*1.4,p.z-dz*1.4,p.y))/2.8),3.5,dt)
+    if(sled)climb=T.MathUtils.damp(climb,v.airborne?Math.atan(v.vy/Math.max(12,Math.abs(v.speed))):wrapAngle(v.pitch-v.nose),3.5,dt)
     model.camera(camera,v,{orbit:round,mode:shown,tuning,pitch:(sled?climb:pitch)*(back?-1:1),dt,back:back?0:towBack})
   }
   if(!walker.active||tuning||seat){
@@ -1914,7 +1923,7 @@ if(phone||late){
   backend.createRenderPipeline=(o,made)=>makeNow(o,made??(o.scene===scene?[]:null))
 }
 pipelines.run()
-// The online game, if the page was built with a server's address, from when that answers.
+// The online game, in free play only and if the page was built with a server's address, from when that answers.
 let company:ReturnType<typeof import('./online/online.js').online>|undefined
 const server:string|undefined=import.meta.env.VITE_SERVER
 function me(){
@@ -1929,7 +1938,10 @@ async function meet(server:string,tries:number){
     goBack(){board(true);mode.show()}})
   else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)
 }
-if(server){leaderboards(rideName);meet(server,5).catch(console.error)}
+if(server){
+  leaderboards(rideName)
+  whenPicked(()=>{if(playing==='free')meet(server,5).catch(console.error)})
+}
 let last=performance.now(),next=0
 function frame(now:number){
   // An iPad's screen may ask for 120 pictures a second, which only make it hot.

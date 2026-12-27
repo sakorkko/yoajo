@@ -71,7 +71,7 @@ export type News={end:'away'|'caught',cars:number,kmh:number,fine:number}
 
 function createCar(v:Vehicle,n:number){
   const mesh=new Object3D(),{head,tail}=lampsAt['car-estate']
-  const own:Vehicle={...v,ride:cruiser,pos:mesh.position,clip:{left:0,right:0},crash:undefined,broken:false,pro:undefined,loose:undefined,road:undefined}
+  const own:Vehicle={...v,ride:cruiser,pos:mesh.position,clip:{left:0,right:0},crash:undefined,broken:false,pro:undefined,loose:undefined,body:undefined,road:undefined}
   return {
     v:own,n,mesh,half:2.36,width:.92,height:1.6,head,tail,brake:0,bus:false,
     /** `away` is nowhere, `standing` by the road or where it gave up, `patrol` along a lane, `chase` after the player. */

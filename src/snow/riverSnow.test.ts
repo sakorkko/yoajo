@@ -29,9 +29,9 @@ const ways=(()=>{
   }
   return all
 })()
-function ride(name:RideName,way:typeof ways[number],top:number,pro=false){
+function ride(name:RideName,way:typeof ways[number],top:number,pro=false,body=false){
   const {x,z,angle}=way,out={air:0,time:0,drop:0,high:0,slowest:Infinity,tilt:0,flights:0,longest:0}
-  mount(rides[name]);v.loose=pro?rides[name].loose:undefined
+  mount(rides[name]);v.loose=pro?rides[name].loose:undefined;v.body=body?rides[name].body:undefined
   v.pos.set(x,snowTop(x,z),z);v.angle=angle;v.speed=v.slip=v.vy=0;v.airborne=false
   let peak=0,up=0
   for(let t=0;t<60&&Math.hypot(v.pos.x-x,v.pos.z-z)<440;t+=1/120){
@@ -49,17 +49,18 @@ function ride(name:RideName,way:typeof ways[number],top:number,pro=false){
 
 test('with much snow a sled at full speed is thrown up now and then and never gets stuck, and a slow one stays down',{timeout:60_000},()=>{
   expect(ways.length).toBeGreaterThan(5)
-  for(const [name,few] of [['skidoo',16],['worksled',6]] as const){
-    const runs=ways.slice(0,few).map(way=>ride(name,way,99)),sum=(f:(r:typeof runs[number])=>number)=>runs.reduce((all,r)=>all+f(r),0),share=sum(r=>r.air)/sum(r=>r.time)
+  for(const [name,pro,few] of [['skidoo',false,16],['skidoo',true,5],['worksled',false,6]] as const){
+    const runs=ways.slice(0,few).map(way=>ride(name,way,99,pro)),sum=(f:(r:typeof runs[number])=>number)=>runs.reduce((all,r)=>all+f(r),0),share=sum(r=>r.air)/sum(r=>r.time)
     for(const r of runs){expect(r.far).toBeGreaterThan(430);expect(r.slowest).toBeGreaterThan(.5)}
     if(name==='skidoo'){expect(share).toBeGreaterThan(.08);expect(share).toBeLessThan(.5);expect(Math.max(...runs.map(r=>r.high))).toBeLessThan(5)}
   }
   const slow=ways.slice(0,4).map(way=>ride('skidoo',way,5))
   for(const r of slow)expect(r.air/r.time).toBeLessThan(.02)
 })
+
 // To be met later: at full speed on the pro way it falls on some of the drifts.
 test.fails('on the pro way it stays on its feet over the drifts at full speed',{timeout:60_000},()=>{
-  for(const way of ways.slice(0,5)){const r=ride('skidoo',way,99,true);expect(r.far).toBeGreaterThan(430);expect(r.slowest).toBeGreaterThan(.5)}
+  for(const way of ways.slice(0,5)){const r=ride('skidoo',way,99,false,true);expect(r.far).toBeGreaterThan(430);expect(r.slowest).toBeGreaterThan(.5)}
 })
 
 test('a car comes across too',()=>{

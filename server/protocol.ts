@@ -2,7 +2,7 @@
 // Poses are bytes and all else is JSON. Whoever reads a message checks it here first: nothing that comes from another player is trusted.
 
 /** Goes up with every change that an older page or server would read wrong. A page of another version is told to reload. */
-export const VERSION=8
+export const VERSION=10
 /** Players at once, and poses that each sends in a second. */
 export const SEATS=8,RATE=10
 
@@ -12,7 +12,7 @@ export const TIMES=['night','evening','day'] as const
 export const WEATHERS=['clear','breeze','rain','storm','mist','snow','blizzard','fog'] as const
 export const SEASONS=['winter','summer','autumn'] as const
 /** How many numbers the panel on J has, and the largest of them, in per cent. */
-export const TUNES=20,MOST=300
+export const TUNES=23,MOST=300
 /** A blow to a car, as in the game's damage.ts, in whole numbers: where it was, which way it pushed, the speed it took, how high the thing was, all in hundredths, and 1 if that was thin. And how many of them a car has at most. */
 export type Hurt=readonly number[]
 export const HURTS=40

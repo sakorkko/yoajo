@@ -54,14 +54,14 @@ const common={L:'r3',Weight:'rs',Mouse:'rs',F:'y',H:'x',C:'b',M:'menu',R:'view',
 function names(v:Vehicle,foot:boolean):Record<string,string>{
   if(foot)return {...common,WASD:'ls',W:'ls',S:'ls'}
   if(v.ride.flies)return {...common,Space:'rb',Shift:'lb'}
-  return v.loose?{...common,Shift:'fore',Ctrl:'aft',E:'aft'}:common
+  return v.loose||v.body?{...common,Shift:'fore',Ctrl:'aft',E:'aft'}:common
 }
 /** Puts the pad's buttons in the place of a text's keys, and leaves out what it has none for. */
 export function dress(text:string,sony:boolean,v:Vehicle,foot:boolean){
   if(!text.includes('<kbd>'))return text
   const own=names(v,foot)
   // What only the sticks do ends the list of a ride's keys.
-  if(!foot&&/^<kbd>(W|Space|Välilyönti)<\/kbd><span>/.test(text))text+=`${v.ride.sled&&!v.loose?`<kbd>Weight</kbd><span>${t('padWeight')}</span>`:''}<kbd>Mouse</kbd><span>${t('padLook')}</span>`
+  if(!foot&&/^<kbd>(W|Space|Välilyönti)<\/kbd><span>/.test(text))text+=`${v.ride.sled&&!v.loose&&!v.body?`<kbd>Weight</kbd><span>${t('padWeight')}</span>`:''}<kbd>Mouse</kbd><span>${t('padLook')}</span>`
   return text.replace(/ • [^<]*Shift[^<]*/,'').replace(/((?:<kbd>[^<]*<\/kbd>)+)(<span>[^<]*<\/span>|[^<]*)/g,(_,keys:string,does:string)=>{
     const said=keys.replace(/<\/?kbd>/g,' ').replace(/välilyönti/i,'Space').replace('Hiiri','Mouse')
     const parts=said.split('+').map(part=>[...new Set(part.match(/[\wäö]+/gi)?.map(key=>own[key]).filter(Boolean))])
@@ -154,8 +154,8 @@ export function createGamepad({mode,press,tap,vehicle,walker,turnCamera,map}:Kit
     if(open)keys.add('KeyW')
     if(brake)keys.add('KeyS')
     // The keys that throw the weight do more than that: they lift the skis and lay the sled over.
-    if(lean>.5)keys.add(v.loose?'ControlLeft':'ShiftLeft')
-    else if(lean<-.5&&v.loose)keys.add('ShiftLeft')
+    if(lean>.5)keys.add(v.loose||v.body?'ControlLeft':'ShiftLeft')
+    else if(lean<-.5&&(v.loose||v.body))keys.add('ShiftLeft')
     hold={steer:axis(lx),forward:-axis(ly),open:open||undefined,press:brake||undefined,weight:lean||undefined}
     // Whoever leans on a sled does not mean to look aside.
     look=foot||lean&&Math.abs(ry)>Math.abs(rx)?0:axis(rx)

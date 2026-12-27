@@ -2,11 +2,12 @@ import * as T from 'three/webgpu'
 import {abs,attribute,fract,fwidth,instanceIndex,length,max,mix,positionView,smoothstep,uniform,uv,vec2,vec3} from 'three/tsl'
 import {cover,groundHeight,onGravel} from '../map/surfaces.js'
 import {wheelspin} from '../rides/pro.js'
-import {LUGS,PITCH,SMOOTH,TREAD,buried,fallen,press} from './snowpack.js'
+import {LUGS,PITCH,SMOOTH,TREAD,fallen,press} from './snowpack.js'
 import {snow,winter} from '../weather/season.js'
 import type {Vehicle} from '../rides/driving.js'
 import type {Ride} from '../rides/rides.js'
 import {fill} from '../rides/sledBody.js'
+import {dugIn,ease} from '../rides/sledding.js'
 import {print} from '../rides/tumbling.js'
 import {carOffset,type Walker} from '../people/walking.js'
 
@@ -87,7 +88,7 @@ export function trails(scene:T.Scene){
       // How much snow is left under it, and under its belly, which lies `clear` metres higher.
       const left=Math.max(.03,p.y-groundHeight(p.x,p.z,p.y)),clear=v.ride.skis?.16-.12*clamp((v.sink-.1)/.2):.2
       // One that lies aslant to the slope cuts deeper on one side: on the other the trench runs out into the snow. In deep snow it is a single groove.
-      const dug=v.ride.skis&&!v.airborne&&!v.down?Math.max(-.8,Math.min(.8,-buried(v))):0,lies=[dug*c,dug*s] as const
+      const dug=v.ride.skis&&!v.airborne&&!v.down?Math.max(-.8,Math.min(.8,-dugIn(v))):0,lies=[dug*c,dug*s] as const
       // Where a sled that has gone over comes down or stays lying it leaves its print.
       if(v.down){
         if(v.shake||v.rest&&!printed){print(v);printed=v.rest>0}
@@ -143,8 +144,8 @@ export function trails(scene:T.Scene){
           stride=w.distance+(w.sprint?.95:.62);side=-side
           const dx=Math.sin(w.facing),dz=-Math.cos(w.facing),x=w.pos.x-dz*side*.1,z=w.pos.z+dx*side*.1
           const deep=fallen(x,z,w.pos.y)
-          // Beside a sled that is ridden the pro way they stamp the snow to a floor.
-          if(v.loose&&deep>DEEP&&carOffset(x,z,v).d<1.8){press(x-dx*.4,z-dz*.4,x+dx*.4,z+dz*.4,1.3,deep*.5);fill()}
+          // Beside a snowmobile they stamp the snow to a floor.
+          if((v.loose||v.body)&&deep>DEEP&&carOffset(x,z,v).d<1.8){press(x-dx*.4,z-dz*.4,x+dx*.4,z+dz*.4,1.3,deep*.5);ease();fill()}
           // A foot drags its heel in and its toe out.
           else if(deep>DEEP){press(x-dx*.12,z-dz*.12,x+dx*.12,z+dz*.12,.2,deep*.4);press(x-dx*.3,z-dz*.3,x+dx*.34,z+dz*.34,.16,deep*.78)}
           else lay(x-dx*.14,z-dz*.14,x+dx*.14,z+dz*.14,w.pos.y,.12,FOOT,strength,0,1)

@@ -73,8 +73,8 @@ type Page={
   /** Puts the player in a ride that `fetch` has built, until `giveBack` returns their own. */
   lend(name:GarageName):void
   giveBack():void
-  /** Whether the player drives such a ride the pro way. */
-  pro(ride:RideName):boolean
+  /** What such a ride's times and ghosts are kept under besides its name, by how the player drives it. */
+  handled(ride:RideName):string
   named(ride:RideName):string
   toWinter():void
   /** Shows all of a way on the menu's map. */
@@ -187,7 +187,7 @@ export function trials(scene:T.Scene,panel:RunPanel,page:Page){
   ghostBox.checked=localStorage.getItem('yoajo.ghost')!=='false'
   ghostBox.onchange=()=>{localStorage.setItem('yoajo.ghost',String(ghostBox.checked));if(!ghostBox.checked)ghost.mesh.visible=false}
   // The ride that a course's times are kept under: the one the player has, or the one they would be lent.
-  const under=(c:Course)=>{const own=ride.split('.')[0] as RideName;return !ride||suits(c,own)?ride:c.lends+(page.pro(c.lends)?'.pro':'')}
+  const under=(c:Course)=>{const own=ride.split('.')[0] as RideName;return !ride||suits(c,own)?ride:c.lends+page.handled(c.lends)}
   // `run` is empty for the best run and '.old' for the one it beat.
   const key=(c:Course,run='')=>`yoajo.best.${c.slug}.${under(c)}${run}`
   const ghostKey=(c:Course,run='')=>`yoajo.ghost.${c.slug}.${under(c)}${run}`

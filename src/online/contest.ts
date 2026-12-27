@@ -273,7 +273,7 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
     if(course(p.contest.course)!.season&&!winter){runner.quit();return}
     const {gates,passed,contest:{players},at}=p,me=players[at]
     // Whoever changes the ride or how it handles on the way, or comes back to a race on a page loaded anew, has no time for the leaderboards.
-    const has=scoring.riding!(),riding=`${has.ride}.${has.pro}`
+    const has=scoring.riding!(),riding=`${has.ride}.${has.pro}.${!!v.body}`
     if(time<=0)p.riding=riding;else if(p.riding!==riding)p.riding=undefined
     if(time>0&&!p.done&&advance(gates,passed.length,v.pos)>passed.length){
       passed.push(time);gap(p)

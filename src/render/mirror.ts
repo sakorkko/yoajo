@@ -147,8 +147,8 @@ class Drawing extends Sorted{
   }
 }
 
-/** Finds what the ground mirrors. picture.ts calls `before` and `after` around each drawing of the scene. `level` gives the mirror's plane, a point on it and its normal, and says whether it is a river's. */
-export function createMirror(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.PerspectiveCamera,sun:T.DirectionalLight,level:(at:T.Vector3,up:T.Vector3)=>boolean){
+/** Finds what the ground mirrors. picture.ts calls `before` and `after` around each drawing of the scene. `level` gives the mirror's plane, a point on it and its normal, and says whether it is a river's. `still` says whether the eye is by water that mirrors in dry weather too. */
+export function createMirror(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.PerspectiveCamera,sun:T.DirectionalLight,level:(at:T.Vector3,up:T.Vector3)=>boolean,still:()=>boolean){
   // A picture with multisampling needs a shader of its own to read its depth.
   const tracing=both(search()),tracingPlain=both(search()),spreading=quad(spread())
   const at=new T.Vector3(),up=new T.Vector3(0,1,0),wide=new T.Vector2(),x=new T.Vector3(),y=new T.Vector3(),z=new T.Vector3(),basis=new T.Matrix4(),old=new T.Color(),corner=new T.Vector3()
@@ -205,7 +205,7 @@ export function createMirror(renderer:T.WebGPURenderer,scene:T.Scene,camera:T.Pe
     before(){
       const mode=graphics.mirrors
       shown=toward(shown,+(mode!=='off'),.02)
-      if(!shown||snow.value===1||!wet.value){searching.value=puddles.value=0;stale=true;return false}
+      if(!shown||snow.value===1||!wet.value&&!still()){searching.value=puddles.value=0;stale=true;return false}
       camera.updateMatrixWorld()
       renderer.getDrawingBufferSize(wide)
       const w=Math.round(wide.x*SCALE),h=Math.round(wide.y*SCALE),p=camera.projectionMatrix.elements

@@ -1969,7 +1969,8 @@ async function meet(server:string,tries:number){
 }
 if(server){
   leaderboards(rideName)
-  whenPicked(()=>{if(playing==='free')meet(server,5).catch(console.error)})
+  // The host's log of who asked is all that tells how many play, so the story asks too, and needs no answer.
+  whenPicked(()=>{if(playing==='free')meet(server,5).catch(console.error);else fetch(server+'/health').catch(()=>{})})
 }
 let last=performance.now(),next=0
 function frame(now:number){

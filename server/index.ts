@@ -46,7 +46,7 @@ function heed(changed?:boolean){
 }
 function play(me:Member,move:Move){
   const now=clock(),{id,name,key}=me
-  if(move.is==='race'||move.is==='chase'||move.is==='climb'){
+  if(move.is==='race'||move.is==='own'||move.is==='chase'||move.is==='climb'){
     // A newer page may know a hill that this server does not.
     if(contest||move.is==='climb'&&!hills.some(({slug})=>slug===move.hill))return
     contest=openContest(move,now)
@@ -84,7 +84,13 @@ function hear(me:Member,data:Buffer,binary:boolean){
   if(ask.is==='hurt'){if(me.id){me.blows=ask.blows;tell({...ask,id:me.id},me)};return}
   me.left-=RATE/2
   // The one who asked is told too: if two change the world at once, all end up with the one that came last.
-  if(ask.is==='world'){if(me.id&&world){world={...world,...ask.world};tell(ask)};return}
+  if(ask.is==='world'){
+    if(!me.id||!world)return
+    // In a race for which it stays as it is, the page that has changed it takes that back.
+    if(contest?.still)say(me,{is:'world',world})
+    else{world={...world,...ask.world};tell(ask)}
+    return
+  }
   if(ask.is==='chat'){if(me.id)tell({...ask,id:me.id});return}
   if(ask.is==='ride'){
     // Each has room for one, and a passenger for nobody.

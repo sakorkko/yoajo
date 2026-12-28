@@ -5,7 +5,7 @@
 #go #together{display:flex;align-items:center;justify-content:center;gap:1rem;width:100%;background:var(--good);color:var(--ink);font-size:1.7rem;font-weight:800}
 #together svg{width:2.4rem;height:2.4rem}
 /* Upright the row above it is all that shows of the lowered sheet. */
-@media(max-width:760px) and (orientation:portrait){#go #together{order:1}}
+@media(max-width:760px) and (orientation:portrait){#go #together{order:1}#map #cards:has(#draft)>:is(#ride,#goal,#dock){display:none}}
 #company button{min-height:4.6rem;padding:0 1.8rem;border-radius:2.3rem;font-weight:700}
 #company form button{background:var(--accent);color:var(--ink);font-size:1.6rem;font-weight:800}
 #company form,#chat form{display:flex;gap:.8rem}
@@ -17,8 +17,23 @@
 #players li{display:flex;align-items:center;gap:1rem;padding:.5rem .6rem;font-size:1.5rem;font-weight:700}
 #players li::before{content:'';width:1.1rem;height:1.1rem;border-radius:50%;background:var(--tint)}
 #players span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#players button{min-height:3.4rem;padding:0 1.4rem;background:var(--soft);font-size:1.3rem}
-#contests>div{display:grid;gap:.8rem}#contests select{height:4.6rem;padding:0 1.4rem;border:0;border-radius:2.3rem;background:var(--soft);font-weight:700}
-#contests button{width:100%}#contests p{margin-bottom:.8rem}
+#contests>div{display:grid;grid-template-columns:3fr 2fr;gap:.8rem}#contests select{min-width:0;height:4.6rem;padding:0 1.2rem;border:0;border-radius:2.3rem;background:var(--soft);font-weight:700}
+#contests button{width:100%}#contests>div button{padding:0 .8rem}#contests p{margin-bottom:.8rem}
+/* A race that the player makes up. */
+#company #draft{display:grid;grid-template-columns:1fr 1fr;gap:.5rem .8rem}#draft>*{grid-column:1/-1}#company:has(#draft)>:not(#contests){display:none}
+#draft h3{display:flex;justify-content:space-between;min-height:0;margin:0;padding:0 .6rem .3rem;font-size:1.5rem}
+#company #draft .spot{display:flex;align-items:center;gap:1rem;min-height:4.2rem;padding:0 1.4rem;background:var(--soft);color:white;font-size:1.4rem;font-weight:700;text-align:left}#company .spot[aria-pressed=true]{box-shadow:inset 0 0 0 .2rem var(--accent)}
+.spot i{flex:none;width:1.2rem;height:1.2rem;border-radius:50%;background:var(--good)}.spot+.spot i{background:#ff438e}
+.spot b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;color:var(--dim)}
+#draft .row{min-height:3.8rem;padding:0 .6rem;font-size:1.4rem}#draft select{min-width:0;max-width:17rem;height:3.4rem}#company #draft input{flex:none;height:3rem;padding:.3rem;border-radius:1.5rem}#company #draft input:not(:checked){background:#ffffff2b}#company #draft :checked{background:var(--accent)}
+#company #draft>button:not(.spot){grid-column:auto;font-size:1.4rem}#company #draft>button:last-child{background:var(--soft);color:white}#draft :disabled{opacity:.4;cursor:default}
+:is(#tune,#swap,#go button):disabled{opacity:.4;cursor:default}#trial button:disabled{display:none}
+/* How far everybody is in such a race. */
+#track{order:4;grid-column:1/-1;position:relative;height:2.6rem;margin:.2rem 2rem .4rem}
+#track::before{content:'';position:absolute;inset:1.1rem -1rem;border-radius:.2rem;background:linear-gradient(90deg,var(--soft) 96%,#ff438e 0)}
+#track i{position:absolute;top:.3rem;left:calc(var(--at,0)*100%);display:grid;place-items:center;width:2rem;height:2rem;margin-left:-1rem;border-radius:50%;background:var(--tint,white);color:var(--ink);font:900 1.2rem/1 Nunito;transition:left .25s linear}
+#track .me{z-index:1;outline:.2rem solid white}#track i[hidden]{display:none}
+@media(orientation:portrait){.touch #hud:has(#track:not([hidden])) :is(#gps,#camera){top:calc(var(--t) + 15.8rem)}.touch #hud:has(#track:not([hidden])) #fps{top:calc(var(--t) + 25.8rem)}.touch #hud:has(#track:not([hidden])) #chat{top:calc(var(--t) + 28.6rem)}}
 #offer{background:var(--accent)!important;color:var(--ink)}#offer kbd{background:#0002}.touch #offer{padding:0 2rem}
 #trial.contest :is(#share,#trialTime:empty,#trialGates){display:none}#trial.contest #runNote{padding:0}#trial.contest.done button{order:4}
 #trial.contest #retry[hidden]~#quit{grid-column:1/-1}
@@ -37,7 +52,7 @@
 @media(orientation:portrait){.touch #chat{top:calc(var(--t) + 21rem);width:62vw}}
 @media(min-width:1000px) and (min-height:700px){
  #toCompany{display:none!important}
- #map #company{display:flex!important;flex-direction:column;left:var(--l);right:auto;bottom:calc(var(--b) + 5.8rem + var(--gap));max-height:calc(100dvh - var(--t) - var(--b) - 5.8rem - 28rem - 2*var(--gap));overflow:hidden}
+ #map #company{display:flex!important;flex-direction:column;left:var(--l);right:auto;bottom:calc(var(--b) + 5.8rem + var(--gap));max-height:calc(100dvh - var(--t) - var(--b) - 5.8rem - 28rem - 2*var(--gap))}
  #map:has(#update:not([hidden])) #company{bottom:calc(var(--b) + 10.2rem + 2*var(--gap))}
  #map #talk{flex:0 1 auto;min-height:6rem;max-height:none}
  #map #company>:not(#talk){flex:none}

@@ -22,7 +22,7 @@ type Segment={half:number,x:number,z:number,dx:number,dz:number,d:number,name:st
   worn:boolean,
   // How far from its middle the mown verge ends.
   edge:number}
-const segments:Segment[]=[]
+export const segments:Segment[]=[]
 // Where each line has got to: one unbroken line draws several times faster than as many loose pieces.
 const ends=new Map<Path2D,string>()
 function connect(x:number,z:number,u:number,v:number,name:string,{half,shoulder,verge,tint}:Profile,path?:Path2D){

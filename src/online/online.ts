@@ -63,7 +63,7 @@ function field(name:Key,maxLength:number,done:(text:string)=>void){
 }
 
 export function online(server:string,game:Game){
-  const company=others(game),contest=contests({...game,company,say:ask=>say(ask),id:()=>id})
+  const company=others(game),contest=contests({...game,company,say:ask=>say(ask),id:()=>id,tell:()=>tell(),freeze:on=>freeze(on)})
   // `key` is there while one is online, or trying to be.
   let key:string|undefined,socket:WebSocket|undefined,id=0,name='',tries=0,again=0,seen='',told:readonly Blow[]=[],tally=0,shared:Partial<World>={},status:Key|undefined,asking=false
 
@@ -164,6 +164,15 @@ export function online(server:string,game:Game){
     document.querySelector<HTMLInputElement>('#moreSnow input')!.checked=thick>1
     document.querySelector<HTMLSelectElement>('#weather')!.value=pickedWeather()??''
     showWeather()
+  }
+
+  // What went on changing by itself before a race that keeps the world still.
+  let loose:Partial<Own>|undefined
+  function freeze(on:boolean){
+    if(on===!!loose)return
+    const was=loose
+    loose=on?{...!pickedWeather()&&{weather:null},...cycling&&{time:null}}:undefined
+    setWorld(was??{weather:weatherNow(),time})
   }
 
   const say=(ask:Ask)=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(ask))}
@@ -268,6 +277,15 @@ export function online(server:string,game:Game){
   }
   setInterval(measure,2e3)
 
+  /** Tells the others what the player has changed of the world. */
+  function tell(){
+    const mine=changes(),parts=Object.keys(mine) as (keyof World)[]
+    if(!parts.length)return
+    shared={...shared,...mine}
+    // What they choose for all is their own choice too.
+    for(const part of parts)delete own?.[part]
+    say({is:'world',world:mine})
+  }
   let due=0,sent=-Infinity,last=new Uint8Array(SIZE),before=0,reported=0
   /** Tells the others what the player's car has been through, once more after each blow or repair. */
   function report(now:number){
@@ -293,12 +311,7 @@ export function online(server:string,game:Game){
     if(now-before>1e3)send(now,now)
     if(!id)return
     if(seats()!==seen)refresh()
-    const mine=changes(),parts=Object.keys(mine) as (keyof World)[]
-    if(!parts.length)return
-    shared={...shared,...mine}
-    // What they choose for all is their own choice too.
-    for(const part of parts)delete own?.[part]
-    say({is:'world',world:mine})
+    tell()
   },1e3)
 
   refresh()

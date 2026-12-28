@@ -591,7 +591,10 @@ function switchLamps(group:T.Object3D,on:boolean){
   })
 }
 // Pro handling exists for the cars, the bus and the snowmobiles; the other rides always handle the easy way. The snowmobiles have a choice of their own: Easy is `loose` and Pro is `body`.
-const handlingKey=({sled}:Ride)=>sled?'yoajo.sledding':'yoajo.handling',wantsPro=(ride:Ride)=>localStorage.getItem(handlingKey(ride))==='pro'
+const handlingKey=({sled}:Ride)=>sled?'yoajo.sledding':'yoajo.handling',wantsPro=(ride:Ride)=>forced??localStorage.getItem(handlingKey(ride))==='pro'
+// The way that a race has everybody drive, while the player is in it.
+let forced:boolean|undefined
+function force(pro?:boolean){if(pro!==forced){forced=pro;setHandling();updateHints()}}
 // What the times and ghosts of a ride are kept under besides its name.
 const handled=(ride:Ride)=>ride.sled?wantsPro(ride)?'.body':'.pro':ride.pro&&wantsPro(ride)?'.pro':''
 function setHandling(){
@@ -601,7 +604,7 @@ function setHandling(){
   // Neither way of riding a sled goes on from where the other had got to.
   if(ride.sled){if(v.down)free(v);v.heft=v.nose=v.tip=0;regain();settle()}
   felt.yaw=felt.ax=felt.ay=0;felt.wheel=v.speed
-  el<HTMLFieldSetElement>('handling').disabled=!ride.pro&&!ride.body
+  el<HTMLFieldSetElement>('handling').disabled=forced!==undefined||!ride.pro&&!ride.body
   trial.ride(name+handled(ride),()=>rideName(name)+(v.pro||v.body?' '+t('pro'):''),model.group)
 }
 const rideName=(name:RideName)=>owned(name)?el(name).textContent!:t(name)
@@ -940,7 +943,7 @@ async function takeOver(next:Parked){
   board(true)
 }
 function canLeave(){
-  return !replaying&&!v.airborne&&!v.down&&!afloat(v)&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
+  return !replaying&&!company?.contest.rules&&!v.airborne&&!v.down&&!afloat(v)&&canExitCar(v)&&(!v.ride.flies||!v.height&&Math.abs(v.steer)<.05)
 }
 /** The player who would take the walker along, unless they are nearer to a ride of their own, `to`. */
 function lift(to=reachable(walker,v,everything)){
@@ -1025,6 +1028,7 @@ el('tow').onclick=()=>{
 el('foot').onclick=toggleFoot
 // One button for both: out of the snow, and else whole again after a crash.
 let needs:'unstick'|'mend'|undefined
+const mendable=()=>company?.contest.rules?.mend!==false
 el('free').onclick=()=>{
   if(!needs)return
   if(needs==='mend'){model.repair?.();return}
@@ -1302,11 +1306,16 @@ function drawMap(canvas:HTMLCanvasElement,full=false,target?:{x:number,z:number}
     c.fillStyle='white'
     for(const [name,x,z] of high?fellNames:labels)write(name,16,x,z)
   }
-  const way=trial.path(full&&!el('race').hidden)
+  const race=company?.contest.route,way=trial.path(full&&!el('race').hidden)??race?.path
   if(way){
     c.lineJoin=c.lineCap='round'
     c.lineWidth=(full?8:7)/scale;c.strokeStyle='#071423';c.stroke(way)
     c.lineWidth=(full?4:3)/scale;c.strokeStyle='#56fff0';c.stroke(way)
+  }
+  // The start and the finish of a race that a player makes up.
+  for(const [i,at] of race?.ends.entries()??[])if(at){
+    c.beginPath();c.arc(at[0],at[1],9/scale,0,Math.PI*2)
+    c.lineWidth=5/scale;c.strokeStyle='#071423';c.stroke();c.fillStyle=i?'#ff438e':'#8be38f';c.fill()
   }
   if(target){
     c.beginPath();c.arc(target.x,target.z,17/scale,0,Math.PI*2)
@@ -1437,10 +1446,18 @@ function mapPointer(e:MouseEvent){
   const closed=high?!onFell(x,z,60):!inside(x,z)
   atlas.classList.toggle('closed',closed)
   if(closed){put(help,'closed');drawMap(atlas,true);return}
+  // Nobody jumps ahead in a race with rules, and one is made up in the town.
+  const contest=company?.contest,asks=contest?.draft.asks
+  if(contest?.rules||asks&&high){atlas.classList.add('closed');put(help,contest?.rules?'noTravel':'closed');drawMap(atlas,true);return}
   if(high){pickFell(x,z,e.type==='click');return}
   // Fourteen pixels are close to a road.
   const dest=pull(x,z,14*unit()*area.w/r.width),{street}=dest.road,spot=dest.free?clearing(dest.x,dest.z,street.angle,v):dest
   if(!spot){atlas.classList.add('closed');put(help,'closed');drawMap(atlas,true);return}
+  if(asks){
+    if(e.type==='click')contest!.draft.pick(spot.x,spot.z)
+    put(help,contest!.draft.asks!,street.name||t('serviceRoad'));drawMap(atlas,true,dest)
+    return
+  }
   // Nobody is taken to the Lynx: one drives or flies there.
   if(lynx.home&&Math.hypot(dest.x-lynx.pos.x,dest.z-lynx.pos.z)<2000){
     atlas.classList.add('closed');put(help,'find:lynx');drawMap(atlas,true);return
@@ -1507,7 +1524,7 @@ el('daytime').querySelectorAll('input').forEach((input,i)=>{input.checked=i===(c
 setting('lang',lang==='fi',finnish=>{setLang(finnish?'fi':'en');drawMap(atlas,true)})
 // The menu's map shows the town first, so its pictures are made once the player has landed. A phone makes them when the map opens.
 function readyMap(){if(arrival.on||mode.open||high)setTimeout(readyMap,1000);else land.gather(bounds).catch(console.error)}
-el('reset').onclick=()=>{arrival.stop();board(true);model.repair?.();drivers.reset();recover();orbit=0;mode.show()}
+el('reset').onclick=()=>{arrival.stop();board(true);if(mendable())model.repair?.();drivers.reset();recover();orbit=0;mode.show()}
 whenPicked(()=>setting('mode',playing==='free',free=>change(free?'free':'story')))
 el('reverse').onclick=()=>{board(true);v.speed=v.slip=v.steer=v.lift=0;v.angle+=Math.PI;mode.show()}
 el('resume').onclick=el('pause').onclick=el('gps').onclick=()=>mode.toggle('map')
@@ -1770,7 +1787,7 @@ function render(dt:number){
     if(next)ensureRide(next).catch(()=>{})
   }
   updateActionHint()
-  const riding=mounted&&!still&&!replaying,now=stuck(v,dt,input,riding)?'unstick':riding&&model.broken?.()?'mend':undefined
+  const riding=mounted&&!still&&!replaying,now=stuck(v,dt,input,riding)?'unstick':riding&&model.broken?.()&&mendable()?'mend':undefined
   if(now!==needs){needs=now;el('free').hidden=!needs;if(needs)put(el('free'),needs)}
   updateTow(mounted&&!still&&!trial.target()&&!company?.contest.racing&&!replaying)
   const p=v.pos,angle=v.angle
@@ -1945,7 +1962,7 @@ function me(){
 }
 // A host that sleeps while nobody plays holds the first question until it is up, or turns it away.
 async function meet(server:string,tries:number){
-  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online/online.js')).online(server,{car,scene,panel,climb:hillClimb,vehicle:()=>v,pose,toWinter,close:()=>{if(mode.open)mode.show()},camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,blows:()=>model.blows?.()??[],ways:tracks.ways,
+  if(await fetch(server+'/health',{signal:AbortSignal.timeout(6e4)}).then(({ok})=>ok,()=>false))company=(await import('./online/online.js')).online(server,{car,scene,panel,climb:hillClimb,vehicle:()=>v,pose,toWinter,garage:garageNames,named:rideName,fetch:name=>ensureRide(garageRides[name]),lend,giveBack,force,redraw:redrawAtlas,close:()=>{if(mode.open)mode.show()},camera,coaches,guests:drivers.guests,addBeam:drivers.addBeam,warmUp,me,blows:()=>model.blows?.()??[],ways:tracks.ways,
     solid:()=>mode.open||walker.active||trial.target()||errand.busy||replaying||arrival.on||abduction.dead||company?.contest.through?undefined:v,playing:()=>!mode.open,setSeason,repicture,film,climbIn,
     goBack(){board(true);mode.show()}})
   else if(tries>1)setTimeout(()=>meet(server,tries-1).catch(console.error),5e3)

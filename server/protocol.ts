@@ -2,7 +2,7 @@
 // Poses are bytes and all else is JSON. Whoever reads a message checks it here first: nothing that comes from another player is trusted.
 
 /** Goes up with every change that an older page or server would read wrong. A page of another version is told to reload. */
-export const VERSION=10
+export const VERSION=11
 /** Players at once, and poses that each sends in a second. */
 export const SEATS=8,RATE=10
 
@@ -68,15 +68,20 @@ export type Player={id:number,name:string,plate:string,with:number}
 export const OFFER=15e3,LINE=5e3,LEAD=1e4,ROUND=18e4,FRESH=3e3,STRAY=8e3
 /** Metres from the start of a chase to the edge of its arena, and the most gates in a course. */
 export const ARENA=600,GATES=128
+/** Metres that there must be at least between the start and the finish of a race that somebody makes up. */
+export const SHORT=100
 /** How long all may climb a hill, in ms. */
 export const CLIMB=24e4
 /** One in a contest. `gate` is how many gates are behind them, `time` when they passed the last one or were caught, in ms after the start, and `out` that they left.
  *  In a climb `high` is how many metres up they got at best, the top is its only gate, and `time` is how long their quickest climb to it took. */
 export type Contestant={id:number,name:string,gate:number,time:number,high:number,chases:boolean,out:boolean}
-/** A race over a course, by its slug, a chase round (x, z), or a climb up a hill, by its slug too, of which there is one at a time. It is open to all until LINE before `go`, a time by the server's clock. */
-export type Contest={kind:'race'|'chase'|'climb',stage:'open'|'on'|'over',go:number,course:string,gates:number,x:number,z:number,players:Contestant[]}
+/** What somebody sets for a race they make up: where it ends, what all drive and whether the `pro` way, each null for everybody's own, whether one may `mend` a broken ride on the way or go `back` to the road,
+ *  and whether the world stays `still`: no change to it by anybody online until the race is over. */
+export type Rules={to:[x:number,z:number],ride:typeof RIDES[number]|null,pro:boolean|null,mend:boolean,back:boolean,still:boolean}
+/** A race over a course, by its slug, or one with `rules` of its own from (x, z) by any way, a chase round (x, z), or a climb up a hill, by its slug too, of which there is one at a time. It is open to all until LINE before `go`, a time by the server's clock. */
+export type Contest={kind:'race'|'chase'|'climb',stage:'open'|'on'|'over',go:number,course:string,gates:number,x:number,z:number,rules?:Rules,players:Contestant[]}
 /** What a page may say of a contest: begin one, join or leave it, the time at which it passed a gate, the first being 0, whom it caught, and how high up a hill it got, when, and for the top how long that climb took, or else 0. */
-export type Move={is:'race',course:string,gates:[number,number][]}|{is:'chase',x:number,z:number}|{is:'in'}|{is:'out'}|{is:'gate',n:number,time:number}|{is:'catch',id:number}|{is:'climb',hill:string}|{is:'high',high:number,time:number,took:number}
+export type Move={is:'race',course:string,gates:[number,number][]}|{is:'own',x:number,z:number,rules:Rules}|{is:'chase',x:number,z:number}|{is:'in'}|{is:'out'}|{is:'gate',n:number,time:number}|{is:'catch',id:number}|{is:'climb',hill:string}|{is:'high',high:number,time:number,took:number}
 /** What a page asks: to come in, to change some of the world for all, to say something, to be the passenger of the player `with`, or of nobody with 0, all the blows that its car has had since it was whole, and what the server's clock shows. `key` is the page's own secret, by which it gets its place back. */
 export type Ask={is:'hello',name:string,plate:string,key:string,world:World}|{is:'world',world:Partial<World>}|{is:'chat',text:string}|{is:'ride',with:number}|{is:'hurt',blows:Hurt[]}|{is:'clock',t:number}|Move
 /** What the server tells: who is there and which world it is to the one who came in, and to all what changes and what is said. */
@@ -132,11 +137,20 @@ const isNumber=(value:unknown,most:number):value is number=>typeof value==='numb
 const isTime=(value:unknown):value is number=>isNumber(value,1e13)
 const isSlug=(value:unknown):value is string=>typeof value==='string'&&/^[a-z0-9-]{1,40}$/.test(value)
 const isGate=(value:unknown):value is [number,number]=>Array.isArray(value)&&value.length===2&&value.every(n=>isNumber(n,4e4))
+function readRules(value:unknown):Rules|undefined{
+  if(!isObject(value))return
+  const {to,ride,pro,mend,back,still}=value,known=ride===null?ride:RIDES.find(r=>r===ride)
+  return isGate(to)&&known!==undefined&&(pro===null||typeof pro==='boolean')&&typeof mend==='boolean'&&typeof back==='boolean'&&typeof still==='boolean'?{to,ride:known,pro,mend,back,still}:undefined
+}
 function readMove(ask:Loose):Move|undefined{
   const {is,course,gates,x,z,n,time,id,hill,high,took}=ask
   if(is==='in'||is==='out')return {is}
   if(is==='race'&&isSlug(course)&&Array.isArray(gates)&&gates.length>1&&gates.length<=GATES&&gates.every(isGate))return {is,course,gates}
-  if(is==='chase'&&isNumber(x,4e4)&&isNumber(z,4e4))return {is,x,z}
+  if((is==='chase'||is==='own')&&isNumber(x,4e4)&&isNumber(z,4e4)){
+    if(is==='chase')return {is,x,z}
+    const rules=readRules(ask.rules)
+    return rules&&Math.hypot(rules.to[0]-x,rules.to[1]-z)>=SHORT?{is,x,z,rules}:undefined
+  }
   if(is==='gate'&&isNumber(n,GATES)&&isTime(time))return {is,n,time}
   if(is==='catch'&&isId(id))return {is,id}
   if(is==='climb'&&isSlug(hill))return {is,hill}
@@ -151,7 +165,8 @@ function readContest(value:unknown):Contest|undefined{
     // One whose connection is lost for the moment has the id 0.
     return isObject(p)&&(p.id===0||isId(p.id))&&name&&isNumber(p.gate,GATES)&&isTime(p.time)?{id:p.id,name,gate:p.gate,time:p.time,high:isNumber(p.high,1e4)?p.high:0,chases:p.chases===true,out:p.out===true}:undefined
   }).filter(p=>!!p)
-  return {kind,stage,go,course,gates,x,z,players}
+  const rules=readRules(value.rules)
+  return {kind,stage,go,course,gates,x,z,...rules&&{rules},players}
 }
 export function readAsk(text:string):Ask|undefined{
   const ask=parse(text)

@@ -3,8 +3,12 @@ import type {Lang} from './i18n.js'
 // What players notice in each update, newest first, for the pause menu's "What's new". Secrets are never mentioned.
 // `latest` changes with every update worth a dot on the minimap.
 type Update=Record<Lang,readonly [title:string,...changes:string[]]>
-export const latest='2026-12-28.2'
+export const latest='2026-12-28.3'
 const updates:Update[]=[
+  {
+    fi:['28.12. Oma kisa','Kun ajat muiden kanssa, voit luoda oman kisan: valitse kartalta lähtö ja maali, niin muut saavat kutsun','Päätät myös, millä ajetaan, Helpolla vai Prolla, ja saako auton korjata, palata tielle tai vaihtaa säätä kesken kisan','Palkki näyttää, kuinka lähellä maalia kukin on'],
+    en:['28 Dec: Your own race','When you drive with others, you can make up a race: pick a start and a finish on the map, and the rest are invited','You also decide what everybody drives, whether Easy or Pro, and whether one may repair the car, return to the road or change the weather during the race','A bar shows how close to the finish each player is'],
+  },
   {
     fi:['28.12. Nitrossa on voimaa','Nitro työntää sitä kovempaa, mitä lujempaa ajat, eikä vauhti enää lopu 270:een. Skyline yltää yhdellä pullollisella noin 350 km/h, Pro-ohjauksella noin 330, ja muutkin autot kulkevat sillä selvästi lujempaa'],
     en:['28 Dec: Nitrous with a punch','Nitrous pushes harder the faster you go, and the speed no longer stops at 270. One bottle takes the Skyline to about 350 km/h, or about 330 with Pro handling, and the other cars go clearly faster on it too'],

@@ -7,18 +7,23 @@ import {climbed} from '../../server/boards.js'
 import {nearest,type Vehicle} from '../rides/driving.js'
 import {onFell} from '../fell/fell.js'
 import {formatSplit} from '../missions/ghost.js'
-import {apply,put,t,type Key} from '../page/i18n.js'
-import type {others} from './others.js'
+import {apply,decimal,put,t,type Key} from '../page/i18n.js'
 import {hold,type RunPanel} from '../ui/runPanel.js'
-import {ARENA,CLIMB,LEAD,LINE,ROUND,STRAY,FRESH,type Ask,type Contest,type Contestant} from '../../server/protocol.js'
+import {ARENA,CLIMB,LEAD,LINE,ROUND,STRAY,FRESH,type Ask,type Contest,type Contestant,type Rules} from '../../server/protocol.js'
 import {winter} from '../weather/season.js'
 import {gridSpot,meets} from './spots.js'
+import {drafting,type Own} from './draft.js'
+import {planRoute,type Route} from '../map/routes.js'
+import {rides,type GarageName} from '../rides/rides.js'
+import {tint,type others} from './others.js'
 import {paint} from '../render/stage.js'
 import {advance,checkpoints,lightBeam} from '../missions/trials.js'
 
 // Races, cops and robbers and hill climbs with the others online. The server decides who is in, when it starts and how it ends (server/contests.ts). This has
 // the offer, the buttons in the menu, the gates, the panel and the results, and tells the server which gates the player passed,
 // whom they caught and how high they climbed. missions/climb.ts runs the climb itself.
+// A race that a player makes up in draft.ts has `rules` and only one gate, its finish, to which everybody finds their own way. The pages hold to the rules:
+// what they forbid is switched off here or asks `rules` in main.ts, and `freeze` keeps the world still.
 
 /** The courses one can race on: those that any ride can drive. */
 const courses=all.filter(({fit})=>fit!=='sled')
@@ -33,8 +38,22 @@ export type Field={
   /** Makes it winter, for everybody, for a course on the ice. */
   toWinter():void
   climb:Climbs
+  garage:readonly GarageName[]
+  named(name:GarageName):string
+  /** Builds a ride, which `lend` then puts the player in until `giveBack`. */
+  fetch(name:GarageName):Promise<void>
+  lend(name:GarageName):void
+  giveBack():void
+  /** Has the player drive the pro way or not, whatever they have chosen, or with nothing as they have. */
+  force(pro?:boolean):void
+  redraw():void
 }
-type Kit=Field&{company:ReturnType<typeof others>,say(ask:Ask):void,id():number,warmUp(group:T.Object3D):Promise<void>}
+type Kit=Field&{company:ReturnType<typeof others>,say(ask:Ask):void,id():number,
+  /** Tells the server at once what the player has changed of the world. */
+  tell():void
+  /** Keeps the weather and the time of day from changing by themselves, or lets them again. */
+  freeze(on:boolean):void
+  warmUp(group:T.Object3D):Promise<void>}
 const COP='#6fa8ff',ROBBER='#ffc56e'
 /** Milliseconds that a race goes on alone when the connection is lost, as long as the server keeps the place. */
 const AWAY=2e4
@@ -72,7 +91,7 @@ function createGates(scene:T.Scene){
   return {all,gates}
 }
 
-export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,say,id,warmUp}:Kit){
+export function contests({scene,panel,climb,vehicle,pose,close,toWinter,garage,named,fetch,lend,giveBack,force,redraw,company,say,id,tell,freeze,warmUp}:Kit){
   const el=(name:string)=>document.getElementById(name)!
   const offer=el('offer'),split=el('trialSplit'),box=document.createElement('div'),marks=createGates(scene)
   box.id='contests'
@@ -80,8 +99,9 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
   let contest:Contest|undefined
   // The player's own part in one, until its panel is closed: how it stood last, where in its list they are, the gates with the times at which each player passed them,
   // where they are held at the start, and whether they are done. In a race `riding` is what they started with, for the leaderboards, and in a climb `hill` is the one,
-  // `ready` whether its land is there, and `best` what the server is to hear of.
-  type Part={contest:Contest,at:number,gates:ReturnType<typeof checkpoints>,passed:number[],splits:number[][],home?:{pos:T.Vector3,angle:number},done:boolean,strayed?:number,caught?:number,told:number,tries:number,riding?:string,hill?:Hill,ready?:boolean,best?:{value:number,high:number,time:number,took:number}}
+  // `ready` whether its land is there, and `best` what the server is to hear of. In a race with rules `ready` is whether the ride that all drive is there, `fresh` whether
+  // the player still has to come to the start, and `drawn` when the bar was drawn last.
+  type Part={contest:Contest,at:number,gates:ReturnType<typeof checkpoints>,passed:number[],splits:number[][],home?:{pos:T.Vector3,angle:number},done:boolean,strayed?:number,caught?:number,told:number,tries:number,riding?:string,hill?:Hill,ready?:boolean,fresh:boolean,drawn?:number,best?:{value:number,high:number,time:number,took:number}}
   let part:Part|undefined,lost:number|undefined
   // How far the server's clock is ahead of the page's, by the quickest answer so far.
   let offset=0,trip=Infinity,asked=-Infinity
@@ -89,8 +109,9 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
   const course=(slug:string)=>courses.find(c=>c.slug===slug)
   const hillOf=({kind,course}:Contest)=>kind==='climb'?hills.find(({slug})=>slug===course):undefined
   /** Whether this page knows what is raced on. */
-  const knows=(c:Contest)=>c.kind==='chase'||!!hillOf(c)||c.kind==='race'&&!!course(c.course)
-  const title=({kind,course:slug}:Contest)=>kind==='climb'?t(hillName(hills.find(h=>h.slug===slug)!)):kind==='chase'?t('chase'):t(nameOf(course(slug)!))
+  const knows=(c:Contest)=>c.kind==='chase'||!!hillOf(c)||c.kind==='race'&&(c.rules?!c.rules.ride||!!given(c.rules):!!course(c.course))
+  const given=({ride}:Rules)=>garage.find(name=>name===ride)
+  const title=({kind,course:slug,rules}:Contest)=>rules?t('ownRace'):kind==='climb'?t(hillName(hills.find(h=>h.slug===slug)!)):kind==='chase'?t('chase'):t(nameOf(course(slug)!))
   const button=(key:Key,press:()=>void)=>{const b=document.createElement('button');put(b,key);b.onclick=press;return b}
   /** Writes a text that may have a player's name in it. */
   function write(e:HTMLElement,text:string){delete e.dataset.i18n;e.textContent=text}
@@ -113,6 +134,31 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
     if(!winter){toWinter();say({is:'world',world:{season:'winter'}})}
     say({is:'climb',hill});close()
   }
+  const draft=drafting({garage,named,redraw,riding:()=>vehicle().ride,
+    open(ask){tell();startOwn(ask)},
+    cancel(){drafts=false;refresh();redraw()}})
+  let drafts=false
+  function startOwn(ask:Own){drafts=false;say(ask);close()}
+  let planned:{of:string,route:Route}|undefined
+  /** The way of a race with rules, worked out once. */
+  function routeOf({x,z,rules}:Contest){
+    if(!rules)return
+    const of=JSON.stringify([x,z,rules]),name=given(rules)
+    if(planned?.of!==of)planned={of,route:planRoute([x,z],rules.to,name?rides[name]:vehicle().ride)}
+    return planned.route
+  }
+  /** How long such a race is, what one drives, and what one may not do. */
+  function terms(c:Contest){
+    const {rules}=c,name=rules&&given(rules)
+    return rules?[decimal(routeOf(c)!.long/1000,1)+' km',name?named(name):t('ownRide'),...rules.pro===null?[]:[t(rules.pro?'pro':'easy')],...rules.mend?[]:[t('noMending')],...rules.back?[]:[t('noReturning')],...rules.still?[t('worldIsStill')]:[]].join(' • '):''
+  }
+  /** Switches off what the rules leave no use for: the garage and the ways back to the road for whoever is in the race, and the weather for all. */
+  function bind(){
+    const off=(ids:string[],is:boolean)=>{for(const id of ids)document.querySelector(id)!.toggleAttribute('disabled',is)},mine=binding(),still=!!contest?.rules?.still
+    off(['#tune','#swap'],!!mine);off(['#reset','#retry'],!!mine&&!mine.back)
+    off(['#season','#daytime','#weather','#moreSnow input'],still);freeze(still)
+  }
+  const binding=()=>part?.contest.stage==='on'&&!part.done?part.contest.rules:undefined
   const slope=document.createElement('select')
   slope.dataset.i18nAria='climbing';slope.hidden=hills.length<2
   slope.append(...hills.map(h=>{const o=new Option('',h.slug);put(o,hillName(h));return o}))
@@ -124,27 +170,44 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
     offer.hidden=!open||!id()
     if(known&&open)write(offer.querySelector('span')!,t('offered',known.players[0].name,title(known)))
     box.hidden=!id()||!company.players.size
-    if(!contest){
+    bind()
+    if(!contest&&drafts){if(!draft.form.isConnected){box.replaceChildren(draft.form);draft.ready()}}
+    else if(!contest){
       const race=button('race',()=>startRace(pick.value)),row=document.createElement('div')
-      row.append(pick,race,slope,button('climbing',()=>startClimb(slope.value)),button('chase',startChase));box.replaceChildren(row);apply(box)
+      row.append(pick,race,slope,button('climbing',()=>startClimb(slope.value)),button('chase',startChase),button('ownRace',()=>{drafts=true;refresh();redraw()}));box.replaceChildren(row);apply(box)
     }else if(known){
       const says=document.createElement('p')
       write(says,`${title(known)}: ${known.players.filter(p=>!p.out).map(p=>p.name).join(', ')}`)
-      box.replaceChildren(says,...open?[button('joinIn',join)]:[])
+      const set=document.createElement('p')
+      write(set,terms(known));set.hidden=!known.rules
+      box.replaceChildren(says,set,...open?[button('joinIn',join)]:[])
     }else box.replaceChildren()
   }
   offer.onclick=()=>{if(!offer.hidden)join()}
 
   // One that the player left before it was over, by its start.
   let closed=0
-  function clean(){marks.all.visible=false;split.hidden=true;el('retry').hidden=false}
+  function clean(){marks.all.visible=false;split.hidden=track.hidden=true;el('retry').hidden=false}
   /** Takes the climb away, and the sled that was lent for it. */
   function leaveHill(){climb.end();climb.giveBack()}
+  // What a race has lent the player, which they keep until they close its panel or the next one gives them something else.
+  let lent:GarageName|undefined
+  function handBack(){force();if(lent){lent=undefined;giveBack()}}
+  /** Takes the player out of theirs, and gives back what they came with. */
+  function drop(){
+    const hill=part?.hill
+    part=undefined;clean();panel.free(runner);bind()
+    if(hill)leaveHill()
+    handBack()
+  }
+  // How far everybody is, from the start on the left to the flag on the right, each with their colour and first letter.
+  const track=document.createElement('div')
+  track.id='track';track.hidden=true;panel.box.append(track)
   const runner={
     retry(){
       if(!part)return
-      const {contest:{stage,kind,course},passed,gates}=part,gate=gates[passed.length-1]
-      if(stage==='over'){if(!contest&&company.players.size)kind==='race'?startRace(course):kind==='climb'?startClimb(course):startChase()}
+      const {contest:{stage,kind,course,x,z,rules},passed,gates}=part,gate=gates[passed.length-1]
+      if(stage==='over'){if(!contest&&company.players.size)rules?startOwn({is:'own',x,z,rules}):kind==='race'?startRace(course):kind==='climb'?startClimb(course):startChase()}
       else if(stage!=='on'||clock()<part.contest.go||part.done)return
       else if(part.hill){if(part.ready)climb.again()}
       // Back to the last gate, or to the road.
@@ -153,22 +216,36 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
     },
     quit(){
       if(!part)return
-      const {contest:{stage,go},hill}=part
-      part=undefined;closed=go
+      const {stage,go}=part.contest
+      closed=go
       if(stage!=='over')say({is:'out'})
-      clean();panel.free(runner)
-      if(hill)leaveHill()
+      drop()
     },
   }
   function note(key:Key,...params:number[]){put(panel.note,key,...params);panel.note.hidden=false}
 
+  /** The gate at the finish of a race with rules, across its road, or 16 m wide where there is none. */
+  function finishOf({x,z,rules}:Contest&{rules:Rules}){
+    const [u,w]=rules.to
+    return checkpoints([[x,z],nearest(u,w).distance>2?[u,w,8]:[u,w]]).slice(1)
+  }
   function enter(next:Contest,at:number){
+    const {rules}=next,name=rules&&given(rules)
+    if(lent!==name)handBack();else force()
     panel.take(runner);panel.box.className='errand'
-    part={contest:next,at,gates:next.kind==='race'?checkpoints(course(next.course)!.gates):[],passed:[],splits:[],done:false,told:-1,tries:0,hill:hillOf(next)}
+    part={contest:next,at,fresh:next.stage==='open',gates:rules?finishOf({...next,rules}):next.kind==='race'?checkpoints(course(next.course)!.gates):[],passed:[],splits:[],done:false,told:-1,tries:0,hill:hillOf(next)}
     // After the page was loaded anew it goes on from the gate that the server knows of.
     part.passed.length=next.players[at].gate
     write(panel.name,title(next))
     if(part.hill)gather(part,part.hill)
+    if(rules){write(panel.note,terms(next));panel.note.hidden=false;equip(part,name)}
+  }
+  /** Builds the ride that all drive while the others still come in. It may take longer than that. */
+  async function equip(p:Part,name?:GarageName){
+    if(name)try{await fetch(name)}catch(error){console.error(error);if(part===p)runner.quit();return}
+    if(part!==p||p.done)return
+    p.ready=true
+    if(p.contest.stage==='on')line(p)
   }
   /** Brings the player to the hill while the others still come in. The first visit to the fell takes a while, and it may not have come by the start. */
   async function gather(p:Part,hill:Hill){
@@ -179,14 +256,22 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
   }
   /** Stands at the start until it goes. */
   function line(p:Part){
-    const {contest:{kind,players,course:slug,go},at,hill}=p,cop=players[at].chases
+    const {contest:{kind,players,course:slug,go,rules},at,hill}=p,cop=players[at].chases
+    bind()
     if(hill){
       if(!p.ready)return
       climb.begin(hill,at);p.home=undefined;standings(p)
       return
     }
-    if(clock()<go){
-      const [x,z,facing]=kind==='race'?course(slug)!.start:[p.contest.x,p.contest.z],{street}=nearest(x,z),to=p.gates[0]
+    const name=rules&&given(rules)
+    if(rules&&!p.ready)return
+    if(rules)force(rules.pro??undefined)
+    if(name&&vehicle().ride!==rides[name]){lend(name);lent=name}
+    // Whoever's ride came late starts later than the others.
+    if(clock()<go||rules&&p.fresh){
+      p.fresh=false;p.home=undefined
+      const [x,z,set]=rules||kind!=='race'?[p.contest.x,p.contest.z]:course(slug)!.start,{street,distance}=nearest(x,z),[u,w]=routeOf(p.contest)?.ahead(vehicle().ride,[x,z],30)??[],to=u===undefined?p.gates[0]:{x:u,z:w!}
+      const facing=set??(rules&&distance>12?Math.atan2(to.x-x,z-to.z):undefined)
       const back=facing===undefined&&to&&Math.cos(street.angle-Math.atan2(to.x-x,z-to.z))<0,robbers=players.filter(p=>!p.chases)
       // The first chaser stands well behind all the others.
       pose(gridSpot(x,z,(facing??street.angle)+(back?Math.PI:0),kind==='race'?at:cop?robbers.length+3:robbers.indexOf(players[at]),vehicle()))
@@ -222,7 +307,7 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
     const {contest:{kind,stage,players,go},at}=p,me=players[at],over=stage==='over'
     // The last try ends where it is, and what it came to counts for the record.
     if(p.hill)leaveHill()
-    p.done=true;clean();panel.counting(1,false)
+    p.done=true;clean();bind();panel.counting(1,false)
     panel.nav.hidden=true;panel.box.className='errand contest done'
     el('retry').hidden=!over
     panel.clock.textContent=panel.count.textContent='';put(panel.line,'plain','')
@@ -244,7 +329,7 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
     company.mark(new Set(contest?.stage==='on'?contest.players.filter(p=>p.chases&&!p.out).map(p=>p.id):[]),contest?.stage==='on'&&contest.players[mine(contest)]?.chases?vehicle().ride:undefined)
     const at=next?mine(next):-1
     if(part&&part.contest.stage!=='over'){
-      if(!next||at<0){part.contest.stage='over';if(!part.done){const {hill}=part;part=undefined;clean();panel.free(runner);if(hill)leaveHill()}}
+      if(!next||at<0){part.contest.stage='over';if(!part.done)drop()}
       else{
         const before=part.contest,was=before.players[part.at]
         part.contest=next;part.at=at
@@ -268,17 +353,36 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
     split.textContent=`${formatSplit(by/1e3).text} ${other.name}`;split.className=by<0?'ahead':'behind'
   }
 
+  /** Draws how far everybody is, some times a second. Returns the player's place by that. */
+  function follow(p:Part,v:Vehicle,route:Route){
+    const {contest:{players,gates},at}=p,now=performance.now()
+    if(p.drawn&&now-p.drawn<200)return
+    p.drawn=now;track.hidden=false
+    while(track.children.length<players.length)track.append(document.createElement('i'))
+    while(track.children.length>players.length)track.lastChild!.remove()
+    const done=players.map((o,i)=>{
+      const dot=track.children[i] as HTMLElement,other=company.players.get(o.id),me=i===at
+      // Whoever is out of reach stays where they were.
+      const far=o.gate===gates||me&&p.passed.length?1:me?route.done(v.ride,[v.pos.x,v.pos.z]):other?.placed&&other.ride?route.done(other.ride,[other.pos.x,other.pos.z]):Number(dot.style.getPropertyValue('--at'))
+      dot.hidden=o.out;dot.classList.toggle('me',me);dot.style.setProperty('--at',far.toFixed(4))
+      if(o.id)dot.style.setProperty('--tint',tint(o.id))
+      const letter=[...o.name][0].toUpperCase()
+      if(dot.textContent!==letter)dot.textContent=letter
+      return o.out?-1:far+(o.gate?1e9-o.time:0)
+    })
+    panel.count.textContent=t('rank',done.filter(d=>d>done[at]).length+1,players.length)
+  }
   function race(p:Part,v:Vehicle,time:number){
     // The ice has melted.
-    if(course(p.contest.course)!.season&&!winter){runner.quit();return}
+    if(course(p.contest.course)?.season&&!winter){runner.quit();return}
     const {gates,passed,contest:{players},at}=p,me=players[at]
     // Whoever changes the ride or how it handles on the way, or comes back to a race on a page loaded anew, has no time for the leaderboards.
     const has=scoring.riding!(),riding=`${has.ride}.${has.pro}.${!!v.body}`
     if(time<=0)p.riding=riding;else if(p.riding!==riding)p.riding=undefined
     if(time>0&&!p.done&&advance(gates,passed.length,v.pos)>passed.length){
       passed.push(time);gap(p)
-      const ran=course(p.contest.course)!
-      if(p.riding&&passed.length===gates.length&&suits(ran,has.ride))score(ran.slug,time/1e3)
+      const ran=course(p.contest.course)
+      if(ran&&p.riding&&passed.length===gates.length&&suits(ran,has.ride))score(ran.slug,time/1e3)
     }
     // Told again until the server has heard it, since a message may get lost with the connection.
     const now=performance.now()
@@ -289,9 +393,15 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
     marks.all.visible=true
     marks.gates.forEach((gate,i)=>gate.to(gates[next+i],next+i===gates.length-1))
     panel.clock.textContent=timed(Math.max(0,time))
+    const route=routeOf(p.contest)
+    if(route){
+      follow(p,v,route)
+      const here:[number,number]=[v.pos.x,v.pos.z],[x,z]=route.ahead(v.ride,here,60)
+      return {to:{x,z},after:undefined,on:route.left(v.ride,here)-Math.hypot(x-here[0],z-here[1])}
+    }
     // The player's own gates count before the server has answered.
     panel.count.textContent=t('rank',players.filter((o,i)=>i!==at&&ahead(o,{...me,gate:next,time:passed[next-1]??0})<0).length+1,players.length)
-    return {to:gates[next],after:gates[next+1]&&{...gates[next+1],last:next+1===gates.length-1}}
+    return {to:gates[next],after:gates[next+1]&&{...gates[next+1],last:next+1===gates.length-1},on:0}
   }
   function climbUp(p:Part,v:Vehicle,cam:T.Camera,dt:number,time:number){
     // Whoever's land is still coming starts later than the others.
@@ -315,9 +425,9 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
     p.strayed=!me.chases&&time>0&&away>ARENA?p.strayed??time:undefined
     if(p.strayed!==undefined)note('comeBack',Math.max(0,Math.ceil((p.strayed+STRAY-time)/1e3)))
     else if(time>0&&(!p.caught||clock()>p.caught+4e3)&&!(me.chases&&time<LEAD))panel.note.hidden=true
-    if(p.strayed!==undefined)return {to:{x,z},after:undefined}
+    if(p.strayed!==undefined)return {to:{x,z},after:undefined,on:0}
     const far=(o:{pos:T.Vector3})=>o.pos.distanceTo(v.pos),near=others.sort((a,b)=>far(a)-far(b))[0]
-    return near&&{to:near.pos,after:undefined}
+    return near&&{to:near.pos,after:undefined,on:0}
   }
   let aim:{x:number,z:number}|undefined
   /** To be called for each picture of the game, after the vehicle has moved. */
@@ -325,7 +435,7 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
     aim=undefined
     if(!part||part.contest.stage==='over')return
     const {contest:{stage,go,kind,players},at}=part,time=clock()-go
-    if(lost!==undefined&&performance.now()-lost>AWAY){const {hill}=part;part=undefined;clean();panel.free(runner);if(hill)leaveHill();return}
+    if(lost!==undefined&&performance.now()-lost>AWAY){drop();return}
     if(stage==='open'){
       panel.nav.hidden=true
       panel.clock.textContent=left(-time-LINE);panel.count.textContent=t('areIn',players.length)
@@ -339,9 +449,10 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
     }
     if(kind==='climb'){climbUp(part,v,cam,dt,time);aim=climb.aim;return}
     const way=kind==='race'?race(part,v,time):chase(part,v,time)
-    aim=way?.to
+    // The finish of a race with rules is on the maps anyway.
+    aim=part.contest.rules?undefined:way?.to
     panel.nav.style.visibility=way?'':'hidden'
-    if(way)panel.aim(v,cam,way.to,way.after)
+    if(way)panel.aim(v,cam,way.to,way.after,way.on)
   }
   let warm=false
   return {
@@ -357,6 +468,11 @@ export function contests({scene,panel,climb,vehicle,pose,close,toWinter,company,
     get racing(){return !!part&&part.contest.stage==='on'&&!part.done},
     /** Whether vehicles go through the player's, from the start of a race or a climb, where they stand close, until it is over for all. */
     get through(){return !!part&&part.contest.kind!=='chase'&&part.contest.stage==='on'},
+    /** What the race that the player drives in sets, if it sets anything. */
+    get rules(){return binding()},
+    draft,
+    /** The start, the finish and the way of the race that somebody makes up, for the maps. */
+    get route():{ends:Route['ends']|typeof draft.ends,path?:Path2D}|undefined{return draft.asks?draft.route??{ends:draft.ends}:contest?.rules&&knows(contest)?routeOf(contest):undefined},
     /** Where the arrow points. */
     get target(){return aim},
     /** The circle that a chase stays in. */

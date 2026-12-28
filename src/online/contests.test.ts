@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest'
 import {hills} from '../../server/hills.js'
-import {ARENA,CLIMB,FRESH,LEAD,LINE,OFFER,ROUND,STRAY,readAsk,readNews,type Pose} from '../../server/protocol.js'
+import {ARENA,CLIMB,FRESH,LEAD,LINE,OFFER,ROUND,SHORT,STRAY,readAsk,readNews,type Pose,type Rules} from '../../server/protocol.js'
 import {openContest} from '../../server/contests.js'
 
 const gates:[number,number][]=[[0,0],[0,-200],[200,-200],[0,0]]
@@ -113,4 +113,29 @@ test('what the pages and the server say of it is read only in its own form',()=>
   const ask={is:'race',course:'kyla',gates}
   expect(readAsk(JSON.stringify({...ask,x:1}))).toEqual(ask)
   for(const bad of [{...ask,course:'<b>'},{...ask,gates:[[0,0]]},{...ask,gates:[[0,0],[1,null]]},{is:'gate',n:1},{is:'climb',hill:'<b>'},{is:'high',high:'5',time:1,took:0},{is:'catch',id:9},{is:'chase',x:1e9,z:0}])expect(readAsk(JSON.stringify(bad))).toBeUndefined()
+})
+const rules:Rules={to:[1000,0],ride:'felicia',pro:true,mend:false,back:false,still:true},ask={is:'own',x:0,z:0,rules} as const
+test('a race that somebody makes up goes from its start to its finish by any way, in the ride that is set, and lasts while anybody moves',()=>{
+  const {c,go}=begun(ask,2),pose=(x:number,ride:Pose['ride'],speed=20)=>({...at(x,0,speed),ride})
+  expect(c.view()).toMatchObject({kind:'race',course:'',gates:1,x:0,z:0,rules})
+  expect(c.still).toBe(true)
+  // In another ride, sooner than anything drives, and from the middle of the way.
+  c.seen(1,pose(1000,'coupe'),go+6e4);expect(c.gate(1,0,6e4,go+6e4)).toBe(false)
+  c.seen(1,pose(1000,'felicia'),go+5e3);expect(c.gate(1,0,5e3,go+5e3)).toBe(false)
+  c.seen(1,pose(500,'felicia'),go+6e4);expect(c.gate(1,0,6e4,go+6e4)).toBe(false)
+  for(let t=0;t<=6e5;t+=1e4){c.seen(2,pose(t/1e3,'felicia'),go+t);expect(c.tick(go+t)).toBe(false)}
+  c.seen(1,pose(1000,'felicia'),go+6e5);expect(c.gate(1,0,6e5,go+6e5)).toBe(true)
+  // The others have half of the winner's time to come in.
+  c.seen(2,pose(700,'felicia'),go+8e5)
+  expect([c.tick(go+9e5-1),c.tick(go+9e5)]).toEqual([false,true])
+  expect(c.still).toBe(false)
+  const stands=begun(ask,2);stands.c.seen(1,pose(0,'felicia',0),stands.go+2e5)
+  expect([stands.c.tick(stands.go+239e3),stands.c.tick(stands.go+241e3)]).toEqual([false,true])
+})
+test('its rules are read only whole, and not with the finish at the start',()=>{
+  const read=(change:object)=>readAsk(JSON.stringify({...ask,rules:{...rules,...change}}))
+  expect([read({}),read({ride:null,pro:null})]).toEqual([ask,{...ask,rules:{...rules,ride:null,pro:null}}])
+  for(const bad of [{to:[SHORT-1,0]},{to:[1]},{ride:'tank'},{ride:undefined},{pro:'yes'},{mend:1},{still:undefined}])expect(read(bad)).toBeUndefined()
+  const news={is:'contest',now:5,contest:begun(ask,2).c.view()}
+  expect(readNews(JSON.stringify(news))).toEqual(news)
 })
